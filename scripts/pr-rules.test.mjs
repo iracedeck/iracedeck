@@ -59,6 +59,15 @@ describe("prProblems", () => {
       expect(judge(TITLE, [SPEC], { body })).toEqual([expect.stringMatching(/before its work begins/)]),
     );
 
+    it("refuses one in a commit message or the title, which the squash commit carries", () => {
+      const problem = [expect.stringMatching(/before its work begins/)];
+      expect(judge(TITLE, [SPEC], { messages: ["docs(specs): x", "y\n\nFixes #1"] })).toEqual(problem);
+      expect(judge("docs(specs): how we fix #1 (#1)", [SPEC])).toEqual(problem);
+    });
+
+    it("refuses the docs(specs) title on a PR without a spec", () =>
+      expect(judge(TITLE, [".claude/rules/specs-and-plans.md"])).toEqual([expect.stringMatching(/changes no spec/)]));
+
     it("leaves a mention, and any other PR's keyword, alone", () => {
       expect(judge(TITLE, [SPEC], { body: "Related to #1. This fixes nothing yet." })).toEqual([]);
       expect(judge("feat(actions): x (#1)", ["a.ts"], { body: "Fixes #1" })).toEqual([]);

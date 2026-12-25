@@ -112,6 +112,8 @@ const lostDir = (verb) =>
 /** The git shapes whose rules read a `-C`; exported so the post-hook scopes the same way. */
 export const GIT_PUSH = gitVerb(String.raw`push\b`);
 export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
+/** The branch of a spec pull request (`specs-and-plans.md`, #2011): `docs/<issue>-spec`, a topic after it allowed. */
+const SPEC_BRANCH = /^docs\/\d+-spec(?:-|$)/;
 export const GIT_WORKTREE_ADD = gitVerb(String.raw`worktree\s+add\b(.*)$`);
 export const GIT_WORKTREE_REMOVE = gitVerb(String.raw`worktree\s+remove\b(.*)$`);
 
@@ -696,16 +698,12 @@ export const rules = [
         const selection = commitSelection(c, commit, ctx, dir);
         const committed = [...selection.keys()];
         const specs = committed.filter((f) => f.startsWith(SPEC_DIR));
-        // A spec pull request's branch holds specs and nothing else, this commit included (#2011).
-        // A branch whose files cannot be read is no such branch.
-        const specsAlone = (files) => files?.every((f) => f.startsWith(SPEC_DIR)) ?? false;
-        if (
-          branch &&
-          branch !== MAIN_BRANCH &&
-          specs.length &&
-          !(specsAlone(committed) && specsAlone(ctx.branchFiles?.(dir)))
-        )
-          return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request, never on a feature branch (${specs.join(", ")} on ${branch}, with other changes). See .claude/rules/specs-and-plans.md.`;
+        // Told by its name, so neither an earlier commit nor one ahead in the chain can mix the two (#2011).
+        const alone = SPEC_BRANCH.test(branch ?? "");
+        if (branch && branch !== MAIN_BRANCH && specs.length && !alone)
+          return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request from a \`docs/<issue>-spec\` branch, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
+        if (alone && specs.length < committed.length)
+          return `${branch} is a spec pull request's branch and holds specs alone, not ${committed.filter((f) => !specs.includes(f)).join(", ")}. See .claude/rules/specs-and-plans.md.`;
         // The commit is where a spec's bytes are knowable and its author is still
         // holding it. Two things pass on purpose (#1193): a spec ALREADY in HEAD,
         // because the requirement is forward-only like #621's naming convention

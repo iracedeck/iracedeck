@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 
 import { ghJson, MAIN_BRANCH, SPEC_DIR } from "./claude-hooks/lib.mjs";
 import { missingSpecParts } from "./claude-hooks/spec-sections.mjs";
-import { isPrTitle, prTitleProblem } from "./lib/pr-title.mjs";
+import { isPrTitle, isSpecPrTitle, prTitleProblem } from "./lib/pr-title.mjs";
 
 const PER_PAGE = 100;
 /** GitHub lists at most 3000 of a PR's files. */
@@ -44,27 +44,31 @@ const CLOSES =
   /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?(?:#|https:\/\/github\.com\/\S+\/issues\/)\d+/i;
 
 /**
- * What is wrong with a PR, one line each. `body` is its description, `files`
- * every path it touches, `base` the branch it targets, `added` the paths that
- * are new, and `textOf` gives a file's text at the head.
+ * What is wrong with a PR, one line each. `body` is its description,
+ * `messages` its commits' messages (a squash merge writes them to `master` with
+ * the title, where they close an issue as the description does), `files` every
+ * path it touches, `base` the branch it targets, `added` the paths that are new,
+ * and `textOf` gives a file's text at the head.
  */
-export function prProblems({ title, body, files, base, added = [], textOf }) {
+export function prProblems({ title, body, messages = [], files, base, added = [], textOf }) {
   const problems = [];
   if (!isPrTitle(title)) problems.push(prTitleProblem(title));
   const specs = files.filter((f) => f.startsWith(SPEC_DIR));
-  if (!specs.length) return problems;
+  if (!specs.length) {
+    if (isSpecPrTitle(title)) problems.push('"docs(specs):" titles a spec pull request, and this one changes no spec.');
+    return problems;
+  }
   if (!files.every(isSpec) || base !== MAIN_BRANCH) {
     problems.push(
       `A spec goes to ${MAIN_BRANCH} on its own, never with other changes or to another branch (.claude/rules/specs-and-plans.md): ${specs.join(", ")}`,
     );
     return problems;
   }
-  if (!/^docs\(specs\): /.test(title ?? ""))
-    problems.push('A spec pull request is titled "docs(specs): <summary> (#<issue>)".');
-  const closes = CLOSES.exec(body ?? "");
+  if (!isSpecPrTitle(title)) problems.push('A spec pull request is titled "docs(specs): <summary> (#<issue>)".');
+  const closes = [title, body, ...messages].map((text) => CLOSES.exec(text ?? "")).find(Boolean);
   if (closes)
     problems.push(
-      `"${closes[0]}" would close the issue before its work begins: write "Related to #<issue>" in a spec pull request.`,
+      `"${closes[0]}" would close the issue before its work begins: write "Related to #<issue>" in a spec pull request, its commits included.`,
     );
   for (const file of added) {
     const missing = missingSpecParts(textOf(file));
@@ -107,7 +111,13 @@ function main() {
   const { files, added } = prFiles(read, repository.full_name, number, pr.changed_files);
   // The workflow has the PR's merge result checked out, so a new spec's text is on disk.
   const textOf = (file) => readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
-  const problems = prProblems({ title: pr.title, body: pr.body, files, base: pr.base.ref, added, textOf });
+  // At most 250, GitHub's own limit; a spec pull request has a handful.
+  const commits = [1, 2, 3].flatMap(
+    (page) => read(`repos/${repository.full_name}/pulls/${number}/commits?per_page=${PER_PAGE}&page=${page}`) ?? [],
+  );
+  if (!commits.length) throw new Error(`could not read the commits of PR #${number}`);
+  const messages = commits.map((c) => c.commit.message);
+  const problems = prProblems({ title: pr.title, body: pr.body, messages, files, base: pr.base.ref, added, textOf });
   for (const p of problems) console.log(`::error::${p.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);
   if (problems.length)
     console.log("After fixing a title or a description, re-run this failed job: the red check stays until then.");

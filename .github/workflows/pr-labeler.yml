@@ -16,8 +16,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
+          OLD_TITLE: ${{ github.event.changes.title.from }}
         run: |
           LABEL=""
+
+          # No longer a spec pull request: no-coderabbit would keep it out of the release notes.
+          case "$OLD_TITLE" in
+            docs\(specs\)*)
+              case "$PR_TITLE" in
+                docs\(specs\)*) ;;
+                *) gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label no-coderabbit ;;
+              esac ;;
+          esac
 
           case "$PR_TITLE" in
             feat\(*|feat:*) LABEL="type: feature" ;;

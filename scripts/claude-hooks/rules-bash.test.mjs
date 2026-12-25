@@ -345,19 +345,16 @@ describe("gh pr create", () => {
 });
 
 describe("git commit", () => {
-  it("passes specs alone on a branch that holds nothing else, and asks a new one for its sections (#2011)", () => {
+  it("passes specs, and nothing else, on a spec pull request's branch, and asks a new one for its sections (#2011)", () => {
     const A = "docs/superpowers/specs/a.md";
-    const onSpecBranch = (over = {}) =>
-      ctx({ branch: () => "docs/1-spec", staged: () => [A], branchFiles: () => [], ...over });
-    passes("git commit -m x", onSpecBranch());
-    passes("git commit -m x", onSpecBranch({ branchFiles: () => ["docs/superpowers/specs/b.md"] }));
-    expect(deny("git commit -m x", onSpecBranch({ committedText: () => "# T" }))).toMatch(/is missing/);
-    for (const over of [
-      { branchFiles: () => ["a.ts"] },
-      { branchFiles: () => undefined },
-      { staged: () => [A, "a.ts"] },
-    ])
-      expect(deny("git commit -m x", onSpecBranch(over))).toMatch(/never on a feature branch/);
+    const on = (branch, staged, over = {}) => ctx({ branch: () => branch, staged: () => staged, ...over });
+    passes("git commit -m x", on("docs/12-spec-thing", [A]));
+    passes("git commit -m x", on("docs/12-spec", [A]));
+    expect(deny("git commit -m x", on("docs/12-spec", [A], { committedText: () => "# T" }))).toMatch(/is missing/);
+    expect(deny("git commit -m x", on("docs/12-spec", [A, "a.ts"]))).toMatch(/holds specs alone, not a\.ts/);
+    expect(deny("git commit -m x", on("docs/12-spec", ["a.ts"]))).toMatch(/holds specs alone/);
+    for (const branch of ["docs/12-specials", "docs/12-thing", "feature/12-spec", "release/3.12", "HEAD"])
+      expect(deny("git commit -m x", on(branch, [A])), branch).toMatch(/never on a feature branch/);
   });
 
   it("denies a spec on a feature branch", () =>
