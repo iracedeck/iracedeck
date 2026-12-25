@@ -572,10 +572,12 @@ const RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
  * latest tick — what `getLivePosition()` reads — holds it before the publish,
  * whatever the tick rate or pause state. The pit-stop buttons (issue #1756),
  * the pitted-cars buttons (issue #943) and the race-lap position buttons
- * (issue #1952) carry it.
+ * (issue #1952) carry it. The race is set racing with it: before the green the
+ * canonical order is the qualifying grid when the session names one, and the
+ * seeded order would never be read.
  */
 function pitStopRaceOrderStep(playerPosition: number): TelemetryStep {
-  return { patch: pitStopRaceOrder(playerPosition), tick: true };
+  return { patch: { SessionState: SessionState.Racing, ...pitStopRaceOrder(playerPosition) }, tick: true };
 }
 
 /** How far past a seeded-order line's queue wait its buttons listen: a few of the speak gate's checks. */

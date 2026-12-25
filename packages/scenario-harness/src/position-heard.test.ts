@@ -45,9 +45,15 @@ const RACE_BUTTONS: readonly (readonly [id: string, line: readonly string[]])[] 
   ["position-race-improved", RACE_IMPROVED],
 ];
 
-const HOT_LAP = JSON.parse(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "presets", "telemetry", "hot-lap.json"), "utf8"),
-) as Record<string, unknown>;
+/** A telemetry preset, as the UI applies one: one patch. */
+function telemetryPreset(name: string): Record<string, unknown> {
+  const path = join(dirname(fileURLToPath(import.meta.url)), "..", "presets", "telemetry", `${name}.json`);
+
+  return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+}
+
+const HOT_LAP = telemetryPreset("hot-lap");
+const ON_GRID = telemetryPreset("on-grid");
 
 /** Every event `run` puts on the bus, by name. */
 function eventsDuring(run: () => void): string[] {
@@ -141,6 +147,24 @@ describe("what the position buttons are heard to do on track (issue #1722)", () 
 
     expect(events.filter((name) => name.startsWith("overtake."))).toEqual([]);
   });
+
+  // Before the green the canonical order is the qualifying grid, whatever the cars' lap progress says.
+  it.each(RACE_BUTTONS)(
+    "%s says the position it seeds from a session left before the green, grid and all",
+    (id, line) => {
+      boot("race", {
+        sessionInfo: (preset) =>
+          ({ ...preset, QualifyResultsInfo: { Results: [{ CarIdx: 7, Position: 0 }] } }) as typeof preset,
+      });
+      apply([{ patch: ON_GRID, tick: true }]);
+      expect(getLivePosition()?.position).toBe(1);
+
+      const events = eventsDuring(() => press(id));
+
+      expect(heard()).toEqual(line);
+      expect(events.filter((name) => name.startsWith("overtake.") || name.startsWith("flag."))).toEqual([]);
+    },
+  );
 
   it("control: a race button pressed inside the shared position window would be silent, which its precondition refuses", () => {
     boot("race");
