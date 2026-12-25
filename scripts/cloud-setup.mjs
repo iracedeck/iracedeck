@@ -7,7 +7,8 @@
  *
  * It always exits 0, because a setup script that fails stops the session from
  * starting at all. Each step stands alone and says what went wrong, and the
- * `cloud-thread` skill has a thread check for itself that the guards run.
+ * `cloud-thread` skill has a thread check its tools. The guards are written but
+ * not called in a project thread (see `lib/cloud-setup.mjs`).
  */
 import { spawnSync } from "node:child_process";
 import os from "node:os";

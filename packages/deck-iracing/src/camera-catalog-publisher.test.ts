@@ -4,7 +4,7 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { createMemorySettingsStore, type SettingsStore } from "@iracedeck/settings";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createCameraCatalogPublisher } from "./camera-catalog-publisher.js";
+import { createCameraCatalogPublisher, readCurrentCameraGroups } from "./camera-catalog-publisher.js";
 import { type CameraCatalogService, createCameraCatalogService } from "./camera-catalog-service.js";
 
 const NOW = new Date("2026-11-08T12:00:00.000Z");
@@ -215,6 +215,23 @@ describe("createCameraCatalogPublisher (#1653)", () => {
     expect(h.publish).toHaveBeenCalledTimes(2);
   });
 
+  it("publishes once for many names removed at once, keeping the session's (#1987)", async () => {
+    h.setSessionInfo(session(13, ["Nose"]));
+    h.tick();
+    await h.finishLoad({
+      version: 1,
+      tracks: {},
+      groups: { Drone: { firstSeen: "", lastSeen: "" }, Grid: { firstSeen: "", lastSeen: "" } },
+    });
+    h.publish.mockClear();
+
+    const current = readCurrentCameraGroups(session(13, ["Nose"]));
+
+    expect(h.service.removeUnseen(null, current?.groups ?? [])).toBe(true);
+    expect(h.publish).toHaveBeenCalledOnce();
+    expect(h.publishes.at(-1)?.groups.map((g) => g.name)).toEqual(["Nose"]);
+  });
+
   it("waits for global settings, then publishes at the next trigger or tick", async () => {
     h.setCanPublish(false);
     h.setSessionInfo(session(13, ["Nose"]));
@@ -274,5 +291,20 @@ describe("createCameraCatalogPublisher (#1653)", () => {
 
     expect(Object.keys(partial)).toEqual([CAMERA_CATALOG_KEY]);
     expect(typeof partial[CAMERA_CATALOG_KEY]).toBe("string");
+  });
+});
+
+describe("readCurrentCameraGroups (#1987)", () => {
+  it("names the track and its canonical groups", () => {
+    expect(readCurrentCameraGroups(session(13, ["Nose", "Pit Lane2"]))).toEqual({
+      trackId: 13,
+      groups: ["Nose", "Pit Lane 2"],
+    });
+  });
+
+  it("is null with no session, no track id or no groups", () => {
+    expect(readCurrentCameraGroups(null)).toBeNull();
+    expect(readCurrentCameraGroups(session(undefined, ["Nose"]))).toBeNull();
+    expect(readCurrentCameraGroups(session(13, []))).toBeNull();
   });
 });

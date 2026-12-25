@@ -13,3 +13,10 @@ export const isPrTitle = (title) => typeof title === "string" && TITLE_RE.test(t
 /** What a refusal says about a title that is not in that form. */
 export const prTitleProblem = (title) =>
   `PR title "${title}" must be \`<type>(<scope>): <description> (#<issue>)\` — it becomes the squash commit and drives the release notes (.claude/rules/build-and-commit.md).`;
+
+/** Whether `title` says the PR is a spec pull request (#2011), which `pr-rules.mjs` holds to changing specs alone. */
+export const isSpecPrTitle = (title) => typeof title === "string" && title.startsWith("docs(specs): ");
+
+/** What follows the merge of a spec pull request, whose issue has not been worked yet. */
+export const SPEC_MERGED =
+  "A spec pull request: its Roadmap card stays where it is, and no CI runs on the merge commit.";
