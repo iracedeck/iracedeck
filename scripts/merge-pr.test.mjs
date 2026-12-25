@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { baseMovedSince, readPr, reviewDecision } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
 const REPO = "iracedeck/iracedeck";
@@ -61,7 +61,7 @@ async function run(argv, read = github(), gate = {}) {
   const code = await mergePr(argv, {
     cwd: "/repo/master",
     log: (line) => lines.push(line),
-    readPr: (n) => readPr(read, REPO, n, async () => {}),
+    readPr: (n) => readPr(read, REPO, n, { wait: async () => {} }),
     merge: (...args) => (merges.push(args), { ok: true, out: "", err: "" }),
     gate: { baseChangedSince: (n, since) => baseMovedSince(read, REPO, n, since), ...gate },
   });
@@ -186,6 +186,11 @@ describe("merge-pr", () => {
     expect(r.said).toMatch(/^Merged PR #7/);
   });
 
+  it("does not claim someone else's merge of a head pushed since", async () => {
+    const r = await failed(withPr({ state: "closed", merged: true, head: { sha: OLD, ref: "feature/6-y" } }));
+    expect(r).toEqual({ code: 1, said: expect.stringMatching(/merged by someone else at c{40}/) });
+  });
+
   it("claims neither when the PR cannot be read afterwards", async () => {
     const r = await failed(() => undefined);
     expect(r).toEqual({ code: 1, said: expect.stringMatching(/may or may not be merged/) });
@@ -198,8 +203,15 @@ describe("the REST reads", () => {
     const wait = vi.fn(async () => {});
     const read = (path) =>
       /\/pulls\/7$/.test(path) ? withPr({ mergeable_state: states.shift() })(path) : github()(path);
-    expect((await readPr(read, REPO, 7, wait)).mergeStateStatus).toBe("CLEAN");
+    expect((await readPr(read, REPO, 7, { wait })).mergeStateStatus).toBe("CLEAN");
     expect(wait).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads a PR for its review alone without its merge state or checks", async () => {
+    const paths = [];
+    const read = (at) => (paths.push(at), withPr({ mergeable_state: "unknown" })(at));
+    expect(await readPr(read, REPO, 7, { reviewOnly: true })).toMatchObject({ number: 7, state: "OPEN" });
+    expect(paths.filter((p) => p.includes("/commits/"))).toEqual([]);
   });
 
   it("reads every page of a list, and none of one too long to read whole", async () => {
@@ -215,16 +227,17 @@ describe("the REST reads", () => {
     expect(pr.author).toEqual({ is_bot: true, login: "app/dependabot" });
   });
 
-  it("takes each reviewer's last word, and no outsider's approval", () => {
-    const person = (id, author_association) => ({ user: { id, login: `u${id}`, type: "User" }, author_association });
+  it("takes each reviewer's last word, and no outsider's approval", async () => {
+    const person = (login, author_association) => ({ user: { login, type: "User" }, author_association });
     const changes = review({ state: "CHANGES_REQUESTED" });
-    expect(reviewDecision([changes, review()])).toBe("APPROVED");
-    expect(reviewDecision([review(), changes])).toBe("CHANGES_REQUESTED");
-    expect(reviewDecision([review(), review({ state: "COMMENTED" })])).toBe("APPROVED");
-    expect(reviewDecision([review(), review({ state: "DISMISSED" })])).toBe("REVIEW_REQUIRED");
-    expect(reviewDecision([review(person(2, "NONE"))])).toBe("REVIEW_REQUIRED");
-    expect(reviewDecision([review(person(2, "MEMBER"))])).toBe("APPROVED");
-    expect(reviewDecision([review(), review({ ...person(2, "NONE"), state: "CHANGES_REQUESTED" })])).toBe(
+    const decision = async (...reviews) => (await readPr(github({ reviews }), REPO, 7)).reviewDecision;
+    expect(await decision(changes, review())).toBe("APPROVED");
+    expect(await decision(review(), changes)).toBe("CHANGES_REQUESTED");
+    expect(await decision(review(), review({ state: "COMMENTED" }))).toBe("APPROVED");
+    expect(await decision(review(), review({ state: "DISMISSED" }))).toBe("REVIEW_REQUIRED");
+    expect(await decision(review(person("u", "NONE")))).toBe("REVIEW_REQUIRED");
+    expect(await decision(review(person("u", "MEMBER")))).toBe("APPROVED");
+    expect(await decision(review(), review({ ...person("u", "NONE"), state: "CHANGES_REQUESTED" }))).toBe(
       "CHANGES_REQUESTED",
     );
   });

@@ -105,6 +105,12 @@ describe("the gh api guard", () => {
     expect(verdict(`gh api ${R}/pulls -f "title=add a thing" -f head=x`)).toMatch(/PR title "add a thing"/);
     expect(verdict(`gh api -X PATCH ${R}/pulls/7 -f title=wip`)).toMatch(/PR title "wip"/);
     expect(verdict(`gh api repos/$REPO/pulls -f title=wip`)).toMatch(/PR title "wip"/);
+    for (const title of ["-F title=@/tmp/title", '-f title="$T"'])
+      expect(verdict(`gh api ${R}/pulls ${title} -f head=x`)).toMatch(
+        /cannot read a PR title from a file or a variable/,
+      );
+    for (const endpoint of ["$CALL''", "''$CALL"])
+      expect(verdict(`gh api ${endpoint}`)).toMatch(/unquoted variable in the endpoint/);
     expect(verdict(`gh api ${R}/pulls -f title="feat(x): add a thing (#7)" -f head=x`)).toBeNull();
     expect(verdict(`gh api -X PATCH ${R}/pulls/7 -f body="title=x"`)).toBeNull();
     expect(verdict(`gh api ${R}/pulls --input body.json`)).toBeNull();

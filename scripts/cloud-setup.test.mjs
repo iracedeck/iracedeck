@@ -10,6 +10,7 @@ import {
   installGit,
   installHooks,
   installToolchain,
+  link,
   listedSha256,
   pinnedVersions,
   withProjectHooks,
@@ -167,6 +168,18 @@ describe.skipIf(process.platform === "win32")("installGit", () => {
   it("links one from nixpkgs otherwise", () => {
     expect(installGit(opts({ obeys: () => false }))).toBe("git version 9");
     expect(readlinkSync(path.join(dir, "bin", "git"))).toBe(path.join(dir, "tools", "git", "bin", "git"));
+  });
+});
+
+describe.skipIf(process.platform === "win32")("link", () => {
+  it("replaces a link, and leaves the old one where the new one fails", () => {
+    const at = path.join(dir, "git");
+    link(dir, "git", "/old");
+    link(dir, "git", "/new");
+    expect(readlinkSync(at)).toBe("/new");
+    mkdirSync(path.join(dir, "git.new"));
+    expect(() => link(dir, "git", "/newer")).toThrow();
+    expect(readlinkSync(at)).toBe("/new");
   });
 });
 
