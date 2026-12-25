@@ -824,14 +824,14 @@ describe("registerRaceStatusVocabulary (issue #1065)", () => {
 });
 
 describe("the bundled script's race-status entry (issue #1065)", () => {
-  it("scripts the contract with a comment, a Race harness route that says the harness is mute, and a sequence", () => {
+  it("scripts the contract with a comment, a Race harness route naming the preset it needs, and a sequence", () => {
     for (const id of RACE_STATUS_SCENARIO_IDS) {
       const entry = SCRIPT.scenarios[id];
 
       expect(entry, `no script entry for ${id}`).toBeDefined();
       expect(entry.comment?.length ?? 0, `${id}: comment`).toBeGreaterThan(0);
       expect(entry.test, `${id}: test`).toMatch(/^Harness → Scenario Shortcuts → Race → Status update \(P5 on lap 7\)/);
-      expect(entry.test).toContain("MUTE");
+      expect(entry.test).toContain("race or race-oval session preset");
       expect(entry.test).toContain("In-sim:");
       expect(entry.skip).toBeUndefined();
       expect(entry.sequence?.length ?? 0, `${id}: sequence`).toBeGreaterThan(0);

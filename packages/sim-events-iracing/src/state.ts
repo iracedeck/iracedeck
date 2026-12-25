@@ -415,6 +415,57 @@ export function createStartSettledState(): StartSettledState {
 }
 
 /**
+ * One limit of the race as `diff/race-distance.ts` follows it (issue #1974):
+ * the lap counter in laps, or the clock in seconds.
+ */
+export type RaceDistanceSide = {
+  /** The reading the side has been followed from; `null` before the first. Halfway is due only from above the midpoint. */
+  from: number | null;
+  /** The lowest reading since; `null` before the first. A mark at or above it has passed. */
+  low: number | null;
+  /** The session's total while followed, `null` until one was read. A higher lap total is laps added to the race. */
+  total: number | null;
+  /** Consecutive ticks that showed more race than the side was followed with; negative while they show less. */
+  changedTicks: number;
+};
+
+/**
+ * What the race distance diff remembers (issue #1974, epic #939,
+ * `diff/race-distance.ts`): how far each limit has come down, and whether
+ * halfway has been published. Written by `diffRaceDistance` alone, which
+ * clears it outside a race and before the green. Recreated with the state at a
+ * session change and a disconnect; a replay glance keeps what
+ * {@link resetRaceDistanceForReplay} returns.
+ */
+export type RaceDistanceState = {
+  /** The lap counter's side, in laps. */
+  laps: RaceDistanceSide;
+  /** The clock's side, in seconds. */
+  time: RaceDistanceSide;
+  /** The unit `race.halfway.crossed` was published in for this race; `null` while it has not been, or the race was extended. */
+  halfway: "laps" | "minutes" | null;
+  /** Whether the next reading is the first after a replay view, which is taken without an event. */
+  resuming: boolean;
+};
+
+/** Neither limit read yet (issue #1974): the initial state. */
+export function createRaceDistanceState(): RaceDistanceState {
+  const unread = (): RaceDistanceSide => ({ from: null, low: null, total: null, changedTicks: 0 });
+
+  return { laps: unread(), time: unread(), halfway: null, resuming: false };
+}
+
+/**
+ * What a replay glance keeps of {@link RaceDistanceState}: all of it, since it
+ * describes the live race, so neither a mark nor halfway is published twice.
+ * `resuming` makes the first reading back a silent one: a mark that passed
+ * during the glance is not called late.
+ */
+export function resetRaceDistanceForReplay(slice: RaceDistanceState): RaceDistanceState {
+  return { ...slice, resuming: true };
+}
+
+/**
  * Where the player's car was on a live tick of an open pit-stop window
  * (issue #1756, decision 4): on the circuit, in the pit lane or in its stall.
  */
@@ -2963,6 +3014,10 @@ export type TranslatorState = {
   /** See {@link StartSettledState}. Wiped with the rest of the state on a replay glance. */
   startSettled: StartSettledState;
 
+  // ── Race distance (issue #1974) ─────────────────────────────────────────
+  /** See {@link RaceDistanceState}. Kept across a replay glance ({@link resetRaceDistanceForReplay}). */
+  raceDistance: RaceDistanceState;
+
   // ── Pit-stop position (issue #1756) ─────────────────────────────────────
   /** See {@link PitStopPositionState}. Kept across a replay stretch by `resetPitStopPositionForReplay`. */
   pitStopPosition: PitStopPositionState;
@@ -3689,6 +3744,8 @@ export function createInitialState(): TranslatorState {
     carPitPlace: createCarPitPlaceState(),
 
     startSettled: createStartSettledState(),
+
+    raceDistance: createRaceDistanceState(),
 
     pitStopPosition: createPitStopPositionState(),
 

@@ -51,6 +51,8 @@ export type {
   SimEventMap,
   SimEventName,
   SimEventOf,
+  RaceLapsRemainingMark,
+  RaceTimeRemainingMark,
   RadarState,
   StartCountdownSeconds,
   TelemetryReadoutKind,
@@ -72,6 +74,8 @@ export type {
 } from "./event-catalog.js";
 export {
   OpponentPenaltyFlag,
+  RACE_LAPS_REMAINING_MARKS,
+  RACE_TIME_REMAINING_MARKS,
   TrackWetness,
   TRAFFIC_REJOIN_NEAR_MAX_SECONDS,
   TRAFFIC_REJOIN_NEAR_MIN_SECONDS,

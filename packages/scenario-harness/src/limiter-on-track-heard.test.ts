@@ -14,7 +14,7 @@
 import { EngineWarnings, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { type ClipDurations, shortcutOf, useHeardRig } from "./heard-rig.test-util.js";
+import { type ClipDurations, useHeardRig } from "./heard-rig.test-util.js";
 import type { TelemetryStep } from "./scenario-shortcuts.js";
 
 /** No clip is given a length: every line drains at the rig's default, so a line has every chance to speak. */
@@ -147,14 +147,11 @@ describe("what a pit pass is heard to say about the limiter (issue #1548)", () =
 
   // The two buttons that audition the delayed warnings by publishing their
   // event: each patch must put the engaged bit where the gate now reads it.
-  // The UI posts a bus-event shortcut's `telemetryPatch` before the publish,
-  // which the rig's `press` does not, so it is applied here first.
   it.each([
     { id: "limiter-on-track", line: ON_TRACK },
     { id: "limiter-missing", line: MISSING },
   ])("the $id button is heard to say its line", ({ id, line }) => {
     boot("race");
-    apply([{ patch: shortcutOf(id).telemetryPatch ?? {} }]);
     press(id);
 
     expect(heard()).toEqual([line]);
@@ -165,7 +162,6 @@ describe("what a pit pass is heard to say about the limiter (issue #1548)", () =
   it("the limiter-missing button speaks after the car was left in its pit stall", () => {
     boot("race");
     apply([{ patch: { PlayerCarInPitStall: true, OnPitRoad: true } }]);
-    apply([{ patch: shortcutOf("limiter-missing").telemetryPatch ?? {} }]);
     press("limiter-missing");
 
     expect(heard()).toEqual([MISSING]);

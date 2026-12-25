@@ -434,6 +434,25 @@ export const EVENT_TEMPLATES = [
     data: { lap: 5, position: 4, previousPosition: 5 },
   },
   {
+    name: "race.lapsRemaining.crossed",
+    description:
+      "The laps to go in a race the lap limit ends came down to a mark (issue #939): 400, 300, 200, 100, 50, 25, " +
+      "20, 15, 10, 5, 3 or 2. atHalfway marks the one the halfway event says too",
+    data: { count: 10, atHalfway: false },
+  },
+  {
+    name: "race.timeRemaining.crossed",
+    description:
+      "The time left in a race the clock ends came down to a mark (issue #939), in minutes: every full hour from " +
+      "1380 to 60, then 50, 40, 30, 20, 15, 10 and 5. atHalfway marks the one the halfway event says too",
+    data: { minutes: 30, atHalfway: false },
+  },
+  {
+    name: "race.halfway.crossed",
+    description: "The race is half done, by the limit that ends it (issue #939), with what is left in laps or minutes",
+    data: { unit: "minutes", remaining: 15 },
+  },
+  {
     name: "position.startSettled",
     description:
       "The race start has settled part way round the first lap (issue #623): places net of the starters of the " +
