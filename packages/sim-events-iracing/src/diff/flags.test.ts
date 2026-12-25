@@ -12,7 +12,7 @@
 import { Flags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it, vi } from "vitest";
 
-import { createFlagsState, createInitialState, type FlagsState } from "../state.js";
+import { createFlagsState, createInitialState, type FlagsState, resetFlagsForReplay } from "../state.js";
 import {
   diffFlags,
   FLAG_CROSS_GRACE_MS,
@@ -1344,6 +1344,21 @@ describe("diffFlags — white two-stage (issue #772)", () => {
       expect(state.playerFinalLapStarted).toBe(marked);
     },
   );
+
+  it("a replay glance keeps the leader's lap count, so their return after it is no final lap (issue #1773)", () => {
+    const step = (state: FlagsState, at: number, flags: number, laps: number[]): void =>
+      diffFlags(state, liveTick(flags, { LapCompleted: laps[1], CarIdxLapCompleted: laps }), at, () => {}, RACE);
+
+    const before = createFlagsState();
+    step(before, T0, 0, [20, 18]);
+
+    const after = resetFlagsForReplay(before);
+    step(after, T0 + 5000, 0, [-1, 18]);
+    step(after, T0 + 6000, Flags.White, [-1, 18]);
+    step(after, T0 + 8000, Flags.White, [20, 19]);
+
+    expect(after.playerFinalLapStarted).toBe(false);
+  });
 
   it("a crossing at the gap boundary sets the marker and speaks the last-lap line (issue #1773)", () => {
     const state = createFlagsState();

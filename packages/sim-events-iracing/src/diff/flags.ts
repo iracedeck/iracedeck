@@ -397,6 +397,10 @@ export function diffFlags(
 
   const mostLapsNow = mostLapsCompleted(telemetry);
 
+  // Ahead of the seed: a replay glance keeps the maximum, and the leader can be
+  // the one car missing on the first live tick back (issue #1773).
+  slice.mostLapsCompleted = Math.max(slice.mostLapsCompleted, mostLapsNow);
+
   // First tick — seed without firing. The checkered-deferral fields
   // (`checkeredPendingCross`, `lastCrossedAt`) are deliberately NOT reset
   // here: they default via `createInitialState()` on a genuine first seed,
@@ -417,12 +421,9 @@ export function diffFlags(
     slice.furledPendingAt = 0;
     slice.furledAnnounced = false;
     slice.lastLapCompleted = lapCompleted;
-    slice.mostLapsCompleted = mostLapsNow;
 
     return;
   }
-
-  slice.mostLapsCompleted = Math.max(slice.mostLapsCompleted, mostLapsNow);
 
   const crossedThisTick =
     lapCompleted !== null && slice.lastLapCompleted !== null && lapCompleted > slice.lastLapCompleted;

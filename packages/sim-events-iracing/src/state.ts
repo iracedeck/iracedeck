@@ -1937,7 +1937,7 @@ export function createFlagsState(): FlagsState {
  *   the re-seed sees the bit already set and never re-emits.
  * - The two-stage white (issue #772): a glance during the last lap must not
  *   replay the last-lap line (the latch) nor drop the heads-up gap guard (the
- *   timestamp, and the lap count read with it, issue #1773).
+ *   timestamp, and the lap counts read with it, issue #1773).
  * - The sticky final-lap marker (issue #880): losing it would re-open the fuel
  *   family mid-final-lap.
  */
@@ -1949,6 +1949,7 @@ export function resetFlagsForReplay(slice: FlagsState): FlagsState {
     whiteLastLapFired: slice.whiteLastLapFired,
     playerFinalLapStarted: slice.playerFinalLapStarted,
     whiteRaisedAt: slice.whiteRaisedAt,
+    mostLapsCompleted: slice.mostLapsCompleted,
     whiteRaisedMostLaps: slice.whiteRaisedMostLaps,
   };
 }
