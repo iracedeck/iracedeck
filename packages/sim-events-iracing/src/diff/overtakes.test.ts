@@ -3429,6 +3429,71 @@ describe("diffOvertakes — the player on an approach with no entry confirmed (#
   });
 });
 
+describe("diffOvertakes — an awaited pit entry with the player's position level (#1728, #1990)", () => {
+  /** Car 3 passed on its approach and car 4 getting past on the circuit, on one tick: still P4. */
+  const SWAPPED = [1, 2, 4, PLAYER_IDX, 3, 5] as const;
+
+  it("keeps the standing from before two cars swapped sides, and counts the one that pitted", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(SWAPPED, PASS_AT, { approaching: [3] });
+    race.at(SWAPPED, PASS_AT + 500, { lane: [3], confirmed: [3] });
+
+    expect(race.state.pitCycle.window).not.toBeNull();
+
+    // Car 4 falls back again: only car 3 is on the other side of the player than before.
+    race.at(P3, 5000, { lane: [3], landmarks: PIT_LANE });
+    past(race, 5000 + OVERTAKE_HOLD_MS, { lane: [3] });
+
+    expect(race.events).toMatchObject([
+      { event: "position.pittedCarsPassed", data: { places: 1, position: 3, previousPosition: 4 } },
+    ]);
+  });
+
+  it("keeps it when a pending change is given back before the entry is confirmed", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { approaching: [3] });
+    race.at(SWAPPED, PASS_AT + 500, { approaching: [3] });
+
+    expect(race.state.pitCycle.settled.position).toBe(4);
+
+    race.at(SWAPPED, PASS_AT + 1000, { lane: [3], confirmed: [3] });
+    race.at(P3, 5000, { lane: [3], landmarks: PIT_LANE });
+    past(race, 5000 + OVERTAKE_HOLD_MS, { lane: [3] });
+
+    expect(names(race.events)).toEqual(["position.pittedCarsPassed"]);
+  });
+
+  it.each([
+    { name: "the car only clipped the zone", now: PASS_AT + 500, tick: {} },
+    { name: "the wait ran out", now: PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS, tick: { approaching: [3] } },
+  ])("follows again once $name, and a later pass is an ordinary one", ({ now, tick }) => {
+    const race = pitCycleRace(P4);
+
+    race.at(SWAPPED, PASS_AT, { approaching: [3] });
+    race.at(SWAPPED, now, tick);
+
+    expect(race.state.pitCycle).toMatchObject({ window: null, awaiting: new Map(), settled: { causes: new Map() } });
+
+    race.at(P3, 20_000);
+    race.at(P3, 20_000 + OVERTAKE_HOLD_MS);
+
+    expect(names(race.events)).toEqual(["overtake.completed"]);
+  });
+
+  it("starts again across a teleport", () => {
+    const race = pitCycleRace([1, 2, 3, PLAYER_IDX, 4, 5, 6, 7, 8]);
+    const teleported = [1, 2, 4, 3, 5, 6, 7, 8, PLAYER_IDX];
+
+    race.at([1, 2, 4, PLAYER_IDX, 3, 5, 6, 7, 8], PASS_AT, { approaching: [3] });
+    race.at(teleported, PASS_AT + 500, { approaching: [3] });
+
+    expect(race.state.pitCycle).toMatchObject({ awaiting: new Map(), settled: { position: 9 } });
+    expect(race.events).toEqual([]);
+  });
+});
+
 describe("diffOvertakes — an awaited pit entry and the quiet window (#1728, #1990)", () => {
   const lane = { landmarks: PIT_LANE };
 

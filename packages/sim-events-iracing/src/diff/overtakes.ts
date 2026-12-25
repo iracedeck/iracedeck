@@ -551,7 +551,7 @@ export function diffOvertakes(
     clearPendingLoss(slice);
     slice.lastCalledPosition = currentPos;
     pitCycle.window = null;
-    completeTick(slice, pitCycle, overallPos, classPos, positions);
+    completeTick(slice, pitCycle, overallPos, classPos, positions, false);
 
     return NO_CROSSINGS;
   }
@@ -584,7 +584,7 @@ export function diffOvertakes(
       runUnit,
     });
 
-    completeTick(slice, pitCycle, overallPos, classPos, positions);
+    completeTick(slice, pitCycle, overallPos, classPos, positions, isAwaitingPitEntry(pitCycle, now));
 
     return closed;
   }
@@ -783,7 +783,8 @@ export function diffOvertakes(
     }
   }
 
-  completeTick(slice, pitCycle, overallPos, classPos, positions);
+  // Across a teleport the reference starts again, an awaited car or not.
+  completeTick(slice, pitCycle, overallPos, classPos, positions, !jumped && isAwaitingPitEntry(pitCycle, now));
 
   return consumed;
 }
@@ -792,7 +793,11 @@ export function diffOvertakes(
  * Write the baselines, last on every tick the diff completes (#1559): this
  * tick's positions, and the order the next tick's crossings and retirement
  * classifier compare with (issue #603). The settled reference follows them
- * unless a change is pending or the quiet window is open (issue #1990).
+ * unless a change is pending, the quiet window is open (issue #1990), or a car
+ * that crossed the player still awaits its pit entry (#1728): two cars that
+ * swap sides on one tick leave the position level, so no change is pending,
+ * yet the window that opens when the entry is confirmed is measured from
+ * before them.
  */
 function completeTick(
   slice: OvertakesState,
@@ -800,12 +805,13 @@ function completeTick(
   overallPos: number,
   classPos: number,
   positions: readonly number[],
+  awaitingPitEntry: boolean,
 ): void {
   slice.lastPosition = overallPos;
   slice.lastClassPosition = classPos;
   slice.previousOrder = positions;
 
-  if (pitCycle.window === null && slice.pendingGainPos < 0 && slice.pendingLossPos < 0) {
+  if (pitCycle.window === null && slice.pendingGainPos < 0 && slice.pendingLossPos < 0 && !awaitingPitEntry) {
     followBaselines(slice, pitCycle);
   }
 }
