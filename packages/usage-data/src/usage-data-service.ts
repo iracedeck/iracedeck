@@ -65,8 +65,10 @@
  * clock neither holds the write off nor hurries it); and at exit through
  * {@link UsageDataService.flushSync}, which the composition root registers on
  * `process.on("exit")`. Never per press.
- * A Delete my data's erase is landed on disk synchronously before its request
- * goes, so a kill in between cannot leave the old id without the erase.
+ * Reset my ID lands on disk synchronously before it resolves, and so
+ * does the state before any request goes: a kill in between cannot bring a
+ * retired id back, leave the old id without its erase, or lose the id a
+ * report was sent under.
  */
 import {
   USAGE_DATA_ASKED_VERSION_KEY,
@@ -220,8 +222,14 @@ export interface UsageDataService {
   askShown(): void;
   /** The first-run check opened Getting Started, whose block is the ask: stamp the asked marker. */
   markAskedAfterFirstRun(): void;
-  /** Reset my ID (§5.7). Resolves once applied and written. Never rejects. */
-  reset(): Promise<void>;
+  /**
+   * Reset my ID (§5.7). Resolves once applied and on disk, with `true`, so a
+   * kill afterwards cannot bring the old ID back. `false` when there was no ID
+   * to reset, or when the write failed: the new ID then holds for this run,
+   * the write is retried, and nothing is sent under it until it has landed.
+   * Never rejects.
+   */
+  reset(): Promise<boolean>;
   /** Delete my data (§5.7): queue the erase and send it at once. Resolves after that attempt. Never rejects. */
   erase(): Promise<void>;
   /**
@@ -259,6 +267,7 @@ interface PreviewKey {
   readonly queue: UsageQueue;
   readonly lastSent: UsageState["lastSent"];
   readonly installId: string;
+  readonly installIds: readonly string[];
   readonly date: string;
   readonly status: UsageDataStatus;
   readonly inputs: Omit<SealInputs, "installId" | "traits" | "logger">;
@@ -270,6 +279,7 @@ function samePreviewKey(a: PreviewKey, b: PreviewKey): boolean {
     a.queue === b.queue &&
     a.lastSent === b.lastSent &&
     a.installId === b.installId &&
+    isDeepStrictEqual(a.installIds, b.installIds) &&
     a.date === b.date &&
     isDeepStrictEqual(a.status, b.status) &&
     isDeepStrictEqual(a.inputs, b.inputs)
@@ -281,6 +291,9 @@ const UNREADABLE = Symbol("unreadable");
 /** The debug line when a pending erase could not be written, so its request waits. */
 const ERASE_NOT_WRITTEN =
   "Usage data: the pending erase could not be written to the usage file; the erase is not sent until it is";
+
+/** The debug line when the state could not be written, so the report waits. */
+const REPORT_NOT_WRITTEN = "Usage data: the usage file could not be written; the report is not sent until it is";
 
 /**
  * An install report without its minutes. The reported minutes move in
@@ -337,6 +350,8 @@ class Service implements UsageDataService {
   private enabledSetting = false;
   /** `stop()` was called: no timer, request or subscription is started after it. */
   private stopped = false;
+  /** The last Reset my ID is not known to be on disk; {@link landState} clears it. */
+  private resetUnsaved = false;
   /** When the state was last written, on the {@link elapsed} clock. */
   private lastPersistAt = 0;
   private loggedNoEndpoint = false;
@@ -712,7 +727,8 @@ class Service implements UsageDataService {
   }
 
   /**
-   * The recorder's switch and the minute timer follow {@link collecting}.
+   * The recorder's switch follows {@link collecting}, and so does the minute
+   * timer, which also runs while a reset is unsaved: a paused run retries it too.
    * Switching on records the deck as it is into today: the recorder tracked
    * it while off, without describing it.
    */
@@ -724,9 +740,11 @@ class Service implements UsageDataService {
 
     if (switchedOn) this.recorder.recordLiveContexts();
 
-    if (on && this.minuteTimer === null) {
+    const ticking = on || (this.resetUnsaved && !this.stopped);
+
+    if (ticking && this.minuteTimer === null) {
       this.minuteTimer = this.scheduler.setInterval(() => this.minute(), MINUTE_MS);
-    } else if (!on && this.minuteTimer !== null) {
+    } else if (!ticking && this.minuteTimer !== null) {
       this.minuteTimer.cancel();
       this.minuteTimer = null;
     }
@@ -734,10 +752,15 @@ class Service implements UsageDataService {
 
   private minute(): void {
     try {
-      if (!this.collecting()) return;
+      // The opt-out or the reset this run could not write yet.
+      if (this.optOutPending() || this.resetUnsaved) this.landState();
 
-      // The opt-out this run could not write yet.
-      if (this.optOutPending()) this.landState();
+      if (!this.collecting()) {
+        // Ticking only for the reset: the timer ends once that is written.
+        this.applyCollecting();
+
+        return;
+      }
 
       const hadSession = this.capture.openSession !== null;
 
@@ -906,24 +929,39 @@ class Service implements UsageDataService {
     this.applyCollecting();
   }
 
-  async reset(): Promise<void> {
+  async reset(): Promise<boolean> {
     try {
       await this.start();
 
       if (this.phase !== "running" || this.state.installId === null) {
         this.logger.debug("Usage data: Reset my ID with no current id; nothing to reset");
 
-        return;
+        return false;
       }
 
       this.state.retiredIds = retireId(this.state.retiredIds, this.state.installId, this.today());
       this.state.installId = this.mintId();
       // Old-id and new-id rows in one request would link them; session reports carry no id and stay.
       this.state.queue = dropInstallReports(this.state.queue);
-      this.logger.debug("Usage data: the install id was reset");
-      this.persist();
+
+      // On disk before this resolves, not on the store's debounce: a kill in
+      // between would bring the id the user just retired back.
+      const landed = this.landState();
+
+      this.resetUnsaved = !landed;
+      this.applyCollecting();
+
+      this.logger.debug(
+        landed
+          ? "Usage data: the install id was reset"
+          : "Usage data: the install id was reset, but the usage file could not be written yet",
+      );
+
+      return landed;
     } catch (error: unknown) {
       this.logger.debug(`Usage data: Reset my ID failed: ${describeError(error)}`);
+
+      return false;
     }
   }
 
@@ -1101,9 +1139,21 @@ class Service implements UsageDataService {
 
       // One attempt a day, whatever it ends in: the next is after midnight UTC.
       // The development switch ignores the limit and leaves it as it is.
+      const nextSendAt = this.state.nextSendAt;
+
       if (!devNow) this.state.nextSendAt = utcDayStart(now) + DAY_MS;
 
-      this.persist();
+      // On disk before the request: rows sent under an id this computer never
+      // kept (a new one, after an opt-in or a reset) could not be named by
+      // Delete my data. Not written, nothing goes and the day's attempt is
+      // not used up; the next check tries again.
+      if (!this.landState()) {
+        this.state.nextSendAt = nextSendAt;
+        this.persist();
+        this.logger.debug(REPORT_NOT_WRITTEN);
+
+        return;
+      }
 
       // The id the envelope was packed under: Delete my data, Reset my ID or
       // an opt-out while the request is in flight replaces it.
@@ -1334,6 +1384,18 @@ class Service implements UsageDataService {
     );
   }
 
+  /**
+   * What a user quotes to ask for their data: the current id, then the retired
+   * ones, newest first, then any other whose erase has not been accepted yet,
+   * since the server still holds its summaries.
+   */
+  private installIds(): string[] {
+    const { installId, retiredIds, pendingErase } = this.state;
+    const retired = retiredIds.map((entry) => entry.id).reverse();
+
+    return [...new Set([...(installId === null ? [] : [installId]), ...retired, ...pendingErase])];
+  }
+
   async preview(): Promise<UsageDataPreview> {
     try {
       if (this.starting !== null) await this.starting;
@@ -1347,14 +1409,16 @@ class Service implements UsageDataService {
       lastSentDate: this.state.lastSent?.date ?? null,
       erasePending: this.state.pendingErase.length > 0,
       hasId: this.state.installId !== null || this.state.retiredIds.length > 0,
+      resetUnsaved: this.resetUnsaved && this.state.installId !== null,
       additions: this.additionsSinceYes(),
     };
+    const installIds = this.installIds();
     const lastSent = this.state.lastSent === null ? null : { ...this.state.lastSent };
 
     if (state !== "collecting" || this.state.installId === null) {
       this.previewCache = null;
 
-      return { status, nextSend: null, today: null, lastSent };
+      return { status, installIds, nextSend: null, today: null, lastSent };
     }
 
     let inputs: SealInputs;
@@ -1369,7 +1433,7 @@ class Service implements UsageDataService {
       this.logger.debug(`Usage data: reading today's preview failed: ${describeError(error)}`);
       this.previewCache = null;
 
-      return { status, nextSend: null, today: null, lastSent };
+      return { status, installIds, nextSend: null, today: null, lastSent };
     }
 
     const key: PreviewKey = {
@@ -1377,6 +1441,7 @@ class Service implements UsageDataService {
       queue: this.state.queue,
       lastSent: this.state.lastSent,
       installId: this.state.installId,
+      installIds,
       date: this.today(),
       status,
       inputs: {
@@ -1412,7 +1477,7 @@ class Service implements UsageDataService {
     }
 
     const nextSend = packEnvelope(queue)?.envelope ?? null;
-    const preview = { status, nextSend, today, lastSent };
+    const preview = { status, installIds, nextSend, today, lastSent };
 
     // The compared inputs are snapshotted, so a source that changes an object in place still misses.
     this.previewCache = { key: { ...key, inputs: structuredClone(key.inputs) }, preview };
@@ -1455,14 +1520,16 @@ class Service implements UsageDataService {
    * Write the state and land it now, synchronously: whether the store's save
    * went through and its synchronous flush reported the write landed (the
    * file store catches a failed write and answers `false`; a throw counts as
-   * a failure too). Never throws. What an erase request waits for (see
-   * {@link erase}), and what ends a pending opt-out, whose state it wrote.
+   * a failure too). Never throws. What every request waits for (see
+   * {@link erase} and {@link _sendCheck}) and Reset my ID resolves on, and what ends a pending opt-out, whose state it wrote.
    */
   private landState(): boolean {
     if (!this.persist() || this.store === null) return false;
 
     try {
       if (this.store.flushSync()) {
+        this.resetUnsaved = false;
+
         if (this.optOutPending()) this.settings.remove([USAGE_DATA_OPT_OUT_PENDING_KEY]);
 
         return true;

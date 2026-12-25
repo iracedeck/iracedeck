@@ -22,7 +22,7 @@
  * caution buttons cannot drift from each other's wording.
  */
 import type { SessionClass } from "@iracedeck/event-bus";
-import { readSubSessionId, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { isYellowFlagActive, readSubSessionId, type TelemetryData } from "@iracedeck/iracing-sdk";
 import {
   classifySession,
   isOvalTrack,
@@ -119,6 +119,11 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * accepted and play nothing. Every Fuel button declares it, the countdown run
  * too: it puts the car on a racing lap but shows no green flag, and in a race
  * the translator keeps the last lap marked until one.
+ *
+ * `no-yellow-shown` — the translator's latest tick shows no yellow or caution
+ * (#1871). The "Yellow cleared" speak gate asks the same predicate of the same
+ * telemetry and refuses the line while one is up, so the button would be
+ * accepted and play nothing.
  */
 export type ShortcutPrecondition =
   | "player-car-index"
@@ -131,7 +136,8 @@ export type ShortcutPrecondition =
   | "session-classified"
   | "race-session"
   | "translator-session-current"
-  | "before-final-lap";
+  | "before-final-lap"
+  | "no-yellow-shown";
 
 /** The live harness state a precondition is checked against, read by the route on every start. */
 export type HarnessPreconditionState = {
@@ -347,6 +353,13 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       '"hot-lap" telemetry preset (racing, no flag shown); in a race also show a green flag for one tick ' +
       "(SessionFlags with the Green bit, 4), since a race keeps its last lap marked until a green says it went on. " +
       "Tick once and press again.",
+  },
+  "no-yellow-shown": {
+    satisfied: (state) => !isYellowFlagActive(state.translatorTelemetry),
+    reason:
+      "A yellow or caution flag is out in the telemetry, and the Race Engineer never says it has cleared while one is: " +
+      "the line would be refused as it reached the radio. Patch SessionFlags to 0 and tick once, then press again. " +
+      'Clearing a local yellow this way also makes the translator announce "Yellow cleared" itself, three seconds later.',
   },
   "translator-session-current": {
     satisfied: translatorSeesMockSession,

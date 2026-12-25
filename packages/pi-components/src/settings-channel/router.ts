@@ -48,15 +48,14 @@
  * from a socket the router already discarded can never run the "refused"
  * fallback against a newer live attempt.
  *
- * On switch-over the frames sdpi queued while the channel was being set up
- * replay to the loopback — but a queued `setGlobalSettings` carries sdpi's
- * WHOLE snapshot, which at that point is the deck host's copy (delivered by
- * the push that triggered a late switch). Replaying it verbatim would write
- * every key on which that copy had drifted from the plugin's store back to
- * the host-era value, and nothing later corrects it. So the replay is
- * REBASED: only the keys that differ from the host snapshot sdpi based the
- * write on are sent (a partial the plugin's fake host merges); a
- * `setGlobalSettings` that changed nothing is dropped.
+ * Every `setGlobalSettings` that goes to the loopback is REBASED (`rebase.ts`,
+ * #1931): sdpi sends its WHOLE snapshot, which may be older than the plugin's
+ * store, so only the keys that differ from the last global settings this page
+ * was handed are sent (a partial the plugin's fake host merges), and a save
+ * that changed nothing is dropped. That covers a page that has not yet heard
+ * of a change made elsewhere, and the frames sdpi queued while the channel was
+ * being set up, whose snapshot is the deck host's copy and may have drifted.
+ * A save that goes to the deck host stays whole: the host replaces its copy.
  *
  * `onHostClose()` closes any open loopback and clears the timer. If the host
  * socket closes before the bootstrap ever completed (`idle`/`bootstrapping` —
@@ -70,13 +69,14 @@
  * Pure: no DOM, no sockets — both bridges (Elgato/Mirabox `pi-settings-bridge`
  * and the Ulanzi PI bridge) supply the transports.
  */
+import { createSettingsRebaser, type PiFrame } from "./rebase.js";
+
+export type { PiFrame };
 
 export interface SettingsChannel {
   port: number;
   token: string;
 }
-
-export type PiFrame = Record<string, unknown> & { event?: unknown; payload?: unknown };
 
 export interface LoopbackSocket {
   send(frame: PiFrame): void;
@@ -169,6 +169,8 @@ export function createSettingsChannelRouter(deps: SettingsChannelRouterDeps): Se
     action: deps.identity.action,
   });
 
+  const rebaser = createSettingsRebaser();
+
   let state: RouterState = "idle";
   let queue: PiFrame[] = [];
   let timer: unknown;
@@ -208,36 +210,22 @@ export function createSettingsChannelRouter(deps: SettingsChannelRouterDeps): Se
     stale?.close();
   };
 
-  const hostSnapshotOf = (frame: PiFrame | undefined): Record<string, unknown> | undefined => {
-    const settings = (frame?.payload as { settings?: unknown } | undefined)?.settings;
+  /** Every frame to sdpi goes through here, so the rebaser's base is what the page holds. */
+  const deliver = (frame: PiFrame): void => {
+    const crossed = rebaser.received(frame);
 
-    return settings !== null && typeof settings === "object" && !Array.isArray(settings)
-      ? (settings as Record<string, unknown>)
-      : undefined;
+    deps.toPi(frame);
+
+    // The push may have crossed a save of this page: read what the store holds
+    // now. Always the case for a save queued before the switch-over, which goes
+    // out behind the router's own read.
+    if (crossed && state === "loopback") loop?.send(bootstrapFrame());
   };
 
-  /**
-   * A queued `setGlobalSettings` reduced to the keys that actually differ from
-   * the host snapshot sdpi built it from (see the module doc); undefined when
-   * nothing differs. Frames without a comparable snapshot pass through whole.
-   */
-  const rebaseForLoopback = (frame: PiFrame): PiFrame | undefined => {
-    if (frame.event !== "setGlobalSettings") return frame;
+  const sendToLoopback = (frame: PiFrame): void => {
+    const rebased = rebaser.toSend(frame);
 
-    const base = hostSnapshotOf(lastHostPayload);
-    const payload = frame.payload;
-
-    if (base === undefined || payload === null || typeof payload !== "object" || Array.isArray(payload)) return frame;
-
-    const changed: Record<string, unknown> = {};
-
-    for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
-      if (!(key in base) || JSON.stringify(base[key]) !== JSON.stringify(value)) changed[key] = value;
-    }
-
-    if (Object.keys(changed).length === 0) return undefined;
-
-    return { ...frame, payload: changed };
+    if (rebased !== undefined) loop?.send(rebased);
   };
 
   const fallbackWith = (frame: PiFrame | undefined, why: string): void => {
@@ -250,7 +238,7 @@ export function createSettingsChannelRouter(deps: SettingsChannelRouterDeps): Se
     state = "fallback";
     deps.warn(why);
 
-    if (frame !== undefined) deps.toPi(frame);
+    if (frame !== undefined) deliver(frame);
 
     flushTo(deps.toHost);
   };
@@ -289,14 +277,10 @@ export function createSettingsChannelRouter(deps: SettingsChannelRouterDeps): Se
       clearTimer();
       state = "loopback";
       loop?.send(bootstrapFrame());
-      // Replay what sdpi queued while the channel was being set up — with
-      // any setGlobalSettings rebased onto the host snapshot it was built
-      // from (module doc), so a host-era value never overwrites the store.
-      flushTo((frame) => {
-        const rebased = rebaseForLoopback(frame);
-
-        if (rebased !== undefined) loop?.send(rebased);
-      });
+      // Replay what sdpi queued while the channel was being set up, rebased
+      // like every loopback save (module doc), so a host-era value never
+      // overwrites the store.
+      flushTo(sendToLoopback);
     };
 
     const handlers: LoopbackHandlers = {
@@ -316,7 +300,7 @@ export function createSettingsChannelRouter(deps: SettingsChannelRouterDeps): Se
         switchToLoopback();
       },
       onMessage: (frame) => {
-        if (isCurrent() && state === "loopback") deps.toPi(frame);
+        if (isCurrent() && state === "loopback") deliver(frame);
       },
       onClose: () => {
         if (!isCurrent()) return;
@@ -373,7 +357,7 @@ export function createSettingsChannelRouter(deps: SettingsChannelRouterDeps): Se
           queue.push(frame);
           break;
         case "loopback":
-          loop?.send(frame);
+          sendToLoopback(frame);
           break;
         default:
           deps.toHost(frame);
@@ -415,7 +399,7 @@ export function createSettingsChannelRouter(deps: SettingsChannelRouterDeps): Se
         case "loopback":
           break; // the store is truth; the host copy is not
         default: {
-          deps.toPi(frame);
+          deliver(frame);
 
           if (channel && !sameChannel(lastTried, channel)) {
             lastHostPayload = frame;

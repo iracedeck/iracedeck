@@ -24,6 +24,7 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | `git push` of the `integration` branch | deny | that branch is local (#1520) |
 | `gh pr create` | deny on a title that is not `<type>(<scope>): … (#<issue>)` | PR title discipline |
 | `gh pr merge` | deny unless OPEN, `--squash` (`--merge` for a `release/*` head), pinned with `--match-head-commit <head>` (#1820), APPROVED, every check green, not BLOCKED/DIRTY and CodeRabbit reviewed the current head; one plain merge per command, in `iracedeck/iracedeck` only; `--admin` passes only a prose-only or wholly-Dependabot PR (`build-and-commit.md` *Merging*), else asks or refuses. Mechanics: `hook-merge-gate.md` | approval and checks are head-specific |
+| `gh api` that merges, sets a PR title, makes a tag or files an issue | as its `gh` / `git` spelling: deny a merge (it goes through `scripts/merge-pr.mjs`), a bad title, an owner at filing; ask on a tag or release | cloud threads have no other spelling (#2004) |
 | `git commit` with a spec on a non-master branch | deny | specs commit to master only |
 | `git commit` ADDING a spec with no header block, no Out-of-scope section or no Testing/Verification section | deny | the required sections (`specs-and-plans.md`); forward-only |
 | `git commit` of any spec carrying a raw control byte other than tab, LF and CR | deny, naming the line | a spec-only push runs no CI (#1466) |
@@ -41,6 +42,8 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | `gh project item-edit`, or a raw write to a Projects v2 item's field or position it can read (the gaps: `hook-internals.md`) | deny, naming the `lib.mjs` helpers | lanes move only through the helpers (`roadmap-board.md`, #1574) |
 | `--fix` on a code-review invocation | deny | report only |
 | `pnpm build --force`, a piped `pnpm build/test/…` without `pipefail`, vitest under any package runner (`pnpm exec vitest`, `npx vitest@latest`, `vitest>log`), `pnpm --filter <pkg> <script>` the package lacks, `--body @-`, a short sha on `gh run list --commit`, `jq`, a heredoc carrying a doubled-backslash Windows path, `IRACEDECK_MOCK=0`, `git show <ref/with/slash>:<.dot-path>` without `MSYS_NO_PATHCONV`, `git diff master..X` | deny with the correction | the command-shape traps recorded in memory |
+
+**In a claude.ai project thread** none of this fires, not even installed as user hooks (seen 2026-12-25, #2004): hold every row by hand (`cloud-thread` skill).
 
 ## Rules
 

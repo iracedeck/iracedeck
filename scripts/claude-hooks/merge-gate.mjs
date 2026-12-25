@@ -703,7 +703,8 @@ export function mergeGateVerdict(c, ctx) {
   // Read where the merge runs (the chained `cd`s move it) with the repository
   // it names, so a branch's PR is the branch the merge sees.
   const pr = ctx.prView(ref, ahead.dir, named && !repoOfUrl(ref) ? named : undefined);
-  if (!pr) return `Could not read the PR${ref ? ` "${ref}"` : " for this branch"} with gh; refusing to merge blind.`;
+  if (!pr)
+    return `Could not read the PR${ref ? ` "${ref}"` : " for this branch"} with gh; refusing to merge blind. Where GitHub refuses \`gh pr\` itself (a cloud thread), merge with \`node scripts/merge-pr.mjs <pr>\`.`;
   // Whatever gh resolved the repository from — a checkout the chain moved
   // into, an inherited GH_REPO — the URL it returns says which PR it read.
   const prRepo = repoOfUrl(pr.url);
