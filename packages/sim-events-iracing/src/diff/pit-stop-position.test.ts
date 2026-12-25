@@ -45,7 +45,7 @@ const ALL_ON_CIRCUIT: readonly (CarPitPlace | null)[] = Array<CarPitPlace | null
 
 /** A seeded pit-place tracker whose baseline is `places`. */
 function tracker(places: readonly (CarPitPlace | null)[]): CarPitPlaceState {
-  return { places: [...places], seeded: true };
+  return { places: [...places], episodes: [], seeded: true };
 }
 
 /** A race tick with the player at `place`; `overrides` win. */
@@ -122,6 +122,8 @@ type StepOptions = {
   frozen?: ReadonlySet<number>;
   /** This tick's stall visit; defaults to the one `updateStallVisit` reads ({@link Race.stallState}). */
   visit?: StallVisit | null;
+  /** Whether the player's approach is not confirmed yet this tick (#1728); defaults to `false`. */
+  approachUnconfirmed?: boolean;
   /** This tick's session info; defaults to the race's {@link Race.sessionInfo}. */
   sessionInfo?: Record<string, unknown> | null;
 };
@@ -142,11 +144,13 @@ class Race {
   step(place: Place, options: StepOptions = {}, overrides: Partial<TelemetryData> = {}): boolean {
     const t = tick(place, overrides);
     const tickIndex = this.holds.length;
-    const visit = updateStallVisit(this.stallState, t, []);
+    const approachUnconfirmed = options.approachUnconfirmed ?? false;
+    const visit = updateStallVisit(this.stallState, t, [], approachUnconfirmed);
     const held = diffPitStopPosition(
       this.slice,
       t,
       options.visit === undefined ? visit : options.visit,
+      approachUnconfirmed,
       options.positions ?? order(this.position),
       options.frozen ?? new Set(),
       options.sessionInfo === undefined ? this.sessionInfo : options.sessionInfo,
@@ -154,7 +158,7 @@ class Race {
       options.isMultiClass === undefined ? false : options.isMultiClass,
       PLAYER,
       this.now,
-      (event) => this.events.push({ tick: tickIndex, event, inPitLane: playerInPitLane(t) }),
+      (event) => this.events.push({ tick: tickIndex, event, inPitLane: playerInPitLane(t, approachUnconfirmed) }),
     );
 
     this.holds.push(held);
@@ -166,7 +170,7 @@ class Race {
   /** `n` ticks at `place` the diff never ran on: the order step threw, the stall visit did not. */
   missed(n: number, place: Place): void {
     for (let k = 0; k < n; k++) {
-      updateStallVisit(this.stallState, tick(place), []);
+      updateStallVisit(this.stallState, tick(place), [], false);
       this.now += TICK_MS;
     }
   }
@@ -237,6 +241,52 @@ function driveOutAndSettle(race: Race, rejoinAt: number): void {
 function payload(position: number, placesLost: number, previousPosition = 5): Record<string, unknown> {
   return { placesLost, previousPosition, position, isMultiClass: false };
 }
+
+describe("diffPitStopPosition: the pit lane begins once the entry is confirmed (#1728)", () => {
+  const unconfirmed: StepOptions = { approachUnconfirmed: true };
+
+  it("opens no window for a racing line that clips the approach zone", () => {
+    const race = new Race();
+
+    for (let lap = 0; lap < 3; lap++) {
+      race.run(4, "circuit");
+      race.step("approach", unconfirmed);
+      race.step("approach", unconfirmed);
+    }
+
+    race.run(SETTLE_TICKS + 5, "circuit");
+
+    expect(race.holds.some(Boolean)).toBe(false);
+    expect(race.events).toEqual([]);
+  });
+
+  it("opens on the confirming tick with the position from before the zone", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    // A place lost braking in the zone, before the entry is confirmed.
+    race.position = 6;
+    expect(race.step("approach", unconfirmed)).toBe(false);
+    expect(race.step("approach", unconfirmed)).toBe(false);
+    expect(race.step("pitRoad")).toBe(true);
+    race.run(4, "stall");
+    driveOutAndSettle(race, 8);
+
+    expect(race.published).toEqual([payload(8, 3)]);
+  });
+
+  it("reads on time through a clip inside the ten seconds after the rejoin", () => {
+    const race = new Race();
+    const blend = driveStopToBlendLine(race, 8);
+
+    race.run(4, "circuit");
+    race.step("approach", unconfirmed);
+    race.step("approach", unconfirmed);
+    race.run(SETTLE_TICKS, "circuit");
+
+    expect(race.events.map((e) => e.tick)).toEqual([blend + SETTLE_TICKS]);
+  });
+});
 
 describe("diffPitStopPosition: an ordinary stop", () => {
   it("publishes P5 → P8 on the first tick 10 s after the blend-line tick, and not before", () => {
@@ -1858,9 +1908,23 @@ describe("keepPitStopPositionAcrossReplay", () => {
     ]);
   });
 
+  it("records a car on an approach not confirmed yet as in the pit lane (#1728)", () => {
+    const approaching = tracker(ALL_ON_CIRCUIT);
+
+    approaching.episodes[6] = {
+      startPct: 0.9,
+      last: { pct: 0.9, sessionTime: 1, sessionTick: 60 },
+      seen: { sessionTime: 1, sessionTick: 60 },
+      away: false,
+    };
+
+    expect(keepPitStopPositionAcrossReplay(open, new Set(), approaching).entryPlacesBeforeReplay).toEqual(["pitLane"]);
+  });
+
   it("records no place for any car from a tracker that has not seeded", () => {
     const stale: CarPitPlaceState = {
       places: ["pitLane", "pitLane", "pitLane", "pitLane", "pitLane", "pitLane", "pitLane"],
+      episodes: [],
       seeded: false,
     };
 

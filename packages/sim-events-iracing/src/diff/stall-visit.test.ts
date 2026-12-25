@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 
 import { createInitialState, createStallVisitState, type StallVisitState } from "../state.js";
 import { TrackType } from "../track-type.js";
+import { diffPitApproach } from "./pit-approach.js";
 import { diffPitLane } from "./pit-lane.js";
 import { isDrivingOnCircuit, type StallVisit, updateStallVisit } from "./stall-visit.js";
 import type { PendingEvent } from "./types.js";
@@ -57,8 +58,12 @@ const PLACED_DEPARTING: StallVisit = { driveIn: false, departed: true, arrival: 
 const TOWED: StallVisit = { driveIn: false, departed: false, arrival: "placed" };
 const TOWED_DEPARTING: StallVisit = { driveIn: false, departed: true, arrival: "placed" };
 
-const step = (state: StallVisitState, t: TelemetryData, pending: PendingEvent[] = []): StallVisit =>
-  updateStallVisit(state, t, pending);
+const step = (
+  state: StallVisitState,
+  t: TelemetryData,
+  pending: PendingEvent[] = [],
+  approachUnconfirmed = false,
+): StallVisit => updateStallVisit(state, t, pending, approachUnconfirmed);
 
 describe("isDrivingOnCircuit", () => {
   it("is true in the car, in the world, off pit road and out of the box", () => {
@@ -342,6 +347,18 @@ describe("updateStallVisit — arrival (issue #1756)", () => {
     expect(arrivals([onCircuit(), onPitRoad(), inStall(), unread(), unread(), inStall()]).at(-1)).toBe("driven");
   });
 
+  it("reads no arrival off an approach zone the car only clipped (#1728): a tow after it is placed", () => {
+    const state = createStallVisitState();
+    const zone = onCircuit({ PlayerTrackSurface: TrkLoc.AproachingPits });
+
+    step(state, onCircuit());
+    step(state, zone, [], true);
+    step(state, onCircuit());
+    step(state, inGarage());
+
+    expect(step(state, inStall()).arrival).toBe("placed");
+  });
+
   it("is null when the car was never seen on the circuit", () => {
     expect(arrivals([inStall(), inStall()])).toEqual([null, null]);
     expect(arrivals([inGarage(), inStall(), onPitRoad(), inStall()]).at(-1)).toBeNull();
@@ -355,9 +372,13 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): StallVisit[] {
   return ticks.map((tick, i) => {
     const pending: PendingEvent[] = [];
 
-    diffPitLane(state, tick, TrackType.RoadCourse, i * 1000, (e) => pending.push(e));
+    diffPitLane(state, tick, (e) => pending.push(e));
 
-    return updateStallVisit(state.stallVisit, tick, pending);
+    const approachUnconfirmed = diffPitApproach(state.pitApproach, tick, TrackType.RoadCourse, null, i * 1000, (e) =>
+      pending.push(e),
+    );
+
+    return updateStallVisit(state.stallVisit, tick, pending, approachUnconfirmed);
   });
 }
 

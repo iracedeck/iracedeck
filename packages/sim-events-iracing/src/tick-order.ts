@@ -49,6 +49,7 @@ import { OPPONENT_FLAGS_EVENTS } from "./diff/opponent-flags.js";
 import { OPPONENT_PIT_EVENTS } from "./diff/opponent-pit.js";
 import { OVERTAKES_EVENTS } from "./diff/overtakes.js";
 import { PACE_LAPS_EVENTS } from "./diff/pace-laps.js";
+import { PIT_APPROACH_EVENTS } from "./diff/pit-approach.js";
 import { PIT_BOX_COUNTDOWN_EVENTS } from "./diff/pit-box-countdown.js";
 import { PIT_LANE_LANDMARKS_EVENTS } from "./diff/pit-lane-landmarks.js";
 import { PIT_LANE_EVENTS } from "./diff/pit-lane.js";
@@ -166,6 +167,7 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "diffLaps", source: "diff/laps.ts", via: "pending", events: LAPS_EVENTS },
   { stage: "diffLimiter", source: "diff/limiter.ts", via: "pending", events: LIMITER_EVENTS },
   { stage: "diffPitLane", source: "diff/pit-lane.ts", via: "pending", events: PIT_LANE_EVENTS },
+  { stage: "diffPitApproach", source: "diff/pit-approach.ts", via: "pending", events: PIT_APPROACH_EVENTS },
   { stage: "diffStartLights", source: "diff/start-lights.ts", via: "pending", events: START_LIGHTS_EVENTS },
   { stage: "diffPaceLaps", source: "diff/pace-laps.ts", via: "pending", events: PACE_LAPS_EVENTS },
   { stage: "diffRollingStart", source: "diff/rolling-start.ts", via: "pending", events: ROLLING_START_EVENTS },

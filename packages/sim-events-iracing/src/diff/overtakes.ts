@@ -36,7 +36,9 @@
  *      moment the user connects.
  *   5. **Sustainment.** New position must hold for `OVERTAKE_HOLD_MS`
  *      (3000 ms). Filters wheel-to-wheel oscillation that swaps the lead
- *      every corner.
+ *      every corner. Longer while one of its cars is on an approach with no
+ *      pit entry confirmed (#1728), `OVERTAKE_PIT_ENTRY_WAIT_MS` at the most;
+ *      and nothing is judged while the player is on one.
  *   6. **Sim-glitch filter.** A jump of more than `OVERTAKE_MAX_JUMP`
  *      positions in a single tick is treated as a teleport / tow / DC
  *      and ignored.
@@ -180,12 +182,26 @@ import type { CanonicalOrderSource } from "../race-order.js";
 import { createOvertakesState, type OvertakesState, type PitCycleState, type SettledPositions } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { CarPitPlaceTick } from "./car-pit-place.js";
-import { type ConsumedCrossing, type Crossing, detectCrossings } from "./crossing-cause.js";
+import {
+  type ConsumedCrossing,
+  type Crossing,
+  type CrossingFacts,
+  detectCrossings,
+  settleAwaitedPitEntries,
+} from "./crossing-cause.js";
 import { classScreenMiss, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
 
 export const OVERTAKE_HOLD_MS = 3000;
+/**
+ * The longest a pending change waits, from the crossing, for a car in it to
+ * settle an approach whose pit entry is not confirmed yet (#1728). An approach
+ * confirms within about 100 m, some 4 to 6 s for a car slowing to pit speed;
+ * a car that stops or disappears in the zone settles nothing, and the change
+ * is then judged without it.
+ */
+export const OVERTAKE_PIT_ENTRY_WAIT_MS = 10_000;
 /**
  * The largest change in one tick read as a real gain or loss; a bigger jump is
  * a teleport (rule 6 above). The `overtake.lost` catalog doc states this value
@@ -279,6 +295,12 @@ export type OvertakeTickValues = {
    * overtake, and the first tick after it seeds silently.
    */
   heldForPitStop: boolean;
+  /**
+   * Whether the player is in the approach zone with no pit entry confirmed
+   * (`diffPitApproach`'s return, #1728): the diff then judges and publishes
+   * nothing.
+   */
+  approachUnconfirmed: boolean;
   /**
    * The pit-place tracker's view this tick (`stepCarPitPlaces`,
    * `diff/car-pit-place.ts`), read by the crossing classifier (issue #943);
@@ -472,6 +494,13 @@ export function diffOvertakes(
     return NO_CROSSINGS;
   }
 
+  // The player is on an approach whose entry is not confirmed (#1728): the diff
+  // goes on collecting, and judges and publishes nothing. Confirmed, the stop
+  // window opens and drops what is pending, so a place lost while slowing into
+  // the pits is the stop's; after a clip it is judged a moment later.
+  const judging = !values.approachUnconfirmed;
+  const facts: CrossingFacts = { ...values, now };
+
   const fromRetirement = (): boolean =>
     isRetirementGain(
       slice.previousOrder,
@@ -504,7 +533,7 @@ export function diffOvertakes(
     positions,
     playerCarIdx,
     { paceCarIdx: values.paceCarIdx, carClasses, isMultiClass: classSpace },
-    values,
+    facts,
     runUnit,
   );
 
@@ -517,6 +546,11 @@ export function diffOvertakes(
   if (slice.pendingGainPos > 0) collectGained(pitCycle, crossings);
 
   if (slice.pendingLossPos > 0) collectLost(pitCycle, crossings);
+
+  // A car crossed on its way into the pits whose entry is confirmed only now
+  // (#1728) makes its crossing a pit one, before the change is judged below.
+  settleAwaitedPitEntries(pitCycle.pendingGainCrossings, facts);
+  settleAwaitedPitEntries(pitCycle.pendingLossCrossings, facts);
 
   let consumed: readonly ConsumedCrossing[] = NO_CROSSINGS;
   let gainConfirmed = false;
@@ -534,7 +568,7 @@ export function diffOvertakes(
   // ── Confirm pending GAIN ──────────────────────────────────────────────
   if (slice.pendingGainPos > 0) {
     if (currentPos <= slice.pendingGainPos) {
-      if (now - slice.pendingGainTime >= OVERTAKE_HOLD_MS) {
+      if (judging && isHoldOver(slice.pendingGainTime, pitCycle.pendingGainCrossings, now)) {
         const carBehindIdx = classSpace
           ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCarIdx).behindIdx
           : findCarIdxAtPosition(positions, currentPos + 1);
@@ -676,7 +710,7 @@ export function diffOvertakes(
   // ── Confirm pending LOSS ──────────────────────────────────────────────
   if (slice.pendingLossPos > 0) {
     if (currentPos >= slice.pendingLossPos) {
-      if (now - slice.pendingLossTime >= OVERTAKE_HOLD_MS) {
+      if (judging && isHoldOver(slice.pendingLossTime, pitCycle.pendingLossCrossings, now)) {
         const carAheadIdx = classSpace
           ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCarIdx).aheadIdx
           : findCarIdxAtPosition(positions, currentPos - 1);
@@ -826,7 +860,7 @@ export function diffOvertakes(
   }
 
   // ── Close the burst ───────────────────────────────────────────────────
-  if (pitCycle.burst !== null) {
+  if (judging && pitCycle.burst !== null) {
     closeBurstWhenDue(
       slice,
       pitCycle,
@@ -872,6 +906,20 @@ function roundTripBaseline(slice: OvertakesState, pitCycle: PitCycleState): numb
   const burst = pitCycle.burst;
 
   return burst === null || burst.places < 1 ? slice.lastCalledPosition : slice.lastCalledPosition - burst.withheld;
+}
+
+/**
+ * Whether a pending change has been held long enough to be judged: for
+ * {@link OVERTAKE_HOLD_MS}, and while one of its cars is on an approach whose
+ * pit entry is not confirmed yet (#1728), until that settles, for
+ * {@link OVERTAKE_PIT_ENTRY_WAIT_MS} from its crossing at the most.
+ */
+function isHoldOver(since: number, crossings: readonly Crossing[], now: number): boolean {
+  const awaiting = crossings.some(
+    ({ awaitingPitEntrySince: madeAt }) => madeAt !== undefined && now - madeAt < OVERTAKE_PIT_ENTRY_WAIT_MS,
+  );
+
+  return !awaiting && now - since >= OVERTAKE_HOLD_MS;
 }
 
 /** A confirmed gain with a pit crossing and no racing one (issue #943, decision 2); a retirement crossing rides along. */

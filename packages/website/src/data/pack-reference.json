@@ -2802,7 +2802,7 @@
       "id": "pit-crew.pit-readback-entry",
       "family": "pit-readback",
       "event": "pitService.readbackRequested",
-      "description": "You reach the pit-lane approach zone under your own power, change the queued service while still on pit road, or have been in the pre-start formation for about five seconds.",
+      "description": "You drive into the pits under your own power, change the queued service while still on pit road, or have been in the pre-start formation for about five seconds.",
       "frame": "radio",
       "weight": 10,
       "weightBand": "CHATTER",

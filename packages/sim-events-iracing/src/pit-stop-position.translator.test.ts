@@ -144,6 +144,7 @@ class Field {
       SessionState: SessionState.Racing,
       SessionFlags: 0,
       SessionNum: this.sessionNum,
+      SessionTime: 100 + index * (TICK_MS / 1000),
       IsOnTrack: true,
       IsReplayPlaying: false,
       PlayerTrackSurface: PLAYER_SURFACE[place],
@@ -168,6 +169,11 @@ class Field {
       CarIdxLapCompleted: this.progress.map((p, i) => (inWorld(i) ? Math.floor(p) : -1)),
       CarIdxLapDistPct: this.progress.map((p, i) => (inWorld(i) ? p - Math.floor(p) : -1)),
       CarIdxTrackSurface: this.surface.map((s, i) => (i === 0 ? PLAYER_SURFACE[place] : s)),
+      // A field car on a pit surface is past the pit-road line, so its entry is
+      // confirmed on the tick it turns in (#1728).
+      CarIdxOnPitRoad: this.surface.map((s, i) =>
+        i === 0 ? place === "pitRoad" || place === "stall" : s === TrkLoc.AproachingPits || s === TrkLoc.InPitStall,
+      ),
       CarIdxClass: this.progress.map(() => 1),
       ...overrides,
     } as TelemetryData);
@@ -379,6 +385,7 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
     { visit: "a stop", stallTicks: 10 },
     { visit: "a drive-through", stallTicks: 0 },
   ])("drops an open pitted-cars burst silently on the tick the hold starts, on $visit (#943)", ({ stallTicks }) => {
+    sessionInfo = { ...sessionInfo, WeekendInfo: { SimMode: "full", TrackID: 1, TrackLength: "20.00 km" } };
     // Car 4, just ahead, sits in its box: the player passes it on the
     // circuit, a gain on a pitted car, and the burst opens once it confirms.
     field.surface[4] = TrkLoc.InPitStall;
@@ -387,15 +394,18 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
     expect(field.progress[0]).toBeGreaterThan(field.progress[4]!);
     expect(translatorState().pitCycle.burst?.places).toBe(1);
 
-    // The player turns in before the burst is past the pits or quiet: the
-    // approach lane is off pit road, so only the hold puts the diff on its
-    // reset path, and the burst goes on that tick.
+    // The player turns in before the burst is past the pits or quiet. The
+    // entry is confirmed by the distance driven, on the third tick in the zone
+    // (0.003 lap of 20 km is 60 m a tick, #1728); that tick is off pit road, so
+    // only the hold puts the diff on its reset path, and the burst goes on it.
+    field.run(2, "approach");
+    expect(slice().open).toBe(false);
+    expect(translatorState().pitCycle.burst?.places).toBe(1);
     field.tick("approach");
     expect(slice().open).toBe(true);
     expect(translatorState().pitCycle.burst).toBeNull();
     expect(translatorState().pitCycle.pendingGainCrossings).toEqual([]);
 
-    field.run(1, "approach");
     field.run(stallTicks > 0 ? 4 : 20, "pitRoad");
     field.run(stallTicks, "stall");
     field.run(stallTicks > 0 ? 4 : 20, "pitRoad");

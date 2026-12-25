@@ -498,7 +498,11 @@ export function diffPitLaneLandmarks(
  * {@link IRACING_SESSION_TICKS_PER_S}. `NaN` when neither clock moved forward,
  * which no move is plausible in.
  */
-function elapsedSeconds(prev: PitLaneLandmarkCarTick, sessionTime: number, sessionTick: number): number {
+export function elapsedSeconds(
+  prev: Pick<PitLaneLandmarkCarTick, "sessionTime" | "sessionTick">,
+  sessionTime: number,
+  sessionTick: number,
+): number {
   const elapsed = sessionTime - prev.sessionTime;
 
   if (Number.isFinite(elapsed) && elapsed > 0) return elapsed;

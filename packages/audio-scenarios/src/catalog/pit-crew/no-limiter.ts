@@ -91,8 +91,9 @@ export const NO_LIMITER_ENTRY: ScenarioContract = {
   // stall -- clicking Drive, a tow, a reset -- is one of those edges, so the
   // reminder played to a driver who had not driven anywhere. `approaching` is
   // the pit-entry signal the readback already uses: it never fires for a car
-  // that appears in its stall, on any track type, and it lands a few seconds
-  // BEFORE the speed line, which is when a reminder about the limit helps.
+  // that appears in its stall, on any track type, nor for a racing line that
+  // clips the approach zone (#1728). It lands before the speed line where the
+  // approach is longer than 100 m, and at the line where it is shorter.
   when: {
     event: "pitLane.approaching",
     where: (e) => lacksPitLimiter(e.telemetry as TelemetryData | null),
