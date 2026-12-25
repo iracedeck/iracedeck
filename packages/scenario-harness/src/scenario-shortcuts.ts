@@ -1128,6 +1128,15 @@ const CAUTION_RACE_LAP_DIST_PCT = [
   0.58,
 ];
 
+/**
+ * What the three caution buttons that carry the position call need: the lineup's
+ * own rule first, whose reason speaks of the caution, then the single-class
+ * roster their race order is indexed for (issue #1874). In a multi-class race
+ * the call says the place in class, which this order does not carry, so the
+ * caution would play with the position missing.
+ */
+const CAUTION_POSITION_REQUIRES: readonly ShortcutPrecondition[] = ["player-car-index", "race-preset-roster"];
+
 /** The one-to-go step's patch beyond its flags: the race order the position line reads. */
 const CAUTION_RACE_ORDER_PATCH = {
   CarIdxLapCompleted: CAUTION_RACE_LAP_COMPLETED,
@@ -1283,7 +1292,7 @@ const CAUTION_RESTART_SHORTCUT: TelemetrySequenceShortcut = {
   id: "flag-caution-restart",
   category: "Flags",
   label: "Caution → restart",
-  requires: ["player-car-index"],
+  requires: CAUTION_POSITION_REQUIRES,
   description:
     'Drives the TRANSLATOR through a full-course caution and its restart, replaying the flag states of one captured at an oval, about 30 s end to end, plus a double-file pace lineup (car "42" restarting 7th, behind car number 8) so the follow-car lines have something to say. Apply a session preset and the hot-lap telemetry preset first — the run is refused without a session preset, since the caution lines read the driver list to know which car is yours. The LANE wording is oval-only: on "race-oval" the follow line names the line you form up in ("take the inside line, behind... car eight"), and on "race" — the same 18-car roster, on a road course — that clause is silent while everything else is identical. Expect the caution-waving line, the follow line, the two-to-green line with the car to follow, the one-lap-to-green line, the position line ("We\'re currently seven" — the player\'s lap distance is driven through 35% of the last lap), the green-held line — then SILENCE: no green-flag line (the start signal suppresses it), no "Go, go, go!" (the restart\'s own line owns this moment — issue #1127), and no "Yellow cleared." (hearing one is issue #1127 back). Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
@@ -1374,7 +1383,7 @@ const CAUTION_LINEUP_CHANGE_SHORTCUT: TelemetrySequenceShortcut = {
   id: "flag-caution-lineup-change",
   category: "Flags",
   label: "Caution → lineup change",
-  requires: ["player-car-index"],
+  requires: CAUTION_POSITION_REQUIRES,
   description:
     'Drives the TRANSLATOR through a full-course caution where the car ahead changes mid-caution — a car pitted and the field re-formed, single file. Apply the race session preset (its 18-car roster supplies the pace car and every car number) and the hot-lap telemetry preset first; the run is refused without a session preset, since the caution lines read the driver list to know which car is yours. Single file throughout, so NO lane is named here on any preset — the oval preset changes nothing about this button. Expect, in order: the caution-waving line, the follow line ("...behind car eleven"), the two-to-green line ("...follow car eleven") — then, about two seconds after the pace rows swap, the lineup-changed line ("Change — you\'re behind car seven"), followed by the one-lap-to-green line, the position line ("We\'re currently seven") and the restart (silent, same as "Caution → restart"). The change is spoken only because car eleven was named first: since issue #1286 a change must differ from the car last named in this caution, and with the follow callout on it stays silent until a call has named one. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
@@ -1448,7 +1457,7 @@ const CAUTION_EXTRA_LAP_SHORTCUT: TelemetrySequenceShortcut = {
   id: "flag-caution-extra-lap",
   category: "Flags",
   label: "Caution → extra lap",
-  requires: ["player-car-index"],
+  requires: CAUTION_POSITION_REQUIRES,
   description:
     'Drives the TRANSLATOR through a full-course caution that runs past its default two laps — the leader crosses the line under caution a second time with the one-to-go flag still down. Apply the race session preset (its 18-car roster supplies the pace car and every car number) and the hot-lap telemetry preset first. Expect the caution-waving line, the follow line, the two-to-green line, then — after the leader\'s extra crossing — the extra-lap line, followed by the one-lap-to-green line, the position line ("We\'re currently seven") and the restart (silent, same as "Caution → restart"). Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [

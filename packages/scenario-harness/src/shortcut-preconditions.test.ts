@@ -153,6 +153,18 @@ describe("checkShortcutPreconditions", () => {
     }
   });
 
+  it("refuses a caution button that seeds a race order where the position call would go missing (#1874)", () => {
+    const seeding = CAUTION_SHORTCUT_IDS.filter((id) => id !== CATCH_UP_SHORTCUT_ID);
+
+    for (const id of seeding) {
+      for (const preset of ["race-multi-class", "practice"]) {
+        const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset(preset)));
+
+        expect(refusal, `"${id}" on ${preset}`).toContain('"race" or "race-oval" session preset');
+      }
+    }
+  });
+
   it("asks the lineup resolver itself whether the session names the player — never a restated rule", () => {
     // The read this precondition gets ahead of is `resolvePlayerCarIdx` in the
     // translator's `diff/pace-lineup.ts`. A copy of its rule here would drift
@@ -511,7 +523,7 @@ describe("the rolling-start preconditions (issue #1167)", () => {
   });
 
   it.each(SESSION_PRESETS)("permits the formation's three calls on exactly the race presets (%s)", (preset) => {
-    // `practice` names a player car and passes the caution buttons' check;
+    // `practice` names a player car, which is all `player-car-index` asks;
     // here it is refused, because no formation call speaks outside a race.
     const isRace = RACE_PRESETS.includes(preset);
 
