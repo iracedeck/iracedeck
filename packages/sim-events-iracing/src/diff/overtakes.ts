@@ -530,6 +530,7 @@ export function diffOvertakes(
     if (entered && recordPitEntry(pitCycle, carIdx)) pitCrossing = true;
 
     pitCycle.awaiting.delete(carIdx);
+    pitCycle.window?.heldAwaiting.delete(carIdx);
   }
 
   recordCauses(pitCycle.settled, crossings);

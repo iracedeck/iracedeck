@@ -987,9 +987,10 @@ export type PitQuietWindow = {
   /**
    * The cars whose crossing in {@link heldCauses} still awaited its pit entry
    * then (#1728): one confirmed later makes that crossing a pit one, though
-   * the car may have crossed again since.
+   * the car may have crossed again since. A car leaves it once that approach
+   * is over, so a later one says nothing of the held standing.
    */
-  heldAwaiting: ReadonlySet<number>;
+  heldAwaiting: Set<number>;
   /** When {@link held}'s position was taken up; read only once a standing has held. */
   heldSince: number;
   /** When the player first left {@link held}'s position; `null` while it is the live one. */

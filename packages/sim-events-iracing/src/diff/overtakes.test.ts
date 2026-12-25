@@ -3530,6 +3530,21 @@ describe("diffOvertakes — an awaited pit entry and the quiet window (#1728, #1
     expect(race.events).toMatchObject([{ event: expected, data: { position: 2, previousPosition: 4 } }]);
   });
 
+  it("leaves the standing that held alone when the entry confirmed belongs to a later approach", () => {
+    const race = raceBesideThePits(PIT_LANE);
+
+    // Past car 2 on an approach it breaks off, getting back past; then past it on a new one, confirmed.
+    race.at(P3, CAP_AT - 9500, { stall: [3], ...lane });
+    race.at(P2, CAP_AT - 9000, { stall: [3], approaching: [2], ...lane });
+    race.at(P2, CAP_AT - 5000, { stall: [3], approaching: [2], ...lane });
+    race.at(P3, CAP_AT - 2500, { stall: [3], ...lane });
+    race.at(P2, CAP_AT - 1500, { stall: [3], approaching: [2], ...lane });
+    race.at(P2, CAP_AT - 500, { stall: [3], lane: [2], confirmed: [2], ...lane });
+    race.at(P2, CAP_AT, { stall: [3], lane: [2], ...lane });
+
+    expect(race.events).toMatchObject([{ event: "overtake.completed", data: { position: 2, previousPosition: 4 } }]);
+  });
+
   it("goes on waiting past the cap for a car passed since the standing that held", () => {
     const race = raceBesideThePits(PIT_LANE);
 
