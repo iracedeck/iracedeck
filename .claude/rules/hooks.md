@@ -43,7 +43,7 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | `--fix` on a code-review invocation | deny | report only |
 | `pnpm build --force`, a piped `pnpm build/test/…` without `pipefail`, vitest under any package runner (`pnpm exec vitest`, `npx vitest@latest`, `vitest>log`), `pnpm --filter <pkg> <script>` the package lacks, `--body @-`, a short sha on `gh run list --commit`, `jq`, a heredoc carrying a doubled-backslash Windows path, `IRACEDECK_MOCK=0`, `git show <ref/with/slash>:<.dot-path>` without `MSYS_NO_PATHCONV`, `git diff master..X` | deny with the correction | the command-shape traps recorded in memory |
 
-**In a cloud thread** a repository's hooks do not run; the *iRaceDeck* environment installs these as user hooks (`scripts/cloud-setup.mjs`, `cloud-thread` skill, #2004).
+**In a claude.ai project thread** none of this fires, not even installed as user hooks (seen 2026-12-25, #2004): hold every row by hand (`cloud-thread` skill).
 
 ## Rules
 
