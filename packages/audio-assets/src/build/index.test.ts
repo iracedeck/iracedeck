@@ -169,7 +169,14 @@ describe("PIPELINE_IDENTITY — the cache key and the record's pipeline digest",
         silenceFloorLufs: -50,
         measurement: { loops: 8, filter: "ebur128=framelog=quiet" },
       },
-      tailTrim: { keepMs: 20, thresholdDbfs: -45, windowMs: 10 },
+      tailTrim: {
+        keepMs: 20,
+        thresholdDbfs: -45,
+        windowMs: 10,
+        clickEndMs: 10,
+        clickMaxMs: 40,
+        clickMinQuietMs: 80,
+      },
       encodeArgs: ["-ar", "16000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "32k"],
       ffmpegStatic: installedPackageVersion("ffmpeg-static", import.meta.url),
     });
@@ -211,6 +218,9 @@ describe("PIPELINE_IDENTITY — the cache key and the record's pipeline digest",
       ffmpegStatic: PIPELINE_IDENTITY.ffmpegStatic,
       encodeArgs: PIPELINE_IDENTITY.encodeArgs,
       tailTrim: {
+        clickMinQuietMs: PIPELINE_IDENTITY.tailTrim.clickMinQuietMs,
+        clickMaxMs: PIPELINE_IDENTITY.tailTrim.clickMaxMs,
+        clickEndMs: PIPELINE_IDENTITY.tailTrim.clickEndMs,
         windowMs: PIPELINE_IDENTITY.tailTrim.windowMs,
         thresholdDbfs: PIPELINE_IDENTITY.tailTrim.thresholdDbfs,
         keepMs: PIPELINE_IDENTITY.tailTrim.keepMs,
@@ -1189,6 +1199,77 @@ describe("tailTrimFrames — how much of a clip survives the trim (#1643)", () =
     expect(tailTrimFrames(clip, { ...VOICE_TAIL_TRIM, keepMs: 50 })).toBe(150);
     expect(tailTrimFrames(clip, { ...VOICE_TAIL_TRIM, thresholdDbfs: 0 })).toBe(400);
     expect(() => tailTrimFrames(clip, { ...VOICE_TAIL_TRIM, windowMs: 0 })).toThrow(/not a trim descriptor/);
+  });
+
+  describe("a click at the very end of the clip (#1714)", () => {
+    /** -40 dBFS: over the threshold, as faint as the clicks the takes end on. */
+    const CLICK = 10 ** (-40 / 20);
+
+    it.each([10, 20, 40])("cuts a %i ms click with the tail, keeping keepMs after the speech", (clickMs) => {
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 80], [CLICK, clickMs]))).toBe(120);
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 300], [CLICK, clickMs]))).toBe(120);
+    });
+
+    it("cuts a click louder than many word endings, since its place decides and not its level", () => {
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 200], [10 ** (-21 / 20), 10]))).toBe(120);
+    });
+
+    it("cuts a click one window before the end, and keeps one two windows before it", () => {
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 200], [CLICK, 10], [0, 10]))).toBe(120);
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 200], [CLICK, 10], [0, 20]))).toBe(330);
+    });
+
+    it("cuts a click that ends in a short last window", () => {
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 200], [CLICK, 5]))).toBe(120);
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 200], [CLICK, 10], [0, 5]))).toBe(120);
+    });
+
+    it("keeps a run longer than clickMaxMs", () => {
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 200], [CLICK, 50]))).toBe(350);
+    });
+
+    it("keeps a run after less than clickMinQuietMs of quiet", () => {
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 70], [CLICK, 10]))).toBe(180);
+    });
+
+    it("keeps a soft word ending, which its tail follows", () => {
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 100], [CLICK, 30], [0, 200]))).toBe(250);
+    });
+
+    it("leaves a clip that holds only a click whole", () => {
+      expect(tailTrimFrames(pcm([0, 200], [CLICK, 10]))).toBe(210);
+    });
+
+    it("cuts only the last of two clicks", () => {
+      expect(tailTrimFrames(pcm([0.5, 100], [0, 100], [CLICK, 10], [0, 100], [CLICK, 10]))).toBe(230);
+    });
+
+    it("finds it over every channel of a frame", () => {
+      const samples = new Float32Array(310 * 2);
+
+      for (let frame = 0; frame < 100; frame++) samples[frame * 2] = 0.5;
+
+      for (let frame = 300; frame < 310; frame++) samples[frame * 2 + 1] = 0.5;
+
+      expect(tailTrimFrames({ sampleRate: 1000, channels: 2, samples })).toBe(120);
+    });
+
+    it("counts in windows at a rate whose window is not a whole number of frames", () => {
+      // 22.05 kHz: a 10 ms window is 220.5 frames, rounded to 221, and 20 ms
+      // is 441. The click is four windows, 884 frames, where 40 ms is 882.
+      const window = 221;
+      const samples = new Float32Array(window * 22);
+
+      samples.fill(0.5, 0, window * 10);
+      samples.fill(CLICK, window * 18);
+      expect(tailTrimFrames({ sampleRate: 22_050, channels: 1, samples })).toBe(window * 10 + 441);
+    });
+
+    it.each(["clickEndMs", "clickMaxMs", "clickMinQuietMs"] as const)("refuses a descriptor without %s", (key) => {
+      const { [key]: _dropped, ...rest } = VOICE_TAIL_TRIM;
+
+      expect(() => tailTrimFrames(pcm([0.5, 100]), rest as typeof VOICE_TAIL_TRIM)).toThrow(/not a trim descriptor/);
+    });
   });
 });
 
