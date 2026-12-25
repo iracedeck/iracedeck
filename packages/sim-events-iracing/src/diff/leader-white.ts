@@ -195,3 +195,17 @@ export function diffLeaderWhite(
   state.leaderWhiteLastLapsRemainEx = lapsRemain;
   state.leaderWhiteLastClockExpired = clockExpiredNow;
 }
+
+/**
+ * The narrow re-arm `diffFlags` is handed (issue #1773, the shape of
+ * `createFuelReassuranceRearm`): a GREEN rising edge means more racing is
+ * coming, so the once-per-race latch and its post-expiry crossing observation
+ * both re-open (issue #936). The one writer of them outside
+ * {@link diffLeaderWhite}.
+ */
+export function createLeaderWhiteRearm(state: TranslatorState): () => void {
+  return () => {
+    state.leaderWhiteFired = false;
+    state.leaderWhitePostExpiryCrossed = false;
+  };
+}

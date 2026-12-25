@@ -37,7 +37,8 @@ import {
  * has not been assessed yet, so its move starts by reading how the replay wipe
  * (`wipeStateForReplay`) treats its fields and which other diffs read them.
  *
- * Not here: "Track-order gaps outside a race (issue #1515)" (`trackGaps`),
+ * Not here: "Flags" (`flags`),
+ * "Track-order gaps outside a race (issue #1515)" (`trackGaps`),
  * "Pit-lane landmarks (issue #1112)" (`pitLaneLandmarks`),
  * "Car progress (issue #1572)" (`carProgress`),
  * "Start grid (issue #1758)" (`startGrid`),
@@ -72,28 +73,9 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
   // `diff/pit-lane.ts` and `diff/lifecycle.ts` write it: it moves with the
   // pit-lane cluster, not with the corner names.
   "Corner-name callouts (issue #888)": ["lapStartedFromPits"],
-  // `playerFinalLapStarted` reaches `diff/fuel-laps-left.ts` as a value, and
-  // the green re-arm of the fuel reassurance goes through the closure
-  // `createFuelReassuranceRearm` builds over the `fuelCallout` slice (#1405).
-  Flags: [
-    "flagStateInitialized",
-    "activeFlags",
-    "lastYellowScope",
-    "lastAnyYellow",
-    "yellowClearPendingSince",
-    "yellowEpisodeFullCourse",
-    "furledPendingAt",
-    "furledAnnounced",
-    "flagLastLapCompleted",
-    "flagLastCrossedAt",
-    "checkeredPendingCross",
-    "whiteLastLapFired",
-    "playerFinalLapStarted",
-    "whiteRaisedAt",
-  ],
   // With the catch-up below: the largest partial keep of the replay wipe;
-  // `cautionPhase` is read by `diff/flags.ts`, `diff/laps.ts` and
-  // `diff/start-lights.ts`, and must become a value for each.
+  // `cautionPhase` reaches `diff/flags.ts` as a value; `diff/laps.ts` and
+  // `diff/start-lights.ts` still read it, and need the same.
   "Full-course caution (issue #1127)": [
     "cautionInitialized",
     "cautionPaceCarSurface",
@@ -292,8 +274,7 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
   ],
   Radar: ["radarState"],
   Lifecycle: ["lifecycleInitialized", "lastSessionNum", "lastEngineRunning", "lastLap"],
-  // The `lapCrossing` slice nests inside the laps slice; `flagCheckeredTakenLap`
-  // (written by the flags) becomes a value.
+  // The `lapCrossing` slice nests inside the laps slice.
   "Lap completion (issue #555)": [
     "lapCompletedInitialized",
     "lastLapCompletedCounter",
@@ -311,7 +292,6 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "lastPositionChangeLap",
     "raceFinishedFired",
     "raceFinish",
-    "flagCheckeredTakenLap",
   ],
 };
 
@@ -327,7 +307,6 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
 const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
   "caution.ts",
   "damage.ts",
-  "flags.ts",
   "gaps.ts",
   "incidents.ts",
   "laps.ts",
@@ -360,6 +339,7 @@ const SLICE_READS_ALLOWED: SliceReadAllowList = {
 
 /** The slices the tree has, by key. */
 const SLICE_KEYS = [
+  "flags",
   "trackGaps",
   "pitLaneLandmarks",
   "trafficArrival",
@@ -696,20 +676,20 @@ describe("TranslatorState keeps to the slice convention (#1588)", () => {
   });
 
   it("reports a real diff module that reads a slice through the whole state", () => {
-    const flags = sources.diff.get("flags.ts") ?? "";
+    const damage = sources.diff.get("damage.ts") ?? "";
 
-    expect(flags).toMatch(/import type \{[^}]*\bTranslatorState\b[^}]*\} from "\.\.\/state\.js";/);
+    expect(damage).toMatch(/import type \{[^}]*\bTranslatorState\b[^}]*\} from "\.\.\/state\.js";/);
 
     const diff = new Map(sources.diff);
 
     diff.set(
-      "flags.ts",
-      `${flags}\nexport function planted(state: TranslatorState): unknown {\n  return state.fastestLap;\n}\n`,
+      "damage.ts",
+      `${damage}\nexport function planted(state: TranslatorState): unknown {\n  return state.fastestLap;\n}\n`,
     );
 
     const result = scanStateSlices({ ...sources, diff }, LEGACY_FLAT_MEMBERS, SLICE_READS_ALLOWED);
 
-    expect(added(findings, realFindings(result))).toEqual(["C:flags.ts:fastestLap"]);
+    expect(added(findings, realFindings(result))).toEqual(["C:damage.ts:fastestLap"]);
   });
 });
 
