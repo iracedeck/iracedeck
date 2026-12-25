@@ -492,9 +492,9 @@ describe("diffRaceDistance: ticks that say nothing", () => {
     expect(time(889, 1780)).toEqual([{ event: "race.halfway.crossed", data: { unit: "minutes", remaining: 15 } }]);
   });
 
-  it("publishes halfway with a minute left, but not with less", () => {
+  it("publishes a midpoint of a minute, but not a shorter one", () => {
     time(120, 120);
-    expect(time(60, 120)).toEqual([{ event: "race.halfway.crossed", data: { unit: "minutes", remaining: 1 } }]);
+    expect(time(59.99, 120)).toEqual([{ event: "race.halfway.crossed", data: { unit: "minutes", remaining: 1 } }]);
 
     state = createRaceDistanceState();
     time(100, 100);

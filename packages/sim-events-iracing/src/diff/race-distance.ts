@@ -386,7 +386,7 @@ function publishTime(
 
   const remaining = toMinutes(left);
   const atMidpoint =
-    half !== null && left >= 60 && halfwayDue(slice, slice.time, reading, timeHalfwayAt(half, slice.time.from));
+    half !== null && half >= 60 && halfwayDue(slice, slice.time, reading, timeHalfwayAt(half, slice.time.from));
 
   if (atMidpoint) publishHalfway({ unit: "minutes", remaining }, emit, logger);
 
