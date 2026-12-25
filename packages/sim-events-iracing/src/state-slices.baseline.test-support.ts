@@ -22,7 +22,6 @@
 
 /** Every `TranslatorState` member pinned flat in `LEGACY_FLAT_MEMBERS`, sorted. Lines are only deleted. */
 export const FROZEN_FLAT_MEMBERS: readonly string[] = [
-  "activeFlags",
   "approachAlertFired",
   "approachExitingSuppressed",
   "autoFuelBaseline",
@@ -61,7 +60,6 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "cautionProcedureInPlaceSince",
   "cautionProcedureJoined",
   "cautionRestartedAt",
-  "checkeredPendingCross",
   "damageBaseline",
   "damageHeldAt",
   "damageHeldSawBurst",
@@ -69,13 +67,7 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "damagePendingAt",
   "damagePendingValue",
   "fastRepairDebounce",
-  "flagCheckeredTakenLap",
-  "flagLastCrossedAt",
-  "flagLastLapCompleted",
-  "flagStateInitialized",
   "fuelDebounce",
-  "furledAnnounced",
-  "furledPendingAt",
   "gapAheadIdx",
   "gapBehindIdx",
   "gapBreakawayAnnouncedAhead",
@@ -123,7 +115,6 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "lapPitLatch",
   "lapResultsPendingSince",
   "lapStartedFromPits",
-  "lastAnyYellow",
   "lastDrsActive",
   "lastEmittedLapTime",
   "lastEngineRunning",
@@ -155,7 +146,6 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "lastTireChangeAt",
   "lastTrackSurface",
   "lastTrackWetness",
-  "lastYellowScope",
   "leaderWhiteFired",
   "leaderWhiteLastClockExpired",
   "leaderWhiteLastLapsRemainEx",
@@ -201,7 +191,6 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "pitStatusRestSince",
   "pitsOpenInitialized",
   "pitstopActiveSince",
-  "playerFinalLapStarted",
   "positionFrozen",
   "positionJustReleased",
   "positionLastKnownScores",
@@ -222,19 +211,13 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "tireWearReport",
   "toggleStateInitialized",
   "trackWetnessInitialized",
-  "whiteLastLapFired",
-  "whiteRaisedAt",
-  "whiteRaisedMostLaps",
   "windshieldDebounce",
-  "yellowClearPendingSince",
-  "yellowEpisodeFullCourse",
 ];
 
 /** Every `diff/` module named in `WHOLE_STATE_DIFF_MODULES`, relative to `diff/`, sorted. Lines are only deleted. */
 export const FROZEN_WHOLE_STATE_DIFF_MODULES: readonly string[] = [
   "caution.ts",
   "damage.ts",
-  "flags.ts",
   "gaps.ts",
   "incidents.ts",
   "laps.ts",

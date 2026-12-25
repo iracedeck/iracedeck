@@ -49,8 +49,9 @@ function diffLaps(
   now: DiffLapsArgs[5],
   emit: DiffLapsArgs[6],
   judge: FastestLapJudge = NEVER_A_RECORD,
+  checkeredTakenLap: number | null = null,
 ): void {
-  runDiffLaps(state, telemetry, sessionType, isMultiClass, playerResults, now, emit, judge);
+  runDiffLaps(state, telemetry, sessionType, isMultiClass, playerResults, now, emit, judge, checkeredTakenLap);
 }
 
 function tick(overrides: Partial<TelemetryData> = {}): TelemetryData {
@@ -102,29 +103,27 @@ describe("tookChequeredAt (issue #1380)", () => {
     state.lapCrossing.lap = 5;
     state.lapCrossing.underCheckered = true;
 
-    expect(tookChequeredAt(state, 5)).toBe(true);
-    expect(tookChequeredAt(state, 4)).toBe(false);
-    expect(tookChequeredAt(state, 6)).toBe(false);
+    expect(tookChequeredAt(state, 5, null)).toBe(true);
+    expect(tookChequeredAt(state, 4, null)).toBe(false);
+    expect(tookChequeredAt(state, 6, null)).toBe(false);
 
     state.lapCrossing.underCheckered = false;
 
-    expect(tookChequeredAt(state, 5)).toBe(false);
+    expect(tookChequeredAt(state, 5, null)).toBe(false);
   });
 
   it("reads the lap the flag diff resolved the finish for", () => {
     const state = createInitialState();
 
-    state.flagCheckeredTakenLap = 7;
-
-    expect(tookChequeredAt(state, 7)).toBe(true);
-    expect(tookChequeredAt(state, 6)).toBe(false);
+    expect(tookChequeredAt(state, 7, 7)).toBe(true);
+    expect(tookChequeredAt(state, 6, 7)).toBe(false);
   });
 
   it("reads nothing before any crossing, nor for an unknown lap", () => {
     const state = createInitialState();
 
-    expect(tookChequeredAt(state, 0)).toBe(false);
-    expect(tookChequeredAt(state, -1)).toBe(false);
+    expect(tookChequeredAt(state, 0, null)).toBe(false);
+    expect(tookChequeredAt(state, -1, null)).toBe(false);
   });
 });
 
@@ -1456,10 +1455,9 @@ describe("diffLaps — race.finished (issue #569)", () => {
     const state = createInitialState();
     const { events, emit } = collect();
     diffLaps(state, tick({ SessionNum: 0 }), "race", false, synced(), NOW, emit);
-    // The flag diff's winner grace resolved the checkered at this crossing.
-    state.flagCheckeredTakenLap = 5;
 
-    diffLaps(state, crossing(5, 63.0), "race", false, synced(1, 1), NOW, emit);
+    // The flag diff's winner grace resolved the checkered at this crossing.
+    diffLaps(state, crossing(5, 63.0), "race", false, synced(1, 1), NOW, emit, NEVER_A_RECORD, 5);
 
     expect(raceFinishedEvents(events)).toHaveLength(1);
     expect(state.raceFinish).toEqual({ sessionNum: 0, lap: 5 });
@@ -1757,6 +1755,7 @@ describe("diffLaps — refused laps (issue #1582)", () => {
         NOW + ms,
         ctx.emit,
         NEVER_A_RECORD,
+        null,
         logger as unknown as ILogger,
       );
     late(82_100);

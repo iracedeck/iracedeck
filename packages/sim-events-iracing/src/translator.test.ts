@@ -1991,7 +1991,7 @@ describe("sim-events-iracing translator", () => {
       expect(isPlayerFinalLapStarted()).toBe(false);
 
       controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White, LapCompleted: 11 }));
-      expect(liveState().playerFinalLapStarted).toBe(true);
+      expect(liveState().flags.playerFinalLapStarted).toBe(true);
       expect(isPlayerFinalLapStarted()).toBe(true);
     });
 
@@ -2035,7 +2035,7 @@ describe("sim-events-iracing translator", () => {
       expect(isPlayerFinalLapStarted()).toBe(false);
 
       // The marker `diffFlags` latches at the player's crossing under the white.
-      liveState().playerFinalLapStarted = true;
+      liveState().flags.playerFinalLapStarted = true;
       expect(isPlayerFinalLapStarted()).toBe(true);
     });
 
@@ -2045,7 +2045,7 @@ describe("sim-events-iracing translator", () => {
         const controller = start(sessionType);
 
         controller.__tick(telemetry({ SessionState: SessionState.Racing }));
-        liveState().playerFinalLapStarted = true;
+        liveState().flags.playerFinalLapStarted = true;
         expect(isPlayerFinalLapStarted()).toBe(false);
 
         controller.__tick(telemetry({ SessionFlags: Flags.White, SessionState: SessionState.Racing }));
@@ -4115,8 +4115,8 @@ describe("sim-events-iracing translator", () => {
       // A caution replacing the white mid-final-lap re-arms the two-stage
       // latch but keeps the sticky marker (issue #880 limitation 3): silent.
       const handler = sampleLowFuel((state) => {
-        state.playerFinalLapStarted = true;
-        state.whiteLastLapFired = false;
+        state.flags.playerFinalLapStarted = true;
+        state.flags.whiteLastLapFired = false;
       });
 
       expect(handler).not.toHaveBeenCalled();
@@ -4179,7 +4179,7 @@ describe("sim-events-iracing translator", () => {
       it("does not read the sticky race marker outside a race", () => {
         const handler = sampleLowFuel(
           (state) => {
-            state.playerFinalLapStarted = true;
+            state.flags.playerFinalLapStarted = true;
           },
           { sessionType: "Practice" },
         );
@@ -4204,7 +4204,7 @@ describe("sim-events-iracing translator", () => {
       // spoken reassurance as the race would have.
       controller.__tick(telemetry({ Lap: 4, LapDistPct: 0.1, SessionTime: 100 }));
       const state = liveState();
-      state.playerFinalLapStarted = true;
+      state.flags.playerFinalLapStarted = true;
       state.fuelCallout.raceCoveredAnnounced = true;
 
       // A tick with no flag change leaves both alone…
@@ -4213,7 +4213,7 @@ describe("sim-events-iracing translator", () => {
 
       // …and a green rising edge, off the mid-lap sample, re-opens both.
       controller.__tick(telemetry({ Lap: 4, LapDistPct: 0.12, SessionTime: 102, SessionFlags: Flags.Green }));
-      expect(liveState().playerFinalLapStarted).toBe(false);
+      expect(liveState().flags.playerFinalLapStarted).toBe(false);
       expect(liveState().fuelCallout.raceCoveredAnnounced).toBe(false);
     });
 

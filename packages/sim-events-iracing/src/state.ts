@@ -1625,6 +1625,213 @@ export function createTrafficPitExitState(): TrafficPitExitState {
 }
 
 /**
+ * The flag diff's state (issue #1588's convention, moved by #1773): the
+ * previous tick's flags, the pending yellow clear, the furled debounce, the
+ * deferred checkered and the two-stage white. Written by `diffFlags` alone.
+ * `handleTick` reads {@link FlagsState.playerFinalLapStarted} for the fuel
+ * diff and {@link FlagsState.checkeredTakenLap} for the lap diff and the gap
+ * horizon, and hands each on as a value. Reset per session and at a
+ * disconnect with the rest of the state; a replay glance keeps the part
+ * {@link resetFlagsForReplay} returns.
+ */
+export type FlagsState = {
+  initialized: boolean;
+  /**
+   * The flag keys `diffFlags` edge-detects against, as of last tick. NOT a
+   * reading of which flags are flying: it is the narrower "flags flying that we
+   * would ANNOUNCE", and the `"yellow"` key is absent in two cases where a
+   * yellow-ish bit is very much set. A static yellow ESCALATING to its waving
+   * variant drops the key (see {@link lastAnyYellow}, which exists because that
+   * once misled someone into clearing a caution that was still out), and since
+   * issue #1127 a full-course caution DE-escalating to its static bit never
+   * adds the key at all — that is the pace car picking the field up, which
+   * `caution.fieldCaught` reports. So never read this set to answer "is a
+   * yellow out"; `lastAnyYellow` and the live `SessionFlags` bits answer that.
+   */
+  activeFlags: Set<string>;
+  lastYellowScope: "local" | "full" | null;
+  /**
+   * Tracks whether ANY yellow-ish bit (`Yellow | YellowWaving | Caution |
+   * CautionWaving`) was set last tick (issue #480). Drives the
+   * `flag.yellow.cleared` emission so it fires exactly once when the field
+   * goes fully green — and crucially does NOT mis-fire when a static yellow
+   * escalates to its waving variant (which removes the `"yellow"` static key
+   * from `activeFlags` but does not actually clear the caution).
+   */
+  lastAnyYellow: boolean;
+  /**
+   * Timestamp (ms) of the most recent all-yellow-bits drop edge, while a
+   * `flag.yellow.cleared` emission is pending its sustain window (issue
+   * #671). iRacing's yellow bits mirror the flag SHOWN to the player —
+   * `YellowWaving` drops the moment the player passes out of the affected
+   * zone and re-raises next lap — so the cleared edge is only announced once
+   * the all-clear has held for `YELLOW_CLEARED_HOLD_MS`. Any yellow-ish
+   * re-raise cancels the pending clear. `null` when no clear is pending.
+   */
+  yellowClearPendingSince: number | null;
+  /**
+   * Whether the CURRENT yellow episode has been full-course at any point —
+   * i.e. whether `Caution` or `CautionWaving` has been observed since it
+   * began (issue #1127). Decides whether the validated clear above is
+   * ANNOUNCED at all, and — its second reader — whether a static `Caution`
+   * RISING raises `flag.yellow.raised {full}` or is the pace car picking the
+   * field up, which `caution.fieldCaught` reports instead. `diffFlags` reads it
+   * for that before the tick can set it, so the first tick of an episode still
+   * raises and only the ones after it are the pickup.
+   *
+   * `flag.yellow.cleared` was designed for a LOCAL yellow, which ends with
+   * no flag shown: the callout is the only way the driver learns the sector
+   * is clear. A full-course caution ends with a restart instead, and the
+   * restart is announced already: on the one track measured, a paved oval
+   * (`local/telemetry-watch-20260917-191825-092.jsonl`), each restart
+   * carried `StartGo`, so the start-light family's "Go, go, go!" played and
+   * `flag.green.raised` stayed suppressed. The cleared line landed about
+   * three seconds after each of those restarts — on top of the restart, at
+   * the busiest moment of the race.
+   *
+   * Set on any tick a caution bit is present, and seeded from the current
+   * bits on the first tick so a plugin started mid-caution still knows the
+   * episode is full-course. Cleared when the pending clear RESOLVES (fired
+   * or suppressed) and on a GREEN rising edge — the latter is what keeps a
+   * caution's marker from leaking onto a SEPARATE local yellow raised
+   * seconds after the restart, which must still get its line.
+   */
+  yellowEpisodeFullCourse: boolean;
+  /**
+   * Timestamp (ms) when the `Furled` bit's rising edge was observed, while a
+   * `flag.furled.raised` emission is pending its debounce window (issue
+   * #669). Running briefly off track flashes the bit for ~0.5 s without a
+   * genuine furled-black-flag warning, so the raised callout only fires once
+   * the bit has stayed set for `FURLED_DEBOUNCE_MS`; the bit clearing
+   * meanwhile drops the pending announcement. `0` when no announce is
+   * pending.
+   */
+  furledPendingAt: number;
+  /**
+   * True once `flag.furled.raised` has actually been emitted for the current
+   * furled episode (issue #669). Gates the paired `flag.furled.cleared` on
+   * the falling edge — a transient flicker that never announced fires
+   * neither event.
+   */
+  furledAnnounced: boolean;
+  /**
+   * Previous-tick `LapCompleted`, for detecting the player's start/finish
+   * crossings inside the flag diff (issue #771). `null` until a valid value
+   * has been observed.
+   */
+  lastLapCompleted: number | null;
+  /**
+   * Timestamp (ms) of the player's most recent scored S/F crossing (a
+   * `LapCompleted` increment) as seen by the flag diff (issue #771). `0`
+   * when no crossing has been observed yet. Drives the winner grace window
+   * (`FLAG_CROSS_GRACE_MS`): the leader's own finish CAUSES the checkered
+   * bit to rise, possibly a tick or two after their crossing was scored.
+   */
+  lastCrossedAt: number;
+  /**
+   * True while a raised checkered is being held back until the player takes
+   * the flag at the S/F line (issue #771). iRacing raises the `Checkered`
+   * bit for the whole field the moment the session ends, which can be most
+   * of a lap before the player reaches the line.
+   */
+  checkeredPendingCross: boolean;
+  /**
+   * True once `flag.white-last-lap.raised` has fired for the current white
+   * episode (issue #772) — the player's S/F crossing under the white flag,
+   * the start of THEIR last lap. Re-arms when the White bit drops.
+   */
+  whiteLastLapFired: boolean;
+  /**
+   * STICKY "the player started their final lap" latch (issue #880). Set
+   * alongside {@link whiteLastLapFired}, and also at a crossing too close to
+   * the heads-up for that line once the leader has started their final lap
+   * (issue #1773), but — unlike that latch — NEVER re-armed
+   * when the White bit drops: a caution replacing the white mid-final-lap
+   * re-arms the two-stage callout latch, and this marker is what keeps the
+   * fuel-callout family's final-lap suppression engaged through that flag
+   * change (the only reliable final-lap signal in a timed race); `handleTick`
+   * hands it to `diffFuelLapsLeft` as a value. Kept
+   * across a replay glance ({@link resetFlagsForReplay}); cleared by the per-session reset and by a
+   * GREEN rising edge (`diffFlags`) — a green past the latched lap means
+   * the race was extended (oval overtime) or restarted same-session (admin
+   * !restart never changes SessionNum), and the fuel family must re-open
+   * (#880 review).
+   */
+  playerFinalLapStarted: boolean;
+  /**
+   * Timestamp (ms) the white-flag heads-up (`flag.white.raised`) was emitted
+   * for the current white episode (issue #772); `0` when none was (fresh
+   * state, or the leader skip replaced it with the last-lap line). Drives
+   * the `WHITE_LAST_LAP_MIN_GAP_MS` guard so a close follower's crossing
+   * can't preempt the still-playing heads-up. Reset when the bit drops.
+   */
+  whiteRaisedAt: number;
+  /**
+   * The most laps any car had completed when {@link whiteRaisedAt} was set
+   * (issue #1773); `-1` when none was. A higher count at the player's crossing
+   * means the leader has started the final lap, which is what lets a crossing
+   * inside the gap set {@link playerFinalLapStarted}. Reset with the timestamp.
+   */
+  whiteRaisedMostLaps: number;
+  /**
+   * The `LapCompleted` value at which the flag diff resolved the race
+   * checkered for the player at a crossing (issue #1278) — the deferred
+   * resolution, or the #771 winner grace, where the bit lands just AFTER the
+   * leader's crossing and the lap diff's crossing record alone would miss the
+   * winner's finish. `null` until then; cleared with the rest of the state on
+   * a session change.
+   */
+  checkeredTakenLap: number | null;
+};
+
+/** A {@link FlagsState} with nothing seen: the initial state, and the session-change reset. */
+export function createFlagsState(): FlagsState {
+  return {
+    initialized: false,
+    activeFlags: new Set(),
+    lastYellowScope: null,
+    lastAnyYellow: false,
+    yellowClearPendingSince: null,
+    yellowEpisodeFullCourse: false,
+    furledPendingAt: 0,
+    furledAnnounced: false,
+    lastLapCompleted: null,
+    lastCrossedAt: 0,
+    checkeredPendingCross: false,
+    whiteLastLapFired: false,
+    playerFinalLapStarted: false,
+    whiteRaisedAt: 0,
+    whiteRaisedMostLaps: -1,
+    checkeredTakenLap: null,
+  };
+}
+
+/**
+ * The part of a {@link FlagsState} a replay glance keeps; everything else
+ * re-seeds from the first live tick back.
+ *
+ * - The checkered deferral (issue #771): a checkered held for the player's
+ *   crossing must survive a glance mid-deferral, or the callout is lost, since
+ *   the re-seed sees the bit already set and never re-emits.
+ * - The two-stage white (issue #772): a glance during the last lap must not
+ *   replay the last-lap line (the latch) nor drop the heads-up gap guard (the
+ *   timestamp, and the lap count read with it, issue #1773).
+ * - The sticky final-lap marker (issue #880): losing it would re-open the fuel
+ *   family mid-final-lap.
+ */
+export function resetFlagsForReplay(slice: FlagsState): FlagsState {
+  return {
+    ...createFlagsState(),
+    checkeredPendingCross: slice.checkeredPendingCross,
+    lastCrossedAt: slice.lastCrossedAt,
+    whiteLastLapFired: slice.whiteLastLapFired,
+    playerFinalLapStarted: slice.playerFinalLapStarted,
+    whiteRaisedAt: slice.whiteRaisedAt,
+    whiteRaisedMostLaps: slice.whiteRaisedMostLaps,
+  };
+}
+
+/**
  * The laps-of-fuel-left callouts' state (issue #838; one slice since #1405
  * moved it under #1588's convention): the mid-lap sampling baselines, the
  * refuel tracker, the stint's announce floor and reassurance latch, and the
@@ -1990,144 +2197,11 @@ export type TranslatorState = {
   sectorStart: SectorStartState;
 
   // ── Flags ───────────────────────────────────────────────────────────────
-  flagStateInitialized: boolean;
   /**
-   * The flag keys `diffFlags` edge-detects against, as of last tick. NOT a
-   * reading of which flags are flying: it is the narrower "flags flying that we
-   * would ANNOUNCE", and the `"yellow"` key is absent in two cases where a
-   * yellow-ish bit is very much set. A static yellow ESCALATING to its waving
-   * variant drops the key (see {@link lastAnyYellow}, which exists because that
-   * once misled someone into clearing a caution that was still out), and since
-   * issue #1127 a full-course caution DE-escalating to its static bit never
-   * adds the key at all — that is the pace car picking the field up, which
-   * `caution.fieldCaught` reports. So never read this set to answer "is a
-   * yellow out"; `lastAnyYellow` and the live `SessionFlags` bits answer that.
+   * The flag diff's state ({@link FlagsState}), one slice since #1773. Its
+   * facts reach other diffs as values `handleTick` reads.
    */
-  activeFlags: Set<string>;
-  lastYellowScope: "local" | "full" | null;
-  /**
-   * Tracks whether ANY yellow-ish bit (`Yellow | YellowWaving | Caution |
-   * CautionWaving`) was set last tick (issue #480). Drives the
-   * `flag.yellow.cleared` emission so it fires exactly once when the field
-   * goes fully green — and crucially does NOT mis-fire when a static yellow
-   * escalates to its waving variant (which removes the `"yellow"` static key
-   * from `activeFlags` but does not actually clear the caution).
-   */
-  lastAnyYellow: boolean;
-  /**
-   * Timestamp (ms) of the most recent all-yellow-bits drop edge, while a
-   * `flag.yellow.cleared` emission is pending its sustain window (issue
-   * #671). iRacing's yellow bits mirror the flag SHOWN to the player —
-   * `YellowWaving` drops the moment the player passes out of the affected
-   * zone and re-raises next lap — so the cleared edge is only announced once
-   * the all-clear has held for `YELLOW_CLEARED_HOLD_MS`. Any yellow-ish
-   * re-raise cancels the pending clear. `null` when no clear is pending.
-   */
-  yellowClearPendingSince: number | null;
-  /**
-   * Whether the CURRENT yellow episode has been full-course at any point —
-   * i.e. whether `Caution` or `CautionWaving` has been observed since it
-   * began (issue #1127). Decides whether the validated clear above is
-   * ANNOUNCED at all, and — its second reader — whether a static `Caution`
-   * RISING raises `flag.yellow.raised {full}` or is the pace car picking the
-   * field up, which `caution.fieldCaught` reports instead. `diffFlags` reads it
-   * for that before the tick can set it, so the first tick of an episode still
-   * raises and only the ones after it are the pickup.
-   *
-   * `flag.yellow.cleared` was designed for a LOCAL yellow, which ends with
-   * no flag shown: the callout is the only way the driver learns the sector
-   * is clear. A full-course caution ends with a restart instead, and the
-   * restart is announced already: on the one track measured, a paved oval
-   * (`local/telemetry-watch-20260917-191825-092.jsonl`), each restart
-   * carried `StartGo`, so the start-light family's "Go, go, go!" played and
-   * `flag.green.raised` stayed suppressed. The cleared line landed about
-   * three seconds after each of those restarts — on top of the restart, at
-   * the busiest moment of the race.
-   *
-   * Set on any tick a caution bit is present, and seeded from the current
-   * bits on the first tick so a plugin started mid-caution still knows the
-   * episode is full-course. Cleared when the pending clear RESOLVES (fired
-   * or suppressed) and on a GREEN rising edge — the latter is what keeps a
-   * caution's marker from leaking onto a SEPARATE local yellow raised
-   * seconds after the restart, which must still get its line.
-   */
-  yellowEpisodeFullCourse: boolean;
-  /**
-   * Timestamp (ms) when the `Furled` bit's rising edge was observed, while a
-   * `flag.furled.raised` emission is pending its debounce window (issue
-   * #669). Running briefly off track flashes the bit for ~0.5 s without a
-   * genuine furled-black-flag warning, so the raised callout only fires once
-   * the bit has stayed set for `FURLED_DEBOUNCE_MS`; the bit clearing
-   * meanwhile drops the pending announcement. `0` when no announce is
-   * pending.
-   */
-  furledPendingAt: number;
-  /**
-   * True once `flag.furled.raised` has actually been emitted for the current
-   * furled episode (issue #669). Gates the paired `flag.furled.cleared` on
-   * the falling edge — a transient flicker that never announced fires
-   * neither event.
-   */
-  furledAnnounced: boolean;
-  /**
-   * Previous-tick `LapCompleted`, for detecting the player's start/finish
-   * crossings inside the flag diff (issue #771). `null` until a valid value
-   * has been observed.
-   */
-  flagLastLapCompleted: number | null;
-  /**
-   * Timestamp (ms) of the player's most recent scored S/F crossing (a
-   * `LapCompleted` increment) as seen by the flag diff (issue #771). `0`
-   * when no crossing has been observed yet. Drives the winner grace window
-   * (`FLAG_CROSS_GRACE_MS`): the leader's own finish CAUSES the checkered
-   * bit to rise, possibly a tick or two after their crossing was scored.
-   */
-  flagLastCrossedAt: number;
-  /**
-   * True while a raised checkered is being held back until the player takes
-   * the flag at the S/F line (issue #771). iRacing raises the `Checkered`
-   * bit for the whole field the moment the session ends, which can be most
-   * of a lap before the player reaches the line.
-   */
-  checkeredPendingCross: boolean;
-  /**
-   * True once `flag.white-last-lap.raised` has fired for the current white
-   * episode (issue #772) — the player's S/F crossing under the white flag,
-   * the start of THEIR last lap. Re-arms when the White bit drops.
-   */
-  whiteLastLapFired: boolean;
-  /**
-   * STICKY "the player started their final lap" latch (issue #880). Set
-   * alongside {@link whiteLastLapFired}, and also at a crossing too close to
-   * the heads-up for that line once the leader has started their final lap
-   * (issue #1773), but — unlike that latch — NEVER re-armed
-   * when the White bit drops: a caution replacing the white mid-final-lap
-   * re-arms the two-stage callout latch, and this marker is what keeps the
-   * fuel-callout family's final-lap suppression engaged through that flag
-   * change (the only reliable final-lap signal in a timed race); `handleTick`
-   * hands it to `diffFuelLapsLeft` as a value. Preserved
-   * across `wipeStateForReplay`; cleared by the per-session reset and by a
-   * GREEN rising edge (`diffFlags`) — a green past the latched lap means
-   * the race was extended (oval overtime) or restarted same-session (admin
-   * !restart never changes SessionNum), and the fuel family must re-open
-   * (#880 review).
-   */
-  playerFinalLapStarted: boolean;
-  /**
-   * Timestamp (ms) the white-flag heads-up (`flag.white.raised`) was emitted
-   * for the current white episode (issue #772); `0` when none was (fresh
-   * state, or the leader skip replaced it with the last-lap line). Drives
-   * the `WHITE_LAST_LAP_MIN_GAP_MS` guard so a close follower's crossing
-   * can't preempt the still-playing heads-up. Reset when the bit drops.
-   */
-  whiteRaisedAt: number;
-  /**
-   * The most laps any car had completed when {@link whiteRaisedAt} was set
-   * (issue #1773); `-1` when none was. A higher count at the player's crossing
-   * means the leader has started the final lap, which is what lets a crossing
-   * inside the gap set {@link playerFinalLapStarted}. Reset with the timestamp.
-   */
-  whiteRaisedMostLaps: number;
+  flags: FlagsState;
 
   // ── Full-course caution (issue #1127) ───────────────────────────────────
   /** Whether the caution diff has seeded its baselines. The first tick never emits. */
@@ -2495,7 +2569,7 @@ export type TranslatorState = {
   // ── Start lights (issue #480) ───────────────────────────────────────────
   /**
    * Whether the start-light diff has seeded its baselines on the first tick
-   * (mirrors `flagStateInitialized`). Seeds `lastStartLightBits` without
+   * (mirrors `FlagsState.initialized`). Seeds `lastStartLightBits` without
    * firing so connecting mid-grid doesn't synthesize start-light callouts.
    */
   startLightInitialized: boolean;
@@ -3323,15 +3397,6 @@ export type TranslatorState = {
    * state on a session change.
    */
   lapCrossing: LapCrossingState;
-  /**
-   * The `LapCompleted` value at which the flag diff resolved the race
-   * checkered for the player at a crossing (issue #1278) — the deferred
-   * resolution, or the #771 winner grace, where the bit lands just AFTER the
-   * leader's crossing and the lap diff's crossing record alone would miss the
-   * winner's finish. `null` until then; cleared with the rest of the state on
-   * a session change.
-   */
-  flagCheckeredTakenLap: number | null;
 };
 
 /**
@@ -3396,21 +3461,7 @@ export function createInitialState(): TranslatorState {
     trackSectors: createTrackSectorsState(),
     sectorStart: createSectorStartState(),
 
-    flagStateInitialized: false,
-    activeFlags: new Set(),
-    lastYellowScope: null,
-    lastAnyYellow: false,
-    yellowClearPendingSince: null,
-    yellowEpisodeFullCourse: false,
-    furledPendingAt: 0,
-    furledAnnounced: false,
-    flagLastLapCompleted: null,
-    flagLastCrossedAt: 0,
-    checkeredPendingCross: false,
-    whiteLastLapFired: false,
-    playerFinalLapStarted: false,
-    whiteRaisedAt: 0,
-    whiteRaisedMostLaps: -1,
+    flags: createFlagsState(),
 
     cautionInitialized: false,
     cautionPaceCarSurface: null,
@@ -3653,6 +3704,5 @@ export function createInitialState(): TranslatorState {
     raceFinishedFired: false,
     raceFinish: null,
     lapCrossing: createLapCrossingState(),
-    flagCheckeredTakenLap: null,
   };
 }

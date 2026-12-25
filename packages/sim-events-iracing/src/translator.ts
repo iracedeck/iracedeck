@@ -102,7 +102,7 @@ import {
 import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, readPairGap } from "./diff/gaps.js";
 import { COLLISION_CAR_VALUE_PAVEMENT, diffIncidents, resolveCollisionCarValue } from "./diff/incidents.js";
 import { diffLaps, tookChequeredAt } from "./diff/laps.js";
-import { diffLeaderWhite } from "./diff/leader-white.js";
+import { createLeaderWhiteRearm, diffLeaderWhite } from "./diff/leader-white.js";
 import { diffLifecycle } from "./diff/lifecycle.js";
 import { diffLimiterToggle } from "./diff/limiter-toggle.js";
 import { diffLimiter } from "./diff/limiter.js";
@@ -199,6 +199,7 @@ import {
   type LastStopTireTemps,
   type RaceFinishResult,
   resetFastestLapBaselines,
+  resetFlagsForReplay,
   resetFuelCalloutBaselines,
   resetOpponentPitForReplay,
   resetSectorTimesForReplay,
@@ -958,7 +959,7 @@ export function isPlayerFinalLapStarted(): boolean | null {
 
   return isPlayerFinalLapReached(
     telemetry,
-    resolveFuelFinalLapStarted(branch === "race", instance.state.playerFinalLapStarted, telemetry),
+    resolveFuelFinalLapStarted(branch === "race", instance.state.flags.playerFinalLapStarted, telemetry),
   );
 }
 
@@ -3218,17 +3219,10 @@ function handleDisconnect(self: TranslatorInstance): void {
  */
 function wipeStateForReplay(self: TranslatorInstance): void {
   const preservedAcrossReplay = {
-    checkeredPendingCross: self.state.checkeredPendingCross,
-    flagLastCrossedAt: self.state.flagLastCrossedAt,
-    // The white two-stage latch + raise timestamp (issue #772): a replay
-    // glance during the last lap must not replay the last-lap line (latch)
-    // nor drop the heads-up gap guard (timestamp). The sticky final-lap
-    // marker (issue #880) rides along — losing it at a replay flip would
-    // re-open the fuel family's final-lap suppression mid-final-lap.
-    whiteLastLapFired: self.state.whiteLastLapFired,
-    playerFinalLapStarted: self.state.playerFinalLapStarted,
-    whiteRaisedAt: self.state.whiteRaisedAt,
-    whiteRaisedMostLaps: self.state.whiteRaisedMostLaps,
+    // The checkered deferral, the two-stage white and the sticky final-lap
+    // marker (issues #771, #772, #880): which part, and why, is
+    // `resetFlagsForReplay`'s (issue #1773, under #1588's convention).
+    flags: resetFlagsForReplay(self.state.flags),
     // The standing-start countdown cluster (issue #829): the countdown runs
     // PRE-guard and keeps counting while the user sits in the garage (a
     // replay-mode view), so both replay edges must leave it alone — a
@@ -4007,7 +4001,7 @@ function handleLiveSteps(
   // raise there.
   //
   // Runs BEFORE `diffLaps` (issue #1278, PR #1280): the lap diff decides the
-  // player's race finish from `flagCheckeredTakenLap`, which this diff records
+  // player's race finish from `checkeredTakenLap`, which this diff records
   // when its winner grace resolves the checkered at the player's crossing. The
   // crossing, the flag's rise and a synced standings row can share one tick,
   // and a lap emitted on that tick is never revisited — run after, the winner's
@@ -4024,16 +4018,19 @@ function handleLiveSteps(
     );
   steps.live("diffFlags", pending, () =>
     diffFlags(
-      self.state,
+      self.state.flags,
       telemetry,
       now,
       emit,
       flagsSessionType === "Race",
       playerIsLeader,
       classifySession(flagsSessionType)?.category === "practice",
-      // The one write `diffFlags` makes into another family's slice: a green
+      // The first write `diffFlags` makes into another family's slice: a green
       // re-opening the final lap re-arms the fuel reassurance (issue #880).
       createFuelReassuranceRearm(self.state.fuelCallout),
+      // And the second: any green re-opens the leader's white (issue #936).
+      createLeaderWhiteRearm(self.state),
+      self.state.cautionPhase !== "none",
     ),
   );
   // Lap completion (issue #555). Runs alongside diffLifecycle since they
@@ -4081,6 +4078,8 @@ function handleLiveSteps(
       now,
       emit,
       createFastestLapJudge(self.state.fastestLap, telemetry, sessionInfo, playerCarIdx, isRaceSession),
+      // Written by `diffFlags` just above, this tick's included (issue #1278).
+      self.state.flags.checkeredTakenLap,
       self.logger,
     ),
   );
@@ -4461,7 +4460,7 @@ function handleLiveSteps(
       resolveFuelSessionBranch(sessionType),
       // The sticky marker as `diffFlags` left it above in a race, the White
       // bit elsewhere (#1702).
-      resolveFuelFinalLapStarted(isRaceSession, self.state.playerFinalLapStarted, telemetry),
+      resolveFuelFinalLapStarted(isRaceSession, self.state.flags.playerFinalLapStarted, telemetry),
       () => fuelLapsLeftStats(self),
       self.getFuelLapsLeftMarginLaps,
       (playerLapS) =>
@@ -4883,7 +4882,11 @@ function handleOrderSteps(
             avgLapTimeS: fuelLapsLeftStats(self).avgLapTime,
             finished:
               isFinishRecordedFor(self.state.raceFinish, telemetry.SessionNum) ||
-              tookChequeredAt(self.state, typeof telemetry.LapCompleted === "number" ? telemetry.LapCompleted : -1),
+              tookChequeredAt(
+                self.state,
+                typeof telemetry.LapCompleted === "number" ? telemetry.LapCompleted : -1,
+                self.state.flags.checkeredTakenLap,
+              ),
           })
         : null,
       self.getGapMinChangeSeconds,
