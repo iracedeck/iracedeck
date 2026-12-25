@@ -491,4 +491,25 @@ describe("diffRaceDistance: ticks that say nothing", () => {
     time(895, 1780);
     expect(time(889, 1780)).toEqual([{ event: "race.halfway.crossed", data: { unit: "minutes", remaining: 15 } }]);
   });
+
+  it("publishes halfway with a minute left, but not with less", () => {
+    time(120, 120);
+    expect(time(60, 120)).toEqual([{ event: "race.halfway.crossed", data: { unit: "minutes", remaining: 1 } }]);
+
+    state = createRaceDistanceState();
+    time(100, 100);
+    expect(time(50, 100)).toEqual([]);
+  });
+
+  it("starts the marks again when a single minute is added, though the clock runs on", () => {
+    const race = 3 * 60 * 60;
+
+    time(601, race);
+    expect(time(600, race)).toHaveLength(1);
+
+    // 60 ticks a second: the rise is under a minute from the second tick on.
+    for (let i = 0; i < EXTENSION_CONFIRM_TICKS; i++) expect(time(660 - i / 60, race)).toEqual([]);
+
+    expect(time(600, race)).toHaveLength(1);
+  });
 });

@@ -100,8 +100,12 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { createRaceDistanceState, type RaceDistanceSide, type RaceDistanceState } from "../state.js";
 import type { EmitFn } from "./types.js";
 
-/** How far the clock must rise above its lowest reading to be time added (seconds): more than any resync of it. */
-export const TIME_EXTENSION_MIN_S = 60;
+/**
+ * How far the clock must rise above its lowest reading to be time added
+ * (seconds): more than any resync of it, and short enough of a minute that one
+ * added minute still counts while the clock runs down through the confirmation.
+ */
+export const TIME_EXTENSION_MIN_S = 55;
 
 /** From how long after its moment a time mark is no longer published (seconds): until then it is the nearest minute. */
 export const TIME_MARK_LATE_S = 30;
@@ -382,7 +386,7 @@ function publishTime(
 
   const remaining = toMinutes(left);
   const atMidpoint =
-    half !== null && remaining >= 1 && halfwayDue(slice, slice.time, reading, timeHalfwayAt(half, slice.time.from));
+    half !== null && left >= 60 && halfwayDue(slice, slice.time, reading, timeHalfwayAt(half, slice.time.from));
 
   if (atMidpoint) publishHalfway({ unit: "minutes", remaining }, emit, logger);
 
