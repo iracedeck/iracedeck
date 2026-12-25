@@ -14,7 +14,7 @@
  */
 import { isPrTitle, prTitleProblem } from "../lib/pr-title.mjs";
 import { ghFlags } from "./rules-post.mjs";
-import { splitsUnquoted } from "./shell-lexer.mjs";
+import { onlyExpansions, splitsUnquoted } from "./shell-lexer.mjs";
 
 /** `gh api`'s flags that take a value (`gh api --help`, gh 2.92), for {@link ghFlags}. */
 const API_FLAGS = {
@@ -49,8 +49,6 @@ export const AT_FILING =
 export const GRAPHQL_MERGE = /\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
 /** An owner field spelled as `-f` / `-F` takes it, not as a query string does (`?milestone=3`). */
 const OWNER_FIELD_MENTION = /(?:^|[\s"']|-[fF])(?:milestone|assignees?(?:\[\])?)=/;
-/** An operand, its double quotes dropped, that is nothing but expansions (`$CALL`, `$(cat call)`, `$@`), so it may be a whole call. */
-const ONLY_EXPANSION = /^(?:\$(?:\w+|[@*])|\$\{[^{}]*\}|\$\([\s\S]*\)|\x60[^\x60]*\x60)+$/;
 /** A merge endpoint anywhere in a call whose words cannot be read. */
 const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
 
@@ -121,8 +119,7 @@ export function apiWriteVerdict(words, text) {
     return MERGE_REFUSED;
   // A split endpoint is refused where it could be the whole call, or where the
   // command spells a merge it could hold; `pulls/$N` alone is an everyday read.
-  if (splits.some((raw) => ONLY_EXPANSION.test(raw.replaceAll('"', ""))) || (splits.length && MERGE_MENTION.test(text)))
-    return UNQUOTED_ENDPOINT;
+  if (splits.some(onlyExpansions) || (splits.length && MERGE_MENTION.test(text))) return UNQUOTED_ENDPOINT;
   if (method === "GET") return null;
   if (openEnded && !/^(?:POST|PATCH|DELETE)$/.test(method)) return UNREADABLE_PUT;
   // Any ref but a spelled-out branch, since a variable may hold a tag; publishing a draft release makes its tag.
