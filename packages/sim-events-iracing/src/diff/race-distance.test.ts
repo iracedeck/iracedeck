@@ -467,4 +467,14 @@ describe("diffRaceDistance: ticks that say nothing", () => {
     expect(time(Number.NaN, 0)).toEqual([]);
     expect(time(600, 0)).toEqual([timeMark(10)]);
   });
+
+  it("never flags a mark whose number is not the one halfway says", () => {
+    const race = 60 * 60;
+
+    time(31 * 60, race);
+    // Half a minute late: halfway rounds to 29 minutes, so the 30 is no longer true.
+    expect(time(30 * 60 - 30, race)).toEqual([
+      { event: "race.halfway.crossed", data: { unit: "minutes", remaining: 29 } },
+    ]);
+  });
 });

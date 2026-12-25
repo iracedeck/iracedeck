@@ -28,7 +28,7 @@
  * called.
  *
  * **Only a mark that is still true is published**: at that very lap count, or
- * within {@link TIME_MARK_LATE_S} of that time. After a stretch without a
+ * less than {@link TIME_MARK_LATE_S} past that time. After a stretch without a
  * verdict, or a jump over several marks, one that is no longer true is passed
  * in silence.
  *
@@ -103,7 +103,7 @@ import type { EmitFn } from "./types.js";
 /** How far the clock must rise above its lowest reading to be time added (seconds): more than any resync of it. */
 export const TIME_EXTENSION_MIN_S = 60;
 
-/** How long after its moment a time mark is still published (seconds): it is still the nearest minute. */
+/** From how long after its moment a time mark is no longer published (seconds): until then it is the nearest minute. */
 export const TIME_MARK_LATE_S = 30;
 
 /** Consecutive ticks a longer or shorter race must hold to be believed: about a second at iRacing's 60 Hz. */
@@ -172,9 +172,9 @@ function halfwayDue(
 
 /**
  * The one of `marks` the reading reached and still tells the truth about, or
- * `null`. `unit` is the size of one mark and `late` how far past it still
- * counts, both in the reading's own unit. `late` is less than the distance
- * between two marks, so at most one fits.
+ * `null`. `unit` is the size of one mark and `late` the distance past it
+ * from which it no longer counts, both in the reading's own unit. `late` is at
+ * most the distance between two marks, so at most one fits.
  */
 function reachedMark<M extends number>(
   side: Readonly<RaceDistanceSide>,
@@ -187,7 +187,7 @@ function reachedMark<M extends number>(
 
   if (low === null) return null;
 
-  return marks.find((mark) => low > mark * unit && left <= mark * unit && left >= mark * unit - late) ?? null;
+  return marks.find((mark) => low > mark * unit && left <= mark * unit && left > mark * unit - late) ?? null;
 }
 
 /**
@@ -350,7 +350,7 @@ function publishLaps(
 
   if (atMidpoint) publishHalfway({ unit: "laps", remaining: left }, emit, logger);
 
-  const count = reachedMark(slice.laps, left, RACE_LAPS_REMAINING_MARKS, 1, 0);
+  const count = reachedMark(slice.laps, left, RACE_LAPS_REMAINING_MARKS, 1, 1);
 
   if (count !== null) {
     // Whole laps: a mark at the midpoint is crossed on the midpoint's own tick.
