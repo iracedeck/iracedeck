@@ -4,21 +4,30 @@
  * When the sim enters a session, every connected deck with a variant of the
  * profile the user mapped to that session's kind is switched to it; when
  * iRacing exits, each deck the reactor switched goes back to the profile it was
- * on before its first automatic switch. Design: Decision 4 of
- * `docs/superpowers/specs/2026-09-04-issue-1111-profile-by-session-kind.md`.
+ * on before its first automatic switch. A deck the user left out (#1969) is
+ * neither switched nor returned. Design: Decision 4 of
+ * `docs/superpowers/specs/2026-09-04-issue-1111-profile-by-session-kind.md` and
+ * `docs/superpowers/specs/2026-12-22-issue-1969-profile-switch-per-deck.md`.
  *
  * Sim-neutral (spec Decision 5): the kind, the tick, the exit edge, the
  * settings, the decks and the switch are all injected, so nothing here imports
  * an iRacing package. `elgato-extension.ts` wires the real ones.
  */
-import { PROFILE_FOR_SESSION_KIND_KEYS, type ProfileSwitchSessionKind } from "@iracedeck/app-constants";
+import {
+  PROFILE_FOR_SESSION_KIND_KEYS,
+  type ProfileAutoSwitchExcludedDeck,
+  type ProfileSwitchSessionKind,
+} from "@iracedeck/app-constants";
 import { PROFILE_NAMES, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 
 type ProfileForSessionKindKey = (typeof PROFILE_FOR_SESSION_KIND_KEYS)[ProfileSwitchSessionKind];
 
-/** The global settings the reactor reads: the master toggle and one mapped display name per kind. */
-export type ProfileAutoSwitchSettings = { readonly profileAutoSwitchEnabled: boolean } & {
+/** The global settings the reactor reads: the master toggle, the left-out decks and one mapped display name per kind. */
+export type ProfileAutoSwitchSettings = {
+  readonly profileAutoSwitchEnabled: boolean;
+  readonly profileAutoSwitchExcludedDecks: readonly ProfileAutoSwitchExcludedDeck[];
+} & {
   readonly [K in ProfileForSessionKindKey]: string;
 };
 
@@ -105,6 +114,18 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     switched.clear();
   };
 
+  const isLeftOut = (deckId: string): boolean =>
+    deps.getSettings().profileAutoSwitchExcludedDecks.some((deck) => deck.id === deckId);
+
+  // Forgetting a left-out deck keeps the exit from returning it, and lets
+  // turning it back on switch it at once.
+  const forgetLeftOutDecks = (settings: ProfileAutoSwitchSettings): void => {
+    for (const { id } of settings.profileAutoSwitchExcludedDecks) {
+      appliedPair.delete(id);
+      switched.delete(id);
+    }
+  };
+
   const noteUnclassified = (): void => {
     const raw = deps.getRawSessionType?.() ?? "";
 
@@ -121,6 +142,12 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
 
     for (const deck of decks) {
       if (epoch !== startedIn) return;
+
+      // Left out while an earlier deck's switch was in flight.
+      if (isLeftOut(deck.id)) {
+        appliedPair.delete(deck.id);
+        continue;
+      }
 
       const manifestName = resolveProfileNameForDevice(profile, deck.type, deps.availableProfiles(deck.type));
 
@@ -166,6 +193,8 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         return;
       }
 
+      forgetLeftOutDecks(settings);
+
       const kind = deps.getSessionKind();
 
       if (kind === null) {
@@ -187,7 +216,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         );
       }
 
-      const pending = deps.listDecks().filter((deck) => appliedPair.get(deck.id) !== pair);
+      const pending = deps.listDecks().filter((deck) => !isLeftOut(deck.id) && appliedPair.get(deck.id) !== pair);
 
       if (pending.length === 0) return;
 
@@ -207,6 +236,9 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     const connected = new Set(deps.listDecks().map((deck) => deck.id));
 
     for (const [deckId, { type, previous }] of decks) {
+      // Left out after the last tick, or while another deck was returning.
+      if (isLeftOut(deckId)) continue;
+
       if (!connected.has(deckId)) {
         logger.debug(`Deck ${deckId} is no longer connected; not returned`);
         continue;

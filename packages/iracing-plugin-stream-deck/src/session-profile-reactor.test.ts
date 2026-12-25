@@ -22,6 +22,7 @@ const AVAILABLE: Record<number, string[]> = {
 function settingsWith(overrides: Partial<ProfileAutoSwitchSettings> = {}): ProfileAutoSwitchSettings {
   return {
     profileAutoSwitchEnabled: true,
+    profileAutoSwitchExcludedDecks: [],
     profileForSessionKindTest: "",
     profileForSessionKindPractice: "iRaceDeck Practice",
     profileForSessionKindQualifying: "iRaceDeck Qualifying",
@@ -436,6 +437,95 @@ describe("createSessionProfileReactor", () => {
       ["sd-1", "iRaceDeck Race SD", 0],
       ["xl-1", "iRaceDeck Race XL", 0],
     ]);
+  });
+
+  describe("decks left out (#1969)", () => {
+    const leaveOut = (...decks: SessionProfileDeck[]): ProfileAutoSwitchSettings =>
+      settingsWith({ profileAutoSwitchExcludedDecks: decks.map(({ id }) => ({ id, name: id })) });
+
+    it("never switches or returns a left-out deck, and still does both for the others", async () => {
+      const h = harness({ kind: "race", decks: [SD, XL] });
+
+      h.state.settings = leaveOut(SD);
+      await h.tick(3);
+      h.state.kind = "practice";
+      await h.tick(3);
+      await h.exit();
+
+      expect(h.switchProfile.mock.calls).toEqual([
+        ["xl-1", "iRaceDeck Race XL", 0],
+        ["xl-1", "iRaceDeck Practice XL", 0],
+        ["xl-1", "iRaceDeck Default XL"],
+      ]);
+    });
+
+    it("leaves a deck turned off mid-session where it is, and does not return it on exit", async () => {
+      const h = harness({ kind: "race", decks: [SD, XL] });
+
+      await h.tick();
+      h.switchProfile.mockClear();
+      h.state.settings = leaveOut(SD);
+      await h.tick();
+      await h.exit();
+
+      expect(h.switchProfile.mock.calls).toEqual([["xl-1", "iRaceDeck Default XL"]]);
+    });
+
+    it("does not return a deck turned off after the last tick", async () => {
+      const h = harness({ kind: "race", decks: [SD, XL] });
+
+      await h.tick();
+      h.switchProfile.mockClear();
+      h.state.settings = leaveOut(SD);
+      await h.exit();
+
+      expect(h.switchProfile.mock.calls).toEqual([["xl-1", "iRaceDeck Default XL"]]);
+    });
+
+    it("forgets a deck turned off while the session has no kind", async () => {
+      const h = harness({ kind: "race" });
+
+      await h.tick();
+      h.switchProfile.mockClear();
+      h.state.kind = null;
+      h.state.settings = leaveOut(SD);
+      await h.tick();
+      h.state.settings = settingsWith();
+      await h.exit();
+
+      expect(h.switchProfile).not.toHaveBeenCalled();
+    });
+
+    it("switches a deck turned back on mid-session at once, and only that deck", async () => {
+      const h = harness({ kind: "race", decks: [SD, XL] });
+
+      h.state.settings = leaveOut(SD);
+      await h.tick();
+      h.switchProfile.mockClear();
+      h.state.settings = settingsWith();
+      await h.tick(3);
+
+      expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Race SD", 0]]);
+    });
+
+    it("skips a deck turned off while an earlier deck's switch is in flight, and switches it once turned back on", async () => {
+      const h = harness({ kind: "race", decks: [SD, XL] });
+      let release: (() => void) | undefined;
+
+      h.switchProfile.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      await h.tick();
+      h.state.settings = leaveOut(XL);
+      release?.();
+      // No tick in between: the running loop reads the setting itself.
+      await settle();
+
+      expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Race SD", 0]]);
+
+      h.state.settings = settingsWith();
+      await h.tick();
+
+      expect(h.switchProfile).toHaveBeenLastCalledWith("xl-1", "iRaceDeck Race XL", 0);
+    });
   });
 
   it("stops listening when stopped", async () => {
