@@ -10,6 +10,7 @@ import {
   parseCameraCatalog,
   recordCameraGroups,
   removeCameraGroup,
+  removeCameraGroupsNotSeenSince,
   toCameraCatalogView,
 } from "./camera-catalog.js";
 
@@ -214,6 +215,63 @@ describe("removeCameraGroup (#1653)", () => {
     for (const name of ["Drone", "", "dynamictv", "constructor", "__proto__"]) {
       expect(removeCameraGroup(catalog, name)).toEqual({ catalog, changed: false });
     }
+  });
+});
+
+describe("removeCameraGroupsNotSeenSince (#1987)", () => {
+  const DAY = 24 * HOUR;
+  const NONE: ReadonlySet<string> = new Set();
+  /** Names a camera file may use though Object.prototype has them, a standard one, and undated ones. */
+  const catalog = (): CameraCatalog => {
+    const parsed = parseCameraCatalog(
+      JSON.parse(`{"version":1,"tracks":{"13":{"name":"Spa","config":"","groups":["TV1","Old"],"lastSeen":""}},"groups":{
+        "Old":{"firstSeen":"","lastSeen":"${at(-DAY).toISOString()}"},
+        "TV1":{"firstSeen":"","lastSeen":"${at(-DAY).toISOString()}"},
+        "Edge":{"firstSeen":"","lastSeen":"${T0.toISOString()}"},
+        "New":{"firstSeen":"","lastSeen":"${at(DAY).toISOString()}"},
+        "Undated":{"firstSeen":"","lastSeen":""},
+        "Unreadable":{"firstSeen":"","lastSeen":"yesterday"},
+        "constructor":{"firstSeen":"","lastSeen":"${at(-DAY).toISOString()}"},
+        "__proto__":{"firstSeen":"","lastSeen":"${at(DAY).toISOString()}"}}}`),
+    );
+
+    if (parsed.kind !== "ok") throw new Error(parsed.reason);
+
+    return parsed.catalog;
+  };
+
+  it("removes the names seen before the cutoff and the undated ones, leaving tracks and the input alone", () => {
+    const before = catalog();
+    const update = removeCameraGroupsNotSeenSince(before, T0, NONE);
+
+    expect(update.changed).toBe(true);
+    expect(Object.keys(update.catalog.groups).sort()).toEqual(["Edge", "New", "__proto__"]);
+    expect(Object.getPrototypeOf(update.catalog.groups)).toBeNull();
+    expect(update.catalog.tracks).toBe(before.tracks);
+    expect(Object.keys(before.groups)).toHaveLength(8);
+  });
+
+  it("keeps the session's groups, for every cutoff", () => {
+    const keep = new Set(["Old", "constructor", "Undated"]);
+
+    expect(Object.keys(removeCameraGroupsNotSeenSince(catalog(), T0, keep).catalog.groups).sort()).toEqual(
+      ["Edge", "New", "Old", "Undated", "__proto__", "constructor"].sort(),
+    );
+    expect(Object.keys(removeCameraGroupsNotSeenSince(catalog(), null, keep).catalog.groups).sort()).toEqual(
+      [...keep].sort(),
+    );
+  });
+
+  it("removes everything for a null cutoff with nothing to keep", () => {
+    expect(Object.keys(removeCameraGroupsNotSeenSince(catalog(), null, NONE).catalog.groups)).toEqual([]);
+  });
+
+  it("returns the input when nothing matches", () => {
+    const fresh = record(emptyCameraCatalog(), spa, T0);
+
+    expect(removeCameraGroupsNotSeenSince(fresh, T0, NONE)).toEqual({ catalog: fresh, changed: false });
+    expect(removeCameraGroupsNotSeenSince(fresh, T0, NONE).catalog).toBe(fresh);
+    expect(removeCameraGroupsNotSeenSince(emptyCameraCatalog(), null, NONE).changed).toBe(false);
   });
 });
 

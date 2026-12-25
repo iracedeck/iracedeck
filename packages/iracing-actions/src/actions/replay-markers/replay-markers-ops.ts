@@ -304,8 +304,12 @@ export function resolveMarkerViewStart(context: ReplayContext): number | null {
   return start.reason === "search on its way" && context.inReplay ? context.cursorFrame : null;
 }
 
-/** Where one marker came from, or null for an origin only a newer build knows. */
-function markerOriginOf(marker: ReplayMarker): MarkerOrigin | null {
+/**
+ * Where one marker came from (#1854), or null for an origin only a newer build
+ * knows. A marker without an origin is one somebody pressed a button for. A key
+ * draws this for the marker its press acts on.
+ */
+export function markerOriginOf(marker: ReplayMarker): MarkerOrigin | null {
   if (marker.origin === undefined) return { kind: "manual" };
 
   if (marker.origin !== MARKER_ORIGIN_INCIDENT) return null;
@@ -325,8 +329,8 @@ function markerOriginOf(marker: ReplayMarker): MarkerOrigin | null {
  * {@link MARKER_DELETE_WINDOW_FRAMES} (ten seconds) past it. That covers an
  * automatic marker's five-second lead-in and the incident after it, where
  * {@link markerIndexAt}'s two seconds would end before the incident is on
- * screen. Always null from the car. The dial's caption and the keys' origin
- * badge both read this.
+ * screen. Always null from the car. The dial's caption reads this; a key shows
+ * the marker its press acts on instead ({@link markerOriginOf}).
  */
 export function reviewedMarkerOrigin(context: ReplayContext): MarkerOrigin | null {
   if (!context.inReplay) return null;
@@ -340,16 +344,6 @@ export function reviewedMarkerOrigin(context: ReplayContext): MarkerOrigin | nul
   if (reviewed === undefined || frame - reviewed.frame > MARKER_DELETE_WINDOW_FRAMES) return null;
 
   return markerOriginOf(reviewed);
-}
-
-/**
- * The origin a Delete look shows (#1854): that of the marker the press would
- * remove, which can be the next one ahead rather than the one being reviewed,
- * and with none in reach the reviewed one's. Null from the car, as
- * {@link reviewedMarkerOrigin} is.
- */
-export function deleteMarkerOrigin(context: ReplayContext, target: ReplayMarker | null): MarkerOrigin | null {
-  return context.inReplay && target !== null ? markerOriginOf(target) : reviewedMarkerOrigin(context);
 }
 
 /**

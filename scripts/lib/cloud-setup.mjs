@@ -7,7 +7,9 @@
  * The guards need installing because a project's cloud thread does not run a
  * repository's own hooks: it reads `CLAUDE.md`, the rules, the skills and the
  * agents, and leaves `.claude/settings.json` alone. The same hooks written into
- * the user's settings are the container's, not the repository's.
+ * the user's settings are the container's, not the repository's. As of
+ * 2026-12-25 a project thread does not call those either, so nothing may rely
+ * on them there; the step stays for when Claude Code calls them.
  */
 import { createHash } from "node:crypto";
 import {
@@ -80,12 +82,14 @@ export function listedSha256(sums, file) {
   return line.trim().split(/\s+/)[0];
 }
 
-/** Points `<binDir>/<name>` at `target`, replacing what was there. */
+/** Points `<binDir>/<name>` at `target`, replacing what was there in one step: a link that fails leaves it as it was. */
 export function link(binDir, name, target) {
   mkdirSync(binDir, { recursive: true });
   const at = path.join(binDir, name);
-  rmSync(at, { force: true });
-  symlinkSync(target, at);
+  const made = `${at}.new`;
+  rmSync(made, { force: true });
+  symlinkSync(target, made);
+  renameSync(made, at);
 }
 
 /**

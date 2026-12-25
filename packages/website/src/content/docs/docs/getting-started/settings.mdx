@@ -49,8 +49,6 @@ Behaviour that affects every key you press.
 
 **Usage data** is off unless you turn it on. **Share usage data** sends iracedeck.com a small daily summary of how you use it, under a random ID made on this computer, and a short anonymous note about each session, such as the track, the car and roughly how long. New versions may add to what's shared; the card names whatever was added since you said yes, and the Privacy page lists every addition. It never sends your name, your iRacing account or session IDs, or anything you typed. **See exactly what's sent** shows the next send and the last one, exactly as they are; **Reset my ID** carries on under a new ID, and **Delete my data** asks iracedeck.com to delete every daily summary stored under this computer's IDs. If you used iRaceDeck before this setting existed, the window asks you once, the next time you open it, and never again, unless a later version wants something your yes doesn't cover. [Privacy](/privacy/) explains what is collected and why.
 
-**Camera Groups** lists every camera group iRaceDeck remembers from the sessions it has seen — the names Camera Controls offers for [Change Camera and Cycle Camera](/docs/actions/view-camera/camera-focus/#custom-camera-files) — with the tracks whose camera file has each one and the day it was last seen. **Remove** takes a name off the list: press it once, then again on **Remove — are you sure?** to confirm. A name you remove comes back the next time iRacing reports a session whose camera file has it, since it is still in that file: for the track you are on, at the session's next update; for another track, when that track is loaded. Removing a name never changes a key that uses it.
-
 ### Key Bindings
 
 <SettingsShot file="key-bindings.png" alt="The Key Bindings tab, showing the searchable table of every binding" />
@@ -131,6 +129,23 @@ Switch a connected Stream Deck to one of the ready-made iRaceDeck layouts, or le
 **Stream Deck Profiles.** Because the window is not tied to a particular deck the way a Property Inspector is, it asks which one to switch — with a single deck connected it is already picked for you. The Stream Deck app asks to install a profile the first time you switch to it. Each profile ships as a version per supported device, and the card lists only the profiles the deck you picked has a version of; iRaceDeck switches to that deck's version when you press **Switch**. For a deck iRaceDeck has no profiles for yet — the Mini, the Neo, the Galleon 100 SD — the card says *iRaceDeck has no ready-made profiles for this Stream Deck yet.* in place of the list. See [supported devices](/docs/features/stream-deck-profiles/#supported-devices).
 
 **Automatically switch to profile.** An on/off toggle, **Switch profiles by session type** (off by default), and one row per session type — **Test**, **Practice**, **Qualifying**, **Race** and **Replay** — each set to **Do not change the profile** (the default) or one of the bundled profiles. When it is on, every connected Stream Deck that has a version of the chosen profile switches to it when that session type begins, and goes back to the profile it was on when iRacing closes. The rows can be set up while the toggle is off; while it is, and a row names a profile, an orange note under the toggle says the picks are not used until it is turned on. Which sessions count as which type, and how a manual switch is treated, is on the [Stream Deck Profiles](/docs/features/stream-deck-profiles/#switching-automatically-by-session-type) page.
+
+### Cameras
+
+<SettingsShot file="cameras.png" alt="The Cameras tab, showing the remembered camera groups with their tracks and the day each was last seen" />
+
+**Camera Groups** lists every camera group iRaceDeck remembers from the sessions it has seen — the names Camera Controls offers for [Change Camera and Cycle Camera](/docs/actions/view-camera/camera-focus/#custom-camera-files) — with the tracks whose camera file has each one and the day it was last seen. **Remove** takes a name off the list: press it once, then again on **Remove — are you sure?** to confirm. A name you remove comes back the next time iRacing reports a session whose camera file has it, since it is still in that file: for the track you are on, at the session's next update; for another track, when that track is loaded.
+
+**Sort by** orders the list by **Name** or by **Last seen**, most recent first. It is a way of looking at the list, not a setting, so the window opens on **Name** every time.
+
+If you load many camera files, two buttons clear out the list without going name by name:
+
+- **Remove unseen** takes every name not seen for the time you pick under **Not seen for**: 30 days, 90 days (the choice the window opens with), 6 months or 1 year. A name with no date counts as old. When a name was last seen is right to about a day.
+- **Remove all** takes every name.
+
+Both ask for a second press that says how many names will go, such as **Remove 42 groups — are you sure?**, and a button with nothing to remove is greyed out. Both keep the camera groups of the session you are in, which iRaceDeck would only record again. Nothing is ever removed by itself.
+
+Removing a name never changes a key: one set to a removed group still shows it and still switches to it.
 
 ### Delays
 

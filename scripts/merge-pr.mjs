@@ -1,9 +1,10 @@
 /**
  * `node scripts/merge-pr.mjs <pr> [--admin] [--check]`: merges a pull request
  * over the REST API behind the merge gate (#2004). It is the merge for a
- * checkout where `gh pr merge` cannot run, a cloud thread above all; there the
- * `gh api` guard refuses a bare merge call and names this script. `--check`
- * prints the gate's verdict and merges nothing.
+ * checkout where `gh pr merge` cannot run, a cloud thread above all. The `gh api`
+ * guard refuses a bare merge call and names this script, but no guard runs in a
+ * project thread, so there it is used by choice. `--check` prints the gate's
+ * verdict and merges nothing.
  *
  * The verdict is the gate's own (`claude-hooks/merge-gate.mjs`): the script
  * writes the `gh pr merge` command it stands for, pinned to the head it read,
@@ -22,6 +23,7 @@ import { baseMovedSince, ghReader, readPr } from "./claude-hooks/merge-gate-rest
 import { mergeGateVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 import { BASH } from "./claude-hooks/shell-lexer.mjs";
+import { isSpecPrTitle, SPEC_MERGED } from "./lib/pr-title.mjs";
 
 const USAGE = "Usage: node scripts/merge-pr.mjs <pr number> [--admin] [--check]";
 const FLAGS = new Set(["--admin", "--check"]);
@@ -80,9 +82,20 @@ export async function mergePr(argv, deps) {
       );
       return 1;
     }
+    // Somebody else's merge of a later push, not this one.
+    if (now.headRefOid !== pr.headRefOid) {
+      log(
+        `PR #${args.number} was merged by someone else at ${now.headRefOid}, not the head judged here, ${pr.headRefOid}.`,
+      );
+      return 1;
+    }
   }
   log(`Merged PR #${args.number} (${pr.title}) at ${pr.headRefOid}.`);
-  log("Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.");
+  log(
+    isSpecPrTitle(pr.title)
+      ? SPEC_MERGED
+      : "Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.",
+  );
   return 0;
 }
 

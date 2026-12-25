@@ -68,13 +68,18 @@ export {
   parseDefaultKeyBinding,
 } from "./key-binding-defaults.js";
 
-// The camera catalog's published view and the standard camera groups (issue #1653)
+// The camera catalog's published view, the standard camera groups (issue #1653) and the rule for removing many names (issue #1987)
 export {
   CAMERA_CATALOG_KEY,
+  CAMERA_GROUP_UNSEEN_DAYS,
   type CameraCatalogView,
   type CameraCatalogViewCurrent,
   type CameraCatalogViewGroup,
   type CameraCatalogViewTrack,
+  cameraGroupCutoff,
+  type CameraGroupUnseenDays,
+  DEFAULT_CAMERA_GROUP_UNSEEN_DAYS,
+  isCameraGroupUnseenSince,
   STANDARD_CAMERA_GROUP_OPTIONS,
   type StandardCameraGroupOption,
   type StandardCameraGroupSection,

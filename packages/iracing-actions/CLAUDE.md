@@ -20,8 +20,8 @@ src/
     replay-markers/                      # Same layout plus the dial split (#1230): the schema
                                          # both surfaces parse (replay-markers-settings.ts), the
                                          # store operations both share (replay-markers-ops.ts),
-                                         # the manual / incident caption and band of the marker
-                                         # being reviewed (marker-origin.ts, #1854), and the dial
+                                         # the manual / incident caption and band
+                                         # (marker-origin.ts, #1854), and the dial
                                          # surface (replay-markers-dial-surface.ts)
     replay-control/                      # Same layout plus the dial split (#1316): the dial's
                                          # schema (replay-control-dial-settings.ts), the seam

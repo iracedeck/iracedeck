@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isExempt, prFiles, prProblems } from "./pr-rules.mjs";
+import { isExempt, prFiles, prMessages, prProblems } from "./pr-rules.mjs";
 
 const HOME = { full_name: "iracedeck/iracedeck" };
 const pr = (over = {}) => ({
@@ -10,20 +10,85 @@ const pr = (over = {}) => ({
   ...over,
 });
 
+const SPEC = "docs/superpowers/specs/2026-01-01-issue-1-x.md";
+const judge = (title, files, over = {}) => prProblems({ title, files, base: "master", ...over });
+
 describe("prProblems", () => {
   it("passes a title in form on a PR without a spec", () => {
-    expect(prProblems("feat(actions): add a thing (#12)", ["scripts/x.mjs", "docs/x.md"])).toEqual([]);
+    expect(judge("feat(actions): add a thing (#12)", ["scripts/x.mjs", "docs/x.md"])).toEqual([]);
   });
 
   it.each(["add a thing (#12)", "feat(actions): add a thing", "Feat: add a thing (#12)", "", undefined])(
     "refuses the title %j",
-    (title) => expect(prProblems(title, [])).toEqual([expect.stringMatching(/^PR title/)]),
+    (title) => expect(judge(title, [])).toEqual([expect.stringMatching(/^PR title/)]),
   );
 
   it("names every spec the PR carries, beside a bad title", () => {
-    const problems = prProblems("wip", ["docs/superpowers/specs/2026-01-01-issue-1-x.md", "a.ts"]);
+    const problems = judge("wip", [SPEC, "a.ts"]);
     expect(problems).toHaveLength(2);
     expect(problems[1]).toMatch(/2026-01-01-issue-1-x\.md$/);
+  });
+
+  describe("a spec pull request (#2011)", () => {
+    const TITLE = "docs(specs): decide x (#1)";
+    const WHOLE = [
+      "# X",
+      "> **Issue:** #1 · **Supersedes:** _none_ · **Superseded by:** _none_",
+      "## Out of scope",
+      "## Testing",
+    ].join("\n\n");
+
+    it("passes specs alone, a new one with its sections and an amended one unread", () => {
+      const other = SPEC.replace("issue-1", "issue-2");
+      const textOf = (f) => (f === SPEC ? WHOLE : "never read");
+      expect(judge(TITLE, [SPEC, other], { added: [SPEC], textOf })).toEqual([]);
+    });
+
+    it("names what a new spec lacks", () => {
+      expect(judge(TITLE, [SPEC], { added: [SPEC], textOf: () => "# X" })).toEqual([
+        expect.stringMatching(/2026-01-01-issue-1-x\.md is missing .*Out of scope.*Testing/),
+      ]);
+    });
+
+    it.each([
+      "Fixes #1",
+      "closes: #1",
+      "Resolved iracedeck/iracedeck#1",
+      "fix https://github.com/iracedeck/iracedeck/issues/1",
+    ])("refuses the closing keyword in %j", (body) =>
+      expect(judge(TITLE, [SPEC], { body })).toEqual([expect.stringMatching(/before its work begins/)]),
+    );
+
+    it("refuses one in a commit message or the title, which the squash commit carries", () => {
+      const problem = [expect.stringMatching(/before its work begins/)];
+      expect(judge(TITLE, [SPEC], { messages: ["docs(specs): x", "y\n\nFixes #1"] })).toEqual(problem);
+      expect(judge("docs(specs): how we fix #1 (#1)", [SPEC])).toEqual(problem);
+    });
+
+    it("refuses the docs(specs) text in the title of a PR without a spec, which CodeRabbit would skip", () => {
+      for (const title of [TITLE, "fix(hooks): handle docs(specs): titles (#1)"])
+        expect(judge(title, [".claude/rules/specs-and-plans.md"]), title).toEqual([
+          expect.stringMatching(/changes no spec/),
+        ]);
+    });
+
+    it("leaves a mention, and any other PR's keyword, alone", () => {
+      expect(judge(TITLE, [SPEC], { body: "Related to #1. This fixes nothing yet." })).toEqual([]);
+      expect(judge("feat(actions): x (#1)", ["a.ts"], { body: "Fixes #1" })).toEqual([]);
+    });
+
+    it("wants the docs(specs) subject", () => {
+      expect(judge("feat(actions): x (#1)", [SPEC])).toEqual([expect.stringMatching(/docs\(specs\)/)]);
+    });
+
+    it.each([
+      ["another file beside it", [SPEC, "README.md"], {}],
+      ["a file in the folder that is no Markdown", ["docs/superpowers/specs/x.mjs"], {}],
+      ["a folder below", ["docs/superpowers/specs/a/x.md"], {}],
+      ["a release branch", [SPEC], { base: "release/3.12" }],
+    ])("refuses %s", (_, files, over) =>
+      expect(judge(TITLE, files, over)).toEqual([expect.stringMatching(/on its own/)]),
+    );
   });
 });
 
@@ -44,15 +109,33 @@ describe("isExempt", () => {
   });
 });
 
+describe("prMessages", () => {
+  const page = (n, message) => Array.from({ length: n }, () => ({ commit: { message } }));
+
+  it("reads every page, and throws on one it cannot read", () => {
+    const pages = [page(100, "a"), page(1, "Fixes #1")];
+    const read = (at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1];
+    expect(prMessages(read, "o/r", 7, 101).at(-1)).toBe("Fixes #1");
+    expect(() => prMessages(read, "o/r", 7, 102)).toThrow(/lists 101 of the 102 commits/);
+    expect(() => prMessages(read, "o/r", 7, undefined)).toThrow(/lists 101/);
+    pages.pop();
+    expect(() => prMessages(read, "o/r", 7, 101)).toThrow(/could not read page 2 of the commits/);
+  });
+});
+
 describe("prFiles", () => {
   it("reads every page, with a renamed file's old path", () => {
     const pages = [
       Array.from({ length: 100 }, (_, i) => ({ filename: `f${i}` })),
-      [{ filename: "b", previous_filename: "a" }],
+      [
+        { filename: "b", previous_filename: "a", status: "renamed" },
+        { filename: "c", status: "added" },
+      ],
     ];
-    const files = prFiles((at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1], "o/r", 7, 101);
-    expect(files).toHaveLength(102);
-    expect(files.slice(-2)).toEqual(["b", "a"]);
+    const { files, added } = prFiles((at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1], "o/r", 7, 102);
+    expect(files).toHaveLength(103);
+    expect(files.slice(-3)).toEqual(["b", "a", "c"]);
+    expect(added).toEqual(["b", "c"]);
   });
 
   it("throws rather than judge a list it could not read", () => {

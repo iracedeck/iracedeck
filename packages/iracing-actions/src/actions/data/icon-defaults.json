@@ -118,6 +118,7 @@
     "backgroundColor": "#2a3a4a",
     "textColor": "#ffffff",
     "graphic1Color": "#ffffff",
+    "graphic2Color": "#3498db",
     "borderColor": "#5a6a7a"
   },
   "replay-navigation": {

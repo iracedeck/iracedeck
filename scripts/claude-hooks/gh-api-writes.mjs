@@ -42,6 +42,8 @@ const UNREADABLE_PUT =
   "The last part of this PUT's endpoint is only known when it runs, so the guard cannot tell a merge from anything else (#2004): write it out.";
 const UNQUOTED_ENDPOINT =
   'An unquoted variable in the endpoint can bring flags of its own, `-X PUT` among them, so the guard cannot tell a merge from a read (#2004): quote it, or write the call out where it is `"$@"` or an array, which split quoted too. A merge goes through `node scripts/merge-pr.mjs <pr>`.';
+const UNREADABLE_TITLE =
+  "The guard cannot read a PR title from a file or a variable (#2004): write it out in the command, as `-f title='<type>(<scope>): <description> (#<issue>)'`.";
 export const AT_FILING =
   "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).";
 
@@ -134,7 +136,9 @@ export function apiWriteVerdict(words, text) {
   if (method === "DELETE") return null;
   if (ends(/(?:^|\/)pulls(?:\/[^/]+)?$/i)) {
     const title = fields.findLast(([name]) => name === "title")?.[1];
-    return title !== undefined && !isPrTitle(title) ? prTitleProblem(title) : null;
+    if (title === undefined || isPrTitle(title)) return null;
+    // `-F title=@file`, or a title from a variable: the guard reads the command, not what fills it.
+    return /^@|[$\x60]/.test(title) ? UNREADABLE_TITLE : prTitleProblem(title);
   }
   return null;
 }

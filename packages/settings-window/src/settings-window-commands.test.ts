@@ -369,6 +369,50 @@ describe("createSettingsWindowCommandHandler", () => {
     });
   });
 
+  describe("cameraCatalogRemoveUnseen (#1987)", () => {
+    it("routes each age the card offers, and null for all, and nothing else the page sends", () => {
+      const removeUnseenCameraGroups = vi.fn();
+      const removeCameraGroup = vi.fn();
+      const handle = createSettingsWindowCommandHandler({
+        writeSettings: vi.fn(),
+        removeCameraGroup,
+        removeUnseenCameraGroups,
+      });
+
+      for (const days of [30, 90, 180, 365, null]) {
+        handle({ event: "cameraCatalogRemoveUnseen", days, names: ["Drone"], keep: [] });
+      }
+
+      expect(removeUnseenCameraGroups.mock.calls).toEqual([[30], [90], [180], [365], [null]]);
+      expect(removeCameraGroup).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["missing", {}],
+      ["undefined", { days: undefined }],
+      ["outside the list", { days: 60 }],
+      ["zero", { days: 0 }],
+      ["negative", { days: -30 }],
+      ["NaN", { days: Number.NaN }],
+      ["a string", { days: "30" }],
+      ["the string null", { days: "null" }],
+      ["an array", { days: [30] }],
+    ])("does nothing when days is %s", (_label, payload) => {
+      const removeUnseenCameraGroups = vi.fn();
+      const handle = createSettingsWindowCommandHandler({ writeSettings: vi.fn(), removeUnseenCameraGroups });
+
+      handle({ event: "cameraCatalogRemoveUnseen", ...payload });
+
+      expect(removeUnseenCameraGroups).not.toHaveBeenCalled();
+    });
+
+    it("does nothing when no remover is injected", () => {
+      const handle = createSettingsWindowCommandHandler({ writeSettings: vi.fn() });
+
+      expect(() => handle({ event: "cameraCatalogRemoveUnseen", days: null })).not.toThrow();
+    });
+  });
+
   it("ignores openTrackDataFolder when no directory opener is injected", () => {
     const openFolder = vi.fn();
     const handle = createSettingsWindowCommandHandler({
