@@ -305,6 +305,25 @@ describe("replayRebase", { timeout: 20_000 }, () => {
     expect(v.lineMismatch).toContain("f.txt");
   });
 
+  it("refuses to replay with a git that takes -X no-renames and detects renames anyway (#2004)", async () => {
+    const { reviewed, m1 } = arrange();
+    // A module of its own, since a process asks its git once; git 2.43.0 merges the probe's rename clean.
+    vi.resetModules();
+    const fresh = await import("./merge-gate-reads.mjs");
+    const { spawnSync: real } = await vi.importActual("node:child_process");
+    spawnSync.mockImplementation((cmd, args, opts) =>
+      args.includes("--merge-base=base") ? { status: 0, stdout: "", stderr: "" } : real(cmd, args, opts),
+    );
+    try {
+      expect(fresh.replayRebase({ reviewed, head: m1, base: m1, dir: root })).toEqual({
+        ok: false,
+        reason: expect.stringMatching(/does not obey `-X no-renames`/),
+      });
+    } finally {
+      spawnSync.mockImplementation(real);
+    }
+  });
+
   it("refuses criss-cross history, where git would pick one of several merge-bases", () => {
     start();
     // master merges x1 and x merges y1: M0 → x1, M0 → y1, and two merges of the pair.

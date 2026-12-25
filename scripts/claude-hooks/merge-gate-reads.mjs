@@ -8,6 +8,7 @@
  * context `pre-bash.mjs` builds, so the gate's own tests stay pure. Built on
  * `lib.mjs`'s runners, which also clamp every spawn to the hook's deadline.
  */
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -36,7 +37,8 @@ import { hasConfigFrontmatter, isNoReviewPath } from "./no-review-paths.mjs";
  *   part; the conflicted-file line check reads plumbing, byte-exact.
  * - The replay runs with `-X no-renames`, like every diff here: a rename is a
  *   delete plus an add, so a base change to the rename source is compared
- *   rather than carried silently into the target.
+ *   rather than carried silently into the target. A git that takes the option
+ *   and ignores it (2.43.0, Ubuntu 24.04's) is refused ({@link gitObeysNoRenames}).
  * - Criss-cross history (more than one merge-base) is refused: `merge-base`
  *   picks one where GitHub's squash merges against a virtual base.
  * - `GIT_NO_REPLACE_OBJECTS` and an empty graft file, so local repository
@@ -73,6 +75,8 @@ export function replayRebase({ reviewed, head, base, dir }) {
     const followUp = Number(count.out.trim());
     if (followUp > 0) return { ok: true, followUp };
   }
+  if (!gitObeysNoRenames())
+    return fail("this git's merge-tree does not obey `-X no-renames` (2.43 ignores it), so its replay proves nothing");
   const merged = g([
     "merge-tree",
     "--write-tree",
@@ -126,6 +130,53 @@ export function replayRebase({ reviewed, head, base, dir }) {
     if (before.size === 0 || after.size === 0 || changedFiles(before, after).length) lineMismatch.push(file);
   }
   return { ok: true, differing, conflicted, lineMismatch };
+}
+
+/**
+ * One file renamed on one side and edited on the other, as a `git fast-import`
+ * stream: with renames off the two conflict, with them on they merge clean.
+ */
+const RENAME_PROBE = (() => {
+  const text = (first) => [first, ..."bcdefghij"].map((l) => `${l}\n`).join("");
+  const blob = (mark, body) => `blob\nmark :${mark}\ndata ${body.length}\n${body}`;
+  const commit = (ref, mark, lines) =>
+    `commit refs/heads/${ref}\nmark :${mark}\ncommitter probe <probe@example.invalid> 1 +0000\ndata 0\n${lines.join("\n")}\n\n`;
+  return [
+    blob(1, text("a")),
+    blob(2, text("edited")),
+    commit("base", 3, ["M 100644 :1 f"]),
+    commit("renamed", 4, ["from :3", "D f", "M 100644 :1 g"]),
+    commit("edited", 5, ["from :3", "M 100644 :2 f"]),
+  ].join("");
+})();
+
+let obeysNoRenames;
+
+/**
+ * Whether this git's `merge-tree -X no-renames` turns rename detection off
+ * (#2004), tried once per process on a throwaway bare repository. Git 2.43.0
+ * accepts the option and detects renames anyway, which would carry a base
+ * change to a renamed file into the replay unseen, so the gate would pass on
+ * it. The behaviour is tried rather than the version read, since a vendor
+ * build can carry the fix under an older number. Anything that goes wrong
+ * reads as no.
+ */
+export function gitObeysNoRenames() {
+  if (obeysNoRenames !== undefined) return obeysNoRenames;
+  let dir;
+  try {
+    dir = mkdtempSync(path.join(os.tmpdir(), "ird-merge-probe-"));
+    const ready =
+      git(["init", "--quiet", "--bare", "."], dir).ok &&
+      git(["fast-import", "--quiet"], dir, { input: RENAME_PROBE }).ok;
+    const args = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-X", "no-renames"];
+    obeysNoRenames = ready && git([...args, "--merge-base=base", "edited", "renamed"], dir).code === 1;
+  } catch {
+    obeysNoRenames = false;
+  } finally {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+  return obeysNoRenames;
 }
 
 /** Conflicted files the replay line-checks; past this the gate refuses rather than spend the hook's deadline. */
