@@ -48,9 +48,9 @@ The hooks pin both ends of that: `gh issue create` is refused when it carries `-
 
 Labels are different — the issue templates apply `bug` / `enhancement` automatically, and those stay. Do not add `type:` labels to issues; those are for PRs, where they drive release notes.
 
-### The spec is the one thing that does not go through a PR (2)
+### The spec never goes on the implementing branch (2)
 
-Where a spec is required — `@.claude/rules/specs-and-plans.md` lists the exemptions — it goes straight to `master` as its own commit, and never on the branch implementing it. That rule gives three reasons. A fourth belongs here, because it is about this sequence: step 7 needs the spec readable **before** the PR exists, since it is what tells a reviewer whether the implementation matches the intent.
+Where a spec is required — `@.claude/rules/specs-and-plans.md` lists the exemptions — it reaches `master` on its own, as a commit or a spec pull request, and never on the branch implementing it. That rule gives three reasons. A fourth belongs here, because it is about this sequence: step 7 needs the spec readable **before** the PR exists, since it is what tells a reviewer whether the implementation matches the intent.
 
 ### Issues are worked in a worktree (3)
 
@@ -122,7 +122,7 @@ Since #1070 every CI workflow also runs on pushes to `master` and `release/*` �
 
 **Niklas owns a red master.** The agent that merged is the instrument that watches and reports; it does not own the outcome and does not decide what to do about one.
 
-- **Whoever merges watches all four runs to completion.** Start the watch from the `master` checkout, not from the worktree — a `gh run list` loop whose cwd is the tree you remove in step 13 dies with "not a git repository" and the watch ends unnoticed. `ci-format`, `ci-lint`, `ci-test` and `ci-typecheck` are four separate workflows on the same push, so one green run answers for one of them and nothing else — and the first thing to check is that all four appeared at all (the post-merge hook lists them). Pressing the merge button does not end the step.
+- **Whoever merges watches all four runs to completion** (a spec pull request starts none). Start the watch from the `master` checkout, not from the worktree — a `gh run list` loop whose cwd is the tree you remove in step 13 dies with "not a git repository" and the watch ends unnoticed. `ci-format`, `ci-lint`, `ci-test` and `ci-typecheck` are four separate workflows on the same push, so one green run answers for one of them and nothing else — and the first thing to check is that all four appeared at all (the post-merge hook lists them). Pressing the merge button does not end the step.
 - **A red result goes to the PO immediately, and the PO takes it to Niklas.** No agent decides on its own to fix it, revert it, or let it stand.
 - **If the merging session ends before the run finishes, the watch passes to the PO** — the one party that outlives an issue lead.
 
