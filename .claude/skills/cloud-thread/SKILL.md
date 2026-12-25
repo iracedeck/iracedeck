@@ -7,20 +7,22 @@ description: Use when working on this repository in a claude.ai project thread (
 
 The workflow is the one in `.claude/rules/issue-workflow.md`, with the same gates; the mechanics of each step are in the `issue-lead` skill. This skill is only what differs in the cloud (#2004). The thread's own instructions (which branch to push, who to ask) win over both.
 
-## 1. Check that the guards run
+## 1. No guard runs: hold the rules yourself
 
-A project thread does not run the repository's hooks. The *iRaceDeck* cloud environment installs them as user hooks (`scripts/cloud-setup.mjs`). Use that environment for project threads only: a plain Claude Code on the web session runs the repository's hooks itself, and with it every hook would run twice.
+A project thread runs no Claude Code hook, the repository's or the user's. `scripts/cloud-setup.mjs` writes the guards into the user settings, but a thread started from that setup on 2026-12-25 was refused nothing: the hook answers when called by hand, and Claude Code does not call it. Every "the hook refuses" in the rules is therefore yours to check before the command: read the table in `hooks.md`, above all its rows on merges, PR titles, specs, filing an issue and tags.
 
-Check once, first:
+- **An "ask" row means stop.** No prompt appears, so ask Niklas in the thread and run the command only after his answer. `issue-lead`'s `waiting-prompt`, which reports and then runs the command, does not apply.
+- **Nothing runs after an edit.** Run the generator of an edited source yourself (`scripts/CLAUDE.md`), and `pnpm generate:changelog-data` after a changelog fragment, which is its validation.
+
+One command tells whether that has changed:
 
 ```bash
 jq --version
 ```
 
-- **Refused, "jq is not installed here":** the guards run (`jq` is there; the refusal is a rule written for the PC). Use `node` or `gh api --jq`.
-- **It prints a version:** no guard runs, usually because the project uses another environment. Say so in the thread, and hold every row of the table in `hooks.md` by hand.
+It prints a version while no guard runs. A refusal, "jq is not installed here", means they do again: say so in the thread, so this section gets corrected. The *iRaceDeck* environment is for project threads only: a plain Claude Code on the web session runs the repository's hooks itself, and there every hook would run twice.
 
-`node -v` must match `.nvmrc`. If it does not, the environment did not set the container up: run `node scripts/cloud-setup.mjs --cloud`, which fixes the tools at once. Its hooks count from the next session.
+`node -v` must match `.nvmrc`. If it does not, the environment did not set the container up: run `node scripts/cloud-setup.mjs --cloud`, which fixes the tools at once.
 
 ## 2. Who and what replaces what
 
@@ -38,7 +40,7 @@ jq --version
 
 ## 3. The worktree
 
-Still `../ir-<n>`, so the guards, the reviews and the role agents work unchanged. The thread's branch is checked out in the main checkout, so free it first:
+Still `../ir-<n>`, so the reviews and the role agents work unchanged. The thread's branch is checked out in the main checkout, so free it first:
 
 ```bash
 git fetch --unshallow origin   # the clone starts shallow; plain `git fetch origin` once it is complete
@@ -74,7 +76,6 @@ Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/acti
 
 ## What nothing here stops
 
-- **A push or a merge to `master`.** GitHub's rule for `master` lets Niklas's account through, and the thread acts as that account. The guards and this skill are what hold it back; GitHub does not.
-- **A guard's edge.** An API call whose endpoint is wholly in a variable, a request body from a file, `curl` with a token. CI's *PR title and specs* check catches a bad title or a stray spec (after fixing a title, re-run its failed job: `gh api -X POST repos/iracedeck/iracedeck/actions/runs/<id>/rerun-failed-jobs`); nothing catches the rest.
-- **A stale environment.** The container is a snapshot. A change to the hook wiring in `.claude/settings.json` reaches it when the environment is next rebuilt; a change to a guard script reaches it when the main checkout moves to a commit that has it.
-- **A guard the thread itself changes.** The installed hooks run the main checkout's scripts, not the `../ir-<n>` tree's. To watch a changed guard fire, run `node scripts/cloud-setup.mjs --cloud` in that tree, which points the hooks at it, and run it again in the main checkout before the tree is removed.
+- **A push or a merge to `master`.** GitHub's rule for `master` lets Niklas's account through, and the thread acts as that account. Only this skill holds it back; GitHub does not, and no guard runs (section 1).
+- **A bare API call.** `merge-pr.mjs` judges a merge only when it is used; `gh api` or `curl` goes straight through. CI's *PR title and specs* check catches a bad title or a stray spec (after fixing a title, re-run its failed job: `gh api -X POST repos/iracedeck/iracedeck/actions/runs/<id>/rerun-failed-jobs`); nothing catches the rest.
+- **A stale environment.** The container is a snapshot, so a change to `scripts/cloud-setup.mjs` reaches it when the environment is next rebuilt.

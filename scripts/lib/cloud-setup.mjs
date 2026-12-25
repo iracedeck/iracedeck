@@ -7,7 +7,9 @@
  * The guards need installing because a project's cloud thread does not run a
  * repository's own hooks: it reads `CLAUDE.md`, the rules, the skills and the
  * agents, and leaves `.claude/settings.json` alone. The same hooks written into
- * the user's settings are the container's, not the repository's.
+ * the user's settings are the container's, not the repository's. As of
+ * 2026-12-25 a project thread does not call those either, so nothing may rely
+ * on them there; the step stays for when Claude Code calls them.
  */
 import { createHash } from "node:crypto";
 import {
