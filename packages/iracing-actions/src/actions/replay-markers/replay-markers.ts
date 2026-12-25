@@ -32,7 +32,7 @@ import nextIconSvg from "@iracedeck/icons/replay-markers/next.svg";
 import previousIncidentIconSvg from "@iracedeck/icons/replay-markers/previous-incident.svg";
 import previousManualIconSvg from "@iracedeck/icons/replay-markers/previous-manual.svg";
 import previousIconSvg from "@iracedeck/icons/replay-markers/previous.svg";
-import { getReplaySessionStore, isReplaySessionStoreInitialized } from "@iracedeck/replay-store";
+import { getReplaySessionStore, isReplaySessionStoreInitialized, type ReplayMarker } from "@iracedeck/replay-store";
 import { getGlobalColors } from "@iracedeck/settings";
 
 import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
@@ -46,10 +46,10 @@ import {
   awaitMarkerStepStart,
   CONFIRMATION_FLASH_MS,
   deleteMarkerAt,
-  deleteMarkerOrigin,
   followMarkerJump,
   jumpToMarkerFrame,
   type MarkerDirection,
+  markerOriginOf,
   previewDeleteMarker,
   previewToggleDelete,
   readReplayContext,
@@ -57,7 +57,6 @@ import {
   type ReplayContextResult,
   type ReplayContextSource,
   resolveJumpTarget,
-  reviewedMarkerOrigin,
 } from "./replay-markers-ops.js";
 import {
   parseReplayMarkersSettings,
@@ -126,6 +125,11 @@ function deletePreviewOf(mode: ReplayMarkersSettings["mode"]): typeof previewDel
   return mode === "add-delete" ? previewToggleDelete : previewDeleteMarker;
 }
 
+/** The origin a key shows for the marker its press acts on; none without one. */
+function originOf(target: ReplayMarker | null): MarkerOrigin | null {
+  return target === null ? null : markerOriginOf(target);
+}
+
 /** Whether two resting states draw the same key. */
 function sameRestingState(a: RestingState | null, b: RestingState | null): boolean {
   if (a === null || b === null) return a === b;
@@ -147,6 +151,9 @@ const REPLAY_MARKERS_TITLES: Record<ReplayMarkersLook, string> = {
   previous: "MARKER\nPREVIOUS",
 };
 
+/** The origin of the marker an Add press makes, drawn on every Add look. */
+const ADDED_ORIGIN: MarkerOrigin = { kind: "manual" };
+
 const REPLAY_MARKERS_ICONS: Record<ReplayMarkersLook, string> = {
   add: addIconSvg,
   delete: deleteIconSvg,
@@ -158,8 +165,8 @@ const REPLAY_MARKERS_ICONS: Record<ReplayMarkersLook, string> = {
  * The icons that carry the origin badge (#1854): the look's own artwork with
  * a band across the marker, in the Graphic 2 colour, holding the incident's
  * count or a pressing hand. Each kind has its own default colour (red and
- * blue); a Graphic 2 colour the user sets applies to both. Add has none: it
- * makes a new marker rather than acting on the reviewed one.
+ * blue); a Graphic 2 colour the user sets applies to both. Add's one icon has
+ * the hand, since the marker it makes is always a manual one.
  */
 const ORIGIN_ICONS: Record<Exclude<ReplayMarkersLook, "add">, Record<MarkerOrigin["kind"], string>> = {
   delete: { incident: deleteIncidentIconSvg, manual: deleteManualIconSvg },
@@ -207,7 +214,8 @@ export type ReplayMarkersKeyState = ReplayMarkerConfirmation | "unavailable";
  * `operation` says (Add when it is omitted), with its own overrides on both.
  *
  * With `origin` (#1854), a Next, Previous or Delete look carries the badge
- * saying where the marker being reviewed came from. The badge is part of the
+ * saying where the marker its press acts on came from; an Add look always
+ * carries the hand. The badge is part of the
  * artwork, so it greys with it, gives way to the busy mark with it, and stays
  * under a title text override.
  */
@@ -239,7 +247,7 @@ export function generateReplayMarkersSvg(
 
   const unavailable = state === "unavailable";
   const look: ReplayMarkersLook = settings.mode === "add-delete" ? (operation ?? "add") : settings.mode;
-  const shownOrigin = look === "add" ? null : origin;
+  const shownOrigin = look === "add" ? ADDED_ORIGIN : origin;
   const iconSvg =
     look !== "add" && shownOrigin
       ? ORIGIN_ICONS[look][shownOrigin.kind]
@@ -628,8 +636,8 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
    * ({@link previewDeleteMarker}, the press's own pick), from the car as well
    * as in a replay, since it sends no replay command; and Add / Delete shows
    * Delete while a marker is within its window and Add otherwise (#1454;
-   * {@link previewToggleDelete}). Next / Previous carry the origin of the marker
-   * being reviewed, a Delete look that of the marker it would remove (#1854).
+   * {@link previewToggleDelete}). Next, Previous and Delete carry the origin of
+   * the marker the press would jump to or remove, and none without one (#1854).
    */
   private restingState(settings: ReplayMarkersSettings): RestingState | null {
     const { mode } = settings;
@@ -641,9 +649,9 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
     if (!context.ok) return { look: mode === "add-delete" ? "add" : "unavailable", origin: null };
 
     if (isJumpMode(mode)) {
-      const works = resolveJumpTarget(mode, context) !== null;
+      const target = resolveJumpTarget(mode, context);
 
-      return { look: works ? "available" : "unavailable", origin: reviewedMarkerOrigin(context) };
+      return { look: target !== null ? "available" : "unavailable", origin: originOf(target) };
     }
 
     const target = deletePreviewOf(mode)(context, settings.deleteWindow);
@@ -652,7 +660,7 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
 
     const look = mode === "add-delete" ? "delete" : target !== null ? "available" : "unavailable";
 
-    return { look, origin: deleteMarkerOrigin(context, target) };
+    return { look, origin: originOf(target) };
   }
 
   /**

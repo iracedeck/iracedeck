@@ -284,6 +284,7 @@ const TEMPLATE_SAMPLES: Record<string, Record<string, string> | undefined> = {
   "camera-focus/switch-by-position": switchTargetTemplateValues("switch-by-position", { position: 3 }),
   "replay-control/switch-by-car-number": replaySwitchTargetTemplateValues("switch-by-car-number", { carNumber: 42 }),
   "replay-control/switch-by-position": replaySwitchTargetTemplateValues("switch-by-position", { position: 3 }),
+  "replay-markers/add": originBadgeTemplateValues({ kind: "manual" }, "#3498db"),
   "replay-markers/delete-incident": originBadgeTemplateValues({ kind: "incident", count: 2 }, "#e74c3c"),
   "replay-markers/delete-manual": originBadgeTemplateValues({ kind: "manual" }, "#3498db"),
   "replay-markers/next-incident": originBadgeTemplateValues({ kind: "incident", count: 2 }, "#e74c3c"),

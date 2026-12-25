@@ -1,8 +1,9 @@
 /**
  * Where a replay marker came from (#1854), and how the two surfaces say it:
  * the dial's caption (`INCIDENT 2x` / `MANUAL`) and what the coloured band on a
- * Next, Previous or Delete key draws. Which marker is being
- * reviewed is `replay-markers-ops.ts`'s (`reviewedMarkerOrigin`).
+ * key draws. Which marker each speaks of is `replay-markers-ops.ts`'s: the one
+ * being reviewed on the dial (`reviewedMarkerOrigin`), the one the press acts
+ * on for a key.
  *
  * Pure and free of the action class, so the website's icon gallery fills its
  * sample keys through the same function the device does.
