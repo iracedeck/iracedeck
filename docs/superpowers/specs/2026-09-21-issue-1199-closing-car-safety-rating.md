@@ -18,7 +18,7 @@ In a race, when the nearest car directly ahead or behind on the road comes withi
 
 Once a car has been announced, it is not announced again until it has been more than 10 s away on the road, or until someone else is driving it. There is no time limit. There are two opt-ins, both on by default under the Race Engineer master: `calloutEnabledClosingCarReadout` (2.5 and above) and `calloutEnabledClosingCarWarning` (below 2.5).
 
-A third opt-in, `calloutEnabledClosingCarIrating`, off by default, ends either line with the driver's iRating (decision 12):
+A third opt-in, `calloutEnabledClosingCarIrating`, also on by default, ends either line with the driver's iRating (decision 12):
 
 > "Car behind: B licence, safety rating three point one. iRating four point four K."
 > "Car ahead: C licence, safety rating two point three. Be careful with that car. iRating six hundred."
@@ -225,13 +225,13 @@ Identifiers and clip names use US spelling, as the code and the website do. The 
 
 ### 10. Settings and the settings window
 
-`calloutEnabledClosingCarReadout` and `calloutEnabledClosingCarWarning` go into `GlobalSettingsSchema`, default true, with `.catch`. `CLOSING_CAR_CALLOUT_SETTING_KEYS` maps them over `ClosingCarCalloutId = "readout" | "warning"`, and a `getClosingCarCalloutEnabled` dep reads them live. On the Race Engineer card, `race-engineer-callouts.ejs` gains a "Closing Cars" item between the Gaps block and the Spotter, with the rows "Safety rating readout", "Low safety rating warning" and "Add the driver's iRating". The third is `calloutEnabledClosingCarIrating`, default false.
+`calloutEnabledClosingCarReadout` and `calloutEnabledClosingCarWarning` go into `GlobalSettingsSchema`, default true, with `.catch`. `CLOSING_CAR_CALLOUT_SETTING_KEYS` maps them over `ClosingCarCalloutId = "readout" | "warning"`, and a `getClosingCarCalloutEnabled` dep reads them live. On the Race Engineer card, `race-engineer-callouts.ejs` gains a "Closing Cars" item between the Gaps block and the Spotter, with the rows "Safety rating readout", "Low safety rating warning" and "Add the driver's iRating". The third is `calloutEnabledClosingCarIrating`, default true.
 
 There is no setting for the 2.0 s trigger or the 10 s release. Both are the maintainer's values.
 
 ### 11. Harness
 
-`event-names.ts` gains an entry for `closingCar.entered`. Three shortcuts go under a "Closing Car" category, one per line in the issue: B 3.10 behind, C 2.30 ahead and A 1.60 behind. Their drivers carry iRatings of 4,400, 600 and 1,960, heard when the third opt-in is on. Each needs a race preset with the mock SDK connected and the car on track (`liveRaceCar`).
+`event-names.ts` gains an entry for `closingCar.entered`. Three shortcuts go under a "Closing Car" category, one per line in the issue: B 3.10 behind, C 2.30 ahead and A 1.60 behind. Their drivers carry iRatings of 4,400, 600 and 1,960, heard while the third opt-in is on. Each needs a race preset with the mock SDK connected and the car on track (`liveRaceCar`).
 
 Two harness details follow from the design:
 
@@ -240,13 +240,13 @@ Two harness details follow from the design:
 
 The shortcuts audition the wording; the diff tests prove the translator's decision.
 
-### 12. The iRating, when it is switched on
+### 12. The iRating at the end of the line
 
 Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to race a car; the iRating says how fast its driver is likely to be.
 
 - **An addition to the line, not a line of its own.** It follows whichever line is spoken, so a car that gets no line gets no iRating: one whose readout is switched off, one already announced as faster class (epic #1973, decision 4), or one whose safety rating is unreadable. It never decides whether, when or how a car is announced, and the bands ignore it.
 - **It comes last**, after the warning tail, so what matters for safety is heard first when time is short.
-- **Off by default.** At 2.0 s there is little time, and the clause makes the line longer (decision 2).
+- **On by default** (Niklas, 2026-12-25), like the other two. The clause makes the line longer when there is little time (decision 2), which is why it comes last and has a switch of its own.
 - **Rounded to the nearest hundred**, halves up: `hundreds = Math.floor((irating + 50) / 100)`. The safety rating is cut instead because its bands have edges a rounded figure could cross. The iRating has none, and #1117's spec already rounds it. How iRacing itself rounds the figure it shows is unverified.
 - **Said the way a person would** (Niklas, 2026-12-25). Below 1 K it is hundreds: 600 is "six hundred". An even thousand is just that: 1,000 is "one K" and 4,001 is "four K". Anything else has its tenth: 1,100 is "one point one K" and 4,051 is "four point one K". From 10,050 up it is "over ten K". The rounded figure decides, so 949 is "nine hundred" and 950 is "one K".
 - **No usable iRating, no clause.** A missing, zero or negative `IRating`, or one below 50, which would round to zero, drops the clause, and the rest of the line plays.
@@ -323,7 +323,7 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
   - the iRating clause last in both lines, and dropped without aborting the line when the opt-in is off or there is no usable iRating;
   - the three opt-ins.
 - **Completeness**: `CATALOG_FLOOR` in `bundled-scripts.test.ts` goes up by two; `script-coverage.test.ts` covers the new groups; the two exhaustive literals in `simhub-service.test.ts` gain the keys.
-- **Manual**, on hardware in an official race: being lapped by a faster class and lapping a slower one, a restart, a car staying close for many laps (announced once), the same car announced again after dropping back beyond 10 s, a line cut by "Car left", and a few lines with the iRating switched on.
+- **Manual**, on hardware in an official race: being lapped by a faster class and lapping a slower one, a restart, a car staying close for many laps (announced once), the same car announced again after dropping back beyond 10 s, a line cut by "Car left", and a few lines with the iRating switched off.
 
 ## Affected artifacts
 
@@ -343,4 +343,4 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
 3. Every rating is read out, with a tier tail added below 2.5. The thresholds are flat. The three lines and both tails are the maintainer's wording.
 4. The trigger is the car directly ahead or behind on the road, in any class, lapped cars included, whose road gap to the player falls to 2.0 s. The pace car, spectators and AI cars are skipped. A Rookie 2.50 gets the plain readout.
 5. There is no time limit. A car announced once is not announced again until its road gap to the player has gone past 10 s, whatever the cause. The rule is per car, and nothing is shared with #1117.
-6. There are two opt-ins, both on by default under the Race Engineer master: the readout (2.5 and above) and the warning (below 2.5). The iRating's own, off by default, came on 2026-12-25.
+6. There are two opt-ins, both on by default under the Race Engineer master: the readout (2.5 and above) and the warning (below 2.5). The iRating's own, also on by default, came on 2026-12-25.
