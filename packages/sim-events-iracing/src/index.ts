@@ -51,6 +51,7 @@ export {
   isDamageRepairNeeded,
   getPlayerInPitLane,
   getPlayerInPitStall,
+  getPlayerOnOvalTrack,
   isPlayerFinalLapStarted,
   isPitActionsAllowed,
   isPlayerOnTrack,

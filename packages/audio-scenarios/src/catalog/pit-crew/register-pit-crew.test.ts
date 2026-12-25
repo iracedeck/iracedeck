@@ -3208,6 +3208,7 @@ describe("resolvePitCrewDeps (issue #1378)", () => {
     expect(resolved.getPlayerFinalLapStarted()).toBeNull();
     expect(resolved.getPlayerInPitLane()).toBeNull();
     expect(resolved.getPlayerInPitStall()).toBeNull();
+    expect(resolved.getOvalTrack()).toBeNull();
     expect(resolved.getSpotterTrackDirection()).toBe("neutral");
     // The rejoin warnings are a development flag (#1113): off unless wired on.
     expect(resolved.getTrafficRejoinAvailable()).toBe(false);

@@ -6339,6 +6339,11 @@
         "usedBy": [
           "pit-crew.tire-wear-report"
         ]
+      },
+      {
+        "name": "track.isOval",
+        "description": "The track is an oval, paved or dirt. False on a road course, and while the track is not known.",
+        "usedBy": []
       }
     ],
     "cases": [

@@ -261,6 +261,7 @@ import { registerTelemetryReadoutVocabulary, TELEMETRY_READOUT_CONTRACTS } from 
 import { registerTireWearVocabulary, TIRE_WEAR_CONTRACTS } from "./tire-wear.js";
 import { buildAutoFuelContracts, TOGGLE_CONFIRMATION_CONTRACTS } from "./toggle-confirmations.js";
 import { TRACK_CONDITIONS_CONTRACTS } from "./track-conditions.js";
+import { type OvalTrackResolver, registerTrackVocabulary } from "./track.js";
 import {
   buildTrafficContracts,
   registerTrafficApproachTracking,
@@ -1162,6 +1163,11 @@ export type PitCrewDeps = {
   // field. Default `() => null`, the translator's own answer before its first
   // tick or with no translator, which the gate reads as not in the stall.
   getPlayerInPitStall?: () => boolean | null;
+  // Whether the track is an oval (#934), the test the caution lanes use. The
+  // `track.isOval` condition any script may name reads it as a line is
+  // spoken. Default `() => null`, the translator's own answer with no session
+  // info, which the condition reads as a road course.
+  getOvalTrack?: OvalTrackResolver;
   // The sector comparison (#1572): the track's sector count and, for the
   // player and the class leader, the car ahead and the car behind, each car's
   // recorded laps with their sector times, its number and its live gap.
@@ -1231,6 +1237,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getPlayerFinalLapStarted: () => null,
   getPlayerInPitLane: () => null,
   getPlayerInPitStall: () => null,
+  getOvalTrack: () => null,
   getSectorComparison: () => null,
   getTrafficRejoinAvailable: () => false,
 };
@@ -1427,6 +1434,10 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // Registered before any contract so the first `setScripts` compile sees it;
   // a later registration would only mark the compiled scripts dirty.
   flagAlerts.registerVocabulary(engine);
+
+  // The vocabulary about the track itself (issue #934), `track.isOval`, which
+  // belongs to no family: any line may word itself for an oval.
+  registerTrackVocabulary(engine, d.getOvalTrack);
 
   // The vocabulary the readback scripts name (issue #1065) — the seven
   // `readback.*` slot conditions and the `readback.tirePattern` case, every

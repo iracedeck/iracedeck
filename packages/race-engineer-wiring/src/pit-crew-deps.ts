@@ -180,6 +180,9 @@ export function buildPitCrewDeps(
     // Whether the player is in its pit stall (#1742), which the pit limiter's
     // missing-limiter speak gate asks.
     getPlayerInPitStall: () => sim.isPlayerInPitStall(),
+    // Whether the track is an oval (#934), which `track.isOval` reads as each
+    // line is spoken.
+    getOvalTrack: () => sim.isOvalTrack(),
     // The rejoin warnings' development flag (#1113), fixed for the run.
     getTrafficRejoinAvailable: () => trafficRejoin,
   };
