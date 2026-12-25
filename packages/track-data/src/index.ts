@@ -8,10 +8,41 @@
  *
  * Also the pure model of learned pit-lane landmarks (`pit-lane-landmarks.ts`,
  * #1112) and the sim-neutral learner over it (`pit-lane-learner.ts`):
- * positions measured from live telemetry, not Lovely Sim Racing data.
+ * positions measured from live telemetry, not Lovely Sim Racing data. Beside
+ * it, the model of the fuel laps stored per car (`fuel-history.ts`, #1081) and
+ * the rule that loads them into a session (`fuel-history-seed.ts`).
  */
 export { CORNER_DATA_ATTRIBUTION } from "./attribution.js";
 export { type CornerMarker, listCornerNames, resolveCornerMarkers } from "./corner-data.js";
+export {
+  createFuelSection,
+  foldFuelLap,
+  FUEL_HISTORY_CAP,
+  FUEL_LAP_DUPLICATE_WINDOW_MS,
+  FUEL_SECTION_VERSION,
+  type FuelCarIdentity,
+  type FuelCarRecord,
+  type FuelHistoryLap,
+  type FuelLapFoldResult,
+  fuelLapsOf,
+  type FuelSection,
+  isDuplicateFuelLap,
+  isFuelCarIdentity,
+  isFuelHistoryLap,
+  isNewerFuelSection,
+  normalizeFuelSection,
+} from "./fuel-history.js";
+export {
+  createFuelHistorySeed,
+  FUEL_LAPS_UNAVAILABLE,
+  type FuelHistoryIdentity,
+  type FuelHistorySeed,
+  type FuelHistorySeedLoad,
+  type FuelLapsLoader,
+  isSameFuelHistory,
+  loadFuelHistorySeed,
+} from "./fuel-history-seed.js";
+export { LOAD_RETRY_MAX_MS, LOAD_RETRY_MS, type LoadRetry } from "./load-retry.js";
 export { normalizeCornerName, normalizeTrackKey, slugifyCornerName } from "./normalize.js";
 export {
   applyTrackLength,

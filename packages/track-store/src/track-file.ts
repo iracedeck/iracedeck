@@ -1,24 +1,29 @@
 /**
  * The per-track file (issue #1112): its envelope, its location, and how a
  * file read from disk is classified. Persistence lives in `track-store.ts`;
- * the pit-lane section's model (fold, median, rebuild, the section reader) is
- * `@iracedeck/track-data`'s and is never reimplemented here.
+ * the models of its two sections, the pit-lane landmarks and the fuel laps
+ * (#1081), are `@iracedeck/track-data`'s and are never reimplemented here.
  *
  * `%LOCALAPPDATA%\iRaceDeck\Track Data\<sim>\track_<TrackID>.json` holds
  * what iRaceDeck learns about one track of one simulator: the folder is the
  * identity's `sim` (`iracing`), so two sims' track ids never share a name.
- * Today the file holds the `pitLane` section; the envelope carries the track
- * identity as it was when written (the #1081 re-keying rule: the raw names
+ * The file holds a `pitLane` and a `fuel` section, either of which may be
+ * missing; the envelope carries the track identity as it was when written (the #1081 re-keying rule: the raw names
  * let a file be re-keyed rather than orphaned if the identity scheme
- * changes). The envelope's `version` covers the envelope only — the section
- * versions its own contents.
+ * changes). The envelope's `version` covers the envelope only — each section
+ * versions its own contents, and one written by a newer build is carried
+ * through untouched while the other is read and written as usual.
  *
  * Design: `docs/superpowers/specs/2026-09-04-issue-1112-pit-lane-landmarks.md`
- * and its 2026-11-09 amendments.
+ * with its 2026-11-09 amendments, and
+ * `docs/superpowers/specs/2026-09-01-issue-1081-fuel-history-persistence.md`.
  */
 import { nonBlank, resolveLocalAppData } from "@iracedeck/persisted-file";
 import {
+  type FuelSection,
+  isNewerFuelSection,
   isNewerPitLaneSection,
+  normalizeFuelSection,
   normalizePitLaneSection,
   type PitLaneSection,
   type PitLaneTrackIdentity,
@@ -46,15 +51,31 @@ export interface TrackFileEnvelope {
   trackVersion: string | null;
 }
 
-/** The file as written. Every key this build does not read is carried through every write. */
-export interface TrackFile extends TrackFileEnvelope {
-  pitLane: PitLaneSection;
+/** The sections this build reads, by their key in the file. */
+export interface TrackFileSections {
+  /** The pit-lane landmarks (#1112). */
+  pitLane?: PitLaneSection;
+  /** The fuel laps per car (#1081). */
+  fuel?: FuelSection;
 }
 
-/** A file as read: a file another feature wrote first may carry no `pitLane` section yet. */
-export interface ParsedTrackFile extends TrackFileEnvelope {
-  pitLane: PitLaneSection | undefined;
-}
+/** A section's key in the file. */
+export type TrackSectionName = keyof TrackFileSections;
+
+/** Every {@link TrackSectionName}, in the order the sections are written. */
+export const TRACK_SECTION_NAMES = ["pitLane", "fuel"] as const satisfies readonly TrackSectionName[];
+
+/**
+ * The file, as read or as written: a section nobody has recorded anything for
+ * is missing. Every key this build does not read is carried through every write.
+ */
+export interface TrackFile extends TrackFileEnvelope, TrackFileSections {}
+
+/**
+ * The sections of a file that a newer build wrote, as they were read. Never
+ * read as data and never changed; every write puts them back.
+ */
+export type NewerSections = Partial<Record<TrackSectionName, { version: number; raw: unknown }>>;
 
 /**
  * What a read of the track file found.
@@ -65,17 +86,15 @@ export interface ParsedTrackFile extends TrackFileEnvelope {
  * - `corrupt` — not JSON, or not a track file: preserve it aside, never
  *   overwrite or delete it.
  * - `newerVersion` — the envelope is a newer build's: never write.
- * - `newerSection` — the `pitLane` section is a newer build's
- *   (`isNewerPitLaneSection`): never write, never move aside.
- * - `ok` — a file this build reads.
+ * - `ok` — a file this build reads. A section a newer build wrote is in
+ *   `newer` and not in `file`, so one section never blocks the other (#1081).
  */
 export type TrackFileRead =
   | { kind: "absent" }
   | { kind: "unreadable"; error: unknown }
   | { kind: "corrupt"; error: unknown }
   | { kind: "newerVersion"; version: number }
-  | { kind: "newerSection"; version: number }
-  | { kind: "ok"; file: ParsedTrackFile };
+  | { kind: "ok"; file: TrackFile; newer: NewerSections };
 
 /** `track_<TrackID>.json`. */
 export function trackFileName(trackId: number): string {
@@ -148,6 +167,37 @@ function errorCode(error: unknown): unknown {
   return typeof error === "object" && error !== null ? (error as NodeJS.ErrnoException).code : undefined;
 }
 
+/** How each section is told from a newer build's and read; `normalize` answers `null` for a malformed one. */
+const SECTION_READERS: {
+  readonly [K in TrackSectionName]: {
+    isNewer(raw: unknown): boolean;
+    normalize(raw: unknown): Required<TrackFileSections>[K] | null;
+  };
+} = {
+  pitLane: { isNewer: isNewerPitLaneSection, normalize: normalizePitLaneSection },
+  fuel: { isNewer: isNewerFuelSection, normalize: normalizeFuelSection },
+};
+
+/** One section of a parsed file: missing, a newer build's, malformed or read. */
+function readSection<K extends TrackSectionName>(
+  name: K,
+  raw: unknown,
+):
+  | { kind: "missing" }
+  | { kind: "newer"; version: number }
+  | { kind: "malformed" }
+  | { kind: "ok"; section: Required<TrackFileSections>[K] } {
+  if (raw === undefined) return { kind: "missing" };
+
+  const reader = SECTION_READERS[name];
+
+  if (reader.isNewer(raw)) return { kind: "newer", version: (raw as { version: number }).version };
+
+  const section = reader.normalize(raw);
+
+  return section === null ? { kind: "malformed" } : { kind: "ok", section };
+}
+
 /**
  * Classify the text of a track file (everything {@link TrackFileRead} names
  * but `absent` and `unreadable`, which only IO can tell). A leading BOM is
@@ -184,26 +234,29 @@ export function parseTrackFile(text: string): Exclude<TrackFileRead, { kind: "ab
     return { kind: "corrupt", error: new Error("no track name") };
   }
 
-  let pitLane: PitLaneSection | undefined;
+  const sections: TrackFileSections = {};
+  const newer: NewerSections = {};
+  const read = <K extends TrackSectionName>(name: K): boolean => {
+    const result = readSection(name, raw[name]);
 
-  if (raw.pitLane !== undefined) {
-    if (isNewerPitLaneSection(raw.pitLane)) {
-      return { kind: "newerSection", version: (raw.pitLane as { version: number }).version };
-    }
+    if (result.kind === "newer") newer[name] = { version: result.version, raw: raw[name] };
+    else if (result.kind === "ok") sections[name] = result.section;
 
-    const section = normalizePitLaneSection(raw.pitLane);
+    return result.kind !== "malformed";
+  };
 
-    if (section === null) return { kind: "corrupt", error: new Error("malformed pitLane section") };
-
-    pitLane = section;
+  // A malformed section makes the whole file corrupt: it is preserved aside and started afresh.
+  for (const name of TRACK_SECTION_NAMES) {
+    if (!read(name)) return { kind: "corrupt", error: new Error(`malformed ${name} section`) };
   }
+
+  // Every envelope key this build does not read rides along.
+  const rest = Object.fromEntries(Object.entries(raw).filter(([key]) => !isKnownKey(key)));
 
   return {
     kind: "ok",
     file: {
-      // Every envelope key this build does not read rides along; the known
-      // ones are normalized over it.
-      ...raw,
+      ...rest,
       version,
       sim: typeof raw.sim === "string" ? raw.sim : "",
       trackId: raw.trackId,
@@ -211,8 +264,9 @@ export function parseTrackFile(text: string): Exclude<TrackFileRead, { kind: "ab
       trackConfigName: raw.trackConfigName,
       trackLength: typeof raw.trackLength === "string" ? raw.trackLength : "",
       trackVersion: typeof raw.trackVersion === "string" ? raw.trackVersion : null,
-      pitLane,
+      ...sections,
     },
+    newer,
   };
 }
 
@@ -256,7 +310,7 @@ export type TrackFileMismatch = { kind: "foreign" | "renamed"; reason: string };
  * sim. The key fields are checked first, so a file that differs in those and
  * in a name is `foreign`.
  */
-export function trackFileMismatch(file: ParsedTrackFile, track: PitLaneTrackIdentity): TrackFileMismatch | null {
+export function trackFileMismatch(file: TrackFile, track: PitLaneTrackIdentity): TrackFileMismatch | null {
   if (file.trackId !== track.trackId) {
     return { kind: "foreign", reason: `trackId ${file.trackId} is not ${track.trackId}` };
   }
@@ -279,8 +333,8 @@ export function trackFileMismatch(file: ParsedTrackFile, track: PitLaneTrackIden
   return null;
 }
 
-/** The envelope keys this build writes, in the order it writes them. */
-const ENVELOPE_KEYS = new Set([
+/** The keys this build reads and writes itself: the envelope's and the sections'. */
+const KNOWN_KEYS: ReadonlySet<string> = new Set([
   "version",
   "sim",
   "trackId",
@@ -288,19 +342,23 @@ const ENVELOPE_KEYS = new Set([
   "trackConfigName",
   "trackLength",
   "trackVersion",
-  "pitLane",
+  ...TRACK_SECTION_NAMES,
 ]);
+
+function isKnownKey(key: string): boolean {
+  return KNOWN_KEYS.has(key);
+}
 
 /**
  * The file to write: the envelope from the session's identity (its `sim`
- * included), the section (whose `trackVersion` the store stamps from the
- * identity), and every key of `base` this build does not read, carried
- * through after them.
+ * included), the sections (`pitLane`'s `trackVersion` stamped by the store
+ * from the identity), and every key of `base` this build does not read,
+ * carried through after them.
  */
 export function buildTrackFile(
-  base: ParsedTrackFile | undefined,
+  base: TrackFile | undefined,
   track: PitLaneTrackIdentity,
-  pitLane: PitLaneSection,
+  sections: TrackFileSections,
 ): TrackFile {
   const file: TrackFile = {
     version: TRACK_FILE_VERSION,
@@ -310,14 +368,24 @@ export function buildTrackFile(
     trackConfigName: track.trackConfigName,
     trackLength: track.trackLength,
     trackVersion: track.trackVersion,
-    pitLane,
+    ...sections,
   };
 
   if (base !== undefined) {
     for (const [key, value] of Object.entries(base)) {
-      if (!ENVELOPE_KEYS.has(key)) file[key] = value;
+      if (!isKnownKey(key)) file[key] = value;
     }
   }
 
   return file;
+}
+
+/**
+ * The file as compact JSON, with the sections a newer build wrote put back as
+ * they were read, whatever `file` holds under their names.
+ */
+export function serializeTrackFile(file: TrackFile, newer: NewerSections = {}): string {
+  const carried = Object.entries(newer).map(([name, section]) => [name, section.raw]);
+
+  return JSON.stringify({ ...file, ...Object.fromEntries(carried) }) + "\n";
 }
