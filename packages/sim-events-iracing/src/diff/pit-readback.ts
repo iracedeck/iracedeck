@@ -3,14 +3,14 @@
  *
  * Emits `pitService.readbackRequested` at three moments during a pit stop:
  *
- *   - "entry"        — `pitLane.approaching` event from `diffPitLane`. The
- *                      engineer starts the readback as the car enters the
- *                      approach zone, a few seconds before crossing onto
- *                      pit road. Approach is the canonical natural-entry
- *                      signal: a reset/teleport-to-pits bypasses
- *                      `TrkLoc.AproachingPits` entirely, so the event
- *                      can't be synthesized for those cases and the
- *                      readback stays silent.
+ *   - "entry"        — `pitLane.approaching` event from `diffPitApproach`.
+ *                      The engineer starts the readback once the pit entry is
+ *                      confirmed (#1728): as the car crosses onto pit road, or
+ *                      100 m into the approach zone where the approach is
+ *                      longer than that. A racing line that only clips the
+ *                      zone never starts one. It is the canonical
+ *                      natural-entry signal: a reset/teleport-to-pits is never
+ *                      published as one, so the readback stays silent.
  *   - "entry-refire" — any user-intent pit-service toggle while still on
  *                      pit road. The running readback (family
  *                      `"pit-readback"`) is preempted and replaced.
@@ -205,9 +205,9 @@ export function diffPitReadback(
 
   if (justApproached) {
     // `pitLane.approaching` is the track-type-aware pit-entry signal from
-    // `diffPitLane`: on most tracks it fires only on approach-zone entry from
-    // track (suppressed when exiting through the same zone); on dirt ovals it
-    // fires on the pit-road drive-in edge. Either way `diffPitLane` guards out
+    // `diffPitApproach`: on most tracks it fires once an approach-zone entry
+    // from the track is confirmed (never when exiting through the same zone);
+    // on dirt ovals it fires on the pit-road drive-in edge. Either way it guards out
     // a tow/teleport straight into the pit stall, so a reset-to-stall stays
     // silent here. Cancel any stale scheduled exit too — re-approaching before the
     // settle delay elapsed pre-empts the pending "to confirm" recap.

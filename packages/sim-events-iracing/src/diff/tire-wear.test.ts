@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 
 import { createInitialState, type TranslatorState } from "../state.js";
 import { TrackType } from "../track-type.js";
+import { diffPitApproach } from "./pit-approach.js";
 import { diffPitLane } from "./pit-lane.js";
 import { diffPitReadback, PIT_READBACK_EXIT_DELAY_MS } from "./pit-readback.js";
 import { updateStallVisit } from "./stall-visit.js";
@@ -78,7 +79,7 @@ const STALL_DEPARTED: PendingEvent = { event: "pitStall.departed", data: {} };
 function step(state: TranslatorState, t: TelemetryData, pending: PendingEvent[] = []): PendingEvent[] {
   const emitted: PendingEvent[] = [];
 
-  diffTireWear(state, t, (e) => emitted.push(e), pending, updateStallVisit(state.stallVisit, t, pending));
+  diffTireWear(state, t, (e) => emitted.push(e), pending, updateStallVisit(state.stallVisit, t, pending, false));
 
   return emitted;
 }
@@ -458,9 +459,10 @@ function runChain(ticks: ReadonlyArray<readonly [number, TelemetryData]>): Emitt
       pending.push(e);
     };
 
-    diffPitLane(state, tick, TrackType.RoadCourse, now, emit);
+    diffPitLane(state, tick, emit);
+    const approachUnconfirmed = diffPitApproach(state.pitApproach, tick, TrackType.RoadCourse, null, now, emit);
     diffPitReadback(state, tick, now, emit, pending, false);
-    diffTireWear(state, tick, emit, pending, updateStallVisit(state.stallVisit, tick, pending));
+    diffTireWear(state, tick, emit, pending, updateStallVisit(state.stallVisit, tick, pending, approachUnconfirmed));
 
     for (const event of pending) out.push({ t, event });
   }
@@ -503,7 +505,7 @@ describe("diffTireWear — through the real pit-lane and readback diffs", () => 
     ]);
 
     expect(timesOf(emitted, (e) => e.event.event === "pitLane.entered")).toEqual([2, 35.5]);
-    expect(timesOf(emitted, (e) => e.event.event === "pitLane.approaching")).toEqual([1]);
+    expect(timesOf(emitted, (e) => e.event.event === "pitLane.approaching")).toEqual([2]);
     expect(timesOf(emitted, isExitReadback)).toEqual([40.5]);
 
     const exitAt = emitted.findIndex(isExitReadback);
@@ -516,8 +518,9 @@ describe("diffTireWear — through the real pit-lane and readback diffs", () => 
     const emitted = runChain([
       ...ROAD_STOP,
       [36, onCircuit()],
-      // Back into the approach zone inside the settle delay: the readback
-      // cancels its 39.5 s exit fire and asks for an entry readback instead.
+      // Back into the pits inside the settle delay: confirmed at the pit-road
+      // line, the readback cancels its 39.5 s exit fire and asks for an entry
+      // readback instead.
       [37, onCircuit({ PlayerTrackSurface: TrkLoc.AproachingPits })],
       [38, onPitRoad()],
       [39.6, onPitRoad()],
@@ -527,9 +530,22 @@ describe("diffTireWear — through the real pit-lane and readback diffs", () => 
       [50, onCircuit()],
     ]);
 
-    expect(timesOf(emitted, (e) => e.event.event === "pitLane.approaching")).toEqual([1, 37]);
+    expect(timesOf(emitted, (e) => e.event.event === "pitLane.approaching")).toEqual([2, 38]);
     expect(timesOf(emitted, isExitReadback)).toEqual([50]);
     expect(timesOf(emitted, (e) => e.event.event === "tireWear.reported")).toEqual([]);
+  });
+
+  it("is not dropped by a clip of the approach zone inside the settle delay (#1728): no approach, the exit fire on time", () => {
+    const emitted = runChain([
+      ...ROAD_STOP,
+      [36, onCircuit()],
+      [37, onCircuit({ PlayerTrackSurface: TrkLoc.AproachingPits })],
+      [38, onCircuit()],
+      [39.6, onCircuit()],
+    ]);
+
+    expect(timesOf(emitted, (e) => e.event.event === "pitLane.approaching")).toEqual([2]);
+    expect(timesOf(emitted, (e) => e.event.event === "tireWear.reported")).toEqual([39.6]);
   });
 
   it("reports on the stop's own exit readback when nothing intervenes (the control)", () => {
@@ -586,9 +602,23 @@ function replayCapture(): Emitted[] {
     };
     const telemetryTick = tick as unknown as TelemetryData;
 
-    diffPitLane(state, telemetryTick, TrackType.RoadCourse, now, emit);
+    diffPitLane(state, telemetryTick, emit);
+    const approachUnconfirmed = diffPitApproach(
+      state.pitApproach,
+      telemetryTick,
+      TrackType.RoadCourse,
+      null,
+      now,
+      emit,
+    );
     diffPitReadback(state, telemetryTick, now, emit, pending, false);
-    diffTireWear(state, telemetryTick, emit, pending, updateStallVisit(state.stallVisit, telemetryTick, pending));
+    diffTireWear(
+      state,
+      telemetryTick,
+      emit,
+      pending,
+      updateStallVisit(state.stallVisit, telemetryTick, pending, approachUnconfirmed),
+    );
 
     for (const event of pending) out.push({ t, event });
   }

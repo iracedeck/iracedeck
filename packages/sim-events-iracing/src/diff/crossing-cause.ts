@@ -29,6 +29,13 @@
  *   world from there (`heldBeforeLeavingWorld`, `race-finish.ts`).
  * - `racing`: anything else.
  *
+ * **A car passed on its way in (#1728).** The view keeps a car on the circuit
+ * until its pit entry is confirmed, a second or three into the approach zone,
+ * so a crossing on those ticks is `racing` for a car that is pitting. Such a
+ * crossing carries `awaitingPitEntry`, and {@link settleAwaitedPitEntries}
+ * makes it `pit` when the entry is confirmed while the change it belongs to is
+ * still pending. A car that only clipped the zone keeps its cause.
+ *
  * With no view (the tracker's seed tick, or a throw) no crossing is `pit`, so
  * a gain falls back to an ordinary pass. The incident cause (a spun or
  * crawling car) is #942's to add here. Decision record:
@@ -49,6 +56,8 @@ export type Crossing = {
   readonly carIdx: number;
   readonly direction: CrossingDirection;
   readonly cause: CrossingCause;
+  /** Set on a crossing that is `pit` if the car's open approach is confirmed (#1728); absent otherwise. */
+  readonly awaitingPitEntry?: true;
 };
 
 /**
@@ -91,8 +100,10 @@ export type CrossingScreen = {
  * test comes before the hold, and asks whether it was held before it left; a
  * car in the world and held is a tow in its box (or a car that blinked and has
  * not yet rejoined), whatever surface it reads.
+ *
+ * @param entryAssumed - Judge a car whose approach is still unconfirmed as if its entry were (#1728)
  */
-export function classifyCrossing(carIdx: number, facts: CrossingFacts): CrossingCause {
+export function classifyCrossing(carIdx: number, facts: CrossingFacts, entryAssumed = false): CrossingCause {
   if (facts.positionJustReleased.has(carIdx)) return "retirement";
 
   const view = facts.carPitPlaces;
@@ -101,7 +112,7 @@ export function classifyCrossing(carIdx: number, facts: CrossingFacts): Crossing
   if (view === null) return frozen ? "retirement" : "racing";
 
   const lastSeen = lastSeenPitPlace(view, carIdx);
-  const inPits = lastSeen === "pitLane" || lastSeen === "stall";
+  const inPits = lastSeen === "pitLane" || lastSeen === "stall" || (entryAssumed && view.approaching.includes(carIdx));
   const inWorld = (view.current[carIdx] ?? null) !== null;
 
   if (inWorld) {
@@ -157,11 +168,35 @@ export function detectCrossings(
 
       if (screen.isMultiClass && classScreenMiss(screen.carClasses, playerCarIdx, carIdx, true) !== null) return;
 
-      crossings.push({ carIdx, direction: wasAhead ? "gained" : "lost", cause: classifyCrossing(carIdx, facts) });
+      const direction = wasAhead ? "gained" : "lost";
+      const cause = classifyCrossing(carIdx, facts);
+      const awaitingPitEntry = cause !== "pit" && classifyCrossing(carIdx, facts, true) === "pit";
+
+      crossings.push(awaitingPitEntry ? { carIdx, direction, cause, awaitingPitEntry } : { carIdx, direction, cause });
     });
   }
 
   return crossings;
+}
+
+/**
+ * Give the held crossings that awaited a pit entry their cause (#1728), in
+ * place: `pit` for a car whose entry was confirmed on this tick, and for a car
+ * whose approach is over without one the cause it had. Safe to run twice on a
+ * tick. With no view nothing changes.
+ */
+export function settleAwaitedPitEntries(held: Crossing[], view: CarPitPlaceTick | null): void {
+  if (view === null) return;
+
+  for (let i = 0; i < held.length; i++) {
+    const crossing = held[i]!;
+
+    if (crossing.awaitingPitEntry !== true || view.approaching.includes(crossing.carIdx)) continue;
+
+    const { awaitingPitEntry: _settled, ...settled } = crossing;
+
+    held[i] = view.confirmed.includes(crossing.carIdx) ? { ...settled, cause: "pit" } : settled;
+  }
 }
 
 /** The units here publish nothing. */

@@ -2315,6 +2315,10 @@ type PitCycleTick = {
   stall?: readonly number[];
   /** Cars in the pit lane this tick. */
   lane?: readonly number[];
+  /** Cars in the approach zone this tick, their pit entry not confirmed yet (#1728). */
+  approaching?: readonly number[];
+  /** Cars whose pit entry is confirmed this tick (#1728); name them in `lane` too. */
+  confirmed?: readonly number[];
   /** `null`: the tracker handed no view this tick. */
   view?: null;
   /** The learned landmarks; default none. */
@@ -2338,7 +2342,7 @@ function pitView(carCount: number, stall: readonly number[], lane: readonly numb
     stall.includes(carIdx) ? "stall" : lane.includes(carIdx) ? "pitLane" : "circuit",
   );
 
-  return { current: places, previous: [...places] };
+  return { current: places, previous: [...places], approaching: [], confirmed: [] };
 }
 
 /**
@@ -2382,7 +2386,14 @@ function pitCycleRace(
       emit,
       null,
       {
-        carPitPlaces: o.view === null ? null : pitView(classes.length, o.stall ?? [], o.lane ?? []),
+        carPitPlaces:
+          o.view === null
+            ? null
+            : {
+                ...pitView(classes.length, o.stall ?? [], o.lane ?? []),
+                approaching: o.approaching ?? [],
+                confirmed: o.confirmed ?? [],
+              },
         readPitLaneLandmarks: o.readLandmarks ?? (() => o.landmarks ?? null),
       },
       o.runUnit,
@@ -2915,6 +2926,39 @@ describe("diffOvertakes — the pitted-cars burst (#943)", () => {
         lapped ? "the lapped car" : "the control, the car on the player's lap",
       ).toEqual(lapped ? [] : ["position.pittedCarsPassed"]);
     }
+  });
+});
+
+describe("diffOvertakes — a car passed on its way into the pits (#1728)", () => {
+  it("is a pitted car, not a pass, once its entry is confirmed inside the hold", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { approaching: [3] });
+    race.at(P3, PASS_AT + 500, { lane: [3], confirmed: [3] });
+
+    expect(race.at(P3, CONFIRM_AT, { lane: [3] })).toStrictEqual([{ carIdx: 3, direction: "gained", cause: "pit" }]);
+    expect(race.events).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+  });
+
+  it("is an ordinary pass when the car only clipped the zone", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { approaching: [3] });
+    race.at(P3, PASS_AT + 500);
+    race.at(P3, CONFIRM_AT);
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed"]);
+  });
+
+  it("is no overtake.lost when the car that got past turns out to be pitting", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P5, PASS_AT, { approaching: [4] });
+    race.at(P5, PASS_AT + 500, { lane: [4], confirmed: [4] });
+
+    expect(race.at(P5, CONFIRM_AT, { lane: [4] })).toStrictEqual([{ carIdx: 4, direction: "lost", cause: "pit" }]);
+    expect(race.events).toEqual([]);
   });
 });
 

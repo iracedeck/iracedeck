@@ -1,21 +1,25 @@
 /**
- * Opponent pit-entry callouts (issue #622).
+ * Opponent pit-entry callouts (issues #622, #1728).
  *
- * Detects each car's `CarIdxTrackSurface` arrival in `TrkLoc.AproachingPits`
- * from the racing surface (`OnTrack` / `OffTrack`) and emits
- * `opponentPit.entered` for the cars that matter: the (class) leader, and
- * same-lap cars within ±2 effective positions of the player. Never keys on
- * `CarIdxOnPitRoad`, which covers only the road between the pit cones: the
- * surface marks the car reaching the pit lane, before the cones.
+ * Reads each car's confirmed pit entry off the pit-place tracker
+ * (`enteredPitLane`, `car-pit-place.ts`) and emits `opponentPit.entered` for
+ * the cars that matter: the (class) leader, and same-lap cars within ±2
+ * effective positions of the player.
+ *
+ * **Confirmed entries only (#1728).** Reaching `TrkLoc.AproachingPits` is not
+ * a pit entry by itself: at some tracks the racing line clips that zone (Oran
+ * Park). The tracker opens an approach episode there and confirms it at the
+ * pit-road line, after 100 m in the zone, or at the stall, and everything
+ * here (the gates, the classification, the cooldown and the aggregation
+ * window) runs on the confirming tick. A clip is never seen here.
  *
  * **Arrivals only (#1212).** iRacing reports the pit lane as `AproachingPits`
  * on the way OUT as well as in, so a car leaving its stall makes an
- * `InPitStall → AproachingPits` edge that is not a pit entry. The arrival is
- * the pit-place tracker's `enteredPitLane` (`car-pit-place.ts`, #1926), whose
- * baseline holds each car's last IN-WORLD place — a `NotInWorld` tick never
- * overwrites it — so a remote car blinking out between its stall and the
- * exit, or mid pit lane, still reads as on pit road, and a car towed to its
- * stall (`OnTrack → NotInWorld → InPitStall`) is never announced on the drive
+ * `InPitStall → AproachingPits` edge that is not a pit entry. The tracker
+ * opens an episode only for a car last seen on the circuit, and a
+ * `NotInWorld` tick never overwrites where it was last seen, so a remote car
+ * blinking out between its stall and the exit, or mid pit lane, still reads as
+ * on pit road, and a car towed to its stall (`OnTrack → NotInWorld → InPitStall`) is never announced on the drive
  * out. A car whose last in-world place is unknown (never seen, or
  * `NotInWorld` since the seed) was placed rather than driven in, and stays
  * silent too. The tracker's step runs directly before this diff and hands its
@@ -67,10 +71,10 @@
  * unit threw. So a car whose unit
  * threw is judged again on the next tick, and a throw in the step itself
  * retries every edge of the tick, as the private baseline this replaced did by
- * advancing last. A pending car is judged while it is still in the pit lane it
- * arrived in (its previous and current place both "pitLane"), is kept through
- * a `NotInWorld` blink (a gated one included), and is dropped once it is
- * anywhere else.
+ * advancing last. A pending car is judged while it is still where its entry
+ * was confirmed (its previous and current place both "pitLane", or both
+ * "stall"), is kept through a `NotInWorld` blink (a gated one included), and
+ * is dropped once it is anywhere else.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
@@ -90,8 +94,7 @@ export const OPPONENT_PIT_AGGREGATE_THRESHOLD = 3;
 
 /**
  * Per-car re-announce cooldown — a car crawling back and forth across the
- * pit-entry boundary (`OnTrack` ⇄ `AproachingPits`) can't re-announce the
- * same stop. The stall exit does not rely on it since #1212: an arrival must
+ * pit entry (`OnTrack` ⇄ `AproachingPits`) can't re-announce the same stop. The stall exit does not rely on it since #1212: an arrival must
  * start from the racing surface, however long the stop.
  */
 export const OPPONENT_PIT_CAR_COOLDOWN_MS = 30_000;
@@ -140,20 +143,25 @@ export const OPPONENT_PIT_EVENTS = ["opponentPit.entered"] as const satisfies re
 
 /**
  * Whether a pending car (one whose edge a throw left unjudged) is still at the
- * edge it had: the pit lane it arrived in, before this tick and on it.
+ * edge it had: the pit lane, or the stall, its entry was confirmed in, before
+ * this tick and on it.
  */
 function stillAtPendingEdge(view: CarPitPlaceTick, carIdx: number): boolean {
-  return view.previous[carIdx] === "pitLane" && view.current[carIdx] === "pitLane";
+  const place = view.previous[carIdx];
+
+  return (place === "pitLane" || place === "stall") && view.current[carIdx] === place;
 }
 
 /**
  * Whether a pending car blinked out of the world this tick with the pit lane
- * as its last place: its edge is kept for the tick it is back. An unreadable
+ * or its stall as its last place: its edge is kept for the tick it is back. An unreadable
  * surface reads the same here, and the tracker clears its place for the next
  * tick, so {@link stillAtPendingEdge} drops it then.
  */
 function pendingEdgeBlinked(view: CarPitPlaceTick, carIdx: number): boolean {
-  return view.previous[carIdx] === "pitLane" && view.current[carIdx] === null;
+  const place = view.previous[carIdx];
+
+  return (place === "pitLane" || place === "stall") && view.current[carIdx] === null;
 }
 
 /**

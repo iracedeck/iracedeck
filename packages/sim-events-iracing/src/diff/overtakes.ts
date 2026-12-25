@@ -180,7 +180,7 @@ import type { CanonicalOrderSource } from "../race-order.js";
 import { createOvertakesState, type OvertakesState, type PitCycleState, type SettledPositions } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { CarPitPlaceTick } from "./car-pit-place.js";
-import { type ConsumedCrossing, type Crossing, detectCrossings } from "./crossing-cause.js";
+import { type ConsumedCrossing, type Crossing, detectCrossings, settleAwaitedPitEntries } from "./crossing-cause.js";
 import { classScreenMiss, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
@@ -517,6 +517,11 @@ export function diffOvertakes(
   if (slice.pendingGainPos > 0) collectGained(pitCycle, crossings);
 
   if (slice.pendingLossPos > 0) collectLost(pitCycle, crossings);
+
+  // A car crossed on its way into the pits whose entry is confirmed only now
+  // (#1728) makes its crossing a pit one, before the change is judged below.
+  settleAwaitedPitEntries(pitCycle.pendingGainCrossings, values.carPitPlaces);
+  settleAwaitedPitEntries(pitCycle.pendingLossCrossings, values.carPitPlaces);
 
   let consumed: readonly ConsumedCrossing[] = NO_CROSSINGS;
   let gainConfirmed = false;
