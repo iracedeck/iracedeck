@@ -5240,8 +5240,12 @@ export function splitsUnquoted(raw) {
 /** A plain expansion's name after its `$`: `$NAME`, `$1`, `$@`, `$*`. */
 const PLAIN_EXPANSION = /\$(?:\w+|[@*])/y;
 
-/** What adds no text to a word: empty single quotes, plain or `$'…'`, and an escaped line break. */
-const NO_TEXT = /\$?''|\\\r?\n/y;
+/**
+ * What adds no text to a word: an escaped line break anywhere, and outside
+ * double quotes empty single quotes, plain or `$'…'`, and the `$` of `$"…"`.
+ */
+const NO_TEXT = /\$?''|\$(?=")|\\\r?\n/y;
+const NO_TEXT_QUOTED = /\\\r?\n/y;
 
 /**
  * Whether the typed word `raw` is expansions and nothing else, quoted or not,
@@ -5254,11 +5258,12 @@ export function onlyExpansions(raw) {
   let expansions = 0;
   let quoted = false;
   for (let i = 0; i < raw.length;) {
-    PLAIN_EXPANSION.lastIndex = NO_TEXT.lastIndex = i;
+    const noText = quoted ? NO_TEXT_QUOTED : NO_TEXT;
+    PLAIN_EXPANSION.lastIndex = noText.lastIndex = i;
     if (raw[i] === '"') {
       quoted = !quoted;
       i++;
-    } else if (!quoted && NO_TEXT.test(raw)) i = NO_TEXT.lastIndex;
+    } else if (noText.test(raw)) i = noText.lastIndex;
     else if (PLAIN_EXPANSION.test(raw)) {
       i = PLAIN_EXPANSION.lastIndex;
       expansions++;

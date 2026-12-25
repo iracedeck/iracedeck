@@ -1290,6 +1290,11 @@ describe("gh pr merge", () => {
         expect(moved.runReads).toEqual([["iracedeck/iracedeck", head, tree("ir-7")]]);
       });
 
+      it("asks no app of the gate's own check, a commit status that says what was just judged (#2011)", () => {
+        const own = { ok: true, checks: [...sourced.checks, { context: "Merge gate", integration_id: ACTIONS }] };
+        passes(pinned, arrange(undefined, undefined, own, runs(...all())).c);
+      });
+
       it("refuses a green check of the same name from another app, naming the app the rule wants", () => {
         const other = [...all().filter((r) => r.name !== "Run tests"), fromApp("Run tests", 99)];
         expect(deny(pinned, arrange(undefined, undefined, sourced, runs(...other)).c)).toContain(

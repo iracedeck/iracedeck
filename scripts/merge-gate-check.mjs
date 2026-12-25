@@ -14,6 +14,7 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { gh, MAIN_BRANCH } from "./claude-hooks/lib.mjs";
@@ -25,6 +26,20 @@ import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 const PER_PAGE = 100;
 /** The longest description GitHub takes on a status. */
 const DESCRIPTION_MAX = 140;
+/** Attempts at a verdict whose reads failed, and the wait between them. */
+const TRIES = 3;
+const RETRY_MS = 10_000;
+
+/** Every open PR into `master`, as the REST API lists them. */
+function openPrs(read) {
+  const found = [];
+  for (let page = 1; ; page++) {
+    const got = read(`repos/${HOME_REPO}/pulls?state=open&base=${MAIN_BRANCH}&per_page=${PER_PAGE}&page=${page}`);
+    if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the open pull requests`);
+    found.push(...got);
+    if (got.length < PER_PAGE) return found;
+  }
+}
 
 /**
  * The PRs an event is about: its own, the one a run by hand names, or, for a
@@ -37,13 +52,9 @@ export function eventPrs(event, read) {
   if (number) return [Number(number)];
   const head = event.workflow_run?.head_sha;
   if (!head && !("inputs" in event)) throw new Error("the event names no pull request");
-  const found = [];
-  for (let page = 1; ; page++) {
-    const got = read(`repos/${HOME_REPO}/pulls?state=open&base=${MAIN_BRANCH}&per_page=${PER_PAGE}&page=${page}`);
-    if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the open pull requests`);
-    found.push(...got.filter((pr) => !head || pr.head.sha === head).map((pr) => pr.number));
-    if (got.length < PER_PAGE) return found;
-  }
+  return openPrs(read)
+    .filter((pr) => !head || pr.head.sha === head)
+    .map((pr) => pr.number);
 }
 
 /**
@@ -51,10 +62,11 @@ export function eventPrs(event, read) {
  * reason comes from the PR, and a line of the log that begins with `::` is a
  * command to the runner.
  */
-const oneLine = (text) => String(text).replace(/\p{Cc}/gu, (c) => JSON.stringify(c).slice(1, -1));
+const oneLine = (text) => String(text).replace(/[\p{Cc}\p{Cs}]/gu, (c) => JSON.stringify(c).slice(1, -1));
 
 const status = (state, text) => {
-  const description = oneLine(text);
+  // An emoji in a file's name must not cost the verdict: a cut could halve one, which GitHub would refuse.
+  const description = oneLine(text).replace(/[\u{10000}-\u{10ffff}]/gu, "?");
   return {
     context: MERGE_GATE_CHECK,
     state,
@@ -62,23 +74,63 @@ const status = (state, text) => {
   };
 };
 
-/** Judges one PR and posts the check on the head it judged; returns the line to log. `deps` holds the reads and `post`. */
+/**
+ * Why PR `number` may not merge at `head`, or `null`. The gate takes a read
+ * that failed as a no, which is right for a merge somebody asks for again, but
+ * nothing asks for this check again, so such a no is tried again and then
+ * thrown rather than passed off as a missing review.
+ */
+async function judge(number, head, deps) {
+  for (let left = TRIES; ; await deps.wait(RETRY_MS)) {
+    const failed = [];
+    const noting =
+      (read, worked) =>
+      (...args) => {
+        const got = read(...args);
+        if (!worked(got)) failed.push(got?.reason ?? "GitHub did not answer");
+        return got;
+      };
+    const { replayRebase, prChangedFiles, baseChangedSince, prComments } = deps.gate;
+    try {
+      const pr = await deps.readPr(number);
+      if (!pr) throw new Error("GitHub's answers about it were incomplete");
+      if (pr.headRefOid !== head) return `PR #${number} has a newer head, which its own run judges.`;
+      const gate = {
+        replayRebase: noting(replayRebase, (r) => r?.ok),
+        prChangedFiles: noting(prChangedFiles, (r) => r?.ok),
+        baseChangedSince: noting(baseChangedSince, (r) => r !== undefined),
+        prComments: noting(prComments, (r) => r !== undefined),
+      };
+      const why = reviewVerdict(pr, gate, deps.cwd);
+      if (why && failed.length) throw new Error(failed.join("; "));
+      return why;
+    } catch (e) {
+      if (--left === 0) throw new Error(`could not judge PR #${number}: ${e.message}`, { cause: e });
+    }
+  }
+}
+
+/**
+ * Judges one PR and posts the check on its head; returns the line to log.
+ * `deps` holds the reads, `post` and `wait`. A status belongs to a commit and
+ * not to a PR, so it passes only when every open PR with that head does.
+ */
 export async function checkPr(number, deps) {
   const raw = deps.read(`repos/${HOME_REPO}/pulls/${number}`);
   if (!raw?.head?.sha) throw new Error(`could not read PR #${number}`);
   if (raw.state !== "open" || raw.base.ref !== MAIN_BRANCH)
     return `PR #${number} is not an open one into ${MAIN_BRANCH}.`;
-  let pr, why;
+  const head = raw.head.sha;
+  let why;
   try {
-    pr = await deps.readPr(number);
-    if (!pr) throw new Error("GitHub's answers about it were incomplete");
-    why = reviewVerdict(pr, deps.gate, deps.cwd);
+    const sharing = openPrs(deps.read).filter((pr) => pr.head.sha === head && pr.number !== number);
+    for (const n of [number, ...sharing.map((pr) => pr.number)]) why = (await judge(n, head, deps)) ?? why;
   } catch (e) {
-    deps.post(raw.head.sha, status("error", "Could not be judged: re-run the failed Merge gate workflow."));
-    throw new Error(`PR #${number}: ${e.message}`, { cause: e });
+    deps.post(head, status("error", "Could not be judged: re-run the failed Merge gate workflow."));
+    throw e;
   }
-  deps.post(pr.headRefOid, why ? status("pending", why) : status("success", "It has the review its merge needs."));
-  return oneLine(why ?? `PR #${number} at ${pr.headRefOid} has the review it needs.`);
+  deps.post(head, why ? status("pending", why) : status("success", "It has the review its merge needs."));
+  return oneLine(why ?? `PR #${number} at ${head} has the review it needs.`);
 }
 
 function realDeps() {
@@ -88,6 +140,7 @@ function realDeps() {
   return {
     cwd,
     read,
+    wait: sleep,
     readPr: (number) => readPr(read, HOME_REPO, number, { reviewOnly: true }),
     gate: {
       replayRebase,

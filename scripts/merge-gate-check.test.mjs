@@ -28,9 +28,12 @@ const APPROVAL = {
 const CODE = { ok: true, files: ["scripts/x.mjs"], commits: [], blobs: {} };
 
 /** Judges PR 7 as `pr` and `files` describe it; `posts` holds each `[sha, status]` sent. */
-async function judge({ pr = {}, files = CODE, raw = {}, gate = {} } = {}) {
+async function judge({ pr = {}, files = CODE, raw = {}, gate = {}, sharing = {} } = {}) {
   const posts = [];
-  const read = () => ({ state: "open", head: { sha: HEAD }, base: { ref: "master" }, ...raw });
+  const one = { number: 7, state: "open", head: { sha: HEAD }, base: { ref: "master" }, ...raw };
+  const listed = Object.keys(sharing).map((n) => ({ ...one, number: Number(n) }));
+  const read = (at) => (at.includes("/pulls?") ? [one, { number: 6, head: { sha: OLD } }, ...listed] : one);
+  let waits = 0;
   const view = {
     number: 7,
     url: "https://github.com/iracedeck/iracedeck/pull/7",
@@ -45,17 +48,19 @@ async function judge({ pr = {}, files = CODE, raw = {}, gate = {} } = {}) {
   const said = await checkPr(7, {
     cwd: "/repo",
     read,
-    readPr: async () => (pr ? view : undefined),
+    readPr: async (n) => (pr ? { ...view, ...sharing[n] } : undefined),
+    wait: async () => void waits++,
     post: (...args) => posts.push(args),
-    gate: { prChangedFiles: () => files, ...gate },
+    gate: { prChangedFiles: () => files, baseChangedSince: () => false, prComments: () => [], ...gate },
   }).catch((e) => e);
-  return { posts, said };
+  return { posts, said, waits };
 }
 const outcome = async (over) => {
   const { posts } = await judge(over);
   expect(posts).toHaveLength(1);
   return posts[0][1].state;
 };
+const APPROVED_VIEW = { reviewDecision: "APPROVED" };
 const UNREVIEWED = { reviewDecision: "REVIEW_REQUIRED", reviews: [] };
 
 describe("checkPr", () => {
@@ -72,10 +77,8 @@ describe("checkPr", () => {
   it("waits after a push the approval has not seen, and passes a pure rebase of what it saw", async () => {
     const pr = { reviews: [{ ...APPROVAL, commit: { oid: OLD } }] };
     const replayed = (over) => ({
-      baseChangedSince: () => false,
       replayRebase: () => ({ ok: true, followUp: 0, conflicted: [], differing: [], lineMismatch: [], ...over }),
     });
-    expect(await outcome({ pr })).toBe("pending");
     expect(await outcome({ pr, gate: replayed({ followUp: 1 }) })).toBe("pending");
     expect(await outcome({ pr, gate: replayed({}) })).toBe("success");
     // The guard asks the maintainer here; a check has nobody to ask.
@@ -99,9 +102,16 @@ describe("checkPr", () => {
     expect(await outcome({ pr, files: { ...CODE, commits: [own, { author: "x", committer: "x" }] } })).toBe("pending");
   });
 
-  it("does not pass a PR whose files cannot be read, and is red and throws on one it cannot read", async () => {
-    expect(await outcome({ pr: UNREVIEWED, files: { ok: false, reason: "no git" } })).toBe("pending");
-    const { posts, said } = await judge({ pr: null });
+  it("is red and throws, not waiting for a review, where a read the verdict needs keeps failing", async () => {
+    const unread = await judge({ pr: UNREVIEWED, files: { ok: false, reason: "no git" } });
+    expect(unread.posts[0][1].state).toBe("error");
+    expect(unread.said.message).toBe("could not judge PR #7: no git");
+    const pushed = { reviews: [{ ...APPROVAL, commit: { oid: OLD } }] };
+    expect(await outcome({ pr: pushed, gate: { baseChangedSince: () => undefined } })).toBe("error");
+    // An approval at the head needs no file read.
+    expect(await outcome({ files: { ok: false, reason: "no git" } })).toBe("success");
+    const { posts, said, waits } = await judge({ pr: null });
+    expect(waits).toBe(2);
     expect(posts).toEqual([[HEAD, expect.objectContaining({ state: "error" })]]);
     expect(said).toBeInstanceOf(Error);
     const broken = () => {
@@ -110,12 +120,27 @@ describe("checkPr", () => {
     expect(await outcome({ pr: UNREVIEWED, gate: { prChangedFiles: broken } })).toBe("error");
   });
 
+  it("judges again once a read that failed works", async () => {
+    let calls = 0;
+    const prChangedFiles = () => (calls++ ? { ...CODE, files: [".claude/rules/x.md"] } : { ok: false, reason: "x" });
+    expect(await outcome({ pr: UNREVIEWED, gate: { prChangedFiles } })).toBe("success");
+  });
+
+  it("passes a head only when every open PR that has it passes", async () => {
+    expect(await outcome({ sharing: { 8: {} } })).toBe("success");
+    expect(await outcome({ sharing: { 8: { reviewDecision: "CHANGES_REQUESTED" } } })).toBe("pending");
+    expect(await outcome({ pr: { reviewDecision: "CHANGES_REQUESTED" }, sharing: { 8: APPROVED_VIEW } })).toBe(
+      "pending",
+    );
+  });
+
   it("keeps a reason to one line GitHub takes, whatever a file in the PR is called", async () => {
-    const files = { ...CODE, files: ["a\n::error::forged", `${"b".repeat(200)}.mjs`] };
+    const files = { ...CODE, files: ["a\n::error::forged", `${"\u{1f600}".repeat(200)}.mjs`] };
     const { posts, said } = await judge({ pr: UNREVIEWED, files });
     expect(said).toContain(String.raw`a\n::error::forged`);
     expect(said).not.toContain("\n");
     expect(posts[0][1].description.length).toBeLessThanOrEqual(140);
+    expect(posts[0][1].description).not.toMatch(/[\ud800-\udfff]/);
   });
 
   it("posts nothing on a closed PR or one into another branch", async () => {

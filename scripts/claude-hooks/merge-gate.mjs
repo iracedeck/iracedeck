@@ -96,7 +96,7 @@ function reviewProblems(pr, bot) {
   // An approval survives a push, so it must not carry a later review that withheld one, whatever was pushed since.
   else if (newest !== "APPROVED")
     problems.push(
-      `CodeRabbit's newest review is ${newest}, not an approval (ask \`@coderabbitai review\` once its points are answered)`,
+      `CodeRabbit's newest review is ${newest}, not an approval (answer its points and ask \`@coderabbitai review\`; where that posts no approval, ask \`@coderabbitai approve\`)`,
     );
   return { problems, rebaseCheck: !bot.some((r) => r.commit?.oid === pr.headRefOid) };
 }
@@ -644,10 +644,12 @@ function adminVerdict(pr, ctx, isBackMerge, dir) {
   const required = ctx.requiredChecks?.(repo, pr.baseRefName, dir);
   if (!required?.ok || !Array.isArray(required.checks))
     return `Not merging ${at}: the gate could not read the status checks ${base} requires (${required?.reason ?? "the read did not run"}), and \`--admin\` must not skip one.`;
+  // The gate's own check is a commit status, which names no app, and says only what was judged above.
+  const checks = required.checks.filter((c) => !OWN_CHECKS.has(c.context));
   if (required.checks.length === 0 && pr.mergeStateStatus === "BLOCKED")
     return `Not merging ${at}: it is BLOCKED, yet the rules of ${base} require no status check, so the gate cannot tell what blocks it beyond the missing approval.`;
   // The head's check runs, which name their app, read only when some rule names one.
-  const sourced = required.checks.filter((c) => c.integration_id != null);
+  const sourced = checks.filter((c) => c.integration_id != null);
   let runs = [];
   if (sourced.length) {
     const read = ctx.checkRuns?.(repo, head, dir);
@@ -655,7 +657,7 @@ function adminVerdict(pr, ctx, isBackMerge, dir) {
       return `Not merging ${at}: ${base} requires ${names(sourced.map(requiredCheckLabel))}, and the gate could not read the head's check runs (${read?.reason ?? "the read did not run"}), so it cannot tell which app reported them; \`--admin\` must not skip a required check.`;
     runs = read.runs;
   }
-  const missing = required.checks.filter((c) => !requiredCheckGreen(c, pr.statusCheckRollup ?? [], runs));
+  const missing = checks.filter((c) => !requiredCheckGreen(c, pr.statusCheckRollup ?? [], runs));
   if (missing.length)
     return `Not merging ${at}: ${base} requires ${names(missing.map(requiredCheckLabel))}, not reported green at the head, and \`--admin\` must not skip a required check.`;
   return null;

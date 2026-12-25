@@ -4221,6 +4221,8 @@ describe("onlyExpansions tells a word whose text says nothing of what it holds (
     "$X$''",
     '$X""',
     "$X\\\n",
+    '$X$""',
+    '"$@\\\n"',
   ])("%s is expansions alone", (w) => expect(lexer.onlyExpansions(w)).toBe(true));
 
   it.each([
@@ -4229,6 +4231,8 @@ describe("onlyExpansions tells a word whose text says nothing of what it holds (
     '""',
     "x",
     "$X'a'",
+    '$X$"a"',
+    '"$X$"',
     "\"$X''\"",
     "repos/$X",
     "$P/pulls",
