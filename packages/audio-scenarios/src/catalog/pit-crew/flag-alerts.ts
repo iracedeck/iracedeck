@@ -49,8 +49,8 @@
  * `queueable` — a fire deferred behind an equal-weight non-flag line
  * (spotter call, pit chatter) replays when the bus idles instead of being
  * silently dropped. Its `speakGate` re-reads the live yellow bits when the
- * line comes to speak, so a clear that waited while a yellow came back is
- * refused rather than announced (issue #1871). The waving contracts carry a
+ * line comes to speak, so a clear that waited is refused when a yellow is out
+ * again at that moment (issue #1871). The waving contracts carry a
  * 30 s `cooldown` ({@link WAVING_FLAG_COOLDOWN_MS}) because iRacing re-raises
  * the waving bits on every re-approach of a persistent incident zone.
  *
@@ -250,8 +250,8 @@ const YELLOW_FULL: ScenarioContract = {
 // deferred behind an equal-weight line (spotter call, pit chatter) must replay
 // when the bus idles instead of being dropped — the "no Yellow cleared heard"
 // bug. The `speakGate` (issue #1871) covers the case where the all-clear is NOT
-// sustained: a yellow or caution that came back while the call waited drops it,
-// instead of telling the driver the opposite of what is on track. Nothing else
+// sustained: a yellow or caution out again when the call comes to speak drops
+// it, instead of telling the driver the opposite of what is on track. Nothing else
 // drops it: the fresh raise shares no supersede group with the clear, and may
 // itself be silent (a waving re-raise inside its cooldown, an opt-out).
 const yellowCleared = (g: FlagGates): ScenarioContract => ({
