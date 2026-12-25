@@ -110,7 +110,7 @@ export interface SimRuntime {
   isDamageRepairNeeded(): boolean | null;
   /** Whether the pit-service toggle confirmations may speak right now (#476). */
   isPitActionsAllowed(): boolean;
-  /** Whether the player has started their own last lap of the session — true from that lap's start (which the session's chequered flag being out also implies) until the session changes; `null` before the first tick, with no translator, or while the session cannot be read and its chequered flag is not out — the flag answers `true` on its own (#1702). */
+  /** Whether the player has started their own last lap of the session — true from that lap's start (which the session's chequered flag being out also implies) until the session changes; `null` before the first tick, with no translator, or while the session type has not been read yet and its chequered flag is not out (once read it is kept through a failed read, #1773) — the flag answers `true` on its own (#1702). */
   isPlayerFinalLapStarted(): boolean | null;
   /** Whether the player's car is in the pit lane on the latest tick (#1926): `OnPitRoad`, or a pit-lane surface (the stall or the approach lane), the one rule the translator states for the player; `null` before the first tick, with no translator, or once disconnected. The catalog's pit-road check reads it in place of raw track-surface values. */
   isPlayerInPitLane(): boolean | null;

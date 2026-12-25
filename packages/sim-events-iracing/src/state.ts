@@ -2097,8 +2097,10 @@ export type TranslatorState = {
    */
   whiteLastLapFired: boolean;
   /**
-   * STICKY "the player started their final lap" latch (issue #880). Set
-   * alongside {@link whiteLastLapFired} but — unlike it — NEVER re-armed
+   * STICKY "the player started their final lap" latch (issue #880). Set at
+   * every race crossing under the white, also one too close to the heads-up
+   * for the last-lap line and {@link whiteLastLapFired} (issue #1773), and —
+   * unlike that latch — NEVER re-armed
    * when the White bit drops: a caution replacing the white mid-final-lap
    * re-arms the two-stage callout latch, and this marker is what keeps the
    * fuel-callout family's final-lap suppression engaged through that flag

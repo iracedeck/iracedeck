@@ -1248,6 +1248,77 @@ describe("diffFlags — white two-stage (issue #772)", () => {
     expect(state.playerFinalLapStarted).toBe(true);
   });
 
+  it.each([
+    ["the leader", LEADER],
+    ["a close follower", !LEADER],
+  ])("%s crossing inside the gap sets the sticky final-lap marker and speaks nothing (issue #1773)", (_who, leads) => {
+    const state = createInitialState();
+    state.flagStateInitialized = true;
+    diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, leads);
+    diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, leads); // heads-up
+    expect(state.playerFinalLapStarted).toBe(false);
+
+    const cross = collect();
+    diffFlags(
+      state,
+      liveTick(Flags.White, { LapCompleted: 11 }),
+      T0 + 100 + WHITE_LAST_LAP_MIN_GAP_MS - 1,
+      cross.emit,
+      RACE,
+      leads,
+    );
+
+    expect(cross.events).toEqual([]);
+    expect(state.playerFinalLapStarted).toBe(true);
+  });
+
+  it("a crossing at the gap boundary sets the marker and speaks the last-lap line (issue #1773)", () => {
+    const state = createInitialState();
+    state.flagStateInitialized = true;
+    diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
+    diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, !LEADER);
+
+    const cross = collect();
+    diffFlags(
+      state,
+      liveTick(Flags.White, { LapCompleted: 11 }),
+      T0 + 100 + WHITE_LAST_LAP_MIN_GAP_MS,
+      cross.emit,
+      RACE,
+      !LEADER,
+    );
+
+    expect(cross.events.filter(lastLap)).toHaveLength(1);
+    expect(state.playerFinalLapStarted).toBe(true);
+  });
+
+  it("does not set the marker on a non-leader's crossing that lands on the raise tick, which predates the flag (issue #1773)", () => {
+    const state = createInitialState();
+    state.flagStateInitialized = true;
+    diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
+
+    const raise = collect();
+    diffFlags(state, liveTick(Flags.White, { LapCompleted: 11 }), T0 + 100, raise.emit, RACE, !LEADER);
+
+    expect(raise.events.filter(whiteRaised)).toHaveLength(1);
+    expect(state.playerFinalLapStarted).toBe(false);
+  });
+
+  it("sets no marker inside the gap when the chequered flag is also up, or outside a race (issue #1773)", () => {
+    for (const { flags, race } of [
+      { flags: Flags.White | Flags.Checkered, race: RACE },
+      { flags: Flags.White, race: !RACE },
+    ]) {
+      const state = createInitialState();
+      state.flagStateInitialized = true;
+      diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, race, !LEADER);
+      diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, race, !LEADER);
+      diffFlags(state, liveTick(flags, { LapCompleted: 11 }), T0 + 2100, () => {}, race, !LEADER);
+
+      expect(state.playerFinalLapStarted).toBe(false);
+    }
+  });
+
   it("latches the sticky final-lap marker on the leader-skip raise path too (issue #880)", () => {
     const state = createInitialState();
     state.flagStateInitialized = true;

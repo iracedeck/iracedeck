@@ -109,7 +109,9 @@
  * crossing under the flag — the start of THEIR last lap — guarded by
  * {@link WHITE_LAST_LAP_MIN_GAP_MS} so a crossing landing while the
  * heads-up is still playing skips the second line instead of preempting it
- * mid-sentence. Should the bit ever land at/after the race leader's scored
+ * mid-sentence. Only the line is skipped: the sticky
+ * `playerFinalLapStarted` marker is set at that crossing whatever the gap
+ * (issue #1773). Should the bit ever land at/after the race leader's scored
  * crossing, the leader skip (`leaderTookTheLine`) speaks only the last-lap
  * line — a safety net mirroring the checkered grace. Practice/qualifying
  * keep the single raise-time callout: their white is shown to the player
@@ -633,16 +635,21 @@ export function diffFlags(
     // extended or restarted.
     state.whiteLastLapFired = false;
     state.whiteRaisedAt = 0;
-  } else if (
-    isRaceSession &&
-    !state.whiteLastLapFired &&
-    crossedThisTick &&
-    !current.has("checkered") &&
-    (state.whiteRaisedAt === 0 || now - state.whiteRaisedAt >= WHITE_LAST_LAP_MIN_GAP_MS)
-  ) {
-    emit({ event: "flag.white-last-lap.raised", data: {} });
-    state.whiteLastLapFired = true;
+  } else if (isRaceSession && crossedThisTick && state.activeFlags.has("white") && !current.has("checkered")) {
+    // The marker takes no part in the gap guard (issue #1773): the guard only
+    // spares the heads-up still playing, and a lap whose spoken line is
+    // skipped is the player's final lap all the same. `activeFlags` still
+    // holds the previous tick's set, so a crossing on the raise tick itself,
+    // which predates the flag (the checkered deferral's rule), sets nothing.
     state.playerFinalLapStarted = true;
+
+    if (
+      !state.whiteLastLapFired &&
+      (state.whiteRaisedAt === 0 || now - state.whiteRaisedAt >= WHITE_LAST_LAP_MIN_GAP_MS)
+    ) {
+      emit({ event: "flag.white-last-lap.raised", data: {} });
+      state.whiteLastLapFired = true;
+    }
   }
 
   // Yellow cleared transition (issue #671 — validated clear). The drop edge

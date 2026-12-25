@@ -1950,24 +1950,65 @@ describe("sim-events-iracing translator", () => {
       expect(isPlayerFinalLapStarted()).toBeNull();
     });
 
-    it("is null while the session cannot be read, and again after a disconnect", () => {
+    it("is null while no session type was ever read, and again after a disconnect", () => {
       const controller = start("Practice");
-      controller.__tick(telemetry({ SessionFlags: Flags.White }));
-      expect(isPlayerFinalLapStarted()).toBe(true);
-
       controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ SessionFlags: Flags.White }));
       expect(isPlayerFinalLapStarted()).toBeNull();
 
       controller.__setSessionInfo({ SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Practice" }] } });
+      controller.__tick(telemetry({ SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(true);
+
       controller.__tick(null, false);
+      expect(isPlayerFinalLapStarted()).toBeNull();
+
+      // The type read before the disconnect is not kept for the next connection.
+      controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBeNull();
+    });
+
+    it("keeps the session's last good type through a failed session-info read (issue #1773)", () => {
+      const controller = start("Practice");
+      controller.__tick(telemetry({ SessionState: SessionState.Racing }));
+
+      controller.__setSessionInfo(null);
+      expect(isPlayerFinalLapStarted()).toBe(false);
+
+      controller.__tick(telemetry({ SessionState: SessionState.Racing }));
+      controller.__tick(telemetry({ SessionState: SessionState.Racing, SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(true);
+    });
+
+    it("sets the race marker at a crossing during a failed session-info read, and answers true there (issue #1773)", () => {
+      const controller = start("Race");
+      const racing = { SessionState: SessionState.Racing, LapCompleted: 10 };
+      controller.__tick(telemetry(racing));
+
+      controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(false);
+
+      controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White, LapCompleted: 11 }));
+      expect(liveState().playerFinalLapStarted).toBe(true);
+      expect(isPlayerFinalLapStarted()).toBe(true);
+    });
+
+    it("forgets the kept type on a session change (issue #1773)", () => {
+      const controller = start("Practice");
+      controller.__tick(telemetry({ SessionNum: 0, SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(true);
+
+      controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ SessionNum: 1, SessionFlags: Flags.White }));
       expect(isPlayerFinalLapStarted()).toBeNull();
     });
 
     it.each([SessionState.Checkered, SessionState.CoolDown])(
-      "is true while the session cannot be read once its chequered flag is out (state %s)",
+      "is true with no session type ever read once the chequered flag is out (state %s)",
       (sessionState) => {
         const controller = start("Race");
-        controller.__tick(telemetry({ SessionState: SessionState.Racing }));
         controller.__setSessionInfo(null);
         controller.__tick(telemetry({ SessionState: SessionState.Racing }));
         expect(isPlayerFinalLapStarted()).toBeNull();
