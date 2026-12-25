@@ -1,0 +1,17 @@
+name: Merge gate review
+
+# A review arrived. This runs the pull request's own copy of the file, so it
+# may do nothing: finishing is the signal merge-gate.yml follows, with
+# master's copy (#2011).
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: 'true'

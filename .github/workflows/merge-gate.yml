@@ -1,0 +1,84 @@
+name: Merge gate
+
+# Posts the "Merge gate" check: whether a pull request has the review
+# its merge needs (scripts/merge-gate-check.mjs, #2011). Every trigger here runs
+# master's copy of this file and checks out master, so a pull request cannot
+# change what judges it. Its commits are fetched and read as git objects; never
+# check them out or run anything of theirs here.
+on:
+  pull_request_target:
+    # `closed`, and a base changed away from master, for another pull request with
+    # the same head, which the check then speaks for alone.
+    types: [opened, reopened, synchronize, edited, closed]
+  workflow_run:
+    workflows: [Merge gate review]
+    types: [completed]
+  # CodeRabbit's summary, which a clean later review edits instead of filing one.
+  issue_comment:
+    types: [created, edited]
+  # What no event brought: the signal above runs the pull request's own copy, which one could remove.
+  schedule:
+    - cron: '17 * * * *'
+
+  # The one trigger that runs the copy of the branch it is started from, so start it from master.
+  # By hand, for a pull request no event has judged: one that was open before this existed, or whose run never started.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number; empty for every open one into master
+        type: string
+
+permissions: {}
+
+jobs:
+  judge:
+    # Not "Merge gate": the script posts the check of that name on the pull request's head.
+    name: Judge the review
+    # An edited title or description changes nothing here; an edited base does.
+    if: >-
+      github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
+      (github.event_name == 'pull_request_target' && (github.event.changes.base ||
+      (github.event.action != 'edited' && github.event.pull_request.base.ref == 'master'))) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'coderabbitai[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    # One at a time, or a run that read the reviews earlier could post last.
+    concurrency:
+      group: merge-gate
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+
+      - run: node scripts/merge-gate-check.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # An earlier verdict must not stand when this one never came: GitHub down, or a checkout that hung.
+      # A run for every open pull request names none: nothing says that one changed, so their verdicts stand
+      # and the next run tries again.
+      - if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+          PR: ${{ github.event.issue.number || inputs.pr }}
+        run: |
+          if [ -z "$HEAD" ] && [ -n "$PR" ]; then HEAD=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha); fi
+          # JUDGED: the head whose verdict stands, from the step above, which may have failed on another one.
+          if [ -z "$HEAD" ] || [ "$HEAD" = "$JUDGED" ]; then exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f state=error -f context='Merge gate' \
+            -f description='Could not be judged: re-run the failed Merge gate workflow.' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

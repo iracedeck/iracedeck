@@ -1,0 +1,201 @@
+/**
+ * Posts the `Merge gate` check that the ruleset on `master` is to require (#2011):
+ * whether a PR has the review its merge needs at its current head, as
+ * `reviewVerdict` in `claude-hooks/merge-gate.mjs` says. Run by
+ * `.github/workflows/merge-gate.yml` from `master`'s copy, never the PR's.
+ *
+ * It is a commit status, not a check run: the newest status of a name is the one
+ * that counts, so a later verdict replaces an earlier one, while GitHub does not
+ * say that a finished check run can be opened again. It is pending while the
+ * review is missing, which holds a merge back as a red one does without the PR
+ * reading as broken, and red only when the PR could not be judged.
+ *
+ * Spec: `docs/superpowers/specs/2026-12-25-issue-2011-protect-master.md`.
+ */
+import { appendFileSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+import { gh, MAIN_BRANCH } from "./claude-hooks/lib.mjs";
+import { baseChangedSince, prChangedFiles, prComments, replayRebase } from "./claude-hooks/merge-gate-reads.mjs";
+import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { MERGE_GATE_CHECK, reviewVerdict } from "./claude-hooks/merge-gate.mjs";
+import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
+
+const PER_PAGE = 100;
+/** The longest description GitHub takes on a status. */
+const DESCRIPTION_MAX = 140;
+/** Attempts at a verdict whose reads failed, and the wait between them. */
+const TRIES = 3;
+const RETRY_MS = 10_000;
+
+/** Every open PR into `master`, as the REST API lists them. */
+function openPrs(read) {
+  const found = [];
+  for (let page = 1; ; page++) {
+    const got = read(`repos/${HOME_REPO}/pulls?state=open&base=${MAIN_BRANCH}&per_page=${PER_PAGE}&page=${page}`);
+    if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the open pull requests`);
+    found.push(...got);
+    if (got.length < PER_PAGE) return found;
+  }
+}
+
+/**
+ * What an event asks to be judged: the heads, and its own PR's number where it
+ * names one. A push is about the head it left too, which another PR may still
+ * have. A `workflow_run` names its PR only when the branch is in this
+ * repository, so it goes by its head. A run on the schedule, or by hand with no
+ * number, is about every open PR into `master`.
+ */
+export function eventHeads(event, read) {
+  const pr = event.pull_request;
+  if (pr) return { own: pr.number, heads: [pr.head.sha, ...(event.before ? [event.before] : [])] };
+  if (event.workflow_run) return { heads: [event.workflow_run.head_sha] };
+  const own = Number(event.issue?.number ?? event.inputs?.pr) || undefined;
+  if (own) {
+    const head = read(`repos/${HOME_REPO}/pulls/${own}`)?.head?.sha;
+    if (!head) throw new Error(`could not read PR #${own}`);
+    return { own, heads: [head] };
+  }
+  if (!("inputs" in event) && !event.schedule) throw new Error("the event names no pull request");
+  return { heads: [...new Set(openPrs(read).map((p) => p.head.sha))] };
+}
+
+/**
+ * `text` on one line with its control characters escaped. A file name in a
+ * reason comes from the PR, and a line of the log that begins with `::` is a
+ * command to the runner.
+ */
+const oneLine = (text) => String(text).replace(/[\p{Cc}\p{Cs}]/gu, (c) => JSON.stringify(c).slice(1, -1));
+
+const status = (state, text) => {
+  // An emoji in a file's name must not cost the verdict: a cut could halve one, which GitHub would refuse.
+  const description = oneLine(text).replace(/[\u{10000}-\u{10ffff}]/gu, "?");
+  return {
+    context: MERGE_GATE_CHECK,
+    state,
+    description: description.length > DESCRIPTION_MAX ? `${description.slice(0, DESCRIPTION_MAX - 1)}…` : description,
+  };
+};
+
+/**
+ * Whether PR `number` may merge at `head`: `{ why }`, null or the reason it may
+ * not, or `undefined` for one no longer open into `master` at that head, which
+ * has no say in the head's check. The gate takes a read
+ * that failed as a no, which is right for a merge somebody asks for again, but
+ * nothing asks for this check again, so such a no is tried again and then
+ * thrown rather than passed off as a missing review.
+ */
+async function judge(number, head, deps) {
+  for (let left = TRIES; ; await deps.wait(RETRY_MS)) {
+    const failed = [];
+    const noting =
+      (read, worked) =>
+      (...args) => {
+        const got = read(...args);
+        if (!worked(got)) failed.push(got?.reason ?? "GitHub did not answer");
+        return got;
+      };
+    const { replayRebase, prChangedFiles, baseChangedSince, prComments } = deps.gate;
+    try {
+      const pr = await deps.readPr(number);
+      if (!pr) throw new Error("GitHub's answers about it were incomplete");
+      if (pr.state !== "OPEN" || pr.baseRefName !== MAIN_BRANCH || pr.headRefOid !== head) return undefined;
+      const gate = {
+        replayRebase: noting(replayRebase, (r) => r?.ok),
+        prChangedFiles: noting(prChangedFiles, (r) => r?.ok),
+        baseChangedSince: noting(baseChangedSince, (r) => r !== undefined),
+        prComments: noting(prComments, (r) => r !== undefined),
+      };
+      const why = reviewVerdict(pr, gate, deps.cwd);
+      if (why && failed.length) throw new Error(failed.join("; "));
+      return { why };
+    } catch (e) {
+      if (--left === 0) throw new Error(`could not judge PR #${number}: ${e.message}`, { cause: e });
+    }
+  }
+}
+
+/**
+ * Judges the open PRs into `master` that have `head` and posts the check on it;
+ * returns the line to log. A status belongs to a commit and not to a PR, so it
+ * passes only when each of them does. `own` is the event's PR, which GitHub's
+ * list may not show yet. A verdict the head already shows is not posted again,
+ * since GitHub keeps at most 1000 of a name on one commit. `deps` holds the
+ * reads, `post` and `wait`.
+ */
+export async function checkHead(head, own, deps) {
+  const verdicts = [];
+  try {
+    const listed = openPrs(deps.read).filter((pr) => pr.head.sha === head);
+    for (const n of new Set([...(own ? [own] : []), ...listed.map((pr) => pr.number)])) {
+      const verdict = await judge(n, head, deps);
+      if (verdict) verdicts.push(verdict.why);
+    }
+  } catch (e) {
+    deps.post(head, status("error", "Could not be judged: re-run the failed Merge gate workflow."));
+    throw e;
+  }
+  if (!verdicts.length) return `No open pull request into ${MAIN_BRANCH} has ${head}.`;
+  const why = verdicts.find(Boolean);
+  const verdict = why ? status("pending", why) : status("success", "It has the review its merge needs.");
+  const shown = deps
+    .read(`repos/${HOME_REPO}/commits/${head}/status?per_page=${PER_PAGE}`)
+    ?.statuses?.find((s) => s.context === MERGE_GATE_CHECK);
+  if (shown?.state !== verdict.state || shown.description !== verdict.description) deps.post(head, verdict);
+  return oneLine(why ?? `${head} has the review its merge needs.`);
+}
+
+function realDeps() {
+  const cwd = path.resolve(import.meta.dirname, "..");
+  const read = ghReader(cwd);
+  const home = { env: { GH_REPO: HOME_REPO } };
+  return {
+    cwd,
+    read,
+    wait: sleep,
+    judged: (head) => appendFileSync(process.env.GITHUB_ENV, `JUDGED=${head}\n`),
+    readPr: (number) => readPr(read, HOME_REPO, number, { reviewOnly: true }),
+    gate: {
+      replayRebase,
+      prChangedFiles,
+      baseChangedSince: (n, since, dir) => baseChangedSince(n, since, dir, home),
+      prComments: (n, dir) => prComments(n, dir, home),
+    },
+    post: (sha, fields) => {
+      const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: run } = process.env;
+      const input = JSON.stringify({ ...fields, target_url: `${server}/${repo}/actions/runs/${run}` });
+      const res = gh(["api", `repos/${HOME_REPO}/statuses/${sha}`, "--input", "-"], cwd, { input });
+      if (!res.ok) throw new Error(`could not post the check: ${(res.err || res.out).trim()}`);
+    },
+  };
+}
+
+/**
+ * Judges every head of the event, each whether or not another failed, and
+ * returns whether all were judged. `deps.judged` is told of the event's first
+ * head once its verdict stands, so that the workflow's last step, which posts
+ * an error over a verdict that never came, leaves it alone.
+ */
+export async function judgeEvent(event, deps, log = console.log) {
+  const { own, heads } = eventHeads(event, deps.read);
+  let all = true;
+  for (const head of heads) {
+    try {
+      log(await checkHead(head, head === heads[0] ? own : undefined, deps));
+      if (head === heads[0]) deps.judged(head);
+    } catch (e) {
+      log(`::error::${oneLine(e.message)}`);
+      all = false;
+    }
+  }
+  return all;
+}
+
+async function main() {
+  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+  if (!(await judgeEvent(event, realDeps()))) process.exitCode = 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
