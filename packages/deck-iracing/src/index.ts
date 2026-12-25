@@ -41,6 +41,7 @@ export {
   parseCameraCatalog,
   recordCameraGroups,
   removeCameraGroup,
+  removeCameraGroupsNotSeenSince,
   toCameraCatalogView,
 } from "./camera-catalog.js";
 export {
@@ -55,6 +56,7 @@ export {
   type CameraCatalogPublisher,
   type CameraCatalogPublisherOptions,
   createCameraCatalogPublisher,
+  readCurrentCameraGroups,
 } from "./camera-catalog-publisher.js";
 export {
   CAMERA_CATALOG_REJECTED_WARNING_ID,

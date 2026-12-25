@@ -3,7 +3,12 @@ import { CAMERA_CATALOG_KEY, type CameraCatalogView } from "@iracedeck/app-const
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Importing the module also registers the custom element.
-import { CAMERA_CATALOG_REMOVE_ARM_MS, cameraCatalogRows, formatLastSeen } from "./camera-catalog-list.js";
+import {
+  CAMERA_CATALOG_REMOVE_ARM_MS,
+  cameraCatalogRows,
+  cameraGroupsToRemove,
+  formatLastSeen,
+} from "./camera-catalog-list.js";
 
 type SettingsCallback = (value: string) => void;
 
@@ -36,6 +41,45 @@ describe("cameraCatalogRows", () => {
 
   it("is empty with no catalog", () => {
     expect(cameraCatalogRows(null)).toEqual([]);
+  });
+
+  it("sorts by last seen, newest first, undated names last and ties by name (#1987)", () => {
+    const group = (name: string, lastSeen: string) => ({ name, tracks: [], lastSeen });
+    const catalog: CameraCatalogView = {
+      ...CATALOG,
+      groups: [
+        group("undated-b", ""),
+        group("old", "2026-01-01T00:00:00.000Z"),
+        group("tie-b", "2026-06-01T00:00:00.000Z"),
+        group("Undated-a", "yesterday"),
+        group("Tie-a", "2026-06-01T00:00:00.000Z"),
+        group("new", "2026-11-01T00:00:00.000Z"),
+      ],
+    };
+
+    expect(cameraCatalogRows(catalog, "last-seen").map((row) => row.name)).toEqual([
+      "new",
+      "Tie-a",
+      "tie-b",
+      "old",
+      "Undated-a",
+      "undated-b",
+    ]);
+  });
+});
+
+describe("cameraGroupsToRemove (#1987)", () => {
+  const now = new Date("2026-12-10T12:00:00.000Z");
+
+  it("takes the names older than the age, never the session's, and all but the session's for null", () => {
+    expect(cameraGroupsToRemove(CATALOG, 30, now)).toEqual(["drone", "CrankItUp"]);
+    expect(cameraGroupsToRemove(CATALOG, 90, now)).toEqual([]);
+    expect(cameraGroupsToRemove(CATALOG, null, now)).toEqual(["drone", "CrankItUp"]);
+    expect(cameraGroupsToRemove({ ...CATALOG, current: null }, null, now)).toHaveLength(3);
+  });
+
+  it("is empty with no catalog", () => {
+    expect(cameraGroupsToRemove(null, null, now)).toEqual([]);
   });
 });
 
@@ -210,6 +254,145 @@ describe("ird-camera-catalog-list", () => {
     publish(CATALOG);
 
     expect(button("drone").textContent).toBe("Remove");
+  });
+
+  describe("sorting and removing many (#1987)", () => {
+    const bulk = (scope: "unseen" | "all"): HTMLButtonElement =>
+      el.querySelector<HTMLButtonElement>(`button[data-scope="${scope}"]`) as HTMLButtonElement;
+    const select = (index: number): HTMLSelectElement => el.querySelectorAll("select")[index];
+    const choose = (index: number, value: string): void => {
+      select(index).value = value;
+      select(index).dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const toolbar = (): HTMLElement => el.querySelector(".ird-cc-toolbar") as HTMLElement;
+
+    beforeEach(() => {
+      // drone is 80 days old, CrankItUp 96, and TV1 is in the session.
+      vi.setSystemTime(new Date("2026-12-20T12:00:00.000Z"));
+    });
+
+    it("offers its controls only while something is remembered, opening on Name and 90 days", () => {
+      expect(toolbar().hidden).toBe(true);
+
+      publish(CATALOG);
+
+      expect(toolbar().hidden).toBe(false);
+      expect(select(0).value).toBe("name");
+      expect(select(1).value).toBe("90");
+      expect(Array.from(select(1).options, (o) => [o.value, o.textContent])).toEqual([
+        ["30", "30 days"],
+        ["90", "90 days"],
+        ["180", "6 months"],
+        ["365", "1 year"],
+      ]);
+      expect(Array.from(el.querySelectorAll("label"), (l) => l.control)).toEqual([select(0), select(1)]);
+    });
+
+    it("sorts by last seen, keeps the order over a push, and sends nothing", () => {
+      publish(CATALOG);
+      select(0).focus();
+      choose(0, "last-seen");
+      expect(rows().map((r) => r.dataset.name)).toEqual(["TV1", "drone", "CrankItUp"]);
+
+      publish({ ...CATALOG, current: null });
+      expect(rows().map((r) => r.dataset.name)).toEqual(["TV1", "drone", "CrankItUp"]);
+      expect(document.activeElement).toBe(select(0));
+
+      choose(0, "name");
+      expect(rows().map((r) => r.dataset.name)).toEqual(["CrankItUp", "drone", "TV1"]);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("shows the count on the first press and sends the age, never names, on the second", () => {
+      publish(CATALOG);
+      bulk("unseen").click();
+      expect(bulk("unseen").textContent).toBe("Remove 1 group — are you sure?");
+      expect(send).not.toHaveBeenCalled();
+
+      bulk("unseen").click();
+      expect(send).toHaveBeenCalledExactlyOnceWith("sendToPlugin", { event: "cameraCatalogRemoveUnseen", days: 90 });
+      expect(bulk("unseen").textContent).toBe("Remove unseen");
+    });
+
+    it("sends the chosen age, and null for Remove all", () => {
+      publish(CATALOG);
+      choose(1, "30");
+      bulk("unseen").click();
+      expect(bulk("unseen").textContent).toBe("Remove 2 groups — are you sure?");
+      bulk("unseen").click();
+      bulk("all").click();
+      expect(bulk("all").textContent).toBe("Remove 2 groups — are you sure?");
+      bulk("all").click();
+
+      expect(send.mock.calls).toEqual([
+        ["sendToPlugin", { event: "cameraCatalogRemoveUnseen", days: 30 }],
+        ["sendToPlugin", { event: "cameraCatalogRemoveUnseen", days: null }],
+      ]);
+    });
+
+    it("disables a button that would remove nothing", () => {
+      publish(CATALOG);
+      expect(bulk("unseen").disabled).toBe(false);
+
+      choose(1, "365");
+      expect(bulk("unseen").disabled).toBe(true);
+      expect(bulk("all").disabled).toBe(false);
+
+      // Only the session's own groups are left.
+      publish({ ...CATALOG, groups: CATALOG.groups.filter((g) => g.name === "TV1") });
+      expect(bulk("all").disabled).toBe(true);
+    });
+
+    it("lapses with time, a changed age, another button and a push that changes what goes", () => {
+      publish(CATALOG);
+
+      bulk("unseen").click();
+      vi.advanceTimersByTime(CAMERA_CATALOG_REMOVE_ARM_MS);
+      expect(bulk("unseen").textContent).toBe("Remove unseen");
+
+      bulk("unseen").click();
+      choose(1, "30");
+      expect(bulk("unseen").textContent).toBe("Remove unseen");
+
+      bulk("unseen").click();
+      bulk("all").click();
+      expect(bulk("unseen").textContent).toBe("Remove unseen");
+      button("drone").click();
+      expect(bulk("all").textContent).toBe("Remove all");
+      bulk("all").click();
+      expect(button("drone").textContent).toBe("Remove");
+
+      publish({ ...CATALOG, current: null });
+      expect(bulk("all").textContent).toBe("Remove all");
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("lapses when a push swaps a name though the count stays the same", () => {
+      publish(CATALOG);
+      bulk("all").click();
+      publish({ ...CATALOG, groups: CATALOG.groups.map((g) => (g.name === "drone" ? { ...g, name: "other" } : g)) });
+
+      expect(bulk("all").textContent).toBe("Remove all");
+    });
+
+    it("keeps its arm and focus over a push that changes nothing it counts", () => {
+      publish(CATALOG);
+      bulk("all").focus();
+      bulk("all").click();
+      publish({ ...CATALOG, tracks: CATALOG.tracks.map((t) => ({ ...t, config: "x" })) });
+
+      expect(document.activeElement).toBe(bulk("all"));
+      bulk("all").click();
+      expect(send).toHaveBeenCalledOnce();
+    });
+
+    it("cancels a held Enter's repeats", () => {
+      publish(CATALOG);
+      const event = new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
+      bulk("all").dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+    });
   });
 
   describe("a held Enter on Remove (#1653 review)", () => {

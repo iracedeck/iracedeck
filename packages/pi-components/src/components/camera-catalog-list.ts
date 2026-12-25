@@ -2,7 +2,8 @@
 /**
  * The settings window's Camera Groups card (issue #1653): every camera group
  * name the plugin remembers, with the tracks whose latest camera list holds it
- * and when it was last seen, and a Remove per name.
+ * and when it was last seen, sorted by name or by last seen, with a Remove per
+ * name, Remove unseen (names not seen for a chosen time) and Remove all (#1987).
  *
  * Renders the run-scoped `_cameraCatalog` global (spec decision 4) and writes
  * nothing to it: the catalog lives in `cameras.json`, and Remove sends a
@@ -22,10 +23,26 @@
  * Settings-window only: a Property Inspector's `sendToPlugin` goes to its own
  * action, where nothing handles this command (`partials/camera-groups.ejs`).
  *
+ * Remove unseen and Remove all (#1987) take the same two presses, and their
+ * armed label says how many names will go. They send
+ * `{event: "cameraCatalogRemoveUnseen", days}` — an age, `null` for all, never
+ * the names: the plugin decides with the same rule the count here uses
+ * (`isCameraGroupUnseenSince`). Their arm also lapses when the names it counted
+ * change, or the age does. The sort order and the age belong to the open window
+ * and are stored nowhere.
+ *
  * Every cell is `textContent`: the names come from a camera file a third party
  * wrote.
  */
-import { CAMERA_CATALOG_KEY, type CameraCatalogView } from "@iracedeck/app-constants";
+import {
+  CAMERA_CATALOG_KEY,
+  CAMERA_GROUP_UNSEEN_DAYS,
+  type CameraCatalogView,
+  cameraGroupCutoff,
+  type CameraGroupUnseenDays,
+  DEFAULT_CAMERA_GROUP_UNSEEN_DAYS,
+  isCameraGroupUnseenSince,
+} from "@iracedeck/app-constants";
 
 import { formatTrackList, parseCameraCatalog, trackNamesOf } from "./camera-groups-view.js";
 import { sendToPlugin } from "./sdpi-client.js";
@@ -39,6 +56,23 @@ export const CAMERA_CATALOG_REMOVE_ARM_MS = 8000;
 const RESTING_REMOVE_LABEL = "Remove";
 const ARMED_REMOVE_LABEL = "Remove — are you sure?";
 
+/** The card's two orders: by name, or most recently seen first. */
+export type CameraCatalogSort = "name" | "last-seen";
+
+const SORT_LABELS: Readonly<Record<CameraCatalogSort, string>> = { name: "Name", "last-seen": "Last seen" };
+
+const UNSEEN_LABELS: Readonly<Record<CameraGroupUnseenDays, string>> = {
+  30: "30 days",
+  90: "90 days",
+  180: "6 months",
+  365: "1 year",
+};
+
+/** The two buttons that remove many names at once. */
+type BulkScope = "unseen" | "all";
+
+const BULK_LABELS: Readonly<Record<BulkScope, string>> = { unseen: "Remove unseen", all: "Remove all" };
+
 /** One row of the card. */
 export interface CameraCatalogRow {
   name: string;
@@ -48,11 +82,29 @@ export interface CameraCatalogRow {
   lastSeen: string;
 }
 
+function compareRowNames(a: CameraCatalogRow, b: CameraCatalogRow): number {
+  return a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || (a.name < b.name ? -1 : 1);
+}
+
+/** Newest first; a missing or unreadable time after every readable one. */
+function compareRowTimes(a: CameraCatalogRow, b: CameraCatalogRow): number {
+  const seenA = Date.parse(a.lastSeen);
+  const seenB = Date.parse(b.lastSeen);
+
+  if (Number.isNaN(seenA) || Number.isNaN(seenB)) return Number(Number.isNaN(seenA)) - Number(Number.isNaN(seenB));
+
+  return seenB - seenA;
+}
+
 /**
- * The card's rows: every remembered name, alphabetically ignoring case. A row's
- * tracks include the current session's (the card is not about "this track").
+ * The card's rows: every remembered name, alphabetically ignoring case, or by
+ * when it was last seen with ties by name. A row's tracks include the current
+ * session's (the card is not about "this track").
  */
-export function cameraCatalogRows(catalog: CameraCatalogView | null): CameraCatalogRow[] {
+export function cameraCatalogRows(
+  catalog: CameraCatalogView | null,
+  sort: CameraCatalogSort = "name",
+): CameraCatalogRow[] {
   if (catalog === null) return [];
 
   // trackNamesOf leaves the current track out, which is the picker's need; the
@@ -61,7 +113,21 @@ export function cameraCatalogRows(catalog: CameraCatalogView | null): CameraCata
 
   return catalog.groups
     .map((group) => ({ name: group.name, tracks: trackNamesOf(sessionless, group), lastSeen: group.lastSeen }))
-    .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || (a.name < b.name ? -1 : 1));
+    .sort((a, b) => (sort === "last-seen" ? compareRowTimes(a, b) : 0) || compareRowNames(a, b));
+}
+
+/** The names a Remove unseen (`days`) or a Remove all (`null`) pressed at `now` takes: the plugin's own rule. */
+export function cameraGroupsToRemove(
+  catalog: CameraCatalogView | null,
+  days: CameraGroupUnseenDays | null,
+  now: Date,
+): string[] {
+  if (catalog === null) return [];
+
+  const cutoff = cameraGroupCutoff(days, now);
+  const keep = new Set(catalog.current?.groups ?? []);
+
+  return catalog.groups.filter((group) => isCameraGroupUnseenSince(group, cutoff, keep)).map((group) => group.name);
 }
 
 /** `2026-11-08`, in the viewer's own time zone; "" for a missing or unreadable time. */
@@ -77,6 +143,10 @@ export function formatLastSeen(iso: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+function sameNames(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((name, i) => name === b[i]);
+}
+
 export class CameraCatalogList extends HTMLElement {
   private list: HTMLDivElement | null = null;
   private _initialized = false;
@@ -84,6 +154,15 @@ export class CameraCatalogList extends HTMLElement {
   private armed: string | null = null;
   private armedTimer: number | null = null;
   private armedButton: HTMLButtonElement | null = null;
+  /** The armed bulk button and the names it counted, or null. Never set together with `armed`. */
+  private armedBulk: { scope: BulkScope; names: string[] } | null = null;
+  private catalog: CameraCatalogView | null = null;
+  private sort: CameraCatalogSort = "name";
+  private unseenDays: CameraGroupUnseenDays = DEFAULT_CAMERA_GROUP_UNSEEN_DAYS;
+  /** Built once and outside the list, so a push never rebuilds a control in use. */
+  private toolbar: HTMLDivElement | null = null;
+  private count: HTMLDivElement | null = null;
+  private readonly bulkButtons = new Map<BulkScope, HTMLButtonElement>();
 
   connectedCallback(): void {
     if (this._initialized) return;
@@ -92,8 +171,9 @@ export class CameraCatalogList extends HTMLElement {
 
     this.injectStyle();
     this.list = document.createElement("div");
-    this.appendChild(this.list);
-    this.render(null);
+    this.toolbar = this.buildToolbar();
+    this.append(this.toolbar, this.list);
+    this.render();
     this.hookSettings();
   }
 
@@ -107,7 +187,24 @@ export class CameraCatalogList extends HTMLElement {
     const style = document.createElement("style");
     style.textContent = `
       ird-camera-catalog-list { display: block; }
-      ird-camera-catalog-list .ird-cc-count { color: #969696; font-size: 8pt; padding: 0 0 4px; }
+      ird-camera-catalog-list .ird-cc-toolbar {
+        color: #d8d8d8;
+        font-size: 9pt;
+        font-family: "Segoe UI", Arial, Roboto, Helvetica, sans-serif;
+      }
+      ird-camera-catalog-list .ird-cc-toolbar[hidden] { display: none; }
+      ird-camera-catalog-list .ird-cc-control { display: flex; align-items: center; gap: 8px; padding: 0 0 6px; }
+      ird-camera-catalog-list .ird-cc-control label { display: flex; align-items: center; }
+      ird-camera-catalog-list .ird-cc-control label span { width: 95px; }
+      ird-camera-catalog-list .ird-cc-control select {
+        padding: 3px 6px;
+        font: inherit;
+        color: #d8d8d8;
+        background: #3d3d3d;
+        border: 1px solid #555;
+        border-radius: 3px;
+      }
+      ird-camera-catalog-list .ird-cc-count { flex: 1 1 auto; color: #969696; font-size: 8pt; }
       ird-camera-catalog-list .ird-cc-row {
         display: flex;
         align-items: center;
@@ -133,9 +230,10 @@ export class CameraCatalogList extends HTMLElement {
         border-radius: 3px;
         cursor: pointer;
       }
-      ird-camera-catalog-list .ird-cc-remove:hover { color: #ffffff; border-color: #e05a5a; background: #3a2426; }
+      ird-camera-catalog-list .ird-cc-remove:disabled { opacity: 0.5; cursor: default; }
+      ird-camera-catalog-list .ird-cc-remove:not(:disabled):hover { color: #ffffff; border-color: #e05a5a; background: #3a2426; }
       ird-camera-catalog-list .ird-cc-remove-armed,
-      ird-camera-catalog-list .ird-cc-remove-armed:hover { color: #ffffff; border-color: #e05a5a; background: #6d2a2e; }
+      ird-camera-catalog-list .ird-cc-remove-armed:not(:disabled):hover { color: #ffffff; border-color: #e05a5a; background: #6d2a2e; }
     `;
     document.head.appendChild(style);
     styleInjected = true;
@@ -146,7 +244,10 @@ export class CameraCatalogList extends HTMLElement {
 
     const key = this.getAttribute("catalog") ?? CAMERA_CATALOG_KEY;
 
-    const onCatalog = skipUnchanged((value: unknown) => this.render(parseCameraCatalog(value)));
+    const onCatalog = skipUnchanged((value: unknown) => {
+      this.catalog = parseCameraCatalog(value);
+      this.render();
+    });
     const [readCatalog] = window.SDPIComponents.useGlobalSettings(key, onCatalog);
 
     // sdpi hands a subscription only the pushes after it: one that came before
@@ -176,6 +277,10 @@ export class CameraCatalogList extends HTMLElement {
     this.armed = name;
     this.armedButton = button;
     CameraCatalogList.dressButton(button, true);
+    this.startArmTimer();
+  }
+
+  private startArmTimer(): void {
     this.armedTimer = window.setTimeout(() => {
       this.armedTimer = null;
       this.clearArmedState();
@@ -193,6 +298,155 @@ export class CameraCatalogList extends HTMLElement {
     this.armedButton = null;
 
     if (button !== null) CameraCatalogList.dressButton(button, false);
+
+    if (this.armedBulk !== null) {
+      const { scope } = this.armedBulk;
+
+      this.armedBulk = null;
+      this.dressBulkButton(scope);
+    }
+  }
+
+  private buildToolbar(): HTMLDivElement {
+    const toolbar = document.createElement("div");
+    toolbar.className = "ird-cc-toolbar";
+
+    const sort = this.select("Sort by", Object.entries(SORT_LABELS), this.sort, (value) => {
+      this.sort = value === "last-seen" ? "last-seen" : "name";
+      this.render();
+    });
+
+    const unseen = this.select(
+      "Not seen for",
+      CAMERA_GROUP_UNSEEN_DAYS.map((days) => [String(days), UNSEEN_LABELS[days]]),
+      String(this.unseenDays),
+      (value) => {
+        this.unseenDays =
+          CAMERA_GROUP_UNSEEN_DAYS.find((days) => String(days) === value) ?? DEFAULT_CAMERA_GROUP_UNSEEN_DAYS;
+        // The arm confirmed the old age, even when both match the same names.
+        this.clearArmedState();
+        this.updateBulkButtons();
+      },
+    );
+    unseen.appendChild(this.bulkButton("unseen"));
+
+    // The count and Remove all share the list's own edges, so the armed label
+    // grows away from the pointer rather than moving the button from under it.
+    const summary = document.createElement("div");
+    summary.className = "ird-cc-control";
+    this.count = document.createElement("div");
+    this.count.className = "ird-cc-count";
+    summary.append(this.count, this.bulkButton("all"));
+
+    toolbar.append(sort, unseen, summary);
+
+    return toolbar;
+  }
+
+  /** A labelled `<select>` for the open window only: it is bound to no setting. */
+  private select(
+    text: string,
+    options: ReadonlyArray<readonly [value: string, label: string]>,
+    value: string,
+    onChange: (value: string) => void,
+  ): HTMLDivElement {
+    const row = document.createElement("div");
+    row.className = "ird-cc-control";
+
+    const select = document.createElement("select");
+
+    for (const [optionValue, label] of options) {
+      const option = document.createElement("option");
+      option.value = optionValue;
+      option.textContent = label;
+      select.appendChild(option);
+    }
+
+    select.value = value;
+    select.addEventListener("change", () => onChange(select.value));
+
+    const label = document.createElement("label");
+    const caption = document.createElement("span");
+    caption.textContent = text;
+    label.append(caption, select);
+    row.appendChild(label);
+
+    return row;
+  }
+
+  private bulkDays(scope: BulkScope): CameraGroupUnseenDays | null {
+    return scope === "all" ? null : this.unseenDays;
+  }
+
+  private bulkNames(scope: BulkScope): string[] {
+    return cameraGroupsToRemove(this.catalog, this.bulkDays(scope), new Date());
+  }
+
+  private bulkButton(scope: BulkScope): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ird-cc-remove";
+    button.dataset.scope = scope;
+    this.bulkButtons.set(scope, button);
+    this.dressBulkButton(scope);
+
+    button.addEventListener("click", () => {
+      if (this.armedBulk?.scope === scope) {
+        this.clearArmedState();
+        sendToPlugin({ event: "cameraCatalogRemoveUnseen", days: this.bulkDays(scope) });
+
+        return;
+      }
+
+      this.clearArmedState();
+
+      const names = this.bulkNames(scope);
+
+      if (names.length === 0) return;
+
+      this.armedBulk = { scope, names };
+      this.dressBulkButton(scope);
+      this.startArmTimer();
+    });
+    CameraCatalogList.ignoreHeldEnter(button);
+
+    return button;
+  }
+
+  private dressBulkButton(scope: BulkScope): void {
+    const button = this.bulkButtons.get(scope);
+
+    if (button === undefined) return;
+
+    const armed = this.armedBulk?.scope === scope ? this.armedBulk.names.length : null;
+
+    button.textContent =
+      armed === null ? BULK_LABELS[scope] : `Remove ${armed} ${armed === 1 ? "group" : "groups"} — are you sure?`;
+    button.classList.toggle("ird-cc-remove-armed", armed !== null);
+    button.setAttribute("aria-pressed", armed === null ? "false" : "true");
+  }
+
+  /** Disable a button that would remove nothing, and drop an arm whose names are no longer the ones it counted. */
+  private updateBulkButtons(): void {
+    for (const [scope, button] of this.bulkButtons) {
+      const names = this.bulkNames(scope);
+
+      if (this.armedBulk?.scope === scope && !sameNames(this.armedBulk.names, names)) this.clearArmedState();
+
+      button.disabled = names.length === 0;
+    }
+  }
+
+  /**
+   * A held Enter repeats its keydown, and each repeat clicks the button: the
+   * first would arm it and a repeat confirm the removal before the key is
+   * released (#1653 review). Repeats are cancelled, so confirming takes a
+   * second, separate press; a pointer click is untouched.
+   */
+  private static ignoreHeldEnter(button: HTMLButtonElement): void {
+    button.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
+    });
   }
 
   private removeButton(name: string): HTMLButtonElement {
@@ -221,21 +475,19 @@ export class CameraCatalogList extends HTMLElement {
       this.arm(name, button);
     });
 
-    // A held Enter repeats its keydown, and each repeat clicks the button: the
-    // first would arm it and a repeat confirm the removal before the key is
-    // released (#1653 review). Repeats are cancelled, so confirming takes a
-    // second, separate press; a pointer click is untouched.
-    button.addEventListener("keydown", (event: KeyboardEvent) => {
-      if (event.key === "Enter" && event.repeat) event.preventDefault();
-    });
+    CameraCatalogList.ignoreHeldEnter(button);
 
     return button;
   }
 
-  private render(catalog: CameraCatalogView | null): void {
-    if (!this.list) return;
+  private render(): void {
+    if (!this.list || !this.toolbar || !this.count) return;
 
-    const rows = cameraCatalogRows(catalog);
+    const rows = cameraCatalogRows(this.catalog, this.sort);
+
+    this.updateBulkButtons();
+    this.toolbar.hidden = rows.length === 0;
+    this.count.textContent = `${rows.length} remembered ${rows.length === 1 ? "group" : "groups"}`;
 
     if (this.armed !== null && !rows.some((row) => row.name === this.armed)) this.clearArmedState();
 
@@ -256,11 +508,6 @@ export class CameraCatalogList extends HTMLElement {
 
       return;
     }
-
-    const count = document.createElement("div");
-    count.className = "ird-cc-count";
-    count.textContent = `${rows.length} remembered ${rows.length === 1 ? "group" : "groups"}`;
-    this.list.appendChild(count);
 
     let refocus: HTMLButtonElement | null = null;
 
