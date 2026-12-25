@@ -29,7 +29,14 @@ const steady =
   (pos0: number, rate = V): CarFn =>
   (t) => ({ pos: pos0 + rate * t });
 
-type Field = { cars: CarFn[]; classes?: number[]; users?: (t: number) => number[]; drivers?: object[] };
+type Field = {
+  cars: CarFn[];
+  classes?: number[];
+  users?: (t: number) => number[];
+  drivers?: object[];
+  /** Cars the caller has no progress for. */
+  unread?: number[];
+};
 
 /** The step on a field of scripted cars; car 0 is the player. */
 class Road {
@@ -54,10 +61,10 @@ class Road {
   tick(extra: Partial<TelemetryData> = {}): void {
     const { cars, classes = cars.map(() => SLOW) } = this.field;
     const at = cars.map((car) => car(this.t));
-    const progress = at.map((a) => (a === null ? null : a.pos));
+    const progress = at.map((a, i) => (a === null || this.field.unread?.includes(i) ? null : a.pos));
 
     at.forEach((a, i) => {
-      if (a !== null) appendProgressSample((this.traces[i] ??= []), a.pos, this.t);
+      if (a !== null && progress[i] !== null) appendProgressSample((this.traces[i] ??= []), a.pos, this.t);
     });
 
     const surface = at.map((a) => (a === null ? TrkLoc.NotInWorld : (a.surface ?? TrkLoc.OnTrack)));
@@ -223,6 +230,13 @@ describe("stepRoadCars: who counts", () => {
     expect(new Road({ cars: field }).to(20, undefined, { IsOnTrack: false }).live).toBeNull();
   });
 
+  it("measures a car behind that has no progress yet, and shows one ahead without a gap", () => {
+    const road = new Road({ cars: field, unread: [1, 3] }).to(20);
+
+    expect(road.live?.behind).toMatchObject({ carIdx: 3, gapSeconds: expect.closeTo(1, 3) });
+    expect(road.live?.ahead).toMatchObject({ carIdx: 1, gapSeconds: null });
+  });
+
   it("answers nothing without traces, and keeps what it remembers", () => {
     const road = new Road({ cars: field }).to(20);
     const before = road.approach(1);
@@ -246,7 +260,7 @@ describe("stepRoadCars: faster classes behind", () => {
   it("keeps a faster car with two wheels in the grass and drops one in the pit lane", () => {
     const on =
       (surface: number): CarFn =>
-      (t) => ({ pos: 0.45 + V * t, surface });
+      (t) => ({ pos: 0.45 + V * t, surface, pitRoad: surface === TrkLoc.AproachingPits });
     const faster = (surface: number) =>
       new Road({ cars: [steady(0.5), on(surface)], classes: [SLOW, FAST] }).to(20).live?.fasterBehind.length;
 
@@ -282,6 +296,28 @@ describe("stepRoadCars: the trend", () => {
     expect(road.live?.fasterBehind[0]).toMatchObject({ carIdx: 1, trend: "closing" });
   });
 
+  it("sees a car closing at more than twice the player's speed", () => {
+    // The player limps on at 16 m/s from 40 s; the car behind keeps 40 m/s and
+    // reaches that part of the road at 60 s.
+    const limping: CarFn = (t) => ({ pos: 0.5 + V * (t < 40 ? t : 40 + (t - 40) * 0.4) });
+    const road = new Road({ cars: [limping, steady(0.3)] }).to(58);
+
+    expect(road.live?.behind?.trend).toBe("steady");
+    road.to(70);
+
+    expect(road.live?.behind).toMatchObject({ carIdx: 1, trend: "closing", leaderCrawling: false });
+  });
+
+  it("keeps the trend of a car whose racing line clips the pit approach", () => {
+    const clip: CarFn = (t) => ({
+      pos: 0.35 + V * 1.05 * t,
+      surface: t > 30 && t < 32 ? TrkLoc.AproachingPits : TrkLoc.OnTrack,
+    });
+    const road = new Road({ cars: [steady(0.5), clip], classes: [SLOW, FAST] }).to(29);
+
+    road.to(34, (live) => expect(live?.fasterBehind[0]).toMatchObject({ carIdx: 1, trend: "closing" }));
+  });
+
   it("starts again when the car has gone by", () => {
     const road = new Road({ cars: [steady(0.5), steady(0.47, V * 1.1)] });
     let first: RoadCar | undefined;
@@ -308,16 +344,17 @@ describe("stepRoadCars: approaches", () => {
     road.to(400, () => expect(road.approach(1)).toBe(id));
   });
 
-  it("is a new one after the car has dropped back past ten seconds, once", () => {
+  it("is a new one after the car has dropped back past ten seconds", () => {
     const road = new Road({ cars: [steady(0.5), behindBy((t) => (t < 60 ? 5 : ramp(t, 60, 100, 5, 15)))] }).to(60);
     const id = road.approach(1);
 
     expect(road.to(79).approach(1)).toBe(id);
 
-    const next = road.to(85).approach(1);
+    expect(road.to(85).approach(1)).not.toBe(id);
 
-    expect(next).not.toBe(id);
-    expect(road.to(200).approach(1)).toBe(next);
+    const settled = road.to(110).approach(1);
+
+    expect(road.to(200).approach(1)).toBe(settled);
   });
 
   it("keeps the approach from outside the ten seconds to inside them", () => {
@@ -334,6 +371,35 @@ describe("stepRoadCars: approaches", () => {
     const id = road.approach(1);
 
     expect(road.to(200).approach(1)).not.toBe(id);
+  });
+
+  it.each([10, 20])("is one approach while the car hovers around %d seconds", (window) => {
+    const road = new Road({
+      cars: [steady(0.5), behindBy((t) => (t < 60 ? window + 5 - t / 12 : window + Math.sin(t / 5)))],
+    }).to(65);
+    const id = road.approach(1);
+
+    road.to(400, () => expect(road.approach(1)).toBe(id));
+  });
+
+  it("is a new one after a car noticed far back has fallen away without coming near", () => {
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t < 60 ? 14 : ramp(t, 60, 120, 14, 40)))] }).to(60);
+    const id = road.approach(1);
+
+    expect(road.to(120).approach(1)).not.toBe(id);
+  });
+
+  it("does not take a stop on the track for a gap", () => {
+    // The player stands for 20 s, then drives on with a fast car coming.
+    const spun: CarFn = (t) => ({ pos: 0.5 + V * (t < 40 ? t : t < 60 ? 40 : t - 20) });
+    const road = new Road({ cars: [spun, steady(0.05, V * 1.2)], classes: [SLOW, FAST] }).to(59);
+    const id = road.approach(1);
+
+    road.to(75, (live) => {
+      expect(live?.behind?.gapSeconds ?? 0).toBeLessThan(15);
+      expect(road.approach(1)).toBe(id);
+    });
+    expect(road.live?.behind?.gapSeconds).not.toBeNull();
   });
 
   it("does not end on a bad reading or two", () => {

@@ -15,19 +15,21 @@
  * **It records nothing.** The traces are the caller's ({@link RoadTraces}): the
  * race's (`stepCarProgress`) or, outside a race, the track-order gaps' store.
  *
- * **Pit road is not the road.** The race's traces run on through the pit lane,
- * where a car that stood in its box for thirty seconds would read as thirty
- * seconds ahead of the car right behind it. So a car's trace counts only from
- * where it last left pit road, and a gap that would need the part before it is
- * unknown until the car behind has passed the pit exit.
+ * **A stop is not a gap.** A car that stood for thirty seconds, in its box or
+ * after a spin, would read as thirty seconds ahead of the car right behind it.
+ * So a car's trace counts only from where it was last on pit road, standing or
+ * crawling, and a gap that would need the part before is unknown until the car
+ * behind has passed that place. While the front car still crawls, the gap is
+ * the time the other needs to reach it ({@link readRoadGap}).
  *
- * **An approach** ends when the car has been more than
- * {@link ROAD_APPROACH_RELEASE_S} away, when either car has been off the road
- * (out of the world, or anywhere the caller keeps no trace) longer than
- * {@link ROAD_ABSENCE_GRACE_S}, or when someone else drives it. It is followed
- * for every car, also while the player is in the pits, so a pit stop ends the
- * approaches it should. Whether a call was made in it is the caller's to
- * remember.
+ * **An approach** ends when the car is more than {@link ROAD_APPROACH_RELEASE_S}
+ * away and at least {@link ROAD_APPROACH_MARGIN_S} further than the closest it
+ * came, so a car hovering around ten seconds, or around a wider notice window,
+ * stays in one. It also ends when either car has been out of the world longer
+ * than {@link ROAD_ABSENCE_GRACE_S}, when the player has been on pit road where
+ * the caller keeps no trace of them, and when someone else drives the car. It
+ * is followed for every car, also while the player is in the pits. Whether a
+ * call was made in it is the caller's to remember.
  *
  * Publishes nothing.
  */
@@ -35,6 +37,7 @@ import {
   findNearestCarOnTrack,
   readLapFraction,
   type ReadonlyProgressTrace,
+  recentProgressRate,
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
@@ -45,6 +48,7 @@ import {
   classifyTrendChain,
   GAP_CHECKPOINT_STEP,
   GAP_ETA_LEADER_CRAWL_MPS,
+  GAP_RATE_WINDOW_S,
   GAP_STABLE_TICKS_FOR_CALLOUTS,
   type PairGapReading,
   readRoadGap,
@@ -57,6 +61,18 @@ import { resolveCarClassId, type TrafficClassInfo } from "./traffic-arrival.js";
 
 /** How far away (s) a car must have been for its next arrival to be a new approach (#1199, Niklas's value). */
 export const ROAD_APPROACH_RELEASE_S = 10;
+
+/** How much further (s) than the closest it came a car must be for its approach to end. */
+export const ROAD_APPROACH_MARGIN_S = 3;
+
+/**
+ * The fastest a gap plausibly changes, in seconds per second. It cannot grow
+ * faster than time passes (the slack is for rounding), and shrinks by the ratio
+ * of the two speeds less one: up to about ten behind a car just too fast to be
+ * crawling.
+ */
+const MAX_GAP_GROWTH = 1.05;
+const MAX_GAP_SHRINK = 10;
 
 /** How far behind (s) a faster-class car is still listed: the widest notice window #1119 offers. */
 export const ROAD_FASTER_WINDOW_S = 30;
@@ -97,8 +113,8 @@ type PlayerPlace = {
   progress: number;
   roadFrom: number | null;
   inPitLane: boolean;
-  /** Set on a tick the trends are sampled: the fastest plausible gap rate, s/lap. */
-  checkpointMaxRate: number | null;
+  /** Set on a tick the trends are sampled: the player's pace since the last sample, s/lap. */
+  checkpointPace: number | null;
 };
 
 /**
@@ -168,28 +184,21 @@ function isOnPitRoad(telemetry: TelemetryData, idx: number): boolean {
   return surface === TrkLoc.InPitStall || (onPitRoad ?? isPitLaneSurface(surface));
 }
 
-/** Whether a car is off the road altogether: out of the world, or on pit road. */
-function isOffRoad(telemetry: TelemetryData, dists: readonly number[], idx: number): boolean {
-  return (
-    readLapFraction(dists[idx]) === null ||
-    surfaceOf(telemetry, idx) === TrkLoc.NotInWorld ||
-    isOnPitRoad(telemetry, idx)
-  );
-}
+/** A car in the world: its lap position, and its progress where the caller has a reading (null otherwise). */
+type CarPlace = { dist: number; progress: number | null };
 
-/** A car's lap position and progress; null when it is not in the world or the caller has no reading for it. */
+/** Where a car is; null when it is not in the world. */
 function placeCar(
   traces: RoadTraces,
   telemetry: TelemetryData,
   dists: readonly number[],
   idx: number,
-): { dist: number; progress: number } | null {
+): CarPlace | null {
   const dist = readLapFraction(dists[idx]);
-  const progress = traces.progress[idx];
 
-  if (dist === null || typeof progress !== "number" || surfaceOf(telemetry, idx) === TrkLoc.NotInWorld) return null;
+  if (dist === null || surfaceOf(telemetry, idx) === TrkLoc.NotInWorld) return null;
 
-  return { dist, progress };
+  return { dist, progress: traces.progress[idx] ?? null };
 }
 
 /** The car's memory, created with a new approach on first sight. */
@@ -197,12 +206,28 @@ function rememberCar(slice: RoadCarsState, context: RoadCarsContext, idx: number
   return (slice.cars[idx] ??= createRoadCarMemory(context.nextApproachId()));
 }
 
-/** Moves the start of a car's usable trace along while it is on pit road, and back when its progress was rewound. */
-function trackPitRoad(car: RoadCarMemory, progress: number, onPitRoad: boolean): void {
-  if (onPitRoad || (car.roadFrom !== null && progress < car.roadFrom)) car.roadFrom = progress;
+/**
+ * Moves the start of a car's usable trace along while the car is on pit road,
+ * standing or crawling (the gap model's own bar), and back when its progress
+ * was rewound.
+ */
+function trackRoad(
+  car: RoadCarMemory,
+  traces: RoadTraces,
+  telemetry: TelemetryData,
+  { trackLengthMeters }: RoadCarsContext,
+  idx: number,
+  progress: number,
+): void {
+  const rate = recentProgressRate(traces.traces[idx], progress, traces.sessionTime, GAP_RATE_WINDOW_S);
+  const crawling = rate !== null && trackLengthMeters !== null && rate * trackLengthMeters < GAP_ETA_LEADER_CRAWL_MPS;
+
+  if (crawling || isOnPitRoad(telemetry, idx) || (car.roadFrom !== null && progress < car.roadFrom)) {
+    car.roadFrom = progress;
+  }
 }
 
-/** The player's place on the road, stepping the trends' checkpoint; null when they are not in the world. */
+/** The player's place on the road, stepping the trends' checkpoint; null when they have no progress. */
 function placePlayer(
   slice: RoadCarsState,
   traces: RoadTraces,
@@ -213,29 +238,29 @@ function placePlayer(
   const { playerCarIdx, playerInPitLane } = context;
   const place = playerCarIdx < 0 ? null : placeCar(traces, telemetry, dists, playerCarIdx);
 
-  if (place === null) return null;
+  if (place === null || place.progress === null) return null;
 
+  const { dist, progress } = place;
   const memory = rememberCar(slice, context, playerCarIdx);
 
-  trackPitRoad(memory, place.progress, isOnPitRoad(telemetry, playerCarIdx));
+  trackRoad(memory, traces, telemetry, context, playerCarIdx, progress);
 
   const last = slice.lastCheckpoint;
-  const step = last === null ? 0 : place.progress - last.progress;
-  let checkpointMaxRate: number | null = null;
+  const step = last === null ? 0 : progress - last.progress;
+  let checkpointPace: number | null = null;
 
   // Backwards past a checkpoint, the chains restart by themselves
   // (`updateTrendChain`): this only makes the next sample due.
   if (last === null || step >= GAP_CHECKPOINT_STEP || step < -GAP_CHECKPOINT_STEP) {
-    // A gap cannot plausibly change by more than the time that passed: growing
-    // it never does, and shrinking faster needs a car at twice the speed. As a
-    // rate per lap that is the player's own lap time at this pace, which leaves
-    // room for the fast class on a long lap.
-    checkpointMaxRate = last !== null && step > 0 ? (traces.sessionTime - last.time) / step : 0;
-    slice.lastCheckpoint = { progress: place.progress, time: traces.sessionTime };
+    checkpointPace = last !== null && step > 0 ? (traces.sessionTime - last.time) / step : 0;
+    slice.lastCheckpoint = { progress, time: traces.sessionTime };
   }
 
-  return { ...place, roadFrom: memory.roadFrom, inPitLane: playerInPitLane, checkpointMaxRate };
+  return { dist, progress, roadFrom: memory.roadFrom, inPitLane: playerInPitLane, checkpointPace };
 }
+
+/** One car of the pair a gap is read for; no progress = no reading of it this tick. */
+type PairedCar = { trace: ReadonlyProgressTrace | undefined; progress: number | null; roadFrom: number | null };
 
 /** One car against the player: its gap, trend and approach. Undefined when the pair cannot be placed this tick. */
 function measureCar(
@@ -261,15 +286,14 @@ function measureCar(
     car.userId = userId;
   }
 
-  if (place !== null) trackPitRoad(car, place.progress, isOnPitRoad(telemetry, idx));
+  if (place !== null && place.progress !== null) trackRoad(car, traces, telemetry, context, idx, place.progress);
 
   if (place === null || player === null) {
-    const offRoad =
-      (place === null && isOffRoad(telemetry, dists, idx)) ||
-      (player === null && isOffRoad(telemetry, dists, context.playerCarIdx));
+    // The player on the road without progress is only not measured: what is
+    // remembered stands (a racing line over the pit approach, #1728).
+    const playerPlace = player ?? placeCar(traces, telemetry, dists, context.playerCarIdx);
 
-    // On the road, only not measured: what is remembered stands.
-    if (!offRoad) return undefined;
+    if (place !== null && playerPlace !== null && !isOnPitRoad(telemetry, context.playerCarIdx)) return undefined;
 
     car.absentSince ??= traces.sessionTime;
 
@@ -288,64 +312,57 @@ function measureCar(
   const separation = side === "ahead" ? forward : 1 - forward;
   const self = { trace: traces.traces[context.playerCarIdx], progress: player.progress, roadFrom: player.roadFrom };
   const other = { trace: traces.traces[idx], progress: place.progress, roadFrom: car.roadFrom };
-  const leader = side === "ahead" ? other : self;
-  const chaser = side === "ahead" ? self : other;
-  const reading = readRoadGap(leader, chaser, separation, traces.sessionTime, context.trackLengthMeters);
+  const reading = side === "ahead" ? readGap(other, self) : readGap(self, other);
 
-  // The crossing would be read from before the front car left pit road.
-  if (!reading.etaReading && leader.roadFrom !== null && leader.progress - separation < leader.roadFrom) {
-    reading.gapSeconds = null;
+  function readGap(leader: PairedCar, chaser: PairedCar): PairGapReading {
+    // A car before its first crossing in a race has no progress. Behind, it
+    // needs none: the gap is on the front car's trace.
+    if (leader.progress === null) return { gapSeconds: null, etaReading: false };
+
+    const gap = readRoadGap(
+      { trace: leader.trace, progress: leader.progress },
+      chaser.progress === null ? { trace: undefined, progress: 0 } : { trace: chaser.trace, progress: chaser.progress },
+      separation,
+      traces.sessionTime,
+      context.trackLengthMeters,
+    );
+    const crossedBeforeStop = leader.roadFrom !== null && leader.progress - separation < leader.roadFrom;
+
+    return crossedBeforeStop && !gap.etaReading ? { gapSeconds: null, etaReading: false } : gap;
   }
 
-  followApproach(car, reading.gapSeconds, separation, context);
+  followApproach(car, reading.gapSeconds, context);
 
   return {
     carIdx: idx,
     side,
     gapSeconds: reading.gapSeconds,
-    trend: followTrend(car, side, reading, player, player.inPitLane || isPitLaneSurface(surfaceOf(telemetry, idx))),
+    trend: followTrend(car, side, reading, player, player.inPitLane || isOnPitRoad(telemetry, idx)),
     approachId: car.approachId,
     leaderCrawling: reading.etaReading,
   };
 }
 
 function endApproach(car: RoadCarMemory, context: RoadCarsContext): void {
-  if (car.near) car.approachId = context.nextApproachId();
+  if (car.closest !== null) car.approachId = context.nextApproachId();
 
-  car.near = false;
+  car.closest = null;
   car.farTicks = 0;
 }
 
 /**
- * Ends the approach once the gap has read past the release distance for as
+ * Ends the approach once the car has gone away again (module header), for as
  * many ticks in a row as a gap must hold before a call may use it, so one bad
  * reading does not make the car beside the player a new one.
- *
- * Two cars standing still behind each other read an ever growing gap, since
- * the front one passed the other's place long ago. So a pair also has to be
- * as far apart as the release time is at a crawl.
  */
-function followApproach(
-  car: RoadCarMemory,
-  gapSeconds: number | null,
-  separationLaps: number,
-  context: RoadCarsContext,
-): void {
+function followApproach(car: RoadCarMemory, gapSeconds: number | null, context: RoadCarsContext): void {
   if (gapSeconds === null) return;
 
-  if (gapSeconds <= ROAD_APPROACH_RELEASE_S) {
-    car.near = true;
-    car.farTicks = 0;
+  if (car.closest === null || gapSeconds < car.closest) car.closest = gapSeconds;
 
-    return;
-  }
+  const far = gapSeconds > Math.max(ROAD_APPROACH_RELEASE_S, car.closest + ROAD_APPROACH_MARGIN_S);
 
-  const { trackLengthMeters } = context;
-  const standingClose =
-    trackLengthMeters !== null &&
-    separationLaps * trackLengthMeters < ROAD_APPROACH_RELEASE_S * GAP_ETA_LEADER_CRAWL_MPS;
-
-  car.farTicks = standingClose ? 0 : car.farTicks + 1;
+  car.farTicks = far ? car.farTicks + 1 : 0;
 
   if (car.farTicks >= GAP_STABLE_TICKS_FOR_CALLOUTS) endApproach(car, context);
 }
@@ -367,9 +384,15 @@ function followTrend(
   // The gap to a crawling car is the time to reach it, so it is closing.
   if (reading.etaReading) return "closing";
 
-  if (player.checkpointMaxRate !== null) {
-    if (reading.gapSeconds === null) resetTrendChain(car.trend);
-    else updateTrendChain(car.trend, player.progress, reading.gapSeconds, player.checkpointMaxRate);
+  if (player.checkpointPace !== null) {
+    if (reading.gapSeconds === null) {
+      resetTrendChain(car.trend);
+    } else {
+      const last = car.trend.lastCheckpoint;
+      const plausible = last !== null && reading.gapSeconds < last.gapSeconds ? MAX_GAP_SHRINK : MAX_GAP_GROWTH;
+
+      updateTrendChain(car.trend, player.progress, reading.gapSeconds, player.checkpointPace * plausible);
+    }
   }
 
   return reading.gapSeconds === null ? null : classifyTrendChain(car.trend);
@@ -399,7 +422,7 @@ function nearestOn(
 function isFasterBehind(car: RoadCar, telemetry: TelemetryData, context: RoadCarsContext): boolean {
   if (car.side !== "behind" || car.gapSeconds === null || car.gapSeconds > ROAD_FASTER_WINDOW_S) return false;
 
-  if (isPitLaneSurface(surfaceOf(telemetry, car.carIdx))) return false;
+  if (isOnPitRoad(telemetry, car.carIdx)) return false;
 
   const own = referenceLap(telemetry, context, context.playerCarIdx);
   const other = referenceLap(telemetry, context, car.carIdx);

@@ -163,7 +163,7 @@ export function sanitizeGapMinChangeSeconds(value: unknown): number {
 }
 
 /** Window (s) for measuring a car's recent progress rate. */
-const GAP_RATE_WINDOW_S = 3;
+export const GAP_RATE_WINDOW_S = 3;
 /**
  * ETA-regime switch (issue #933 follow-up: a stopped player's behind gap
  * froze while the pursuers physically closed): when the LEADING car of a

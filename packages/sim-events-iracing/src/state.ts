@@ -302,10 +302,10 @@ export type RoadCar = {
   /** Whether the gap is shrinking, growing or holding; null until about a tenth of a lap has been measured. */
   trend: GapTrendDirection | null;
   /**
-   * The car's approach. It changes once the car has been more than
-   * `ROAD_APPROACH_RELEASE_S` away or off the road, or has another driver, so
-   * a call made once per approach remembers this. Never reused while the
-   * translator lives.
+   * The car's approach, for a call made once in it. It changes when the car has
+   * gone away again (`diff/road-cars.ts` says when), possibly several times
+   * while it does, has been off the road, or has another driver. Never reused
+   * while the translator lives.
    */
   approachId: number;
   /**
@@ -328,15 +328,15 @@ export type RoadCars = {
 /** What the cars-around-you step remembers about one car (issue #1981). */
 export type RoadCarMemory = {
   approachId: number;
-  /** The car has been within `ROAD_APPROACH_RELEASE_S` in this approach, so going past it ends the approach. */
-  near: boolean;
+  /** The smallest gap (s) in this approach; null = none measured in it yet. */
+  closest: number | null;
   /** The car's `UserID` when last read; null = not read yet. */
   userId: number | null;
-  /** Consecutive ticks the gap has read past the release distance. */
+  /** Consecutive ticks the gap has read far enough to end the approach. */
   farTicks: number;
   /** `SessionTime` since which the pair could not be placed on the road; null = placed this tick. */
   absentSince: number | null;
-  /** The car's progress when last seen on pit road: its trace says nothing about the road before it. */
+  /** The car's progress when last on pit road, standing or crawling: its trace gives no gap from before it. */
   roadFrom: number | null;
   /** The side the trend was measured on; null = no trend. */
   side: "ahead" | "behind" | null;
@@ -346,12 +346,12 @@ export type RoadCarMemory = {
 /** A car seen for the first time, or kept through a replay glance (issue #1981). */
 export function createRoadCarMemory(
   approachId: number,
-  near: boolean = false,
+  closest: number | null = null,
   userId: number | null = null,
 ): RoadCarMemory {
   return {
     approachId,
-    near,
+    closest,
     userId,
     farTicks: 0,
     absentSince: null,
@@ -385,7 +385,7 @@ export function createRoadCarsState(): RoadCarsState {
 export function resetRoadCarsForReplay(slice: RoadCarsState): RoadCarsState {
   return {
     ...createRoadCarsState(),
-    cars: slice.cars.map((car) => car && createRoadCarMemory(car.approachId, car.near, car.userId)),
+    cars: slice.cars.map((car) => car && createRoadCarMemory(car.approachId, car.closest, car.userId)),
   };
 }
 
