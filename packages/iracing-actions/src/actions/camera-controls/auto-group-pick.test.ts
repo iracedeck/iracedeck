@@ -6,7 +6,6 @@ import {
   autoGroupCandidates,
   autoGroupNames,
   AutoGroupPickField,
-  AutoGroupSpeedField,
   AutoGroupSubsetField,
   isAutoGroupUnavailable,
   pickAutoGroup,
@@ -256,15 +255,5 @@ describe("pickAutoGroup", () => {
     it("ignores the last pick", () => {
       expect(pickAutoGroup(tvs, nose, "random", "TV1", () => 0)?.groupName).toBe("TV1");
     });
-  });
-});
-
-describe("AutoGroupSpeedField (#1989)", () => {
-  it.each([undefined, "warp", 3, null, {}])("reads %j as Normal", (stored) => {
-    expect(AutoGroupSpeedField.parse(stored)).toBe("normal");
-  });
-
-  it.each(["normal", "fast", "instant"])("keeps %s", (stored) => {
-    expect(AutoGroupSpeedField.parse(stored)).toBe(stored);
   });
 });

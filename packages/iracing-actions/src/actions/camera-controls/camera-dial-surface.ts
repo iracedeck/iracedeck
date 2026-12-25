@@ -132,7 +132,7 @@ import {
   resolveRaceOrder,
 } from "../../shared/race-position-cycling.js";
 import { renderAutoGroupMarker } from "./auto-group-marker.js";
-import { AutoGroupPickField, AutoGroupSpeedField, AutoGroupSubsetField } from "./auto-group-pick.js";
+import { AutoGroupPickField, AutoGroupSubsetField } from "./auto-group-pick.js";
 import {
   type CarCarouselView,
   type CarouselGlyph,
@@ -363,13 +363,12 @@ export const DialSettings = z
     tapAction: z.enum(GESTURE_ACTIONS).default("none"),
     // Long Touch (touch-strip tap, hold === true). Default None for VR safety.
     longTouchAction: z.enum(GESTURE_ACTIONS).default("none"),
-    // The Auto Group gesture's own list, pick order and speed (#1656, spec decision
+    // The Auto Group gesture's own list and pick order (#1656, spec decision
     // 9): the key's fields, with the same defaults and `.catch`, so junk in
-    // any degrades that field alone and never resets the dial's Mode and
+    // either degrades that field alone and never resets the dial's Mode and
     // gestures through the `dial` root's catch.
     autoGroupSubset: AutoGroupSubsetField,
     autoGroupPick: AutoGroupPickField,
-    autoGroupSpeed: AutoGroupSpeedField,
     // Dash-box appearance overrides (colors, issue #811).
     ...dialAppearanceFields,
   })

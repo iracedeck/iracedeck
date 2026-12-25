@@ -142,7 +142,7 @@
 
 		<%# Auto Group on Car Change (#1656): the key's own list (autoGroupSubset, the %>
 		<%# same name → boolean map as Cycle Camera's subset; TV1-3 ticked on a fresh key) %>
-		<%# how the next group is picked from it, and how soon (#1989). Defaults mirror auto-group-pick.ts. %>
+		<%# and how the next group is picked from it. Defaults mirror auto-group-pick.ts. %>
 		<div id="auto-group-section" class="hidden">
 			<sdpi-item label="Pick">
 				<sdpi-select setting="autoGroupPick" default="in-order">
@@ -150,16 +150,6 @@
 					<option value="random">Random</option>
 				</sdpi-select>
 			</sdpi-item>
-			<sdpi-item label="Switch Speed">
-				<sdpi-select setting="autoGroupSpeed" default="normal">
-					<option value="normal">Normal</option>
-					<option value="fast">Fast</option>
-					<option value="instant">Instant</option>
-				</sdpi-select>
-			</sdpi-item>
-			<div class="ird-supporting-text">
-				How soon the camera group changes after the car. Fast and Instant can change it more than once when several cars go by quickly.
-			</div>
 			<div class="ird-section-heading">Camera Groups</div>
 			<div id="auto-group-grid" class="camera-groups-grid"></div>
 			<div class="camera-groups-buttons">
@@ -301,7 +291,7 @@
 			</sdpi-item>
 			<% } %>
 
-			<%# Auto Group on/off (#1656): the dial's own list, pick order and speed, shown while %>
+			<%# Auto Group on/off (#1656): the dial's own list and pick order, shown while %>
 			<%# any gesture above is Auto Group on/off. Defaults mirror the key's. %>
 			<div id="dial-auto-group-section" class="hidden">
 				<sdpi-item label="Pick">
@@ -310,16 +300,6 @@
 						<option value="random">Random</option>
 					</sdpi-select>
 				</sdpi-item>
-				<sdpi-item label="Switch Speed">
-					<sdpi-select setting="dial.autoGroupSpeed" default="normal">
-						<option value="normal">Normal</option>
-						<option value="fast">Fast</option>
-						<option value="instant">Instant</option>
-					</sdpi-select>
-				</sdpi-item>
-				<div class="ird-supporting-text">
-					How soon the camera group changes after the car. Fast and Instant can change it more than once when several cars go by quickly.
-				</div>
 				<div class="ird-section-heading">Auto Group Camera Groups</div>
 				<div id="dial-auto-group-grid" class="camera-groups-grid"></div>
 				<div class="camera-groups-buttons">

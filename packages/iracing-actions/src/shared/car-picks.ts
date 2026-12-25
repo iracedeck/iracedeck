@@ -24,7 +24,7 @@
  *   camera on screen when the send goes out, `1` for a number telemetry lacks;
  *   with no telemetry at all when it goes out, nothing is sent.
  *
- * While Auto Group runs at Instant, a send that names a car takes the next
+ * While Auto Group is on, a send that names a car takes the next
  * camera group along instead ({@link carPickGroup}, #1989).
  */
 import { CAR_SELECTOR_PROFILE, requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";

@@ -1,9 +1,9 @@
 /**
  * Auto Group on Car Change's pure half (#1656,
  * `docs/superpowers/specs/2026-11-08-issue-1656-auto-camera-group-on-car-change.md`):
- * the settings fields a key and a dial store, the list they resolve to,
+ * the two settings fields a key and a dial store, the list they resolve to,
  * the candidates that list leaves in the current session, and the pick of the
- * next group. The run itself (ticks, the settle timer, the send) is in
+ * next group. The run itself (ticks, the send) is in
  * `auto-group.ts`; this leaf reads no telemetry, settings or SDK, so the key,
  * the dial and the run share one answer.
  */
@@ -31,16 +31,6 @@ export const AutoGroupSubsetField = z
 
 /** How the next group is chosen (`autoGroupPick`, `dial.autoGroupPick`): in the session's order, or at random. */
 export const AutoGroupPickField = z.enum(["in-order", "random"]).default("in-order").catch("in-order");
-
-/**
- * How soon the group follows a car change (`autoGroupSpeed`,
- * `dial.autoGroupSpeed`, #1989). Normal is what every key had before the
- * setting existed, so nothing stored and an unknown value read as it.
- */
-export const AutoGroupSpeedField = z.enum(["normal", "fast", "instant"]).default("normal").catch("normal");
-
-/** Normal, Fast or Instant. */
-export type AutoGroupSpeed = z.infer<typeof AutoGroupSpeedField>;
 
 /** In order, or at random. */
 export type AutoGroupPick = z.infer<typeof AutoGroupPickField>;

@@ -3213,7 +3213,6 @@ describe("the Auto Group on/off gesture (#1656)", () => {
         longPressAction: "focus-my-car",
         autoGroupSubset: 7,
         autoGroupPick: "sideways",
-        autoGroupSpeed: "warp",
       });
 
       expect(parsed.mode).toBe("race-position");
@@ -3221,7 +3220,6 @@ describe("the Auto Group on/off gesture (#1656)", () => {
       expect(parsed.longPressAction).toBe("focus-my-car");
       expect(parsed.autoGroupSubset).toBeUndefined();
       expect(parsed.autoGroupPick).toBe("in-order");
-      expect(parsed.autoGroupSpeed).toBe("normal");
     });
 
     it("is offered on any of the four slots where the extended gestures are on", () => {

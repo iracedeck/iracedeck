@@ -6,7 +6,7 @@
  * pick of a car by number can change both in one cut. The car picks
  * (`car-picks.ts`) ask here, as their send goes out, whether something wants
  * the group changed with the car; Auto Group on Car Change is the one source,
- * while it runs at Instant. A seam rather than an import, since the picks are
+ * while it is on. A seam rather than an import, since the picks are
  * shared by several actions and know nothing of the automation.
  */
 
