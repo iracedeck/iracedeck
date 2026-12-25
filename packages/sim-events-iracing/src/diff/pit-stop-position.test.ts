@@ -1915,6 +1915,7 @@ describe("keepPitStopPositionAcrossReplay", () => {
       startPct: 0.9,
       last: { pct: 0.9, sessionTime: 1, sessionTick: 60 },
       seen: { sessionTime: 1, sessionTick: 60 },
+      away: false,
     };
 
     expect(keepPitStopPositionAcrossReplay(open, new Set(), approaching).entryPlacesBeforeReplay).toEqual(["pitLane"]);

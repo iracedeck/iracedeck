@@ -8,9 +8,9 @@
  *   and the event is published when it is confirmed: at the pit-road line, or
  *   `PIT_APPROACH_CONFIRM_M` into the zone where the approach is longer than
  *   that. A racing line that clips the zone (Oran Park) closes the episode and
- *   publishes nothing, unless the car crosses the pit-road line within
- *   {@link PIT_APPROACH_LATE_LINE_MS}: it ran wide over the grass on its way
- *   in, and that is the entry. An arrival opens one only when the car did not come
+ *   publishes nothing. A car that arrives with its pit-road flag already up is
+ *   an entry there and then: it ran wide on its way in, or was never read in
+ *   the zone short of the line. An arrival opens one only when the car did not come
  *   from pit road (the way out reads as the same zone), was not placed there
  *   straight out of the garage (#1201), and has been back on track since the
  *   last confirmed entry. Out of the world, or in the stall without the
@@ -58,13 +58,6 @@ import type { EmitFn } from "./types.js";
  */
 export const PIT_APPROACH_COOLDOWN_MS = 10_000;
 
-/**
- * How long after leaving the approach zone for the circuit or the grass a car
- * that crosses the pit-road line is still making that entry, in ms: a late turn
- * in over the grass, not a clip followed by a later stop.
- */
-export const PIT_APPROACH_LATE_LINE_MS = 5_000;
-
 /** The events {@link diffPitApproach} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const PIT_APPROACH_EVENTS = ["pitLane.approaching"] as const satisfies readonly SimEventName[];
 
@@ -102,7 +95,7 @@ export function diffPitApproach(
     return false;
   }
 
-  let { alertFired, cooldownUntil, leftZoneAt } = slice;
+  let { alertFired, cooldownUntil } = slice;
   let episode: PitApproachEpisode | null = slice.episode;
   const placedInZone = inZone && slice.lastTrackSurface === TrkLoc.NotInWorld;
   const fromPits = slice.lastOnPitRoad || slice.exitingSuppressed || placedInZone;
@@ -135,33 +128,29 @@ export function diffPitApproach(
     // reset): a drive into the box crosses the pit-road line first.
     const placed = surface === TrkLoc.NotInWorld || inBox;
 
-    if (placed) leftZoneAt = null;
+    // Out of its box the car is on its way out, until it has left pit road.
+    if (inBox && onPitRoad) exitingSuppressed = true;
+
+    const arrivedOnPitRoad = onPitRoad && surface === TrkLoc.AproachingPits && isRacingSurface(slice.lastTrackSurface);
 
     const confirm = (): void => {
       // Set even when the cooldown keeps the publish back: the cooldown gates
       // the audio, not whether this was an entry.
       alertFired = true;
-      leftZoneAt = null;
       announce();
     };
 
     if (episode === null) {
       if (inZone && !alertFired && !fromPits) episode = openPitApproachEpisode(reading);
-      else if (onPitRoad && leftZoneAt !== null) {
-        if (now - leftZoneAt <= PIT_APPROACH_LATE_LINE_MS) confirm();
-        else leftZoneAt = null;
-      }
+      else if (arrivedOnPitRoad && !alertFired && !placed && !exitingSuppressed) confirm();
     } else {
       const step: PitApproachStep = placed ? { outcome: "closed" } : stepPitApproachEpisode(episode, reading);
 
       episode = step.outcome === "open" ? step.episode : null;
 
       if (step.outcome === "confirmed") confirm();
-      else if (step.outcome === "closed") {
-        // Put in its box while its surface still reads the zone: no arrival.
-        if (inZone) exitingSuppressed = true;
-        else if (isRacingSurface(surface) && !onPitRoad) leftZoneAt = now;
-      }
+      // Put in its box while its surface still reads the zone: no arrival.
+      else if (step.outcome === "closed" && inZone) exitingSuppressed = true;
     }
   }
 
@@ -171,7 +160,6 @@ export function diffPitApproach(
   slice.alertFired = alertFired;
   slice.cooldownUntil = cooldownUntil;
   slice.episode = episode;
-  slice.leftZoneAt = leftZoneAt;
 
   return episode !== null;
 }

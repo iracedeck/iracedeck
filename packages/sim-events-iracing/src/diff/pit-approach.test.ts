@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { createPitApproachState, type PitApproachState } from "../state.js";
 import { TrackType } from "../track-type.js";
-import { diffPitApproach, PIT_APPROACH_COOLDOWN_MS, PIT_APPROACH_LATE_LINE_MS } from "./pit-approach.js";
+import { diffPitApproach, PIT_APPROACH_COOLDOWN_MS } from "./pit-approach.js";
 
 const TRACK_M = 4000;
 /** Where the approach zone starts, as a lap fraction. */
@@ -247,13 +247,48 @@ describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
     car.at(2500, "pitRoad", 55);
 
     expect(car.calls).toEqual([2000]);
-    expect(car.slice.leftZoneAt).toBeNull();
   });
 
-  it("says nothing when the line comes long after", () => {
+  it("calls an entry whose zone was never read, from the circuit straight onto pit road", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "pitRoad", 39);
+    car.at(1500, "pitRoad", 50);
+
+    expect(car.calls).toEqual([1000]);
+  });
+
+  it("calls it once the car is off the grass, when it crossed the line on it", () => {
     const car = wide();
 
-    car.at(1500 + PIT_APPROACH_LATE_LINE_MS + 1, "pitRoad", 45);
+    diffPitApproach(
+      car.slice,
+      { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack, LapDistPct: ZONE + 40 / TRACK_M } as TelemetryData,
+      TrackType.RoadCourse,
+      TRACK_M,
+      1800,
+      () => car.calls.push(1800),
+    );
+    car.at(2000, "pitRoad", 45);
+
+    expect(car.calls).toEqual([2000]);
+  });
+
+  it("says nothing for a car that runs wide on pit road on its way out of its box", () => {
+    const car = new Drive();
+
+    car.at(0, "garage");
+    car.at(1000, "stall", 300);
+    diffPitApproach(
+      car.slice,
+      { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack } as TelemetryData,
+      TrackType.RoadCourse,
+      TRACK_M,
+      2000,
+      () => car.calls.push(2000),
+    );
+    car.at(2500, "pitRoad", 330);
 
     expect(car.calls).toEqual([]);
   });

@@ -160,6 +160,23 @@ describe("stepPitApproachEpisode (#1728)", () => {
     expect(drive(reading(0, 0), reading(40, 10), reading(0, 10 + blink, gone))).toBe("open");
   });
 
+  it("times the absence on the tick the car comes back too, but no gap between two ticks in the world", () => {
+    const gone = { surface: TrkLoc.NotInWorld, pct: null };
+    const back = (surface: TrkLoc): PitApproachReading => reading(150, 6, { surface });
+
+    expect(drive(reading(0, 0), reading(0, 1, gone), back(TrkLoc.InPitStall))).toBe("closed");
+    expect(drive(reading(0, 0), back(TrkLoc.InPitStall))).toBe("confirmed");
+    // Back in the zone, it starts again there.
+    expect(drive(reading(0, 0), reading(0, 1, gone), back(TrkLoc.AproachingPits))).toBe("open");
+  });
+
+  it("starts the distance at the first tick with a clock", () => {
+    const noClock = { sessionTime: Number.NaN, sessionTick: Number.NaN };
+
+    expect(drive(reading(0, 0, noClock), reading(10, 1), reading(105, 3))).toBe("open");
+    expect(drive(reading(0, 0, noClock), reading(10, 1), reading(111, 3))).toBe("confirmed");
+  });
+
   it("proves no distance by a move it cannot time, and judges the next from the last position it could", () => {
     const stopped = { sessionTime: START_S, sessionTick: START_S * 60 };
 
