@@ -2017,6 +2017,61 @@ describe("the run's own switch landing late (#1989)", () => {
   });
 });
 
+describe("the run's own switches overlapping a pick (#1989)", () => {
+  it("does not take an earlier own switch's landing for the later one with the same group", () => {
+    start("key-a", ["TV1", "TV2"], "in-order");
+    // Three quick car changes, each answered before the one before it lands.
+    fake.controller.camera(2, G.Nose);
+    fake.controller.camera(3, G.Nose);
+    fake.controller.camera(4, G.Nose);
+    fake.controller.camera(2, G.TV1);
+    fake.controller.tick();
+    fake.controller.camera(3, G.TV2);
+    // The switch of car 104 is still on its way, to TV1.
+    sendCarNumber(105);
+
+    expect(switchNum.mock.calls).toEqual([
+      [102, G.TV1, 0],
+      [103, G.TV2, 0],
+      [104, G.TV1, 0],
+      [105, G.TV2, 0],
+    ]);
+  });
+
+  it("is done with an own switch that lands while a pick is on its way: a later change to its car is answered", () => {
+    start("key-a", TVS, "in-order");
+    fake.controller.camera(4, G.Nose);
+    fake.controller.camera(3, G.Nose);
+    sendCarNumber(105);
+    fake.controller.camera(4, G.TV1);
+    fake.controller.camera(3, G.TV2);
+    fake.controller.camera(5, G.TV3);
+    fake.controller.camera(4, G.TV3);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [103, G.TV2, 0],
+      [105, G.TV3, 0],
+      [104, G.TV1, 0],
+    ]);
+  });
+
+  it("is done with the own switches sent before a pick once the pick lands, seen or not", () => {
+    start("key-a", TVS, "in-order");
+    fake.controller.camera(4, G.Nose);
+    vi.advanceTimersByTime(1);
+    fake.controller.camera(3, G.Nose);
+    vi.advanceTimersByTime(1);
+    sendCarNumber(105);
+    // No reading caught the two landings in between.
+    fake.controller.camera(5, G.TV3);
+    fake.controller.camera(4, G.TV3);
+
+    expect(switchNum).toHaveBeenCalledTimes(4);
+    expect(switchNum).toHaveBeenLastCalledWith(104, G.TV1, 0);
+  });
+});
+
 describe("picks quicker than telemetry (#1989, second read)", () => {
   const reads: CarPickReads = {
     get logger() {

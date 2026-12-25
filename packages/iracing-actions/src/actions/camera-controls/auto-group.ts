@@ -476,6 +476,7 @@ function observe(telemetry: TelemetryData | null): void {
   run.lastSeenAt = at;
 
   dropOldCarried(run, at);
+  dropOldNamed(run, at);
 
   const pickLanded = retireLanded(run, telemetry, car);
 
@@ -505,14 +506,14 @@ function observe(telemetry: TelemetryData | null): void {
     return;
   }
 
-  if (run.carried.length > 0) {
-    run.logger.debug(`Auto group: car ${previousCar} -> ${car} while a pick is on its way, nothing sent`);
+  if (takeNamed(run, car, at)) {
+    run.logger.debug(`Auto group: car ${previousCar} -> ${car} is its own switch landing late, nothing sent`);
 
     return;
   }
 
-  if (takeNamed(run, car, at)) {
-    run.logger.debug(`Auto group: car ${previousCar} -> ${car} is its own switch landing late, nothing sent`);
+  if (run.carried.length > 0) {
+    run.logger.debug(`Auto group: car ${previousCar} -> ${car} while a pick is on its way, nothing sent`);
 
     return;
   }
@@ -547,24 +548,25 @@ function retireLanded(run: Run, telemetry: TelemetryData, car: number): boolean 
     sent.carNumberRaw === raw && sent.groupNum === group && !(sent.from.car === car && sent.from.group === group);
   const pick = run.carried.findLastIndex(landed);
 
-  run.carried.splice(0, pick + 1);
-
-  retireSentGroup(run, group);
+  settlePicks(run, pick);
 
   // A change to the car of the run's own switch is `takeNamed`'s to judge.
   if (car === run.lastCar) run.named.splice(0, run.named.findLastIndex(landed) + 1);
+
+  retireSentGroup(run, group);
 
   return pick !== -1;
 }
 
 /**
- * Drops the sent group once telemetry shows it, unless a pick still on its way
- * carries that same group: an earlier pick's landing is then what shows it.
+ * Drops the sent group once telemetry shows it, unless a pick or a switch of
+ * the run's own still on its way carries that same group: an earlier one's
+ * landing is then what shows it.
  */
 function retireSentGroup(run: Run, group: number): void {
   if (run.sentGroup?.groupNum !== group || run.sentGroup.from === group) return;
 
-  if (run.carried.some((pick) => pick.groupNum === group)) return;
+  if ([...run.carried, ...run.named].some((sent) => sent.groupNum === group)) return;
 
   run.sentGroup = null;
 }
@@ -584,7 +586,7 @@ function takeCarried(run: Run, car: number, at: number): boolean {
 
   if (index === -1) return false;
 
-  run.carried.splice(0, index + 1);
+  settlePicks(run, index);
 
   return true;
 }
@@ -595,7 +597,7 @@ function takeCarried(run: Run, car: number, at: number): boolean {
  * Each of the run's switches lands once, so it is then done with.
  */
 function takeNamed(run: Run, car: number, at: number): boolean {
-  run.named = run.named.filter((sent) => at - sent.at < AUTO_GROUP_OWN_ECHO_MS);
+  dropOldNamed(run, at);
 
   if (run.named.length === 0) return false;
 
@@ -629,6 +631,21 @@ function currentGroup(run: Run, telemetry: TelemetryData): number | null {
 
 function dropOldCarried(run: Run, at: number): void {
   run.carried = run.carried.filter((pick) => at - pick.at < AUTO_GROUP_PICK_ECHO_MS);
+}
+
+function dropOldNamed(run: Run, at: number): void {
+  run.named = run.named.filter((sent) => at - sent.at < AUTO_GROUP_OWN_ECHO_MS);
+}
+
+/**
+ * Drops the picks up to `index`, whose landing was seen, and the run's own
+ * switches sent before that pick: iRacing takes them in the order they went
+ * out, so those have landed too. Does nothing for an index of -1.
+ */
+function settlePicks(run: Run, index: number): void {
+  const landed = run.carried.splice(0, index + 1).at(-1);
+
+  if (landed !== undefined) run.named = run.named.filter((sent) => sent.at > landed.at);
 }
 
 /** The `CarNumberRaw` the session gives a car index, or null. */
