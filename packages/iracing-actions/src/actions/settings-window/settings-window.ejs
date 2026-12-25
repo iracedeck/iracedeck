@@ -30,7 +30,7 @@
 		      subset in an accordion. Every row hosts a real ird-key-binding, so
 		      each cell saves exactly as it does in a PI.
 		    - The PI's single "Common Settings" accordion is spread over tabs
-		      (General / Cameras / Delays / SimHub / What's New / Diagnostics) using the same
+		      (General / Cameras / SimHub / What's New / Diagnostics) using the same
 		      per-group partials the accordion assembles.
 		    - Stream Deck Profiles (Elgato builds only, per the `profiles` flag) get a
 		      device picker: switchToProfile targets the device whose PI is open, and
@@ -483,7 +483,6 @@
 				<button class="sw-nav-item" data-pane="profiles" type="button">Profiles</button>
 				<% } %>
 				<button class="sw-nav-item" data-pane="cameras" type="button">Cameras</button>
-				<button class="sw-nav-item" data-pane="delays" type="button">Delays</button>
 				<button class="sw-nav-item" data-pane="simhub" type="button">SimHub</button>
 				<button class="sw-nav-item" data-pane="updates" type="button" id="sw-nav-updates">What's New<span class="sw-badge"></span></button>
 				<button class="sw-nav-item" data-pane="diagnostics" type="button">Diagnostics</button>
@@ -508,12 +507,14 @@
 			<%# ---- General ---- %>
 			<section class="sw-pane" id="pane-general">
 				<h2>General</h2>
-				<p class="sw-sub">Behaviour that applies to every key.</p>
+				<p class="sw-sub">Settings that apply across the whole plugin.</p>
 				<div class="sw-grid">
 					<%- include('accordion', { title: 'Window Focus', content: include('global-common-window-focus'), settingsWindow: true }) %>
 					<%- include('accordion', { title: 'Mouse to Sim', content: include('global-common-mouse-pointer'), settingsWindow: true }) %>
 					<%- include('accordion', { title: 'Dual-Press', content: include('global-common-dual-press'), settingsWindow: true }) %>
 					<%- include('accordion', { title: 'Press Sounds', content: include('global-common-press-sounds'), settingsWindow: true }) %>
+					<%- include('accordion', { title: 'Replay', content: include('global-common-replay'), settingsWindow: true }) %>
+					<%- include('accordion', { title: 'Chat', content: include('global-common-chat'), settingsWindow: true }) %>
 					<%- include('accordion', { title: 'Usage data', content: include('global-common-usage-data'), settingsWindow: true }) %>
 				</div>
 			</section>
@@ -601,16 +602,6 @@
 				<%# The camera catalog (#1653): a long list on a broadcaster's machine, so a full-width card of its own. The flag goes to THIS include, which runs in the page's own scope. %>
 				<div class="sw-grid single">
 					<%- include('accordion', { title: 'Camera Groups', content: include('camera-groups', { settingsWindow: true }), settingsWindow: true }) %>
-				</div>
-			</section>
-
-			<%# ---- Delays ---- %>
-			<section class="sw-pane" id="pane-delays" hidden>
-				<h2>Delays</h2>
-				<p class="sw-sub">Timing tunables for actions that drive iRacing's own UI. The defaults suit most machines.</p>
-				<div class="sw-grid">
-					<%- include('accordion', { title: 'Chat', content: include('global-common-chat'), settingsWindow: true }) %>
-					<%- include('accordion', { title: 'Replay', content: include('global-common-replay'), settingsWindow: true }) %>
 				</div>
 			</section>
 

@@ -30,11 +30,10 @@ describe("the Camera Groups card (#1653)", () => {
     expect(pane("general")).not.toContain("camera-groups");
   });
 
-  it("has its tab before Delays, which keeps the Replay card (#1987)", () => {
+  it("has its tab right before SimHub (#1987, #2021)", () => {
     const panes = Array.from(source.matchAll(/class="sw-nav-item[^"]*" data-pane="([a-z-]+)"/g), (m) => m[1]);
 
-    expect(panes.indexOf("cameras")).toBe(panes.indexOf("delays") - 1);
-    expect(pane("delays")).toContain("include('global-common-replay')");
+    expect(panes.indexOf("cameras")).toBe(panes.indexOf("simhub") - 1);
   });
 
   it("appears exactly once on the page", () => {
