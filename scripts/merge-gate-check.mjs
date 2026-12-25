@@ -113,24 +113,26 @@ async function judge(number, head, deps) {
 /**
  * Judges one PR and posts the check on its head; returns the line to log.
  * `deps` holds the reads, `post` and `wait`. A status belongs to a commit and
- * not to a PR, so it passes only when every open PR with that head does.
+ * not to a PR, so it passes only when every open PR with that head does; a PR
+ * that closed leaves the verdict to the others.
  */
 export async function checkPr(number, deps) {
   const raw = deps.read(`repos/${HOME_REPO}/pulls/${number}`);
   if (!raw?.head?.sha) throw new Error(`could not read PR #${number}`);
-  if (raw.state !== "open" || raw.base.ref !== MAIN_BRANCH)
-    return `PR #${number} is not an open one into ${MAIN_BRANCH}.`;
+  const own = raw.state === "open" && raw.base.ref === MAIN_BRANCH ? [number] : [];
   const head = raw.head.sha;
   let why;
   try {
     const sharing = openPrs(deps.read).filter((pr) => pr.head.sha === head && pr.number !== number);
-    for (const n of [number, ...sharing.map((pr) => pr.number)]) why = (await judge(n, head, deps)) ?? why;
+    const all = [...own, ...sharing.map((pr) => pr.number)];
+    if (!all.length) return `PR #${number} is not an open one into ${MAIN_BRANCH}.`;
+    for (const n of all) why = (await judge(n, head, deps)) ?? why;
   } catch (e) {
     deps.post(head, status("error", "Could not be judged: re-run the failed Merge gate workflow."));
     throw e;
   }
   deps.post(head, why ? status("pending", why) : status("success", "It has the review its merge needs."));
-  return oneLine(why ?? `PR #${number} at ${head} has the review it needs.`);
+  return oneLine(why ?? `${head}, the head of PR #${number}, has the review it needs.`);
 }
 
 function realDeps() {

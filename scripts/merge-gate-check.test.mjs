@@ -31,8 +31,15 @@ const CODE = { ok: true, files: ["scripts/x.mjs"], commits: [], blobs: {} };
 async function judge({ pr = {}, files = CODE, raw = {}, gate = {}, sharing = {} } = {}) {
   const posts = [];
   const one = { number: 7, state: "open", head: { sha: HEAD }, base: { ref: "master" }, ...raw };
-  const listed = Object.keys(sharing).map((n) => ({ ...one, number: Number(n) }));
-  const read = (at) => (at.includes("/pulls?") ? [one, { number: 6, head: { sha: OLD } }, ...listed] : one);
+  const listed = Object.keys(sharing).map((n) => ({ ...one, state: "open", number: Number(n) }));
+  const read = (at) =>
+    at.includes("/pulls?")
+      ? [
+          ...(one.state === "open" && one.base.ref === "master" ? [one] : []),
+          { number: 6, head: { sha: OLD } },
+          ...listed,
+        ]
+      : one;
   let waits = 0;
   const view = {
     number: 7,
@@ -146,6 +153,12 @@ describe("checkPr", () => {
   it("posts nothing on a closed PR or one into another branch", async () => {
     expect((await judge({ raw: { state: "closed" } })).posts).toEqual([]);
     expect((await judge({ raw: { base: { ref: "release/3.12" } } })).posts).toEqual([]);
+  });
+
+  it("judges a head again for the PRs left when one of them closes", async () => {
+    const closed = { raw: { state: "closed" }, pr: { reviewDecision: "CHANGES_REQUESTED" } };
+    expect(await outcome({ ...closed, sharing: { 8: APPROVED_VIEW } })).toBe("success");
+    expect(await outcome({ ...closed, sharing: { 8: {} } })).toBe("pending");
   });
 });
 

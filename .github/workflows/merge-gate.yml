@@ -8,7 +8,8 @@ name: Merge gate
 on:
   pull_request_target:
     branches: [master]
-    types: [opened, reopened, synchronize, edited]
+    # `closed` for another pull request with the same head, which the check then speaks for alone.
+    types: [opened, reopened, synchronize, edited, closed]
   workflow_run:
     workflows: [Merge gate review]
     types: [completed]
