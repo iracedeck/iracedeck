@@ -31,6 +31,32 @@ A marker set live lands about one second earlier than its moment when you watch 
 Offline sessions (test drives and AI races) have no session id, so their markers are kept in memory only. They work for that session and its in-session replay, but they are gone once you leave the session, and no file is written.
 :::
 
+## Markers at your own incidents
+
+iRaceDeck can add a marker by itself whenever you get an incident while you drive. It is off by default: pick a level under **Incident markers** in the [Settings window](/docs/getting-started/settings/#delays), on the **Delays** tab.
+
+- **Off** — no automatic markers.
+- **1x and up** — every incident gets a marker.
+- **2x and up** — skips off-tracks.
+- **4x and up** — heavy contact only.
+
+Incident points you gain within ten seconds of the first one count as one incident, so an off-track that ends in a spin is one 2x incident with one marker, not two. The marker lands five seconds before the incident began, so a jump to it shows the lead-up. It is added as soon as the incident reaches your level, and keeps the count it had then: at **1x and up**, that off-track's marker reads `1x`. If a marker is already within one second of that spot, the moment is marked already: no second one is added, and the existing marker keeps its own kind.
+
+An automatic marker is an ordinary marker: **Next Marker**, **Previous Marker**, **Delete Marker** and the dial treat it like one you added yourself, and one you delete stays deleted. Only your own incidents are marked, never another car's, and a change of level applies from the next incident. Change it within ten seconds of an incident, and that incident can miss its marker, or get back one you deleted, if it grows further. No Replay Markers key is needed on the deck for the markers to be added.
+
+## Manual or incident
+
+Each key shows what kind of marker its press acts on, as a coloured band across the marker: red with the incident count, such as `4x`, for one added at an incident, and blue with a pressing hand for one somebody added with a button. Markers saved before iRaceDeck recorded where they came from count as added by hand.
+
+- **Next Marker** and **Previous Marker** show the marker a press would jump to. With no marker in that direction the key is grey and has no band.
+- **Delete Marker** shows the marker a press would delete, in the replay and from the car. With none in reach the key is grey and has no band.
+- **Add Marker** always shows the hand.
+- **Add / Delete Marker** follows whichever of the two it shows.
+
+**The dial** shows the marker you are watching instead, on a small line under the count: `INCIDENT 2x` or `MANUAL`, from the marker's own moment until ten seconds past it.
+
+The band is the key's **Graphic 2** colour. Set your own, for one key or for all keys, and it replaces both the red and the blue; the count or the hand still tells the two apart, and turns dark on a light colour. See [Icon colors](/docs/features/icon-colors/).
+
 ## What a pressed key shows
 
 A Next Marker or Previous Marker key you pressed shows what became of the jump, the same way as the [Replay Control](/docs/actions/view-camera/replay-control/#what-a-pressed-key-shows) keys: a ring of dots going round while the replay is on its way to the marker, three still dots while the press waits for another jump or search to land (pressing again while it waits steps on once more from where it lands), and a red cross for a second when the jump did not land. A jump to a nearby marker lands at once, so the dots only flash; a marker hours away in a long replay keeps them turning until the replay arrives. On the marker dial, the same marks appear at the left end of the dial screen's bottom line.
@@ -75,7 +101,7 @@ The key turns grey whenever a press would delete nothing — no marker within it
 - **Method:** Stored by iRaceDeck — no iRacing command
 - **Dial:** No rotation support
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — greyed out while there is no marker within its Delete Window
+- **Telemetry-aware icon:** Yes — greyed out while there is no marker within its Delete Window, and shows whether the marker it would delete is [manual or from an incident](#manual-or-incident)
 
 #### Setting: Delete Window
 
@@ -86,6 +112,8 @@ How far from the current moment, in seconds, a press reaches for a marker — me
 ### Add / Delete Marker
 
 One key for both: it shows and does **Delete Marker** while a marker is within its **Delete Window**, and **Add Marker** otherwise. The icon and title switch as the replay plays or you drive, so the key always says what a press will do, using the same artwork and titles as the Add Marker and Delete Marker keys. A press does what the key shows at that moment.
+
+While you drive, a marker added [at an incident](#markers-at-your-own-incidents) never turns this key to Delete, so pressing it after a crash never removes the automatic marker. When the key shows Add, the press adds your own marker, unless that would land within one second of the automatic one: then the moment is marked already, and the key shows nothing. When it shows Delete, that is for a marker you added yourself, and the press deletes that one. A Delete Marker key does reach it, and in the replay this key does too.
 
 Right after you add a marker with it, that new marker is within the window, so the key shows **Delete** — an undo for a mistaken press — until the window has passed, and then goes back to **Add**. To mark two moments close together, wait for the key to read Add again, use a separate Add Marker key, or set a shorter Delete Window. Pressing twice quickly from Add never adds and then deletes: the second press adds too, and at normal speed it lands within a second of the first marker and is refused, so you get one marker — in a replay playing faster than normal, the two presses can be far enough apart in the recording to add two.
 
@@ -100,7 +128,7 @@ With **Seconds Back** equal to or larger than **Delete Window**, a press on the 
 - **Method:** Stored by iRaceDeck — no iRacing command
 - **Dial:** No rotation support
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — switches between the Add and Delete looks as a marker comes within or leaves its Delete Window
+- **Telemetry-aware icon:** Yes — switches between the Add and Delete looks as a marker comes within or leaves its Delete Window, and the Delete look shows whether the marker it would delete is [manual or from an incident](#manual-or-incident)
 
 #### Setting: Seconds Back
 
@@ -125,7 +153,7 @@ The key turns grey whenever a press would do nothing — no marker ahead, not in
 - **Method:** iRacing API
 - **Dial:** Turning the dial clockwise jumps to the next marker — see [On a dial](#on-a-dial) below
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — greyed out while there is no marker to jump to
+- **Telemetry-aware icon:** Yes — greyed out while there is no marker to jump to, and shows whether that marker is [manual or from an incident](#manual-or-incident)
 
 #### Settings
 
@@ -146,7 +174,7 @@ Like **Next Marker**, the key turns grey whenever a press would do nothing: no m
 - **Method:** iRacing API
 - **Dial:** Turning the dial counter-clockwise jumps to the previous marker — see [On a dial](#on-a-dial) below
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — greyed out while there is no marker to jump to
+- **Telemetry-aware icon:** Yes — greyed out while there is no marker to jump to, and shows whether that marker is [manual or from an incident](#manual-or-incident)
 
 #### Settings
 
@@ -165,7 +193,7 @@ Turning only works in the replay. iRacing accepts replay commands only when you 
 - **Method:** iRacing API for the jumps; Add Marker and Delete Marker are stored by iRaceDeck — no iRacing command
 - **Dial:** Rotating jumps to the next marker (clockwise) or the previous marker (counter-clockwise), one marker per detent with no cap on a fast spin, stopping at the ends of the list; works in the replay only
 - **Default binding:** No keyboard binding
-- **Telemetry-aware:** Yes — the display shows the marker count, which marker is playing, and which way a turn can jump
+- **Telemetry-aware:** Yes — the display shows the marker count, which marker is playing, whether it is manual or from an incident, and which way a turn can jump
 
 #### Controls
 
@@ -180,7 +208,7 @@ The touch strip (and the screen above a Mirabox knob) shows a "dash box" labelle
 - **`N`** — the number of markers in the session, anywhere else.
 - **`NONE`** — the session has no markers yet.
 - **Arrows** — the left and right arrows beside the label light up when a counter-clockwise or clockwise turn would jump, and stay dimmed when it would do nothing. From the car both stay dimmed, because no turn can jump from there.
-- **Caption** — from the car, when **Press Action** is **Add Marker**, a small line under the count reads `ADD −5 s` (with your **Seconds Back**), so you can see what a press will do while driving.
+- **Caption** — from the car, when **Press Action** is **Add Marker**, a small line under the count reads `ADD −5 s` (with your **Seconds Back**), so you can see what a press will do while driving. In the replay the same line reads `INCIDENT 2x` or `MANUAL` for the marker you are watching — see [Manual or incident](#manual-or-incident).
 
 After a press, the value briefly shows `ADDED k / N` or `DELETED` for one second; a press that adds or deletes nothing shows nothing. The whole box dims while iRacing is not running or reports no replay position. You can override the border, label, value, and background colors in the **Dash Box Appearance** section of the dial settings.
 

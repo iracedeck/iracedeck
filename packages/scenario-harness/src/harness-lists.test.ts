@@ -117,6 +117,8 @@ const UNHEARD_SHORTCUTS: readonly string[] = [
   "stall-departed",
   "off-track-started",
   "off-track-ended",
+  // The replay store reads it, not the Race Engineer (#1854).
+  "replay-own-incident-1x-then-1x",
 ];
 
 /** The harness paths a `test` line may name a shortcut by: the category directly, or under the panel's heading. */

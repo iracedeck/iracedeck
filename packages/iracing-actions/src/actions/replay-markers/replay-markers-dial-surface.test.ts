@@ -111,6 +111,7 @@ vi.mock("@iracedeck/deck-core", async () => {
 vi.mock("@iracedeck/replay-store", () => ({
   MARKER_DEDUPE_FRAMES: 60,
   MARKER_DELETE_WINDOW_FRAMES: 600,
+  MARKER_ORIGIN_INCIDENT: "incident",
   MARKER_NEXT_MIN_AHEAD_FRAMES: 60,
   MARKER_PREVIOUS_MIN_BEHIND_FRAMES: 120,
 }));
@@ -1653,6 +1654,85 @@ describe("ReplayMarkersDialSurface", () => {
     it("no caption in a replay, nor when Press does not add", async () => {
       expect(await shown([1_000], replayAt(500))).not.toContain("data-caption");
       expect(await shown([1_000], LIVE, dial({ pressAction: "delete" }))).not.toContain("data-caption");
+    });
+
+    describe("the origin caption (#1854)", () => {
+      const captionOf = (svg: string) => /data-caption="true"[^>]*>([^<]*)</.exec(svg)?.[1] ?? null;
+      const incidentAt = (frame: number, incidentCount: unknown = 2): ReplayMarker => ({
+        frame,
+        sessionNum: 0,
+        sessionTimeMs: 0,
+        origin: "incident",
+        incidentCount,
+      });
+
+      async function captionAt(frame: number, markers: ReplayMarker[]): Promise<string | null> {
+        env.markers = markers;
+        env.telemetry = replayAt(frame);
+        const ctx = dialContext();
+        await appear(makeSurface(), ctx);
+
+        return captionOf(lastBox(ctx));
+      }
+
+      it("names both kinds, from the marker to ten seconds past it", async () => {
+        const [byHand] = (setMarkers([5_000]), env.markers);
+
+        expect(await captionAt(999, [incidentAt(1_000), byHand!])).toBeNull();
+        expect(await captionAt(1_000, [incidentAt(1_000), byHand!])).toBe("INCIDENT 2x");
+        expect(await captionAt(1_600, [incidentAt(1_000), byHand!])).toBe("INCIDENT 2x");
+        expect(await captionAt(1_601, [incidentAt(1_000), byHand!])).toBeNull();
+        expect(await captionAt(5_300, [incidentAt(1_000), byHand!])).toBe("MANUAL");
+      });
+
+      it("the count keeps its size and place as the caption comes and goes", async () => {
+        const countAt = async (frame: number) => {
+          env.markers = [incidentAt(1_000)];
+          env.telemetry = replayAt(frame);
+          const ctx = dialContext();
+          await appear(makeSurface(), ctx);
+
+          // The count's own <text>, without what it says (`1 / 1` while playing, `1` past it).
+          return /<text(?! data-caption)[^>]*>1<\/text>/.exec(lastBox(ctx))?.[0];
+        };
+
+        const captioned = await countAt(1_300);
+        expect(captioned).toBeDefined();
+        expect(await countAt(1_700)).toBe(captioned);
+      });
+
+      it("an unchanged caption pushes no frame", async () => {
+        env.markers = [incidentAt(1_000)];
+        env.telemetry = replayAt(1_200);
+        const ctx = dialContext();
+        const surface = makeSurface();
+        await appear(surface, ctx);
+        const pushes = ctx.setDialCanvas.mock.calls.length;
+
+        for (const frame of [1_210, 1_300, 1_600]) {
+          env.telemetry = replayAt(frame);
+          surface.onTick(ctx.id);
+          await settle();
+        }
+
+        expect(ctx.setDialCanvas.mock.calls).toHaveLength(pushes);
+
+        env.telemetry = replayAt(1_601);
+        surface.onTick(ctx.id);
+        await settle();
+
+        expect(ctx.setDialCanvas.mock.calls).toHaveLength(pushes + 1);
+        expect(captionOf(lastBox(ctx))).toBeNull();
+      });
+
+      it("from the car the caption stays the press's", async () => {
+        env.markers = [incidentAt(49_900)];
+        env.telemetry = LIVE;
+        const ctx = dialContext();
+        await appear(makeSurface(), ctx, dial({ secondsBack: 8 }));
+
+        expect(captionOf(lastBox(ctx))).toBe("ADD −8 s");
+      });
     });
 
     it.each([

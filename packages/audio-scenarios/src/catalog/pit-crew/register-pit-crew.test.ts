@@ -41,7 +41,14 @@ import {
   TIRE_WEAR_CALLOUTS,
   TRAFFIC_CALLOUTS,
 } from "@iracedeck/callout-settings";
-import type { IEventBus, SessionClass, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
+import type {
+  IEventBus,
+  PitReadbackSnapshot,
+  SessionClass,
+  SimEventMap,
+  SimEventName,
+  SimEventOf,
+} from "@iracedeck/event-bus";
 import { OpponentPenaltyFlag } from "@iracedeck/event-bus";
 import { EngineWarnings, PitSvStatus, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { classifySession } from "@iracedeck/sim-events-iracing";
@@ -536,6 +543,8 @@ let pitServiceRequestsEnabled: boolean;
 // can tell which gate was asked — and which never was — for one event.
 let pitActionsAllowed: boolean;
 let autoFuelEnabled: boolean;
+/** The live fuel plan the autofuel lines check before they play (issue #1869). */
+let fuelPlan: PitReadbackSnapshot["fuel"] | null;
 let getPitActionsAllowed: () => boolean;
 let getAutoFuelCalloutEnabled: (id: AutoFuelCalloutId) => boolean;
 let getRaceEngineerMasterEnabled: () => boolean;
@@ -568,6 +577,7 @@ beforeEach(() => {
   pitServiceRequestsEnabled = true;
   pitActionsAllowed = true;
   autoFuelEnabled = true;
+  fuelPlan = null;
   getPitActionsAllowed = vi.fn(() => pitActionsAllowed);
   getAutoFuelCalloutEnabled = vi.fn((_id: AutoFuelCalloutId) => autoFuelEnabled);
   getRaceEngineerMasterEnabled = vi.fn(() => voiceMasterEnabled);
@@ -625,7 +635,8 @@ beforeEach(() => {
   registerPitCrew(bus, {
     logger: mockLogger as never,
     getPitActionsAllowed,
-    getReadbackSnapshot: () => null,
+    // The autofuel gate reads nothing but the snapshot's fuel.
+    getReadbackSnapshot: () => (fuelPlan === null ? null : ({ fuel: fuelPlan } as PitReadbackSnapshot)),
     isCalloutEnabled: (key) => gates.every((gate) => gate(key)),
     getLiveCarPosition: () => liveCarPosition,
     // A formation is running (issue #1167): the rolling-start family speaks
@@ -1155,6 +1166,12 @@ describe("autofuel callout live gating (issue #474)", () => {
   const AUTO_ON_REFUEL = `voice/${VOICE}/pit-actions/auto-fuel-on-refuel-01.mp3`;
   const MANUAL_ON = `voice/${VOICE}/pit-actions/fuel-on-01.mp3`;
 
+  /** Autofuel is switched as the translator reports it: the live plan already reads what the event says. */
+  function switchAutoFuel(data: SimEventMap["pitService.autoFuelSwitched"]["data"]): void {
+    fuelPlan = { auto: data.on, queued: data.refuel };
+    bus.publishEvent("pitService.autoFuelSwitched", data);
+  }
+
   /** The four (switched to, fuel request left at) pairs and the line each speaks. */
   const CASES = [
     { on: true, refuel: true, clip: `voice/${VOICE}/pit-actions/auto-fuel-on-refuel-01.mp3` },
@@ -1166,7 +1183,7 @@ describe("autofuel callout live gating (issue #474)", () => {
   it.each(CASES)(
     "on=$on refuel=$refuel speaks through the real registration, asking the opt-in for `changed`",
     ({ on, refuel, clip }) => {
-      bus.publishEvent("pitService.autoFuelSwitched", { on, refuel });
+      switchAutoFuel({ on, refuel });
       flush(audio);
 
       expect(voiceClipsPlayed()).toEqual([clip]);
@@ -1174,9 +1191,21 @@ describe("autofuel callout live gating (issue #474)", () => {
     },
   );
 
+  it("the registration hands the gate the live snapshot and stall reads (issue #1869)", () => {
+    fuelPlan = { auto: false, queued: true };
+    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: false });
+    flush(audio);
+    expect(voiceClipsPlayed(), "the plan moved on").toEqual([]);
+
+    mockPlayerInPitStall.mockReturnValue(true);
+    switchAutoFuel({ on: true, refuel: false });
+    flush(audio);
+    expect(voiceClipsPlayed(), "in the stall").toEqual([]);
+  });
+
   it.each(CASES)("the one opt-in off silences on=$on refuel=$refuel", ({ on, refuel }) => {
     autoFuelEnabled = false;
-    bus.publishEvent("pitService.autoFuelSwitched", { on, refuel });
+    switchAutoFuel({ on, refuel });
     flush(audio);
 
     expect(voiceClipsPlayed()).toEqual([]);
@@ -1184,7 +1213,7 @@ describe("autofuel callout live gating (issue #474)", () => {
 
   it("logs a debug line on suppression", () => {
     autoFuelEnabled = false;
-    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: true });
+    switchAutoFuel({ on: true, refuel: true });
 
     expect(mockLogger.debug).toHaveBeenCalledWith("auto-fuel callout suppressed: changed");
   });
@@ -1208,7 +1237,7 @@ describe("autofuel callout live gating (issue #474)", () => {
 
     for (const { on, refuel, clip } of CASES) {
       audio._played.length = 0;
-      bus.publishEvent("pitService.autoFuelSwitched", { on, refuel });
+      switchAutoFuel({ on, refuel });
       flush(audio);
 
       expect(voiceClipsPlayed()).toEqual([clip]);
@@ -1221,7 +1250,7 @@ describe("autofuel callout live gating (issue #474)", () => {
 
   it("the pit-action cooldown silences it — the post-stop queue reset at pit exit stays quiet, as for a press", () => {
     pitActionsAllowed = false;
-    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: true });
+    switchAutoFuel({ on: true, refuel: true });
     flush(audio);
 
     expect(voiceClipsPlayed()).toEqual([]);
@@ -1232,7 +1261,7 @@ describe("autofuel callout live gating (issue #474)", () => {
 
   it("the master gate off silences it", () => {
     voiceMasterEnabled = false;
-    bus.publishEvent("pitService.autoFuelSwitched", { on: false, refuel: true });
+    switchAutoFuel({ on: false, refuel: true });
     flush(audio);
 
     expect(voiceClipsPlayed()).toEqual([]);
@@ -1240,7 +1269,7 @@ describe("autofuel callout live gating (issue #474)", () => {
 
   it("consults the master first, then the opt-in, then the cooldown — the toggles' order", () => {
     voiceMasterEnabled = false;
-    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: true });
+    switchAutoFuel({ on: true, refuel: true });
 
     expect(getRaceEngineerMasterEnabled).toHaveBeenCalled();
     expect(getAutoFuelCalloutEnabled).not.toHaveBeenCalled();
@@ -1248,19 +1277,19 @@ describe("autofuel callout live gating (issue #474)", () => {
 
     voiceMasterEnabled = true;
     autoFuelEnabled = false;
-    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: true });
+    switchAutoFuel({ on: true, refuel: true });
 
     expect(getAutoFuelCalloutEnabled).toHaveBeenCalledWith("changed");
     expect(getPitActionsAllowed).not.toHaveBeenCalled();
 
     autoFuelEnabled = true;
-    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: true });
+    switchAutoFuel({ on: true, refuel: true });
 
     expect(getPitActionsAllowed).toHaveBeenCalled();
   });
 
   it("toggling the opt-in off mid-clip does not cut the in-flight line", () => {
-    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: true });
+    switchAutoFuel({ on: true, refuel: true });
     expect(audio._played.length).toBeGreaterThan(0);
 
     autoFuelEnabled = false;

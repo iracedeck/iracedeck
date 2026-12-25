@@ -214,7 +214,13 @@ export type TelemetryReadoutRequest = {
  * original event.
  */
 export type PitReadbackSnapshot = {
-  fuel: { queued: boolean };
+  /**
+   * `queued` is whether the fuel request is set. `auto` is whether the sim
+   * will decide the next stop's fuel itself (iRacing's autofuel, issue #1869);
+   * `false` for a car or a sim without such a feature. The readback speaks
+   * only `queued`; the autofuel lines check both before they play.
+   */
+  fuel: { queued: boolean; auto: boolean };
   tires: { lf: boolean; rf: boolean; lr: boolean; rr: boolean };
   compoundChange: { from: number; to: number } | null;
   fastRepair: { queued: boolean; available: boolean };
