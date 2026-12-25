@@ -357,7 +357,7 @@ describe("ird-usage-data", () => {
       respondWith({ ...COLLECTING, installIds: ["new", "<b>old</b>"] });
       const el = await openViewer();
 
-      expect(text(el.querySelector(".ird-usage-ids .ird-usage-note")!)).toBe("This computer's IDs, newest first:");
+      expect(text(el.querySelector(".ird-usage-ids .ird-usage-note")!)).toBe("This computer's IDs, past and present:");
       expect(ids(el)).toEqual(["new", "<b>old</b>"]);
 
       await click(tab(el, "last"));

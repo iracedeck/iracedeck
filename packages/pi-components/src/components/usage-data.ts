@@ -87,7 +87,7 @@ export const USAGE_DATA_COPY = Object.freeze({
   nothingWaiting: "Nothing is waiting to be sent.",
   sentOn: (date: string) => `Sent ${date}`,
   oneId: "This computer's ID:",
-  manyIds: "This computer's IDs, newest first:",
+  manyIds: "This computer's IDs, past and present:",
 });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

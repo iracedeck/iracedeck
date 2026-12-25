@@ -2755,6 +2755,23 @@ describe("preview (§6.2)", () => {
     expect(preview.installIds).toEqual([ID_A, ID_B]);
   });
 
+  it("names an id until its erase is accepted, since the server still holds its summaries (#1931)", async () => {
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, retiredIds: [{ id: ID_B, retiredOn: YESTERDAY }] },
+      answers: [json({}, 503), accepted],
+    });
+
+    await h.start();
+    await h.usage.service.erase();
+
+    const id = h.file().installId;
+
+    expect((await h.usage.service.preview()).installIds).toEqual([id, ID_B, ID_A]);
+    await h.firstCheck();
+    expect((await h.usage.service.preview()).installIds).toEqual([id]);
+  });
+
   it("can be handed on detached", async () => {
     const h = harness({ settings: OFF });
     const usagePreview = { get: h.usage.service.preview };

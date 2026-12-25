@@ -125,7 +125,8 @@ export interface UsageDataPreview {
   /**
    * Every install ID this computer's daily summaries were or are sent under
    * and Delete my data would name: the current one first, then the retired
-   * ones, newest first. Kept apart from the report bodies because those need
+   * ones, newest first, then any whose deletion is still waiting to be sent.
+   * Kept apart from the report bodies because those need
    * not carry one: after an opt-out only the last sent request is left, and
    * one with session notes alone has no ID (#1931).
    */

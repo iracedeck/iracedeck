@@ -1371,11 +1371,16 @@ class Service implements UsageDataService {
     );
   }
 
-  /** The current id, then the retired ones, newest first: what a user quotes to ask for their data. */
+  /**
+   * What a user quotes to ask for their data: the current id, then the retired
+   * ones, newest first, then any other whose erase has not been accepted yet,
+   * since the server still holds its summaries.
+   */
   private installIds(): string[] {
-    const retired = this.state.retiredIds.map((entry) => entry.id).reverse();
+    const { installId, retiredIds, pendingErase } = this.state;
+    const retired = retiredIds.map((entry) => entry.id).reverse();
 
-    return this.state.installId === null ? retired : [this.state.installId, ...retired];
+    return [...new Set([...(installId === null ? [] : [installId]), ...retired, ...pendingErase])];
   }
 
   async preview(): Promise<UsageDataPreview> {
