@@ -2086,4 +2086,27 @@ describe("picks quicker than telemetry (#1989, second read)", () => {
 
     expect(switchNum).toHaveBeenLastCalledWith(103, G.TV2, 0);
   });
+
+  it("counts a repeated pick's group from its last press too", () => {
+    start("key-a", ["TV1", "TV2"], "in-order");
+    sendCarNumber(104);
+    vi.advanceTimersByTime(AUTO_GROUP_PICK_ECHO_MS - 50);
+    sendCarNumber(104);
+    vi.advanceTimersByTime(100);
+    fake.controller.setCamera(1, G.TV2);
+    sendCarNumber(105);
+
+    // Away from TV1, still on its way, though telemetry reads TV2.
+    expect(switchNum).toHaveBeenLastCalledWith(105, G.TV2, 0);
+  });
+
+  it("answers a change that matches a pick too old to count", () => {
+    start("key-a", TVS, "in-order");
+    sendCarNumber(104);
+    vi.advanceTimersByTime(AUTO_GROUP_PICK_ECHO_MS);
+    fake.controller.camera(4, G.TV1);
+
+    expect(switchNum).toHaveBeenLastCalledWith(104, G.TV2, 0);
+    expect(switchNum).toHaveBeenCalledTimes(2);
+  });
 });

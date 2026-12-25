@@ -189,7 +189,7 @@ The camera group changes without a wait:
 - **When you pick a car with a key or dial that sends iRacing the car itself,** the car and the group change together, in a single cut. That covers the car number, position and My Car modes and the Car Selector.
 - **After any other car change,** the group follows as soon as iRacing shows the new car: Next Car, Previous Car and the Track Order dial, which press iRacing's own keys, the Focus on Leader, Incident and Most Exciting modes, and changes made in iRacing itself. In a paused replay that can take up to a fifth of a second.
 
-A dial spun through the field, or a key held to repeat, changes the group on every car the camera shows on the way.
+A dial spun through the field, or a key held to repeat, changes the group on every car the camera shows on the way. In a paused replay, a car shown for less than a fifth of a second can be passed over.
 
 Turning the automation on never switches the camera by itself: it waits for the next car change.
 

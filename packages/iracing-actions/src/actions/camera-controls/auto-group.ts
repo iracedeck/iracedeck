@@ -475,6 +475,8 @@ function observe(telemetry: TelemetryData | null): void {
 
   run.lastSeenAt = at;
 
+  dropOldCarried(run, at);
+
   const pickLanded = retireLanded(run, telemetry, car);
 
   if (run.lastCar === null) {
@@ -673,8 +675,14 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
     return {
       groupNum: pending.groupNum,
       sent: (success) => {
-        // The same pick, sent now: its window starts over.
-        if (success && run === active) run.carried.splice(-1, 1, { ...pending, at: now() });
+        if (!success || run !== active) return;
+
+        // The same pick, sent now: its window, and its group's, start over.
+        const at = now();
+
+        run.carried.splice(-1, 1, { ...pending, at });
+
+        if (run.sentGroup?.groupNum === pending.groupNum) run.sentGroup = { ...run.sentGroup, at };
       },
     };
   }
