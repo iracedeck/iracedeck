@@ -22,7 +22,7 @@ import path from "node:path";
 
 import { DEBUG_VALUE, ELGATO_MANIFEST, manifestDebug } from "../lib/debug-plugin.mjs";
 import { isPrTitle, prTitleProblem } from "../lib/pr-title.mjs";
-import { apiWriteVerdict } from "./gh-api-writes.mjs";
+import { apiIssueRole, apiWriteVerdict, AT_FILING } from "./gh-api-writes.mjs";
 import { INTEGRATION_BRANCH, INTEGRATION_TREE, MAIN_BRANCH, SPEC_DIR } from "./lib.mjs";
 import { mergeGateVerdict } from "./merge-gate.mjs";
 import { CREATE_FLAGS, ghFlags, isHomeRepo } from "./rules-post.mjs";
@@ -654,14 +654,23 @@ export const rules = [
     name: "gh api: a merge, PR title, tag or new issue is judged as its gh and git spellings are",
     test: (c, ctx) => {
       let asked = null;
+      let files = false;
+      let owns = false;
       for (const { at, end, decoded, occurrence } of chainCommands(c, ctx.cwd, GH_API, ctx.shell)) {
         const verb = decoded === undefined ? null : new RegExp(GH_API.inner.source, "y").exec(decoded);
         const read = decoded === undefined ? c.slice(at, end) : decoded.slice(verb?.[0].length ?? 0);
-        const verdict = apiWriteVerdict(ownWords(read), c);
+        const own = ownWords(read);
+        const verdict = apiWriteVerdict(own, c);
         if (typeof verdict === "string") return verdict;
         asked ??= verdict;
+        const role = apiIssueRole(own);
+        files ||= role.files;
+        owns ||= role.owns;
         if (decoded !== undefined) excuseDecodedHit(c, GH_API, occurrence);
       }
+      // A command that files an issue sets no owner on one either, in any mix of the two spellings.
+      if (owns && (files || has(c, GH_ISSUE_CREATE))) return AT_FILING;
+      if (files && has(c, GH_ISSUE_EDIT_CMD) && anyNamesOwner(c, ctx, GH_ISSUE_EDIT_CMD, EDIT_FLAGS)) return AT_FILING;
       return asked;
     },
   },

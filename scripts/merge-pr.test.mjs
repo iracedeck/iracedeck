@@ -114,7 +114,7 @@ describe("merge-pr", () => {
   it.each([
     ["a merged PR", { state: "closed", merged: true }, /MERGED, not OPEN/],
     ["a closed PR", { state: "closed" }, /CLOSED, not OPEN/],
-    ["a draft", { draft: true, mergeable_state: "clean" }, /BLOCKED/],
+    ["a draft", { draft: true, mergeable_state: "clean" }, /it is a draft/],
     ["a blocked PR", { mergeable_state: "blocked" }, /BLOCKED/],
     ["a conflicted PR", { mergeable_state: "dirty" }, /DIRTY/],
     ["a merge state GitHub never works out", { mergeable_state: "unknown" }, /has not worked out/],
@@ -147,17 +147,39 @@ describe("merge-pr", () => {
     expect(r).toMatchObject({ code: 1, merges: [] });
   });
 
-  it("reports GitHub's own refusal", async () => {
-    const log = vi.fn();
+  it("refuses a draft under --admin too, where the gate sets a missing approval aside", async () => {
+    const r = await run(["7", "--admin"], withPr({ draft: true, mergeable_state: "blocked" }));
+    expect(r).toMatchObject({ code: 1, merges: [] });
+    expect(r.said).toMatch(/it is a draft/);
+  });
+
+  /** A merge call that fails with an HTTP 409, after which the PR reads as `after` says. */
+  async function failed(after) {
+    const reads = [github(), after];
+    const lines = [];
     const code = await mergePr(["7"], {
       cwd: "/repo/master",
-      log,
-      readPr: (n) => readPr(github(), REPO, n),
-      merge: () => ({ ok: false, out: "", err: "Head branch was modified" }),
+      log: (line) => lines.push(line),
+      readPr: (n) => readPr(reads.shift(), REPO, n),
+      merge: () => ({ ok: false, out: "", err: "HTTP 409" }),
       gate: {},
     });
-    expect(code).toBe(1);
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/Head branch was modified/));
+    return { code, said: lines.join("\n") };
+  }
+
+  it("reports GitHub's own refusal", async () => {
+    expect(await failed(github())).toEqual({ code: 1, said: "PR #7 is not merged: HTTP 409" });
+  });
+
+  it("reports a merge whose answer was lost as merged", async () => {
+    const r = await failed(withPr({ state: "closed", merged: true }));
+    expect(r.code).toBe(0);
+    expect(r.said).toMatch(/^Merged PR #7/);
+  });
+
+  it("claims neither when the PR cannot be read afterwards", async () => {
+    const r = await failed(() => undefined);
+    expect(r).toEqual({ code: 1, said: expect.stringMatching(/may or may not be merged/) });
   });
 });
 

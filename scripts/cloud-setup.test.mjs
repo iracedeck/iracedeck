@@ -79,14 +79,17 @@ describe("pinnedVersions", () => {
 // Creating a symlink takes a privilege on Windows, and the setup only ever runs on Linux.
 describe.skipIf(process.platform === "win32")("installToolchain", () => {
   /** A runner that "downloads" `archive` and lists `sum` for it. */
-  function fake(sum) {
+  function fake(sum, cutShort = false) {
     const calls = [];
     const run = (cmd, args) => {
       calls.push([path.basename(cmd), ...args]);
       const out = args.indexOf("--output");
       if (out >= 0) writeFileSync(args[out + 1], "archive");
       if (cmd === "curl" && out < 0) return `${sum}  node-v${pinnedVersions(REPO).node}-linux-x64.tar.gz\n`;
-      if (cmd === "tar") mkdirSync(path.join(dir, "tools"), { recursive: true });
+      if (cmd === "tar") {
+        mkdirSync(path.join(args.at(-1), `node-v${pinnedVersions(REPO).node}-linux-x64`, "bin"), { recursive: true });
+        if (cutShort) throw new Error("tar timed out");
+      }
       return "";
     };
     return { calls, run };
@@ -112,6 +115,14 @@ describe.skipIf(process.platform === "win32")("installToolchain", () => {
     expect(() => installToolchain(opts(run))).toThrow(/does not match/);
     expect(calls.some(([cmd]) => cmd === "tar")).toBe(false);
     expect(existsSync(path.join(dir, "bin"))).toBe(false);
+  });
+
+  it("starts over after an unpacking that was cut short", () => {
+    const sum = createHash("sha256").update("archive").digest("hex");
+    expect(() => installToolchain(opts(fake(sum, true).run))).toThrow(/timed out/);
+    const { calls, run } = fake(sum);
+    installToolchain(opts(run));
+    expect(calls.some(([cmd]) => cmd === "tar")).toBe(true);
   });
 
   it("refuses an archive nodejs.org lists no checksum for", () => {

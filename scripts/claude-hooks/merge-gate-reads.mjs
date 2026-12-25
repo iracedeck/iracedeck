@@ -59,7 +59,9 @@ export function replayRebase({ reviewed, head, base, dir }) {
   const g = pinnedGit(dir);
   if (!g) return fail("git could not find the repository");
   if (!fetchMissingCommits(g, shas))
-    return fail("git could not fetch every commit it needs from origin, or complete a shallow clone");
+    return fail(
+      "git could not fetch every commit it needs from origin, or complete a shallow clone (run `git fetch --unshallow origin`)",
+    );
   const mergeBase = (s) => soleMergeBase(g, s, base);
   const mbReviewed = mergeBase(reviewed);
   const mbHead = mergeBase(head);
@@ -216,7 +218,8 @@ function pinnedGit(dir) {
  * `FETCH_HEAD` or automatic maintenance: it writes objects, never a ref. A
  * shallow clone, which a cloud container starts from (#2004), is completed
  * first: where its history ends early, git finds no merge-base for an older
- * branch, or misses that there are two.
+ * branch, or misses that there are two. The hook's deadline cuts that fetch
+ * short; `merge-pr.mjs` has none and gives it the time.
  */
 function fetchMissingCommits(g, shas) {
   const shallow = () => g(["rev-parse", "--is-shallow-repository"]).out.trim() !== "false";
@@ -233,7 +236,7 @@ function fetchMissingCommits(g, shas) {
         ...shas,
       ],
       {
-        timeoutMs: 40_000,
+        timeoutMs: 180_000,
       },
     );
     if (shallow()) return false;
@@ -294,7 +297,9 @@ export function prChangedFiles({ head, base, dir }) {
   const g = pinnedGit(dir);
   if (!g) return fail("git could not find the repository");
   if (!fetchMissingCommits(g, [head, base]))
-    return fail("git could not fetch the PR's head and base from origin, or complete a shallow clone");
+    return fail(
+      "git could not fetch the PR's head and base from origin, or complete a shallow clone (run `git fetch --unshallow origin`)",
+    );
   const mb = soleMergeBase(g, head, base);
   if (!mb.sha) return fail(mb.error);
   const diff = g(["diff-tree", "-r", "--no-renames", "--ignore-submodules=none", "--name-status", "-z", mb.sha, head], {

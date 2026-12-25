@@ -5,8 +5,8 @@
  * spelling there is, so a guard that reads only the first is no guard. Pure:
  * `rules-bash.mjs` finds each `gh api` command and hands its words here.
  *
- * What it does not see: an endpoint a variable holds whole, and a payload
- * `--input` reads from a file. The CI check on a PR (`scripts/pr-rules.mjs`)
+ * What it does not see: an endpoint a variable holds the end of on anything but
+ * a PUT, and a payload `--input` reads from a file. The CI check on a PR (`scripts/pr-rules.mjs`)
  * covers a title that arrives that way.
  */
 import { isPrTitle, prTitleProblem } from "../lib/pr-title.mjs";
@@ -34,7 +34,9 @@ const METHOD_FLAGS = new Set(["-X", "--method"]);
 /** What a refused API merge is told to run instead. */
 const MERGE_REFUSED =
   "A merge goes through the merge gate, which this call skips (#2004): run `node scripts/merge-pr.mjs <pr>`, which judges approval, checks and CodeRabbit's review at the current head and then merges, or `gh pr merge` where that works.";
-const AT_FILING =
+const UNREADABLE_PUT =
+  "The last part of this PUT's endpoint is only known when it runs, so the guard cannot tell a merge from anything else (#2004): write it out.";
+export const AT_FILING =
   "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).";
 
 /** The GraphQL mutations that merge, or arm a merge. */
@@ -46,7 +48,8 @@ const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
  * One `gh api` call as gh reads its words (`{ raw, word, known }`): `paths`,
  * every operand without its host, query string and outer slashes; `method`,
  * the explicit one or else gh's default, POST with a field or `--input` and
- * GET without; `fields`, `[name, value]` pairs in order; and `uncertain`, when
+ * GET without; `fields`, `[name, value]` pairs in order; `openEnded`, when an
+ * operand's last segment holds an expansion; and `uncertain`, when
  * a word may be flags at run time. gh takes one operand, so a second one means
  * that (`gh api $FLAGS repos/…`), and either may then be the endpoint.
  */
@@ -60,7 +63,7 @@ export function readApiCall(words) {
   for (const { word, flag, value, expands } of ghFlags(words, API_FLAGS)) {
     last = words.indexOf(value?.word ?? word);
     if (expands) uncertain = true;
-    else if (flag === undefined) operands.push(word.word);
+    else if (flag === undefined) operands.push(word);
     else if (METHOD_FLAGS.has(flag)) method = value?.text.toUpperCase();
     else if (flag === "--input") body = true;
     else if (FIELD_FLAGS.has(flag)) {
@@ -70,14 +73,15 @@ export function readApiCall(words) {
     }
   }
   // The walk ends at a `--`; what follows it is operands only.
-  operands.push(...words.slice(last + 2).map((w) => w.word));
+  operands.push(...words.slice(last + 2));
   return {
-    paths: operands.map((o) =>
-      o
+    paths: operands.map(({ word }) =>
+      word
         .replace(/^https?:\/\/[^/]+/i, "")
         .replace(/[?#].*$/, "")
         .replace(/^\/+|\/+$/g, ""),
     ),
+    openEnded: operands.some(({ word, known }) => known === false && /[$\x60)][^/]*$/.test(word)),
     method: method ?? (body ? "POST" : "GET"),
     fields,
     uncertain: uncertain || operands.length > 1,
@@ -95,21 +99,42 @@ export function readApiCall(words) {
  */
 export function apiWriteVerdict(words, text) {
   if (!words) return MERGE_MENTION.test(text) || GRAPHQL_MERGE.test(text) ? MERGE_REFUSED : null;
-  const { paths, method, fields, uncertain } = readApiCall(words);
+  const { paths, method, fields, uncertain, openEnded } = readApiCall(words);
   const ends = (re) => paths.some((p) => re.test(p));
   if (GRAPHQL_MERGE.test(text) && (uncertain || ends(/^graphql$/i))) return MERGE_REFUSED;
   // A DELETE takes auto-merge off a PR, which merges nothing.
   if ((uncertain || !/^(?:GET|DELETE)$/.test(method)) && ends(/(?:^|\/)(?:merges?|ccr\/auto_merge)$/i))
     return MERGE_REFUSED;
-  if (/^(?:GET|DELETE)$/.test(method)) return null;
+  if (method === "GET") return null;
+  if (openEnded && !/^(?:POST|PATCH|DELETE)$/.test(method)) return UNREADABLE_PUT;
+  // Any ref but a spelled-out branch, since a variable may hold a tag; publishing a draft release makes its tag.
+  const namesTag = fields.some(([name, value]) => name === "ref" && !/^refs\/heads\//.test(value));
+  if (
+    ends(/(?:^|\/)(?:git\/refs\/tags\/.+|git\/tags|releases(?:\/(?!generate-notes$).+)?)$/i) ||
+    (namesTag && ends(/(?:^|\/)git\/refs$/i))
+  )
+    return {
+      ask: "Creating, moving or deleting a tag, or writing a release, can cut a release. The maintainer confirms.",
+    };
+  if (method === "DELETE") return null;
   if (ends(/(?:^|\/)pulls(?:\/[^/]+)?$/i)) {
     const title = fields.findLast(([name]) => name === "title")?.[1];
     return title !== undefined && !isPrTitle(title) ? prTitleProblem(title) : null;
   }
-  const namesTag = fields.some(([name, value]) => name === "ref" && /^refs\/tags\//.test(value));
-  if (ends(/(?:^|\/)(?:git\/refs\/tags\/.+|git\/tags|releases)$/i) || (namesTag && ends(/(?:^|\/)git\/refs$/i)))
-    return { ask: "Creating or moving a tag, or creating a release, cuts a release. The maintainer confirms." };
-  if (ends(/(?:^|\/)issues$/i) && fields.some(([name]) => /^(?:milestone|assignees?(?:\[\])?)$/.test(name)))
-    return AT_FILING;
   return null;
+}
+
+/**
+ * What a `gh api` call does to an issue's owner: `files` when it creates an
+ * issue, `owns` when it sets a milestone or an assignee, on that issue or on
+ * another. The rule refuses the two in one command, whichever calls they are.
+ */
+export function apiIssueRole(words) {
+  if (!words) return { files: false, owns: false };
+  const { paths, method, fields } = readApiCall(words);
+  if (/^(?:GET|DELETE)$/.test(method)) return { files: false, owns: false };
+  const ends = (re) => paths.some((p) => re.test(p));
+  const files = ends(/(?:^|\/)issues$/i);
+  const named = fields.some(([name]) => /^(?:milestone|assignees?(?:\[\])?)$/.test(name));
+  return { files, owns: ends(/(?:^|\/)issues\/.+\/assignees$/i) || (named && ends(/(?:^|\/)issues(?:\/[^/]+)?$/i)) };
 }

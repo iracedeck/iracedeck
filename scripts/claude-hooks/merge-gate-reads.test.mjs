@@ -611,7 +611,8 @@ describe("prChangedFiles", { timeout: 20_000 }, () => {
     // No origin to fetch from.
     expect(read("f".repeat(40), m1)).toEqual({
       ok: false,
-      reason: "git could not fetch the PR's head and base from origin, or complete a shallow clone",
+      reason:
+        "git could not fetch the PR's head and base from origin, or complete a shallow clone (run `git fetch --unshallow origin`)",
     });
     // A head with nothing of its own: the base itself.
     expect(read(m1, m1)).toEqual({ ok: false, reason: "git lists no file the PR changes" });

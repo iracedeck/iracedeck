@@ -86,8 +86,8 @@ export async function readPr(read, repo, number, wait = sleep) {
     baseRefName: pr.base.ref,
     baseRefOid: pr.base.sha,
     reviewDecision: reviewDecision(reviews),
-    // GitHub merges no draft, so one is as blocked as any.
-    mergeStateStatus: pr.draft ? "BLOCKED" : mergeState.toUpperCase(),
+    isDraft: pr.draft === true,
+    mergeStateStatus: mergeState.toUpperCase(),
     statusCheckRollup: [
       ...runs.map((r) => ({
         __typename: "CheckRun",

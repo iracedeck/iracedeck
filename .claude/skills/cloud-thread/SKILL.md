@@ -1,6 +1,6 @@
 ---
 name: cloud-thread
-description: Use when working on this repository in a cloud container (a claude.ai project thread, or Claude Code on the web), before the first change: what differs from the issue workflow on Niklas's PC, and what does not protect you there.
+description: Use when working on this repository in a claude.ai project thread (a cloud container), before the first change: what differs from the issue workflow on Niklas's PC, and what does not protect you there.
 ---
 
 # Working on an issue in a cloud thread
@@ -9,7 +9,9 @@ The workflow is the one in `.claude/rules/issue-workflow.md`, with the same gate
 
 ## 1. Check that the guards run
 
-A project thread does not run the repository's hooks. The *iRaceDeck* cloud environment installs them as user hooks (`scripts/cloud-setup.mjs`). Check once, first:
+A project thread does not run the repository's hooks. The *iRaceDeck* cloud environment installs them as user hooks (`scripts/cloud-setup.mjs`). Use that environment for project threads only: a plain Claude Code on the web session runs the repository's hooks itself, and with it every hook would run twice.
+
+Check once, first:
 
 ```bash
 jq --version
@@ -37,7 +39,7 @@ jq --version
 Still `../ir-<n>`, so the guards, the reviews and the role agents work unchanged. The thread's branch is checked out in the main checkout, so free it first:
 
 ```bash
-git fetch origin master
+git fetch --unshallow origin   # the clone starts shallow; plain `git fetch origin` once it is complete
 git switch --detach origin/master
 git worktree add ../ir-<n> <the thread's branch>
 ```
@@ -71,5 +73,5 @@ Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/acti
 ## What nothing here stops
 
 - **A push or a merge to `master`.** GitHub's rule for `master` lets Niklas's account through, and the thread acts as that account. The guards and this skill are what hold it back; GitHub does not.
-- **A guard's edge.** An API call whose endpoint is in a variable, a request body from a file, `curl` with a token. CI's *PR title and specs* check catches a bad title or a stray spec (after fixing a title, re-run its failed job: `gh api -X POST repos/iracedeck/iracedeck/actions/runs/<id>/rerun-failed-jobs`); nothing catches the rest.
+- **A guard's edge.** An API call whose endpoint is wholly in a variable, a request body from a file, `curl` with a token. CI's *PR title and specs* check catches a bad title or a stray spec (after fixing a title, re-run its failed job: `gh api -X POST repos/iracedeck/iracedeck/actions/runs/<id>/rerun-failed-jobs`); nothing catches the rest.
 - **A stale environment.** The container is a snapshot. A change to the hook wiring in `.claude/settings.json` reaches it when the environment is next rebuilt; a change to a guard script reaches it at once.

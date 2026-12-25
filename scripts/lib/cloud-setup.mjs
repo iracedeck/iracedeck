@@ -10,7 +10,16 @@
  * the user's settings are the container's, not the repository's.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 /** What marks a hook command as one of the repository's guards. */
@@ -95,7 +104,12 @@ export function installToolchain({ root, toolsDir, binDir, arch, run }) {
     const wanted = listedSha256(run("curl", [...curl, `${from}/SHASUMS256.txt`]), `${name}.tar.gz`);
     const got = createHash("sha256").update(readFileSync(archive)).digest("hex");
     if (got !== wanted) throw new Error(`${name}.tar.gz does not match its published checksum`);
-    run("tar", ["-xzf", archive, "-C", toolsDir]);
+    // Into a directory of its own, moved once whole, so a run cut short leaves nothing that looks installed.
+    const unpacked = mkdtempSync(path.join(toolsDir, "unpack-"));
+    run("tar", ["-xzf", archive, "-C", unpacked]);
+    rmSync(home, { recursive: true, force: true });
+    renameSync(path.join(unpacked, name), home);
+    rmSync(unpacked, { recursive: true, force: true });
     rmSync(archive);
   }
   const bin = path.join(home, "bin");

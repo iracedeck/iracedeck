@@ -59,6 +59,7 @@ describe("the gh api guard", () => {
     `gh api $FLAGS ${R}/pulls/7/merge`,
     `gh api --$X PUT ${R}/pulls/7/merge`,
     `gh api -X $METHOD ${R}/pulls/7/merge`,
+    `gh api -X PUT ${R}/pulls/7/merge?x=$Q`,
   ])("refuses the merge %s", (command) => expect(verdict(command)).toMatch(/scripts\/merge-pr\.mjs/));
 
   it.each([
@@ -92,7 +93,29 @@ describe("the gh api guard", () => {
     `gh api ${R}/git/tags -f tag=v1`,
     `gh api repos/$REPO/git/refs -f ref=refs/tags/v1.2.3 -f sha=1`,
     `gh api ${R}/releases -f tag_name=v1.2.3`,
-  ])("asks on %s", (command) => expect(verdict(command)?.ask).toMatch(/cuts a release/));
+    `gh api ${R}/git/refs -f ref="$REF" -f sha=1`,
+    `gh api -X DELETE ${R}/git/refs/tags/v1.2.3`,
+    `gh api -X PATCH ${R}/releases/123 -F draft=false`,
+  ])("asks on %s", (command) => expect(verdict(command)?.ask).toMatch(/can cut a release/));
+
+  it.each([`gh api -X PUT ${R}/pulls/7/$A`, `gh api -X PUT "${R}/pulls/7/merge$Q"`, `gh api -X $M ${R}/pulls/7/$A`])(
+    "refuses the PUT whose end it cannot read: %s",
+    (command) => expect(verdict(command)).toMatch(/write it out/),
+  );
+
+  it.each([`gh api -X PATCH ${R}/issues/$N -F milestone=3`, `gh api -X PATCH ${R}/pulls/$N -f body=x`])(
+    "passes a write whose number is a variable: %s",
+    (command) => expect(verdict(command)).toBeNull(),
+  );
+
+  it.each([
+    `n=$(gh api ${R}/issues -f title=x --jq .number) && gh api ${R}/issues/$n/assignees -f "assignees[]=me"`,
+    `n=$(gh api ${R}/issues -f title=x --jq .number) && gh api -X PATCH ${R}/issues/$n -F milestone=3`,
+    `gh issue create -t x -b y && gh api -X PATCH ${R}/issues/7 -F milestone=3`,
+    `gh api ${R}/issues -f title=x && gh issue edit 7 --milestone 3.12`,
+  ])("refuses filing and owning in one command: %s", (command) =>
+    expect(verdict(command)).toMatch(/implementation STARTS/),
+  );
 
   it.each(["-F milestone=3", `-f "assignees[]=me"`, "-f assignee=me"])("refuses an issue filed with %s", (field) =>
     expect(verdict(`gh api ${R}/issues -f title=x ${field}`)).toMatch(/implementation STARTS/),

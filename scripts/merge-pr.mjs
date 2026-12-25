@@ -50,6 +50,11 @@ export async function mergePr(argv, deps) {
     log(`Not merging PR #${args.number}: it could not be read whole, or GitHub has not worked out if it can merge.`);
     return 1;
   }
+  // Not left to the gate: `--admin` sets a missing approval aside, and would a draft with it.
+  if (pr.isDraft) {
+    log(`Not merging PR #${args.number}: it is a draft.`);
+    return 1;
+  }
   const method = pr.headRefName?.startsWith("release/") ? "merge" : "squash";
   const command = `gh pr merge ${args.number} --${method} --match-head-commit ${pr.headRefOid}${args.admin ? " --admin" : ""}`;
   const verdict = mergeGateVerdict(command, { ...deps.gate, cwd: deps.cwd, shell: BASH, prView: () => pr });
@@ -64,8 +69,17 @@ export async function mergePr(argv, deps) {
   // GitHub refuses the merge when the head is no longer the one judged.
   const res = deps.merge(args.number, method, pr.headRefOid);
   if (!res.ok) {
-    log(`GitHub refused the merge of PR #${args.number}: ${(res.err || res.out).trim()}`);
-    return 1;
+    // A lost answer is no refusal: the merge may have happened.
+    const why = (res.err || res.out).trim();
+    const now = await deps.readPr(args.number);
+    if (now?.state !== "MERGED") {
+      log(
+        now
+          ? `PR #${args.number} is not merged: ${why}`
+          : `PR #${args.number} may or may not be merged, look before anything else: ${why}`,
+      );
+      return 1;
+    }
   }
   log(`Merged PR #${args.number} (${pr.title}) at ${pr.headRefOid}.`);
   log("Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.");
