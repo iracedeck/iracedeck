@@ -828,6 +828,60 @@ describe("FLAG_CONTRACTS yellow-cleared delivery + waving debounce (issue #671)"
     ]);
   });
 
+  // Issue #1871 — the all-clear re-reads the live yellow bits when it comes to
+  // speak, so a clear that waited while a yellow came back is never heard.
+  describe("speak-time gate (issue #1871)", () => {
+    /** Queue a clear behind a line holding the Voice bus, with the track clear. */
+    function queueClearBehindBlocker(): void {
+      engine.defineScenario({
+        id: "test.blocker",
+        when: { event: "incident.occurred" },
+        channel: AudioChannel.Voice,
+        bus: AudioBus.Voice,
+        base: "voice/{voice}",
+        weight: WEIGHT.SAFETY,
+        sequence: ["flags/red-01.mp3"],
+      });
+      mockLatestTelemetry.mockReturnValue({ SessionFlags: Flags.Servicible });
+
+      bus.publishEvent("incident.occurred", { delta: 1, points: 1, type: "off-track" });
+      bus.publishEvent("flag.yellow.cleared", {});
+    }
+
+    it.each([
+      ["Yellow", Flags.Yellow],
+      ["YellowWaving", Flags.YellowWaving],
+      ["Caution", Flags.Caution],
+      ["CautionWaving", Flags.CautionWaving],
+    ])("a queued clear is refused when %s is out again by the time the bus idles", (_name, bit) => {
+      queueClearBehindBlocker();
+      mockLatestTelemetry.mockReturnValue({ SessionFlags: Flags.Servicible | bit });
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual(["voice/luca/flags/red-01.mp3"]);
+    });
+
+    it("a queued clear plays when the track stayed clear", () => {
+      queueClearBehindBlocker();
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([
+        "voice/luca/flags/red-01.mp3",
+        "voice/luca/flags/yellow-cleared-01.mp3",
+      ]);
+    });
+
+    it("a refused clear is dropped, not kept — the yellow going again does not bring it back", () => {
+      queueClearBehindBlocker();
+      mockLatestTelemetry.mockReturnValue({ SessionFlags: Flags.YellowWaving });
+      flush(audio);
+      mockLatestTelemetry.mockReturnValue({ SessionFlags: 0 });
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual(["voice/luca/flags/red-01.mp3"]);
+    });
+  });
+
   it.each([
     { event: "flag.yellow-waving.raised" as const, clip: "voice/luca/flags/yellow-waving-01.mp3" },
     { event: "flag.caution-waving.raised" as const, clip: "voice/luca/flags/caution-waving-01.mp3" },
