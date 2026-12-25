@@ -498,6 +498,44 @@ describe("createSessionProfileReactor", () => {
       expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Car Selector SD"]]);
     });
 
+    it("returns a deck the user moved while it was off to the profile they moved it to", async () => {
+      const h = harness({ kind: "race" });
+
+      h.state.current.set("sd-1", "iRaceDeck Default SD");
+      await h.tick();
+      h.state.settings = leaveOut(SD);
+      await h.tick();
+      h.state.current.set("sd-1", "iRaceDeck Car Selector SD");
+      h.state.settings = settingsWith();
+      await h.tick();
+      h.state.current.set("sd-1", "iRaceDeck Race SD");
+      h.state.kind = "practice";
+      await h.tick();
+      h.switchProfile.mockClear();
+      await h.exit();
+
+      expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Car Selector SD"]]);
+    });
+
+    it("switches a deck once when it is turned off and on again while an earlier deck's switch is in flight", async () => {
+      const h = harness({ kind: "race", decks: [SD, XL] });
+      let release: (() => void) | undefined;
+
+      h.switchProfile.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      await h.tick();
+      h.state.settings = leaveOut(XL);
+      await h.tick();
+      h.state.settings = settingsWith();
+      await h.tick();
+      release?.();
+      await settle();
+
+      expect(h.switchProfile.mock.calls).toEqual([
+        ["sd-1", "iRaceDeck Race SD", 0],
+        ["xl-1", "iRaceDeck Race XL", 0],
+      ]);
+    });
+
     it("switches a deck turned off and on again while the session had no kind", async () => {
       const h = harness({ kind: "race" });
 

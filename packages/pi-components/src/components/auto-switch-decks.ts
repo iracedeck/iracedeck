@@ -88,7 +88,7 @@ export function autoSwitchDeckRows(
 
 export class AutoSwitchDecks extends HTMLElement {
   private connected: ConnectedDeck[] = [];
-  /** `undefined` until the setting has arrived: a write before then would drop the stored decks. */
+  /** `undefined` until the first push: a write before it would drop the stored decks. */
   private excluded: Deck[] | undefined;
   /** Unplugged decks turned back on in this window. */
   private readonly kept = new Map<string, Deck>();

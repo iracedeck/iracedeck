@@ -84,19 +84,26 @@ interface SwitchedDeck {
   readonly type: number;
   /** The deck's profile before its first automatic switch; `undefined` when the plugin did not know it. */
   readonly previous: string | undefined;
+  /** The profile the reactor last put it on. */
+  readonly current: string;
+}
+
+/** The decks one pass gives a pair to. A deck belongs to the pass that marked it last. */
+interface Pass {
+  readonly pair: string;
 }
 
 export function createSessionProfileReactor(deps: SessionProfileReactorDeps): SessionProfileReactor {
   const { logger } = deps;
 
   // The (kind, mapped profile) pair the mapping currently names, as one key;
-  // "" = nothing acted on yet. Each deck records the key it was last given, so
+  // "" = nothing acted on yet. Each deck records the pass that last gave it one, so
   // a deck is acted on once per pair: a manual switch mid-session is never
   // fought, while a deck that connects after the pair was first seen (the
   // plugin started mid-session, before the app reported its decks) still gets
   // it.
   let currentPair = "";
-  const appliedPair = new Map<string, string>();
+  const appliedPass = new Map<string, Pass>();
   // The raw session type last named in the "classified as nothing" debug line,
   // so an unknown session logs once rather than at every tick.
   let lastUnclassifiedType = "";
@@ -105,23 +112,44 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
   // since been superseded, stops before it touches another deck or newer state.
   let epoch = 0;
   const switched = new Map<string, SwitchedDeck>();
+  // Decks left out at some point since the reactor last switched them.
+  const wasLeftOut = new Set<string>();
   let unsubscribers: Array<() => void> = [];
 
   const resetSession = (): void => {
     currentPair = "";
-    appliedPair.clear();
+    appliedPass.clear();
     lastUnclassifiedType = "";
     switched.clear();
+    wasLeftOut.clear();
   };
 
   const isLeftOut = (deckId: string): boolean =>
     deps.getSettings().profileAutoSwitchExcludedDecks.some((deck) => deck.id === deckId);
 
-  // Turning a left-out deck back on switches it at once. What it was on before
-  // its first switch stays in `switched`: by then the plugin knows it to be on
-  // the session's profile, so a fresh record would return it to that one.
-  const reopenLeftOutDecks = (settings: ProfileAutoSwitchSettings): void => {
-    for (const { id } of settings.profileAutoSwitchExcludedDecks) appliedPair.delete(id);
+  // Turning a left-out deck back on switches it at once.
+  const noteLeftOutDecks = (settings: ProfileAutoSwitchSettings): void => {
+    for (const { id } of settings.profileAutoSwitchExcludedDecks) {
+      appliedPass.delete(id);
+
+      if (switched.has(id)) wasLeftOut.add(id);
+    }
+  };
+
+  /**
+   * The profile to return a deck to. The one recorded at its first switch
+   * holds for the session, unless the user moved the deck while it was left
+   * out: then it is the profile they chose.
+   */
+  const profileToReturnTo = (deckId: string): string | undefined => {
+    const known = switched.get(deckId);
+    const current = deps.getCurrentProfile(deckId);
+
+    if (!known) return current;
+
+    const moved = wasLeftOut.has(deckId) && current !== undefined && current !== known.current;
+
+    return moved ? current : known.previous;
   };
 
   const noteUnclassified = (): void => {
@@ -133,7 +161,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     logger.debug(`Session type "${raw}" has no session kind; the profile is left as it is`);
   };
 
-  const switchDecks = async (decks: readonly SessionProfileDeck[], profile: string): Promise<void> => {
+  const switchDecks = async (decks: readonly SessionProfileDeck[], profile: string, pass: Pass): Promise<void> => {
     const startedIn = epoch;
 
     logger.info("Switching decks to the session's profile");
@@ -141,9 +169,12 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     for (const deck of decks) {
       if (epoch !== startedIn) return;
 
-      // Left out while an earlier deck's switch was in flight.
+      // Left out while an earlier deck's switch was in flight, and perhaps
+      // turned on again since: then a later pass has it.
+      if (appliedPass.get(deck.id) !== pass) continue;
+
       if (isLeftOut(deck.id)) {
-        appliedPair.delete(deck.id);
+        appliedPass.delete(deck.id);
         continue;
       }
 
@@ -156,9 +187,8 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
 
       const first = !switched.has(deck.id);
 
-      if (first) {
-        switched.set(deck.id, { type: deck.type, previous: deps.getCurrentProfile(deck.id) });
-      }
+      switched.set(deck.id, { type: deck.type, previous: profileToReturnTo(deck.id), current: manifestName });
+      wasLeftOut.delete(deck.id);
 
       try {
         await deps.switchProfile(deck.id, manifestName, 0);
@@ -191,7 +221,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         return;
       }
 
-      reopenLeftOutDecks(settings);
+      noteLeftOutDecks(settings);
 
       const kind = deps.getSessionKind();
 
@@ -214,15 +244,17 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         );
       }
 
-      const pending = deps.listDecks().filter((deck) => !isLeftOut(deck.id) && appliedPair.get(deck.id) !== pair);
+      const pending = deps.listDecks().filter((deck) => !isLeftOut(deck.id) && appliedPass.get(deck.id)?.pair !== pair);
 
       if (pending.length === 0) return;
 
-      for (const deck of pending) appliedPair.set(deck.id, pair);
+      const pass: Pass = { pair };
+
+      for (const deck of pending) appliedPass.set(deck.id, pass);
 
       if (profile === "") return;
 
-      void switchDecks(pending, profile).catch((error: unknown) => {
+      void switchDecks(pending, profile, pass).catch((error: unknown) => {
         logger.error(`Automatic profile switch failed: ${String(error)}`);
       });
     } catch (error) {
