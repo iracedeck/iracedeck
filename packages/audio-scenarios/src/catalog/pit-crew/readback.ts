@@ -234,7 +234,7 @@ export function resolveTirePattern(s: PitReadbackSnapshot): TirePatternKey | nul
  * than fabricating a "no fuel, no tires" string.
  */
 const EMPTY_SNAPSHOT: PitReadbackSnapshot = {
-  fuel: { queued: false },
+  fuel: { queued: false, auto: false },
   tires: { lf: false, rf: false, lr: false, rr: false },
   compoundChange: null,
   fastRepair: { queued: false, available: false },

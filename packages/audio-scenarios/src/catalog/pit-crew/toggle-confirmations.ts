@@ -3,7 +3,7 @@
  * driver toggles a pit-service option (issues #464, #468; scripted since
  * #1065) — and, beside them, the four lines for iRacing's autofuel being
  * switched on or off (issue #474), which are NOT confirmations and stay out of
- * `TOGGLE_CONFIRMATION_CONTRACTS` (see `AUTO_FUEL_CONTRACTS` below).
+ * `TOGGLE_CONFIRMATION_CONTRACTS` (see `buildAutoFuelContracts` below).
  *
  * The code below decides WHICH toggle fired and how the confirmation is
  * scheduled; WHAT the engineer says lives in the active voice's
@@ -35,7 +35,7 @@
  *
  * Those five groups are the twenty-four `TOGGLE_CONFIRMATION_CONTRACTS`.
  * Registered apart from them, with a clip-source list of their own:
- *   - `AUTO_FUEL_CONTRACTS` — autofuel being switched on or off, via
+ *   - `buildAutoFuelContracts` — autofuel being switched on or off, via
  *     `pitService.autoFuelSwitched`: four contracts, one per (switched to,
  *     fuel request left at) pair, because the line says both facts (see
  *     `autoFuelContract`). The bundled script speaks the bare line with no
@@ -43,15 +43,17 @@
  *     "Got it." is what marks it as autofuel's news rather than an answer.
  *     They answer to their own opt-in, not the pit-service requests one,
  *     which is why they are not part of the family array `registerPitCrew`
- *     wraps with it.
+ *     wraps with it. Built by `buildAutoFuelContracts` over two live reads,
+ *     since each checks its line is still true before it plays (issue #1869).
  *
  * All registered contracts use the default weight (`WEIGHT.NORMAL`) so
  * higher-weight pit-lane callouts still take precedence.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
-import type { SimEventOf } from "@iracedeck/event-bus";
+import type { PitReadbackSnapshot, SimEventOf } from "@iracedeck/event-bus";
 
-import type { ScenarioContract } from "../../dsl.js";
+import type { ScenarioContract, SpeakGate } from "../../dsl.js";
+import { READBACK_MAX_QUEUE_WAIT_MS } from "./readback.js";
 
 // ── Fuel toggle (registered) ────────────────────────────────────────────
 
@@ -102,6 +104,39 @@ const AUTO_FUEL_DESCRIPTIONS: Record<AutoFuelCase, string> = {
 };
 
 /**
+ * The autofuel family's live reads, both asked when a line is about to play
+ * (issue #1869).
+ */
+export type AutoFuelContractDeps = {
+  /** The pit readback's own snapshot; `null` before the translator has telemetry. */
+  getReadbackSnapshot: () => PitReadbackSnapshot | null;
+  /** Whether the car is in its pit stall; `null` while unknown, which reads as not in it. */
+  getPlayerInPitStall: () => boolean | null;
+};
+
+/**
+ * The speak-time gate every autofuel contract carries (issue #1869): the line
+ * is a statement about the next stop's fuel, so it plays only while that plan
+ * is still the one it states and the car has not reached its box. This is what
+ * makes the 30 s wait safe. The stop uses autofuel up as it begins and clears
+ * the request as it is served, so a line about the stop just made no longer
+ * matches; "Auto fuel is off. We're not refueling" can still match, and is
+ * then true of the next stop. With no snapshot nothing vouches for the plan,
+ * so nothing is said.
+ */
+function planStillStands(deps: AutoFuelContractDeps, on: boolean, refuel: boolean): SpeakGate {
+  return {
+    description:
+      "Dropped if autofuel or the fuel request changed again, or the car reached its pit stall, while the line waited for the radio.",
+    admit: () => {
+      const fuel = deps.getReadbackSnapshot()?.fuel;
+
+      return fuel !== undefined && fuel.auto === on && fuel.queued === refuel && deps.getPlayerInPitStall() !== true;
+    },
+  };
+}
+
+/**
  * One contract for autofuel being switched on or off for the next stop. The
  * callout is about that switch, never about the fuel bit: while autofuel is
  * armed the translator publishes NOTHING for a fuel flip, because the sim
@@ -117,10 +152,17 @@ const AUTO_FUEL_DESCRIPTIONS: Record<AutoFuelCase, string> = {
  *
  * `family: "pit-service.fuel"` is shared with the manual pair on purpose: a
  * burst replaces its in-flight family-mate instead of stacking, and a press
- * right after a switch replaces the autofuel line. Not queueable — a stale
- * autofuel line replayed half a minute later is worse than silence.
+ * right after a switch replaces the autofuel line.
+ *
+ * On the pit approach the sim makes the switch by itself, usually with the
+ * entry readback already on the air; the line then says what changed in the
+ * plan being read (issue #1869).
+ * Being heavier than the readback it waits for it although it is not
+ * queueable, and it may wait exactly as long as the readback itself
+ * ({@link READBACK_MAX_QUEUE_WAIT_MS}): the longest recap runs past the 8 s
+ * default. Behind an equal or heavier line `queueable: false` still drops it.
  */
-function autoFuelContract(on: boolean, refuel: boolean): ScenarioContract {
+function autoFuelContract(deps: AutoFuelContractDeps, on: boolean, refuel: boolean): ScenarioContract {
   const key: AutoFuelCase = `${on ? "on" : "off"}-${refuel ? "refuel" : "no-refuel"}`;
 
   return {
@@ -133,11 +175,13 @@ function autoFuelContract(on: boolean, refuel: boolean): ScenarioContract {
         return data.on === on && data.refuel === refuel;
       },
     },
+    speakGate: planStillStands(deps, on, refuel),
     description: AUTO_FUEL_DESCRIPTIONS[key],
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
     family: "pit-service.fuel",
+    maxQueueWaitMs: READBACK_MAX_QUEUE_WAIT_MS,
   };
 }
 
@@ -146,17 +190,22 @@ function autoFuelContract(on: boolean, refuel: boolean): ScenarioContract {
  * part of {@link TOGGLE_CONFIRMATION_CONTRACTS}: `registerPitCrew` wraps that
  * array with the pit-service requests opt-in, and these answer to their own
  * (`calloutEnabledPitServiceAutoFuel`) — the two preferences are independent
- * in both directions.
+ * in both directions. `registerPitCrew` builds them with the sim's readers.
  */
-export const AUTO_FUEL_CONTRACTS: readonly ScenarioContract[] = [
-  autoFuelContract(true, true),
-  autoFuelContract(true, false),
-  autoFuelContract(false, true),
-  autoFuelContract(false, false),
-];
+export function buildAutoFuelContracts(deps: AutoFuelContractDeps): readonly ScenarioContract[] {
+  return [
+    autoFuelContract(deps, true, true),
+    autoFuelContract(deps, true, false),
+    autoFuelContract(deps, false, true),
+    autoFuelContract(deps, false, false),
+  ];
+}
 
-/** Contract ids exported for tests so a typo here surfaces as a test failure. */
-export const AUTO_FUEL_SCENARIO_IDS: readonly string[] = AUTO_FUEL_CONTRACTS.map((c) => c.id);
+/** Contract ids exported for tests so a typo here surfaces as a test failure. Derived from a build with no sim wired. */
+export const AUTO_FUEL_SCENARIO_IDS: readonly string[] = buildAutoFuelContracts({
+  getReadbackSnapshot: () => null,
+  getPlayerInPitStall: () => null,
+}).map((c) => c.id);
 
 /**
  * The clip sources the autofuel scripts draw from — one bare line per

@@ -47,6 +47,7 @@ import {
 
 import type { TranslatorState } from "../state.js";
 import { DAMAGE_REPAIR_MASK } from "./damage.js";
+import { isAutoFuelActive } from "./toggles.js";
 import type { EmitFn, PendingEvent } from "./types.js";
 
 /**
@@ -116,7 +117,7 @@ export function buildSnapshot(telemetry: TelemetryData): PitReadbackSnapshot {
   const isCompoundChange = hasAnyTireBit && compound !== playerCompound;
 
   return {
-    fuel: { queued: (flags & PitSvFlags.FuelFill) !== 0 },
+    fuel: { queued: (flags & PitSvFlags.FuelFill) !== 0, auto: isAutoFuelActive(telemetry) },
     tires: {
       lf: (flags & PitSvFlags.LFTireChange) !== 0,
       rf: (flags & PitSvFlags.RFTireChange) !== 0,

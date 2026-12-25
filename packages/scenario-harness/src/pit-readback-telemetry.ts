@@ -16,7 +16,10 @@
  * Limitation: `PitReadbackSnapshot.windshield.available` has no telemetry
  * source — `buildSnapshot()` hardcodes it to `true`. The UI's "Available"
  * checkbox under Windshield is therefore non-functional from the snapshot's
- * point of view; this translator silently drops it.
+ * point of view; this translator silently drops it. `fuel.auto` (issue #1869)
+ * is left alone too, as `hasDamage` is: the composer has no autofuel control,
+ * the readback never speaks it, and writing it would disarm the autofuel a
+ * button armed, which the translator announces.
  */
 import type { PitReadbackSnapshot } from "@iracedeck/event-bus";
 import { EngineWarnings, PitSvFlags, type TelemetryData } from "@iracedeck/iracing-sdk";
