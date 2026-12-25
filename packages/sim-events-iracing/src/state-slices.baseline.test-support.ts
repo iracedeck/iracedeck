@@ -224,6 +224,7 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "trackWetnessInitialized",
   "whiteLastLapFired",
   "whiteRaisedAt",
+  "whiteRaisedMostLaps",
   "windshieldDebounce",
   "yellowClearPendingSince",
   "yellowEpisodeFullCourse",

@@ -3228,6 +3228,7 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     whiteLastLapFired: self.state.whiteLastLapFired,
     playerFinalLapStarted: self.state.playerFinalLapStarted,
     whiteRaisedAt: self.state.whiteRaisedAt,
+    whiteRaisedMostLaps: self.state.whiteRaisedMostLaps,
     // The standing-start countdown cluster (issue #829): the countdown runs
     // PRE-guard and keeps counting while the user sits in the garage (a
     // replay-mode view), so both replay edges must leave it alone — a

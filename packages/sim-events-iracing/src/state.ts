@@ -2121,6 +2121,13 @@ export type TranslatorState = {
    * can't preempt the still-playing heads-up. Reset when the bit drops.
    */
   whiteRaisedAt: number;
+  /**
+   * The most laps any car had completed when {@link whiteRaisedAt} was set
+   * (issue #1773); `-1` when none was. A higher count at the player's crossing
+   * means the leader has started the final lap, which is what lets a crossing
+   * inside the gap set {@link playerFinalLapStarted}. Reset with the timestamp.
+   */
+  whiteRaisedMostLaps: number;
 
   // ── Full-course caution (issue #1127) ───────────────────────────────────
   /** Whether the caution diff has seeded its baselines. The first tick never emits. */
@@ -3403,6 +3410,7 @@ export function createInitialState(): TranslatorState {
     whiteLastLapFired: false,
     playerFinalLapStarted: false,
     whiteRaisedAt: 0,
+    whiteRaisedMostLaps: -1,
 
     cautionInitialized: false,
     cautionPaceCarSurface: null,

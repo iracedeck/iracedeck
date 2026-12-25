@@ -93,6 +93,7 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "whiteLastLapFired",
     "playerFinalLapStarted",
     "whiteRaisedAt",
+    "whiteRaisedMostLaps",
   ],
   // With the catch-up below: the largest partial keep of the replay wipe;
   // `cautionPhase` is read by `diff/flags.ts`, `diff/laps.ts` and

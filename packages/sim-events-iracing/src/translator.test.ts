@@ -43,7 +43,7 @@ import {
   CAUTION_EVENTS,
 } from "./diff/caution.js";
 import { DAMAGE_DEBOUNCE_MS } from "./diff/damage.js";
-import { WHITE_LAST_LAP_MIN_GAP_MS, YELLOW_CLEARED_HOLD_MS } from "./diff/flags.js";
+import { YELLOW_CLEARED_HOLD_MS } from "./diff/flags.js";
 import { INCIDENT_BURST_QUIET_MS } from "./diff/incidents.js";
 import { stepLiveProgress, stepReplayProgress } from "./diff/line-progress.js";
 import { OVERTAKE_HOLD_MS } from "./diff/overtakes.js";
@@ -1982,24 +1982,17 @@ describe("sim-events-iracing translator", () => {
     });
 
     it("sets the race marker at a crossing during a failed session-info read, and answers true there (issue #1773)", () => {
-      vi.useFakeTimers({ now: Date.now() });
+      const controller = start("Race");
+      const racing = { SessionState: SessionState.Racing, LapCompleted: 10 };
+      controller.__tick(telemetry(racing));
 
-      try {
-        const controller = start("Race");
-        const racing = { SessionState: SessionState.Racing, LapCompleted: 10 };
-        controller.__tick(telemetry(racing));
+      controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(false);
 
-        controller.__setSessionInfo(null);
-        controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White }));
-        expect(isPlayerFinalLapStarted()).toBe(false);
-
-        vi.advanceTimersByTime(WHITE_LAST_LAP_MIN_GAP_MS);
-        controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White, LapCompleted: 11 }));
-        expect(liveState().playerFinalLapStarted).toBe(true);
-        expect(isPlayerFinalLapStarted()).toBe(true);
-      } finally {
-        vi.useRealTimers();
-      }
+      controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White, LapCompleted: 11 }));
+      expect(liveState().playerFinalLapStarted).toBe(true);
+      expect(isPlayerFinalLapStarted()).toBe(true);
     });
 
     it("forgets the kept type on a session change (issue #1773)", () => {

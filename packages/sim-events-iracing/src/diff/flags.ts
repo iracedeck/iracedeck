@@ -110,10 +110,11 @@
  * {@link WHITE_LAST_LAP_MIN_GAP_MS} so a crossing landing while the
  * heads-up is still playing skips the second line instead of preempting it
  * mid-sentence. Only the line is skipped: the sticky
- * `playerFinalLapStarted` marker is still set at such a crossing when the
- * player leads or the leader has started their final lap (issue #1773). Should the bit ever land at/after the race leader's scored
- * crossing, the leader skip (`leaderTookTheLine`) speaks only the last-lap
- * line — a safety net mirroring the checkered grace. Practice/qualifying
+ * `playerFinalLapStarted` marker is still set at such a crossing once the
+ * leader, the player included, has started their final lap (issue #1773).
+ * Should the bit ever land at/after the race leader's scored crossing, the
+ * leader skip (`leaderTookTheLine`) speaks only the last-lap line — a safety
+ * net mirroring the checkered grace. Practice/qualifying
  * keep the single raise-time callout: their white is shown to the player
  * when THEY start their own final lap, so a split would swallow the callout
  * entirely (the last-lap scenario is race-only).
@@ -293,6 +294,26 @@ function resolveActiveFlags(
   if (flags.has("green") && flags.has("blue")) flags.delete("blue");
 
   return { flags, yellowScope, anyYellow, fullCourseYellow };
+}
+
+/**
+ * The most laps any car has completed, the player's own count included; `-1`
+ * when no count is readable. A rise past its value at the white is the leader
+ * starting the final lap. Read from the lap counters rather than from the
+ * order or `leaderWhiteFired` (issue #1773): it needs no session info, holds
+ * across a change of leader, and sees a leader who crosses on the player's own
+ * tick. `leaderWhiteFired` says only that its callout was detected, and stays
+ * false in each of those cases on purpose.
+ */
+function mostLapsCompleted(telemetry: TelemetryData): number {
+  const counts = (telemetry.CarIdxLapCompleted as readonly number[] | undefined) ?? [];
+  let most = -1;
+
+  for (const count of [telemetry.LapCompleted, ...counts]) {
+    if (typeof count === "number" && Number.isFinite(count) && count > most) most = count;
+  }
+
+  return most;
 }
 
 /** The events {@link diffFlags} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
@@ -518,6 +539,7 @@ export function diffFlags(
           } else {
             emit({ event: "flag.white.raised", data: {} });
             state.whiteRaisedAt = now;
+            state.whiteRaisedMostLaps = mostLapsCompleted(telemetry);
           }
 
           break;
@@ -635,6 +657,7 @@ export function diffFlags(
     // extended or restarted.
     state.whiteLastLapFired = false;
     state.whiteRaisedAt = 0;
+    state.whiteRaisedMostLaps = -1;
   } else if (isRaceSession && crossedThisTick && state.activeFlags.has("white") && !current.has("checkered")) {
     // `activeFlags` still holds the previous tick's set, so a crossing on the
     // raise tick itself, which predates the flag (the checkered deferral's
@@ -647,10 +670,9 @@ export function diffFlags(
     // seconds before the leader reaches the line, so a lapped car running just
     // ahead of them crosses inside the gap with one more lap to run, and the
     // sticky marker would silence its fuel calls on the lap they matter most.
-    // `leaderWhiteFired` is `diffLeaderWhite`'s, which runs after this diff:
-    // a follower crosses on a later tick than the leader. Unknown (no leader
-    // resolved) leaves the marker unset, so the fuel calls keep speaking.
-    if (headsUpDone || playerIsLeader || state.leaderWhiteFired) state.playerFinalLapStarted = true;
+    const leaderOnFinalLap = mostLapsCompleted(telemetry) > state.whiteRaisedMostLaps;
+
+    if (headsUpDone || leaderOnFinalLap) state.playerFinalLapStarted = true;
 
     if (headsUpDone && !state.whiteLastLapFired) {
       emit({ event: "flag.white-last-lap.raised", data: {} });
