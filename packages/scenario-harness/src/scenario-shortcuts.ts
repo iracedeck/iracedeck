@@ -107,6 +107,21 @@ type ScenarioShortcutBase = {
 const LIMITER_BIT_ON: BitsPatch = { setBits: EngineWarnings.PitSpeedLimiter };
 const LIMITER_BIT_OFF: BitsPatch = { clearBits: EngineWarnings.PitSpeedLimiter };
 
+/** A 1x rise of the driver's own incident count at a replay frame (issue #1854), as `replay.incident` carries it. */
+function ownIncidentRise(frame: number, sessionTimeMs: number): Record<string, unknown> {
+  return {
+    subSessionId: 86697546,
+    sessionNum: 2,
+    sessionUniqueId: 4,
+    carIdx: 7,
+    carNumberRaw: 2,
+    frame,
+    sessionTimeMs,
+    delta: 1,
+    source: "telemetry",
+  };
+}
+
 /**
  * One step of a `telemetrySequence` (issue #1127): a telemetry patch, then a
  * wait before the next step.
@@ -6109,4 +6124,19 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "A three-sector race with a car 1.8 s ahead that is 0.5 s slower than you through sector 3, no leader: the attack call naming sector 3. Press it twice in a row: the second press is silent, its picture unchanged and its lap inside the two-lap spacing after the call. Any Race Start button clears that and lets it speak again.",
     { ahead: [0, 0, -0.5] },
   ),
+
+  // ── Replay (issue #1854) ──
+  // The rise of the driver's own count as the replay recorder publishes it.
+  // The harness has no replay store, so the marker itself is not seen here:
+  // the two events are, as the plugin folds them.
+  {
+    id: "replay-own-incident-1x-then-1x",
+    category: "Replay",
+    label: "Own incident, 1x then 1x more",
+    description:
+      "Your own incident count rises by 1, and by 1 again four seconds later in the recording: one 2x incident to the replay record. With Incident markers at 2x the plugin adds its marker on the second event; at 1x on the first. No callout, and no marker in the harness itself, which keeps no replay record: look for two replay.incident events.",
+    precedingEvents: [{ event: "replay.incident", data: ownIncidentRise(41_210, 786_533) }],
+    event: "replay.incident",
+    data: ownIncidentRise(41_450, 790_533),
+  },
 ];

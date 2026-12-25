@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 71 58">
+  <desc>{"colors":{"backgroundColor":"#2a3a4a","textColor":"#ffffff","graphic1Color":"#ffffff","graphic2Color":"#e74c3c"},"locked":["graphic1Color"],"title":{"text":"MARKER\nDELETE"},"border":{"color":"#5a6a7a"}}</desc>
+  <path d="M1,1 H35 V57 L18,43 L1,57 Z" fill="{{graphic1Color}}"/>
+  <path d="M49,20 L67,38 M67,20 L49,38" fill="none" stroke="#e74c3c" stroke-width="6" stroke-linecap="round"/>
+  <rect x="1" y="9" width="34" height="27" fill="{{graphic2Color}}"/>
+  <text x="18" y="{{valueY}}" text-anchor="middle" fill="{{bandTextColor}}" font-family="Arial, sans-serif" font-size="{{valueFontSize}}" font-weight="bold">{{value}}</text>
+</svg>

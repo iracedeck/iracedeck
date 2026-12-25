@@ -97,7 +97,13 @@ describe("initReplay (#1467)", () => {
       },
       greens: { record: () => callLog.push("greens.record") },
       sessions: { record: () => callLog.push("sessions.record") },
-      incidents: { record: () => callLog.push("incidents.record") },
+      incidents: {
+        record: () => {
+          callLog.push("incidents.record");
+
+          return null;
+        },
+      },
       flushSync: () => callLog.push("flushSync"),
     };
     implement("initializeReplaySessionStore", () => store);

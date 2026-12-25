@@ -9,7 +9,8 @@
  * turn leaves the replay the way the Replay jump playback setting says
  * (#1276). The dial's screen is the shared dash box: the marker count (or
  * `k / N` while a marker's moment plays), side marks lit where a turn would
- * jump, and from the car a caption naming the press.
+ * jump, and a caption: from the car the press, in a replay where the marker
+ * being reviewed came from (#1854).
  *
  * The surface holds the per-dial-context state; the owning ReplayMarkers
  * action routes `IDeck*` dial events here, and the surface reads the replay
@@ -35,6 +36,7 @@ import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
 import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
 import { replayBusyDialMark } from "../../shared/replay-busy-mark.js";
+import { markerOriginCaption } from "./marker-origin.js";
 import {
   addMarkerAt,
   awaitMarkerStepStart,
@@ -46,9 +48,11 @@ import {
   markerIndexAt,
   previewAddMarker,
   previewDeleteMarker,
+  type ReplayContext,
   type ReplayContextResult,
   resolveJumpTarget,
   resolveMarkerViewStart,
+  reviewedMarkerOrigin,
   walkMarkers,
 } from "./replay-markers-ops.js";
 import type { ReplayMarkersDialGesture, ReplayMarkersDialSettings } from "./replay-markers-settings.js";
@@ -174,7 +178,9 @@ export function buildTriggerDescription(dial: ReplayMarkersDialSettings): DeckTr
  *   frame to step from: `anchorFrame` null, #1660, when `N` is shown);
  * - from the car, a caption naming the press when it adds. "From the car" is
  *   the context's debounced `inReplay`, so the caption does not flash in the
- *   ~300 ms after each seek while `IsReplayPlaying` reads false.
+ *   ~300 ms after each seek while `IsReplayPlaying` reads false;
+ * - in a replay, a caption saying where the marker being reviewed came from
+ *   ({@link reviewedMarkerOrigin}): `INCIDENT 2x` or `MANUAL` (#1854).
  */
 export function resolveDialView(
   context: ReplayContextResult,
@@ -198,12 +204,16 @@ export function resolveDialView(
     value = `${playing + 1} / ${markers.length}`;
   }
 
-  return {
-    value,
-    sides,
-    caption: !inReplay && dial.pressAction === "add" ? addCaption(dial.secondsBack) : "",
-    dimmed: false,
-  };
+  return { value, sides, caption: resolveCaption(context, dial), dimmed: false };
+}
+
+/** The caption line: where the reviewed marker came from in a replay, what a press adds from the car. */
+function resolveCaption(context: ReplayContext, dial: ReplayMarkersDialSettings): string {
+  if (!context.inReplay) return dial.pressAction === "add" ? addCaption(dial.secondsBack) : "";
+
+  const origin = reviewedMarkerOrigin(context);
+
+  return origin === null ? "" : markerOriginCaption(origin);
 }
 
 /**
@@ -629,7 +639,7 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
     const view = resolveDialView(context, anchor, ctx.dial);
     const value = ctx.flash ?? view.value;
     // The busy look (#1437), part of the signature as kind and position: the
-    // caption's text (Add's, from the car) stays beside it.
+    // caption's text stays beside it.
     const mark = ctx.unregisterBusy === null ? undefined : replayBusyDialMark(getReplayBusyLook(ctx.action.id));
 
     return {
@@ -640,6 +650,9 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
       // space, where the side marks would overlap it: draw none there.
       ...(view.dimmed && value === "" ? {} : { sideMarker: view.sides }),
       caption: view.caption,
+      // In a replay the origin caption comes and goes with each marker (#1854);
+      // its line is kept, so the count does not change size and place with it.
+      reserveCaptionLine: context.ok && context.inReplay,
       dimmed: view.dimmed,
       pending: ctx.preview,
       ...(mark ? { captionMark: mark } : {}),
