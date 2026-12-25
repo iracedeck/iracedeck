@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { createPitApproachState, type PitApproachState } from "../state.js";
 import { TrackType } from "../track-type.js";
-import { diffPitApproach, PIT_APPROACH_COOLDOWN_MS } from "./pit-approach.js";
+import { diffPitApproach, PIT_APPROACH_COOLDOWN_MS, PIT_APPROACH_LATE_LINE_MS } from "./pit-approach.js";
 
 const TRACK_M = 4000;
 /** Where the approach zone starts, as a lap fraction. */
@@ -214,15 +214,59 @@ describe("diffPitApproach: in the zone but not driving in", () => {
     expect(car.calls).toEqual([]);
   });
 
-  it("closes the episode on a jump inside the zone, and opens none until the car has left it", () => {
+  it("starts the distance again after a jump of the lap position inside the zone, and still calls the entry", () => {
     const car = new Drive();
 
     car.at(0, "track");
     car.at(1000, "zone");
-    expect(car.at(1100, "zone", 300)).toBe(false);
-    expect(car.at(3000, "zone", 420)).toBe(false);
+    expect(car.at(1100, "zone", 94)).toBe(true);
+    expect(car.at(3000, "zone", 150)).toBe(true);
+    expect(car.calls).toEqual([]);
+
+    car.at(4000, "pitRoad", 180);
+    expect(car.calls).toEqual([4000]);
+  });
+});
+
+describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
+  /** Into the zone, out onto the grass at 1500, then `rest`. */
+  const wide = (): Drive => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    car.at(1500, "grass", 25);
+
+    return car;
+  };
+
+  it("calls the entry at the pit-road line, once", () => {
+    const car = wide();
+
+    car.at(2000, "pitRoad", 45);
+    car.at(2500, "pitRoad", 55);
+
+    expect(car.calls).toEqual([2000]);
+    expect(car.slice.leftZoneAt).toBeNull();
+  });
+
+  it("says nothing when the line comes long after", () => {
+    const car = wide();
+
+    car.at(1500 + PIT_APPROACH_LATE_LINE_MS + 1, "pitRoad", 45);
 
     expect(car.calls).toEqual([]);
+  });
+
+  it("says nothing for a car placed in its box, or gone from the world, in between", () => {
+    for (const place of ["stall", "garage"] as const) {
+      const car = wide();
+
+      car.at(2000, place, 300);
+      car.at(2500, "pitRoad", 300);
+
+      expect(car.calls, place).toEqual([]);
+    }
   });
 });
 

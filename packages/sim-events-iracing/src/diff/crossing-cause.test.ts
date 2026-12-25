@@ -153,15 +153,33 @@ describe("a car crossed on its way into the pits (#1728)", () => {
     it("becomes pit on the tick the entry is confirmed", () => {
       const held = awaiting();
 
-      settleAwaitedPitEntries(held, { ...viewOf("pitLane", "circuit"), confirmed: [CAR] });
+      settleAwaitedPitEntries(held, facts({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } }));
 
       expect(held).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "pit" }]);
+    });
+
+    it("becomes pit for a car already in the pit lane or its stall, its confirming tick missed", () => {
+      for (const place of ["pitLane", "stall"] as const) {
+        const held = awaiting();
+
+        settleAwaitedPitEntries(held, facts({ carPitPlaces: viewOf(place) }));
+
+        expect(held, place).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "pit" }]);
+      }
+    });
+
+    it("keeps its cause for a car towed to its stall, held where it was towed from", () => {
+      const held = awaiting();
+
+      settleAwaitedPitEntries(held, facts({ carPitPlaces: viewOf("stall"), positionFrozen: new Set([CAR]) }));
+
+      expect(held).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "racing" }]);
     });
 
     it("keeps its cause once the car is back on the racing line", () => {
       const held = awaiting();
 
-      settleAwaitedPitEntries(held, viewOf("circuit"));
+      settleAwaitedPitEntries(held, facts({ carPitPlaces: viewOf("circuit") }));
 
       expect(held).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "racing" }]);
     });
@@ -169,8 +187,8 @@ describe("a car crossed on its way into the pits (#1728)", () => {
     it("goes on waiting while the approach is open, and on a tick with no view", () => {
       const held = awaiting();
 
-      settleAwaitedPitEntries(held, approaching());
-      settleAwaitedPitEntries(held, null);
+      settleAwaitedPitEntries(held, facts({ carPitPlaces: approaching() }));
+      settleAwaitedPitEntries(held, facts({ carPitPlaces: null }));
 
       expect(held).toStrictEqual(awaiting());
     });
@@ -178,7 +196,7 @@ describe("a car crossed on its way into the pits (#1728)", () => {
     it("leaves a crossing alone that awaited nothing, though the same car's entry is confirmed", () => {
       const held: Crossing[] = [{ carIdx: CAR, direction: "gained", cause: "racing" }];
 
-      settleAwaitedPitEntries(held, { ...viewOf("pitLane", "circuit"), confirmed: [CAR] });
+      settleAwaitedPitEntries(held, facts({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } }));
 
       expect(held).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "racing" }]);
     });

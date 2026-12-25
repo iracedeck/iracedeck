@@ -14,9 +14,13 @@
  * the readers of `pit-lap.ts` keep their own latches. Each decides when an
  * episode opens; this module decides how it goes on:
  *
- * 1. **A move no car can drive closes it**: a tow or a reset, judged from the
- *    last tick the car had a position on, by the landmark learner's speed
- *    ({@link PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS}) over the time between the two.
+ * 1. **A move no car can drive is a placement**: judged from the last tick the
+ *    car had a position on, by the landmark learner's speed
+ *    ({@link PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS}) over the time between the two,
+ *    plus {@link PIT_APPROACH_POSITION_SLACK_M}. One that ends in the stall or
+ *    on pit road (a tow, a reset) closes the episode. One that ends still in
+ *    the zone starts the distance again from there: the car is where a pitting
+ *    car is, but the jump proves nothing driven.
  * 2. **The pit-road line confirms it**: the car's own pit-road flag.
  * 3. **The stall confirms it**: the backstop for a remote car that blinked out
  *    of the world across the line. The player's reader never gets here with
@@ -26,9 +30,12 @@
  * 5. **The racing surface, or a surface that cannot be read, closes it**: the
  *    clip.
  *
- * A tick out of the world (`NotInWorld`) holds the episode as it is, since a
- * remote car blinks out on pit road (#1212); the speed check judges where it
- * comes back. The player's reader closes on one instead.
+ * A tick out of the world (`NotInWorld`) holds the episode, since a remote car
+ * blinks out on pit road (#1212), and the speed check judges where it comes
+ * back. After {@link PIT_APPROACH_MAX_ABSENCE_S} of them the car left rather
+ * than blinked, and the episode closes: a car towed from the zone is back in
+ * its stall later, and by then any distance reads as driven. The player's
+ * reader closes on the first one instead.
  *
  * Decision record:
  * `docs/superpowers/specs/2026-11-21-issue-1728-pit-entry-on-racing-line.md`.
@@ -49,6 +56,22 @@ import { elapsedSeconds, PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS } from "./pit-lane-lan
  * of this, it becomes twice the longest clip.
  */
 export const PIT_APPROACH_CONFIRM_M = 100;
+
+/**
+ * How much further than the plausible speed allows a car may move between two
+ * ticks, in metres. A remote car's lap position repeats and catches up, and a
+ * corrected one hops a few metres: at 60 Hz the speed alone allows 2.5 m, so
+ * either would read as a tow. Far below the way from an approach to a stall.
+ */
+export const PIT_APPROACH_POSITION_SLACK_M = 25;
+
+/**
+ * How long a car may be out of the world and still be on the approach it left,
+ * in seconds: a blink, not a tow or a disconnect. A judgement, no capture
+ * measures it. Too short loses the call for one car that blinked longer; too
+ * long announces a towed car as pitting.
+ */
+export const PIT_APPROACH_MAX_ABSENCE_S = 5;
 
 /** What one tick says about one car, as {@link stepPitApproachEpisode} reads it. */
 export type PitApproachReading = {
@@ -95,7 +118,11 @@ export function readPitApproachClock(telemetry: Pick<TelemetryData, "SessionTime
 export function openPitApproachEpisode(reading: PitApproachReading): PitApproachEpisode {
   const { pct, sessionTime, sessionTick } = reading;
 
-  return { startPct: pct, last: pct === null ? null : { pct, sessionTime, sessionTick } };
+  return {
+    startPct: pct,
+    last: pct === null ? null : { pct, sessionTime, sessionTick },
+    seen: { sessionTime, sessionTick },
+  };
 }
 
 /**
@@ -103,36 +130,49 @@ export function openPitApproachEpisode(reading: PitApproachReading): PitApproach
  * the order they are asked). Pure: the caller keeps the episode it returns.
  */
 export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: PitApproachReading): PitApproachStep {
-  const { surface, onPitRoad, pct, trackLengthM } = reading;
+  const { surface, onPitRoad, pct, sessionTime, sessionTick, trackLengthM } = reading;
 
-  if (surface === TrkLoc.NotInWorld) return { outcome: "open", episode };
-
-  const last = episode.last;
-  // Metres a second since the last position; `null` when it cannot be judged.
-  let speed: number | null = null;
-
-  if (last !== null && pct !== null && trackLengthM !== null) {
-    speed =
-      (Math.abs(pitLaneSignedDeltaPct(last.pct, pct)) * trackLengthM) /
-      elapsedSeconds(last, reading.sessionTime, reading.sessionTick);
-
-    if (Number.isNaN(speed)) speed = null;
+  if (surface === TrkLoc.NotInWorld) {
+    // `NaN` (no clock moved) is no absence that can be timed: held.
+    return elapsedSeconds(episode.seen, sessionTime, sessionTick) > PIT_APPROACH_MAX_ABSENCE_S
+      ? CLOSED
+      : { outcome: "open", episode };
   }
 
-  if (speed !== null && speed > PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS) return CLOSED;
+  const last = episode.last;
+  // Whether the car could have driven here from its last position; `null` when
+  // that cannot be judged.
+  let driven: boolean | null = null;
+
+  if (last !== null && pct !== null && trackLengthM !== null) {
+    const moved = Math.abs(pitLaneSignedDeltaPct(last.pct, pct)) * trackLengthM;
+    const elapsed = elapsedSeconds(last, sessionTime, sessionTick);
+
+    if (!Number.isNaN(moved) && !Number.isNaN(elapsed)) {
+      driven = moved <= PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS * elapsed + PIT_APPROACH_POSITION_SLACK_M;
+    }
+  }
+
+  if (driven === false) {
+    return surface === TrkLoc.AproachingPits && !onPitRoad
+      ? { outcome: "open", episode: openPitApproachEpisode(reading) }
+      : CLOSED;
+  }
 
   if (onPitRoad || surface === TrkLoc.InPitStall) return CONFIRMED;
 
   if (surface !== TrkLoc.AproachingPits) return CLOSED;
 
+  const seen = { sessionTime, sessionTick };
+
   // The first position seen in the zone starts the distance.
-  if (pct === null) return { outcome: "open", episode };
+  if (pct === null) return { outcome: "open", episode: { ...episode, seen } };
 
   if (episode.startPct === null || last === null) return { outcome: "open", episode: openPitApproachEpisode(reading) };
 
   // A move that could not be judged proves no distance, and the next tick is
   // judged from the last one that could.
-  if (speed === null) return { outcome: "open", episode };
+  if (driven === null) return { outcome: "open", episode: { ...episode, seen } };
 
   if (pitLaneSignedDeltaPct(episode.startPct, pct) * (trackLengthM as number) >= PIT_APPROACH_CONFIRM_M) {
     return CONFIRMED;
@@ -142,7 +182,8 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
     outcome: "open",
     episode: {
       startPct: episode.startPct,
-      last: { pct, sessionTime: reading.sessionTime, sessionTick: reading.sessionTick },
+      last: { pct, sessionTime, sessionTick },
+      seen,
     },
   };
 }

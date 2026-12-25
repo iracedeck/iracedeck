@@ -33,8 +33,8 @@
  * until its pit entry is confirmed, a second or three into the approach zone,
  * so a crossing on those ticks is `racing` for a car that is pitting. Such a
  * crossing carries `awaitingPitEntry`, and {@link settleAwaitedPitEntries}
- * makes it `pit` when the entry is confirmed while the change it belongs to is
- * still pending. A car that only clipped the zone keeps its cause.
+ * makes it `pit` when the entry is confirmed; the change it belongs to stays
+ * pending for that (`OVERTAKE_PIT_ENTRY_WAIT_MS`, `overtakes.ts`). A car that only clipped the zone keeps its cause.
  *
  * With no view (the tracker's seed tick, or a throw) no crossing is `pit`, so
  * a gain falls back to an ordinary pass. The incident cause (a spun or
@@ -181,11 +181,14 @@ export function detectCrossings(
 
 /**
  * Give the held crossings that awaited a pit entry their cause (#1728), in
- * place: `pit` for a car whose entry was confirmed on this tick, and for a car
- * whose approach is over without one the cause it had. Safe to run twice on a
- * tick. With no view nothing changes.
+ * place: `pit` for a car whose entry was confirmed on this tick, or that is in
+ * the pits once its approach is over (its entry was confirmed on a tick the
+ * caller did not run), and for any other car the cause it had. Safe to run
+ * twice on a tick. With no view nothing changes.
  */
-export function settleAwaitedPitEntries(held: Crossing[], view: CarPitPlaceTick | null): void {
+export function settleAwaitedPitEntries(held: Crossing[], facts: CrossingFacts): void {
+  const view = facts.carPitPlaces;
+
   if (view === null) return;
 
   for (let i = 0; i < held.length; i++) {
@@ -194,8 +197,9 @@ export function settleAwaitedPitEntries(held: Crossing[], view: CarPitPlaceTick 
     if (crossing.awaitingPitEntry !== true || view.approaching.includes(crossing.carIdx)) continue;
 
     const { awaitingPitEntry: _settled, ...settled } = crossing;
+    const pitted = view.confirmed.includes(crossing.carIdx) || classifyCrossing(crossing.carIdx, facts) === "pit";
 
-    held[i] = view.confirmed.includes(crossing.carIdx) ? { ...settled, cause: "pit" } : settled;
+    held[i] = pitted ? { ...settled, cause: "pit" } : settled;
   }
 }
 

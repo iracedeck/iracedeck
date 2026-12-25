@@ -652,6 +652,8 @@ export type PitApproachEpisode = {
    * next move is judged from. `null` until it has one.
    */
   readonly last: { readonly pct: number; readonly sessionTime: number; readonly sessionTick: number } | null;
+  /** The clocks of the last tick the car was in the world: what an absence is timed from. */
+  readonly seen: { readonly sessionTime: number; readonly sessionTick: number };
 };
 
 /**
@@ -687,6 +689,12 @@ export type PitApproachState = {
   cooldownUntil: number;
   /** The open approach episode; `null` when none is. */
   episode: PitApproachEpisode | null;
+  /**
+   * When (ms) an episode last closed on the circuit or the grass: a pit-road
+   * line crossed shortly after is still that entry. `null` when none has, and
+   * once the car was placed or an entry was confirmed.
+   */
+  leftZoneAt: number | null;
 };
 
 /** Nothing seen (issue #1728): the initial state, and the replay wipe's. */
@@ -699,6 +707,7 @@ export function createPitApproachState(): PitApproachState {
     alertFired: false,
     cooldownUntil: 0,
     episode: null,
+    leftZoneAt: null,
   };
 }
 

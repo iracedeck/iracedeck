@@ -4786,6 +4786,7 @@ function handleOrderSteps(
         orderSource,
         startGrid,
         heldForPitStop,
+        approachUnconfirmed,
         carPitPlaces,
         heldBeforeLeavingWorld: (carIdx) => heldBeforeLeavingWorld(self.state, carIdx),
         readPitLaneLandmarks: () => resolvePitLaneLandmarks(self.pitLaneLearner),

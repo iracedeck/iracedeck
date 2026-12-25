@@ -9,6 +9,7 @@ import type { PitApproachEpisode } from "../state.js";
 import {
   openPitApproachEpisode,
   PIT_APPROACH_CONFIRM_M,
+  PIT_APPROACH_MAX_ABSENCE_S,
   type PitApproachReading,
   type PitApproachStep,
   readPitApproachClock,
@@ -113,11 +114,36 @@ describe("stepPitApproachEpisode (#1728)", () => {
   });
 
   it("closes on a move no car can drive, even onto pit road or into the stall", () => {
-    expect(drive(reading(0, 0), reading(1000, 0.1))).toBe("closed");
     expect(drive(reading(0, 0), reading(1000, 0.1, { onPitRoad: true }))).toBe("closed");
     expect(drive(reading(0, 0), reading(1000, 0.1, { surface: TrkLoc.InPitStall }))).toBe("closed");
     // The control: the same move in time a car can drive it in.
     expect(drive(reading(0, 0), reading(1000, 20, { surface: TrkLoc.InPitStall }))).toBe("confirmed");
+  });
+
+  it("starts the distance again where a jump inside the zone lands", () => {
+    expect(drive(reading(0, 0), reading(300, 0.1), reading(390, 2))).toBe("open");
+    expect(drive(reading(0, 0), reading(300, 0.1), reading(390, 2), reading(401, 2.5))).toBe("confirmed");
+  });
+
+  it("takes a repeated position that catches up in one tick as driven, at the line too", () => {
+    const tick = 1 / 60;
+
+    expect(
+      drive(reading(0, 0), reading(0, tick), reading(0, 2 * tick), reading(3, 3 * tick, { onPitRoad: true })),
+    ).toBe("confirmed");
+  });
+
+  it("closes once the car has been out of the world longer than a blink, so a tow is no entry", () => {
+    const gone = { surface: TrkLoc.NotInWorld, pct: null };
+    const stall = { surface: TrkLoc.InPitStall };
+    const blink = PIT_APPROACH_MAX_ABSENCE_S - 0.5;
+
+    expect(drive(reading(0, 0), reading(0, 1, gone), reading(0, blink, gone), reading(200, blink, stall))).toBe(
+      "confirmed",
+    );
+    expect(drive(reading(0, 0), reading(0, PIT_APPROACH_MAX_ABSENCE_S + 0.1, gone))).toBe("closed");
+    // Timed from the last tick in the world, not from the arrival.
+    expect(drive(reading(0, 0), reading(40, 10), reading(0, 10 + blink, gone))).toBe("open");
   });
 
   it("proves no distance by a move it cannot time, and judges the next from the last position it could", () => {
