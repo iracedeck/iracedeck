@@ -8,7 +8,6 @@
  */
 import {
   type IncidentType,
-  type OpponentPitRelation,
   type PitBoxMark,
   type RadarState,
   type TireCorner,
@@ -692,8 +691,10 @@ export type PitApproachState = {
   cooldownUntil: number;
   /** The open approach episode; `null` when none is. */
   episode: PitApproachEpisode | null;
-  /** The open episode was called at the zone's edge, so its confirmation is not. */
+  /** The entry was already called at the zone's edge, and the car has not been back on track since. */
   calledAtZone: boolean;
+  /** When the car last came off pit road (epoch ms); `null` when not seen to. */
+  leftPitRoadAt: number | null;
 };
 
 /** Nothing seen (issue #1728): the initial state, and the replay wipe's. */
@@ -707,6 +708,7 @@ export function createPitApproachState(): PitApproachState {
     cooldownUntil: 0,
     episode: null,
     calledAtZone: false,
+    leftPitRoadAt: null,
   };
 }
 
@@ -737,21 +739,21 @@ export type CarPitPlaceState = {
    * in {@link places} stays "circuit".
    */
   episodes: (PitApproachEpisode | null)[];
+  /**
+   * Per car, by carIdx: whether its approach ended off the track (issue #1728).
+   * Back on it next, it clipped the zone; back in the zone, it was on its way in.
+   */
+  strayed: boolean[];
+  /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
+  rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
 
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
-  return { places: [], episodes: [], seeded: false };
+  return { places: [], episodes: [], strayed: [], rejoined: [], seeded: false };
 }
-
-/** What a pitting car is to the player: its relation, and its position in the space that was judged in (issue #622). */
-export type OpponentPitStanding = {
-  readonly relation: Exclude<OpponentPitRelation, "others">;
-  readonly position: number;
-  readonly isMultiClass: boolean;
-};
 
 /**
  * The opponent pit-entry diff's memory (issues #622, #1926,
@@ -765,12 +767,11 @@ export type OpponentPitStanding = {
  */
 export type OpponentPitState = {
   /**
-   * What each car (by carIdx) was to the player as it drove into the approach
-   * zone (#1728), for the call its confirmation makes: a car passed while it
-   * slowed for the pits is named as what it was. Only cars on an open approach,
-   * or confirmed and still pending, are in it.
+   * Per car, by carIdx: when it was last ahead of the player (epoch ms, #1728).
+   * A car the player passed as it slowed for the pits is not called: the driver
+   * saw it.
    */
-  approachStandings: ReadonlyMap<number, OpponentPitStanding>;
+  lastAheadAt: number[];
   /**
    * Per-car re-announce cooldown deadlines (epoch ms), indexed by carIdx — a
    * car crawling back and forth across the pit-entry boundary can't
@@ -801,7 +802,7 @@ export type OpponentPitState = {
 /** No entry seen and nothing pending (issue #622): the initial state. */
 export function createOpponentPitState(): OpponentPitState {
   return {
-    approachStandings: new Map(),
+    lastAheadAt: [],
     carCooldownUntil: [],
     recentEntries: [],
     aggregateAnnounced: false,
@@ -814,9 +815,9 @@ export function createOpponentPitState(): OpponentPitState {
  * as #1926 moves it here from the translator's wipe): the aggregation window,
  * the episode's aggregate flag and the per-car cooldowns survive, so glancing
  * at the incident replay mid-pit-train never makes a car the aggregate
- * already covered re-announce individually. The pending-edge list and the
- * approach standings go: the tracker they pair with re-seeds, so the edges and
- * the approaches they name are gone too.
+ * already covered re-announce individually. The pending-edge list goes: the
+ * tracker it pairs with re-seeds, so the edges it names are gone too. So does
+ * who was last ahead, read again on the first tick back.
  */
 export function resetOpponentPitForReplay(slice: OpponentPitState): OpponentPitState {
   return {

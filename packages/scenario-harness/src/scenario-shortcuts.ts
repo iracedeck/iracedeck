@@ -2128,7 +2128,7 @@ function playerApproachShortcut(
       rivalsFirst.length === 0
         ? LIMITER_CUT_TEARDOWN
         : [
-            { ...LIMITER_CUT_TEARDOWN[0], patch: { ...LIMITER_CUT_TEARDOWN[0].patch, CarIdxTrackSurface: null } },
+            { ...LIMITER_CUT_TEARDOWN[0], patch: { ...LIMITER_CUT_TEARDOWN[0].patch, ...RIVALS_TAKEN_OUT } },
             ...LIMITER_CUT_TEARDOWN.slice(1),
           ],
   };
@@ -2141,15 +2141,18 @@ function rivalsOn(surface: TrkLoc): TelemetryStep["patch"] {
   surfaces[1] = surface;
   surfaces[2] = surface;
 
-  return { CarIdxTrackSurface: surfaces };
+  return { CarIdxTrackSurface: surfaces, CarIdxOnPitRoad: surfaces.map(() => false) };
 }
+
+/** The two rivals' arrays, as the presets leave them. */
+const RIVALS_TAKEN_OUT: TelemetryStep["patch"] = { CarIdxTrackSurface: null, CarIdxOnPitRoad: null };
 
 /** Two rivals through the approach zone and back onto the track, which teaches the translator that the racing line clips it. */
 const RIVALS_CLIP_THE_ZONE: readonly TelemetryStep[] = [
   { patch: rivalsOn(TrkLoc.OnTrack), holdMs: AUTO_FUEL_SEED_MS, tick: true },
   { patch: rivalsOn(TrkLoc.AproachingPits), holdMs: AUTO_FUEL_SEED_MS, tick: true },
   { patch: rivalsOn(TrkLoc.OnTrack), holdMs: AUTO_FUEL_SEED_MS, tick: true },
-  { patch: { CarIdxTrackSurface: null }, holdMs: AUTO_FUEL_SEED_MS, tick: true },
+  { patch: RIVALS_TAKEN_OUT, holdMs: AUTO_FUEL_SEED_MS, tick: true },
 ];
 
 const APPROACH_CLIP_SHORTCUT = playerApproachShortcut(

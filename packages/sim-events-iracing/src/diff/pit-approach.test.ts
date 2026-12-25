@@ -430,6 +430,67 @@ describe("diffPitApproach: where no car clips the zone (#1728)", () => {
     expect(car.calls).toEqual([1000, 90_000]);
   });
 
+  it("calls the entry at the line when the cooldown kept the zone's edge quiet", () => {
+    const car = unclipped();
+
+    car.at(1000, "zone");
+    car.at(1500, "track", 25);
+    car.at(10_000, "zone", 50);
+    car.at(12_000, "pitRoad", 80);
+
+    expect(car.calls).toEqual([1000, 12_000]);
+  });
+
+  it("does not call one entry twice when the car runs over the grass on its way in", () => {
+    const back = unclipped();
+
+    back.at(1000, "zone");
+    back.at(3000, "grass", 20);
+    back.at(20_000, "zone", 25);
+    back.at(22_000, "pitRoad", 39);
+    expect(back.calls).toEqual([1000]);
+
+    const straightOver = unclipped();
+
+    straightOver.at(1000, "zone");
+    straightOver.at(3000, "grass", 20);
+    straightOver.at(20_000, "pitRoad", 39);
+    expect(straightOver.calls).toEqual([1000]);
+  });
+
+  it("does not call a car that touches the zone just out of the pits", () => {
+    const car = unclipped();
+
+    car.at(1000, "zone");
+    car.at(3000, "pitRoad", 39);
+    car.at(30_000, "stall", 200);
+    car.at(60_000, "pitRoad", 300);
+    car.at(62_000, "zone", 310);
+    car.at(63_000, "track", 340);
+    car.at(64_000, "zone", 360);
+    car.at(65_000, "track", 390);
+    expect(car.calls).toEqual([1000]);
+
+    car.at(150_000, "zone");
+    expect(car.calls).toEqual([1000, 150_000]);
+  });
+
+  it("does not call a car whose box flag is up in the zone", () => {
+    const car = unclipped();
+
+    car.slice.lastTrackSurface = TrkLoc.OnTrack;
+    diffPitApproach(
+      car.slice,
+      { OnPitRoad: false, PlayerCarInPitStall: true, PlayerTrackSurface: TrkLoc.AproachingPits } as never,
+      TrackType.RoadCourse,
+      TRACK_M,
+      false,
+      1000,
+      () => car.calls.push(1000),
+    );
+    expect(car.calls).toEqual([]);
+  });
+
   it("still says nothing on the way out, or for a car placed in the zone", () => {
     const out = unclipped();
 

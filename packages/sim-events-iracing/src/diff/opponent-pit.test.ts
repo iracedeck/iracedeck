@@ -10,7 +10,12 @@ import {
 } from "../state.js";
 import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import { stepCarPitPlaces } from "./car-pit-place.js";
-import { diffOpponentPit, OPPONENT_PIT_AGGREGATE_WINDOW_MS, OPPONENT_PIT_CAR_COOLDOWN_MS } from "./opponent-pit.js";
+import {
+  diffOpponentPit,
+  OPPONENT_PIT_AGGREGATE_WINDOW_MS,
+  OPPONENT_PIT_CAR_COOLDOWN_MS,
+  OPPONENT_PIT_JUST_PASSED_MS,
+} from "./opponent-pit.js";
 import type { PendingEvent } from "./types.js";
 
 const PLAYER = 0;
@@ -706,53 +711,45 @@ describe("diffOpponentPit", () => {
       expect(run(state, car3(TrkLoc.InPitStall, true), 9100)).toEqual([]);
     });
 
-    describe("names the car as what it was when its approach began", () => {
+    describe("a car the player just passed is not called", () => {
       /** The player past car 3 (P3), which is slowing for the pits. */
       const PASSED_3 = [3, 1, 2, 4, 5, 6, 7, 8];
+      const BEHIND_3 = {
+        event: "opponentPit.entered",
+        data: { relation: "behind", carIdx: 3, position: 4, isMultiClass: false },
+      };
 
-      it("a car the player passes before the pit-road line is still the car ahead", () => {
+      it("passed on its approach, it is silent at the line", () => {
         run(state, makeField(), 1000);
         expect(run(state, car3(TrkLoc.AproachingPits), 2000)).toEqual([]);
-        expect(run(state, car3(TrkLoc.AproachingPits), 3000, { positions: PASSED_3 })).toEqual([]);
 
-        expect(run(state, car3(TrkLoc.AproachingPits, true), 4000, { positions: PASSED_3 })).toEqual([AHEAD_3]);
+        expect(run(state, car3(TrkLoc.AproachingPits, true), 4000, { positions: PASSED_3 })).toEqual([]);
+        expect(run(state, car3(TrkLoc.AproachingPits, true), 5000, { positions: PASSED_3 })).toEqual([]);
       });
 
-      it("the leader passed for the lead is still the leader (Oulton Park)", () => {
-        const second = [2, 5, 3, 1, 4, 6, 7, 8];
-        const first = [1, 5, 3, 2, 4, 6, 7, 8];
+      it("the leader passed for the lead is silent too (Oulton Park)", () => {
+        run(state, makeField(), 1000, { positions: [2, 5, 3, 1, 4, 6, 7, 8] });
+        run(state, car3(TrkLoc.AproachingPits), 2000, { positions: [2, 5, 3, 1, 4, 6, 7, 8] });
 
-        run(state, makeField(), 1000, { positions: second });
-        run(state, car3(TrkLoc.AproachingPits), 2000, { positions: second });
+        const first = { positions: [1, 5, 3, 2, 4, 6, 7, 8] };
 
-        expect(run(state, car3(TrkLoc.AproachingPits, true), 4000, { positions: first })).toEqual([
-          { event: "opponentPit.entered", data: { relation: "leader", carIdx: 3, position: 1, isMultiClass: false } },
-        ]);
+        expect(run(state, car3(TrkLoc.AproachingPits, true), 4000, first)).toEqual([]);
       });
 
-      it("control: confirmed on its first tick, it is judged there", () => {
+      it("passed longer ago, it is the car behind, and called", () => {
         run(state, makeField(), 1000);
+        run(state, makeField(), 2000, { positions: PASSED_3 });
 
-        expect(run(state, car3(TrkLoc.AproachingPits, true), 2000, { positions: PASSED_3 })).toEqual([
-          { event: "opponentPit.entered", data: { relation: "behind", carIdx: 3, position: 4, isMultiClass: false } },
-        ]);
+        const later = 1000 + OPPONENT_PIT_JUST_PASSED_MS;
+
+        expect(run(state, car3(TrkLoc.AproachingPits, true), later, { positions: PASSED_3 })).toEqual([BEHIND_3]);
       });
 
-      it("a clip, a gated tick and the call itself leave nothing for the next approach", () => {
+      it("still ahead at the line, it is called", () => {
         run(state, makeField(), 1000);
         run(state, car3(TrkLoc.AproachingPits), 2000);
-        expect(state.opponentPit.approachStandings.size).toBe(1);
-        run(state, car3(TrkLoc.OnTrack), 3000);
-        expect(state.opponentPit.approachStandings.size).toBe(0);
 
-        run(state, car3(TrkLoc.AproachingPits), 4000);
-        run(state, car3(TrkLoc.AproachingPits), 5000, { postRace: true });
-        expect(state.opponentPit.approachStandings.size).toBe(0);
-
-        run(state, car3(TrkLoc.AproachingPits), 6000);
-        run(state, car3(TrkLoc.AproachingPits, true), 7000);
-        run(state, car3(TrkLoc.AproachingPits, true), 7100);
-        expect(state.opponentPit.approachStandings.size).toBe(0);
+        expect(run(state, car3(TrkLoc.AproachingPits, true), 4000)).toEqual([AHEAD_3]);
       });
     });
 
@@ -869,7 +866,7 @@ describe("diffOpponentPit", () => {
     it("lets the throw out with the default runner, so the diff's own tests stay loud", () => {
       const positions = faultyPositions(3, { on: true });
 
-      run(state, makeField(), 1000, { positions });
+      run(state, makeField(), 1000);
       const t = makeField();
       t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
 
@@ -1033,7 +1030,7 @@ describe("diffOpponentPit", () => {
         const fault = { on: true };
         const positions = faultyPositions(3, fault);
 
-        run(state, makeField(), 1000, { positions });
+        run(state, makeField(), 1000);
         const t = makeField();
         t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits; // its unit throws, out of the step
         t.CarIdxTrackSurface[4] = TrkLoc.AproachingPits; // never reached
@@ -1074,7 +1071,7 @@ describe("diffOpponentPit", () => {
 describe("resetOpponentPitForReplay (issues #622, #1926)", () => {
   it("keeps the window, the aggregate flag and the cooldowns, and drops the pending-edge list", () => {
     const slice: OpponentPitState = {
-      approachStandings: new Map([[3, { relation: "ahead", position: 3, isMultiClass: false }]]),
+      lastAheadAt: [0, 0, 0, 900],
       carCooldownUntil: [0, 31_000],
       recentEntries: [1000, 2000, 3000],
       aggregateAnnounced: true,
@@ -1082,7 +1079,7 @@ describe("resetOpponentPitForReplay (issues #622, #1926)", () => {
     };
 
     expect(resetOpponentPitForReplay(slice)).toEqual({
-      approachStandings: new Map(),
+      lastAheadAt: [],
       carCooldownUntil: [0, 31_000],
       recentEntries: [1000, 2000, 3000],
       aggregateAnnounced: true,
