@@ -172,23 +172,6 @@ describe("gh pr merge", () => {
       /previous head/,
     );
   });
-  it("accepts a standing approval plus an incremental review at head", () => {
-    const pr = green();
-    pr.reviews = [
-      {
-        author: { login: "coderabbitai" },
-        state: "APPROVED",
-        commit: { oid: "0000000000000000000000000000000000000000" },
-      },
-      {
-        author: { login: "coderabbitai" },
-        state: "COMMENTED",
-        body: "Actionable comments posted: 0",
-        commit: { oid: head },
-      },
-    ];
-    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: () => pr }));
-  });
   it("ignores the maintainer's own thread replies when looking for the reviewer", () => {
     const pr = green();
     pr.reviews = [{ author: { login: "niklam" }, state: "COMMENTED", commit: { oid: head } }];
@@ -872,8 +855,7 @@ describe("gh pr merge", () => {
         const p = pr1290();
         p.reviews.push({
           author: { login: "coderabbitai" },
-          state: "COMMENTED",
-          body: "Actionable comments posted: 0",
+          state: "APPROVED",
           commit: { oid: head1290 },
         });
         return p;
@@ -1571,6 +1553,24 @@ describe("gh pr merge", () => {
       expect(asks(pinned, c)).toMatch(/runs only on Niklas's word/);
       expect(deny(`${pinned} && jq . x.json`, c)).toMatch(/jq is not installed/);
     });
+  });
+
+  it("does not let an earlier approval carry a review of this head that withheld one (#2011)", () => {
+    const merge = `gh pr merge 7 --squash --match-head-commit ${head}`;
+    const [approval] = green().reviews;
+    const earlier = { ...approval, commit: { oid: "2".repeat(40) }, submittedAt: "2026-12-25T10:00:00Z" };
+    const comment = { ...approval, state: "COMMENTED", body: "One point.", submittedAt: "2026-12-25T11:00:00Z" };
+    const reviewed = (...reviews) => ctx({ prView: () => ({ ...green(), reviews }) });
+    expect(deny(merge, reviewed(earlier, comment))).toMatch(/newest review of this head is COMMENTED/);
+    passes(merge, reviewed(earlier, comment, { ...approval, submittedAt: "2026-12-25T12:00:00Z" }));
+  });
+
+  it("never waits for the Merge gate check, which judges what it judges (#2011)", () => {
+    const merge = `gh pr merge 7 --squash --match-head-commit ${head}`;
+    const own = { __typename: "CheckRun", name: "Merge gate", status: "IN_PROGRESS", conclusion: "" };
+    const checks = (...more) => ctx({ prView: () => ({ ...green(), statusCheckRollup: more }) });
+    passes(merge, checks(...green().statusCheckRollup, own));
+    expect(deny(merge, checks(own))).toMatch(/no checks reported at all/);
   });
 
   it("works the decision out from the reviews where GitHub gives none, as a base that requires no approval does (#2011)", () => {

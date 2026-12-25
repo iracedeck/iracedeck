@@ -186,6 +186,11 @@ describe("merge-pr", () => {
     expect(r.said).toMatch(/^Merged PR #7/);
   });
 
+  it("does not claim someone else's merge of a head pushed since", async () => {
+    const r = await failed(withPr({ state: "closed", merged: true, head: { sha: OLD, ref: "feature/6-y" } }));
+    expect(r).toEqual({ code: 1, said: expect.stringMatching(/merged by someone else at c{40}/) });
+  });
+
   it("claims neither when the PR cannot be read afterwards", async () => {
     const r = await failed(() => undefined);
     expect(r).toEqual({ code: 1, said: expect.stringMatching(/may or may not be merged/) });

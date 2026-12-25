@@ -82,6 +82,13 @@ export async function mergePr(argv, deps) {
       );
       return 1;
     }
+    // Somebody else's merge of a later push, not this one.
+    if (now.headRefOid !== pr.headRefOid) {
+      log(
+        `PR #${args.number} was merged by someone else at ${now.headRefOid}, not the head judged here, ${pr.headRefOid}.`,
+      );
+      return 1;
+    }
   }
   log(`Merged PR #${args.number} (${pr.title}) at ${pr.headRefOid}.`);
   log(

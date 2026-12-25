@@ -4206,14 +4206,37 @@ describe("splitsUnquoted reads a word's quotes as bash does (PR #1946)", () => {
 });
 
 describe("onlyExpansions tells a word whose text says nothing of what it holds (#2004)", () => {
-  it.each(["$X", "${X:-a}", "$(cat 'a) b')", "`cat x`", "$1", "$@", '"$@"', '"${A[@]}"', "$A${B}$(c)`d`"])(
-    "%s is expansions alone",
-    (w) => expect(lexer.onlyExpansions(w)).toBe(true),
-  );
+  it.each([
+    "$X",
+    "${X:-a}",
+    "$(cat 'a) b')",
+    "`cat x`",
+    "$1",
+    "$@",
+    '"$@"',
+    '"${A[@]}"',
+    "$A${B}$(c)`d`",
+    "$X''",
+    "''$X",
+    "$X$''",
+    '$X""',
+    "$X\\\n",
+  ])("%s is expansions alone", (w) => expect(lexer.onlyExpansions(w)).toBe(true));
 
-  it.each(["", "x", "repos/$X", "$P/pulls", "$(a)x", "$(a)$(b)/c", "$'x'", String.raw`\$X`])("%s is not", (w) =>
-    expect(lexer.onlyExpansions(w)).toBe(false),
-  );
+  it.each([
+    "",
+    "''",
+    '""',
+    "x",
+    "$X'a'",
+    "\"$X''\"",
+    "repos/$X",
+    "$P/pulls",
+    "$(a)x",
+    "$(a)$(b)/c",
+    "$'x'",
+    String.raw`\$X`,
+  ])("%s is not", (w) => expect(lexer.onlyExpansions(w)).toBe(false));
 
   // A regex for it backtracked exponentially, at 24 substitutions already (CodeRabbit on PR #2005).
   it("reads a long run of substitutions in time", () => {

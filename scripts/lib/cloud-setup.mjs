@@ -82,12 +82,14 @@ export function listedSha256(sums, file) {
   return line.trim().split(/\s+/)[0];
 }
 
-/** Points `<binDir>/<name>` at `target`, replacing what was there. */
+/** Points `<binDir>/<name>` at `target`, replacing what was there in one step: a link that fails leaves it as it was. */
 export function link(binDir, name, target) {
   mkdirSync(binDir, { recursive: true });
   const at = path.join(binDir, name);
-  rmSync(at, { force: true });
-  symlinkSync(target, at);
+  const made = `${at}.new`;
+  rmSync(made, { force: true });
+  symlinkSync(target, made);
+  renameSync(made, at);
 }
 
 /**

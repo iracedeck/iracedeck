@@ -16,6 +16,13 @@ on:
   issue_comment:
     types: [created, edited]
 
+  # By hand, for a pull request no event has judged: one that was open before this existed, or whose run never started.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number; empty for every open one into master
+        type: string
+
 permissions: {}
 
 jobs:
@@ -24,7 +31,7 @@ jobs:
     name: Judge the review
     # An edited title or description changes nothing here; an edited base does.
     if: >-
-      github.event_name == 'workflow_run' ||
+      github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base)) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'coderabbitai[bot]')
     runs-on: ubuntu-latest

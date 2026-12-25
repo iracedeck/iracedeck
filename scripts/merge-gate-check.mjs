@@ -17,28 +17,29 @@ import { fileURLToPath } from "node:url";
 import { gh, MAIN_BRANCH } from "./claude-hooks/lib.mjs";
 import { baseChangedSince, prChangedFiles, prComments, replayRebase } from "./claude-hooks/merge-gate-reads.mjs";
 import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { reviewVerdict } from "./claude-hooks/merge-gate.mjs";
+import { MERGE_GATE_CHECK, reviewVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
-export const CHECK_NAME = "Merge gate";
 /** The GitHub Actions app, whose token posts the check and which the ruleset names as its source. */
 const ACTIONS_APP = 15368;
 const PER_PAGE = 100;
 
 /**
- * The open PRs into `master` that an event is about. A `workflow_run` names its
- * PR only when the branch is in this repository, so its PRs are found by head.
+ * The PRs an event is about: its own, the one a run by hand names, or, for a
+ * run by hand that names none, every open one into `master`. A `workflow_run`
+ * names its PR only when the branch is in this repository, so it is found by
+ * its head.
  */
 export function eventPrs(event, read) {
-  const number = event.pull_request?.number ?? event.issue?.number;
-  if (number) return [number];
+  const number = event.pull_request?.number ?? event.issue?.number ?? event.inputs?.pr;
+  if (number) return [Number(number)];
   const head = event.workflow_run?.head_sha;
-  if (!head) throw new Error("the event names no pull request");
+  if (!head && !("inputs" in event)) throw new Error("the event names no pull request");
   const found = [];
   for (let page = 1; ; page++) {
     const got = read(`repos/${HOME_REPO}/pulls?state=open&base=${MAIN_BRANCH}&per_page=${PER_PAGE}&page=${page}`);
     if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the open pull requests`);
-    found.push(...got.filter((pr) => pr.head.sha === head).map((pr) => pr.number));
+    found.push(...got.filter((pr) => !head || pr.head.sha === head).map((pr) => pr.number));
     if (got.length < PER_PAGE) return found;
   }
 }
@@ -63,10 +64,12 @@ export async function checkPr(number, deps) {
     ? reviewVerdict(pr, deps.gate, deps.cwd)
     : "GitHub's answers about this pull request were incomplete: re-run the failed Merge gate workflow.";
   const head = pr?.headRefOid ?? raw.head.sha;
-  const runs = deps.read(`repos/${HOME_REPO}/commits/${head}/check-runs?check_name=${encodeURIComponent(CHECK_NAME)}`);
+  const runs = deps.read(
+    `repos/${HOME_REPO}/commits/${head}/check-runs?check_name=${encodeURIComponent(MERGE_GATE_CHECK)}`,
+  );
   // One run per head, moved on as the reviews change: a second one would leave the first beside it.
   const own = runs?.check_runs?.find((r) => r.app?.id === ACTIONS_APP);
-  deps.post(own?.id, { name: CHECK_NAME, head_sha: head, ...checkFields({ why, unread: !pr }) });
+  deps.post(own?.id, { name: MERGE_GATE_CHECK, head_sha: head, ...checkFields({ why, unread: !pr }) });
   if (!pr) throw new Error(`PR #${number}: ${why}`);
   return why ?? `PR #${number} at ${head} has the review it needs.`;
 }
@@ -96,7 +99,15 @@ function realDeps() {
 async function main() {
   const deps = realDeps();
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
-  for (const number of eventPrs(event, deps.read)) console.log(await checkPr(number, deps));
+  for (const number of eventPrs(event, deps.read)) {
+    try {
+      console.log(await checkPr(number, deps));
+    } catch (e) {
+      // The others are still judged.
+      console.log(`::error::${e.message}`);
+      process.exitCode = 1;
+    }
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

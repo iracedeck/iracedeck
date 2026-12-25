@@ -8,8 +8,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-import { DEPENDABOT_COMMIT_AUTHOR, GITHUB_COMMITTER } from "./claude-hooks/merge-gate.mjs";
-import { CHECK_NAME, checkPr, eventPrs } from "./merge-gate-check.mjs";
+import { DEPENDABOT_COMMIT_AUTHOR, GITHUB_COMMITTER, MERGE_GATE_CHECK } from "./claude-hooks/merge-gate.mjs";
+import { checkPr, eventPrs } from "./merge-gate-check.mjs";
 
 const HEAD = "a".repeat(40);
 const OLD = "c".repeat(40);
@@ -131,6 +131,11 @@ describe("eventPrs", () => {
     expect(eventPrs({ workflow_run: { head_sha: HEAD } }, read)).toEqual([200]);
     pages.pop();
     expect(() => eventPrs({ workflow_run: { head_sha: HEAD } }, read)).toThrow(/page 2/);
+    // By hand: the one named, or every open one; a run without inputs sends none.
+    expect(eventPrs({ inputs: { pr: "5" } })).toEqual([5]);
+    const open = () => [{ number: 1, head: { sha: OLD } }];
+    expect(eventPrs({ inputs: { pr: "" } }, open)).toEqual([1]);
+    expect(eventPrs({ inputs: null }, open)).toEqual([1]);
     expect(() => eventPrs({})).toThrow(/names no pull request/);
   });
 });
@@ -142,7 +147,12 @@ describe("its workflows", () => {
 
   it("run master's copy on every trigger, and check out master alone", () => {
     // `pull_request` and `pull_request_review` would run the PR's own copy.
-    expect(Object.keys(gate.on).sort()).toEqual(["issue_comment", "pull_request_target", "workflow_run"]);
+    expect(Object.keys(gate.on).sort()).toEqual([
+      "issue_comment",
+      "pull_request_target",
+      "workflow_dispatch",
+      "workflow_run",
+    ]);
     const { steps } = gate.jobs.judge;
     expect(steps.filter((s) => s.uses?.startsWith("actions/checkout@")).map((s) => s.with)).toEqual([
       { ref: "master", "fetch-depth": 0, filter: "blob:none", "persist-credentials": false },
@@ -160,6 +170,6 @@ describe("its workflows", () => {
   it("are joined by the signal's name, and no job takes the check's", () => {
     expect(gate.on.workflow_run.workflows).toEqual([signal.name]);
     for (const [id, job] of Object.entries({ ...gate.jobs, ...signal.jobs }))
-      expect(job.name ?? id).not.toBe(CHECK_NAME);
+      expect(job.name ?? id).not.toBe(MERGE_GATE_CHECK);
   });
 });

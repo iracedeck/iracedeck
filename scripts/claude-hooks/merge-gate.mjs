@@ -70,6 +70,12 @@ export function reviewDecision(reviews) {
   return standing.some((r) => r.state === "APPROVED" && mayApprove(r)) ? "APPROVED" : "REVIEW_REQUIRED";
 }
 
+/** The newest of a non-empty list: gh lists reviews oldest first, and `submittedAt` decides when both carry it. */
+const newestReview = (reviews) => reviews.reduce((a, b) => ((b.submittedAt ?? "") >= (a.submittedAt ?? "") ? b : a));
+
+/** The check `scripts/merge-gate-check.mjs` posts, which this gate never waits for: it judges the same itself. */
+export const MERGE_GATE_CHECK = "Merge gate";
+
 /**
  * What the PR's reviews lack for a merge, and whether the head still has to be
  * shown reviewed by the summary or as a pure rebase ({@link unreviewedHeadVerdict}).
@@ -82,8 +88,14 @@ function reviewProblems(pr, bot) {
     problems.push(`no CodeRabbit review at head ${pr.headRefOid.slice(0, 9)}`);
     return { problems, rebaseCheck: false };
   }
+  const atHead = bot.filter((r) => r.commit?.oid === pr.headRefOid);
   if (!bot.some((r) => r.state === "APPROVED")) problems.push("CodeRabbit has never approved this PR");
-  return { problems, rebaseCheck: !bot.some((r) => r.commit?.oid === pr.headRefOid) };
+  // An approval survives a push, so it must not carry a review of this head that withheld one.
+  else if (atHead.length && newestReview(atHead).state !== "APPROVED")
+    problems.push(
+      `CodeRabbit's newest review of this head is ${newestReview(atHead).state}, not an approval (ask \`@coderabbitai review\` once its points are answered)`,
+    );
+  return { problems, rebaseCheck: atHead.length === 0 };
 }
 
 /**
@@ -448,8 +460,7 @@ const names = (paths, mark = () => "") =>
  */
 function unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, dir) {
   const head = pr.headRefOid;
-  // `gh` lists reviews oldest first; `submittedAt` decides when both carry it.
-  const newest = bot.reduce((a, b) => ((b.submittedAt ?? "") >= (a.submittedAt ?? "") ? b : a));
+  const newest = newestReview(bot);
   const lastObject = newest.commit?.oid ?? "";
   const notAtHead = `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}`;
   const reviewAgain = "ask `@coderabbitai review`";
@@ -812,7 +823,7 @@ export function mergeGateVerdict(c, ctx) {
     problems.push(...review.problems);
     rebaseCheck = review.rebaseCheck;
   }
-  const rollup = pr.statusCheckRollup ?? [];
+  const rollup = (pr.statusCheckRollup ?? []).filter((x) => checkName(x) !== MERGE_GATE_CHECK);
   const pending = rollup.filter((x) => classifyCheck(x) === "pending").map(checkName);
   const bad = rollup.filter((x) => classifyCheck(x) !== "pending" && classifyCheck(x) !== "ok").map(checkName);
   if (rollup.length === 0) problems.push("no checks reported at all");
