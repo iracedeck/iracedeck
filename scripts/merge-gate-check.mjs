@@ -12,7 +12,7 @@
  *
  * Spec: `docs/superpowers/specs/2026-12-25-issue-2011-protect-master.md`.
  */
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -155,6 +155,7 @@ function realDeps() {
     cwd,
     read,
     wait: sleep,
+    judged: (head) => appendFileSync(process.env.GITHUB_ENV, `JUDGED=${head}\n`),
     readPr: (number) => readPr(read, HOME_REPO, number, { reviewOnly: true }),
     gate: {
       replayRebase,
@@ -171,19 +172,30 @@ function realDeps() {
   };
 }
 
-async function main() {
-  const deps = realDeps();
-  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+/**
+ * Judges every head of the event, each whether or not another failed, and
+ * returns whether all were judged. `deps.judged` is told of the event's first
+ * head once its verdict stands, so that the workflow's last step, which posts
+ * an error over a verdict that never came, leaves it alone.
+ */
+export async function judgeEvent(event, deps, log = console.log) {
   const { own, heads } = eventHeads(event, deps.read);
+  let all = true;
   for (const head of heads) {
     try {
-      console.log(await checkHead(head, own, deps));
+      log(await checkHead(head, head === heads[0] ? own : undefined, deps));
+      if (head === heads[0]) deps.judged(head);
     } catch (e) {
-      // The others are still judged.
-      console.log(`::error::${oneLine(e.message)}`);
-      process.exitCode = 1;
+      log(`::error::${oneLine(e.message)}`);
+      all = false;
     }
   }
+  return all;
+}
+
+async function main() {
+  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+  if (!(await judgeEvent(event, realDeps()))) process.exitCode = 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

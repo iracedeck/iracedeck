@@ -14,7 +14,7 @@ import {
   MERGE_GATE_CHECK,
   MERGE_GATE_JOB,
 } from "./claude-hooks/merge-gate.mjs";
-import { checkHead, eventHeads } from "./merge-gate-check.mjs";
+import { checkHead, eventHeads, judgeEvent } from "./merge-gate-check.mjs";
 
 const HEAD = "a".repeat(40);
 const OLD = "c".repeat(40);
@@ -194,6 +194,58 @@ describe("eventHeads", () => {
   });
 });
 
+describe("judgeEvent", () => {
+  /** A push from `OLD` to `HEAD`, where the PRs still at the `broken` heads cannot be read. */
+  async function push(...broken) {
+    const posts = [];
+    const judged = [];
+    const numbers = { 7: HEAD, 8: OLD };
+    const deps = {
+      read: (at) =>
+        at.includes("/pulls?") ? Object.entries(numbers).map(([n, sha]) => ({ number: Number(n), head: { sha } })) : {},
+      readPr: async (n) =>
+        broken.includes(numbers[n])
+          ? undefined
+          : {
+              number: n,
+              state: "OPEN",
+              baseRefName: "master",
+              headRefOid: numbers[n],
+              reviewDecision: "CHANGES_REQUESTED",
+            },
+      wait: async () => {},
+      post: (sha, { state }) => posts.push([sha, state]),
+      judged: (sha) => judged.push(sha),
+      gate: {},
+    };
+    const event = { pull_request: { number: 7, head: { sha: HEAD } }, before: OLD };
+    return { all: await judgeEvent(event, deps, () => {}), posts, judged };
+  }
+
+  it("judges the head a push left as well, and says which verdict stands", async () => {
+    const posts = [
+      [HEAD, "pending"],
+      [OLD, "pending"],
+    ];
+    expect(await push()).toEqual({ all: true, posts, judged: [HEAD] });
+  });
+
+  it("fails on one head without losing the other's verdict", async () => {
+    const left = await push(OLD);
+    expect(left).toMatchObject({ all: false, judged: [HEAD] });
+    expect(left.posts).toEqual([
+      [HEAD, "pending"],
+      [OLD, "error"],
+    ]);
+    const own = await push(HEAD);
+    expect(own).toMatchObject({ all: false, judged: [] });
+    expect(own.posts).toEqual([
+      [HEAD, "error"],
+      [OLD, "pending"],
+    ]);
+  });
+});
+
 describe("its workflows", () => {
   const load = (name) => parse(readFileSync(path.join(import.meta.dirname, "../.github/workflows", name), "utf8"));
   const gate = load("merge-gate.yml");
@@ -219,6 +271,7 @@ describe("its workflows", () => {
     expect(failed).toMatchObject({ if: "failure() || cancelled()" });
     expect(failed.run).not.toContain("${{");
     expect(failed.run).toContain(`context='${MERGE_GATE_CHECK}'`);
+    expect(failed.run).toContain('[ "$HEAD" = "$JUDGED" ]');
   });
 
   it("give the judge one write, the check's, and the PR-run signal nothing", () => {
