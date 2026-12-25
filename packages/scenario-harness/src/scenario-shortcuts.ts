@@ -1775,7 +1775,7 @@ function autoFuelSwitch(
     id,
     category: "Pit Service",
     label,
-    description: `${description}. Sets that plan in the telemetry first, which the line checks before it speaks, and leaves it set.`,
+    description: `${description}. Sets that plan in the telemetry first, which the line checks before it speaks, and leaves it set: with autofuel on, a later fuel change is silent until an Autofuel OFF button or a takeover replay clears it.`,
     requires: ["sdk-connected"],
     telemetrySequence: [
       {

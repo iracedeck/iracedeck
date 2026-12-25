@@ -154,8 +154,9 @@ function toggledEvent(service: PitServiceKind): (on: boolean) => PendingEvent<(t
  * rule, inlined because this package does not depend on the deck layer: an
  * absent field reads as not active, any non-zero value as active. Exported for
  * the readback snapshot (`buildSnapshot`, issue #1869), whose `fuel.auto` the
- * autofuel lines check before they speak: one predicate, so that check can
- * never disagree with the event it judges.
+ * autofuel lines check before they speak: one predicate, so both sides mean
+ * the same by "armed". The event is debounced and the snapshot is not, so a
+ * flip still inside its window already counts against a waiting line.
  */
 export function isAutoFuelActive(telemetry: TelemetryData): boolean {
   return (telemetry.dpFuelAutoFillActive ?? 0) !== 0;
