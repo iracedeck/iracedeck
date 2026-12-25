@@ -99,7 +99,10 @@ describe("the pit-stop buttons' setup", () => {
 
     expect(teardown).toEqual([
       { patch: {}, holdMs: pitStopListenMs() },
-      { patch: { IsReplayPlaying: true, CarIdxLapCompleted: null, CarIdxLapDistPct: null }, tick: true },
+      {
+        patch: { IsReplayPlaying: true, CarIdxLapCompleted: null, CarIdxLapDistPct: null, CarIdxClass: null },
+        tick: true,
+      },
       { patch: { IsReplayPlaying: false }, holdMs: expect.any(Number), tick: true },
       { patch: {}, tick: true },
     ]);

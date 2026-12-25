@@ -13,6 +13,7 @@
  */
 import { DEFAULT_MAX_QUEUE_WAIT_MS } from "@iracedeck/audio-scenarios";
 import {
+  buildOvertakeGainedPositionContract,
   buildOvertakePittedCarsContract,
   buildPositionContract,
   buildPositionPitVisitContract,
@@ -559,12 +560,43 @@ export function pitStopRaceOrder(playerPosition: number): Record<string, number[
 }
 
 /**
- * Undoes a seeded race order, {@link pitStopRaceOrder}'s or
- * {@link CAUTION_RACE_ORDER_PATCH}'s — `null` deletes a key from the mock's
- * telemetry. Applied inside a replay-mode bracket, never live: see
- * {@link raceOrderTeardown}.
+ * Each car's class in the "race-multi-class" session preset (issue #1874), by
+ * car index: `CarIdxClass` as the sim writes it, agreeing with the preset's
+ * own `DriverInfo.Drivers[].CarClassID`. Nine cars of the faster class, then
+ * the player's class of eight (the player at index 7, and 11 to 17), so a
+ * place in class and a place overall are different numbers; the pace car
+ * reads -1, as in the sim.
+ *
+ * @internal Exported for testing
  */
-const RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
+export const MULTI_CLASS_CAR_CLASSES: readonly number[] = [
+  -1,
+  101,
+  101,
+  101,
+  101,
+  101,
+  101,
+  102,
+  101,
+  101,
+  101,
+  102,
+  102,
+  102,
+  102,
+  102,
+  102,
+  102,
+];
+
+/**
+ * Undoes a seeded race order, {@link pitStopRaceOrder}'s (with the car classes
+ * a multi-class button adds) or {@link CAUTION_RACE_ORDER_PATCH}'s — `null`
+ * deletes a key from the mock's telemetry. Applied inside a replay-mode
+ * bracket, never live: see {@link raceOrderTeardown}.
+ */
+const RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null, CarIdxClass: null };
 
 /**
  * A seeded-order button's setup step after the in-car one: the race order
@@ -628,6 +660,18 @@ export function pitStopListenMs(): number {
 export function pittedCarsListenMs(): number {
   // Only the scheduling is read here; the builder's resolvers default to stand-ins that never refuse.
   return listenPastQueueWait(buildOvertakePittedCarsContract());
+}
+
+/**
+ * How long a "readout only" overtake button keeps its race order after the
+ * publish (issue #1874): {@link listenPastQueueWait} for the gained position
+ * readout, the one line it plays.
+ *
+ * @internal Exported for testing
+ */
+export function gainedReadoutListenMs(): number {
+  // Only the scheduling is read here, so the live read is a stand-in.
+  return listenPastQueueWait(buildOvertakeGainedPositionContract(() => null));
 }
 
 /**
@@ -1468,6 +1512,31 @@ function inRaceOrder(listenMs: number, shortcut: BusEventShortcut): BusEventShor
     requires: RACE_LAP_READOUT_REQUIRES,
     telemetrySequence: [pitStopRaceOrderStep(position)],
     teardownSequence: raceOrderTeardown(listenMs),
+  });
+}
+
+/**
+ * A place gained on a retirement (issue #1874): no reaction, only the position
+ * readout, which says the LIVE position. So the button puts the car on track
+ * at racing speed, as every overtake button does, and seeds a race order with
+ * the player at the payload's overall position ({@link pitStopRaceOrder}),
+ * taken away again past the readout's queue wait. A multi-class payload seeds
+ * every car's class too ({@link MULTI_CLASS_CAR_CLASSES}), from which the live
+ * class position is counted, and asks for the multi-class preset, since the
+ * translator reads whether the race has classes from the driver list. Refused
+ * within the shared position window, where its only line would be dropped.
+ */
+function gainedOnRetirement(shortcut: BusEventShortcut): BusEventShortcut {
+  const { position, isMultiClass } = shortcut.data as { position: number; isMultiClass?: boolean };
+  const { patch, ...step } = pitStopRaceOrderStep(position);
+
+  return atRacingSpeed({
+    ...shortcut,
+    requires: [isMultiClass === true ? "multi-class-roster" : "race-preset-roster", "position-readout-free"],
+    telemetrySequence: [
+      { ...step, patch: isMultiClass === true ? { ...patch, CarIdxClass: [...MULTI_CLASS_CAR_CLASSES] } : patch },
+    ],
+    teardownSequence: raceOrderTeardown(gainedReadoutListenMs()),
   });
 }
 
@@ -6003,12 +6072,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       isLeader: false,
     },
   }),
-  atRacingSpeed({
+  gainedOnRetirement({
     id: "overtake-gained-retirement",
     category: "Overtakes",
     label: "Gained — retirement (readout only)",
     description:
-      'A non-finished car ahead left the world (DNF / disconnect), promoting the player P14 → P13. `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout fires: "We\'re currently pee thirteen." (issue #603)',
+      'A non-finished car ahead left the world (DNF / disconnect), promoting the player P14 → P13. `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout plays: "We\'re currently pee thirteen.", the live position, which the button seeds. Needs the "race" or "race-oval" session preset.',
     event: "overtake.completed",
     data: {
       carIdx: 0,
@@ -6019,12 +6088,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       fromRetirement: true,
     },
   }),
-  atRacingSpeed({
+  gainedOnRetirement({
     id: "overtake-gained-class-retirement",
     category: "Overtakes",
     label: "Gained in class — retirement (readout only)",
     description:
-      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). Check the event log for the class fields and `fromRetirement: true`, and that no "Nice pass" plays. The position readout that follows in a race stays silent here, as for the single-class retirement button: it speaks the live position, which the harness has none of. Reachable in a multi-class race since #1758.',
+      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout plays, and in a multi-class race it says the place in CLASS: "We\'re currently pee five." Needs the "race-multi-class" session preset.',
     event: "overtake.completed",
     data: {
       carIdx: 0,
