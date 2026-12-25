@@ -167,10 +167,7 @@ There are two contracts on `closingCar.entered`, split by band so that each opt-
 - `closingCar.ratingWhole` (var): the whole part of the cut rating, from the lap-time-second group (lap-time-second/3 is "three", recorded to lead into "point").
 - `closingCar.ratingTenth` (var): the tenth, from the lap-time-tenths group (lap-time-tenths/1 is "point one.").
 - `closingCar.band` (case, keys `plain`, `careful` and `low`): the band from decision 7.
-- `closingCar.iratingForm` (case, keys `none`, `hundreds`, `even` and `tenths`): how the iRating is said, from decision 12.
-- `closingCar.iratingHundreds` (var): the figure below 1 K, from the irating-hundreds group (irating-hundreds/6 is "six hundred.").
-- `closingCar.iratingWhole` (var): the thousands, from the lap-time-second group.
-- `closingCar.iratingTenth` (var): the tenth, from the lap-time-thousandths group's round hundreds (lap-time-thousandths/400 is "point four", with no sentence end, so "K" can follow).
+- `closingCar.irating` (var): the whole iRating figure as one clip, from the irating group (irating/44 is "four point four K."), as decision 12 says.
 
 Each description names its group, which is how `descriptionNamesGroup` credits the lines to the var. The reference voice's script, with `comment` and `test` left out:
 
@@ -184,23 +181,7 @@ Each description names its group, which is how `descriptionNamesGroup` credits t
       "{{closingCar.ratingWhole}}",
       "{{closingCar.ratingTenth}}"
     ],
-    "closing-car-irating": [
-      {
-        "case": "closingCar.iratingForm",
-        "of": {
-          "none": [],
-          "hundreds": ["pause:150", "pool:driver-rating/irating", "{{closingCar.iratingHundreds}}"],
-          "even": ["pause:150", "pool:driver-rating/irating", "{{closingCar.iratingWhole}}", "pool:driver-rating/k"],
-          "tenths": [
-            "pause:150",
-            "pool:driver-rating/irating",
-            "{{closingCar.iratingWhole}}",
-            "{{closingCar.iratingTenth}}",
-            "pool:driver-rating/k"
-          ]
-        }
-      }
-    ]
+    "closing-car-irating": ["pause:150", "pool:driver-rating/irating", "{{closingCar.irating}}"]
   },
   "scenarios": {
     "pit-crew.closing-car-readout": {
@@ -229,16 +210,16 @@ Whichever of #1117 and #1199 lands first creates the shared clips, once, for bot
 
 For #1199 alone, in `closing-car`: `careful` ("Be careful with that car.") and `low` ("Their safety rating is low. Watch out.").
 
-For the iRating (decision 12), 11 clips:
+For the iRating (decision 12), 102 clips:
 
-- `driver-rating/irating`: "iRating", and `driver-rating/k`: "K.". #1117's planned "K" is this clip.
-- **`irating-hundreds`**: `1` through `9` ("one hundred." through "nine hundred."), a value group.
-- The thousands reuse `lap-time-second`, which covers 1 to 59, and the tenths reuse `lap-time-thousandths` 100 to 900 ("point one" through "point nine"). Both first-party voices have them.
-- "K" joined after "point four" is a seam inside the figure, which the clip rules avoid where they can. Niklas asked for the existing "point" clips. If the join sounds spliced on the review page, nine takes with the "K" in them ("point four K.") replace it.
+- `driver-rating/irating`: "iRating".
+- **`irating`**: a value group, named by the rounded figure in hundreds. `1` through `9` are "one hundred." through "nine hundred.", `10` through `100` are "one K.", "one point one K." and so on to "ten K.", and `over-100` is "over ten K.".
 
-That makes 21 new clips in each first-party voice: 8 in `driver-rating` without the two for the iRating, 2 in `closing-car` and these 11.
+Each figure is one take. Niklas ruled out "K" as a clip of its own, and on 2026-12-25 heard test clips of one take ("four point four K.") beside two ("four" and "point four K.", 30 clips in all) and chose one take. #1117 and #944 read the same group, so #1117's planned "K" clip is not made.
 
-The phrase clips take the generator's `-01` suffix; `irating-hundreds` is a value group and does not. Generation is scoped with `--group` after a dry run. The pack version is bumped, and `pack:voice default` and `generate:pack-reference` are run.
+That makes 112 new clips: 8 in `driver-rating` without "iRating", 2 in `closing-car` and these 102. Both first-party voices use the same ElevenLabs voice and settings, so a text they share is generated once and copied.
+
+The phrase clips take the generator's `-01` suffix; `irating` is a value group and does not. Generation is scoped with `--group` after a dry run. The pack version is bumped, and `pack:voice default` and `generate:pack-reference` are run.
 
 Identifiers and clip names use US spelling, as the code and the website do. The spoken words keep the maintainer's "licence", since spelling does not reach the voice.
 
@@ -267,10 +248,10 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
 - **It comes last**, after the warning tail, so what matters for safety is heard first when time is short.
 - **Off by default.** At 2.0 s there is little time, and the clause makes the line longer (decision 2).
 - **Rounded to the nearest hundred**, halves up: `hundreds = Math.floor((irating + 50) / 100)`. The safety rating is cut instead because its bands have edges a rounded figure could cross. The iRating has none, and #1117's spec already rounds it. How iRacing itself rounds the figure it shows is unverified.
-- **Said the way a person would** (Niklas, 2026-12-25). Below 1 K it is hundreds: 600 is "six hundred". An even thousand is just that: 1,000 is "one K" and 4,001 is "four K". Anything else has its tenth: 1,100 is "one point one K" and 4,051 is "four point one K". The rounded figure decides, so 949 is "nine hundred" and 950 is "one K".
+- **Said the way a person would** (Niklas, 2026-12-25). Below 1 K it is hundreds: 600 is "six hundred". An even thousand is just that: 1,000 is "one K" and 4,001 is "four K". Anything else has its tenth: 1,100 is "one point one K" and 4,051 is "four point one K". From 10,050 up it is "over ten K". The rounded figure decides, so 949 is "nine hundred" and 950 is "one K".
 - **No usable iRating, no clause.** A missing, zero or negative `IRating`, or one below 50, which would round to zero, drops the clause, and the rest of the line plays.
 
-`closingCar.iratingForm` is `none` when the opt-in is off or there is no usable iRating. The clause is optional as a whole, so a pack without one of its clips drops all of it and never speaks half a figure.
+`closingCar.irating` resolves to nothing when the opt-in is off or there is no usable iRating, which drops the whole clause. A pack without the clip for a figure drops it the same way.
 
 ## Alternatives rejected
 
@@ -337,8 +318,8 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
   - a line cut by the spotter counts as announced; its whole replay after release; the replay's abort once the car is gone;
   - the live side after a pass;
   - both lines of one tick playing in order;
-  - the iRating figure at 49, 50, 600, 949, 950, 999, 1,000, 1,100, 4,001, 4,049, 4,050 and 4,051;
-  - a missing clip drops the whole iRating clause, never a part of the figure;
+  - the iRating figure at 49, 50, 600, 949, 950, 999, 1,000, 1,100, 4,001, 4,049, 4,050, 4,051, 10,049 and 10,050;
+  - a missing figure clip drops the whole iRating clause;
   - the iRating clause last in both lines, and dropped without aborting the line when the opt-in is off or there is no usable iRating;
   - the three opt-ins.
 - **Completeness**: `CATALOG_FLOOR` in `bundled-scripts.test.ts` goes up by two; `script-coverage.test.ts` covers the new groups; the two exhaustive literals in `simhub-service.test.ts` gain the keys.
@@ -350,7 +331,7 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
 - `@iracedeck/event-bus`: `closingCar.entered`, `DriverRating` and `LicenseClass`.
 - `@iracedeck/sim-events-iracing`: `diff/closing-car.ts`, its per-side and per-car state, the `handleTick` call after `diffGaps`, `getRoadNeighbors()` and `getDriverRating()`.
 - `@iracedeck/audio-scenarios`: `closing-car.ts` with its approach store, the racing-moment predicate in `overtake-gate.ts`, and the `index.ts` wiring and deps.
-- `@iracedeck/audio-assets`: the three groups (`driver-rating`, `closing-car`, `irating-hundreds`), the script entries and the fragments in both first-party voices' configs; the regenerated `callouts.json`, manifest and catalog entry; the pack version; `pnpm generate:pack-reference`.
+- `@iracedeck/audio-assets`: the three groups (`driver-rating`, `closing-car`, `irating`), the script entries and the fragments in both first-party voices' configs; the regenerated `callouts.json`, manifest and catalog entry; the pack version; `pnpm generate:pack-reference`.
 - `@iracedeck/deck-core`: three schema fields. Also the settings-window partial, the `plugin.ts` of all three plugins (the opt-in closure and the two readers), and the harness (`event-names.ts`, three shortcuts, the fresh `approachId` per publish).
 - Website: a "Closing cars" section on the Pit Crew page (`docs/actions/audio-voice/pit-crew.md`), three rows in its callout table, and the changelog.
 - Rules: an entry in `race-engineer-callout-examples.md`, and this diff added to the track-order consumer list in `race-positions.md`.
