@@ -40,9 +40,9 @@ iRaceDeck can add a marker by itself whenever you get an incident while you driv
 - **2x and up** — skips off-tracks.
 - **4x and up** — heavy contact only.
 
-Incident points you gain within ten seconds count as one incident, so an off-track that ends in a spin is one 2x incident with one marker, not two. The marker lands five seconds before the incident began, so a jump to it shows the lead-up. It is added as soon as the incident reaches your level, and keeps the count it had then: at **1x and up**, that off-track's marker reads `1x`.
+Incident points you gain within ten seconds of the first one count as one incident, so an off-track that ends in a spin is one 2x incident with one marker, not two. The marker lands five seconds before the incident began, so a jump to it shows the lead-up. It is added as soon as the incident reaches your level, and keeps the count it had then: at **1x and up**, that off-track's marker reads `1x`.
 
-An automatic marker is an ordinary marker: **Next Marker**, **Previous Marker**, **Delete Marker** and the dial treat it like one you added yourself, and one you delete stays deleted. Only your own incidents are marked, never another car's, and a change of level applies from the next points you gain. No Replay Markers key is needed on the deck for the markers to be added.
+An automatic marker is an ordinary marker: **Next Marker**, **Previous Marker**, **Delete Marker** and the dial treat it like one you added yourself, and one you delete stays deleted. Only your own incidents are marked, never another car's, and a change of level applies from the next incident. Change it within ten seconds of an incident, and that incident can miss its marker, or get back one you deleted, if it grows further. No Replay Markers key is needed on the deck for the markers to be added.
 
 ## Manual or incident
 
@@ -113,7 +113,7 @@ How far from the current moment, in seconds, a press reaches for a marker — me
 
 One key for both: it shows and does **Delete Marker** while a marker is within its **Delete Window**, and **Add Marker** otherwise. The icon and title switch as the replay plays or you drive, so the key always says what a press will do, using the same artwork and titles as the Add Marker and Delete Marker keys. A press does what the key shows at that moment.
 
-While you drive, a marker added [at an incident](#markers-at-your-own-incidents) never turns this key to Delete, so pressing it after a crash never removes the automatic marker. The press adds your own marker, unless that would land within one second of the automatic one: then the moment is marked already, and the key shows nothing. A Delete Marker key does reach it, and in the replay this key does too.
+While you drive, a marker added [at an incident](#markers-at-your-own-incidents) never turns this key to Delete, so pressing it after a crash never removes the automatic marker. When the key shows Add, the press adds your own marker, unless that would land within one second of the automatic one: then the moment is marked already, and the key shows nothing. When it shows Delete, that is for a marker you added yourself, and the press deletes that one. A Delete Marker key does reach it, and in the replay this key does too.
 
 Right after you add a marker with it, that new marker is within the window, so the key shows **Delete** — an undo for a mistaken press — until the window has passed, and then goes back to **Add**. To mark two moments close together, wait for the key to read Add again, use a separate Add Marker key, or set a shorter Delete Window. Pressing twice quickly from Add never adds and then deletes: the second press adds too, and at normal speed it lands within a second of the first marker and is refused, so you get one marker — in a replay playing faster than normal, the two presses can be far enough apart in the recording to add two.
 
