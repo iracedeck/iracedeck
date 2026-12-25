@@ -329,7 +329,7 @@ function sendCar(
   angle: { groupNum: number; cameraNum: number },
   send: (groupNum: number, cameraNum: number) => boolean,
 ): boolean {
-  const auto = carNumberRaw === null ? null : carPickGroup(carNumberRaw);
+  const auto = carPickGroup(carNumberRaw);
   const success =
     auto === null || auto.groupNum === null ? send(angle.groupNum, angle.cameraNum) : send(auto.groupNum, 0);
 

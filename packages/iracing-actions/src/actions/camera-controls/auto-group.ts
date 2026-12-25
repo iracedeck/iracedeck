@@ -236,6 +236,12 @@ interface Run {
    * {@link AUTO_GROUP_PICK_ECHO_MS}.
    */
   carried: NamedCar[];
+  /**
+   * Whether a pick of a car nobody could name went out after the newest of
+   * {@link carried}: a change to a car none of them named is then its landing,
+   * and is answered like any car change.
+   */
+  unknownPickLast: boolean;
   /** The run's own switches that named a car, oldest first. One counts for {@link AUTO_GROUP_OWN_ECHO_MS}. */
   named: NamedCar[];
   /**
@@ -299,6 +305,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     focusSentAt: null,
     carried: [],
     named: [],
+    unknownPickLast: false,
     settled: null,
     sentGroup: null,
     trigger: 0,
@@ -524,6 +531,9 @@ function observe(telemetry: TelemetryData | null): void {
     return;
   }
 
+  // iRacing takes the switches in order, so the picks before that one have landed too.
+  if (run.unknownPickLast) run.carried = [];
+
   if (run.carried.length > 0) {
     run.logger.debug(`Auto group: car ${previousCar} -> ${car} while a pick is on its way, nothing sent`);
 
@@ -712,14 +722,44 @@ function isCarInSession(carNumberRaw: number): boolean {
  * {@link carriedGroup} as the pick's source: an error while the group is
  * worked out must not cost the user the pick, which then goes out as it is.
  */
-function carriedGroupOrNone(carNumberRaw: number): CarPickGroup | null {
+function carriedGroupOrNone(carNumberRaw: number | null): CarPickGroup | null {
   try {
-    return carriedGroup(carNumberRaw);
+    return carNumberRaw === null ? unknownPick() : carriedGroup(carNumberRaw);
   } catch (err) {
     active?.logger.warn(`Auto group: no group for a car pick, sent as it is: ${describeError(err)}`);
 
     return null;
   }
+}
+
+/** A pick of a car nobody could name: sent as it is, and noted as the newest pick once it went out. */
+function unknownPick(): CarPickGroup | null {
+  const run = active;
+
+  if (run === null) return null;
+
+  return {
+    groupNum: null,
+    sent: (success) => {
+      if (success && run === active) run.unknownPickLast = true;
+    },
+  };
+}
+
+/**
+ * Settles what the reading a pick goes out from shows to have landed, which no
+ * tick or fresh read may have seen yet. A landed pick's car is then the car
+ * last seen, so the next read asks for nothing; any other car change is left
+ * for that read.
+ */
+function settleBeforePick(run: Run, telemetry: TelemetryData, car: number): void {
+  const at = now();
+
+  dropOldCarried(run, at);
+  dropOldNamed(run, at);
+
+  if (retireLanded(run, telemetry, car) || (car !== run.lastCar && takeCarried(run, car, groupOf(telemetry), at)))
+    run.lastCar = car;
 }
 
 /**
@@ -744,7 +784,7 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
 
   if (!isCarInSession(carNumberRaw)) return null;
 
-  dropOldCarried(run, now());
+  settleBeforePick(run, telemetry, carIdx);
 
   const pending = run.carried.at(-1);
 
@@ -760,6 +800,7 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
         const again = { ...pending, at };
 
         run.carried.splice(-1, 1, again);
+        run.unknownPickLast = false;
 
         if (run.sentGroup?.groupNum === pending.groupNum) run.sentGroup = { ...run.sentGroup, at, by: again };
       },
@@ -788,6 +829,7 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
       const pick: NamedCar = { carNumberRaw, groupNum, from, at: now() };
 
       run.carried.push(pick);
+      run.unknownPickLast = false;
 
       if (target === null) {
         // It took along the group of the one before it, which is now this pick's.

@@ -1961,6 +1961,44 @@ describe("a car pick carries the group (#1989)", () => {
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(102, G.TV1, 0);
     });
 
+    it("answers its car though an earlier pick was never seen to land, and never goes back to that one", () => {
+      const replay = { ...POSITIONS, ReplayFrameNumEnd: 50_000 };
+
+      fake.controller.setCamera(1, G.Nose, replay);
+      start("key-a", TVS, "in-order");
+      sendCarNumber(104);
+      sendSwitchByPosition(3, reads);
+      fake.controller.camera(2, G.TV1, replay);
+      expect(switchNum).toHaveBeenCalledTimes(2);
+      expect(switchNum).toHaveBeenLastCalledWith(102, G.TV2, 0);
+    });
+
+    it("sends nothing for an earlier pick's car that shows after it, and answers its own", () => {
+      const replay = { ...POSITIONS, ReplayFrameNumEnd: 50_000 };
+
+      fake.controller.setCamera(1, G.Nose, replay);
+      start("key-a", TVS, "in-order");
+      sendCarNumber(104);
+      sendSwitchByPosition(3, reads);
+      fake.controller.camera(4, G.TV1, replay);
+      expect(switchNum).toHaveBeenCalledTimes(1);
+
+      fake.controller.camera(2, G.TV1, replay);
+      expect(switchNum).toHaveBeenLastCalledWith(102, G.TV2, 0);
+      expect(switchNum).toHaveBeenCalledTimes(2);
+    });
+
+    it("leaves the group to a later pick of a known car", () => {
+      const replay = { ...POSITIONS, ReplayFrameNumEnd: 50_000 };
+
+      fake.controller.setCamera(1, G.Nose, replay);
+      start("key-a", TVS, "in-order");
+      sendSwitchByPosition(3, reads);
+      sendCarNumber(104);
+      fake.controller.camera(2, G.Nose, replay);
+      expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+    });
+
     it("carries the group at the live edge, and anywhere in a saved replay", () => {
       fake.controller.setCamera(1, G.Nose, { ...POSITIONS, ReplayFrameNumEnd: 10 });
       start("key-a", TVS, "in-order");
@@ -2208,6 +2246,19 @@ describe("picks quicker than telemetry (#1989, second read)", () => {
     sendCarNumber(105);
 
     expect(switchNum).toHaveBeenLastCalledWith(105, G.TV3, 0);
+  });
+
+  it("goes by the camera a pick goes out from, before any reading of it", () => {
+    start("key-a", TVS, "in-order");
+    sendCarNumber(104);
+    // Landed, and given another angle, with no tick or fresh read yet.
+    fake.controller.setCamera(4, G.TV2);
+    sendCarNumber(105);
+    expect(switchNum).toHaveBeenLastCalledWith(105, G.TV3, 0);
+
+    fake.controller.tick();
+    fake.controller.camera(5, G.TV3);
+    expect(switchNum).toHaveBeenCalledTimes(2);
   });
 
   it("goes by the camera's group once a pick back to the group it went out from has landed", () => {
