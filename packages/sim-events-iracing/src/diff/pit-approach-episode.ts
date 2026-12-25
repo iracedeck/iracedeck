@@ -113,10 +113,15 @@ export type PitApproachReading = {
 export type PitApproachStep =
   | { readonly outcome: "open"; readonly episode: PitApproachEpisode }
   | { readonly outcome: "confirmed" }
-  | { readonly outcome: "closed" };
+  | {
+      readonly outcome: "closed";
+      /** The car was moved here, not driven: no clip. */
+      readonly placed?: true;
+    };
 
 const CONFIRMED: PitApproachStep = Object.freeze({ outcome: "confirmed" });
 const CLOSED: PitApproachStep = Object.freeze({ outcome: "closed" });
+const PLACED: PitApproachStep = Object.freeze({ outcome: "closed", placed: true });
 
 /** A raw lap fraction as an episode reads it: iRacing's -1, and anything that is not a number, is `null`. */
 export function readPitApproachPct(raw: unknown): number | null {
@@ -157,7 +162,7 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
   const placed = (): PitApproachStep =>
     surface === TrkLoc.AproachingPits && !onPitRoad
       ? { outcome: "open", episode: openPitApproachEpisode(reading) }
-      : CLOSED;
+      : PLACED;
   // `NaN` (no clock moved) is no time that can be judged: held.
   const sinceSeen = elapsedSeconds(episode.seen, sessionTime, sessionTick);
 

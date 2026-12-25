@@ -1,20 +1,23 @@
 /**
  * The player's pit-entry signal, `pitLane.approaching` (issues #476, #1728):
- * published once the car is confirmed to be entering the pits, track-type
- * aware.
+ * published once per pit entry, track-type aware.
  *
  * - **Every track but a dirt oval** (road course, unknown, future types):
  *   driving into the approach zone opens an episode (`pit-approach-episode.ts`),
- *   and the event is published when it is confirmed: at the pit-road line, or
- *   `PIT_APPROACH_CONFIRM_M` into the zone where the approach is longer than
- *   that. A racing line that clips the zone (Oran Park) closes the episode and
+ *   and the event is published there and then: the readback's limiter reminder
+ *   helps only before the driver reaches for the limiter, a second or two
+ *   short of the pit-road line. Where cars were seen clipping the zone on the
+ *   racing line (Oran Park, `pit-zone-clips.ts`) it waits until the episode is
+ *   confirmed: at the pit-road line, or `PIT_APPROACH_CONFIRM_M` into the zone
+ *   where the approach is longer than that; a clip closes the episode and
  *   publishes nothing. A car that arrives with its pit-road flag already up is
  *   an entry there and then: it ran wide on its way in, or was never read in
- *   the zone short of the line. An arrival opens one only when the car did not come
- *   from pit road (the way out reads as the same zone), was not placed there
- *   straight out of the garage (#1201), and has been back on track since the
- *   last confirmed entry. Out of the world, or in the stall without the
- *   pit-road line first, the car was placed, and the episode is over.
+ *   the zone short of the line. An arrival opens an episode only when the car
+ *   did not come from pit road (the way out reads as the same zone), was not
+ *   placed there straight out of the garage (#1201), and has been back on
+ *   track since the last confirmed entry. Out of the world, or in the stall
+ *   without the pit-road line first, the car was placed, and the episode is
+ *   over.
  * - **Dirt oval** (#634): iRacing takes the car straight to its stall without
  *   the approach zone, so the event fires on the `OnPitRoad` false→true
  *   drive-in edge instead, unless the car was put in its box (a tow, a reset)
@@ -23,13 +26,14 @@
  *
  * Both paths share the re-entry cooldown (#650, {@link PIT_APPROACH_COOLDOWN_MS}),
  * which gates the publish only: a confirmed entry inside it still counts as
- * one. An episode closed unconfirmed touches neither the cooldown nor the
- * rearm.
+ * one. An episode closed unconfirmed leaves the rearm alone, and the cooldown
+ * too unless it was called at the zone's edge.
  *
- * It returns whether an episode is open, a same-tick value (#1559) for the
- * readers of the player's pit-lane test (`playerInPitLane`,
+ * Only the call is early: whatever else the entry means waits for the
+ * confirmation. The diff returns whether an episode is open, a same-tick value
+ * (#1559) for the readers of the player's pit-lane test (`playerInPitLane`,
  * `track-surface.ts`): until the entry is confirmed the car is not in the pit
- * lane for them either.
+ * lane for them.
  *
  * It writes its slice last, after the publish.
  */
@@ -58,15 +62,23 @@ import type { EmitFn } from "./types.js";
  */
 export const PIT_APPROACH_COOLDOWN_MS = 10_000;
 
+/**
+ * How long after the car comes off pit road the zone's edge is no entry by
+ * itself (#1728): the call then waits for the confirmation, as it does at a
+ * track whose racing line clips the zone.
+ */
+export const PIT_REJOIN_SETTLE_MS = 20_000;
+
 /** The events {@link diffPitApproach} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const PIT_APPROACH_EVENTS = ["pitLane.approaching"] as const satisfies readonly SimEventName[];
 
 /**
- * Advance the player's pit approach by one tick and publish a confirmed entry
+ * Advance the player's pit approach by one tick and publish the entry
  * (see the module header).
  *
  * @param slice - The `pitApproach` slice, this diff's own
  * @param trackLengthM - The track length in metres (`resolveTrackLengthMeters`); `null` when unknown, and only the pit-road line confirms then
+ * @param zoneClipped - Whether the racing line is known to run through the zone (`PitZoneClips.clipped`): the call then waits for the confirmation
  * @returns Whether an unconfirmed approach is open after this tick
  */
 export function diffPitApproach(
@@ -74,6 +86,7 @@ export function diffPitApproach(
   telemetry: TelemetryData,
   trackType: TrackType,
   trackLengthM: number | null,
+  zoneClipped: boolean,
   now: number,
   emit: EmitFn<(typeof PIT_APPROACH_EVENTS)[number]>,
 ): boolean {
@@ -95,18 +108,22 @@ export function diffPitApproach(
     return false;
   }
 
-  let { alertFired, cooldownUntil } = slice;
+  let { alertFired, cooldownUntil, calledAtZone } = slice;
+  const leftPitRoadAt = slice.lastOnPitRoad && !onPitRoad ? now : slice.leftPitRoadAt;
   let episode: PitApproachEpisode | null = slice.episode;
   const placedInZone = inZone && slice.lastTrackSurface === TrkLoc.NotInWorld;
   const fromPits = slice.lastOnPitRoad || slice.exitingSuppressed || placedInZone;
   // In the zone but not driven in from the circuit: held until the car has left it.
   let exitingSuppressed = inZone ? fromPits : slice.exitingSuppressed && onPitRoad;
 
-  const announce = (): void => {
-    if (now < cooldownUntil) return;
+  // Whether it was published: the cooldown keeps it back.
+  const announce = (): boolean => {
+    if (now < cooldownUntil) return false;
 
     emit({ event: "pitLane.approaching", data: {} });
     cooldownUntil = now + PIT_APPROACH_COOLDOWN_MS;
+
+    return true;
   };
 
   if (trackType === TrackType.DirtOval) {
@@ -114,7 +131,10 @@ export function diffPitApproach(
 
     if (!slice.lastOnPitRoad && onPitRoad && !inBox && slice.lastTrackSurface !== TrkLoc.NotInWorld) announce();
   } else {
-    if (surface === TrkLoc.OnTrack) alertFired = false;
+    if (surface === TrkLoc.OnTrack) {
+      alertFired = false;
+      calledAtZone = false;
+    }
 
     const reading: PitApproachReading = {
       surface,
@@ -137,12 +157,20 @@ export function diffPitApproach(
       // Set even when the cooldown keeps the publish back: the cooldown gates
       // the audio, not whether this was an entry.
       alertFired = true;
-      announce();
+
+      if (!calledAtZone) announce();
     };
 
     if (episode === null) {
-      if (inZone && !alertFired && !fromPits) episode = openPitApproachEpisode(reading);
-      else if (arrivedOnPitRoad && !alertFired && !placed && !exitingSuppressed) confirm();
+      if (inZone && !alertFired && !fromPits) {
+        episode = openPitApproachEpisode(reading);
+
+        // iRacing paints the zone past some pit exits too, so a car just off
+        // pit road waits for the confirmation.
+        const justLeftPits = leftPitRoadAt !== null && now - leftPitRoadAt < PIT_REJOIN_SETTLE_MS;
+
+        if (!zoneClipped && !placed && !justLeftPits && !calledAtZone) calledAtZone = announce();
+      } else if (arrivedOnPitRoad && !alertFired && !placed && !exitingSuppressed) confirm();
     } else {
       const step: PitApproachStep = placed ? { outcome: "closed" } : stepPitApproachEpisode(episode, reading);
 
@@ -160,6 +188,8 @@ export function diffPitApproach(
   slice.alertFired = alertFired;
   slice.cooldownUntil = cooldownUntil;
   slice.episode = episode;
+  slice.calledAtZone = calledAtZone;
+  slice.leftPitRoadAt = leftPitRoadAt;
 
   return episode !== null;
 }

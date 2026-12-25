@@ -25,7 +25,7 @@ function viewOf(current: CarPitPlace | null, previous: CarPitPlace | null = curr
   currentPlaces[CAR] = current;
   previousPlaces[CAR] = previous;
 
-  return { current: currentPlaces, previous: previousPlaces, approaching: [], confirmed: [] };
+  return { current: currentPlaces, previous: previousPlaces, approaching: [], confirmed: [], clipped: [] };
 }
 
 function facts(over: Partial<CrossingFacts> = {}): CrossingFacts {
@@ -270,6 +270,7 @@ describe("detectCrossings (#943)", () => {
       previous: new Array<CarPitPlace | null>(8).fill("stall"),
       approaching: [],
       confirmed: [],
+      clipped: [],
     };
     const breaksOnCar2 = facts({
       carPitPlaces: view,

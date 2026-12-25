@@ -661,11 +661,11 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
   /** The events the button itself produces, in order: what every preset has to end up playing. */
   const BUTTON_EVENTS: Published[] = [
     { event: "pitService.toggled", data: { service: "fuel", on: true } },
+    { event: "pitLane.approaching", data: {} },
+    { event: "pitService.readbackRequested", data: { reason: "entry" } },
     { event: "pitService.autoFuelSwitched", data: { on: true, refuel: false } },
     { event: "pitLane.entered", data: {} },
-    { event: "pitLane.approaching", data: {} },
     { event: "carControl.limiterToggled", data: { on: true } },
-    { event: "pitService.readbackRequested", data: { reason: "entry" } },
   ];
   /** The two replay-mode bookkeeping steps that bracket the run: the sequence's first and the teardown's. */
   const seedSteps = press.filter((s) => s.patch.IsReplayPlaying === true);
@@ -741,7 +741,7 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
     expect(steps[approachAt].holdMs ?? 0).toBeLessThan(300);
   });
 
-  it("reports the press as the driver's, then ONE autofuel switch and never a second fuel toggle, then the readback at the pit-road line", () => {
+  it("reports the press as the driver's, then ONE autofuel switch and never a second fuel toggle, with the readback ahead of the takeover", () => {
     const { controller, events } = startRecording();
 
     runSequence(controller, press);
@@ -868,12 +868,12 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     expect(press(id)).toEqual([]);
   });
 
-  it("pit-approach-entry asks for the readback at the pit-road line, and again on a second press", () => {
+  it("pit-approach-entry asks for the readback at the edge of the zone, and again on a second press", () => {
     const once = [
-      "pitLane.entered",
       "pitLane.approaching",
-      "carControl.limiterToggled",
       "pitService.readbackRequested",
+      "pitLane.entered",
+      "carControl.limiterToggled",
     ];
 
     expect(press("pit-approach-entry").map((e) => e.event)).toEqual(once);
@@ -895,6 +895,26 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
       expect(toggles).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("pit-approach-entry waits for the pit-road line once the clip button has been played", () => {
+    const sequenceOf = (id: string): TelemetryStep[] => {
+      const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === id);
+
+      return [...(shortcut?.telemetrySequence ?? []), ...(shortcut?.teardownSequence ?? [])];
+    };
+    const { controller } = startTranslator();
+    const events: string[] = [];
+
+    runSequence(controller, sequenceOf("pit-approach-clip"));
+
+    for (const name of ["pitLane.entered", "pitLane.approaching"] as const) {
+      getEventBus().subscribe(name, (ev) => events.push(ev.event));
+    }
+
+    runSequence(controller, sequenceOf("pit-approach-entry"));
+
+    expect(events).toEqual(["pitLane.entered", "pitLane.approaching"]);
+  });
 
   it("opponent-pit-leader-entry names the leader once", () => {
     expect(press("opponent-pit-leader-entry")).toEqual([
@@ -1057,10 +1077,9 @@ describe("the two Tire Wear shortcuts (issue #1108)", () => {
     runSequence(controller, steps);
 
     expect(events.map((e) => e.event)).toEqual([
-      // The pit-road line confirms the approach (#1728).
-      "pitLane.entered",
       "pitLane.approaching",
       "pitService.readbackRequested",
+      "pitLane.entered",
       "pitStall.entered",
       "pitStall.departed",
       "pitLane.exited",

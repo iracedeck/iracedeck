@@ -2359,6 +2359,7 @@ function pitView(
     previous: places,
     approaching: [],
     confirmed: [],
+    clipped: [],
   };
 }
 
