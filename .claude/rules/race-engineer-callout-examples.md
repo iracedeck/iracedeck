@@ -107,7 +107,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `600-pit-box-count-in.md` — **Pit-box count-in** (#600): a callout driven by a derived continuous distance, banded thresholds, and entry seeding so joining mid-band never speaks a passed mark; its track-length cache moved by #1758.
 - `634-track-type-conditional-emission.md` — **Track-type-conditional pit entry** (#634): reuse an event but branch the edge the diff emits it on by track type (dirt-oval drive-in vs approach zone); extended by #650.
 - `650-re-entry-cooldown-on-the-approaching.md` — **Approaching-pits re-entry cooldown** (#650): extends #634 — a time window keeps one physical approach that bounces its edge from re-announcing.
-- `1728-pit-entries-confirmed.md` — **Confirmed pit entries** (#1728): an ambiguous edge opens an episode; refines #622.
+- `1728-pit-entries-confirmed.md` — **Confirmed pit entries** (#1728): an ambiguous edge opens an episode.
 - `639-capability-gated-callout.md` — **Capability-gated limiter callouts** (#639): gate on a car capability read from the PRESENCE of a `dc*` field; the wording problem was later solved by #1051's second family.
 - `1051-pit-limiter-pit-speed-two-families.md` — **Pit limiter / pit speed families** (#1051): a gate on wording becomes a second family split by remedy; a negated fail-safe predicate fails loud; corrected by #1407, #1548.
 - `1407-limiter-dropped-ends-at-the-pit.md` — **Limiter dropped ends at pit exit** (#1407): corrects #1051 — `endsOn` ends a line only true while a state holds; a frame's `cut` tail abandons it audibly.
