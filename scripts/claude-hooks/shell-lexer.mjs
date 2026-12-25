@@ -5237,8 +5237,8 @@ export function splitsUnquoted(raw) {
   return false;
 }
 
-/** A plain expansion's name after its `$`: `$NAME`, `$1`, `$@`, `$*`. */
-const PLAIN_EXPANSION = /\$(?:\w+|[@*])/y;
+/** A plain expansion's name after its `$`: `$NAME`, `$1` (one digit: `$1user` is `${1}user`), `$@`, `$*`. */
+const PLAIN_EXPANSION = /\$(?:[A-Za-z_]\w*|[\d@*])/y;
 
 /**
  * What adds no text to a word: an escaped line break anywhere, and outside

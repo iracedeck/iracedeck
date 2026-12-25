@@ -4242,6 +4242,7 @@ describe("onlyExpansions tells a word whose text says nothing of what it holds (
     "\"$X''\"",
     "repos/$X",
     "$P/pulls",
+    "$1user",
     "$(a)x",
     "$(a)$(b)/c",
     "$'x'",
