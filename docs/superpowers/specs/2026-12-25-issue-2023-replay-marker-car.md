@@ -14,7 +14,7 @@ A marker stores a moment and not whose moment it was. A jump lands at the right 
 
 ### 1. Every marker stores its view; the setting decides only the jump
 
-A new marker always stores the car and, unless you are driving, the camera group. The setting decides whether a jump uses them. Someone who changes the setting later then gets the view for the markers they already have.
+A new marker always stores the car and, when it is added in a replay, the camera group. The setting decides whether a jump uses them. Someone who changes the setting later then gets the view for the markers they already have.
 
 Rejected: storing the view only while the setting is on. It saves three small fields per marker and leaves markers that can never be repaired, since what was on camera at the press is known only then.
 
@@ -30,7 +30,7 @@ The Replay card gets a dropdown, **Marker jump camera**, after Incident markers:
 | **Marker's car** | Shows the marker's car, in the camera on screen |
 | **Marker's car and camera** | Shows the marker's car in the camera group the marker was added in |
 
-Its text says that markers added while driving remember your car but no camera, and that markers from older versions remember neither.
+Its text says that a camera is remembered only for markers added in a replay, and that markers from older versions remember neither.
 
 The default keeps today's behaviour: someone following one car through the markers would lose it otherwise. The middle option stays beside the last because many people review in one favourite angle.
 
@@ -49,7 +49,7 @@ The car is read at the press, not at the marked frame, which **Seconds back** pu
 
 The driving row does not rely on what `CamCarIdx` reads from the cockpit. The number comes from the session's car list. With no car on camera (`NO_CAR_IDX`), a car the list does not have, the pace car or a spectator, the marker is stored without a car.
 
-The camera group is stored only where the second row applies. While you drive, the camera is the cockpit and not something you chose, so a jump to a marker added from the car keeps the group on screen.
+The camera group is stored only when a replay is on screen (the same debounced replay state). A marker added while driving, or anywhere else live, stores its car and no camera, so a jump to it keeps the group on screen, also under **Marker's car and camera**. While you drive, the camera is the cockpit and not something you chose (Niklas, 2026-12-25: "Camera is only stored for replay-time additions").
 
 The group is stored by name because iRacing numbers its groups differently from one content to another, which is why Camera Controls also works by name. The camera inside a group (the "sub-camera") is not stored: iRacing's camera command ignores that argument (#852), so nothing could restore it.
 
@@ -124,7 +124,7 @@ Rejected: a marker per car at one moment. Next and Previous skip a marker less t
 Unit:
 
 - **Store:** the three fields survive a write and a reload; a marker without them, or with an unreadable one, still loads and has no car or camera.
-- **Adding:** the player's car while driving, the camera's car in a replay, in the garage and while spectating, and in the moment after a seek when the replay reads as live; no car on camera, the pace car, a car missing from the list; the group's name in every case but driving, and none while driving; an incident marker carries the incident's car and no camera.
+- **Adding:** the player's car while driving, the camera's car in a replay, in the garage and while spectating, and in the moment after a seek when the replay reads as live; no car on camera, the pace car, a car missing from the list; the group's name in a replay, and none while driving, in the garage or while spectating live; an incident marker carries the incident's car and no camera.
 - **Setting:** the default and an unknown value; the dropdown's values match the constants.
 - **Jumping, by key and by dial:** **Keep current** sends no camera command; each outcome of decision 4 under both other options, with the same car in another group and a group the session lacks; the switch goes out after the landing and before the playback step; a fast turn switches once, to the last marker's view; the last marker having no car leaves the camera alone; a refused switch still applies the playback setting; a jump that gives up switches nothing.
 - **Picks around the jump:** a car or camera picked during it wins; every cell of decision 6's table.
@@ -133,7 +133,7 @@ Unit:
 
 By hand, on the sim, by Niklas:
 
-1. Add markers from the car, and in the session's replay on two other cars in different cameras. With **Marker's car and camera**, step through them with keys and with a dial, with the replay paused and playing.
+1. Add markers from the car, and in the session's replay on two other cars in different cameras. With **Marker's car and camera**, step through them with keys and with a dial, with the replay paused and playing. The markers added from the car show your car in the camera on screen, never the cockpit because of the marker.
 2. Do the same in the saved replay of that session.
 3. Switch to **Marker's car**: the car changes and the camera stays.
 4. Jump to a marker on a car that has left the session.
