@@ -60,11 +60,17 @@ describe("the gh api guard", () => {
     `gh api --$X PUT ${R}/pulls/7/merge`,
     `gh api -X $METHOD ${R}/pulls/7/merge`,
     `gh api -X PUT ${R}/pulls/7/merge?x=$Q`,
+    `HEADERS='X-Trace:1 -X PUT'; gh api ${R}/pulls/7/merge -H $HEADERS`,
+    `gh api ${R}/pulls/7/merge --jq=$Q`,
+    `cmd /c "gh api ${R}/pulls/7/merge -H 'X:x -X PUT -H Y:y'"`,
   ])("refuses the merge %s", (command) => expect(verdict(command)).toMatch(/scripts\/merge-pr\.mjs/));
 
   it.each([
     `gh api ${R}/pulls/2003/merge`,
     `gh api ${R}/pulls/2003 --jq .head.sha`,
+    `gh api ${R}/pulls/7/merge -H "$HEADER" -H 'X: $x -X PUT'`,
+    `gh api "${R}/issues?milestone=3" --jq $Q`,
+    `gh api ${R}/issues -f title=$T -F body=@$F`,
     `gh api -X DELETE ${R}/pulls/7/ccr/auto_merge`,
     `gh api -X POST ${R}/pulls/7/ccr/ready_for_review`,
     `gh api ${R}/pulls/7/comments/9/replies -f body="title=nothing"`,
@@ -113,6 +119,8 @@ describe("the gh api guard", () => {
     `n=$(gh api ${R}/issues -f title=x --jq .number) && gh api -X PATCH ${R}/issues/$n -F milestone=3`,
     `gh issue create -t x -b y && gh api -X PATCH ${R}/issues/7 -F milestone=3`,
     `gh api ${R}/issues -f title=x && gh issue edit 7 --milestone 3.12`,
+    `T='x -F milestone=3'; gh api ${R}/issues -f title=$T`,
+    `H='X:1 -f title=x -Fmilestone=3'; gh api ${R}/issues -H $H`,
   ])("refuses filing and owning in one command: %s", (command) =>
     expect(verdict(command)).toMatch(/implementation STARTS/),
   );

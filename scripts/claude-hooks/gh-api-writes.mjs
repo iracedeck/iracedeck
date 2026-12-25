@@ -6,11 +6,12 @@
  * `rules-bash.mjs` finds each `gh api` command and hands its words here.
  *
  * What it does not see: an endpoint a variable holds the end of on anything but
- * a PUT, and a payload `--input` reads from a file. The CI check on a PR (`scripts/pr-rules.mjs`)
+ * a PUT, a value that splits into the fields of a PR title or a tag, and a payload `--input` reads from a file. The CI check on a PR (`scripts/pr-rules.mjs`)
  * covers a title that arrives that way.
  */
 import { isPrTitle, prTitleProblem } from "../lib/pr-title.mjs";
 import { ghFlags } from "./rules-post.mjs";
+import { splitsUnquoted } from "./shell-lexer.mjs";
 
 /** `gh api`'s flags that take a value (`gh api --help`, gh 2.92), for {@link ghFlags}. */
 const API_FLAGS = {
@@ -41,6 +42,8 @@ export const AT_FILING =
 
 /** The GraphQL mutations that merge, or arm a merge. */
 export const GRAPHQL_MERGE = /\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
+/** An owner field spelled as `-f` / `-F` takes it, not as a query string does (`?milestone=3`). */
+const OWNER_FIELD_MENTION = /(?:^|[\s"']|-[fF])(?:milestone|assignees?(?:\[\])?)=/;
 /** A merge endpoint anywhere in a call whose words cannot be read. */
 const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
 
@@ -51,7 +54,8 @@ const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
  * GET without; `fields`, `[name, value]` pairs in order; `openEnded`, when an
  * operand's last segment holds an expansion; and `uncertain`, when
  * a word may be flags at run time. gh takes one operand, so a second one means
- * that (`gh api $FLAGS repos/…`), and either may then be the endpoint.
+ * that (`gh api $FLAGS repos/…`), and either may then be the endpoint; so does
+ * a flag's value the shell may split (`-H $HEADERS`, {@link splitsUnquoted}).
  */
 export function readApiCall(words) {
   const operands = [];
@@ -62,6 +66,7 @@ export function readApiCall(words) {
   let last = -1;
   for (const { word, flag, value, expands } of ghFlags(words, API_FLAGS)) {
     last = words.indexOf(value?.word ?? word);
+    if (value && splitsUnquoted(value.word.raw)) uncertain = true;
     if (expands) uncertain = true;
     else if (flag === undefined) operands.push(word);
     else if (METHOD_FLAGS.has(flag)) method = value?.text.toUpperCase();
@@ -128,13 +133,17 @@ export function apiWriteVerdict(words, text) {
  * What a `gh api` call does to an issue's owner: `files` when it creates an
  * issue, `owns` when it sets a milestone or an assignee, on that issue or on
  * another. The rule refuses the two in one command, whichever calls they are.
+ * Where a word may be flags at run time, an owner field spelled in `text`, the
+ * whole command, counts as this call's (`T='x -F milestone=3'; … -f title=$T`),
+ * as `namesOwner` in `rules-bash.mjs` reads the `gh issue create` spelling.
  */
-export function apiIssueRole(words) {
+export function apiIssueRole(words, text) {
   if (!words) return { files: false, owns: false };
-  const { paths, method, fields } = readApiCall(words);
-  if (/^(?:GET|DELETE)$/.test(method)) return { files: false, owns: false };
+  const { paths, method, fields, uncertain } = readApiCall(words);
+  const mayOwn = uncertain && OWNER_FIELD_MENTION.test(text);
+  if (/^(?:GET|DELETE)$/.test(method) && !mayOwn) return { files: false, owns: false };
   const ends = (re) => paths.some((p) => re.test(p));
   const files = ends(/(?:^|\/)issues$/i);
-  const named = fields.some(([name]) => /^(?:milestone|assignees?(?:\[\])?)$/.test(name));
+  const named = mayOwn || fields.some(([name]) => /^(?:milestone|assignees?(?:\[\])?)$/.test(name));
   return { files, owns: ends(/(?:^|\/)issues\/.+\/assignees$/i) || (named && ends(/(?:^|\/)issues(?:\/[^/]+)?$/i)) };
 }

@@ -38,7 +38,8 @@ function github(over = {}) {
     reviews: [review()],
     checks: { check_runs: [green("Run tests"), green("Typecheck")] },
     status: { statuses: [{ context: "CodeRabbit", state: "success" }] },
-    timeline: [],
+    events: [],
+    forcePushes: [],
     ...over,
   };
   return (path) => {
@@ -46,7 +47,8 @@ function github(over = {}) {
     if (/\/reviews\?/.test(path)) return answers.reviews;
     if (/\/check-runs\?/.test(path)) return answers.checks;
     if (/\/status\?/.test(path)) return answers.status;
-    if (/\/timeline\?/.test(path)) return answers.timeline;
+    if (/\/issues\/7\/events\?/.test(path)) return answers.events;
+    if (/\/activity\?ref=refs%2Fheads%2Fmaster&activity_type=force_push&/.test(path)) return answers.forcePushes;
     throw new Error(`unexpected read ${path}`);
   };
 }
@@ -221,12 +223,17 @@ describe("the REST reads", () => {
   });
 
   it("sees a base that moved after the review", () => {
-    const at = (event, created_at) => github({ timeline: [{ event, created_at }] });
+    const at = (event, created_at) => github({ events: [{ event, created_at }] });
+    const pushed = (timestamp) => github({ forcePushes: [{ timestamp }] });
     const since = "2026-12-25T10:00:00Z";
     expect(baseMovedSince(at("base_ref_changed", "2026-12-25T11:00:00Z"), REPO, 7, since)).toBe(true);
-    expect(baseMovedSince(at("base_ref_force_pushed", "2026-12-25T11:00:00Z"), REPO, 7, since)).toBe(true);
+    expect(baseMovedSince(at("automatic_base_change_succeeded", "2026-12-25T11:00:00Z"), REPO, 7, since)).toBe(true);
+    expect(baseMovedSince(pushed("2026-12-25T11:00:00Z"), REPO, 7, since)).toBe(true);
+    expect(baseMovedSince(pushed("2026-12-25T09:00:00Z"), REPO, 7, since)).toBe(false);
     expect(baseMovedSince(at("base_ref_changed", "2026-12-25T09:00:00Z"), REPO, 7, since)).toBe(false);
     expect(baseMovedSince(at("labeled", "2026-12-25T11:00:00Z"), REPO, 7, since)).toBe(false);
-    expect(baseMovedSince(github({ timeline: undefined }), REPO, 7, since)).toBeUndefined();
+    expect(baseMovedSince(github({ events: undefined }), REPO, 7, since)).toBeUndefined();
+    expect(baseMovedSince(github({ forcePushes: undefined }), REPO, 7, since)).toBeUndefined();
+    expect(baseMovedSince(github({ pr: undefined }), REPO, 7, since)).toBeUndefined();
   });
 });

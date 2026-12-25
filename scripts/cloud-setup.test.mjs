@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,9 +35,8 @@ describe("withProjectHooks", () => {
       hooks: [{ type: "command", timeout: 60 }],
     });
     expect(out.hooks.PreToolUse[0].hooks[0].command).toBe(
-      `CLAUDE_PROJECT_DIR='/home/user/iracedeck' node "/home/user/iracedeck/scripts/claude-hooks/pre-bash.mjs"`,
+      `export CLAUDE_PROJECT_DIR='/home/user/iracedeck'; ${PROJECT.hooks.PreToolUse[0].hooks[0].command}`,
     );
-    expect(commands(out).join("\n")).not.toContain("$CLAUDE_PROJECT_DIR");
   });
 
   it("keeps the user's own settings and hooks, and changes nothing on a second run", () => {
@@ -46,6 +46,26 @@ describe("withProjectHooks", () => {
     expect(once).toMatchObject({ model: "x", hooks: { Stop: [own] } });
     expect(once.hooks.PreToolUse[0]).toEqual(own);
     expect(withProjectHooks(once, PROJECT, "/r")).toEqual(once);
+  });
+
+  it("keeps the user's hook that shares an entry with a guard", () => {
+    const mine = { type: "command", command: "echo mine" };
+    const guard = { type: "command", command: 'node "/old/scripts/claude-hooks/pre-bash.mjs"' };
+    const out = withProjectHooks({ hooks: { Stop: [{ matcher: "Bash", hooks: [guard, mine] }] } }, PROJECT, "/r");
+    expect(out.hooks.Stop).toEqual([{ matcher: "Bash", hooks: [mine] }]);
+  });
+});
+
+describe("an installed hook", () => {
+  it.skipIf(process.platform === "win32")("runs the checkout's script, whatever characters its path holds", () => {
+    const root = path.join(dir, "it's $HOME `x`");
+    mkdirSync(path.join(root, "scripts", "claude-hooks"), { recursive: true });
+    writeFileSync(
+      path.join(root, "scripts", "claude-hooks", "pre-bash.mjs"),
+      "console.log(process.env.CLAUDE_PROJECT_DIR)",
+    );
+    const { command } = withProjectHooks({}, PROJECT, root).hooks.PreToolUse[0].hooks[0];
+    expect(execFileSync("sh", ["-c", command], { encoding: "utf8" }).trim()).toBe(root);
   });
 });
 

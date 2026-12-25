@@ -29,7 +29,8 @@ export function isExempt(pr) {
   if (pr.user?.login === "dependabot[bot]") return true;
   if (pr.head?.repo?.full_name !== pr.base?.repo?.full_name) return false;
   const isRelease = (side) => /^release\//.test(side.ref ?? "");
-  return isRelease(pr.head) || (pr.head.ref === MAIN_BRANCH && isRelease(pr.base));
+  const isMain = (side) => side.ref === MAIN_BRANCH;
+  return (isRelease(pr.head) && isMain(pr.base)) || (isMain(pr.head) && isRelease(pr.base));
 }
 
 /** What is wrong with a PR of this `title` that changes `files`, one line each. */
@@ -46,16 +47,20 @@ export function prProblems(title, files) {
 
 /**
  * Every path the PR touches, both sides of a rename; throws when a page cannot
- * be read. `read` takes an API path and returns its JSON.
+ * be read, or when GitHub lists fewer files than the `count` the PR changes.
+ * `read` takes an API path and returns its JSON.
  */
-export function prFiles(read, repo, number) {
+export function prFiles(read, repo, number, count) {
   const files = [];
+  let listed = 0;
   for (let page = 1; page <= MAX_PAGES; page++) {
     const got = read(`repos/${repo}/pulls/${number}/files?per_page=${PER_PAGE}&page=${page}`);
     if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the files PR #${number} changes`);
     files.push(...got.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)));
+    listed += got.length;
     if (got.length < PER_PAGE) break;
   }
+  if (!(listed >= count)) throw new Error(`GitHub lists ${listed} of the ${count} files PR #${number} changes`);
   return files;
 }
 
@@ -68,7 +73,7 @@ function main() {
     console.log(`PR #${number} is Dependabot's, or merges master and a release branch: nothing to check.`);
     return 0;
   }
-  const problems = prProblems(pr.title, prFiles(read, repository.full_name, number));
+  const problems = prProblems(pr.title, prFiles(read, repository.full_name, number, pr.changed_files));
   for (const p of problems) console.log(`::error::${p.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);
   if (problems.length) console.log("After fixing a title, re-run this failed job: the red check stays until then.");
   else console.log(`PR #${number}: the title is in form and it changes no spec.`);

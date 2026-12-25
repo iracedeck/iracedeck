@@ -24,7 +24,6 @@ import path from "node:path";
 
 /** What marks a hook command as one of the repository's guards. */
 const GUARD_SCRIPTS = "/scripts/claude-hooks/";
-const PROJECT_DIR = "$CLAUDE_PROJECT_DIR";
 
 /** Quotes a value for the POSIX shell a hook command runs in. */
 const shellQuote = (value) => `'${value.replaceAll("'", String.raw`'\''`)}'`;
@@ -32,19 +31,23 @@ const shellQuote = (value) => `'${value.replaceAll("'", String.raw`'\''`)}'`;
 /**
  * User settings carrying the repository's hooks: `user` with every key it has,
  * its own hooks included, and the hooks of `project` (`.claude/settings.json`)
- * with the checkout's path in place of `$CLAUDE_PROJECT_DIR`, which a thread
- * need not set to this checkout. The hooks an earlier run installed are
- * replaced, so running it again changes nothing.
+ * with `$CLAUDE_PROJECT_DIR` set to the checkout, which a thread need not do.
+ * Each command is left as written, so no character of the path is read as
+ * shell. The hooks an earlier run installed are replaced, one by one, so
+ * running it again changes nothing.
  */
 export function withProjectHooks(user, project, root) {
   const hooks = {};
   for (const [event, entries] of Object.entries(user.hooks ?? {})) {
-    const kept = entries.filter((e) => !(e.hooks ?? []).some((h) => h.command?.includes(GUARD_SCRIPTS)));
+    const kept = entries.flatMap((e) => {
+      const own = (e.hooks ?? []).filter((h) => !h.command?.includes(GUARD_SCRIPTS));
+      return own.length === (e.hooks ?? []).length ? [e] : own.length ? [{ ...e, hooks: own }] : [];
+    });
     if (kept.length) hooks[event] = kept;
   }
   const bind = (hook) => ({
     ...hook,
-    command: `CLAUDE_PROJECT_DIR=${shellQuote(root)} ${hook.command.replaceAll(PROJECT_DIR, root)}`,
+    command: `export CLAUDE_PROJECT_DIR=${shellQuote(root)}; ${hook.command}`,
   });
   for (const [event, entries] of Object.entries(project.hooks ?? {}))
     hooks[event] = [...(hooks[event] ?? []), ...entries.map((e) => ({ ...e, hooks: e.hooks.map(bind) }))];

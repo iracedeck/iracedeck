@@ -111,17 +111,27 @@ export async function readPr(read, repo, number, wait = sleep) {
   };
 }
 
+/** The issue events of a PR that is given another base, by hand or by GitHub when its base branch goes. */
+const BASE_MOVES = new Set(["base_ref_changed", "automatic_base_change_succeeded"]);
+
 /**
  * Whether the PR's base was retargeted or force-pushed after `since`, as
- * `baseChangedSince` in `merge-gate-reads.mjs` answers it, from the REST
- * timeline; `undefined` when that cannot be read whole.
+ * `baseChangedSince` in `merge-gate-reads.mjs` answers it; `undefined` when
+ * either read fails. REST has the two in different places: a retarget is an
+ * issue event, which GitHub documents as absent from the timeline, and a
+ * force-push of the base is in the repository's activity, newest first.
  */
 export function baseMovedSince(read, repo, number, since) {
-  const events = allPages(read, `repos/${repo}/issues/${number}/timeline`);
-  // An event without a time counts as after: "~" sorts past every date.
-  return events?.some(
-    (e) => /^base_ref_(?:changed|force_pushed)$/.test(e?.event ?? "") && (e.created_at ?? "~") > (since ?? ""),
-  );
+  // An entry without a time counts as after: "~" sorts past every date.
+  const after = (time) => (time ?? "~") > (since ?? "");
+  const events = allPages(read, `repos/${repo}/issues/${number}/events`);
+  if (!events) return undefined;
+  if (events.some((e) => BASE_MOVES.has(e?.event) && after(e.created_at))) return true;
+  const base = read(`repos/${repo}/pulls/${number}`)?.base?.ref;
+  if (!base) return undefined;
+  const ref = encodeURIComponent(`refs/heads/${base}`);
+  const pushes = read(`repos/${repo}/activity?ref=${ref}&activity_type=force_push&per_page=1`);
+  return Array.isArray(pushes) ? pushes.some((p) => after(p?.timestamp)) : undefined;
 }
 
 /** A reader of API paths with gh, for the functions above. */

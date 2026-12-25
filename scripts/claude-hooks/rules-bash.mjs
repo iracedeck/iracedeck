@@ -656,14 +656,16 @@ export const rules = [
       let asked = null;
       let files = false;
       let owns = false;
-      for (const { at, end, decoded, occurrence } of chainCommands(c, ctx.cwd, GH_API, ctx.shell)) {
+      for (const { at, end, decoded, occurrence, via } of chainCommands(c, ctx.cwd, GH_API, ctx.shell)) {
         const verb = decoded === undefined ? null : new RegExp(GH_API.inner.source, "y").exec(decoded);
-        const read = decoded === undefined ? c.slice(at, end) : decoded.slice(verb?.[0].length ?? 0);
+        let read = decoded === undefined ? c.slice(at, end) : decoded.slice(verb?.[0].length ?? 0);
+        // No quote to cmd.exe, nor to gh, which splits the line cmd hands it.
+        if (via === "cmd") read = read.replace(/'/g, "\\'");
         const own = ownWords(read);
         const verdict = apiWriteVerdict(own, c);
         if (typeof verdict === "string") return verdict;
         asked ??= verdict;
-        const role = apiIssueRole(own);
+        const role = apiIssueRole(own, c);
         files ||= role.files;
         owns ||= role.owns;
         if (decoded !== undefined) excuseDecodedHit(c, GH_API, occurrence);

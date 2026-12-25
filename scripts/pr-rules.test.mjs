@@ -32,6 +32,9 @@ describe("isExempt", () => {
     expect(isExempt(pr())).toBe(false);
     expect(isExempt(pr({ user: { login: "dependabot[bot]" } }))).toBe(true);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: HOME } }))).toBe(true);
+    expect(isExempt(pr({ head: { ref: "release/3.12", repo: HOME }, base: { ref: "feature/1-x", repo: HOME } }))).toBe(
+      false,
+    );
     const toRelease = { base: { ref: "release/3.12", repo: HOME } };
     expect(isExempt(pr({ ...toRelease, head: { ref: "master", repo: HOME } }))).toBe(true);
     expect(isExempt(pr({ ...toRelease, head: { ref: "master", repo: { full_name: "fork/iracedeck" } } }))).toBe(false);
@@ -47,12 +50,18 @@ describe("prFiles", () => {
       Array.from({ length: 100 }, (_, i) => ({ filename: `f${i}` })),
       [{ filename: "b", previous_filename: "a" }],
     ];
-    const files = prFiles((at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1], "o/r", 7);
+    const files = prFiles((at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1], "o/r", 7, 101);
     expect(files).toHaveLength(102);
     expect(files.slice(-2)).toEqual(["b", "a"]);
   });
 
   it("throws rather than judge a list it could not read", () => {
-    expect(() => prFiles(() => undefined, "o/r", 7)).toThrow(/could not read page 1/);
+    expect(() => prFiles(() => undefined, "o/r", 7, 1)).toThrow(/could not read page 1/);
+  });
+
+  it("throws when GitHub lists fewer files than the PR changes", () => {
+    const full = Array.from({ length: 100 }, () => ({ filename: "f" }));
+    expect(() => prFiles(() => full, "o/r", 7, 3001)).toThrow(/lists 3000 of the 3001 files/);
+    expect(() => prFiles(() => [], "o/r", 7, undefined)).toThrow(/lists 0/);
   });
 });
