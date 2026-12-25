@@ -1,0 +1,146 @@
+/**
+ * The CI check behind two rules the command guards hold only where they run
+ * (#2004): a PR title is a complete conventional subject with its issue
+ * number, and a spec never rides on a feature branch: it reaches `master` as a
+ * commit of its own, or as a spec pull request, which changes specs and nothing
+ * else (#2011). There the sections the commit guard asks of a new spec are asked
+ * here. A cloud thread, another contributor or the GitHub page reaches a PR past
+ * every guard, and this does not. Run by `.github/workflows/pr-rules.yml` on a `pull_request` event.
+ *
+ * Exempt: Dependabot, whose titles carry no issue, and a merge between `master`
+ * and a `release/*` branch of this repository, which carries whatever the one
+ * holds, specs included.
+ *
+ * The title is read from GitHub, not from the event: a run repeats its event
+ * when it is run again, so only then does a re-run after the title is fixed
+ * clear the red one, which an `edited` run beside it does not.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { ghJson, MAIN_BRANCH, SPEC_DIR } from "./claude-hooks/lib.mjs";
+import { missingSpecParts } from "./claude-hooks/spec-sections.mjs";
+import { isPrTitle, isSpecPrTitle, prTitleProblem } from "./lib/pr-title.mjs";
+
+const PER_PAGE = 100;
+/** GitHub lists at most 3000 of a PR's files. */
+const MAX_PAGES = 30;
+
+/** Whether the rules leave this PR (as the REST API gives it) alone. */
+export function isExempt(pr) {
+  if (pr.user?.login === "dependabot[bot]") return true;
+  if (pr.head?.repo?.full_name !== pr.base?.repo?.full_name) return false;
+  const isRelease = (side) => /^release\//.test(side.ref ?? "");
+  const isMain = (side) => side.ref === MAIN_BRANCH;
+  return (isRelease(pr.head) && isMain(pr.base)) || (isMain(pr.head) && isRelease(pr.base));
+}
+
+/** Whether `file` is a spec document: Markdown directly in the specs folder. */
+const isSpec = (file) => file.startsWith(SPEC_DIR) && /^[^/]+\.md$/.test(file.slice(SPEC_DIR.length));
+
+/** A closing keyword with its issue, as GitHub reads one in a PR's description. */
+const CLOSES =
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?(?:#|https:\/\/github\.com\/\S+\/issues\/)\d+/i;
+
+/**
+ * What is wrong with a PR, one line each. `body` is its description,
+ * `messages` its commits' messages (a squash merge writes them to `master` with
+ * the title, where they close an issue as the description does), `files` every
+ * path it touches, `base` the branch it targets, `added` the paths that are new,
+ * and `textOf` gives a file's text at the head.
+ */
+export function prProblems({ title, body, messages = [], files, base, added = [], textOf }) {
+  const problems = [];
+  if (!isPrTitle(title)) problems.push(prTitleProblem(title));
+  const specs = files.filter((f) => f.startsWith(SPEC_DIR));
+  if (!specs.length) {
+    // Anywhere in the title: CodeRabbit skips a PR by that text wherever it stands (`.coderabbit.yaml`).
+    if (/docs\(specs\):/i.test(title ?? ""))
+      problems.push('"docs(specs):" in a title marks a spec pull request, and this one changes no spec.');
+    return problems;
+  }
+  if (!files.every(isSpec) || base !== MAIN_BRANCH) {
+    problems.push(
+      `A spec goes to ${MAIN_BRANCH} on its own, never with other changes or to another branch (.claude/rules/specs-and-plans.md): ${specs.join(", ")}`,
+    );
+    return problems;
+  }
+  if (!isSpecPrTitle(title)) problems.push('A spec pull request is titled "docs(specs): <summary> (#<issue>)".');
+  const closes = [title, body, ...messages].map((text) => CLOSES.exec(text ?? "")).find(Boolean);
+  if (closes)
+    problems.push(
+      `"${closes[0]}" would close the issue before its work begins: write "Related to #<issue>" in a spec pull request, its commits included.`,
+    );
+  for (const file of added) {
+    const missing = missingSpecParts(textOf(file));
+    if (missing.length)
+      problems.push(`${file} is missing ${missing.join(" and ")} (.claude/rules/specs-and-plans.md).`);
+  }
+  return problems;
+}
+
+/**
+ * Every path the PR touches, both sides of a rename, and which are new, a rename's target included; throws when a page cannot
+ * be read, or when GitHub lists fewer files than the `count` the PR changes.
+ * `read` takes an API path and returns its JSON.
+ */
+export function prFiles(read, repo, number, count) {
+  const files = [];
+  const added = [];
+  let listed = 0;
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const got = read(`repos/${repo}/pulls/${number}/files?per_page=${PER_PAGE}&page=${page}`);
+    if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the files PR #${number} changes`);
+    files.push(...got.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)));
+    added.push(...got.filter((f) => ["added", "renamed", "copied"].includes(f.status)).map((f) => f.filename));
+    listed += got.length;
+    if (got.length < PER_PAGE) break;
+  }
+  if (!(listed >= count)) throw new Error(`GitHub lists ${listed} of the ${count} files PR #${number} changes`);
+  return { files, added };
+}
+
+/**
+ * The messages of a PR's commits. `count` is the PR's own commit count: GitHub
+ * lists at most 250, so a longer PR throws rather than be judged by half of
+ * them, as a page that cannot be read does.
+ */
+export function prMessages(read, repo, number, count) {
+  const messages = [];
+  for (let page = 1; ; page++) {
+    const got = read(`repos/${repo}/pulls/${number}/commits?per_page=${PER_PAGE}&page=${page}`);
+    if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the commits of PR #${number}`);
+    messages.push(...got.map((c) => c.commit.message));
+    if (got.length < PER_PAGE) break;
+  }
+  if (!(messages.length >= count))
+    throw new Error(`GitHub lists ${messages.length} of the ${count} commits of PR #${number}`);
+  return messages;
+}
+
+function main() {
+  const { number, repository } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+  const read = (at) => ghJson(["api", at], process.cwd(), { maxBuffer: 64 * 1024 * 1024 });
+  const pr = read(`repos/${repository.full_name}/pulls/${number}`);
+  if (!pr) throw new Error(`could not read PR #${number}`);
+  if (isExempt(pr)) {
+    console.log(`PR #${number} is Dependabot's, or merges master and a release branch: nothing to check.`);
+    return 0;
+  }
+  const { files, added } = prFiles(read, repository.full_name, number, pr.changed_files);
+  // The workflow has the PR's merge result checked out, so a new spec's text is on disk.
+  const textOf = (file) => readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
+  // Read for a spec pull request alone, which has a handful.
+  const messages = files.some((f) => f.startsWith(SPEC_DIR))
+    ? prMessages(read, repository.full_name, number, pr.commits)
+    : [];
+  const problems = prProblems({ title: pr.title, body: pr.body, messages, files, base: pr.base.ref, added, textOf });
+  for (const p of problems) console.log(`::error::${p.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);
+  if (problems.length)
+    console.log("After fixing a title or a description, re-run this failed job: the red check stays until then.");
+  else console.log(`PR #${number}: the title is in form, and any spec is on its own.`);
+  return problems.length ? 1 : 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();

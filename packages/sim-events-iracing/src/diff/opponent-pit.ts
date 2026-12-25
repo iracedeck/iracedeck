@@ -16,7 +16,7 @@
  * **Not a car the player just passed (#1728).** A pitting car slows, so a
  * rival right behind it passes it before the line, and would be told that the
  * car behind is pitting. The driver saw it, and the gain has its own call
- * (`overtake.completed` with `pittedCarsPassed`), so a car now behind that was
+ * (`position.pittedCarsPassed`), so a car now behind that was
  * ahead less than `OPPONENT_PIT_JUST_PASSED_MS` ago is left out.
  *
  * **Arrivals only (#1212).** iRacing reports the pit lane as `AproachingPits`
@@ -287,12 +287,11 @@ export function diffOpponentPit(
 
     if (now < (slice.carCooldownUntil[i] ?? 0)) return;
 
-    // Just passed: behind now, ahead a moment ago.
-    if (
-      (frozenPositions[i] ?? 0) > playerPos &&
-      now - (slice.lastAheadAt[i] ?? -Infinity) < OPPONENT_PIT_JUST_PASSED_MS
-    )
-      return;
+    // Just passed: behind now, ahead a moment ago. Asked only while the player
+    // is ranked, since the leader is called without that.
+    const passed = playerPos > 0 && (frozenPositions[i] ?? 0) > playerPos;
+
+    if (passed && now - (slice.lastAheadAt[i] ?? -Infinity) < OPPONENT_PIT_JUST_PASSED_MS) return;
 
     player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass, readings);
 

@@ -303,8 +303,13 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
     // Half a lap away a second later: moved there.
     expect(drive(OnTrack, 1900)).toMatchObject({ clipped: [] });
 
-    drive(AproachingPits, 1910);
-    expect(drive(OnTrack, 1940)).toMatchObject({ clipped: [0] });
+    // The same from the grass beside the zone.
+    drive(AproachingPits, 1900);
+    drive(TrkLoc.OffTrack, 1910);
+    expect(drive(OnTrack, 200)).toMatchObject({ clipped: [] });
+
+    drive(AproachingPits, 210);
+    expect(drive(OnTrack, 240)).toMatchObject({ clipped: [0] });
   });
 
   it("confirms at the pit-road flag, once", () => {

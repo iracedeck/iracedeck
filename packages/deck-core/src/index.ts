@@ -253,7 +253,7 @@ export {
 } from "./mouse-pointer-service.js";
 
 // Scan code mapping
-export { getScanCode, getModifierScanCode } from "./scan-code-map.js";
+export { canSendByScanCode, getScanCode, getModifierScanCode } from "./scan-code-map.js";
 
 // SimHub Control Mapper service singleton
 export {

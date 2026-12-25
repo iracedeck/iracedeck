@@ -38,6 +38,7 @@
  * the one case it takes another name. Success of the load is logged at info,
  * its path and counts at debug.
  */
+import { cameraGroupCutoff, type CameraGroupUnseenDays } from "@iracedeck/app-constants";
 import type { ILogger } from "@iracedeck/logger";
 import {
   createFileSettingsStore,
@@ -56,6 +57,7 @@ import {
   parseCameraCatalog,
   recordCameraGroups,
   removeCameraGroup,
+  removeCameraGroupsNotSeenSince,
 } from "./camera-catalog.js";
 
 /** The catalog's file name, in the settings file's folder. */
@@ -133,6 +135,15 @@ export interface CameraCatalogService {
    * (unless memory only) and notified.
    */
   remove(name: string): boolean;
+  /**
+   * Remove every remembered group not seen for `days`, or every one for
+   * `null` — the settings window's Remove unseen and Remove all (#1987).
+   * `keep` holds the current session's groups (canonical names), which always
+   * stay. However many names go, it is one save (unless memory only) and one
+   * notification. False, changing nothing, before the load has finished or
+   * when no name matches.
+   */
+  removeUnseen(days: CameraGroupUnseenDays | null, keep: Iterable<string>): boolean;
   /**
    * Call `listener` after every change: the load finishing (once), an
    * observation that changed the catalog, a removal. Never on subscription.
@@ -384,6 +395,24 @@ export function createCameraCatalogService(options: CameraCatalogServiceOptions)
       commit(update.catalog);
       logger.info("Removed a remembered camera group");
       logger.debug(`Removed camera group: ${name}`);
+      notify();
+
+      return true;
+    },
+
+    removeUnseen(days, keep) {
+      if (state === "loading") return false;
+
+      const before = Object.keys(catalog.groups).length;
+      const update = removeCameraGroupsNotSeenSince(catalog, cameraGroupCutoff(days, now()), new Set(keep));
+
+      if (!update.changed) return false;
+
+      commit(update.catalog);
+      logger.info("Removed remembered camera groups");
+      logger.debug(
+        `Removed ${before - Object.keys(update.catalog.groups).length} of ${before} camera groups (${days === null ? "all" : `not seen for ${days} days`})`,
+      );
       notify();
 
       return true;

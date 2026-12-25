@@ -515,7 +515,7 @@ describe("decision 2: a step is all or nothing", () => {
     runTick();
     harness.control.probe = true;
     harness.control.overrides.set("diffPitApproach", (args) => {
-      (args[5] as (ev: unknown) => void)({ event: "pitLane.approaching", data: {} });
+      (args[6] as (ev: unknown) => void)({ event: "pitLane.approaching", data: {} });
       throw new Error("pit approach broke");
     });
 

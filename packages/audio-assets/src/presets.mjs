@@ -130,9 +130,21 @@ export const VOICE_LOUDNESS_NORMALIZATION = Object.freeze({
  * - `windowMs` — the length of the non-overlapping windows the clip is scanned
  *   in, from its first sample. The speech end is the end of the last window at
  *   or above the threshold, so it is accurate to one window.
+ * - `clickEndMs`, `clickMaxMs`, `clickMinQuietMs` — what tells a final click
+ *   from speech (#1714). Some `eleven_v4` takes fade out and then end the file
+ *   on a faint tick, which would otherwise count as speech and keep the whole
+ *   tail. The last unbroken stretch at or above the threshold is a click when at
+ *   most `clickEndMs` of the clip follows it, it lasts at most `clickMaxMs`, at
+ *   least `clickMinQuietMs` below the threshold comes straight before it, and
+ *   speech comes before that quiet; the speech end is then the end of that
+ *   earlier speech, and the click goes with the tail. The position is the part
+ *   that matters: about 270 clips end a word on a soft sound just as short and
+ *   just as quiet, but a word is followed by its tail and a click is not. The
+ *   measurements behind the three numbers are in
+ *   `docs/superpowers/specs/2026-12-25-issue-1714-tail-trim-end-click.md`.
  *
- * Both lengths become whole sample counts at the clip's own sample rate
- * (rounded), and the cut is made on the decoded samples, so the same source
+ * The click lengths are counted in windows; `keepMs` and `windowMs` become
+ * whole sample counts at the clip's own sample rate (rounded), and the cut is made on the decoded samples, so the same source
  * bytes give the same output bytes on every machine. The descriptor is the
  * pipeline identity's `tailTrim` field, so changing any value here re-encodes
  * every clip once and marks every committed pack stale, as a filter change does.
@@ -141,4 +153,7 @@ export const VOICE_TAIL_TRIM = Object.freeze({
   keepMs: 20,
   thresholdDbfs: -45,
   windowMs: 10,
+  clickEndMs: 10,
+  clickMaxMs: 40,
+  clickMinQuietMs: 80,
 });

@@ -106,6 +106,11 @@ export interface UsageDataStatus {
    */
   readonly hasId: boolean;
   /**
+   * Reset my ID could not be written to disk yet (#1917): it is retried, but
+   * iRaceDeck stopping before that brings the old ID back.
+   */
+  readonly resetUnsaved: boolean;
+  /**
    * What was added since the user last said yes (#1980), newest first; empty
    * when nothing was, and while the toggle is off.
    */
@@ -122,6 +127,15 @@ export interface UsageDataStatus {
  */
 export interface UsageDataPreview {
   readonly status: UsageDataStatus;
+  /**
+   * Every install ID this computer has had for its daily summaries, sent or not,
+   * and Delete my data would name: the current one first, then the retired
+   * ones, newest first, then any whose deletion is still waiting to be sent.
+   * Kept apart from the report bodies because those need
+   * not carry one: after an opt-out only the last sent request is left, and
+   * one with session notes alone has no ID (#1931).
+   */
+  readonly installIds: readonly string[];
   /**
    * The request body that would be sent now (the sealed days and session
    * reports in the queue), or `null` when nothing is waiting. Always `null`

@@ -21,6 +21,8 @@
 import path from "node:path";
 
 import { DEBUG_VALUE, ELGATO_MANIFEST, manifestDebug } from "../lib/debug-plugin.mjs";
+import { isPrTitle, prTitleProblem } from "../lib/pr-title.mjs";
+import { apiIssueRole, apiWriteVerdict, AT_FILING } from "./gh-api-writes.mjs";
 import { INTEGRATION_BRANCH, INTEGRATION_TREE, MAIN_BRANCH, SPEC_DIR } from "./lib.mjs";
 import { mergeGateVerdict } from "./merge-gate.mjs";
 import { CREATE_FLAGS, ghFlags, isHomeRepo } from "./rules-post.mjs";
@@ -76,8 +78,6 @@ import {
 } from "./shell-lexer.mjs";
 import { missingSpecParts, specExistsFor } from "./spec-sections.mjs";
 
-const TITLE_RE = /^(feat|fix|improve|perf|refactor|docs|ci|chore|test|build|style|revert)(\([^)]+\))?!?: .+ \(#\d+\)$/;
-
 // ---------------------------------------------------------------------------
 
 /**
@@ -112,6 +112,8 @@ const lostDir = (verb) =>
 /** The git shapes whose rules read a `-C`; exported so the post-hook scopes the same way. */
 export const GIT_PUSH = gitVerb(String.raw`push\b`);
 export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
+/** The branch of a spec pull request (`specs-and-plans.md`, #2011): `docs/<issue>-spec`, a topic after it allowed. */
+const SPEC_BRANCH = /^docs\/\d+-spec(?:-|$)/;
 export const GIT_WORKTREE_ADD = gitVerb(String.raw`worktree\s+add\b(.*)$`);
 export const GIT_WORKTREE_REMOVE = gitVerb(String.raw`worktree\s+remove\b(.*)$`);
 
@@ -350,6 +352,8 @@ export function parseIssueEdit({ raw, flat, trusted }) {
 export const GH_ISSUE_EDIT = /\bgh\s+issue\s+edit\b/;
 
 /** A `gh issue create` at program position. */
+/** A `gh api` call, at command position. */
+const GH_API = cmd(/gh\s+api\b/);
 const GH_ISSUE_CREATE = cmd(/gh\s+issue\s+create\b/);
 /** A `gh issue edit` at program position. */
 const GH_ISSUE_EDIT_CMD = cmd(/gh\s+issue\s+edit\b/);
@@ -636,8 +640,7 @@ export const rules = [
       value.lastIndex = f ? f.index + f[0].length : 0;
       const title = f && value.exec(argumentText(c));
       const t = title?.[1] ?? title?.[2] ?? title?.[3];
-      if (t !== undefined && !TITLE_RE.test(t))
-        return `PR title "${t}" must be \`<type>(<scope>): <description> (#<issue>)\` — it becomes the squash commit and drives the release notes (.claude/rules/build-and-commit.md).`;
+      if (t !== undefined && !isPrTitle(t)) return prTitleProblem(t);
       return null;
     },
   },
@@ -646,7 +649,37 @@ export const rules = [
     test: (c, ctx) => mergeGateVerdict(c, ctx),
   },
   {
-    name: "git commit: specs go to master only, with their sections and no control bytes; a dirty lockfile rides with its package.json",
+    // Every `gh api` of a chain on its own words (#2004), a substitution among
+    // them included (`pulls/$(cat pr)/merge`), and one its shell reads
+    // differently from the text here as that shell reads it, as
+    // `anyNamesOwner` does.
+    name: "gh api: a merge, PR title, tag or new issue is judged as its gh and git spellings are",
+    test: (c, ctx) => {
+      let asked = null;
+      let files = false;
+      let owns = false;
+      for (const { at, end, decoded, occurrence, via } of chainCommands(c, ctx.cwd, GH_API, ctx.shell)) {
+        const verb = decoded === undefined ? null : new RegExp(GH_API.inner.source, "y").exec(decoded);
+        let read = decoded === undefined ? c.slice(at, end) : decoded.slice(verb?.[0].length ?? 0);
+        // No quote to cmd.exe, nor to gh, which splits the line cmd hands it.
+        if (via === "cmd") read = read.replace(/'/g, "\\'");
+        const own = ownWords(read);
+        const verdict = apiWriteVerdict(own, c);
+        if (typeof verdict === "string") return verdict;
+        asked ??= verdict;
+        const role = apiIssueRole(own, c);
+        files ||= role.files;
+        owns ||= role.owns;
+        if (decoded !== undefined) excuseDecodedHit(c, GH_API, occurrence);
+      }
+      // A command that files an issue sets no owner on one either, in any mix of the two spellings.
+      if (owns && (files || has(c, GH_ISSUE_CREATE))) return AT_FILING;
+      if (files && has(c, GH_ISSUE_EDIT_CMD) && anyNamesOwner(c, ctx, GH_ISSUE_EDIT_CMD, EDIT_FLAGS)) return AT_FILING;
+      return asked;
+    },
+  },
+  {
+    name: "git commit: specs go to master or on a branch of their own, with their sections and no control bytes; a dirty lockfile rides with its package.json",
     test: (c, ctx) => {
       if (!has(c, GIT_COMMIT)) return null;
       // Every commit at command position, each in the tree its own `cd`s and
@@ -665,8 +698,17 @@ export const rules = [
         const selection = commitSelection(c, commit, ctx, dir);
         const committed = [...selection.keys()];
         const specs = committed.filter((f) => f.startsWith(SPEC_DIR));
-        if (branch && branch !== MAIN_BRANCH && specs.length)
-          return `A spec commits to ${MAIN_BRANCH} as its own docs(specs) commit, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
+        // Told by its name, so neither an earlier commit nor one ahead in the chain can mix the two (#2011).
+        const alone = SPEC_BRANCH.test(branch ?? "");
+        if (branch && branch !== MAIN_BRANCH && specs.length && !alone)
+          return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request from a \`docs/<issue>-spec\` branch, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
+        // What it already holds counts too: it may have been cut from a feature branch.
+        const held = alone ? ctx.branchFiles?.(dir) : [];
+        if (!held)
+          return `Could not read what ${branch} changes against origin/${MAIN_BRANCH}, so it cannot be shown to hold specs alone; run \`git fetch origin ${MAIN_BRANCH}\` first.`;
+        const others = alone ? [...committed, ...held].filter((f) => !f.startsWith(SPEC_DIR)) : [];
+        if (others.length)
+          return `${branch} is a spec pull request's branch and holds specs alone, not ${others.join(", ")}. See .claude/rules/specs-and-plans.md.`;
         // The commit is where a spec's bytes are knowable and its author is still
         // holding it. Two things pass on purpose (#1193): a spec ALREADY in HEAD,
         // because the requirement is forward-only like #621's naming convention
@@ -897,7 +939,7 @@ export const rules = [
       const deny =
         "A card's lane or position moves only through the helpers in scripts/claude-hooks/lib.mjs, which never touch a Done card and refuse a backwards move — that one is Niklas's, in the board UI: from the repo root, `node -e \"import('./scripts/claude-hooks/lib.mjs').then(m=>console.log(m.setBoardStatus(<n>,'<lane>',process.cwd())))\"`, or `m.moveBoardItemAfter(<n>,<after or null>,process.cwd())` for its place in the lane.";
       if (has(c, cmd(/gh\s+project\s+item-edit\b/))) return deny;
-      const apis = [...chainCommands(c, ctx.cwd, cmd(/gh\s+api\b/), ctx.shell)];
+      const apis = [...chainCommands(c, ctx.cwd, GH_API, ctx.shell)];
       if (!apis.length) return null;
       if (/\b(?:updateProjectV2Item(?:FieldValue|Position)|clearProjectV2ItemFieldValue)\b/.test(c)) return deny;
       return apis.some(({ args }) => restItemWrite(args)) ? deny : null;

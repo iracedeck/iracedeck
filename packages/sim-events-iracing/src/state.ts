@@ -639,6 +639,9 @@ export function resetPitStopPositionForReplay(slice: PitStopPositionState): PitS
   };
 }
 
+/** A car's lap fraction, and the clocks of the tick it was read on (issue #1728). */
+export type PitApproachPosition = { readonly pct: number; readonly sessionTime: number; readonly sessionTick: number };
+
 /**
  * One car's open approach episode (issue #1728, `diff/pit-approach-episode.ts`):
  * it drove into the pit approach zone and its pit entry is not confirmed yet.
@@ -651,10 +654,12 @@ export type PitApproachEpisode = {
    * The car's last position and the clocks of the tick it was first read on:
    * what the next move is judged from. `null` until it has one.
    */
-  readonly last: { readonly pct: number; readonly sessionTime: number; readonly sessionTick: number } | null;
+  readonly last: PitApproachPosition | null;
   /** The clocks of the last tick the car was in the world: what an absence is timed from. */
+  readonly present: { readonly sessionTime: number; readonly sessionTick: number };
+  /** The same, of the last such tick its move could be judged on: how long a frozen position has had to move. */
   readonly seen: { readonly sessionTime: number; readonly sessionTick: number };
-  /** Whether the car has been out of the world since {@link seen}. */
+  /** Whether the car has been out of the world since {@link present}. */
   readonly away: boolean;
 };
 
@@ -740,10 +745,11 @@ export type CarPitPlaceState = {
    */
   episodes: (PitApproachEpisode | null)[];
   /**
-   * Per car, by carIdx: whether its approach ended off the track (issue #1728).
-   * Back on it next, it clipped the zone; back in the zone, it was on its way in.
+   * Per car, by carIdx: where it was last read since its approach ended off the
+   * track (issue #1728); `null` when it did not. Back on the track next, it
+   * clipped the zone; back in the zone, it was on its way in.
    */
-  strayed: boolean[];
+  strayed: (PitApproachPosition | null)[];
   /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
   rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */

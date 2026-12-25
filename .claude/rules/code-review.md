@@ -77,7 +77,7 @@ Every PR here is niklam's, so all share one per-author allowance (its hourly ref
 
 ## PRs that skip CodeRabbit (#1648)
 
-A PR is opened with `--label no-coderabbit` when every file it changes is Claude-facing prose, a Markdown file on this list:
+A PR is opened with `--label no-coderabbit` when every file it changes is Claude-facing prose or a spec, a Markdown file on this list:
 
 - `.claude/rules/**/*.md`
 - `.claude/skills/**/*.md`
@@ -85,5 +85,6 @@ A PR is opened with `--label no-coderabbit` when every file it changes is Claude
 - `.claude/CLAUDE.md`
 - `packages/*/CLAUDE.md`
 - `scripts/CLAUDE.md`
+- `docs/superpowers/specs/*.md`
 
-A skill's or agent's frontmatter is configuration, so such a file qualifies only while its frontmatter is unchanged, and a new or deleted one never does. Nothing else qualifies: not `.claude/settings.json`, a changelog fragment, website page, `README.md`, script or test. The label goes on at `gh pr create`, since the review it saves is the one on open. Such a PR's review is the `/code-review` at the level the table gives (`medium` for most prose, `xhigh` for a rule that pins a format) and the CLI round; nobody can approve it, so it merges with `--admin` as `build-and-commit.md` *Merging* says. The merge gate reads the files itself (`no-review-paths.mjs`, held to this list by its test; `hook-merge-gate.md`), so the label only decides whether CodeRabbit spends a review. If a later commit stops the PR qualifying, take the label off and comment `@coderabbitai review`.
+A skill's or agent's frontmatter is configuration, so such a file qualifies only while its frontmatter is unchanged, and a new or deleted one never does. Nothing else qualifies: not `.claude/settings.json`, a changelog fragment, website page, `README.md`, script or test. The label goes on at `gh pr create`, since the review it saves is the one on open. A spec pull request (`specs-and-plans.md`) needs no review beyond the one a spec gets anyway. Any other such PR's review is the `/code-review` at the level the table gives (`medium` for most prose, `xhigh` for a rule that pins a format) and the CLI round; nobody can approve it, so it merges with `--admin` as `build-and-commit.md` *Merging* says. The merge gate reads the files itself (`no-review-paths.mjs`, held to this list by its test; `hook-merge-gate.md`), so the label only decides whether CodeRabbit spends a review. If a later commit stops the PR qualifying, take the label off and comment `@coderabbitai review`.

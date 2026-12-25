@@ -5237,6 +5237,44 @@ export function splitsUnquoted(raw) {
   return false;
 }
 
+/** A plain expansion's name after its `$`: `$NAME`, `$1`, `$@`, `$*`. */
+const PLAIN_EXPANSION = /\$(?:\w+|[@*])/y;
+
+/**
+ * What adds no text to a word: an escaped line break anywhere, and outside
+ * double quotes empty single quotes, plain or `$'…'`, and the `$` of `$"…"`.
+ */
+const NO_TEXT = /\$?''|\$(?=")|\\\r?\n/y;
+const NO_TEXT_QUOTED = /\\\r?\n/y;
+
+/**
+ * Whether the typed word `raw` is expansions and nothing else, quoted or not,
+ * empty quotes beside them included, which leave the shell's split as it is
+ * (`$CALL`, `$CALL''`, `${A}$(cat call)`, `"$@"`), so that its text says nothing of what
+ * it holds (#2004). Walked piece by piece, as {@link splitsUnquoted} does.
+ */
+export function onlyExpansions(raw) {
+  const { masked: m } = maskInert(raw);
+  let expansions = 0;
+  let quoted = false;
+  for (let i = 0; i < raw.length;) {
+    const noText = quoted ? NO_TEXT_QUOTED : NO_TEXT;
+    PLAIN_EXPANSION.lastIndex = noText.lastIndex = i;
+    if (raw[i] === '"') {
+      quoted = !quoted;
+      i++;
+    } else if (noText.test(raw)) i = noText.lastIndex;
+    else if (PLAIN_EXPANSION.test(raw)) {
+      i = PLAIN_EXPANSION.lastIndex;
+      expansions++;
+    } else if (raw[i] === "\x60" || /^\$[({]/.test(raw.slice(i, i + 2))) {
+      i = pieceEnd(m, i);
+      expansions++;
+    } else return false;
+  }
+  return expansions > 0;
+}
+
 /** An array or positional expansion at the start of the text: `$@`, `${@…}`, `${name[@]…}`, `${!prefix@}`. */
 const ARRAY_EXPANSION = /^\$(?:@|\{(?:@|[^}]*\[@\]|!\w*@\}))/;
 

@@ -82,9 +82,16 @@ if (typeof command === "string" && command.trim()) {
     // Root-relative like `staged`/`modified`, so a `git add <dir>` operand can be
     // matched against them.
     untracked: memo((dir) => lines(git(["ls-files", "--others", "--exclude-standard", "--full-name"], dir))),
+    // Every path the branch changes since it left origin/master, `undefined` when git cannot say (#2011).
+    branchFiles: memo((dir) => {
+      const res = git(["diff", "--name-only", "--no-renames", "origin/master...HEAD"], dir);
+      return res.ok ? lines(res) : undefined;
+    }),
     // Already in HEAD means this commit AMENDS the spec rather than adding it.
     tracked: memo((dir, rel) => git(["cat-file", "-e", `HEAD:${rel}`], dir).ok),
-    issueLabels: memo((issue, dir) => ghJson(["issue", "view", String(issue), "--json", "labels"], dir)),
+    // Over REST, like the parent below: `gh issue view` needs GraphQL, which a
+    // cloud thread is refused, so every worktree there asked (#2004).
+    issueLabels: memo((issue, dir) => ghJson(["api", `repos/{owner}/{repo}/issues/${issue}`], dir)),
     // The issue's parent with its Type, so the spec gate can accept an epic's
     // spec for its Work Item (#1920). `gh` answers 404 when there is no
     // parent, which `ghJson` reads as `undefined`. `{owner}/{repo}` is filled

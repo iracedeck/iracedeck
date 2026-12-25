@@ -69,6 +69,19 @@ function describeError(error: unknown): string {
   return error instanceof Error ? (error.stack ?? error.message) : String(error);
 }
 
+/**
+ * The session as `_cameraCatalog` names it: its track and canonical group
+ * names, or null when the session info carries no `TrackID` or no camera
+ * group. The publisher's `current`, and what the settings window's removals
+ * keep (#1987), so the card and the plugin mean the same groups.
+ */
+export function readCurrentCameraGroups(sessionInfo: SessionInfo | null): CameraCatalogViewCurrent | null {
+  const trackId = readTrackId(sessionInfo);
+  const groups = readCameraGroupNames(sessionInfo);
+
+  return trackId === null || groups.length === 0 ? null : { trackId, groups };
+}
+
 /** Create the publisher. Pure: it subscribes nothing; the plugin wires both inputs. */
 export function createCameraCatalogPublisher(options: CameraCatalogPublisherOptions): CameraCatalogPublisher {
   const { catalog, getSessionInfo, publish, canPublish, logger } = options;
@@ -122,25 +135,24 @@ export function createCameraCatalogPublisher(options: CameraCatalogPublisherOpti
 
       lastSessionInfo = sessionInfo;
 
-      const trackId = readTrackId(sessionInfo);
-      const groups = readCameraGroupNames(sessionInfo);
+      const session = readCurrentCameraGroups(sessionInfo);
 
-      if (trackId === null || groups.length === 0) {
-        // Nothing to describe yet (no session loaded, or no camera list in it).
-        setCurrent(null);
+      // `current` first, so the publish an observation's change triggers
+      // already carries this session; the flush below then has nothing left.
+      setCurrent(session);
+
+      if (session === null) {
+        // Nothing to record yet (no session loaded, or no camera list in it).
         flush();
 
         return;
       }
 
-      // `current` first, so the publish an observation's change triggers
-      // already carries this session; the flush below then has nothing left.
-      setCurrent({ trackId, groups });
       catalog.observe({
-        trackId,
+        trackId: session.trackId,
         trackName: readTrackDisplayName(sessionInfo),
         trackConfig: readTrackConfigName(sessionInfo),
-        groups,
+        groups: session.groups,
       });
       flush();
     } catch (error: unknown) {

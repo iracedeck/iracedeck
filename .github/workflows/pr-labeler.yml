@@ -4,6 +4,12 @@ on:
   pull_request:
     types: [opened, edited]
 
+# One at a time, so each run's title is still the title when it sets the label.
+concurrency:
+  group: pr-labeler-${{ github.event.pull_request.number }}
+  # Every edit waits its turn: by default a third run would cancel the second.
+  queue: max
+
 permissions:
   pull-requests: write
 
@@ -15,9 +21,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          OLD_TITLE: ${{ github.event.changes.title.from }}
         run: |
+          # The title as it is now: runs may start in another order than the edits.
+          PR_TITLE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
           LABEL=""
+
+          # No longer a spec pull request: no-coderabbit would keep it out of the release notes.
+          case "$OLD_TITLE" in
+            docs\(specs\)*)
+              case "$PR_TITLE" in
+                docs\(specs\)*) ;;
+                *) gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label no-coderabbit ;;
+              esac ;;
+          esac
 
           case "$PR_TITLE" in
             feat\(*|feat:*) LABEL="type: feature" ;;
@@ -25,6 +42,8 @@ jobs:
             fix\(*|fix:*)   LABEL="type: bug" ;;
             perf\(*|perf:*) LABEL="type: performance" ;;
             refactor\(*|refactor:*) LABEL="type: refactor" ;;
+            # A spec pull request (#2011): no review to spend, and nothing for the release notes.
+            docs\(specs\)*) LABEL="no-coderabbit" ;;
             docs\(*|docs:*) LABEL="type: docs" ;;
             ci\(*|ci:*)     LABEL="type: ci" ;;
             chore\(*|chore:*) LABEL="type: chore" ;;

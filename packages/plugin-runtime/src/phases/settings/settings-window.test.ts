@@ -126,13 +126,51 @@ describe("initSettingsWindow (#1377)", () => {
       store: { path: "C:/settings.json" },
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: { remove: (...args: unknown[]) => removed.push(args) > 0 },
+      cameraCatalog: { remove: (...args: unknown[]) => removed.push(args) > 0, removeUnseen: () => false },
       usage: stub("usage"),
     });
 
     expect(handlerDeps).toHaveLength(1);
     (handlerDeps[0].removeCameraGroup as (name: string) => void)("DynamicTV");
     expect(removed).toEqual([["DynamicTV"]]);
+  });
+
+  it("routes Remove unseen with the age and the groups of the session running at the press (#1987)", () => {
+    const { core } = createFakeCore();
+    const removed: unknown[][] = [];
+    let sessionInfo: unknown = null;
+    implement("controller.getSessionInfo", () => sessionInfo);
+
+    initSettingsWindow({
+      core,
+      store: { path: "C:/settings.json" },
+      voicePacks: stub("voicePacks"),
+      trackDataPath: TRACK_DATA_PATH,
+      cameraCatalog: {
+        remove: () => false,
+        removeUnseen: (days, keep) => removed.push([days, [...keep]]) > 0,
+      },
+      usage: stub("usage"),
+    });
+
+    const remove = handlerDeps[0].removeUnseenCameraGroups as (days: number | null) => void;
+
+    remove(90);
+    sessionInfo = {
+      WeekendInfo: { TrackID: 13 },
+      CameraInfo: {
+        Groups: [
+          { GroupNum: 1, GroupName: "Nose" },
+          { GroupNum: 2, GroupName: "Drone" },
+        ],
+      },
+    };
+    remove(null);
+
+    expect(removed).toEqual([
+      [90, []],
+      [null, ["Nose", "Drone"]],
+    ]);
   });
 
   it("publishes the channel of a server that starts later, through the publisher", () => {
@@ -188,7 +226,7 @@ describe("initSettingsWindow (#1377)", () => {
       reset: () => {
         calls.push("reset");
 
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
       erase: () => {
         calls.push("erase");

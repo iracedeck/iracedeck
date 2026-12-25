@@ -4618,7 +4618,11 @@ function handleOrderSteps(
   const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () => {
     const view = stepCarPitPlaces(self.state.carPitPlace, telemetry, trackLengthMeters, steps.runUnit);
 
-    if (view !== null) recordPitZoneClips(self.pitZoneClips, view.clipped, playerCarIdx);
+    if (view !== null) {
+      const trackId = resolvePitLaneTrackMemoised(self, sessionInfo)?.trackId ?? null;
+
+      recordPitZoneClips(self.pitZoneClips, view.clipped, playerCarIdx, trackId);
+    }
 
     return view;
   });

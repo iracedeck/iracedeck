@@ -1779,6 +1779,133 @@ describe("opt-out, reset and delete (§5.7)", () => {
     expect(h.file().queue.installReports.map((r) => [r.installId, r.callouts.length])).toEqual([[id, 1]]);
   });
 
+  describe("a new id is on disk before anything depends on it (#1917)", () => {
+    /** A store whose writes land only on a flush, and fail while `failing`: `disk()` is what a kill would leave. */
+    function diskStore(initial: Partial<UsageState>, control = { failing: false }) {
+      const base = createMemorySettingsStore(stateFile(initial));
+      let disk: Record<string, unknown> | undefined;
+
+      return {
+        control,
+        disk: () => disk as unknown as UsageFile | undefined,
+        store: {
+          ...base,
+          flushSync: () => {
+            if (control.failing) return false;
+
+            disk = structuredClone(base.saved.at(-1));
+
+            return true;
+          },
+        },
+      };
+    }
+
+    it("Reset has landed the new id by the time it resolves", async () => {
+      const { store, disk } = diskStore({ installId: ID_A });
+      const h = harness({ settings: ON, store });
+
+      await h.start();
+
+      expect(await h.usage.service.reset()).toBe(true);
+      expect(disk()?.installId).not.toBe(ID_A);
+      expect(disk()?.installId).toBe(h.file().installId);
+      expect(disk()?.retiredIds.map((r) => r.id)).toEqual([ID_A]);
+    });
+
+    it("Reset says when the write failed, and nothing is sent under the new id until it lands", async () => {
+      const { store, disk, control } = diskStore({ installId: ID_A });
+      const h = harness({ settings: ON, store });
+
+      await h.start();
+      control.failing = true;
+
+      expect(await h.usage.service.reset()).toBe(false);
+      expect(h.lines.filter((line) => line.includes("could not be written yet"))).toHaveLength(1);
+      expect((await h.usage.service.preview()).status.resetUnsaved).toBe(true);
+
+      // The day under the new id is sealed and due, but the file still cannot be written.
+      await h.advance(PAST_MIDNIGHT + SEND_CHECK_INTERVAL_MS);
+      expect(h.file().queue.installReports).toHaveLength(1);
+      expect(h.fetch.reports()).toEqual([]);
+      // The day's one attempt is not used up.
+      expect(h.file().nextSendAt).toBeNull();
+
+      control.failing = false;
+      await h.advance(SEND_CHECK_INTERVAL_MS);
+
+      const id = h.file().installId;
+
+      expect(h.fetch.reports().flatMap((e) => e.installReports.map((r) => r.installId))).toEqual([id]);
+      expect(disk()?.installId).toBe(id);
+    });
+
+    it("a reset that could not be written is written at the next minute, and no longer reported", async () => {
+      const { store, disk, control } = diskStore({ installId: ID_A });
+      const h = harness({ settings: ON, store });
+
+      await h.start();
+      control.failing = true;
+      await h.usage.service.reset();
+      control.failing = false;
+      await h.advance(MINUTE_MS);
+
+      expect(disk()?.installId).toBe(h.file().installId);
+      expect((await h.usage.service.preview()).status.resetUnsaved).toBe(false);
+    });
+
+    it("a reset that could not be written is retried each minute while intake is stopped, and sends nothing", async () => {
+      const { store, disk, control } = diskStore({ installId: ID_A, stoppedForVersion: VERSION });
+      const h = harness({ settings: ON, store });
+
+      await h.start();
+      expect((await h.usage.service.preview()).status.state).toBe("paused");
+      control.failing = true;
+      expect(await h.usage.service.reset()).toBe(false);
+
+      await h.advance(MINUTE_MS * 2);
+      expect((await h.usage.service.preview()).status.resetUnsaved).toBe(true);
+
+      control.failing = false;
+      await h.advance(MINUTE_MS);
+
+      expect(disk()?.installId).toBe(h.file().installId);
+      expect(disk()?.installId).not.toBe(ID_A);
+      expect((await h.usage.service.preview()).status.resetUnsaved).toBe(false);
+
+      // Written, so the timer ends: nothing is saved or counted while paused.
+      const saves = store.saved.length;
+
+      await h.advance(MINUTE_MS * 10);
+      expect(store.saved).toHaveLength(saves);
+      expect(h.usage.recorder.enabled).toBe(false);
+      expect(h.fetch.reports()).toEqual([]);
+    });
+
+    it("the first report after an opt-in goes only once its id is on disk", async () => {
+      const { store, disk } = diskStore({});
+      const seen: Array<string | null | undefined> = [];
+      const h = harness({
+        settings: OFF,
+        store,
+        answers: [
+          () => {
+            seen.push(disk()?.installId);
+
+            return json({ accepted: true })();
+          },
+        ],
+      });
+
+      await h.start();
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+      await h.advance(PAST_MIDNIGHT + SEND_CHECK_INTERVAL_MS);
+
+      expect(seen).toEqual([h.file().installId]);
+      expect(h.fetch.reports()[0].installReports[0].installId).toBe(seen[0]);
+    });
+  });
+
   it("Reset while off does nothing", async () => {
     const h = harness({ settings: OFF, file: { retiredIds: [{ id: ID_B, retiredOn: TODAY }] } });
 
@@ -1786,7 +1913,7 @@ describe("opt-out, reset and delete (§5.7)", () => {
 
     const saves = h.store.saved.length;
 
-    await h.usage.service.reset();
+    expect(await h.usage.service.reset()).toBe(false);
 
     expect(h.store.saved.length).toBe(saves);
   });
@@ -2587,7 +2714,15 @@ describe("preview (§6.2)", () => {
     await h.start();
 
     expect(await h.usage.service.preview()).toEqual({
-      status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] },
+      status: {
+        state: "off",
+        lastSentDate: null,
+        erasePending: false,
+        hasId: false,
+        resetUnsaved: false,
+        additions: [],
+      },
+      installIds: [],
       nextSend: null,
       today: null,
       lastSent: null,
@@ -2618,6 +2753,7 @@ describe("preview (§6.2)", () => {
       lastSentDate: TODAY,
       erasePending: false,
       hasId: true,
+      resetUnsaved: false,
       additions: [],
     });
     expect(preview.lastSent?.date).toBe(TODAY);
@@ -2645,6 +2781,46 @@ describe("preview (§6.2)", () => {
     expect(preview.status).toMatchObject({ state: "off", hasId: true });
     expect(preview.nextSend).toBeNull();
     expect(preview.today).toBeNull();
+  });
+
+  it("after opting out with session notes alone as the last send: the retired id is still named (#1931)", async () => {
+    const h = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        retiredIds: [{ id: ID_B, retiredOn: YESTERDAY }],
+        queue: { installReports: [], sessionReports: [{ queuedOn: TODAY, report: aSessionReport() }] },
+      },
+    });
+
+    await h.start();
+    await h.firstCheck();
+    expect((await h.usage.service.preview()).installIds).toEqual([ID_A, ID_B]);
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+
+    const preview = await h.usage.service.preview();
+
+    // The premise: what was last sent names no id.
+    expect(preview.lastSent).not.toBeNull();
+    expect(JSON.stringify(preview.lastSent)).not.toContain(ID_A);
+    expect(preview.installIds).toEqual([ID_A, ID_B]);
+  });
+
+  it("names an id until its erase is accepted, since the server still holds its summaries (#1931)", async () => {
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, retiredIds: [{ id: ID_B, retiredOn: YESTERDAY }] },
+      answers: [json({}, 503), accepted],
+    });
+
+    await h.start();
+    await h.usage.service.erase();
+
+    const id = h.file().installId;
+
+    expect((await h.usage.service.preview()).installIds).toEqual([id, ID_B, ID_A]);
+    await h.firstCheck();
+    expect((await h.usage.service.preview()).installIds).toEqual([id]);
   });
 
   it("can be handed on detached", async () => {

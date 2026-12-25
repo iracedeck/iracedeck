@@ -345,6 +345,26 @@ describe("gh pr create", () => {
 });
 
 describe("git commit", () => {
+  it("passes specs, and nothing else, on a spec pull request's branch, and asks a new one for its sections (#2011)", () => {
+    const A = "docs/superpowers/specs/a.md";
+    const on = (branch, staged, over = {}) =>
+      ctx({ branch: () => branch, staged: () => staged, branchFiles: () => [], ...over });
+    passes("git commit -m x", on("docs/12-spec-thing", [A]));
+    passes("git commit -m x", on("docs/12-spec", [A]));
+    expect(deny("git commit -m x", on("docs/12-spec", [A], { committedText: () => "# T" }))).toMatch(/is missing/);
+    expect(deny("git commit -m x", on("docs/12-spec", [A, "a.ts"]))).toMatch(/holds specs alone, not a\.ts/);
+    expect(deny("git commit -m x", on("docs/12-spec", ["a.ts"]))).toMatch(/holds specs alone/);
+    // Cut from a feature branch, so it already carries code.
+    expect(deny("git commit -m x", on("docs/12-spec", [A], { branchFiles: () => [A, "b.ts"] }))).toMatch(
+      /holds specs alone, not b\.ts/,
+    );
+    expect(deny("git commit -m x", on("docs/12-spec", [A], { branchFiles: () => undefined }))).toMatch(
+      /Could not read what docs\/12-spec changes/,
+    );
+    for (const branch of ["docs/12-specials", "docs/12-thing", "feature/12-spec", "release/3.12", "HEAD"])
+      expect(deny("git commit -m x", on(branch, [A])), branch).toMatch(/never on a feature branch/);
+  });
+
   it("denies a spec on a feature branch", () =>
     expect(
       deny("git commit -m x", ctx({ branch: () => "ir-1", staged: () => ["docs/superpowers/specs/a.md"] })),
@@ -3574,7 +3594,7 @@ describe("every spelling of a program reaches the guards that name it (#1606)", 
       );
       const onBranch = ctx({ branch: () => "fix/5-x", staged: () => ["docs/superpowers/specs/a.md"] });
       expect(deny("cd ../ir-5 && $(command -v git) commit -m x", onBranch)).toMatch(
-        /judged as git: A spec commits to master/,
+        /judged as git: A spec goes to master/,
       );
     });
     it("passes when no guard would say anything about either program", () => {

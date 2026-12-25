@@ -18,11 +18,14 @@
  * Unlike the Ulanzi bridge there is NO frame translation here: the plugin's
  * settings server speaks the Elgato PI protocol natively (`getGlobalSettings` /
  * `setGlobalSettings` / `didReceiveGlobalSettings` / `openUrl` / `logMessage`),
- * so the socket is a plain pass-through.
+ * so every frame passes through as it is, save one: a global-settings save is
+ * cut to the keys that differ from what this window last received
+ * (`rebaseSaves`, #1931), as the settings-channel router does for the PIs.
  *
  * The plugin injects `<script src="settings-window-bridge.js">` before
  * `sdpi-components.js` into the served page.
  */
+import { createSettingsRebaser, type PiFrame } from "../settings-channel/rebase.js";
 
 /** Synthetic action id the window registers as — never a real action, only a scope label. */
 export const SETTINGS_WINDOW_ACTION = "com.iracedeck.sd.core.settings-window";
@@ -123,6 +126,56 @@ function watchWindowBounds(win: Window & typeof globalThis, socket: WebSocket): 
   }
 }
 
+function parseFrame(data: unknown): PiFrame | undefined {
+  try {
+    const frame: unknown = JSON.parse(String(data));
+
+    return frame !== null && typeof frame === "object" ? (frame as PiFrame) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Rebase every global-settings save sdpi sends through `socket` onto the last
+ * global settings this window received (`rebase.ts`): an out-of-date window's
+ * save then never writes a setting its user did not touch. Call before the
+ * socket is handed to sdpi, so the listener hears each push first.
+ */
+function rebaseSaves(socket: WebSocket): void {
+  const rebaser = createSettingsRebaser();
+  const send = socket.send.bind(socket);
+
+  socket.addEventListener("message", (ev: MessageEvent) => {
+    const frame = parseFrame(ev.data);
+
+    // The push may have crossed a save of this window: read what the store holds now.
+    if (frame !== undefined && rebaser.received(frame)) {
+      send(
+        JSON.stringify({
+          event: "getGlobalSettings",
+          context: SETTINGS_WINDOW_CONTEXT,
+          action: SETTINGS_WINDOW_ACTION,
+        }),
+      );
+    }
+  });
+
+  socket.send = (data): void => {
+    const frame = typeof data === "string" ? parseFrame(data) : undefined;
+
+    if (frame?.event !== "setGlobalSettings") {
+      send(data);
+
+      return;
+    }
+
+    const rebased = rebaser.toSend(frame);
+
+    if (rebased !== undefined) send(JSON.stringify(rebased));
+  };
+}
+
 /** The usable rectangle of the display the window is (nearest to) on, in CSS px. */
 function availableArea(win: Window & typeof globalThis): { left: number; top: number; width: number; height: number } {
   // `availLeft`/`availTop` are Chromium (and Firefox) extensions — exactly the
@@ -221,6 +274,7 @@ export function installSettingsWindowBridge(win: Window & typeof globalThis = wi
     // just handed off to it, so the plugin holds no handle to close. Close from
     // the inside: an `--app=` window with one history entry is script-closable.
     socket.addEventListener("close", () => closeSettingsWindow(win));
+    rebaseSaves(socket);
     watchWindowBounds(win, socket);
 
     return socket;

@@ -14,4 +14,4 @@ issue #943 (extends #603's cause classification; refines #597's round-trip rule;
 
 *Later:* #1990 superseded the running count above (the burst's netted places, the pending crossing lists, `PIT_CYCLE_RECROSS_MS` and `roundTripBaseline`): the first pit crossing opens a quiet window, and once the player is past the pits one comparison of the position before with the position after decides one event. The classifier, the withheld event, the closing rules and the contract stand. See `diff/overtakes.ts` and `docs/superpowers/specs/2026-12-23-issue-1990-one-place-count-past-the-pits.md`.
 
-*Later:* #1728 extended this — a car passed before its pit entry is confirmed keeps its change pending until it is (`1728-pit-entries-confirmed.md`).
+*Later:* #1728 extended this — a car passed before its pit entry is confirmed keeps its change pending until the entry settles, for ten seconds at the most (`1728-pit-entries-confirmed.md`).
