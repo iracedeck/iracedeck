@@ -321,15 +321,17 @@ export type RoadCars = {
   ahead: RoadCar | null;
   /** The nearest car behind on the racing surface; null = none within half a lap. */
   behind: RoadCar | null;
-  /** Every faster-class car up to `ROAD_FASTER_WINDOW_S` behind, nearest first. */
+  /** Every faster-class car up to `ROAD_FASTER_WINDOW_S` behind, or half a lap where that is less, nearest first. */
   fasterBehind: readonly RoadCar[];
 };
 
 /** What the cars-around-you step remembers about one car (issue #1981). */
 export type RoadCarMemory = {
   approachId: number;
-  /** The smallest gap (s) in this approach; null = none measured in it yet. */
+  /** The smallest gap (s) that has held in this approach; null = none has yet. */
   closest: number | null;
+  /** The run of readings nearer than `closest`: how many ticks, and the widest of them (s). */
+  nearer: { ticks: number; widest: number };
   /** The car's `UserID` when last read; null = not read yet. */
   userId: number | null;
   /** Consecutive ticks the gap has read far enough to end the approach. */
@@ -352,6 +354,7 @@ export function createRoadCarMemory(
   return {
     approachId,
     closest,
+    nearer: { ticks: 0, widest: 0 },
     userId,
     farTicks: 0,
     absentSince: null,
@@ -369,22 +372,26 @@ export type RoadCarsState = {
   lastCheckpoint: { progress: number; time: number } | null;
   /** This tick's answer; null = the player is not on the road, or nothing could be measured. */
   live: RoadCars | null;
+  /** Set by a replay glance until the player is next placed: on pit road then, they had left the car. */
+  backFromReplay: boolean;
 };
 
 /** An empty cars-around-you slice (issue #1981). */
 export function createRoadCarsState(): RoadCarsState {
-  return { cars: [], lastCheckpoint: null, live: null };
+  return { cars: [], lastCheckpoint: null, live: null, backFromReplay: false };
 }
 
 /**
  * The part of a {@link RoadCarsState} a replay glance keeps (issue #1981):
  * each car's approach, so looking at a replay does not make the car beside the
- * player new. The measurements go, because the wipe empties the traces they
- * were read from.
+ * player new. A garage visit wipes the state too, and ends every approach when
+ * the player is back on pit road (`backFromReplay`). The measurements go,
+ * because the wipe empties the traces they were read from.
  */
 export function resetRoadCarsForReplay(slice: RoadCarsState): RoadCarsState {
   return {
     ...createRoadCarsState(),
+    backFromReplay: true,
     cars: slice.cars.map((car) => car && createRoadCarMemory(car.approachId, car.closest, car.userId)),
   };
 }

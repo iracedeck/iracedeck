@@ -402,7 +402,11 @@ export function updateTrendChain(
   // after a blink) — skip it rather than poisoning the average.
   if (!Number.isFinite(ratePerLap) || Math.abs(ratePerLap) > maxRatePerLap) return;
 
-  chain.ema = chain.ema === null ? ratePerLap : chain.ema + GAP_TREND_EMA_ALPHA * (ratePerLap - chain.ema);
+  // A true rate past the ordinary bound counts as the bound: its direction is
+  // what matters, and a huge sample would outweigh the next half lap.
+  const sample = Math.max(-GAP_TREND_MAX_RATE_S_PER_LAP, Math.min(GAP_TREND_MAX_RATE_S_PER_LAP, ratePerLap));
+
+  chain.ema = chain.ema === null ? sample : chain.ema + GAP_TREND_EMA_ALPHA * (sample - chain.ema);
   chain.samples++;
 }
 

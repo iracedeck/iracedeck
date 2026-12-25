@@ -318,6 +318,27 @@ describe("stepRoadCars: the trend", () => {
     road.to(34, (live) => expect(live?.fasterBehind[0]).toMatchObject({ carIdx: 1, trend: "closing" }));
   });
 
+  it("forgets a stop, whichever car stood", () => {
+    // Twenty seconds standing from 40 s, then the same pace as the other.
+    const stop =
+      (pos0: number): CarFn =>
+      (t) => ({ pos: pos0 + V * (t < 40 ? t : t < 60 ? 40 : t - 20) });
+    const ahead = new Road({ cars: [stop(0.5), steady(0.53)] }).to(80);
+    const behind = new Road({ cars: [steady(0.5), stop(0.47)] }).to(80);
+
+    expect(ahead.live?.ahead).toMatchObject({ gapSeconds: expect.closeTo(23, 1), trend: "steady" });
+    expect(behind.live?.behind).toMatchObject({ gapSeconds: expect.closeTo(23, 1), trend: "steady" });
+  });
+
+  it("turns soon after a car that gained fast stops gaining", () => {
+    // Closing at 50 s a lap until 40 s, then falling back at 5 s a lap.
+    const car: CarFn = (t) => ({ pos: 0.2 + V * (t < 40 ? 1.5 * t : 60 + 0.95 * (t - 40)) });
+    const road = new Road({ cars: [steady(0.5), car] }).to(40);
+
+    expect(road.live?.behind?.trend).toBe("closing");
+    expect(road.to(70).live?.behind?.trend).toBe("opening");
+  });
+
   it("starts again when the car has gone by", () => {
     const road = new Road({ cars: [steady(0.5), steady(0.47, V * 1.1)] });
     let first: RoadCar | undefined;
@@ -404,6 +425,13 @@ describe("stepRoadCars: approaches", () => {
 
   it("does not end on a bad reading or two", () => {
     const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.4 ? 12 : 5))] }).to(50);
+    const id = road.approach(1);
+
+    expect(road.to(100).approach(1)).toBe(id);
+  });
+
+  it("does not end on a bad near reading of a car that hovers further back", () => {
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.4 ? 1 : 20))] }).to(50);
     const id = road.approach(1);
 
     expect(road.to(100).approach(1)).toBe(id);
@@ -505,6 +533,21 @@ describe("stepRoadCars: approaches", () => {
     road.to(90);
     expect(road.approach(1)).toBe(id);
     expect(road.live?.behind?.gapSeconds).toBeCloseTo(5, 3);
+  });
+
+  it("is a new one when the player comes back from the garage, which the sim reports as a replay", () => {
+    const back: CarFn = (t) => ({ pos: 0.5 + V * t, ...(t >= 70 && t < 71 ? { surface: TrkLoc.InPitStall } : {}) });
+    const road = new Road({ cars: [back, steady(0.45)] }).to(40);
+    const id = road.approach(1);
+
+    road.slice = resetRoadCarsForReplay(road.slice);
+    road.traces = [];
+    road.t = 70;
+
+    const next = road.to(80).approach(1);
+
+    expect(next).not.toBe(id);
+    expect(road.to(120).approach(1)).toBe(next);
   });
 
   it("never ends on a lap too short to be ten seconds away", () => {
