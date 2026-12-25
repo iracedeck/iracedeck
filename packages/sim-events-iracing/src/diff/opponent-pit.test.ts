@@ -745,6 +745,17 @@ describe("diffOpponentPit", () => {
         expect(run(state, car3(TrkLoc.AproachingPits, true), later, { positions: PASSED_3 })).toEqual([BEHIND_3]);
       });
 
+      it("an unranked player has passed nobody: the leader is called", () => {
+        const leading = [4, 5, 2, 1, 3, 6, 7, 8];
+
+        run(state, makeField(), 1000, { positions: leading });
+        run(state, car3(TrkLoc.AproachingPits), 2000, { positions: leading });
+
+        expect(
+          run(state, car3(TrkLoc.AproachingPits, true), 3000, { positions: [0, ...leading.slice(1)] }),
+        ).toMatchObject([{ data: { relation: "leader", carIdx: 3 } }]);
+      });
+
       it("still ahead at the line, it is called", () => {
         run(state, makeField(), 1000);
         run(state, car3(TrkLoc.AproachingPits), 2000);

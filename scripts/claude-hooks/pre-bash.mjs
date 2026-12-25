@@ -82,6 +82,11 @@ if (typeof command === "string" && command.trim()) {
     // Root-relative like `staged`/`modified`, so a `git add <dir>` operand can be
     // matched against them.
     untracked: memo((dir) => lines(git(["ls-files", "--others", "--exclude-standard", "--full-name"], dir))),
+    // Every path the branch changes since it left origin/master, `undefined` when git cannot say (#2011).
+    branchFiles: memo((dir) => {
+      const res = git(["diff", "--name-only", "--no-renames", "origin/master...HEAD"], dir);
+      return res.ok ? lines(res) : undefined;
+    }),
     // Already in HEAD means this commit AMENDS the spec rather than adding it.
     tracked: memo((dir, rel) => git(["cat-file", "-e", `HEAD:${rel}`], dir).ok),
     // Over REST, like the parent below: `gh issue view` needs GraphQL, which a

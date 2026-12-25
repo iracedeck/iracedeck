@@ -1670,6 +1670,9 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
         PlayerCarInPitStall: false,
         PitstopActive: false,
         PlayerTrackSurface: TrkLoc.OnTrack,
+        // Off, or a limiter the last button left on makes the run's own press no press.
+        EngineWarnings: 0,
+        dcPitSpeedLimiterToggle: false,
         PitSvFlags: 0,
         dpFuelAutoFillEnabled: 1,
         dpFuelAutoFillActive: 0,

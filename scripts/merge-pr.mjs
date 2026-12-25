@@ -23,6 +23,7 @@ import { baseMovedSince, ghReader, readPr } from "./claude-hooks/merge-gate-rest
 import { mergeGateVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 import { BASH } from "./claude-hooks/shell-lexer.mjs";
+import { isSpecPrTitle, SPEC_MERGED } from "./lib/pr-title.mjs";
 
 const USAGE = "Usage: node scripts/merge-pr.mjs <pr number> [--admin] [--check]";
 const FLAGS = new Set(["--admin", "--check"]);
@@ -81,9 +82,20 @@ export async function mergePr(argv, deps) {
       );
       return 1;
     }
+    // Somebody else's merge of a later push, not this one.
+    if (now.headRefOid !== pr.headRefOid) {
+      log(
+        `PR #${args.number} was merged by someone else at ${now.headRefOid}, not the head judged here, ${pr.headRefOid}.`,
+      );
+      return 1;
+    }
   }
   log(`Merged PR #${args.number} (${pr.title}) at ${pr.headRefOid}.`);
-  log("Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.");
+  log(
+    isSpecPrTitle(pr.title)
+      ? SPEC_MERGED
+      : "Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.",
+  );
   return 0;
 }
 

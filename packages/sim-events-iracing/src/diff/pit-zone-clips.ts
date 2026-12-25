@@ -13,15 +13,18 @@
  * One clip by the player settles it, since that is the call it would repeat.
  * Another car's may be a driver who changed their mind, so those count from
  * {@link PIT_ZONE_CLIP_RIVALS} different cars on. Once settled it stays so until
- * the disconnect: the memory lives on the translator, not in `TranslatorState`,
- * so a session change and a replay glance keep it. It is not saved.
+ * the disconnect or another track: the memory lives on the translator, not in
+ * `TranslatorState`, so a session change and a replay glance keep it. It is not
+ * saved.
  */
 
 /** How many different cars other than the player must clip the zone before it counts as clipped. */
 export const PIT_ZONE_CLIP_RIVALS = 2;
 
-/** The cars seen clipping the zone since the connect. */
+/** The cars seen clipping the zone of one track since the connect. */
 export type PitZoneClips = {
+  /** The track it was learned at (`WeekendInfo.TrackID`); `null` until one is known. */
+  trackId: number | null;
   /** Whether the racing line is known to run through the zone. */
   clipped: boolean;
   /** The cars other than the player seen clipping it (carIdx), until {@link clipped} is settled. */
@@ -30,11 +33,26 @@ export type PitZoneClips = {
 
 /** Nothing seen: a new connection. */
 export function createPitZoneClips(): PitZoneClips {
-  return { clipped: false, rivals: [] };
+  return { trackId: null, clipped: false, rivals: [] };
 }
 
-/** Take in the cars that clipped the zone on this tick. Safe to run twice on a tick. */
-export function recordPitZoneClips(memory: PitZoneClips, clipped: readonly number[], playerCarIdx: number): void {
+/**
+ * Take in the cars that clipped the zone on this tick. Safe to run twice on a
+ * tick. A `trackId` other than the one it holds starts it over; `null` (session
+ * info not loaded) keeps it.
+ */
+export function recordPitZoneClips(
+  memory: PitZoneClips,
+  clipped: readonly number[],
+  playerCarIdx: number,
+  trackId: number | null,
+): void {
+  if (trackId !== null && trackId !== memory.trackId) {
+    if (memory.trackId !== null) Object.assign(memory, createPitZoneClips());
+
+    memory.trackId = trackId;
+  }
+
   if (memory.clipped) return;
 
   for (const carIdx of clipped) {

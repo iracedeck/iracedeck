@@ -30,7 +30,7 @@
 		      subset in an accordion. Every row hosts a real ird-key-binding, so
 		      each cell saves exactly as it does in a PI.
 		    - The PI's single "Common Settings" accordion is spread over tabs
-		      (General / Delays / SimHub / What's New / Diagnostics) using the same
+		      (General / Cameras / Delays / SimHub / What's New / Diagnostics) using the same
 		      per-group partials the accordion assembles.
 		    - Stream Deck Profiles (Elgato builds only, per the `profiles` flag) get a
 		      device picker: switchToProfile targets the device whose PI is open, and
@@ -482,6 +482,7 @@
 				<% if (locals.platform?.features?.profiles !== false) { %>
 				<button class="sw-nav-item" data-pane="profiles" type="button">Profiles</button>
 				<% } %>
+				<button class="sw-nav-item" data-pane="cameras" type="button">Cameras</button>
 				<button class="sw-nav-item" data-pane="delays" type="button">Delays</button>
 				<button class="sw-nav-item" data-pane="simhub" type="button">SimHub</button>
 				<button class="sw-nav-item" data-pane="updates" type="button" id="sw-nav-updates">What's New<span class="sw-badge"></span></button>
@@ -514,10 +515,6 @@
 					<%- include('accordion', { title: 'Dual-Press', content: include('global-common-dual-press'), settingsWindow: true }) %>
 					<%- include('accordion', { title: 'Press Sounds', content: include('global-common-press-sounds'), settingsWindow: true }) %>
 					<%- include('accordion', { title: 'Usage data', content: include('global-common-usage-data'), settingsWindow: true }) %>
-				</div>
-				<%# The camera catalog (#1653): a long list on a broadcaster's machine, so a full-width card of its own. The flag goes to THIS include, which runs in the page's own scope. %>
-				<div class="sw-grid single">
-					<%- include('accordion', { title: 'Camera Groups', content: include('camera-groups', { settingsWindow: true }), settingsWindow: true }) %>
 				</div>
 			</section>
 
@@ -596,6 +593,16 @@
 				</ird-label-width>
 			</section>
 			<% } %>
+
+			<%# ---- Cameras (#1987): the remembered camera groups, a long list that matters to few, so not on General ---- %>
+			<section class="sw-pane" id="pane-cameras" hidden>
+				<h2>Cameras</h2>
+				<p class="sw-sub">The camera groups iRaceDeck remembers for Camera Controls.</p>
+				<%# The camera catalog (#1653): a long list on a broadcaster's machine, so a full-width card of its own. The flag goes to THIS include, which runs in the page's own scope. %>
+				<div class="sw-grid single">
+					<%- include('accordion', { title: 'Camera Groups', content: include('camera-groups', { settingsWindow: true }), settingsWindow: true }) %>
+				</div>
+			</section>
 
 			<%# ---- Delays ---- %>
 			<section class="sw-pane" id="pane-delays" hidden>

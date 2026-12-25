@@ -1914,6 +1914,7 @@ describe("keepPitStopPositionAcrossReplay", () => {
     approaching.episodes[6] = {
       startPct: 0.9,
       last: { pct: 0.9, sessionTime: 1, sessionTick: 60 },
+      present: { sessionTime: 1, sessionTick: 60 },
       seen: { sessionTime: 1, sessionTick: 60 },
       away: false,
     };

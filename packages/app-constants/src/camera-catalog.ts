@@ -61,6 +61,49 @@ export interface CameraCatalogView {
   current: CameraCatalogViewCurrent | null;
 }
 
+/**
+ * How long a remembered name must have gone unseen for the Camera Groups
+ * card's Remove unseen, in days (issue #1987). A closed list: the page offers
+ * these and the settings window's command handler accepts no other.
+ */
+export const CAMERA_GROUP_UNSEEN_DAYS = [30, 90, 180, 365] as const;
+
+/** One of {@link CAMERA_GROUP_UNSEEN_DAYS}. */
+export type CameraGroupUnseenDays = (typeof CAMERA_GROUP_UNSEEN_DAYS)[number];
+
+/** The choice the card opens with; the user's pick is not stored. */
+export const DEFAULT_CAMERA_GROUP_UNSEEN_DAYS: CameraGroupUnseenDays = 90;
+
+/** The moment `days` before `now`; `null` days (Remove all) has no cutoff. */
+export function cameraGroupCutoff(days: CameraGroupUnseenDays | null, now: Date): Date | null {
+  return days === null ? null : new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+}
+
+/**
+ * Whether removing the names not seen since `cutoff` takes `group` (issue
+ * #1987). The one rule for both sides: the card counts with it and the plugin
+ * removes with it, so the number a user confirms is the number that goes.
+ *
+ * - A name in `keep`, the current session's groups, always stays: the next
+ *   session update would record it again.
+ * - A `null` cutoff takes every other name.
+ * - A missing or unreadable `lastSeen` counts as old: nothing says the name
+ *   was seen recently.
+ */
+export function isCameraGroupUnseenSince(
+  group: { readonly name: string; readonly lastSeen: string },
+  cutoff: Date | null,
+  keep: ReadonlySet<string>,
+): boolean {
+  if (keep.has(group.name)) return false;
+
+  if (cutoff === null) return true;
+
+  const seenAt = Date.parse(group.lastSeen);
+
+  return Number.isNaN(seenAt) || seenAt < cutoff.getTime();
+}
+
 /** The headings the Change Camera picker groups the standard groups under, in order. */
 export type StandardCameraGroupSection = "Car" | "Chase" | "Track" | "Aerial";
 

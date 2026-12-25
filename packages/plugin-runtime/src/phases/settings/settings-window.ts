@@ -19,6 +19,7 @@
 import { SETTINGS_WINDOW_HTML } from "@iracedeck/app-constants";
 import { createUpdateCheckService } from "@iracedeck/app-updates";
 import { getPluginVersion, getSimHub, isSimHubReachable } from "@iracedeck/deck-core";
+import { readCurrentCameraGroups } from "@iracedeck/deck-iracing";
 import { getCpuProfileCapture, initializeCpuProfileCapture } from "@iracedeck/diagnostics";
 import {
   getGlobalSettings,
@@ -54,8 +55,8 @@ export interface SettingsWindowDeps {
   readonly voicePacks: VoicePacks;
   /** The track store's folder (#1112), for the Diagnostics card's Open folder button. */
   readonly trackDataPath: string;
-  /** The sim phase's camera catalog (#1653), for the Camera groups card's Remove button. */
-  readonly cameraCatalog: Pick<Sim["cameraCatalog"], "remove">;
+  /** The sim phase's camera catalog (#1653), for the Camera Groups card's Remove, Remove unseen and Remove all (#1987). */
+  readonly cameraCatalog: Pick<Sim["cameraCatalog"], "remove" | "removeUnseen">;
   /**
    * The usage data service (#1814): the Usage data card's Reset my ID and
    * Delete my data, the one-time ask's "shown" report, and the preview the
@@ -157,6 +158,11 @@ export function initSettingsWindow({
       // removes, saves and republishes `_cameraCatalog`. No path is involved.
       removeCameraGroup: (name) => {
         cameraCatalog.remove(name);
+      },
+      // The card's Remove unseen and Remove all (#1987). The page sends an age;
+      // the groups of the session running right now are read here and kept.
+      removeUnseenCameraGroups: (days) => {
+        cameraCatalog.removeUnseen(days, readCurrentCameraGroups(core.controller.getSessionInfo())?.groups ?? []);
       },
       // The Usage data card and the one-time ask (#1814). The package imports
       // no usage code, so the service's members are injected: the ask card was

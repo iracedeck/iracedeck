@@ -5,6 +5,8 @@ changelog:
       - dependabot[bot]
     labels:
       - dependencies
+      # Rules, skills and specs: nothing a user of a release sees.
+      - no-coderabbit
   categories:
     - title: Features
       labels:

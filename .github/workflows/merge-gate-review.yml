@@ -1,0 +1,25 @@
+name: Merge gate review
+
+# A pull request or a review of one changed. This runs the pull request's own
+# copy of the file, so it may do nothing: finishing is the signal merge-gate.yml
+# follows, with master's copy (#2011).
+on:
+  pull_request:
+    # `closed`, and a base changed away from master, for another pull request with
+    # the same head, which the check then speaks for alone.
+    types: [opened, reopened, synchronize, edited, closed]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+jobs:
+  signal:
+    # The name the merge guard skips: it says nothing about the pull request (scripts/claude-hooks/merge-gate.mjs).
+    name: Signal the merge gate
+    # An edited title or description changes nothing the gate reads; an edited base does.
+    if: github.event.action != 'edited' || github.event.changes.base
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: 'true'

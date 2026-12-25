@@ -1,0 +1,304 @@
+/**
+ * The `Merge gate` check (#2011): what it posts for each kind of PR,
+ * and that its workflow never runs a PR's own code. How the review itself is
+ * judged is tested with the gate (`claude-hooks/merge-gate.test.mjs`).
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+
+import {
+  DEPENDABOT_COMMIT_AUTHOR,
+  GITHUB_COMMITTER,
+  MERGE_GATE_CHECK,
+  MERGE_GATE_JOB,
+  MERGE_GATE_SIGNAL,
+} from "./claude-hooks/merge-gate.mjs";
+import { checkHead, eventHeads, judgeEvent } from "./merge-gate-check.mjs";
+
+const HEAD = "a".repeat(40);
+const OLD = "c".repeat(40);
+const APPROVAL = {
+  author: { login: "coderabbitai[bot]" },
+  state: "APPROVED",
+  body: "",
+  submittedAt: "2026-12-25T10:00:00Z",
+  commit: { oid: HEAD },
+};
+const CODE = { ok: true, files: ["scripts/x.mjs"], commits: [], blobs: {} };
+
+/** Judges PR 7 as `pr` and `files` describe it; `posts` holds each `[sha, status]` sent. */
+async function judge({ pr = {}, files = CODE, gate = {}, sharing = {}, shown = [] } = {}) {
+  const posts = [];
+  const listed = Object.keys(sharing).map((n) => ({ number: Number(n), head: { sha: HEAD } }));
+  const read = (at) => (at.includes("/pulls?") ? [{ number: 6, head: { sha: OLD } }, ...listed] : { statuses: shown });
+  let waits = 0;
+  const view = {
+    number: 7,
+    url: "https://github.com/iracedeck/iracedeck/pull/7",
+    author: { is_bot: false, login: "someone" },
+    state: "OPEN",
+    headRefOid: HEAD,
+    baseRefName: "master",
+    headRefName: "feature/6-y",
+    baseRefOid: "b".repeat(40),
+    reviewDecision: "APPROVED",
+    reviews: [APPROVAL],
+    ...pr,
+  };
+  const said = await checkHead(HEAD, 7, {
+    cwd: "/repo",
+    read,
+    readPr: async (n) => (pr ? { ...view, ...sharing[n] } : undefined),
+    wait: async () => void waits++,
+    post: (...args) => posts.push(args),
+    gate: { prChangedFiles: () => files, baseChangedSince: () => false, prComments: () => [], ...gate },
+  }).catch((e) => e);
+  return { posts, said, waits };
+}
+const outcome = async (over) => {
+  const { posts } = await judge(over);
+  expect(posts).toHaveLength(1);
+  return posts[0][1].state;
+};
+const APPROVED_VIEW = { reviewDecision: "APPROVED" };
+const UNREVIEWED = { reviewDecision: "REVIEW_REQUIRED", reviews: [] };
+
+describe("checkHead", () => {
+  it("passes a PR CodeRabbit approved at the head, on that head", async () => {
+    const { posts } = await judge();
+    expect(posts).toEqual([[HEAD, expect.objectContaining({ context: "Merge gate", state: "success" })]]);
+  });
+
+  it("waits, and is not red, while the review is missing or asks for changes", async () => {
+    expect(await outcome({ pr: UNREVIEWED })).toBe("pending");
+    expect(await outcome({ pr: { reviewDecision: "CHANGES_REQUESTED" } })).toBe("pending");
+  });
+
+  it("waits after a push the approval has not seen, and passes a pure rebase of what it saw", async () => {
+    const pr = { reviews: [{ ...APPROVAL, commit: { oid: OLD } }] };
+    const replayed = (over) => ({
+      replayRebase: () => ({ ok: true, followUp: 0, conflicted: [], differing: [], lineMismatch: [], ...over }),
+    });
+    expect(await outcome({ pr, gate: replayed({ followUp: 1 }) })).toBe("pending");
+    expect(await outcome({ pr, gate: replayed({}) })).toBe("success");
+    // The guard asks the maintainer here; a check has nobody to ask.
+    expect(await outcome({ pr, gate: replayed({ conflicted: ["a"] }) })).toBe("pending");
+  });
+
+  it("passes a PR nobody can approve by its files, never by its label or title", async () => {
+    const of = (...files) => ({ ...CODE, files });
+    const spec = "docs/superpowers/specs/2026-01-01-issue-1-x.md";
+    expect(await outcome({ pr: UNREVIEWED, files: of(spec) })).toBe("success");
+    expect(await outcome({ pr: UNREVIEWED, files: of(".claude/rules/x.md") })).toBe("success");
+    const labelled = { ...UNREVIEWED, title: "docs(specs): x (#1)", labels: [{ name: "no-coderabbit" }] };
+    expect(await outcome({ pr: labelled, files: of(spec, "scripts/x.mjs") })).toBe("pending");
+    expect(await outcome({ pr: { reviewDecision: "CHANGES_REQUESTED" }, files: of(spec) })).toBe("pending");
+  });
+
+  it("passes a PR that is Dependabot's whole", async () => {
+    const pr = { ...UNREVIEWED, author: { is_bot: true, login: "app/dependabot" } };
+    const own = { author: DEPENDABOT_COMMIT_AUTHOR, committer: GITHUB_COMMITTER };
+    expect(await outcome({ pr, files: { ...CODE, commits: [own] } })).toBe("success");
+    expect(await outcome({ pr, files: { ...CODE, commits: [own, { author: "x", committer: "x" }] } })).toBe("pending");
+  });
+
+  it("is red and throws, not waiting for a review, where a read the verdict needs keeps failing", async () => {
+    const unread = await judge({ pr: UNREVIEWED, files: { ok: false, reason: "no git" } });
+    expect(unread.posts[0][1].state).toBe("error");
+    expect(unread.said.message).toBe("could not judge PR #7: no git");
+    const pushed = { reviews: [{ ...APPROVAL, commit: { oid: OLD } }] };
+    expect(await outcome({ pr: pushed, gate: { baseChangedSince: () => undefined } })).toBe("error");
+    // An approval at the head needs no file read.
+    expect(await outcome({ files: { ok: false, reason: "no git" } })).toBe("success");
+    const { posts, said, waits } = await judge({ pr: null });
+    expect(waits).toBe(2);
+    expect(posts).toEqual([[HEAD, expect.objectContaining({ state: "error" })]]);
+    expect(said).toBeInstanceOf(Error);
+    const broken = () => {
+      throw new Error("no git");
+    };
+    expect(await outcome({ pr: UNREVIEWED, gate: { prChangedFiles: broken } })).toBe("error");
+  });
+
+  it("judges again once a read that failed works", async () => {
+    let calls = 0;
+    const prChangedFiles = () => (calls++ ? { ...CODE, files: [".claude/rules/x.md"] } : { ok: false, reason: "x" });
+    expect(await outcome({ pr: UNREVIEWED, gate: { prChangedFiles } })).toBe("success");
+  });
+
+  it("passes a head only when every open PR that has it passes", async () => {
+    expect(await outcome({ sharing: { 8: {} } })).toBe("success");
+    expect(await outcome({ sharing: { 8: { reviewDecision: "CHANGES_REQUESTED" } } })).toBe("pending");
+    expect(await outcome({ pr: { reviewDecision: "CHANGES_REQUESTED" }, sharing: { 8: APPROVED_VIEW } })).toBe(
+      "pending",
+    );
+  });
+
+  it("keeps a reason to one line GitHub takes, whatever a file in the PR is called", async () => {
+    const files = { ...CODE, files: ["a\n::error::forged", `${"\u{1f600}".repeat(200)}.mjs`] };
+    const { posts, said } = await judge({ pr: UNREVIEWED, files });
+    expect(said).toContain(String.raw`a\n::error::forged`);
+    expect(said).not.toContain("\n");
+    expect(posts[0][1].description.length).toBeLessThanOrEqual(140);
+    expect(posts[0][1].description).not.toMatch(/[\ud800-\udfff]/);
+  });
+
+  it("posts nothing for a PR that closed, moved on or has another base", async () => {
+    for (const pr of [{ state: "CLOSED" }, { headRefOid: OLD }, { baseRefName: "release/3.12" }])
+      expect((await judge({ pr })).posts).toEqual([]);
+  });
+
+  it("judges a head for the PRs left when one of them closes, moves on or changes its base", async () => {
+    for (const gone of [{ state: "CLOSED" }, { headRefOid: OLD }, { baseRefName: "release/3.12" }]) {
+      const pr = { reviewDecision: "CHANGES_REQUESTED", ...gone };
+      const left = { state: "OPEN", headRefOid: HEAD, baseRefName: "master" };
+      expect(await outcome({ pr, sharing: { 8: { ...left, ...APPROVED_VIEW } } })).toBe("success");
+      expect(await outcome({ pr, sharing: { 8: left } })).toBe("pending");
+      expect(await outcome({ sharing: { 8: pr } })).toBe("success");
+    }
+  });
+
+  it("does not post a verdict the head already shows", async () => {
+    const [[, verdict]] = (await judge()).posts;
+    expect((await judge({ shown: [{ ...verdict, target_url: "x" }] })).posts).toEqual([]);
+    expect((await judge({ pr: UNREVIEWED, shown: [verdict] })).posts).toHaveLength(1);
+    expect((await judge({ shown: [{ ...verdict, context: "other" }] })).posts).toHaveLength(1);
+  });
+});
+
+describe("eventHeads", () => {
+  it("takes the head the signal ran at", () => {
+    expect(eventHeads({ workflow_run: { head_sha: HEAD } })).toEqual({ heads: [HEAD] });
+    const listed = (number, sha, id) => ({ number, head: { sha }, base: { repo: { id } } });
+    const run = (...pull_requests) => ({ repository: { id: 1 }, workflow_run: { head_sha: HEAD, pull_requests } });
+    expect(eventHeads(run())).toEqual({ heads: [HEAD] });
+    // A fork's PR has a number of its own repository, and one that moved on is not this event's.
+    expect(eventHeads(run(listed(9, HEAD, 2), listed(8, OLD, 1), listed(3, HEAD, 1)))).toEqual({
+      own: 3,
+      heads: [HEAD],
+    });
+    expect(() => eventHeads({})).toThrow(/names no pull request/);
+  });
+
+  it("reads the head of a PR known by its number", () => {
+    const read = () => ({ head: { sha: HEAD } });
+    expect(eventHeads({ issue: { number: 4 } }, read)).toEqual({ own: 4, heads: [HEAD] });
+    expect(eventHeads({ inputs: { pr: "5" } }, read)).toEqual({ own: 5, heads: [HEAD] });
+    expect(() => eventHeads({ issue: { number: 4 } }, () => undefined)).toThrow(/could not read PR #4/);
+  });
+
+  it("takes every open PR's head, once each, on the schedule, on a push to master and by hand without a number", () => {
+    const pages = [Array.from({ length: 100 }, () => ({ head: { sha: OLD } })), [{ head: { sha: HEAD } }]];
+    const read = (at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1];
+    // By hand, a run given no inputs sends none.
+    for (const event of [{ schedule: "17 * * * *" }, { after: HEAD }, { inputs: { pr: "" } }, { inputs: null }])
+      expect(eventHeads(event, read)).toEqual({ heads: [OLD, HEAD] });
+    pages.pop();
+    expect(() => eventHeads({ inputs: null }, read)).toThrow(/page 2/);
+  });
+});
+
+describe("judgeEvent", () => {
+  /** The hourly run over one PR at `HEAD` and one at `OLD`, where those at the `broken` heads cannot be read. */
+  async function sweep(...broken) {
+    const posts = [];
+    const judged = [];
+    const numbers = { 7: HEAD, 8: OLD };
+    const deps = {
+      read: (at) =>
+        at.includes("/pulls?") ? Object.entries(numbers).map(([n, sha]) => ({ number: Number(n), head: { sha } })) : {},
+      readPr: async (n) =>
+        broken.includes(numbers[n])
+          ? undefined
+          : {
+              number: n,
+              state: "OPEN",
+              baseRefName: "master",
+              headRefOid: numbers[n],
+              reviewDecision: "CHANGES_REQUESTED",
+            },
+      wait: async () => {},
+      post: (sha, { state }) => posts.push([sha, state]),
+      judged: (sha) => judged.push(sha),
+      gate: {},
+    };
+    return { all: await judgeEvent({ schedule: "17 * * * *" }, deps, () => {}), posts, judged };
+  }
+
+  it("judges every head, and says which verdict stands", async () => {
+    const posts = [
+      [HEAD, "pending"],
+      [OLD, "pending"],
+    ];
+    expect(await sweep()).toEqual({ all: true, posts, judged: [HEAD] });
+  });
+
+  it("fails on one head without losing the other's verdict", async () => {
+    const left = await sweep(OLD);
+    expect(left).toMatchObject({ all: false, judged: [HEAD] });
+    expect(left.posts).toEqual([
+      [HEAD, "pending"],
+      [OLD, "error"],
+    ]);
+    const own = await sweep(HEAD);
+    expect(own).toMatchObject({ all: false, judged: [] });
+    expect(own.posts).toEqual([
+      [HEAD, "error"],
+      [OLD, "pending"],
+    ]);
+  });
+});
+
+describe("its workflows", () => {
+  const load = (name) => parse(readFileSync(path.join(import.meta.dirname, "../.github/workflows", name), "utf8"));
+  const gate = load("merge-gate.yml");
+  const signal = load("merge-gate-review.yml");
+
+  it("run master's copy on every trigger, and check out master alone", () => {
+    // `pull_request` and `pull_request_review` would run the PR's own copy; `pull_request_target` never starts (#2011).
+    expect(Object.keys(gate.on).sort()).toEqual([
+      "issue_comment",
+      "push",
+      "schedule",
+      "workflow_dispatch",
+      "workflow_run",
+    ]);
+    expect(gate.on.push).toEqual({ branches: ["master"] });
+    const { steps } = gate.jobs.judge;
+    expect(steps.filter((s) => s.uses?.startsWith("actions/checkout@")).map((s) => s.with)).toEqual([
+      { ref: "master", "fetch-depth": 0, filter: "blob:none", "persist-credentials": false },
+    ]);
+    const [judge, failed, ...more] = steps.filter((s) => s.run);
+    expect(judge.run).toBe("node scripts/merge-gate-check.mjs");
+    expect(more).toEqual([]);
+    // The head comes through the environment, never into the script's text.
+    expect(failed).toMatchObject({ if: "failure() || cancelled()" });
+    expect(failed.run).not.toContain("${{");
+    expect(failed.run).toContain(`context='${MERGE_GATE_CHECK}'`);
+    expect(failed.run).toContain('[ "$HEAD" = "$JUDGED" ]');
+  });
+
+  it("give the judge one write, the check's, and the PR-run signal nothing", () => {
+    expect(gate.permissions).toEqual({});
+    expect(Object.entries(gate.jobs.judge.permissions).filter(([, v]) => v === "write")).toEqual([
+      ["statuses", "write"],
+    ]);
+    expect(signal.permissions).toEqual({});
+    expect(signal.jobs.signal.steps).toEqual([{ run: "true" }]);
+  });
+
+  it("are joined by the signal's name, and the jobs have the names the guard skips, not the check's", () => {
+    expect(gate.jobs.judge.name).toBe(MERGE_GATE_JOB);
+    expect(signal.jobs.signal.name).toBe(MERGE_GATE_SIGNAL);
+    expect(gate.on.workflow_run.workflows).toEqual([signal.name]);
+    expect(Object.keys(signal.on).sort()).toEqual(["pull_request", "pull_request_review"]);
+    // A skipped job still ends the run, and so still reaches the gate.
+    expect(signal.jobs.signal.if).toBe("github.event.action != 'edited' || github.event.changes.base");
+    expect(gate.jobs.judge.if).toContain("github.event.workflow_run.conclusion != 'skipped'");
+    expect(signal.on.pull_request.types).toEqual(["opened", "reopened", "synchronize", "edited", "closed"]);
+    for (const [id, job] of Object.entries({ ...gate.jobs, ...signal.jobs }))
+      expect(job.name ?? id).not.toBe(MERGE_GATE_CHECK);
+  });
+});
