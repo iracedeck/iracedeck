@@ -41,7 +41,7 @@ const MERGE_REFUSED =
 const UNREADABLE_PUT =
   "The last part of this PUT's endpoint is only known when it runs, so the guard cannot tell a merge from anything else (#2004): write it out.";
 const UNQUOTED_ENDPOINT =
-  "An unquoted variable in the endpoint can bring flags of its own, `-X PUT` among them, so the guard cannot tell a merge from a read (#2004): quote it, or write the call out. A merge goes through `node scripts/merge-pr.mjs <pr>`.";
+  'An unquoted variable in the endpoint can bring flags of its own, `-X PUT` among them, so the guard cannot tell a merge from a read (#2004): quote it, or write the call out where it is `"$@"` or an array, which split quoted too. A merge goes through `node scripts/merge-pr.mjs <pr>`.';
 export const AT_FILING =
   "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).";
 
@@ -49,8 +49,8 @@ export const AT_FILING =
 export const GRAPHQL_MERGE = /\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
 /** An owner field spelled as `-f` / `-F` takes it, not as a query string does (`?milestone=3`). */
 const OWNER_FIELD_MENTION = /(?:^|[\s"']|-[fF])(?:milestone|assignees?(?:\[\])?)=/;
-/** An operand that is nothing but expansions (`$CALL`, `$(cat call)`), so it may be a whole call. */
-const ONLY_EXPANSION = /^(?:\$\w+|\$\{[^{}]*\}|\$\([\s\S]*\)|\x60[^\x60]*\x60)+$/;
+/** An operand, its double quotes dropped, that is nothing but expansions (`$CALL`, `$(cat call)`, `$@`), so it may be a whole call. */
+const ONLY_EXPANSION = /^(?:\$(?:\w+|[@*])|\$\{[^{}]*\}|\$\([\s\S]*\)|\x60[^\x60]*\x60)+$/;
 /** A merge endpoint anywhere in a call whose words cannot be read. */
 const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
 
@@ -121,7 +121,7 @@ export function apiWriteVerdict(words, text) {
     return MERGE_REFUSED;
   // A split endpoint is refused where it could be the whole call, or where the
   // command spells a merge it could hold; `pulls/$N` alone is an everyday read.
-  if (splits.some((raw) => ONLY_EXPANSION.test(raw)) || (splits.length && MERGE_MENTION.test(text)))
+  if (splits.some((raw) => ONLY_EXPANSION.test(raw.replaceAll('"', ""))) || (splits.length && MERGE_MENTION.test(text)))
     return UNQUOTED_ENDPOINT;
   if (method === "GET") return null;
   if (openEnded && !/^(?:POST|PATCH|DELETE)$/.test(method)) return UNREADABLE_PUT;

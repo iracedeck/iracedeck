@@ -87,6 +87,9 @@ describe("the gh api guard", () => {
     `X='-X PUT ${R}/pulls/7/merge'; gh api $X`,
     `gh api $(cat call)`,
     "gh api ${CALL} --jq .state",
+    `gh api $@`,
+    `get() { gh api "$@"; }; get ${R}/pulls/7`,
+    'gh api "${CALL[@]}"',
     `N='7/merge -X PUT'; gh api ${R}/pulls/$N`,
   ])("refuses the endpoint that may bring its own flags: %s", (command) =>
     expect(verdict(command)).toMatch(/quote it/),
