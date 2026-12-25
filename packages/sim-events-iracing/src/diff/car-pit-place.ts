@@ -79,16 +79,27 @@ export type CarPitPlaceTick = {
   /** The cars (carIdx) whose pit entry was confirmed on this tick (#1728). */
   readonly confirmed: readonly number[];
   /**
-   * The cars (carIdx) back on the track on this tick from an approach never
-   * confirmed, over the grass or the kerb included: the racing line clips the
-   * zone (#1728). Not one just out of the pits, since iRacing paints the zone
-   * past some pit exits too, nor one moved there rather than driven.
+   * The cars (carIdx) that came back onto the track from an approach never
+   * confirmed, over the grass or the kerb included, and have stayed out of the
+   * pits for {@link PIT_ZONE_CLIP_SETTLE_S} since: the racing line clips the
+   * zone (#1728). Named once, on the tick that time is up. Not one that wavered
+   * over the zone's edge on its way in, nor one just out of the pits, since
+   * iRacing paints the zone past some pit exits too, nor one moved there rather
+   * than driven.
    */
   readonly clipped: readonly number[];
 };
 
 /** How long after a car rejoins from the pits its crossing of the zone is no clip, in seconds (#1728). */
 export const PIT_ZONE_CLIP_REJOIN_S = 20;
+
+/**
+ * How long a car stays out of the pits after it left the zone before that was a
+ * clip, in seconds (#1728). A car on its way in can waver over the zone's edge:
+ * one at Oran Park read the zone for 0.3 s, the track for 0.35 s, then the zone
+ * again, and pitted.
+ */
+export const PIT_ZONE_CLIP_SETTLE_S = 5;
 
 /** No car: shared, so the usual tick allocates neither list. */
 const NO_CARS: readonly number[] = Object.freeze([]);
@@ -169,6 +180,7 @@ export function stepCarPitPlaces(
   const episodes = new Array<PitApproachEpisode | null>(count);
   const strayed = new Array<PitApproachPosition | null>(count);
   const rejoined = new Array<CarPitPlaceState["rejoined"][number]>(count);
+  const leftZone = new Array<CarPitPlaceState["leftZone"][number]>(count);
   let approaching: number[] | null = null;
   let confirmed: number[] | null = null;
   let clipped: number[] | null = null;
@@ -181,6 +193,7 @@ export function stepCarPitPlaces(
     episodes[carIdx] = slice.episodes[carIdx] ?? null;
     strayed[carIdx] = slice.strayed[carIdx] ?? null;
     rejoined[carIdx] = slice.rejoined[carIdx] ?? null;
+    leftZone[carIdx] = slice.leftZone[carIdx] ?? null;
 
     runUnit<never>(noEmit, () => {
       const surface: unknown = surfaces[carIdx];
@@ -242,7 +255,22 @@ export function stepCarPitPlaces(
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 
-      if (clippedZone && !justRejoined(rejoined[carIdx], clock)) (clipped ??= []).push(carIdx);
+      if (clippedZone && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
+      // In the pits after all: it wavered over the zone's edge on its way in.
+      else if (place === "pitLane" || place === "stall") leftZone[carIdx] = null;
+
+      const leftAt = leftZone[carIdx];
+
+      // Not while it is on another approach, or beside one: that decides.
+      if (
+        leftAt !== null &&
+        episode === null &&
+        strayed[carIdx] === null &&
+        elapsedSeconds(leftAt, clock.sessionTime, clock.sessionTick) >= PIT_ZONE_CLIP_SETTLE_S
+      ) {
+        leftZone[carIdx] = null;
+        (clipped ??= []).push(carIdx);
+      }
     });
 
     // Outside the unit: a car whose read threw is still on its approach.
@@ -251,6 +279,7 @@ export function stepCarPitPlaces(
 
   slice.strayed = strayed;
   slice.rejoined = rejoined;
+  slice.leftZone = leftZone;
 
   if (!slice.seeded) {
     slice.places = next;

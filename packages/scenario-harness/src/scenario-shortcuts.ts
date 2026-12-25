@@ -2147,14 +2147,32 @@ function rivalsOn(surface: TrkLoc): TelemetryStep["patch"] {
   return { CarIdxTrackSurface: surfaces, CarIdxOnPitRoad: surfaces.map(() => false) };
 }
 
-/** The two rivals' arrays, as the presets leave them. */
-const RIVALS_TAKEN_OUT: TelemetryStep["patch"] = { CarIdxTrackSurface: null, CarIdxOnPitRoad: null };
+/** The two rivals' arrays and the session clock, as the presets leave them. */
+const RIVALS_TAKEN_OUT: TelemetryStep["patch"] = { CarIdxTrackSurface: null, CarIdxOnPitRoad: null, SessionTime: null };
 
-/** Two rivals through the approach zone and back onto the track, which teaches the translator that the racing line clips it. */
+/** Session time the two rivals come back onto the track at, and how much later the run goes on, in seconds. */
+const RIVALS_BACK_ON_TRACK_S = 100;
+const RIVALS_STAYED_OUT_S = 10;
+
+/**
+ * Two rivals through the approach zone and back onto the track, which teaches
+ * the translator that the racing line clips it. It counts a clip only once the
+ * car has stayed out of the pits for some seconds, on the session clock, which
+ * no preset sets.
+ */
 const RIVALS_CLIP_THE_ZONE: readonly TelemetryStep[] = [
   { patch: rivalsOn(TrkLoc.OnTrack), holdMs: AUTO_FUEL_SEED_MS, tick: true },
   { patch: rivalsOn(TrkLoc.AproachingPits), holdMs: AUTO_FUEL_SEED_MS, tick: true },
-  { patch: rivalsOn(TrkLoc.OnTrack), holdMs: AUTO_FUEL_SEED_MS, tick: true },
+  {
+    patch: { ...rivalsOn(TrkLoc.OnTrack), SessionTime: RIVALS_BACK_ON_TRACK_S },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
+  {
+    patch: { SessionTime: RIVALS_BACK_ON_TRACK_S + RIVALS_STAYED_OUT_S },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
   { patch: RIVALS_TAKEN_OUT, holdMs: AUTO_FUEL_SEED_MS, tick: true },
 ];
 

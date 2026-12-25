@@ -752,13 +752,19 @@ export type CarPitPlaceState = {
   strayed: (PitApproachPosition | null)[];
   /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
   rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
+  /**
+   * Per car, by carIdx: the clocks of the tick it came back onto the track from
+   * an approach never confirmed, until it is named as a clip or drives into the
+   * pits after all (issue #1728); `null` otherwise.
+   */
+  leftZone: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
 
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
-  return { places: [], episodes: [], strayed: [], rejoined: [], seeded: false };
+  return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], seeded: false };
 }
 
 /**
