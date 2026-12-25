@@ -6,14 +6,23 @@ import { SETTINGS_WINDOW_FLAG } from "./settings-window-context.js";
 import { asUsagePreview, formatUsageDate, PREVIEW_POLL_MS, statusLines, USAGE_DATA_COPY } from "./usage-data.js";
 
 const COLLECTING: UsageDataPreview = {
-  status: { state: "collecting", lastSentDate: "2026-11-27", erasePending: false, hasId: true, additions: [] },
+  status: {
+    state: "collecting",
+    lastSentDate: "2026-11-27",
+    erasePending: false,
+    hasId: true,
+    resetUnsaved: false,
+    additions: [],
+  },
+  installIds: ["0b6f1c2e-4d3a-4f5b-9c8d-7e6f5a4b3c2d"],
   nextSend: { schema: 1, install: [{ day: "2026-11-28" }], sessions: [] },
   today: { day: "2026-11-29", presses: { "black-box": { "lap-timing": 3 } } },
   lastSent: { date: "2026-11-27", envelope: { schema: 1, sessions: [{ track: "1" }] } },
 };
 
 const OFF: UsageDataPreview = {
-  status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] },
+  status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, resetUnsaved: false, additions: [] },
+  installIds: [],
   nextSend: null,
   today: null,
   lastSent: null,
@@ -110,6 +119,12 @@ describe("ird-usage-data", () => {
       expect(statusTexts(await mount())).toEqual([
         "Deletion requested: it will be sent when iracedeck.com can be reached.",
       ]);
+    });
+
+    it("says when a reset could not be saved yet", async () => {
+      respondWith(withStatus({ resetUnsaved: true, lastSentDate: null }));
+
+      expect(statusTexts(await mount())).toEqual([USAGE_DATA_COPY.resetUnsaved, USAGE_DATA_COPY.nothingSent]);
     });
 
     it("puts a pending deletion above what sharing is doing", async () => {
@@ -333,6 +348,59 @@ describe("ird-usage-data", () => {
       expect(text(viewer)).toContain("0b6f1c2e-4d3a-4f5b-9c8d-7e6f5a4b3c2d");
       // No Next send while off: nothing is collected or waiting.
       expect(el.querySelector(".ird-usage-tab")).toBeNull();
+    });
+
+    const ids = (el: HTMLElement) => [...el.querySelectorAll(".ird-usage-ids li")].map(text);
+
+    it("still shows the install ID after an opt-out when the last sent request had session notes alone (#1931)", async () => {
+      const envelope = { schema: 1, installReports: [], sessionReports: [{ track: "1" }] };
+      respondWith({
+        ...OFF,
+        status: { ...OFF.status, lastSentDate: "2026-11-27", hasId: true },
+        installIds: ["0b6f1c2e-4d3a-4f5b-9c8d-7e6f5a4b3c2d"],
+        lastSent: { date: "2026-11-27", envelope },
+      });
+      const el = await openViewer();
+
+      expect(text(el.querySelector(".ird-usage-ids .ird-usage-note")!)).toBe("This computer's ID:");
+      expect(ids(el)).toEqual(["0b6f1c2e-4d3a-4f5b-9c8d-7e6f5a4b3c2d"]);
+    });
+
+    it("lists the IDs from before a reset too, on either tab, as text", async () => {
+      respondWith({ ...COLLECTING, installIds: ["new", "<b>old</b>"] });
+      const el = await openViewer();
+
+      expect(text(el.querySelector(".ird-usage-ids .ird-usage-note")!)).toBe("This computer's IDs, past and present:");
+      expect(ids(el)).toEqual(["new", "<b>old</b>"]);
+
+      await click(tab(el, "last"));
+
+      expect(ids(el)).toEqual(["new", "<b>old</b>"]);
+    });
+
+    it("a poll keeps a selected ID, and catches up once nothing is selected", async () => {
+      const el = await openViewer();
+      const id = el.querySelector(".ird-usage-ids li")!;
+      const poll = () => (el as unknown as { load(): Promise<void> }).load();
+
+      document.getSelection()!.selectAllChildren(id);
+      respondWith({ ...COLLECTING, today: { day: "2026-11-30" } });
+      await poll();
+      expect(id.isConnected).toBe(true);
+
+      document.getSelection()!.removeAllRanges();
+      await poll();
+      expect(blocks(el)[1]).toEqual({ day: "2026-11-30" });
+    });
+
+    it("shows no ID line when there is none", async () => {
+      respondWith(OFF);
+
+      expect((await openViewer()).querySelector(".ird-usage-ids")).toBeNull();
+    });
+
+    it.each([undefined, "id", [1]])("refuses a preview whose install IDs are %j", (bad) => {
+      expect(asUsagePreview({ ...COLLECTING, installIds: bad })).toBeUndefined();
     });
 
     it("says it cannot show anything when the route fails or answers something else", async () => {
@@ -676,7 +744,7 @@ describe("asUsagePreview", () => {
   });
 
   it("reads absent bodies as nothing", () => {
-    expect(asUsagePreview({ status: OFF.status, lastSent: null })).toEqual(OFF);
+    expect(asUsagePreview({ status: OFF.status, installIds: [], lastSent: null })).toEqual(OFF);
   });
 });
 

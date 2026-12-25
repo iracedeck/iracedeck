@@ -173,7 +173,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "html": "The <strong>Usage data</strong> section of the Settings window's <strong>General</strong> tab has a <strong>See exactly what's sent</strong> button. It shows the next send, including today's summary while it is still being collected, and the last one that was sent, exactly as they go over the wire. The format is public too, in <a href=\"https://github.com/iracedeck/iracedeck/tree/master/packages/usage-report\" target=\"_blank\" rel=\"noopener noreferrer\">iRaceDeck's source code</a>: a report with a field that is not described there is refused, both by iRaceDeck and by the server."
+          "html": "The <strong>Usage data</strong> section of the Settings window's <strong>General</strong> tab has a <strong>See exactly what's sent</strong> button. It shows the next send, including today's summary while it is still being collected, and the last one that was sent, exactly as they go over the wire. It also names the IDs this computer has had for its daily summaries, the current one and any before it, whether sharing is on or off. The format is public too, in <a href=\"https://github.com/iracedeck/iracedeck/tree/master/packages/usage-report\" target=\"_blank\" rel=\"noopener noreferrer\">iRaceDeck's source code</a>: a report with a field that is not described there is refused, both by iRaceDeck and by the server."
         }
       ]
     },

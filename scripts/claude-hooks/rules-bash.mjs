@@ -21,6 +21,8 @@
 import path from "node:path";
 
 import { DEBUG_VALUE, ELGATO_MANIFEST, manifestDebug } from "../lib/debug-plugin.mjs";
+import { isPrTitle, prTitleProblem } from "../lib/pr-title.mjs";
+import { apiIssueRole, apiWriteVerdict, AT_FILING } from "./gh-api-writes.mjs";
 import { INTEGRATION_BRANCH, INTEGRATION_TREE, MAIN_BRANCH, SPEC_DIR } from "./lib.mjs";
 import { mergeGateVerdict } from "./merge-gate.mjs";
 import { CREATE_FLAGS, ghFlags, isHomeRepo } from "./rules-post.mjs";
@@ -75,8 +77,6 @@ import {
   words,
 } from "./shell-lexer.mjs";
 import { missingSpecParts, specExistsFor } from "./spec-sections.mjs";
-
-const TITLE_RE = /^(feat|fix|improve|perf|refactor|docs|ci|chore|test|build|style|revert)(\([^)]+\))?!?: .+ \(#\d+\)$/;
 
 // ---------------------------------------------------------------------------
 
@@ -350,6 +350,8 @@ export function parseIssueEdit({ raw, flat, trusted }) {
 export const GH_ISSUE_EDIT = /\bgh\s+issue\s+edit\b/;
 
 /** A `gh issue create` at program position. */
+/** A `gh api` call, at command position. */
+const GH_API = cmd(/gh\s+api\b/);
 const GH_ISSUE_CREATE = cmd(/gh\s+issue\s+create\b/);
 /** A `gh issue edit` at program position. */
 const GH_ISSUE_EDIT_CMD = cmd(/gh\s+issue\s+edit\b/);
@@ -636,14 +638,43 @@ export const rules = [
       value.lastIndex = f ? f.index + f[0].length : 0;
       const title = f && value.exec(argumentText(c));
       const t = title?.[1] ?? title?.[2] ?? title?.[3];
-      if (t !== undefined && !TITLE_RE.test(t))
-        return `PR title "${t}" must be \`<type>(<scope>): <description> (#<issue>)\` — it becomes the squash commit and drives the release notes (.claude/rules/build-and-commit.md).`;
+      if (t !== undefined && !isPrTitle(t)) return prTitleProblem(t);
       return null;
     },
   },
   {
     name: "gh pr merge: approval and checks are verified at the current head",
     test: (c, ctx) => mergeGateVerdict(c, ctx),
+  },
+  {
+    // Every `gh api` of a chain on its own words (#2004), a substitution among
+    // them included (`pulls/$(cat pr)/merge`), and one its shell reads
+    // differently from the text here as that shell reads it, as
+    // `anyNamesOwner` does.
+    name: "gh api: a merge, PR title, tag or new issue is judged as its gh and git spellings are",
+    test: (c, ctx) => {
+      let asked = null;
+      let files = false;
+      let owns = false;
+      for (const { at, end, decoded, occurrence, via } of chainCommands(c, ctx.cwd, GH_API, ctx.shell)) {
+        const verb = decoded === undefined ? null : new RegExp(GH_API.inner.source, "y").exec(decoded);
+        let read = decoded === undefined ? c.slice(at, end) : decoded.slice(verb?.[0].length ?? 0);
+        // No quote to cmd.exe, nor to gh, which splits the line cmd hands it.
+        if (via === "cmd") read = read.replace(/'/g, "\\'");
+        const own = ownWords(read);
+        const verdict = apiWriteVerdict(own, c);
+        if (typeof verdict === "string") return verdict;
+        asked ??= verdict;
+        const role = apiIssueRole(own, c);
+        files ||= role.files;
+        owns ||= role.owns;
+        if (decoded !== undefined) excuseDecodedHit(c, GH_API, occurrence);
+      }
+      // A command that files an issue sets no owner on one either, in any mix of the two spellings.
+      if (owns && (files || has(c, GH_ISSUE_CREATE))) return AT_FILING;
+      if (files && has(c, GH_ISSUE_EDIT_CMD) && anyNamesOwner(c, ctx, GH_ISSUE_EDIT_CMD, EDIT_FLAGS)) return AT_FILING;
+      return asked;
+    },
   },
   {
     name: "git commit: specs go to master only, with their sections and no control bytes; a dirty lockfile rides with its package.json",
@@ -897,7 +928,7 @@ export const rules = [
       const deny =
         "A card's lane or position moves only through the helpers in scripts/claude-hooks/lib.mjs, which never touch a Done card and refuse a backwards move — that one is Niklas's, in the board UI: from the repo root, `node -e \"import('./scripts/claude-hooks/lib.mjs').then(m=>console.log(m.setBoardStatus(<n>,'<lane>',process.cwd())))\"`, or `m.moveBoardItemAfter(<n>,<after or null>,process.cwd())` for its place in the lane.";
       if (has(c, cmd(/gh\s+project\s+item-edit\b/))) return deny;
-      const apis = [...chainCommands(c, ctx.cwd, cmd(/gh\s+api\b/), ctx.shell)];
+      const apis = [...chainCommands(c, ctx.cwd, GH_API, ctx.shell)];
       if (!apis.length) return null;
       if (/\b(?:updateProjectV2Item(?:FieldValue|Position)|clearProjectV2ItemFieldValue)\b/.test(c)) return deny;
       return apis.some(({ args }) => restItemWrite(args)) ? deny : null;

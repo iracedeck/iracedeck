@@ -31,7 +31,7 @@ const DATE = "2026-11-30";
 function globalSettings(): Record<string, unknown> {
   return {
     ...GlobalSettingsSchema.parse({ driverName: "Jane Doe", simHubHost: "my-pc.local" }),
-    blackBoxLapTiming: JSON.stringify({ type: "keyboard", key: "f1", modifiers: ["ctrl"] }),
+    blackBoxLapTiming: JSON.stringify({ type: "keyboard", key: "f1", modifiers: ["ctrl"], code: "F1" }),
     pitBoxFuel: { type: "simhub", role: "Fuel" },
   };
 }
@@ -115,8 +115,25 @@ describe("bindingStateOf", () => {
     ["absent", undefined, "unbound"],
     ["empty", "", "unbound"],
     ["not JSON", "{oops", "unbound"],
-    ["a keyboard binding as JSON", JSON.stringify({ type: "keyboard", key: "f1", modifiers: [] }), "keyboard"],
-    ["a legacy keyboard binding without a type", { key: "f2" }, "keyboard"],
+    [
+      "a keyboard binding as JSON",
+      JSON.stringify({ type: "keyboard", key: "f1", modifiers: [], code: "F1" }),
+      "keyboard",
+    ],
+    ["a legacy keyboard binding without a type", { key: "f2", code: "F2" }, "keyboard"],
+    [
+      "a keyboard binding with modifiers it can send",
+      { key: "f1", code: "F1", modifiers: ["ctrl", "alt"] },
+      "keyboard",
+    ],
+    ["a keyboard binding with no code", { key: "f2" }, "unbound"],
+    ["a keyboard binding with an empty code", { key: "f2", code: "" }, "unbound"],
+    ["a keyboard binding with a code that has no scan code", { key: "f13", code: "F13" }, "unbound"],
+    [
+      "a keyboard binding with a modifier that cannot be sent",
+      { key: "f1", code: "F1", modifiers: ["meta"] },
+      "unbound",
+    ],
     ["a keyboard binding with no key", { type: "keyboard", key: "" }, "unbound"],
     ["a SimHub binding", { type: "simhub", role: "Fuel" }, "simhub"],
     ["a SimHub binding without a role", { type: "simhub" }, "unbound"],

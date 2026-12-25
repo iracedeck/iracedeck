@@ -5237,6 +5237,26 @@ export function splitsUnquoted(raw) {
   return false;
 }
 
+/** A plain expansion's name after its `$`: `$NAME`, `$1`, `$@`, `$*`. */
+const PLAIN_EXPANSION = /\$(?:\w+|[@*])/y;
+
+/**
+ * Whether the typed word `raw` is expansions and nothing else, quoted or not
+ * (`$CALL`, `${A}$(cat call)`, `"$@"`), so that its text says nothing of what
+ * it holds (#2004). Walked piece by piece, as {@link splitsUnquoted} does.
+ */
+export function onlyExpansions(raw) {
+  const { masked: m } = maskInert(raw);
+  for (let i = 0; i < raw.length;) {
+    PLAIN_EXPANSION.lastIndex = i;
+    if (raw[i] === '"') i++;
+    else if (PLAIN_EXPANSION.test(raw)) i = PLAIN_EXPANSION.lastIndex;
+    else if (raw[i] === "\x60" || /^\$[({]/.test(raw.slice(i, i + 2))) i = pieceEnd(m, i);
+    else return false;
+  }
+  return raw !== "";
+}
+
 /** An array or positional expansion at the start of the text: `$@`, `${@…}`, `${name[@]…}`, `${!prefix@}`. */
 const ARRAY_EXPANSION = /^\$(?:@|\{(?:@|[^}]*\[@\]|!\w*@\}))/;
 

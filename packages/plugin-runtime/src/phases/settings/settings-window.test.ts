@@ -188,7 +188,7 @@ describe("initSettingsWindow (#1377)", () => {
       reset: () => {
         calls.push("reset");
 
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
       erase: () => {
         calls.push("erase");

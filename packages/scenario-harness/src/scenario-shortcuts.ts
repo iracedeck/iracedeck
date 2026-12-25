@@ -3903,12 +3903,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // ── Flags ──
   flag("Yellow (local)", "flag.yellow.raised", { scope: "local" }),
   flag("Yellow (full)", "flag.yellow.raised", { scope: "full" }),
-  // Gated at SPEAK time on the live yellow bits (issue #1871), so the button
-  // clears them: a yellow another button left up would silence it.
-  {
-    ...flag("Yellow Cleared", "flag.yellow.cleared"),
-    telemetryPatch: { SessionFlags: 0 },
-  },
+  // Gated at SPEAK time on the live yellow bits (issue #1871), so the button is
+  // refused while one is up. It does not clear the bit itself: the translator
+  // would read that as the yellow going and publish its own clear as well.
+  { ...flag("Yellow Cleared", "flag.yellow.cleared"), requires: ["no-yellow-shown"] },
   flag("Green", "flag.green.raised"),
   CAUTION_RESTART_SHORTCUT,
   CAUTION_LINEUP_CHANGE_SHORTCUT,

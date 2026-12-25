@@ -94,14 +94,15 @@ function emit(obj) {
  * refuses comes back as a failed run, never a throw. `maxBuffer` raises
  * `spawnSync`'s 1 MiB output cap for a caller that reads a whole diff (output
  * past the cap is a failed run, `ENOBUFS`); `encoding: "latin1"` reads bytes
- * one-to-one, for a caller that compares them; `env` adds variables.
+ * one-to-one, for a caller that compares them; `env` adds variables; `input`
+ * is written to the command's stdin.
  *
  * Every run is also clamped to the hook-wide deadline ({@link setHookDeadline}):
  * a PreToolUse hook that outlives its timeout does not block the tool call,
  * so a hook must answer — with a refusal if need be — before then. A run asked
  * for after the deadline fails without spawning.
  */
-export function run(cmd, args, { cwd, timeoutMs = 60_000, shim, maxBuffer, encoding = "utf8", env } = {}) {
+export function run(cmd, args, { cwd, timeoutMs = 60_000, shim, maxBuffer, encoding = "utf8", env, input } = {}) {
   const spawn = (shim ?? !/^(git|gh|node)$/.test(cmd)) ? spawnSyncShim : spawnSync;
   const budget = hookDeadline - Date.now();
   if (budget < 1_000) return { ok: false, out: "", err: "the hook's deadline is spent", code: null };
@@ -112,6 +113,7 @@ export function run(cmd, args, { cwd, timeoutMs = 60_000, shim, maxBuffer, encod
       encoding,
       timeout: Math.min(timeoutMs, budget),
       ...(maxBuffer ? { maxBuffer } : {}),
+      ...(input === undefined ? {} : { input }),
       windowsHide: true,
       // No prompt of any kind may hold a hook: `GIT_TERMINAL_PROMPT` stops git's
       // own, an empty `GIT_ASKPASS` an inherited askpass program, and
