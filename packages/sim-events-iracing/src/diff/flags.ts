@@ -297,8 +297,8 @@ function resolveActiveFlags(
 }
 
 /**
- * The most laps any car has completed, the player's own count included; `-1`
- * when no count is readable. A rise past its value at the white is the leader
+ * The most laps any car has completed on this tick, the player's own count
+ * included; `-1` when no count is readable. A rise of its running maximum past its value at the white is the leader
  * starting the final lap. Read from the lap counters rather than from the
  * order or `leaderWhiteFired` (issue #1773): it needs no session info, holds
  * across a change of leader, and sees a leader who crosses on the player's own
@@ -395,6 +395,8 @@ export function diffFlags(
       ? telemetry.LapCompleted
       : null;
 
+  const mostLapsNow = mostLapsCompleted(telemetry);
+
   // First tick — seed without firing. The checkered-deferral fields
   // (`checkeredPendingCross`, `lastCrossedAt`) are deliberately NOT reset
   // here: they default via `createInitialState()` on a genuine first seed,
@@ -415,9 +417,12 @@ export function diffFlags(
     slice.furledPendingAt = 0;
     slice.furledAnnounced = false;
     slice.lastLapCompleted = lapCompleted;
+    slice.mostLapsCompleted = mostLapsNow;
 
     return;
   }
+
+  slice.mostLapsCompleted = Math.max(slice.mostLapsCompleted, mostLapsNow);
 
   const crossedThisTick =
     lapCompleted !== null && slice.lastLapCompleted !== null && lapCompleted > slice.lastLapCompleted;
@@ -491,6 +496,10 @@ export function diffFlags(
           // checkered crossings, is coming).
           rearmLeaderWhite();
 
+          // A same-session restart counts laps from zero again, which the
+          // kept maximum would never see (issue #1773).
+          slice.mostLapsCompleted = mostLapsNow;
+
           // Suppress green while the start signal is up — the start-light
           // family owns the "go" (issue #480). Guard on StartGo OR StartSet so
           // a green that leads StartGo by a tick (still in the red-lights
@@ -546,7 +555,7 @@ export function diffFlags(
           } else {
             emit({ event: "flag.white.raised", data: {} });
             slice.whiteRaisedAt = now;
-            slice.whiteRaisedMostLaps = mostLapsCompleted(telemetry);
+            slice.whiteRaisedMostLaps = slice.mostLapsCompleted;
           }
 
           break;
@@ -677,7 +686,7 @@ export function diffFlags(
     // seconds before the leader reaches the line, so a lapped car running just
     // ahead of them crosses inside the gap with one more lap to run, and the
     // sticky marker would silence its fuel calls on the lap they matter most.
-    const leaderOnFinalLap = mostLapsCompleted(telemetry) > slice.whiteRaisedMostLaps;
+    const leaderOnFinalLap = slice.mostLapsCompleted > slice.whiteRaisedMostLaps;
 
     if (headsUpDone || leaderOnFinalLap) slice.playerFinalLapStarted = true;
 

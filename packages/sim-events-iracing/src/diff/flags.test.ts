@@ -1292,6 +1292,59 @@ describe("diffFlags — white two-stage (issue #772)", () => {
     },
   );
 
+  // Car 0 leads, the player is car 1; a car out of the world reads -1.
+  it.each([
+    {
+      who: "a leader missing as the white rises has not started the final lap by coming back",
+      ticks: [
+        [0, [20, 18]],
+        [Flags.White, [-1, 18]],
+        [Flags.White, [20, 18]],
+        [Flags.White, [20, 19]],
+      ],
+      marked: false,
+    },
+    {
+      who: "a leader missing at the player's crossing still counts as on the final lap",
+      ticks: [
+        [0, [20, 18]],
+        [Flags.White, [20, 18]],
+        [Flags.White, [21, 18]],
+        [Flags.White, [-1, 19]],
+      ],
+      marked: true,
+    },
+    {
+      who: "a restart in the same session counts its laps afresh",
+      ticks: [
+        [0, [20, 20]],
+        [Flags.Green, [0, 0]],
+        [0, [5, 5]],
+        [Flags.White, [5, 5]],
+        [Flags.White, [6, 6]],
+      ],
+      marked: true,
+    },
+  ] as Array<{ who: string; ticks: Array<[number, number[]]>; marked: boolean }>)(
+    "$who (issue #1773)",
+    ({ ticks, marked }) => {
+      const state = createFlagsState();
+
+      ticks.forEach(([flags, laps], i) =>
+        diffFlags(
+          state,
+          liveTick(flags, { LapCompleted: laps[1], CarIdxLapCompleted: laps }),
+          T0 + i * 1000,
+          () => {},
+          RACE,
+          !LEADER,
+        ),
+      );
+
+      expect(state.playerFinalLapStarted).toBe(marked);
+    },
+  );
+
   it("a crossing at the gap boundary sets the marker and speaks the last-lap line (issue #1773)", () => {
     const state = createFlagsState();
     state.initialized = true;

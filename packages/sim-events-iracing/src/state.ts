@@ -1880,8 +1880,16 @@ export type FlagsState = {
    */
   whiteRaisedAt: number;
   /**
-   * The most laps any car had completed when {@link whiteRaisedAt} was set
-   * (issue #1773); `-1` when none was. A higher count at the player's crossing
+   * The most laps any car has completed since the last GREEN rising edge
+   * (issue #1773); `-1` when no count was readable. Kept as a maximum because
+   * a car that blinks out of the world reads `-1` for a tick: a leader missing
+   * on the tick the white rises would otherwise lower the baseline below, and
+   * their return would pass for the start of the final lap.
+   */
+  mostLapsCompleted: number;
+  /**
+   * {@link mostLapsCompleted} when {@link whiteRaisedAt} was set (issue
+   * #1773); `-1` when none was. A higher count at the player's crossing
    * means the leader has started the final lap, which is what lets a crossing
    * inside the gap set {@link playerFinalLapStarted}. Reset with the timestamp.
    */
@@ -1914,6 +1922,7 @@ export function createFlagsState(): FlagsState {
     whiteLastLapFired: false,
     playerFinalLapStarted: false,
     whiteRaisedAt: 0,
+    mostLapsCompleted: -1,
     whiteRaisedMostLaps: -1,
     checkeredTakenLap: null,
   };
