@@ -47,6 +47,8 @@ The count-in cuts the readback, and both lines wait until it is done.
 
 **Accepted gap.** With the count-in off, or no known box position, nothing cuts the readback. On a pit road short enough for it to end after the car has stopped, the correction is refused and the driver has heard only the old fuel. Asking for a fresh readback there would talk over the stop in every such case, for a fuel plan the stop has already begun to carry out.
 
+**Accepted gap: the line first, then the count-in.** When the readback ends just before the count-in starts, the autofuel line takes the radio, and the count-in numbers that fall inside it are dropped, as they are behind any ordinary line (#758). Usually that is the first three or four; at a pit limit of about 80 km/h it can be all six. Niklas chose this on 2026-12-25 over holding the line back: held until after the count-in, it would usually be refused in the stall and never heard.
+
 ### 4. Harness buttons set the state they announce
 
 The four autofuel buttons publish the event over whatever telemetry the mock holds, and the gate would now silence them. Each sets the autofuel and fuel-request fields first, through the existing telemetry patch. The takeover replay already does.
