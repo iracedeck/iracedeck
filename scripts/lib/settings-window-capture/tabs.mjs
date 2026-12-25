@@ -30,6 +30,7 @@ export const SETTINGS_WINDOW_TABS = [
   { pane: "appearance", label: "Appearance", file: "appearance.png", elgatoOnly: false },
   { pane: "engineer", label: "Race Engineer", file: "race-engineer.png", elgatoOnly: false },
   { pane: "profiles", label: "Profiles", file: "profiles.png", elgatoOnly: true },
+  { pane: "cameras", label: "Cameras", file: "cameras.png", elgatoOnly: false },
   { pane: "delays", label: "Delays", file: "delays.png", elgatoOnly: false },
   { pane: "simhub", label: "SimHub", file: "simhub.png", elgatoOnly: false },
   { pane: "updates", label: "What's New", file: "whats-new.png", elgatoOnly: false },

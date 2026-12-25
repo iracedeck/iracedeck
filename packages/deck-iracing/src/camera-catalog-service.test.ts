@@ -576,6 +576,43 @@ describe("createCameraCatalogService over a temp dir (#1653)", () => {
     expect(Object.keys(service.getCatalog().groups)).toContain("TV1");
   });
 
+  it("removes many in one save and one notification, and refuses before the load (#1987)", async () => {
+    const save = vi.fn<SettingsStore["save"]>();
+    const old = new Date(NOW.getTime() - 100 * 24 * 60 * 60 * 1000).toISOString();
+    const { store, finish } = deferredStore({ save });
+    const service = createCameraCatalogService({ path: "<memory>", logger: silentLogger, now, store });
+    const listener = vi.fn();
+
+    expect(service.removeUnseen(null, [])).toBe(false);
+
+    const loading = service.start();
+    finish({
+      ...storedFile,
+      groups: {
+        ...storedFile.groups,
+        TV1: { firstSeen: old, lastSeen: old },
+        Drone: { firstSeen: old, lastSeen: old },
+        Grid: { firstSeen: old, lastSeen: old },
+      },
+    });
+    await loading;
+    service.subscribe(listener);
+
+    expect(service.removeUnseen(180, [])).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
+
+    expect(service.removeUnseen(90, ["TV1"])).toBe(true);
+    expect(Object.keys(service.getCatalog().groups).sort()).toEqual(["DynamicTV", "Nose", "TV1"]);
+    expect(save).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalledOnce();
+
+    expect(service.removeUnseen(null, ["TV1"])).toBe(true);
+    expect(Object.keys(service.getCatalog().groups)).toEqual(["TV1"]);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps notifying the other listeners when one throws, and stops after unsubscribe", async () => {
     const service = fileService({ store: createMemorySettingsStore() });
     const second = vi.fn();
