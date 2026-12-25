@@ -552,6 +552,33 @@ export const EVENT_TEMPLATES = [
     data: {},
   },
   {
+    name: "fuel.lapRecorded",
+    description:
+      "The player completed a lap whose fuel use counts (issue #1081) — the track store keeps it per car and track; no callout",
+    // Checked against the catalog: this payload is a contract the store folds.
+    data: {
+      track: {
+        sim: "iracing",
+        trackId: 324,
+        trackName: "tsukuba 2kfull",
+        trackConfigName: "2000 Full",
+        trackVersion: "2025.09.30.01",
+        trackLength: "2.05 km",
+        trackLengthM: 2050,
+      },
+      car: { carId: 67, carPath: "mx5 mx52016" },
+      lap: {
+        subSessionId: 0,
+        sessionNum: 0,
+        lap: 7,
+        endedAt: "2026-12-25T18:04:11.512Z",
+        sessionKind: "practice",
+        fuelUsed: 1.183,
+        lapTime: 62.41,
+      },
+    } satisfies SimEventMap["fuel.lapRecorded"]["data"],
+  },
+  {
     name: "telemetryReadout.requested",
     description:
       "A Session Info key press with Speak value on press (issue #466) — value already in the display unit; a null fuel value means no clean lap yet",

@@ -2,7 +2,7 @@
  * Unit tests for the validated per-lap fuel consumption tracker (issue #465).
  *
  * The diff maintains a `FuelLapTracker` — a rolling, validity-flagged history
- * of per-lap fuel consumption — and emits NO bus events. The tracker lives on
+ * of per-lap fuel consumption — and publishes each valid lap (issue #1081). The tracker lives on
  * the translator INSTANCE (not `TranslatorState`) so replay/garage visits and
  * session changes don't destroy it; `computeFuelStats` is the pure accessor
  * the Session Info fuel sub-modes consume via `getFuelStats()`.
@@ -15,7 +15,10 @@
  *   - min-lap-time floor absorbs jitter crossings without recording
  *   - refuel-aware accounting: mid-lap FuelLevel increases are accumulated so
  *     `fuelUsed = lapStartFuel + accumulatedRefuel − fuelLevel` (never negative)
- *   - validity gates: out-lap / in-lap / towed / non-positive fuelUsed
+ *   - validity gates: out-lap / in-lap / towed / caution / parade / qualifying /
+ *     non-positive fuelUsed
+ *   - `fuel.lapRecorded` for a valid lap alone, and only when the car, track,
+ *     subsession, session and session type are all known
  *   - a session restart (Lap decrease + clock rewind) clears the history; a
  *     backward line crossing or a negative-Lap sentinel tick preserves it
  *   - `resumePartial` re-anchors after a replay/garage gap WITHOUT touching
@@ -26,18 +29,33 @@
  *   - computeFuelStats averages over the last N VALID laps only
  */
 import { Flags, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
+import type { FuelHistoryIdentity } from "@iracedeck/track-data";
 import { describe, expect, it } from "vitest";
 
 import {
   computeFuelStats,
   createFuelLapTracker,
-  diffFuelLaps,
+  diffFuelLaps as diffFuelLapsTick,
   FUEL_LAP_CROSSING_WINDOW_S,
   FUEL_LAP_HISTORY_CAP,
   FUEL_LAP_MIN_LAP_TIME_S,
   type FuelLap,
+  type FuelLapSession,
   type FuelLapTracker,
 } from "./fuel-laps.js";
+import type { PendingEvent } from "./types.js";
+
+const NOW = Date.UTC(2026, 11, 25, 18, 4, 11);
+const PRACTICE: FuelLapSession = { sessionType: "Practice", subSessionId: 555 };
+
+/** One tick, in practice unless told otherwise; returns what it published. */
+function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData, session = PRACTICE): PendingEvent[] {
+  const events: PendingEvent[] = [];
+
+  diffFuelLapsTick(t, telemetry, session, NOW, (ev) => events.push(ev));
+
+  return events;
+}
 
 function tick(overrides: Partial<TelemetryData> = {}): TelemetryData {
   return {
@@ -399,6 +417,120 @@ describe("diffFuelLaps — validity gates", () => {
   });
 });
 
+describe("diffFuelLaps — parade and qualifying laps (issue #1081)", () => {
+  it("flags a lap any part of which was before the green as invalid", () => {
+    const t = createFuelLapTracker();
+    prime(t, { lap: 1, time: 100, fuel: 50 });
+
+    diffFuelLaps(
+      t,
+      tick({ Lap: 1, LapDistPct: 0.3, SessionTime: 130, FuelLevel: 49, SessionState: SessionState.ParadeLaps }),
+    );
+    diffFuelLaps(
+      t,
+      tick({ Lap: 1, LapDistPct: 0.6, SessionTime: 160, FuelLevel: 48, SessionState: SessionState.Racing }),
+    );
+    cross(t, { lap: 1, time: 190, fuel: 47 });
+
+    expect(t.history[0]).toMatchObject({ wasPreGreen: true, isValidForCalc: false });
+
+    cross(t, { lap: 2, time: 280, fuel: 44 });
+
+    expect(t.history[1]).toMatchObject({ wasPreGreen: false, isValidForCalc: true });
+  });
+
+  it.each(["Lone Qualify", "Open Qualify"])("neither counts nor publishes a lap in %s", (sessionType) => {
+    const t = seededTracker();
+    const qualifying = { ...PRACTICE, sessionType };
+    prime(t, { lap: 1, time: 100, fuel: 50 });
+
+    diffFuelLaps(t, tick({ Lap: 1, LapDistPct: 0.9, SessionTime: 189, FuelLevel: 47 }), qualifying);
+    const published = diffFuelLaps(t, crossingTick(), qualifying);
+
+    expect(t.history[0]).toMatchObject({ isQualifyingLap: true, isValidForCalc: false });
+    expect(published).toEqual([]);
+  });
+});
+
+const IDENTITY: FuelHistoryIdentity = {
+  track: {
+    sim: "iracing",
+    trackId: 324,
+    trackName: "tsukuba 2kfull",
+    trackConfigName: "2000 Full",
+    trackVersion: null,
+    trackLength: "2.05 km",
+    trackLengthM: 2050,
+  },
+  car: { carId: 67, carPath: "mx5 mx52016" },
+};
+
+function seededTracker(): FuelLapTracker {
+  const t = createFuelLapTracker();
+  t.seed.identity = IDENTITY;
+
+  return t;
+}
+
+/** The tick that completes the lap `prime` opened: 3 L over 90 s. */
+function crossingTick(overrides: Partial<TelemetryData> = {}): TelemetryData {
+  return tick({ Lap: 2, LapDistPct: 0.05, SessionTime: 190, FuelLevel: 47, SessionNum: 2, ...overrides });
+}
+
+describe("diffFuelLaps — publishing (issue #1081)", () => {
+  /** Prime, take the lap to its end, and return what its crossing published. */
+  function drive(
+    t: FuelLapTracker,
+    { session = PRACTICE, last = {} }: { session?: FuelLapSession; last?: Partial<TelemetryData> } = {},
+  ): PendingEvent[] {
+    prime(t, { lap: 1, time: 100, fuel: 50 });
+    const before = diffFuelLaps(t, tick({ Lap: 1, LapDistPct: 0.9, SessionTime: 189, FuelLevel: 47 }), session);
+    expect(before).toEqual([]);
+
+    return diffFuelLaps(t, crossingTick(last), session);
+  }
+
+  it("publishes a valid lap with its car, track and session", () => {
+    expect(drive(seededTracker())).toEqual([
+      {
+        event: "fuel.lapRecorded",
+        data: {
+          ...IDENTITY,
+          lap: {
+            subSessionId: 555,
+            sessionNum: 2,
+            lap: 1,
+            endedAt: "2026-12-25T18:04:11.000Z",
+            sessionKind: "practice",
+            fuelUsed: 3,
+            lapTime: 90,
+          },
+        },
+      },
+    ]);
+  });
+
+  it("publishes a lap of a session type it does not know with no kind", () => {
+    const [event] = drive(seededTracker(), { session: { ...PRACTICE, sessionType: "Hotlap Party" } });
+
+    expect(event).toMatchObject({ data: { lap: { sessionKind: null } } });
+  });
+
+  it("does not publish an invalid lap", () => {
+    expect(drive(seededTracker(), { last: { OnPitRoad: true } })).toEqual([]);
+  });
+
+  it.each([
+    ["the car or track", createFuelLapTracker(), {}],
+    ["the subsession", seededTracker(), { session: { ...PRACTICE, subSessionId: null } }],
+    ["the session type", seededTracker(), { session: { ...PRACTICE, sessionType: "" } }],
+    ["the session number", seededTracker(), { last: { SessionNum: undefined } }],
+  ])("counts the lap but does not publish it without %s", (_what, t, opts) => {
+    expect(drive(t, opts)).toEqual([]);
+    expect(t.history[0]!.isValidForCalc).toBe(true);
+  });
+});
+
 describe("diffFuelLaps — reset fencing", () => {
   it("clears the history on a session restart (Lap decrease + session clock rewind)", () => {
     const t = createFuelLapTracker();
@@ -598,6 +730,8 @@ describe("computeFuelStats", () => {
       isInLap: false,
       wasTowed: false,
       wasCaution: false,
+      wasPreGreen: false,
+      isQualifyingLap: false,
       ...extra,
     };
   }

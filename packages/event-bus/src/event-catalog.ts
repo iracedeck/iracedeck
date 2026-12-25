@@ -759,6 +759,39 @@ export type PitLaneLandmarkLearned = {
   summary: PitLaneLandmarkSummary;
 };
 
+/** The car a fuel lap was driven in (issue #1081). Same shape as track-data's. */
+export type FuelCarIdentity = {
+  /** The sim's id of the car. */
+  carId: number;
+  /** The sim's own name of the car, for whoever reads what is stored. */
+  carPath: string;
+};
+
+/** One lap's fuel use (issue #1081), fit for an average. Same shape as track-data's `FuelHistoryLap`. */
+export type RecordedFuelLap = {
+  /** The sim's id of the subsession; `0` offline. */
+  subSessionId: number;
+  /** The session within it. */
+  sessionNum: number;
+  /** The sim's number of the lap. */
+  lap: number;
+  /** ISO wall-clock time the lap ended. */
+  endedAt: string;
+  /** The kind of session, or `null` for one the translator does not know. Never qualifying or a replay. */
+  sessionKind: Exclude<SessionKind, "qualifying" | "replay"> | null;
+  /** Fuel used, liters. */
+  fuelUsed: number;
+  /** Lap time, seconds. */
+  lapTime: number;
+};
+
+/** Payload of `fuel.lapRecorded` (issue #1081). */
+export type FuelLapRecorded = {
+  track: PitLaneTrackIdentity;
+  car: FuelCarIdentity;
+  lap: RecordedFuelLap;
+};
+
 /**
  * The Race Engineer's warning on rejoining the track from a stop (issue
  * #1113, amended 2026-11-11 and 2026-11-20): the fixed band the nearest
@@ -2008,6 +2041,14 @@ export type SimEventMap = {
    * callout.
    */
   "fuel.lapsLeft.raceCovered": SimEvent<"fuel.lapsLeft.raceCovered", EmptySimEventPayload>;
+  /**
+   * The player completed a lap whose fuel use counts (issue #1081): a full
+   * lap at racing pace, so no out-lap, in-lap, tow, full-course caution or
+   * parade lap, and never one in qualifying. From live, in-car telemetry
+   * only. The track store keeps it for the next session in this car at this
+   * track. Nothing speaks on this event.
+   */
+  "fuel.lapRecorded": SimEvent<"fuel.lapRecorded", FuelLapRecorded>;
   /**
    * Track-wetness state changed (issue #526). Emitted on every step change in
    * the sim's track-wetness state. `from`/`to` carry the canonical

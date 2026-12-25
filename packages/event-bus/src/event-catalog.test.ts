@@ -162,6 +162,26 @@ describe("pitLane.landmarkLearned", () => {
   });
 });
 
+/** #1081: the same arrangement for a recorded fuel lap, whose copy in track-data the store folds. */
+describe("fuel.lapRecorded", () => {
+  it("carries the track, the car and the lap", () => {
+    expectTypeOf<SimEventMap["fuel.lapRecorded"]["event"]>().toEqualTypeOf<"fuel.lapRecorded">();
+    expectTypeOf<SimEventMap["fuel.lapRecorded"]["data"]>().toEqualTypeOf<{
+      track: PitLaneTrackIdentity;
+      car: { carId: number; carPath: string };
+      lap: {
+        subSessionId: number;
+        sessionNum: number;
+        lap: number;
+        endedAt: string;
+        sessionKind: "test" | "practice" | "race" | null;
+        fuelUsed: number;
+        lapTime: number;
+      };
+    }>();
+  });
+});
+
 /**
  * #1113: the approaching-traffic payloads are sim-neutral verdicts. A rejoin
  * verdict names a fixed band and only `near` carries a number, with whether it

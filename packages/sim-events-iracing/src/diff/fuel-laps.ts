@@ -2,8 +2,10 @@
  * Validated per-lap fuel consumption tracking (issue #465).
  *
  * Maintains a `FuelLapTracker` — a rolling history of per-lap fuel usage with
- * validity gating — and emits NO bus events. Consumers read it through the
- * translator's `getFuelStats()` accessor (Session Info fuel sub-modes; the
+ * validity gating — and publishes each valid lap as `fuel.lapRecorded` for the
+ * store that keeps them (issue #1081). The history starts from the laps stored
+ * for this car and track, put in by `fuel-history.ts`. Consumers read it
+ * through the translator's `getFuelStats()` accessor (Session Info fuel sub-modes; the
  * Race Engineer fuel readout in #466 consumes the same accessor). The tracker
  * lives on the translator instance so it survives the replay guard's state
  * wipes and the per-session reset — see `FuelLapTracker`.
@@ -25,8 +27,9 @@
  *     increases so `fuelUsed = lapStartFuel + accumulatedRefuel − fuelLevel`
  *     stays correct (and non-negative) across a pit stop.
  *   - **Validity** — `fuelUsed > 0 && lapTime ≥ floor && !outLap && !inLap
- *     && !towed && !caution`. Invalid laps stay in the history (they carry the lap
- *     number sequence) but never contribute to stats.
+ *     && !towed && !caution && !preGreen && !qualifying`. Invalid laps stay in
+ *     the history (they carry the lap number sequence) but never contribute to
+ *     stats, and are never published.
  *   - **Reset fencing** — a session restart (the `Lap` counter AND the
  *     session clock both rewinding) clears the history immediately; a lone
  *     `Lap` decrease (a backward start/finish crossing in a spin) or a
@@ -36,7 +39,10 @@
  *     new session, and replay/garage visits merely re-anchor the open
  *     segment (`resumePartial`) — in both cases the previous stats keep
  *     displaying while the driver is out of the car. Disconnects reset the
- *     tracker entirely (`handleDisconnect`).
+ *     tracker entirely (`handleDisconnect`). Every clear also empties the
+ *     tracker's `seed`, so the stored laps are put back on the same tick:
+ *     every valid lap was stored as it was driven, so only the invalid ones
+ *     and the lap in progress are lost.
  *
  * Segments that don't start at a clean line crossing (tracker seed, reset
  * fence, teleport re-anchor) are marked `partial` and discarded at their
@@ -46,12 +52,23 @@
  * open in `computeFuelStats` — the gates above remove systematic error, so
  * IQR is out of scope here (issue #465).
  */
+import type { SimEventName } from "@iracedeck/event-bus";
 import { Flags, hasAnyFlag, isLiveOnTrack, isPreGreen, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { createFuelHistorySeed, FUEL_HISTORY_CAP, type FuelHistorySeed } from "@iracedeck/track-data";
 
+import { classifySessionKind } from "../session-kind.js";
+import { classifySession } from "../session-type.js";
 import { closePitLap, createPitLapLatch, observePitLap, openPitLap, type PitLapLatch } from "./pit-lap.js";
+import type { EmitFn } from "./types.js";
 
-/** Rolling history cap (laps). Also bounds the Session Info `fuelLapWindow` setting. */
-export const FUEL_LAP_HISTORY_CAP = 20;
+/** The events {@link diffFuelLaps} emits (issue #1081): its emitter's type, and its row in `TICK_ORDER`. */
+export const FUEL_LAPS_EVENTS = ["fuel.lapRecorded"] as const satisfies readonly SimEventName[];
+
+/**
+ * Rolling history cap (laps): as many as are stored per car, since the stored
+ * laps become the buffer. Also bounds the Session Info `fuelLapWindow` setting.
+ */
+export const FUEL_LAP_HISTORY_CAP = FUEL_HISTORY_CAP;
 
 /**
  * Minimum lap duration (s) for a crossing to count as a real lap. Doubles as
@@ -127,6 +144,14 @@ export type FuelLap = {
    * still broadly at racing speed.
    */
   wasCaution: boolean;
+  /**
+   * The session was before its green flag at some point during the lap
+   * (`isPreGreen`): a parade or warmup lap, run at no racing pace (issue
+   * #1081).
+   */
+  wasPreGreen: boolean;
+  /** The lap was driven in qualifying, where the car runs light (issue #1081). */
+  isQualifyingLap: boolean;
 };
 
 /**
@@ -163,6 +188,8 @@ export type FuelLapTracker = PitLapLatch & {
   wasTowed: boolean;
   /** A full-course caution was up at some point during the current segment. */
   wasCaution: boolean;
+  /** The session was before its green flag at some point during the current segment. */
+  wasPreGreen: boolean;
   /**
    * `SessionTime` of an observed `LapDistPct` wrap awaiting its `Lap` counter
    * increment; expires after `FUEL_LAP_CROSSING_WINDOW_S`. `null` = none pending.
@@ -199,7 +226,23 @@ export type FuelLapTracker = PitLapLatch & {
    * precedence over {@link resumePartial}.
    */
   pendingSessionWipe: boolean;
+  /**
+   * The car and track the stored laps in {@link history} were loaded for
+   * (issue #1081); {@link clearFuelHistory} empties it with the history, so
+   * they are loaded again. Written by `seedFuelLaps` (`fuel-history.ts`), and
+   * the identity a published lap is recorded under.
+   */
+  seed: FuelHistorySeed;
 };
+
+/**
+ * Empty the history and what it was seeded for, so the next `seedFuelLaps`
+ * puts the stored laps back.
+ */
+export function clearFuelHistory(t: FuelLapTracker): void {
+  t.history.length = 0;
+  t.seed = createFuelHistorySeed();
+}
 
 /** Fresh tracker with sentinel baselines — seeds silently on the first valid tick. */
 export function createFuelLapTracker(): FuelLapTracker {
@@ -215,13 +258,23 @@ export function createFuelLapTracker(): FuelLapTracker {
     ...createPitLapLatch(),
     wasTowed: false,
     wasCaution: false,
+    wasPreGreen: false,
     pendingWrapAt: null,
     pendingCounterAt: null,
     partial: true,
     resumePartial: false,
     pendingSessionWipe: false,
+    seed: createFuelHistorySeed(),
   };
 }
+
+/** What {@link diffFuelLaps} is told about the session a lap is driven in. */
+export type FuelLapSession = {
+  /** The raw `SessionType` (`resolveSessionType`); `""` when it cannot be read. */
+  sessionType: string;
+  /** `readSubSessionId`'s answer; `null` when it cannot be read. */
+  subSessionId: number | null;
+};
 
 type SegmentAnchor = {
   lap: number;
@@ -230,6 +283,7 @@ type SegmentAnchor = {
   onPitRoad: boolean;
   towed: boolean;
   caution: boolean;
+  preGreen: boolean;
   partial: boolean;
 };
 
@@ -241,6 +295,7 @@ function resetSegment(t: FuelLapTracker, anchor: SegmentAnchor): void {
   openPitLap(t, anchor.onPitRoad);
   t.wasTowed = anchor.towed;
   t.wasCaution = anchor.caution;
+  t.wasPreGreen = anchor.preGreen;
   t.pendingWrapAt = null;
   t.pendingCounterAt = null;
   t.partial = anchor.partial;
@@ -250,11 +305,16 @@ function resetSegment(t: FuelLapTracker, anchor: SegmentAnchor): void {
  * Close the current segment at a confirmed line crossing: record it when it
  * is a clean single-lap segment above the time floor, then re-anchor the next
  * segment at the crossing (a crossing is by definition a clean lap start, so
- * the new segment is never partial).
+ * the new segment is never partial). Returns the lap when it is one to keep.
  */
-function finalizeCrossing(t: FuelLapTracker, anchor: Omit<SegmentAnchor, "partial">): void {
+function finalizeCrossing(
+  t: FuelLapTracker,
+  anchor: Omit<SegmentAnchor, "partial">,
+  isQualifyingLap: boolean,
+): FuelLap | null {
   const lapTime = anchor.sessionTime - t.lapStartTime;
   const counterDelta = anchor.lap - t.lapStartLap;
+  let recorded: FuelLap | null = null;
 
   if (!t.partial && counterDelta === 1 && lapTime >= FUEL_LAP_MIN_LAP_TIME_S) {
     const fuelUsed = t.lapStartFuel + t.accumulatedRefuel - anchor.fuelLevel;
@@ -266,27 +326,96 @@ function finalizeCrossing(t: FuelLapTracker, anchor: Omit<SegmentAnchor, "partia
       lapNumber: t.lapStartLap,
       fuelUsed,
       lapTime,
-      isValidForCalc: fuelUsed > 0 && !pit.isOutLap && !pit.isInLap && !t.wasTowed && !t.wasCaution,
+      isValidForCalc:
+        fuelUsed > 0 &&
+        !pit.isOutLap &&
+        !pit.isInLap &&
+        !t.wasTowed &&
+        !t.wasCaution &&
+        !t.wasPreGreen &&
+        !isQualifyingLap,
       ...pit,
       wasTowed: t.wasTowed,
       wasCaution: t.wasCaution,
+      wasPreGreen: t.wasPreGreen,
+      isQualifyingLap,
     };
 
     t.history.push(record);
 
     if (t.history.length > FUEL_LAP_HISTORY_CAP) t.history.shift();
+
+    if (record.isValidForCalc) recorded = record;
   }
 
   resetSegment(t, { ...anchor, partial: false });
+
+  return recorded;
 }
 
 /**
- * Per-tick fuel lap tracking. Pure state maintenance — emits nothing. Runs
- * only on live (non-replay) ticks; the translator arms {@link
- * FuelLapTracker.resumePartial} / {@link FuelLapTracker.pendingSessionWipe}
- * around the gaps so the history survives them.
+ * Publish a valid lap for the store to keep (issue #1081), under the car and
+ * track the history was seeded for. A lap that cannot be told from another
+ * (no car or track, no subsession, no session number), or whose session type
+ * cannot be read and so might be qualifying, counts for this session and is
+ * not published.
  */
-export function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData): void {
+function publishLap(
+  t: FuelLapTracker,
+  lap: FuelLap,
+  telemetry: TelemetryData,
+  session: FuelLapSession,
+  now: number,
+  emit: EmitFn<(typeof FUEL_LAPS_EVENTS)[number]>,
+): void {
+  const { identity } = t.seed;
+  const sessionNum = telemetry.SessionNum;
+
+  if (
+    identity === null ||
+    session.subSessionId === null ||
+    session.sessionType === "" ||
+    typeof sessionNum !== "number"
+  ) {
+    return;
+  }
+
+  const kind = classifySessionKind(session.sessionType, undefined);
+
+  emit({
+    event: "fuel.lapRecorded",
+    data: {
+      track: { ...identity.track },
+      car: { ...identity.car },
+      lap: {
+        subSessionId: session.subSessionId,
+        sessionNum,
+        lap: lap.lapNumber,
+        endedAt: new Date(now).toISOString(),
+        // Neither kind gets here: a qualifying lap is not valid, and a saved replay runs no live diff.
+        sessionKind: kind === "qualifying" || kind === "replay" ? null : kind,
+        fuelUsed: lap.fuelUsed,
+        lapTime: lap.lapTime,
+      },
+    },
+  });
+}
+
+/**
+ * Per-tick fuel lap tracking. Runs only on live (non-replay) ticks; the
+ * translator arms {@link FuelLapTracker.resumePartial} / {@link
+ * FuelLapTracker.pendingSessionWipe} around the gaps so the history survives
+ * them.
+ *
+ * @param now - The wall clock, epoch ms: a published lap's `endedAt`.
+ */
+export function diffFuelLaps(
+  t: FuelLapTracker,
+  telemetry: TelemetryData,
+  session: FuelLapSession,
+  now: number,
+  emit: EmitFn<(typeof FUEL_LAPS_EVENTS)[number]>,
+): void {
   const fuelLevel = telemetry.FuelLevel;
   const distPct = telemetry.LapDistPct;
   const lap = telemetry.Lap;
@@ -316,7 +445,8 @@ export function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData): void 
   const towed = typeof telemetry.PlayerCarTowTime === "number" && telemetry.PlayerCarTowTime > 0;
   // Missing SessionFlags must not count as caution — don't punish missing data.
   const caution = hasAnyFlag(telemetry.SessionFlags, CAUTION_FLAGS);
-  const anchor = { lap, sessionTime, fuelLevel, onPitRoad, towed, caution };
+  const preGreen = isPreGreen(telemetry);
+  const anchor = { lap, sessionTime, fuelLevel, onPitRoad, towed, caution, preGreen };
 
   if (!t.initialized) {
     t.initialized = true;
@@ -336,11 +466,11 @@ export function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData): void 
   // flag instead; practice/qualifying sessions sit in `Racing` their whole
   // green period, so there the first in-car tick wipes as before.
   if (t.pendingSessionWipe) {
-    if (!isLiveOnTrack(telemetry) || isPreGreen(telemetry)) return;
+    if (!isLiveOnTrack(telemetry) || preGreen) return;
 
     t.pendingSessionWipe = false;
     t.resumePartial = false;
-    t.history.length = 0;
+    clearFuelHistory(t);
     resetSegment(t, { ...anchor, partial: true });
     t.lastFuelLevel = fuelLevel;
     t.lastDistPct = distPct;
@@ -371,7 +501,7 @@ export function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData): void 
   const timeRewound = sessionTime < t.lapStartTime;
 
   if (lapDecreased || timeRewound) {
-    if (lapDecreased && timeRewound) t.history.length = 0;
+    if (lapDecreased && timeRewound) clearFuelHistory(t);
 
     resetSegment(t, { ...anchor, partial: true });
     t.lastFuelLevel = fuelLevel;
@@ -387,6 +517,8 @@ export function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData): void 
   if (towed) t.wasTowed = true;
 
   if (caution) t.wasCaution = true;
+
+  if (preGreen) t.wasPreGreen = true;
 
   // Refuel-aware accounting: accumulate debounced mid-lap fuel increases.
   const fuelDelta = fuelLevel - t.lastFuelLevel;
@@ -404,9 +536,10 @@ export function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData): void 
   }
 
   const counterIncremented = lap > t.lapStartLap;
+  let recorded: FuelLap | null = null;
 
   if (counterIncremented && t.pendingWrapAt !== null) {
-    finalizeCrossing(t, anchor);
+    recorded = finalizeCrossing(t, anchor, classifySession(session.sessionType)?.category === "qualifying");
   } else if (counterIncremented) {
     if (t.pendingCounterAt === null) {
       t.pendingCounterAt = sessionTime;
@@ -427,6 +560,8 @@ export function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData): void 
 
   t.lastFuelLevel = fuelLevel;
   t.lastDistPct = distPct;
+
+  if (recorded !== null) publishLap(t, recorded, telemetry, session, now, emit);
 }
 
 /**

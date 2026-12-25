@@ -150,7 +150,10 @@ vi.mock("./diff/traffic-rejoin.js", async (io) => harness.spy(await io(), { diff
 vi.mock("./diff/traffic-pit-exit.js", async (io) => harness.spy(await io(), { diffTrafficPitExit: 6 }));
 vi.mock("./diff/corner-name.js", async (io) => harness.spy(await io(), { diffCornerName: 6 }));
 vi.mock("./diff/fuel-laps-left.js", async (io) => harness.spy(await io(), { diffFuelLapsLeft: 7 }));
-vi.mock("./diff/fuel-laps.js", async (io) => harness.spy(await io(), { diffFuelLaps: null }));
+vi.mock("./diff/fuel-laps.js", async (io) => harness.spy(await io(), { diffFuelLaps: 4 }));
+vi.mock("./diff/fuel-history.js", async (io) =>
+  harness.spy(await io(), { resolveFuelHistoryIdentity: null, seedFuelLaps: null }),
+);
 vi.mock("./diff/radar.js", async (io) => harness.spy(await io(), { diffRadar: 2 }));
 vi.mock("./diff/pit-speeding.js", async (io) => harness.spy(await io(), { diffPitSpeeding: 4 }));
 vi.mock("./diff/track-wetness.js", async (io) => harness.spy(await io(), { diffTrackWetness: 2 }));
@@ -421,7 +424,14 @@ describe("every step, made to throw in turn (#1559)", () => {
     newSessionInfo?: boolean;
   }>([
     { throwing: "diffTireTemps", ids: ["diffTireTemps"], skipped: [] },
-    { throwing: "diffFuelLaps", ids: ["diffFuelLaps"], skipped: [] },
+    // Built once per session-info object too (`fuelHistoryMemo`).
+    {
+      throwing: "resolveFuelHistoryIdentity",
+      ids: ["resolveFuelHistoryIdentity"],
+      skipped: [],
+      newSessionInfo: true,
+    },
+    { throwing: "seedFuelLaps", ids: ["seedFuelLaps"], skipped: [] },
     { throwing: "diffTrackGaps", ids: ["diffTrackGaps"], skipped: [] },
     { throwing: "resolveSessionType", ids: ["resolveSessionType"], skipped: [] },
     { throwing: "resolveTrackType", ids: ["resolveTrackType"], skipped: [] },
