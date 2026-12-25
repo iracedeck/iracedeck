@@ -13,6 +13,7 @@
  */
 import { existsSync } from "node:fs";
 
+import { isSpecPrTitle, SPEC_MERGED } from "../lib/pr-title.mjs";
 import {
   addToBoard,
   ghJson,
@@ -210,6 +211,7 @@ function afterMerge(merge, command, cwd, shell) {
       `gh pr merge: PR ${pr.url ?? `#${pr.number}`} is in ${prRepo ?? "an unknown repository"}, not ${HOME_REPO}: no Roadmap card moved and no post-merge runs listed.`,
     ];
   if (pr.state !== "MERGED") return [`PR #${pr.number} is ${pr.state}, not MERGED — the merge did not go through.`];
+  if (isSpecPrTitle(pr.title)) return [SPEC_MERGED];
   const out = [];
   const { issues, foreign } = boardIssues(pr);
   for (const n of issues) out.push(setBoardStatus(n, "Testing", cwd));

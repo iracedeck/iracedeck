@@ -1,6 +1,6 @@
 /**
  * The files a PR may change and still skip CodeRabbit (#1648): Claude-facing
- * prose only. Such a PR is opened with `--label no-coderabbit`, nobody can
+ * prose, and specs, which `master` takes unreviewed either way (#2011). Such a PR is opened with `--label no-coderabbit`, nobody can
  * approve it, and it merges under `--admin`, which the merge gate in
  * `merge-gate.mjs` lets through unasked only when every file the PR changes
  * matches this list, a skill's or agent's frontmatter unchanged, or Dependabot
@@ -24,6 +24,7 @@ export const NO_REVIEW_PATHS = Object.freeze([
   ".claude/CLAUDE.md",
   "packages/*/CLAUDE.md",
   "scripts/CLAUDE.md",
+  "docs/superpowers/specs/*.md",
 ]);
 
 /**

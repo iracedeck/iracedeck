@@ -112,6 +112,8 @@ const lostDir = (verb) =>
 /** The git shapes whose rules read a `-C`; exported so the post-hook scopes the same way. */
 export const GIT_PUSH = gitVerb(String.raw`push\b`);
 export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
+/** The branch of a spec pull request (`specs-and-plans.md`, #2011): `docs/<issue>-spec`, a topic after it allowed. */
+const SPEC_BRANCH = /^docs\/\d+-spec(?:-|$)/;
 export const GIT_WORKTREE_ADD = gitVerb(String.raw`worktree\s+add\b(.*)$`);
 export const GIT_WORKTREE_REMOVE = gitVerb(String.raw`worktree\s+remove\b(.*)$`);
 
@@ -677,7 +679,7 @@ export const rules = [
     },
   },
   {
-    name: "git commit: specs go to master only, with their sections and no control bytes; a dirty lockfile rides with its package.json",
+    name: "git commit: specs go to master or on a branch of their own, with their sections and no control bytes; a dirty lockfile rides with its package.json",
     test: (c, ctx) => {
       if (!has(c, GIT_COMMIT)) return null;
       // Every commit at command position, each in the tree its own `cd`s and
@@ -696,8 +698,17 @@ export const rules = [
         const selection = commitSelection(c, commit, ctx, dir);
         const committed = [...selection.keys()];
         const specs = committed.filter((f) => f.startsWith(SPEC_DIR));
-        if (branch && branch !== MAIN_BRANCH && specs.length)
-          return `A spec commits to ${MAIN_BRANCH} as its own docs(specs) commit, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
+        // Told by its name, so neither an earlier commit nor one ahead in the chain can mix the two (#2011).
+        const alone = SPEC_BRANCH.test(branch ?? "");
+        if (branch && branch !== MAIN_BRANCH && specs.length && !alone)
+          return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request from a \`docs/<issue>-spec\` branch, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
+        // What it already holds counts too: it may have been cut from a feature branch.
+        const held = alone ? ctx.branchFiles?.(dir) : [];
+        if (!held)
+          return `Could not read what ${branch} changes against origin/${MAIN_BRANCH}, so it cannot be shown to hold specs alone; run \`git fetch origin ${MAIN_BRANCH}\` first.`;
+        const others = alone ? [...committed, ...held].filter((f) => !f.startsWith(SPEC_DIR)) : [];
+        if (others.length)
+          return `${branch} is a spec pull request's branch and holds specs alone, not ${others.join(", ")}. See .claude/rules/specs-and-plans.md.`;
         // The commit is where a spec's bytes are knowable and its author is still
         // holding it. Two things pass on purpose (#1193): a spec ALREADY in HEAD,
         // because the requirement is forward-only like #621's naming convention

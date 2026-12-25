@@ -12,7 +12,7 @@
  * Values are chosen to look like a plausibly configured install — enough
  * bindings that the Key Bindings table shows real chords rather than a column
  * of "Not set", and the runtime-pushed lists (`_raceEngineerVoices`,
- * `_driverNames`, `_audioDeviceList`, `_deckDevices`, `_voicePacks`,
+ * `_driverNames`, `_audioDeviceList`, `_deckDevices`, `_voicePacks`, `_cameraCatalog`,
  * `_voiceLabels`) populated so their dropdowns and lists render with content
  * instead of empty.
  */
@@ -55,6 +55,25 @@ export function buildSeedSettings() {
     // and a shot of the empty state would document neither. Kept to two rows
     // deliberately: the capture is the real window at its default size, so a
     // longer list pushes the Rescan button below the fold.
+    // The Cameras tab's list (#1987): `CameraCatalogView` in app-constants.
+    _cameraCatalog: JSON.stringify({
+      version: 1,
+      tracks: [
+        { id: 1, name: "Circuit de Spa-Francorchamps", config: "Grand Prix Pits" },
+        { id: 2, name: "Autodromo Nazionale Monza", config: "GP" },
+        { id: 3, name: "Sebring International Raceway", config: "International" },
+      ],
+      groups: [
+        { name: "Chase", tracks: [0, 1, 2], lastSeen: "2026-11-28T18:00:00.000Z" },
+        { name: "Cockpit", tracks: [0, 1, 2], lastSeen: "2026-11-28T18:00:00.000Z" },
+        { name: "Drone", tracks: [0], lastSeen: "2026-11-28T18:00:00.000Z" },
+        { name: "DynamicTV", tracks: [1], lastSeen: "2026-10-04T18:00:00.000Z" },
+        { name: "Grid_Pole", tracks: [], lastSeen: "2026-03-15T18:00:00.000Z" },
+        { name: "SpeedCam", tracks: [2], lastSeen: "2026-07-19T18:00:00.000Z" },
+        { name: "TV1", tracks: [0, 1, 2], lastSeen: "2026-11-28T18:00:00.000Z" },
+      ],
+      current: null,
+    }),
     _voicePacks: JSON.stringify({
       packs: [
         // The voice iRaceDeck keeps current (#1034 stage 3). The plugin ships

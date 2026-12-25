@@ -15,10 +15,11 @@
  */
 import { consoleLogger, silentLogger } from "@iracedeck/logger";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import { createSDK } from "../factory.js";
 import { buildSnapshotEnvelope, formatSnapshotJson, generateMarkdown, snapshotBaseName } from "../snapshot.js";
+import { resolveOutputPath } from "./output-path.js";
 
 interface CliOptions {
   format: "json" | "keyvalue";
@@ -242,10 +243,10 @@ async function main(): Promise<void> {
   let outputPath: string | null = null;
 
   if (options.output) {
-    outputPath = resolve(process.env.INIT_CWD || process.cwd(), options.output);
+    outputPath = resolveOutputPath(options.output);
   } else if (options.outputDir) {
     const ext = options.format === "json" ? "json" : "txt";
-    const baseDir = resolve(process.env.INIT_CWD || process.cwd(), options.outputDir);
+    const baseDir = resolveOutputPath(options.outputDir);
     mkdirSync(baseDir, { recursive: true });
     outputPath = join(baseDir, `${snapshotBaseName(now)}.${ext}`);
   }

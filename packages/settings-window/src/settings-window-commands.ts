@@ -8,6 +8,8 @@
  * the three plugins share it and it is tested without a socket.
  */
 import {
+  CAMERA_GROUP_UNSEEN_DAYS,
+  type CameraGroupUnseenDays,
   DEFAULT_FOCUS_IRACING_MODE,
   parseFocusIRacingMode,
   USAGE_DATA_COMMANDS,
@@ -140,6 +142,13 @@ export interface SettingsWindowCommandDeps {
    */
   removeCameraGroup?: (name: string) => void;
   /**
+   * Remove every remembered camera group not seen for `days`, or every one for
+   * `null` (#1987) — the Camera Groups card's Remove unseen and Remove all.
+   * The page sends an age and never a list of names: which names match, and
+   * that the current session's stay, is the plugin's to decide.
+   */
+  removeUnseenCameraGroups?: (days: CameraGroupUnseenDays | null) => void;
+  /**
    * The one-time usage-data ask was shown (#1814, spec §6.3): the plugin stamps
    * the asked marker, so closing the window without answering still counts as
    * asked. The page never writes the marker itself. Takes nothing from the page.
@@ -183,6 +192,13 @@ export const CameraGroupNameSchema = z
   .min(1)
   .max(CAMERA_GROUP_NAME_MAX_LENGTH)
   .refine((name) => name.trim() !== "" && !hasControlCharacter(name));
+
+/**
+ * The age the remove-unseen command takes (#1987): one of the card's choices,
+ * or `null` for every name. The key is required, so a frame without it can
+ * never read as "all".
+ */
+export const CameraGroupUnseenSchema = z.object({ days: z.literal(CAMERA_GROUP_UNSEEN_DAYS).nullable() });
 
 /** The gate whose two keys the Race Engineer opt-in has to move together (#1061). */
 const RACE_ENGINEER_GATE_KEY = "pitCrewRaceEngineerEnabled";
@@ -365,6 +381,14 @@ export function createSettingsWindowCommandHandler(
         const name = CameraGroupNameSchema.safeParse(payload.name);
 
         if (deps.removeCameraGroup && name.success) deps.removeCameraGroup(name.data);
+
+        break;
+      }
+
+      case "cameraCatalogRemoveUnseen": {
+        const command = CameraGroupUnseenSchema.safeParse(payload);
+
+        if (deps.removeUnseenCameraGroups && command.success) deps.removeUnseenCameraGroups(command.data.days);
 
         break;
       }

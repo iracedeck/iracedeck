@@ -86,6 +86,8 @@ scripts/local/
 # Local data (snapshots, scratch files)
 local/*
 !local/.gitkeep
+# A capture command typed inside a package folder resolves --output-dir=local there (#1870)
+packages/*/local/
 
 # Git worktrees (parallel implementation)
 .worktrees/
