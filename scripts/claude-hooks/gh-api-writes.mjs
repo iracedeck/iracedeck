@@ -6,8 +6,10 @@
  * `rules-bash.mjs` finds each `gh api` command and hands its words here.
  *
  * What it does not see: an endpoint a variable holds the end of on anything but
- * a PUT, a value that splits into the fields of a PR title or a tag, and a payload `--input` reads from a file. The CI check on a PR (`scripts/pr-rules.mjs`)
- * covers a title that arrives that way.
+ * a PUT; a PR title or a tag that a splitting value adds, and an owner field in
+ * one the command itself does not spell, as for `gh issue create`; and a
+ * payload `--input` reads from a file. The CI check on a PR
+ * (`scripts/pr-rules.mjs`) covers a title that arrives in any of these ways.
  */
 import { isPrTitle, prTitleProblem } from "../lib/pr-title.mjs";
 import { ghFlags } from "./rules-post.mjs";
