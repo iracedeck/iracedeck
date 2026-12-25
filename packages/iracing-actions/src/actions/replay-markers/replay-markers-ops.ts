@@ -441,8 +441,9 @@ export function previewDeleteMarker(context: ReplayContext, windowSeconds: numbe
  * on Add: {@link previewDeleteMarker}'s pick, except that from the car a marker
  * added at an incident does not count (#1854). It lands five seconds back,
  * inside the default window, so the key would turn to Delete right as a driver
- * presses it to mark the crash, and a deleted one is not added again. A Delete
- * Marker key still reaches it.
+ * presses it to mark the crash, and a deleted one is not added again. An Add
+ * landing within the dedupe of it is refused like any duplicate: the moment is
+ * marked already. A Delete Marker key still reaches it.
  */
 export function previewToggleDelete(context: ReplayContext, windowSeconds: number): ReplayMarker | null {
   if (context.inReplay) return previewDeleteMarker(context, windowSeconds);
