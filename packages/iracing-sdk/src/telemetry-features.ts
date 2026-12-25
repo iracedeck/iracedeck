@@ -8,6 +8,7 @@
  */
 import { EngineWarnings, Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-native";
 
+import { YELLOW_FLAGS } from "./flag-utils.js";
 import { isReplayOnlySession } from "./session-utils.js";
 import { hasAnyFlag } from "./utils.js";
 
@@ -834,4 +835,22 @@ const PENALTY_FLAGS = [Flags.Black, Flags.Disqualify] as const;
  */
 export function isPenaltyFlagActive(t: TelemetryData | null | undefined): boolean {
   return hasAnyFlag(t?.SessionFlags, PENALTY_FLAGS);
+}
+
+/**
+ * Whether any yellow — a local yellow or a full-course caution, standing or
+ * waving — is currently shown to the player. This is THE definition of "a
+ * yellow is out": the translator's validated all-clear and the audio layer's
+ * speak-time gate on "Yellow cleared." both call it, so the two layers cannot
+ * silently diverge (issue #1871).
+ *
+ * Missing telemetry or a missing `SessionFlags` yields `false` (no yellow) —
+ * don't punish missing data; a consumer that needs a different unknown-state
+ * answer should check for null before calling.
+ *
+ * @param t - The latest telemetry snapshot, or null when unavailable
+ * @returns true when any yellow or caution session-flag bit is set
+ */
+export function isYellowFlagActive(t: TelemetryData | null | undefined): boolean {
+  return hasAnyFlag(t?.SessionFlags, YELLOW_FLAGS);
 }

@@ -48,9 +48,11 @@
  * `flag.yellow.cleared` is a one-shot event, so the cleared contract is
  * `queueable` — a fire deferred behind an equal-weight non-flag line
  * (spotter call, pit chatter) replays when the bus idles instead of being
- * silently dropped. The waving contracts carry a 30 s `cooldown`
- * ({@link WAVING_FLAG_COOLDOWN_MS}) because iRacing re-raises the waving
- * bits on every re-approach of a persistent incident zone.
+ * silently dropped. Its `speakGate` re-reads the live yellow bits when the
+ * line comes to speak, so a clear that waited is refused when a yellow is out
+ * again at that moment (issue #1871). The waving contracts carry a
+ * 30 s `cooldown` ({@link WAVING_FLAG_COOLDOWN_MS}) because iRacing re-raises
+ * the waving bits on every re-approach of a persistent incident zone.
  *
  * **Penalty-flag delivery (issue #923).** The penalty raises — `BLACK`,
  * `DISQUALIFY`, `DQ_SCORING_INVALID` — are `queueable`: each is a one-shot
@@ -66,7 +68,15 @@
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { SessionCategory, SessionClass, SimEventName, SimEventOf } from "@iracedeck/event-bus";
-import { Flags, hasFlag, isLiveOnTrack, isPenaltyFlagActive, isPostRace, isPreGreen } from "@iracedeck/iracing-sdk";
+import {
+  Flags,
+  hasFlag,
+  isLiveOnTrack,
+  isPenaltyFlagActive,
+  isPostRace,
+  isPreGreen,
+  isYellowFlagActive,
+} from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContract } from "../../dsl.js";
@@ -78,9 +88,10 @@ import { isRaceSession, sessionCategoryOf } from "./race-start.js";
  * The sim reads the flag family makes (#1378), injected rather than imported
  * from the translator: the classified session for the race-only gates and the
  * `session.*` vocabulary, the standing-start grid for the rolling-only
- * formation cue, and the latest telemetry tick for the furled pair's
- * speak-time gates. {@link buildFlagAlerts} closes over one of these, so the
- * gate a contract asks and the condition a pack may write are one definition.
+ * formation cue, and the latest telemetry tick for the speak-time gates of
+ * the yellow all-clear and the furled pair. {@link buildFlagAlerts} closes
+ * over one of these, so the gate a contract asks and the condition a pack may
+ * write are one definition.
  */
 export type FlagAlertsDeps = {
   getLatestTelemetry: () => TelemetryData | null;
@@ -134,6 +145,7 @@ type FlagGates = {
   liveRaceCar: LiveRaceCarGate;
   rollingFormationOnly: LiveRaceCarGate;
   sessionCategory: () => SessionCategory | null;
+  yellowStillClear: () => boolean;
   furledStillUp: () => boolean;
   furledWithdrawnUnspoken: () => boolean;
   furledStillShown: () => boolean;
@@ -162,6 +174,11 @@ function createFlagGates(deps: FlagAlertsDeps): FlagGates {
     rollingFormationOnly: (e) =>
       liveRaceCar(e) && !(deps.getStandingStart() && isPreGreen(e.telemetry as TelemetryData | null)),
     sessionCategory: () => sessionCategory(deps),
+    // The all-clear's speak-time question (issue #1871). The same predicate the
+    // translator's validated clear is built on, so the two layers cannot
+    // disagree on what counts as a yellow. Missing telemetry reads as clear, so
+    // the gate never suppresses on missing data (the #574 precedent).
+    yellowStillClear: () => !isYellowFlagActive(deps.getLatestTelemetry()),
     furledStillUp: () => furledStillUp(deps),
     furledWithdrawnUnspoken: () => furledWithdrawnUnspoken(deps),
     furledStillShown: () => furledStillShown(deps),
@@ -232,14 +249,22 @@ const YELLOW_FULL: ScenarioContract = {
 // cleared event is one-shot and the all-clear is a sustained state, so a fire
 // deferred behind an equal-weight line (spotter call, pit chatter) must replay
 // when the bus idles instead of being dropped — the "no Yellow cleared heard"
-// bug.
-const YELLOW_CLEARED: ScenarioContract = {
+// bug. The `speakGate` (issue #1871) covers the case where the all-clear is NOT
+// sustained: a yellow or caution out again when the call comes to speak drops
+// it, instead of telling the driver the opposite of what is on track. Nothing else
+// drops it: the fresh raise shares no supersede group with the clear, and may
+// itself be silent (a waving re-raise inside its cooldown, an opt-out).
+const yellowCleared = (g: FlagGates): ScenarioContract => ({
   ...flagContract("yellow-cleared"),
   queueable: true,
   description:
     "A LOCAL yellow has been withdrawn and every yellow and caution flag has stayed down for three seconds straight; a full-course episode stays silent, since its restart is already announced.",
   when: { event: "flag.yellow.cleared" },
-};
+  speakGate: {
+    description: "No yellow or caution flag is being shown when the call comes to speak.",
+    admit: g.yellowStillClear,
+  },
+});
 
 const GREEN: ScenarioContract = {
   ...flagContract("green"),
@@ -702,7 +727,7 @@ export function buildFlagAlerts(deps: FlagAlertsDeps): FlagAlertsFamily {
     contracts: [
       YELLOW_LOCAL,
       YELLOW_FULL,
-      YELLOW_CLEARED,
+      yellowCleared(g),
       GREEN,
       BLUE,
       WHITE,

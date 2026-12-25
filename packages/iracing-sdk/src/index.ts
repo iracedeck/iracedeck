@@ -223,6 +223,7 @@ export {
   isPostRace,
   isPreGreen,
   isReplayExitUnsettled,
+  isYellowFlagActive,
   nextPauseState,
   nextReplayState,
   type PauseState,
