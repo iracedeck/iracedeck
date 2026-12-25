@@ -1,0 +1,210 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { baseMovedSince, readPr, reviewDecision } from "./claude-hooks/merge-gate-rest.mjs";
+import { mergePr, parseArgs } from "./merge-pr.mjs";
+
+const REPO = "iracedeck/iracedeck";
+const HEAD = "a".repeat(40);
+const OLD = "c".repeat(40);
+const BASE = "b".repeat(40);
+
+const RABBIT = { id: 1, login: "coderabbitai[bot]", type: "Bot" };
+const review = (over = {}) => ({
+  user: RABBIT,
+  author_association: "NONE",
+  state: "APPROVED",
+  body: "",
+  submitted_at: "2026-12-25T10:00:00Z",
+  commit_id: HEAD,
+  ...over,
+});
+const green = (name) => ({ name, status: "completed", conclusion: "success" });
+
+/** A GitHub that answers the paths `readPr` and `baseMovedSince` ask; `over` replaces any answer. */
+function github(over = {}) {
+  const answers = {
+    pr: {
+      number: 7,
+      html_url: `https://github.com/${REPO}/pull/7`,
+      title: "feat(x): y (#6)",
+      state: "open",
+      merged: false,
+      draft: false,
+      mergeable_state: "clean",
+      user: { login: "someone", type: "User" },
+      head: { sha: HEAD, ref: "feature/6-y" },
+      base: { sha: BASE, ref: "master" },
+    },
+    reviews: [review()],
+    checks: { check_runs: [green("Run tests"), green("Typecheck")] },
+    status: { statuses: [{ context: "CodeRabbit", state: "success" }] },
+    timeline: [],
+    ...over,
+  };
+  return (path) => {
+    if (/\/pulls\/7$/.test(path)) return answers.pr;
+    if (/\/reviews\?/.test(path)) return answers.reviews;
+    if (/\/check-runs\?/.test(path)) return answers.checks;
+    if (/\/status\?/.test(path)) return answers.status;
+    if (/\/timeline\?/.test(path)) return answers.timeline;
+    throw new Error(`unexpected read ${path}`);
+  };
+}
+const withPr = (over) => github({ pr: { ...github()("/pulls/7"), ...over } });
+
+/** Runs the script against a fake GitHub; `merges` holds every merge it sent. */
+async function run(argv, read = github(), gate = {}) {
+  const merges = [];
+  const lines = [];
+  const code = await mergePr(argv, {
+    cwd: "/repo/master",
+    log: (line) => lines.push(line),
+    readPr: (n) => readPr(read, REPO, n, async () => {}),
+    merge: (...args) => (merges.push(args), { ok: true, out: "", err: "" }),
+    gate: { baseChangedSince: (n, since) => baseMovedSince(read, REPO, n, since), ...gate },
+  });
+  return { code, merges, said: lines.join("\n") };
+}
+
+describe("parseArgs", () => {
+  it("takes one PR number and the two flags, in any order", () => {
+    expect(parseArgs(["7"])).toEqual({ number: 7, admin: false, check: false });
+    expect(parseArgs(["--check", "7", "--admin"])).toEqual({ number: 7, admin: true, check: true });
+  });
+  it.each([[[]], [["7", "8"]], [["x"]], [["7", "--force"]], [["07"]], [["--check"]]])("refuses %j", (argv) =>
+    expect(parseArgs(argv)).toBeUndefined(),
+  );
+});
+
+describe("merge-pr", () => {
+  it("merges an approved, green PR, pinned to the head it judged", async () => {
+    const r = await run(["7"]);
+    expect(r).toMatchObject({ code: 0, merges: [[7, "squash", HEAD]] });
+    expect(r.said).toMatch(/move its Roadmap cards to Testing/);
+  });
+
+  it("merges nothing under --check", async () => {
+    expect(await run(["7", "--check"])).toMatchObject({ code: 0, merges: [] });
+  });
+
+  it("merges a release branch with a merge commit", async () => {
+    const read = withPr({ head: { sha: HEAD, ref: "release/3.12" } });
+    expect(await run(["7"], read)).toMatchObject({ code: 0, merges: [[7, "merge", HEAD]] });
+  });
+
+  it.each([
+    ["no review", { reviews: [] }, /REVIEW_REQUIRED, not APPROVED/],
+    ["a standing request for changes", { reviews: [review({ state: "CHANGES_REQUESTED" })] }, /CHANGES_REQUESTED/],
+    [
+      "a pending check",
+      { checks: { check_runs: [{ name: "Lint", status: "queued", conclusion: null }] } },
+      /pending: Lint/,
+    ],
+    ["a red check", { checks: { check_runs: [{ ...green("Lint"), conclusion: "failure" }] } }, /not green: Lint/],
+    ["a red status", { status: { statuses: [{ context: "Build", state: "failure" }] } }, /not green: Build/],
+    ["no checks", { checks: { check_runs: [] }, status: { statuses: [] } }, /no checks reported/],
+    ["an unreadable check list", { checks: undefined }, /could not be read whole/],
+    ["an unreadable review list", { reviews: undefined }, /could not be read whole/],
+  ])("refuses %s", async (_, over, why) => {
+    const r = await run(["7"], github(over));
+    expect(r).toMatchObject({ code: 1, merges: [] });
+    expect(r.said).toMatch(why);
+  });
+
+  it.each([
+    ["a merged PR", { state: "closed", merged: true }, /MERGED, not OPEN/],
+    ["a closed PR", { state: "closed" }, /CLOSED, not OPEN/],
+    ["a draft", { draft: true, mergeable_state: "clean" }, /BLOCKED/],
+    ["a blocked PR", { mergeable_state: "blocked" }, /BLOCKED/],
+    ["a conflicted PR", { mergeable_state: "dirty" }, /DIRTY/],
+    ["a merge state GitHub never works out", { mergeable_state: "unknown" }, /has not worked out/],
+  ])("refuses %s", async (_, over, why) => {
+    const r = await run(["7"], withPr(over));
+    expect(r).toMatchObject({ code: 1, merges: [] });
+    expect(r.said).toMatch(why);
+  });
+
+  it("refuses a head pushed after the review, and passes it as a pure rebase", async () => {
+    const read = github({ reviews: [review({ commit_id: OLD })] });
+    const pushed = await run(["7"], read, { replayRebase: () => ({ ok: true, followUp: 1 }) });
+    expect(pushed).toMatchObject({ code: 1, merges: [] });
+    expect(pushed.said).toMatch(/follow-up push/);
+    const pure = { ok: true, differing: [], conflicted: [], lineMismatch: [] };
+    expect(await run(["7"], read, { replayRebase: () => pure })).toMatchObject({ code: 0 });
+  });
+
+  it("refuses rather than merges what the gate would ask about", async () => {
+    const read = github({ reviews: [review({ commit_id: OLD })] });
+    const asked = { ok: true, differing: [], conflicted: ["a.txt"], lineMismatch: [] };
+    const r = await run(["7"], read, { replayRebase: () => asked });
+    expect(r).toMatchObject({ code: 1, merges: [] });
+    expect(r.said).toMatch(/the maintainer decides this one/);
+  });
+
+  it("refuses --admin off the prose list", async () => {
+    const files = { ok: true, files: ["scripts/x.mjs"], commits: [{ author: "a <a>", committer: "a <a>" }], blobs: {} };
+    const r = await run(["7", "--admin"], github({ reviews: [] }), { prChangedFiles: () => files });
+    expect(r).toMatchObject({ code: 1, merges: [] });
+  });
+
+  it("reports GitHub's own refusal", async () => {
+    const log = vi.fn();
+    const code = await mergePr(["7"], {
+      cwd: "/repo/master",
+      log,
+      readPr: (n) => readPr(github(), REPO, n),
+      merge: () => ({ ok: false, out: "", err: "Head branch was modified" }),
+      gate: {},
+    });
+    expect(code).toBe(1);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/Head branch was modified/));
+  });
+});
+
+describe("the REST reads", () => {
+  it("waits for a merge state GitHub is still working out", async () => {
+    const states = ["unknown", "unknown", "clean"];
+    const wait = vi.fn(async () => {});
+    const read = (path) =>
+      /\/pulls\/7$/.test(path) ? withPr({ mergeable_state: states.shift() })(path) : github()(path);
+    expect((await readPr(read, REPO, 7, wait)).mergeStateStatus).toBe("CLEAN");
+    expect(wait).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads every page of a list, and none of one too long to read whole", async () => {
+    const page = (n) => Array.from({ length: n }, () => review());
+    const paged = (last) => (path) =>
+      /\/reviews\?/.test(path) ? page(Number(/&?page=(\d+)$/.exec(path)[1]) < last ? 100 : 1) : github()(path);
+    expect((await readPr(paged(3), REPO, 7)).reviews).toHaveLength(201);
+    expect(await readPr(paged(99), REPO, 7)).toBeUndefined();
+  });
+
+  it("names a bot author as gh does", async () => {
+    const pr = await readPr(withPr({ user: { login: "dependabot[bot]", type: "Bot" } }), REPO, 7);
+    expect(pr.author).toEqual({ is_bot: true, login: "app/dependabot" });
+  });
+
+  it("takes each reviewer's last word, and no outsider's approval", () => {
+    const person = (id, author_association) => ({ user: { id, login: `u${id}`, type: "User" }, author_association });
+    const changes = review({ state: "CHANGES_REQUESTED" });
+    expect(reviewDecision([changes, review()])).toBe("APPROVED");
+    expect(reviewDecision([review(), changes])).toBe("CHANGES_REQUESTED");
+    expect(reviewDecision([review(), review({ state: "COMMENTED" })])).toBe("APPROVED");
+    expect(reviewDecision([review(), review({ state: "DISMISSED" })])).toBe("REVIEW_REQUIRED");
+    expect(reviewDecision([review(person(2, "NONE"))])).toBe("REVIEW_REQUIRED");
+    expect(reviewDecision([review(person(2, "MEMBER"))])).toBe("APPROVED");
+    expect(reviewDecision([review(), review({ ...person(2, "NONE"), state: "CHANGES_REQUESTED" })])).toBe(
+      "CHANGES_REQUESTED",
+    );
+  });
+
+  it("sees a base that moved after the review", () => {
+    const at = (event, created_at) => github({ timeline: [{ event, created_at }] });
+    const since = "2026-12-25T10:00:00Z";
+    expect(baseMovedSince(at("base_ref_changed", "2026-12-25T11:00:00Z"), REPO, 7, since)).toBe(true);
+    expect(baseMovedSince(at("base_ref_force_pushed", "2026-12-25T11:00:00Z"), REPO, 7, since)).toBe(true);
+    expect(baseMovedSince(at("base_ref_changed", "2026-12-25T09:00:00Z"), REPO, 7, since)).toBe(false);
+    expect(baseMovedSince(at("labeled", "2026-12-25T11:00:00Z"), REPO, 7, since)).toBe(false);
+    expect(baseMovedSince(github({ timeline: undefined }), REPO, 7, since)).toBeUndefined();
+  });
+});
