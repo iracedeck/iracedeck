@@ -310,6 +310,15 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
     expect(clipsFrom(200)).toEqual([]);
   });
 
+  it("names no clip for a car that left the world before the time was up, wherever it comes back", () => {
+    drive(AproachingPits, 0);
+    drive(OnTrack, 40);
+    drive(NotInWorld, 0);
+    seconds += PIT_ZONE_CLIP_SETTLE_S;
+    expect(drive(NotInWorld, 0)).toMatchObject({ clipped: [] });
+    expect(clipsFrom(300)).toEqual([]);
+  });
+
   it("names no clip for a car that runs over the grass into the pits, is moved, or has just rejoined", () => {
     drive(AproachingPits, 0);
     drive(TrkLoc.OffTrack, 20);
