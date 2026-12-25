@@ -40,21 +40,27 @@ const AT_FILING =
 /** The GraphQL mutations that merge, or arm a merge. */
 export const GRAPHQL_MERGE = /\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
 /** A merge endpoint anywhere in a call whose words cannot be read. */
-const MERGE_MENTION = /\/pulls\/[^/\s]+\/(?:merge|ccr\/auto_merge)\b|\/merges\b/i;
+const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
 
 /**
- * One `gh api` call as gh reads its words (`{ raw, word, known }`): `endpoint`,
- * below its `repos/<owner>/<repo>/` when it has one, without a query string;
- * `method`, the explicit one or else gh's default, POST with a field or
- * `--input` and GET without; and `fields`, `[name, value]` pairs in order.
+ * One `gh api` call as gh reads its words (`{ raw, word, known }`): `paths`,
+ * every operand without its host, query string and outer slashes; `method`,
+ * the explicit one or else gh's default, POST with a field or `--input` and
+ * GET without; `fields`, `[name, value]` pairs in order; and `uncertain`, when
+ * a word may be flags at run time. gh takes one operand, so a second one means
+ * that (`gh api $FLAGS repos/…`), and either may then be the endpoint.
  */
 export function readApiCall(words) {
-  let endpoint;
+  const operands = [];
+  const fields = [];
   let method;
   let body = false;
-  const fields = [];
-  for (const { word, flag, value } of ghFlags(words, API_FLAGS)) {
-    if (flag === undefined) endpoint ??= word.word;
+  let uncertain = false;
+  let last = -1;
+  for (const { word, flag, value, expands } of ghFlags(words, API_FLAGS)) {
+    last = words.indexOf(value?.word ?? word);
+    if (expands) uncertain = true;
+    else if (flag === undefined) operands.push(word.word);
     else if (METHOD_FLAGS.has(flag)) method = value?.text.toUpperCase();
     else if (flag === "--input") body = true;
     else if (FIELD_FLAGS.has(flag)) {
@@ -63,35 +69,47 @@ export function readApiCall(words) {
       fields.push([name, text]);
     }
   }
-  const path = (endpoint ?? "").replace(/^https?:\/\/[^/]+/i, "").replace(/^\/+|[?#].*$/g, "");
-  return { endpoint: path.replace(/^repos\/[^/]+\/[^/]+\//i, ""), method: method ?? (body ? "POST" : "GET"), fields };
+  // The walk ends at a `--`; what follows it is operands only.
+  operands.push(...words.slice(last + 2).map((w) => w.word));
+  return {
+    paths: operands.map((o) =>
+      o
+        .replace(/^https?:\/\/[^/]+/i, "")
+        .replace(/[?#].*$/, "")
+        .replace(/^\/+|\/+$/g, ""),
+    ),
+    method: method ?? (body ? "POST" : "GET"),
+    fields,
+    uncertain: uncertain || operands.length > 1,
+  };
 }
 
 /**
  * The verdict on one `gh api` call: a deny string, `{ ask }`, or `null`.
  * `words` are its own words, `undefined` when the lexer is unsure of them;
  * `text` is the text a GraphQL mutation or an unreadable endpoint is looked
- * for in. A read is never refused.
+ * for in. A read is never refused, unless its words may turn out to be flags.
+ *
+ * An endpoint is told by how it ends, so a variable ahead of that
+ * (`repos/$REPO/pulls/7/merge`, `$PR_URL/merge`) hides nothing.
  */
 export function apiWriteVerdict(words, text) {
   if (!words) return MERGE_MENTION.test(text) || GRAPHQL_MERGE.test(text) ? MERGE_REFUSED : null;
-  const { endpoint, method, fields } = readApiCall(words);
-  if (/^graphql$/i.test(endpoint)) return GRAPHQL_MERGE.test(text) ? MERGE_REFUSED : null;
-  if (method === "GET") return null;
-  // A DELETE here takes auto-merge off a PR, which merges nothing.
-  if (method === "DELETE") return null;
-  if (/^(?:pulls\/.+\/(?:merge|ccr\/auto_merge)|merges)\/?$/i.test(endpoint)) return MERGE_REFUSED;
-  if (/^pulls(?:\/[^/]+)?\/?$/i.test(endpoint)) {
+  const { paths, method, fields, uncertain } = readApiCall(words);
+  const ends = (re) => paths.some((p) => re.test(p));
+  if (GRAPHQL_MERGE.test(text) && (uncertain || ends(/^graphql$/i))) return MERGE_REFUSED;
+  // A DELETE takes auto-merge off a PR, which merges nothing.
+  if ((uncertain || !/^(?:GET|DELETE)$/.test(method)) && ends(/(?:^|\/)(?:merges?|ccr\/auto_merge)$/i))
+    return MERGE_REFUSED;
+  if (/^(?:GET|DELETE)$/.test(method)) return null;
+  if (ends(/(?:^|\/)pulls(?:\/[^/]+)?$/i)) {
     const title = fields.findLast(([name]) => name === "title")?.[1];
     return title !== undefined && !isPrTitle(title) ? prTitleProblem(title) : null;
   }
   const namesTag = fields.some(([name, value]) => name === "ref" && /^refs\/tags\//.test(value));
-  if (
-    /^(?:git\/refs\/tags\/.+|git\/tags|releases)\/?$/i.test(endpoint) ||
-    (/^git\/refs\/?$/i.test(endpoint) && namesTag)
-  )
+  if (ends(/(?:^|\/)(?:git\/refs\/tags\/.+|git\/tags|releases)$/i) || (namesTag && ends(/(?:^|\/)git\/refs$/i)))
     return { ask: "Creating or moving a tag, or creating a release, cuts a release. The maintainer confirms." };
-  if (/^issues\/?$/i.test(endpoint) && fields.some(([name]) => /^(?:milestone|assignees?(?:\[\])?)$/.test(name)))
+  if (ends(/(?:^|\/)issues$/i) && fields.some(([name]) => /^(?:milestone|assignees?(?:\[\])?)$/.test(name)))
     return AT_FILING;
   return null;
 }

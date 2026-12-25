@@ -19,10 +19,19 @@ describe("readApiCall", () => {
     [["-X", "GET", `${R}/pulls`, "-X", "PUT"], "PUT"],
   ])("%j is a %s", (args, method) => expect(call(...args).method).toBe(method));
 
-  it("reads the endpoint past flags, host, slash and query", () => {
-    expect(call("-H", "X-A: b", `/${R}/pulls?per_page=1`).endpoint).toBe("pulls");
-    expect(call(`https://api.github.com/${R}/pulls/7/merge`).endpoint).toBe("pulls/7/merge");
-    expect(call("repos/{owner}/{repo}/issues").endpoint).toBe("issues");
+  it("reads the endpoint past flags, host, slash, query and --", () => {
+    expect(call("-H", "X-A: b", `/${R}/pulls?per_page=1`).paths).toEqual([`${R}/pulls`]);
+    expect(call(`https://api.github.com/${R}/pulls/7/merge/`).paths).toEqual([`${R}/pulls/7/merge`]);
+    expect(call("-X", "PUT", "--", `${R}/pulls/7/merge`)).toMatchObject({
+      paths: [`${R}/pulls/7/merge`],
+      method: "PUT",
+    });
+    expect(call(`${R}/issues`, "-f", "title=--").paths).toEqual([`${R}/issues`]);
+  });
+
+  it("is uncertain of a call with a second operand, one of which must be flags", () => {
+    expect(call(`${R}/pulls`).uncertain).toBe(false);
+    expect(call("$FLAGS", `${R}/pulls`).uncertain).toBe(true);
   });
 
   it("keeps a field's value whole past its first =", () => {
@@ -43,6 +52,13 @@ describe("the gh api guard", () => {
     `gh api ${R}/pulls/7 && gh api -X PUT ${R}/pulls/7/merge`,
     `bash -c 'gh api -X PUT ${R}/pulls/7/merge'`,
     `sleep 1; "gh" api -X PUT ${R}/pulls/7/merge`,
+    `REPO=iracedeck/iracedeck; gh api -X PUT repos/$REPO/pulls/7/merge -f merge_method=squash`,
+    `gh api -X PUT "$PR_URL/merge"`,
+    `gh api -X PUT -- ${R}/pulls/7/merge`,
+    `gh api $FLAGS -X PUT ${R}/pulls/7/merge`,
+    `gh api $FLAGS ${R}/pulls/7/merge`,
+    `gh api --$X PUT ${R}/pulls/7/merge`,
+    `gh api -X $METHOD ${R}/pulls/7/merge`,
   ])("refuses the merge %s", (command) => expect(verdict(command)).toMatch(/scripts\/merge-pr\.mjs/));
 
   it.each([
@@ -64,6 +80,7 @@ describe("the gh api guard", () => {
     expect(verdict(`gh api ${R}/pulls -f title="add a thing" -f head=x`)).toMatch(/PR title "add a thing"/);
     expect(verdict(`gh api ${R}/pulls -f "title=add a thing" -f head=x`)).toMatch(/PR title "add a thing"/);
     expect(verdict(`gh api -X PATCH ${R}/pulls/7 -f title=wip`)).toMatch(/PR title "wip"/);
+    expect(verdict(`gh api repos/$REPO/pulls -f title=wip`)).toMatch(/PR title "wip"/);
     expect(verdict(`gh api ${R}/pulls -f title="feat(x): add a thing (#7)" -f head=x`)).toBeNull();
     expect(verdict(`gh api -X PATCH ${R}/pulls/7 -f body="title=x"`)).toBeNull();
     expect(verdict(`gh api ${R}/pulls --input body.json`)).toBeNull();
@@ -73,6 +90,7 @@ describe("the gh api guard", () => {
     `gh api ${R}/git/refs -f ref=refs/tags/v1.2.3 -f sha=1`,
     `gh api -X PATCH ${R}/git/refs/tags/v1.2.3 -f sha=1`,
     `gh api ${R}/git/tags -f tag=v1`,
+    `gh api repos/$REPO/git/refs -f ref=refs/tags/v1.2.3 -f sha=1`,
     `gh api ${R}/releases -f tag_name=v1.2.3`,
   ])("asks on %s", (command) => expect(verdict(command)?.ask).toMatch(/cuts a release/));
 

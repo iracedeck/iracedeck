@@ -71,5 +71,5 @@ Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/acti
 ## What nothing here stops
 
 - **A push or a merge to `master`.** GitHub's rule for `master` lets Niklas's account through, and the thread acts as that account. The guards and this skill are what hold it back; GitHub does not.
-- **A guard's edge.** An API call whose endpoint is in a variable, a request body from a file, `curl` with a token. CI's *PR title and specs* check catches a bad title or a stray spec; nothing catches the rest.
+- **A guard's edge.** An API call whose endpoint is in a variable, a request body from a file, `curl` with a token. CI's *PR title and specs* check catches a bad title or a stray spec (after fixing a title, re-run its failed job: `gh api -X POST repos/iracedeck/iracedeck/actions/runs/<id>/rerun-failed-jobs`); nothing catches the rest.
 - **A stale environment.** The container is a snapshot. A change to the hook wiring in `.claude/settings.json` reaches it when the environment is next rebuilt; a change to a guard script reaches it at once.

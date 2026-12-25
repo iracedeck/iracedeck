@@ -6,7 +6,7 @@ const HOME = { full_name: "iracedeck/iracedeck" };
 const pr = (over = {}) => ({
   user: { login: "someone" },
   head: { ref: "feature/1-x", repo: HOME },
-  base: { repo: HOME },
+  base: { ref: "master", repo: HOME },
   ...over,
 });
 
@@ -28,10 +28,14 @@ describe("prProblems", () => {
 });
 
 describe("isExempt", () => {
-  it("leaves Dependabot and this repository's release branches alone, and nothing else", () => {
+  it("leaves Dependabot and this repository's release merges alone, and nothing else", () => {
     expect(isExempt(pr())).toBe(false);
     expect(isExempt(pr({ user: { login: "dependabot[bot]" } }))).toBe(true);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: HOME } }))).toBe(true);
+    const toRelease = { base: { ref: "release/3.12", repo: HOME } };
+    expect(isExempt(pr({ ...toRelease, head: { ref: "master", repo: HOME } }))).toBe(true);
+    expect(isExempt(pr({ ...toRelease, head: { ref: "master", repo: { full_name: "fork/iracedeck" } } }))).toBe(false);
+    expect(isExempt(pr(toRelease))).toBe(false);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: { full_name: "fork/iracedeck" } } }))).toBe(false);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: null } }))).toBe(false);
   });

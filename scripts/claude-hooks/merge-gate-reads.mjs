@@ -58,7 +58,8 @@ export function replayRebase({ reviewed, head, base, dir }) {
   const fail = (reason) => ({ ok: false, reason: hookDeadlineSpent() ? "the hook ran out of time" : reason });
   const g = pinnedGit(dir);
   if (!g) return fail("git could not find the repository");
-  if (!fetchMissingCommits(g, shas)) return fail("git could not fetch every commit it needs from origin");
+  if (!fetchMissingCommits(g, shas))
+    return fail("git could not fetch every commit it needs from origin, or complete a shallow clone");
   const mergeBase = (s) => soleMergeBase(g, s, base);
   const mbReviewed = mergeBase(reviewed);
   const mbHead = mergeBase(head);
@@ -150,6 +151,17 @@ const RENAME_PROBE = (() => {
   ].join("");
 })();
 
+/** The variables that name a repository, its objects or its index apart from the directory git runs in. */
+const REPO_VARIABLES = [
+  "GIT_DIR",
+  "GIT_COMMON_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_NAMESPACE",
+];
+
 let obeysNoRenames;
 
 /**
@@ -166,11 +178,13 @@ export function gitObeysNoRenames() {
   let dir;
   try {
     dir = mkdtempSync(path.join(os.tmpdir(), "ird-merge-probe-"));
-    const ready =
-      git(["init", "--quiet", "--bare", "."], dir).ok &&
-      git(["fast-import", "--quiet"], dir, { input: RENAME_PROBE }).ok;
+    // An inherited GIT_DIR (git sets one for a hook in a linked worktree) would
+    // win over the directory and put the probe's branches in the real repository.
+    const env = Object.fromEntries(REPO_VARIABLES.map((name) => [name, undefined]));
+    const g = (args, opts) => git(args, dir, { ...opts, env });
+    const ready = g(["init", "--quiet", "--bare", "."]).ok && g(["fast-import", "--quiet"], { input: RENAME_PROBE }).ok;
     const args = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-X", "no-renames"];
-    obeysNoRenames = ready && git([...args, "--merge-base=base", "edited", "renamed"], dir).code === 1;
+    obeysNoRenames = ready && g([...args, "--merge-base=base", "edited", "renamed"]).code === 1;
   } catch {
     obeysNoRenames = false;
   } finally {
@@ -199,9 +213,31 @@ function pinnedGit(dir) {
 /**
  * Whether every one of `shas` (full commit ids) is in the store once those
  * missing are fetched from `origin` by sha, in one call, without tags,
- * `FETCH_HEAD` or automatic maintenance: it writes objects, never a ref.
+ * `FETCH_HEAD` or automatic maintenance: it writes objects, never a ref. A
+ * shallow clone, which a cloud container starts from (#2004), is completed
+ * first: where its history ends early, git finds no merge-base for an older
+ * branch, or misses that there are two.
  */
 function fetchMissingCommits(g, shas) {
+  const shallow = () => g(["rev-parse", "--is-shallow-repository"]).out.trim() !== "false";
+  if (shallow()) {
+    g(
+      [
+        "fetch",
+        "--quiet",
+        "--unshallow",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--no-auto-maintenance",
+        "origin",
+        ...shas,
+      ],
+      {
+        timeoutMs: 40_000,
+      },
+    );
+    if (shallow()) return false;
+  }
   const present = (s) => g(["cat-file", "-e", `${s}^{commit}`]).ok;
   const missing = [...new Set(shas.filter((s) => !present(s)))];
   if (missing.length === 0) return true;
@@ -257,7 +293,8 @@ export function prChangedFiles({ head, base, dir }) {
   const fail = (reason) => ({ ok: false, reason: hookDeadlineSpent() ? "the hook ran out of time" : reason });
   const g = pinnedGit(dir);
   if (!g) return fail("git could not find the repository");
-  if (!fetchMissingCommits(g, [head, base])) return fail("git could not fetch the PR's head and base from origin");
+  if (!fetchMissingCommits(g, [head, base]))
+    return fail("git could not fetch the PR's head and base from origin, or complete a shallow clone");
   const mb = soleMergeBase(g, head, base);
   if (!mb.sha) return fail(mb.error);
   const diff = g(["diff-tree", "-r", "--no-renames", "--ignore-submodules=none", "--name-status", "-z", mb.sha, head], {

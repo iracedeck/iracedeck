@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { copyRepo, createGitFixture, FIXTURE_IDENTITY, setGitConfig } from "../lib/git-fixture.mjs";
@@ -305,6 +306,31 @@ describe("replayRebase", { timeout: 20_000 }, () => {
     expect(v.lineMismatch).toContain("f.txt");
   });
 
+  it("completes a shallow clone, whose cut history has no merge-base (#2004)", () => {
+    newCase();
+    const { reviewed, m1 } = tpl.shas;
+    // Depth 1 over file://, since git ignores --depth for a plain path.
+    root = join(dir, "shallow");
+    fx.git(work, "clone", "-q", "--depth", "1", "--no-single-branch", pathToFileURL(tpl.origin).href, root);
+    expect(() => fx.git(root, "merge-base", reviewed, m1)).toThrow();
+    expect(replay(reviewed, m1, m1)).toMatchObject({ ok: true, differing: ["a.txt", "c.txt"] });
+    expect(() => fx.git(root, "rev-parse", "-q", "--verify", "FETCH_HEAD")).toThrow();
+  });
+
+  it("tries the git in a directory of its own, whatever GIT_DIR the hook inherits (#2004)", async () => {
+    arrange();
+    vi.resetModules();
+    const fresh = await import("./merge-gate-reads.mjs");
+    const refs = fx.git(root, "for-each-ref");
+    vi.stubEnv("GIT_DIR", join(root, ".git"));
+    try {
+      expect(fresh.gitObeysNoRenames()).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(fx.git(root, "for-each-ref")).toBe(refs);
+  });
+
   it("refuses to replay with a git that takes -X no-renames and detects renames anyway (#2004)", async () => {
     const { reviewed, m1 } = arrange();
     // A module of its own, since a process asks its git once; git 2.43.0 merges the probe's rename clean.
@@ -585,7 +611,7 @@ describe("prChangedFiles", { timeout: 20_000 }, () => {
     // No origin to fetch from.
     expect(read("f".repeat(40), m1)).toEqual({
       ok: false,
-      reason: "git could not fetch the PR's head and base from origin",
+      reason: "git could not fetch the PR's head and base from origin, or complete a shallow clone",
     });
     // A head with nothing of its own: the base itself.
     expect(read(m1, m1)).toEqual({ ok: false, reason: "git lists no file the PR changes" });
