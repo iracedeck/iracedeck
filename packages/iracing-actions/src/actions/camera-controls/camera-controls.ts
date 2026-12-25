@@ -126,6 +126,8 @@ import {
   autoGroupNames,
   type AutoGroupPick,
   AutoGroupPickField,
+  type AutoGroupSpeed,
+  AutoGroupSpeedField,
   AutoGroupSubsetField,
   isAutoGroupUnavailable,
 } from "./auto-group-pick.js";
@@ -623,6 +625,8 @@ export const CameraControlsSettingsFields = {
   // key's mode through the full-defaults fallback in parseSettings.
   autoGroupSubset: AutoGroupSubsetField,
   autoGroupPick: AutoGroupPickField,
+  // How soon the group follows the car (#1989).
+  autoGroupSpeed: AutoGroupSpeedField,
   // Dial-surface settings (#803), under the `dial` root so the two surfaces'
   // keys can't collide. catch: garbage inside the dial subtree (e.g. a value
   // written by a newer plugin version after a downgrade) degrades to dial
@@ -1272,7 +1276,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       this.focusOnFromDial("focus-on-most-exciting", contextId, "focus on most exciting"),
     // Auto Group on/off (#1656, spec decision 9): the key's press, with the
     // dial as the owner and its own list and pick order.
-    toggleAutoGroup: (contextId, dial) => this.toggleAutoGroupFor(contextId, dial.autoGroupSubset, dial.autoGroupPick),
+    toggleAutoGroup: (contextId, dial) =>
+      this.toggleAutoGroupFor(contextId, dial.autoGroupSubset, dial.autoGroupPick, dial.autoGroupSpeed),
     isAutoGroupOwner: (contextId) => isAutoGroupOwner(contextId),
   });
 
@@ -1433,6 +1438,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
           ev.action.id,
           autoGroupNames(settings.dial.autoGroupSubset),
           settings.dial.autoGroupPick,
+          settings.dial.autoGroupSpeed,
         );
       } else {
         this.stopAutoGroupOffered(ev.action.id, "dial");
@@ -1458,7 +1464,12 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // at once (spec decision 2). Any other key's edit waits for its press. An
     // owning key moved to another mode could never stop it, so the edit stops it.
     if (settings.target === "auto-group") {
-      updateAutoGroupSettings(ev.action.id, autoGroupNames(settings.autoGroupSubset), settings.autoGroupPick);
+      updateAutoGroupSettings(
+        ev.action.id,
+        autoGroupNames(settings.autoGroupSubset),
+        settings.autoGroupPick,
+        settings.autoGroupSpeed,
+      );
     } else {
       this.stopAutoGroupOffered(ev.action.id, "key");
     }
@@ -1479,7 +1490,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     }
 
     if (settings.target === "auto-group") {
-      this.toggleAutoGroupFor(ev.action.id, settings.autoGroupSubset, settings.autoGroupPick);
+      this.toggleAutoGroupFor(ev.action.id, settings.autoGroupSubset, settings.autoGroupPick, settings.autoGroupSpeed);
 
       return;
     }
@@ -1709,9 +1720,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     owner: string,
     subset: string | Record<string, unknown> | undefined,
     pick: AutoGroupPick,
+    speed: AutoGroupSpeed,
   ): void {
     try {
-      toggleAutoGroup({ owner, names: autoGroupNames(subset), pick, logger: this.logger });
+      toggleAutoGroup({ owner, names: autoGroupNames(subset), pick, speed, logger: this.logger });
     } catch (err) {
       this.logger.warn(`Auto group could not start: ${err instanceof Error ? err.message : String(err)}`);
     }

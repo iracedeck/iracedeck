@@ -14,13 +14,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
 import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
-import { sendFocusOn } from "../../shared/car-picks.js";
+import {
+  type CarPickReads,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "../../shared/car-picks.js";
 import { focusOnFromDial } from "../replay-control/replay-control-camera-gestures.js";
 import type { ReplayDialStepIo } from "../replay-control/replay-control-dial-mode.js";
 import { ReplayControl } from "../replay-control/replay-control.js";
+import type { AutoGroupPick, AutoGroupSpeed } from "./auto-group-pick.js";
 import {
   _resetAutoGroup,
   AUTO_GROUP_FOCUS_ECHO_MS,
+  AUTO_GROUP_HOLD_RETRY_MS,
+  AUTO_GROUP_PICK_ECHO_MS,
   AUTO_GROUP_POLL_MS,
   AUTO_GROUP_SETTLE_MS,
   AUTO_GROUP_SUBSCRIBER_ID,
@@ -160,18 +171,25 @@ function spyLogger(): ILogger {
   return logger;
 }
 
+/** Normal's settle time, the speed every test below runs at unless it says otherwise. */
+const SETTLE_MS = AUTO_GROUP_SETTLE_MS.normal;
 const TVS = ["TV1", "TV2", "TV3"];
 let logger: ILogger;
 let unsubscribers: Array<() => void>;
 
-function start(owner = "key-a", names: readonly string[] = TVS, pick: "in-order" | "random" = "in-order") {
-  return toggleAutoGroup({ owner, names, pick, logger });
+function start(
+  owner = "key-a",
+  names: readonly string[] = TVS,
+  pick: AutoGroupPick = "in-order",
+  speed: AutoGroupSpeed = "normal",
+) {
+  return toggleAutoGroup({ owner, names, pick, speed, logger });
 }
 
 /** Moves the camera to `car` and lets the settle timer run out. */
 function landOn(car: number, group = fake.controller.telemetry?.CamGroupNumber ?? G.Nose): void {
   fake.controller.camera(car, group);
-  vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+  vi.advanceTimersByTime(SETTLE_MS);
 }
 
 /** The groups switched to so far, by name. */
@@ -221,9 +239,9 @@ describe("auto group triggers", () => {
     expect(start()).toBe("started");
     expect(fake.controller.subscribe).toHaveBeenCalledWith(AUTO_GROUP_SUBSCRIBER_ID, expect.any(Function));
 
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 10);
+    vi.advanceTimersByTime(SETTLE_MS * 10);
     fake.controller.tick();
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 10);
+    vi.advanceTimersByTime(SETTLE_MS * 10);
 
     expect(engine.requestCameraSwitch).not.toHaveBeenCalled();
     expect(switchNum).not.toHaveBeenCalled();
@@ -233,7 +251,7 @@ describe("auto group triggers", () => {
     start();
     fake.controller.camera(4, G.Nose);
 
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS - 1);
+    vi.advanceTimersByTime(SETTLE_MS - 1);
     expect(switchNum).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);
@@ -246,7 +264,7 @@ describe("auto group triggers", () => {
     fake.controller.camera(4, G.Nose);
     // The group changes between two deliveries: the send reads it fresh.
     fake.controller.setCamera(4, G.TV1);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+    vi.advanceTimersByTime(SETTLE_MS);
 
     expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV2, 0);
   });
@@ -260,7 +278,7 @@ describe("auto group triggers", () => {
       vi.advanceTimersByTime(AUTO_GROUP_POLL_MS);
       expect(switchNum).not.toHaveBeenCalled();
 
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS - 1);
+      vi.advanceTimersByTime(SETTLE_MS - 1);
       expect(switchNum).not.toHaveBeenCalled();
 
       vi.advanceTimersByTime(1);
@@ -285,7 +303,7 @@ describe("auto group triggers", () => {
       fake.controller.camera(4, G.Nose);
 
       // Re-armed by the read, it would go out 50 ms later than this.
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
 
       vi.advanceTimersByTime(AUTO_GROUP_POLL_MS * 20);
@@ -300,7 +318,7 @@ describe("auto group triggers", () => {
       // The delivery of the same car 100 ms on is no new change.
       fake.controller.tick();
 
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS - 100);
+      vi.advanceTimersByTime(SETTLE_MS - 100);
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
 
       vi.advanceTimersByTime(AUTO_GROUP_POLL_MS * 20);
@@ -316,7 +334,7 @@ describe("auto group triggers", () => {
       expect(engine.requestCameraSwitch).not.toHaveBeenCalled();
 
       fake.controller.setCamera(4, G.Nose);
-      vi.advanceTimersByTime(AUTO_GROUP_POLL_MS + AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(AUTO_GROUP_POLL_MS + SETTLE_MS);
 
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
     });
@@ -331,7 +349,7 @@ describe("auto group triggers", () => {
       vi.advanceTimersByTime(AUTO_GROUP_POLL_MS);
       expect(autoGroupOwner()).toBe("key-a");
 
-      vi.advanceTimersByTime(AUTO_GROUP_POLL_MS + AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(AUTO_GROUP_POLL_MS + SETTLE_MS);
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
     });
 
@@ -396,12 +414,12 @@ describe("auto group triggers", () => {
     vi.advanceTimersByTime(100);
     // The car moves again inside the window: the trigger is this change, not the first.
     fake.controller.camera(5, G.Nose);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+    vi.advanceTimersByTime(SETTLE_MS);
 
     expect(engine.requestCameraSwitch).toHaveBeenCalledTimes(1);
-    expect(engine.requestCameraSwitch.mock.calls[0][1].triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS);
+    expect(engine.requestCameraSwitch.mock.calls[0][1].triggeredMsAgo).toBe(SETTLE_MS);
     // The earliest it can have been is the last read that still showed the car before it, the tick of car 4.
-    expect(engine.requestCameraSwitch.mock.calls[0][1].earliestTriggerMsAgo).toBe(AUTO_GROUP_SETTLE_MS + 100);
+    expect(engine.requestCameraSwitch.mock.calls[0][1].earliestTriggerMsAgo).toBe(SETTLE_MS + 100);
   });
 
   it("dates a change the fresh read noticed from the read before it that still showed the old car", () => {
@@ -411,14 +429,14 @@ describe("auto group triggers", () => {
     vi.advanceTimersByTime(20);
     // iRacing moves the camera under a frozen tick; the read at 400 sees it.
     fake.controller.setCamera(4, G.Nose);
-    vi.advanceTimersByTime(AUTO_GROUP_POLL_MS - 20 + AUTO_GROUP_SETTLE_MS);
+    vi.advanceTimersByTime(AUTO_GROUP_POLL_MS - 20 + SETTLE_MS);
 
     expect(engine.requestCameraSwitch).toHaveBeenCalledTimes(1);
 
     const options = engine.requestCameraSwitch.mock.calls[0][1];
 
-    expect(options.triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS);
-    expect(options.earliestTriggerMsAgo).toBe(AUTO_GROUP_POLL_MS + AUTO_GROUP_SETTLE_MS);
+    expect(options.triggeredMsAgo).toBe(SETTLE_MS);
+    expect(options.earliestTriggerMsAgo).toBe(AUTO_GROUP_POLL_MS + SETTLE_MS);
   });
 
   it("keeps the earlier bound on the last read that showed a car: a read with no car moves neither time", () => {
@@ -428,12 +446,12 @@ describe("auto group triggers", () => {
     fake.controller.telemetry = null;
     vi.advanceTimersByTime(AUTO_GROUP_POLL_MS);
     fake.controller.setCamera(4, G.Nose);
-    vi.advanceTimersByTime(AUTO_GROUP_POLL_MS + AUTO_GROUP_SETTLE_MS);
+    vi.advanceTimersByTime(AUTO_GROUP_POLL_MS + SETTLE_MS);
 
     const options = engine.requestCameraSwitch.mock.calls[0][1];
 
-    expect(options.triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS);
-    expect(options.earliestTriggerMsAgo).toBe(2 * AUTO_GROUP_POLL_MS + AUTO_GROUP_SETTLE_MS);
+    expect(options.triggeredMsAgo).toBe(SETTLE_MS);
+    expect(options.earliestTriggerMsAgo).toBe(2 * AUTO_GROUP_POLL_MS + SETTLE_MS);
   });
 
   it("dates the change the send-time read finds from the read before it", () => {
@@ -446,12 +464,12 @@ describe("auto group triggers", () => {
     vi.advanceTimersByTime(30);
     fake.controller.setCamera(5, G.Nose);
     engine.state.held[0].send();
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+    vi.advanceTimersByTime(SETTLE_MS);
 
     const options = engine.state.held[1].options;
 
-    expect(options.triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS);
-    expect(options.earliestTriggerMsAgo).toBe(AUTO_GROUP_SETTLE_MS + 30);
+    expect(options.triggeredMsAgo).toBe(SETTLE_MS);
+    expect(options.earliestTriggerMsAgo).toBe(SETTLE_MS + 30);
   });
 
   describe("a user's switch around a car change, against the engine's real waiter", () => {
@@ -500,7 +518,7 @@ describe("auto group triggers", () => {
 
       vi.advanceTimersByTime(AUTO_GROUP_POLL_MS - 100);
       // The read at 400 saw car 4; the settle time runs from there.
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
     }
 
     it("drops the automatic switch when the user picked an angle after the car changed but before the read saw it", () => {
@@ -527,7 +545,7 @@ describe("auto group triggers", () => {
       userSwitch("angle");
       vi.advanceTimersByTime(50 + 20);
       fake.controller.setCamera(4, G.Nose);
-      vi.advanceTimersByTime(AUTO_GROUP_POLL_MS - 20 + AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(AUTO_GROUP_POLL_MS - 20 + SETTLE_MS);
 
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
     });
@@ -542,7 +560,7 @@ describe("auto group triggers", () => {
       vi.advanceTimersByTime(16);
       // iRacing's own move, delivered by the next tick.
       fake.controller.camera(4, G.Nose);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
     });
@@ -555,7 +573,7 @@ describe("auto group triggers", () => {
       userSwitch("angle");
       vi.advanceTimersByTime(16);
       fake.controller.camera(4, G.Nose);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       expect(switchNum).not.toHaveBeenCalled();
     });
@@ -573,7 +591,7 @@ describe("auto group triggers", () => {
       vi.advanceTimersByTime(50);
       // Playback resumes: a tick at 350, before the read at 400, sees car 4.
       fake.controller.tick();
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       expect(engine.requestCameraSwitch).toHaveBeenCalledTimes(2);
       expect(switchNum).not.toHaveBeenCalled();
@@ -588,7 +606,7 @@ describe("auto group triggers", () => {
       userSwitch("car", () => fake.controller.setCamera(4, G.Nose));
       vi.advanceTimersByTime(16);
       fake.controller.tick();
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
     });
@@ -598,7 +616,7 @@ describe("auto group triggers", () => {
       fake.controller.camera(4, G.Nose);
       vi.advanceTimersByTime(100);
       userSwitch("car");
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS - 100);
+      vi.advanceTimersByTime(SETTLE_MS - 100);
 
       expect(switchNum).not.toHaveBeenCalled();
       expect(logger.debug).toHaveBeenCalledWith(
@@ -614,9 +632,9 @@ describe("auto group triggers", () => {
     const clock = performance.now.bind(performance);
 
     vi.spyOn(performance, "now").mockImplementation(() => clock() + 40);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+    vi.advanceTimersByTime(SETTLE_MS);
 
-    expect(engine.requestCameraSwitch.mock.calls[0][1].triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS + 40);
+    expect(engine.requestCameraSwitch.mock.calls[0][1].triggeredMsAgo).toBe(SETTLE_MS + 40);
   });
 
   describe("a wall-clock step while a run is on (#1805)", () => {
@@ -628,12 +646,12 @@ describe("auto group triggers", () => {
       vi.advanceTimersByTime(100);
       fake.controller.camera(4, G.Nose);
       vi.setSystemTime(Date.now() + step);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       const options = engine.requestCameraSwitch.mock.calls[0][1];
 
-      expect(options.triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS);
-      expect(options.earliestTriggerMsAgo).toBe(AUTO_GROUP_SETTLE_MS + 100);
+      expect(options.triggeredMsAgo).toBe(SETTLE_MS);
+      expect(options.earliestTriggerMsAgo).toBe(SETTLE_MS + 100);
     });
   });
 
@@ -641,7 +659,7 @@ describe("auto group triggers", () => {
     engine.state.sendAtOnce = false;
     start();
     landOn(4);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 40);
+    vi.advanceTimersByTime(SETTLE_MS * 40);
 
     expect(engine.requestCameraSwitch).toHaveBeenCalledTimes(1);
     expect(engine.state.held).toHaveLength(1);
@@ -652,7 +670,7 @@ describe("auto group triggers", () => {
 
     for (const car of [2, 3, 4, 5, 6]) {
       fake.controller.camera(car, G.Nose);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS - 50);
+      vi.advanceTimersByTime(SETTLE_MS - 50);
     }
 
     expect(switchNum).not.toHaveBeenCalled();
@@ -660,7 +678,7 @@ describe("auto group triggers", () => {
     vi.advanceTimersByTime(50);
     expect(switchNum).toHaveBeenCalledExactlyOnceWith(106, G.TV1, 0);
 
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 10);
+    vi.advanceTimersByTime(SETTLE_MS * 10);
     expect(switchNum).toHaveBeenCalledTimes(1);
   });
 
@@ -673,7 +691,7 @@ describe("auto group triggers", () => {
 
     for (let i = 0; i < 5; i++) {
       fake.controller.tick();
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
     }
 
     expect(switchNum).toHaveBeenCalledTimes(1);
@@ -682,7 +700,7 @@ describe("auto group triggers", () => {
   it("does not trigger on a change of group alone", () => {
     start();
     fake.controller.camera(1, G.Chase);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 4);
+    vi.advanceTimersByTime(SETTLE_MS * 4);
 
     expect(switchNum).not.toHaveBeenCalled();
   });
@@ -694,7 +712,7 @@ describe("auto group triggers", () => {
   ] as Array<[string, Partial<TelemetryData>]>)("follows a car change from any source: %s", (_label, extra) => {
     start();
     fake.controller.camera(5, G.Nose, extra);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+    vi.advanceTimersByTime(SETTLE_MS);
 
     expect(switchNum).toHaveBeenCalledExactlyOnceWith(105, G.TV1, 0);
   });
@@ -703,7 +721,7 @@ describe("auto group triggers", () => {
     start();
     fake.controller.tick({ CamGroupNumber: G.Nose } as TelemetryData);
     fake.controller.tick({ CamCarIdx: -1, CamGroupNumber: G.Nose } as TelemetryData);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 4);
+    vi.advanceTimersByTime(SETTLE_MS * 4);
 
     expect(switchNum).not.toHaveBeenCalled();
   });
@@ -712,7 +730,7 @@ describe("auto group triggers", () => {
     fake.controller.telemetry = null;
     start();
     fake.controller.camera(3, G.Nose);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 4);
+    vi.advanceTimersByTime(SETTLE_MS * 4);
 
     expect(switchNum).not.toHaveBeenCalled();
 
@@ -724,10 +742,10 @@ describe("auto group triggers", () => {
     it("does nothing on a tick with no telemetry, and keeps the car it saw", () => {
       start();
       fake.controller.tick(null);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 4);
+      vi.advanceTimersByTime(SETTLE_MS * 4);
       // Back on the same car: no change.
       fake.controller.camera(1, G.Nose);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 4);
+      vi.advanceTimersByTime(SETTLE_MS * 4);
 
       expect(switchNum).not.toHaveBeenCalled();
       expect(autoGroupOwner()).toBe("key-a");
@@ -1000,7 +1018,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       // The next tick delivers the re-pick, then nothing changes for a while.
       vi.advanceTimersByTime(16);
       fake.controller.tick();
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 20);
+      vi.advanceTimersByTime(SETTLE_MS * 20);
 
       expect(switchPos).toHaveBeenCalledTimes(1);
       expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining("taken as that switch's echo, nothing armed"));
@@ -1063,7 +1081,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       vi.setSystemTime(Date.now() + 3_600_000);
       vi.advanceTimersByTime(16);
       fake.controller.tick();
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 2);
+      vi.advanceTimersByTime(SETTLE_MS * 2);
 
       expect(switchPos).toHaveBeenCalledTimes(1);
     });
@@ -1100,7 +1118,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       inExitGrace();
       start();
       landOn(4);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 3);
+      vi.advanceTimersByTime(SETTLE_MS * 3);
 
       expect(switchPos).not.toHaveBeenCalled();
       expect(switchNum).not.toHaveBeenCalled();
@@ -1114,12 +1132,12 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       inExitGrace();
       start();
       landOn(4);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       // The grace runs out: the SDK's replay-left ends the focus, the state reads live.
       fake.controller.replay = {};
       director.focus = null;
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       expect(switchPos).not.toHaveBeenCalled();
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
@@ -1130,10 +1148,10 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       inExitGrace();
       start();
       landOn(4);
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       fake.controller.replay = { inReplay: true, tickReplayPlaying: true };
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
       expect(switchNum).not.toHaveBeenCalled();
@@ -1146,7 +1164,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       landOn(4);
       fake.controller.camera(5, G.Nose);
       fake.controller.replay = { inReplay: true, tickReplayPlaying: true };
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
 
       expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
       expect(fake.controller.telemetry?.CamCarIdx).toBe(5);
@@ -1400,7 +1418,7 @@ describe("auto group ownership", () => {
     expect(fake.controller.unsubscribe).toHaveBeenCalledWith(AUTO_GROUP_SUBSCRIBER_ID);
     expect(fake.controller.callbacks.has(AUTO_GROUP_SUBSCRIBER_ID)).toBe(false);
 
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 4);
+    vi.advanceTimersByTime(SETTLE_MS * 4);
     expect(engine.requestCameraSwitch).not.toHaveBeenCalled();
   });
 
@@ -1427,7 +1445,7 @@ describe("auto group ownership", () => {
 
     // The first tick after the replace records the car, even a new one.
     fake.controller.camera(5, G.TV1);
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 4);
+    vi.advanceTimersByTime(SETTLE_MS * 4);
     expect(switchedGroups()).toEqual(["TV1"]);
 
     landOn(6);
@@ -1438,7 +1456,7 @@ describe("auto group ownership", () => {
     start("key-a");
     fake.controller.camera(4, G.Nose);
     start("key-b");
-    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 4);
+    vi.advanceTimersByTime(SETTLE_MS * 4);
 
     expect(engine.requestCameraSwitch).not.toHaveBeenCalled();
   });
@@ -1501,7 +1519,7 @@ describe("auto group ownership", () => {
       expect(switchNum).not.toHaveBeenCalled();
 
       // Car 5's timer runs out: its own request, sent once.
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS - 50);
+      vi.advanceTimersByTime(SETTLE_MS - 50);
       expect(engine.state.held).toHaveLength(2);
       endHold(1);
 
@@ -1525,12 +1543,12 @@ describe("auto group ownership", () => {
       );
 
       // Car 5 settles for the whole settle time from that read, then gets one switch.
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS - 1);
+      vi.advanceTimersByTime(SETTLE_MS - 1);
       expect(engine.state.held).toHaveLength(1);
 
       vi.advanceTimersByTime(1);
       expect(engine.state.held).toHaveLength(2);
-      expect(engine.state.held[1].options.triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS);
+      expect(engine.state.held[1].options.triggeredMsAgo).toBe(SETTLE_MS);
       endHold(1);
 
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(105, G.TV1, 0);
@@ -1557,7 +1575,7 @@ describe("auto group ownership", () => {
       // Ticks on the same car while it waits are no new trigger.
       for (let i = 0; i < 5; i++) {
         fake.controller.tick();
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+        vi.advanceTimersByTime(SETTLE_MS);
       }
 
       endHold(0);
@@ -1629,7 +1647,7 @@ describe("auto group ownership", () => {
       start("key-a", ["TV1", "TV2", "TV3"]);
       landOn(2);
 
-      expect(updateAutoGroupSettings("key-a", ["Cockpit", "TV1", "TV2"], "in-order")).toBe(true);
+      expect(updateAutoGroupSettings("key-a", ["Cockpit", "TV1", "TV2"], "in-order", "normal")).toBe(true);
       landOn(3);
 
       // After TV1 comes TV2 in the new list too.
@@ -1638,16 +1656,18 @@ describe("auto group ownership", () => {
 
     it("log an applied edit at info without its values, and the values at debug", () => {
       start("key-a", ["TV1"]);
-      updateAutoGroupSettings("key-a", ["Cockpit", "TV2"], "random");
+      updateAutoGroupSettings("key-a", ["Cockpit", "TV2"], "random", "normal");
 
       expect(logger.info).toHaveBeenCalledWith("Auto group settings updated");
-      expect(logger.debug).toHaveBeenCalledWith("Auto group settings updated: pick random, groups: Cockpit, TV2");
+      expect(logger.debug).toHaveBeenCalledWith(
+        "Auto group settings updated: pick random, speed normal, groups: Cockpit, TV2",
+      );
     });
 
     it("log nothing for an edit they ignore", () => {
       start("key-a", ["TV1"]);
       vi.mocked(logger.info).mockClear();
-      updateAutoGroupSettings("key-b", ["Chase"], "random");
+      updateAutoGroupSettings("key-b", ["Chase"], "random", "normal");
 
       expect(logger.info).not.toHaveBeenCalled();
     });
@@ -1659,7 +1679,7 @@ describe("auto group ownership", () => {
       vi.spyOn(Math, "random").mockReturnValue(0.99);
       start("key-a", ["TV1", "TV2", "TV3"]);
       landOn(2);
-      updateAutoGroupSettings("key-a", ["TV1", "TV2", "TV3"], "random");
+      updateAutoGroupSettings("key-a", ["TV1", "TV2", "TV3"], "random", "normal");
       landOn(3);
 
       // Random from TV1: the others are TV2 and TV3, and 0.99 draws TV3.
@@ -1669,12 +1689,320 @@ describe("auto group ownership", () => {
     it("are ignored from any other context, and with nothing running", () => {
       start("key-a", ["TV1"]);
 
-      expect(updateAutoGroupSettings("key-b", ["Chase"], "random")).toBe(false);
+      expect(updateAutoGroupSettings("key-b", ["Chase"], "random", "normal")).toBe(false);
       landOn(2);
       expect(switchedGroups()).toEqual(["TV1"]);
 
       stopAutoGroup();
-      expect(updateAutoGroupSettings("key-a", ["Chase"], "random")).toBe(false);
+      expect(updateAutoGroupSettings("key-a", ["Chase"], "random", "normal")).toBe(false);
     });
+  });
+});
+
+describe("Switch Speed (#1989)", () => {
+  /** Ends the settle time of `speed`; at Instant there is none to end. */
+  const settleAt = (speed: AutoGroupSpeed): void => {
+    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS[speed]);
+  };
+
+  it("keeps Normal at 250 ms, and puts Fast below it with Instant at none", () => {
+    expect(AUTO_GROUP_SETTLE_MS).toEqual({ normal: 250, fast: 100, instant: 0 });
+  });
+
+  it.each(["normal", "fast"] as const)("sends one switch after the settle time at %s, and not before", (speed) => {
+    start("key-a", TVS, "in-order", speed);
+    fake.controller.camera(4, G.Nose);
+    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS[speed] - 1);
+    expect(switchNum).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+  });
+
+  it("sends on the reading that shows the new car at Instant, once for a tick and a fresh read of it", () => {
+    start("key-a", TVS, "in-order", "instant");
+    fake.controller.camera(4, G.Nose);
+    expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+
+    vi.advanceTimersByTime(AUTO_GROUP_POLL_MS * 5);
+    expect(switchNum).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends a burst in one switch at Normal, and answers each car seen at Instant", () => {
+    applySwitches();
+
+    for (const [speed, cars] of [
+      ["normal", [106]],
+      ["instant", [104, 105, 106]],
+    ] as const) {
+      _resetAutoGroup();
+      switchNum.mockClear();
+      fake.controller.setCamera(1, G.Nose);
+      start("key-a", TVS, "in-order", speed);
+
+      for (const car of [4, 5, 6]) {
+        fake.controller.camera(car, fake.controller.telemetry?.CamGroupNumber ?? G.Nose);
+        vi.advanceTimersByTime(20);
+      }
+
+      vi.advanceTimersByTime(1_000);
+      expect(switchNum.mock.calls.map(([car]) => car)).toEqual(cars);
+    }
+  });
+
+  it("names the director's focus at Instant, and takes that switch's echo as no trigger", () => {
+    director.focus = CameraFocusMode.FocusAtLeader;
+    start("key-a", TVS, "in-order", "instant");
+    fake.controller.camera(4, G.Nose);
+    expect(switchPos).toHaveBeenCalledExactlyOnceWith(CameraFocusMode.FocusAtLeader, G.TV1, 0);
+
+    fake.controller.camera(5, G.TV1);
+    vi.advanceTimersByTime(AUTO_GROUP_FOCUS_ECHO_MS);
+    expect(switchPos).toHaveBeenCalledTimes(1);
+    expect(switchNum).not.toHaveBeenCalled();
+  });
+
+  it.each(["normal", "fast", "instant"] as const)(
+    "retries a switch held for the replay exit at its own interval at %s, and stops with the run",
+    (speed) => {
+      director.focus = CameraFocusMode.FocusAtExiting;
+      fake.controller.replay = { inReplay: true, tickReplayPlaying: false };
+      start("key-a", TVS, "in-order", speed);
+      fake.controller.camera(4, G.Nose);
+      settleAt(speed);
+      expect(engine.requestCameraSwitch).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(AUTO_GROUP_HOLD_RETRY_MS - 1);
+      expect(engine.requestCameraSwitch).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1);
+      expect(engine.requestCameraSwitch).toHaveBeenCalledTimes(2);
+
+      stopAutoGroup();
+      vi.advanceTimersByTime(AUTO_GROUP_HOLD_RETRY_MS * 4);
+      expect(engine.requestCameraSwitch).toHaveBeenCalledTimes(2);
+      expect(switchPos).not.toHaveBeenCalled();
+    },
+  );
+
+  it("applies an edited speed to the next wait, and leaves the running one", () => {
+    start("key-a", TVS, "in-order", "normal");
+    fake.controller.camera(4, G.Nose);
+    updateAutoGroupSettings("key-a", TVS, "in-order", "fast");
+    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS.fast);
+    expect(switchNum).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS.normal - AUTO_GROUP_SETTLE_MS.fast);
+    expect(switchNum).toHaveBeenCalledTimes(1);
+
+    fake.controller.camera(5, G.TV1);
+    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS.fast);
+    expect(switchNum).toHaveBeenCalledTimes(2);
+  });
+
+  describe("a user's angle pick around the car change, against the engine's real waiter", () => {
+    beforeEach(() => {
+      engine.state.real = true;
+      resetEngine({ now: () => performance.now(), inReplay: () => false });
+    });
+
+    afterEach(() => resetEngine());
+
+    const userAngle = (): void =>
+      void engine.requestCameraSwitch(() => {}, {
+        by: "camera-controls cycle-camera",
+        interruptsWalks: false,
+        label: "Camera controls",
+        name: "next camera",
+        asked: "key",
+        surface: "the key",
+        stillValid: () => true,
+        logger,
+      });
+
+    it.each(["normal", "fast", "instant"] as const)(
+      "wins at %s when it came just before the change was seen",
+      (speed) => {
+        start("key-a", TVS, "in-order", speed);
+        userAngle();
+        vi.advanceTimersByTime(16);
+        fake.controller.camera(4, G.Nose);
+        settleAt(speed);
+
+        expect(switchNum).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(["normal", "fast"] as const)("wins at %s when it came inside the settle time", (speed) => {
+      start("key-a", TVS, "in-order", speed);
+      fake.controller.camera(4, G.Nose);
+      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS[speed] / 2);
+      userAngle();
+      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS[speed]);
+
+      expect(switchNum).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("a car pick at Instant carries the group (#1989)", () => {
+  const reads: CarPickReads = {
+    get logger() {
+      return logger;
+    },
+    telemetry: () => fake.controller.telemetry,
+    sessionInfo: () => fake.controller.sessionInfo,
+  };
+
+  beforeEach(() => {
+    (fake.controller.sessionInfo as { DriverInfo: { DriverCarIdx?: number } }).DriverInfo.DriverCarIdx = 4;
+    // Car 4 is P3, the camera's car 1 is P1.
+    fake.controller.setCamera(1, G.Nose, { CarIdxPosition: [0, 1, 2, 4, 3] });
+  });
+
+  /** Shows the picked car in its new group and lets every window pass a little. */
+  function show(car: number, group: number): void {
+    fake.controller.camera(car, group, { CarIdxPosition: [0, 1, 2, 4, 3] });
+    vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS.normal);
+  }
+
+  const PICKS: Array<[string, () => unknown, "num" | "pos", number]> = [
+    ["a car number (the dials and the Car Selector)", () => sendCarNumber(104), "num", 104],
+    ["my car", () => sendMyCar(reads), "num", 104],
+    ["the car number step", () => sendCarNumberStep("next", reads), "num", 102],
+    ["Switch by Car Number", () => sendSwitchByCarNumber(104, "104", reads), "num", 104],
+    ["Switch by Position", () => sendSwitchByPosition(3, reads), "pos", 3],
+  ];
+
+  it.each(PICKS)("%s sends the car and the group in one switch, and no second one", (_label, pick, kind, target) => {
+    start("key-a", TVS, "in-order", "instant");
+    pick();
+
+    const sent = kind === "num" ? switchNum : switchPos;
+
+    expect(sent).toHaveBeenCalledExactlyOnceWith(target, G.TV1, 0);
+
+    show(kind === "num" ? target - 100 : 4, G.TV1);
+    expect(switchNum.mock.calls.length + switchPos.mock.calls.length).toBe(1);
+  });
+
+  it.each(["normal", "fast"] as const)("goes out as before at %s, and the group follows", (speed) => {
+    start("key-a", TVS, "in-order", speed);
+    sendCarNumber(104);
+    expect(switchNum).toHaveBeenLastCalledWith(104, 0, 0);
+
+    show(4, G.Nose);
+    expect(switchNum.mock.calls).toEqual([
+      [104, 0, 0],
+      [104, G.TV1, 0],
+    ]);
+  });
+
+  it("goes out as before with no automation, and after it stops", () => {
+    sendCarNumber(104);
+    start("key-a", TVS, "in-order", "instant");
+    stopAutoGroup();
+    sendSwitchByCarNumber(104, "104", reads);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, 0, 0],
+      [104, G.Nose, 1],
+    ]);
+  });
+
+  it("leaves the group alone for a pick of the car on camera", () => {
+    start("key-a", TVS, "in-order", "instant");
+    sendCarNumber(101);
+    sendSwitchByPosition(1, reads);
+
+    expect(switchNum).toHaveBeenCalledExactlyOnceWith(101, 0, 0);
+    expect(switchPos).toHaveBeenCalledExactlyOnceWith(1, G.Nose, 1);
+  });
+
+  it("answers a position no car is known for once the car shows", () => {
+    start("key-a", TVS, "in-order", "instant");
+    sendSwitchByPosition(20, reads);
+    expect(switchPos).toHaveBeenCalledExactlyOnceWith(20, G.Nose, 1);
+
+    show(5, G.Nose);
+    expect(switchNum).toHaveBeenCalledExactlyOnceWith(105, G.TV1, 0);
+  });
+
+  it("never pulls the camera back to the first of two quick picks", () => {
+    start("key-a", TVS, "in-order", "instant");
+    sendCarNumber(104);
+    sendCarNumber(105);
+    // Car 4 shows only after the pick of car 5 went out.
+    fake.controller.camera(4, G.TV1);
+    show(5, G.TV2);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [105, G.TV2, 0],
+    ]);
+  });
+
+  it("carries a group back to the car still on camera when another pick is on its way", () => {
+    start("key-a", TVS, "in-order", "instant");
+    sendCarNumber(104);
+    sendCarNumber(101);
+
+    expect(switchNum).toHaveBeenLastCalledWith(101, G.TV2, 0);
+  });
+
+  it("still answers a car change that is not the pick's, and one back to the car later", () => {
+    start("key-a", TVS, "in-order", "instant");
+    sendCarNumber(104);
+    show(4, G.TV1);
+    show(5, G.TV1);
+    show(4, G.TV2);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [105, G.TV2, 0],
+      [104, G.TV3, 0],
+    ]);
+  });
+
+  it("stops counting a pick whose car never showed", () => {
+    start("key-a", TVS, "in-order", "instant");
+    sendCarNumber(104);
+    vi.advanceTimersByTime(AUTO_GROUP_PICK_ECHO_MS);
+    fake.controller.camera(4, G.Nose);
+
+    expect(switchNum).toHaveBeenLastCalledWith(104, G.TV2, 0);
+    expect(switchNum).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps its place in the list when the pick's switch fails", () => {
+    switchNum.mockReturnValueOnce(false);
+    start("key-a", TVS, "in-order", "instant");
+    sendCarNumber(104);
+    sendCarNumber(104);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [104, G.TV1, 0],
+    ]);
+  });
+
+  it("sends the pick as it is when the list has no other group, and asks for nothing after", () => {
+    fake.controller.setCamera(1, G.TV1);
+    start("key-a", ["TV1"], "in-order", "instant");
+    sendCarNumber(104);
+    show(4, G.TV1);
+
+    expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, 0, 0);
+  });
+
+  it("drops a switch held for the replay exit once a pick has answered it", () => {
+    director.focus = CameraFocusMode.FocusAtExiting;
+    fake.controller.replay = { inReplay: true, tickReplayPlaying: false };
+    start("key-a", TVS, "in-order", "instant");
+    fake.controller.camera(5, G.Nose);
+    director.focus = null;
+    sendCarNumber(104);
+    vi.advanceTimersByTime(AUTO_GROUP_HOLD_RETRY_MS * 2);
+
+    expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
   });
 });

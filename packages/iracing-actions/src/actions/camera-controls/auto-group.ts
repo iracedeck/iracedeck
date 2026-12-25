@@ -13,8 +13,17 @@
  *   ({@link AUTO_GROUP_SUBSCRIBER_ID}), not an action context's, since it
  *   outlives the context. The first car seen after a start or a replace is
  *   only recorded; a tick with no telemetry (iRacing gone) changes nothing.
- *   Each change (re)arms one {@link AUTO_GROUP_SETTLE_MS} timer, so a burst
- *   of changes ends in one switch.
+ *   Each change (re)arms one timer of the owner's Switch Speed
+ *   ({@link AUTO_GROUP_SETTLE_MS}, #1989), so a burst of changes ends in one
+ *   switch. At Instant there is no timer: the same step runs in the same turn,
+ *   and every guard below holds unchanged.
+ * - **At Instant, the plugin's own car pick carries the group** (#1989). The
+ *   run is the car picks' `CarPickGroupSource`: a pick that names a car sends
+ *   the car and the next group in one switch, so there is one cut. The change
+ *   to that car is then the pick's own and arms nothing. Every recent pick
+ *   counts, not only the last: in a fast spin the camera can show one car
+ *   after the pick of the next went out, and a switch naming the first would
+ *   pull the camera back.
  * - **A fresh read beside the ticks.** The controller dispatches each
  *   `SessionTick` once, and in a paused replay the tick stands still while
  *   iRacing goes on moving the camera to another car, so the subscription
@@ -79,7 +88,8 @@
  *   state holds a replay the tick no longer shows (`isReplayExitUnsettled`:
  *   a seek's blip, or the replay left with iRacing's own control, which the
  *   SDK hears of only when the exit grace runs out), a switch that would
- *   send the director focus waits and tries again a settle time later, as
+ *   send the director focus waits and tries again
+ *   {@link AUTO_GROUP_HOLD_RETRY_MS} later, as
  *   the same car change: a focus sent in the replay must not turn the
  *   director on live, and naming the car would stop a director still
  *   choosing in the replay.
@@ -102,11 +112,30 @@ import {
 import type { ILogger } from "@iracedeck/logger";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 
-import { autoGroupCandidates, type AutoGroupPick, pickAutoGroup } from "./auto-group-pick.js";
+import { type CarPickGroup, setCarPickGroupSource } from "../../shared/car-pick-group.js";
+import { autoGroupCandidates, type AutoGroupPick, type AutoGroupSpeed, pickAutoGroup } from "./auto-group-pick.js";
 import { normalizeSessionGroups } from "./camera-groups.js";
 
-/** How long the camera's car has to stay put before the group switch goes out (spec decision 3). */
-export const AUTO_GROUP_SETTLE_MS = 250;
+/**
+ * How long the camera's car has to stay put before the group switch goes out,
+ * by the owner's Switch Speed (#1989). Normal is #1656's fixed settle time.
+ * Instant has none: the switch is asked for on the reading that shows the car.
+ */
+export const AUTO_GROUP_SETTLE_MS: Readonly<Record<AutoGroupSpeed, number>> = { normal: 250, fast: 100, instant: 0 };
+
+/**
+ * How often a switch held for an unsettled replay exit tries again. Its own
+ * time, not the owner's speed: at Instant that would retry without a pause.
+ */
+export const AUTO_GROUP_HOLD_RETRY_MS = 250;
+
+/**
+ * How long after a car pick that carried its group went out a change to that
+ * car counts as the pick's own (#1989). As with
+ * {@link AUTO_GROUP_FOCUS_ECHO_MS}, iRacing applies a broadcast within a frame
+ * or two and a frozen tick's change is read within {@link AUTO_GROUP_POLL_MS}.
+ */
+export const AUTO_GROUP_PICK_ECHO_MS = 1_000;
 
 /** The run's telemetry subscription id: plugin-wide, apart from every action context's. */
 export const AUTO_GROUP_SUBSCRIBER_ID = "camera-auto-group";
@@ -114,9 +143,9 @@ export const AUTO_GROUP_SUBSCRIBER_ID = "camera-auto-group";
 /**
  * How often a running automation reads the camera fresh, for the car changes
  * no tick delivers (a paused replay's frozen `SessionTick`). It is the delay
- * such a change can wait before its settle time starts, so a paused-replay
- * switch goes out at most 450 ms after the car change rather than 250 ms;
- * shorter buys little against the 250 ms settle, and it costs five native
+ * such a change can wait before its settle time starts, so at Normal a
+ * paused-replay switch goes out at most 450 ms after the car change rather
+ * than 250 ms, and at Instant up to 200 ms after it; it costs five native
  * reads a second beside the controller's own hundred.
  */
 export const AUTO_GROUP_POLL_MS = 200;
@@ -136,13 +165,14 @@ export const AUTO_GROUP_POLL_MS = 200;
  */
 export const AUTO_GROUP_FOCUS_ECHO_MS = 1_000;
 
-/** What starts a run: its owner, the list and pick order it runs with, and where its lines are logged. */
+/** What starts a run: its owner, the list, pick order and speed it runs with, and where its lines are logged. */
 export interface AutoGroupStart {
   /** The key or dial context that asked. */
   readonly owner: string;
   /** The ticked group names (`autoGroupNames`). */
   readonly names: readonly string[];
   readonly pick: AutoGroupPick;
+  readonly speed: AutoGroupSpeed;
   /** The owner's logger; the run's lines go there. */
   readonly logger: ILogger;
 }
@@ -165,6 +195,7 @@ interface Run {
   readonly owner: string;
   names: readonly string[];
   pick: AutoGroupPick;
+  speed: AutoGroupSpeed;
   readonly logger: ILogger;
   /** The car last seen, or null until the first tick with one after the start or replace. */
   lastCar: number | null;
@@ -186,6 +217,12 @@ interface Run {
    * {@link AUTO_GROUP_FOCUS_ECHO_MS} after it is that switch's echo.
    */
   focusSentAt: number | null;
+  /**
+   * The car picks that went out with their group ({@link carriedGroup}) and
+   * whose car has not been seen yet, oldest first. One counts for
+   * {@link AUTO_GROUP_PICK_ECHO_MS}.
+   */
+  carried: Array<{ readonly carNumberRaw: number; readonly at: number }>;
   /**
    * Counts the car changes seen: a switch asked for at one count is the
    * answer to that change only, and is dropped once a later one arrives.
@@ -221,6 +258,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     owner: start.owner,
     names: [...start.names],
     pick: start.pick,
+    speed: start.speed,
     logger: start.logger,
     lastCar: null,
     lastPicked: null,
@@ -228,6 +266,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     changedSince: null,
     lastSeenAt: null,
     focusSentAt: null,
+    carried: [],
     trigger: 0,
     timer: null,
   };
@@ -253,28 +292,40 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
   }
 
   startPoll();
+  setCarPickGroupSource(carriedGroup);
 
   run.logger.info("Auto group on");
-  run.logger.debug(`Auto group owner ${run.owner}, pick ${run.pick}, groups: ${run.names.join(", ") || "(none)"}`);
+  run.logger.debug(
+    `Auto group owner ${run.owner}, pick ${run.pick}, speed ${run.speed}, groups: ${run.names.join(", ") || "(none)"}`,
+  );
   notify(run.owner, run.logger);
 
   return "started";
 }
 
 /**
- * Applies the owner's edited list and pick order to the running automation
- * (plan decision 5), keeping where In order has got to. Any other context's
+ * Applies the owner's edited list, pick order and speed to the running
+ * automation (plan decision 5), keeping where In order has got to. A timer
+ * already running keeps the time it was started with. Any other context's
  * edit is ignored. Returns whether it applied.
  */
-export function updateAutoGroupSettings(owner: string, names: readonly string[], pick: AutoGroupPick): boolean {
+export function updateAutoGroupSettings(
+  owner: string,
+  names: readonly string[],
+  pick: AutoGroupPick,
+  speed: AutoGroupSpeed,
+): boolean {
   const run = active;
 
   if (run === null || run.owner !== owner) return false;
 
   run.names = [...names];
   run.pick = pick;
+  run.speed = speed;
   run.logger.info("Auto group settings updated");
-  run.logger.debug(`Auto group settings updated: pick ${pick}, groups: ${names.join(", ") || "(none)"}`);
+  run.logger.debug(
+    `Auto group settings updated: pick ${pick}, speed ${speed}, groups: ${names.join(", ") || "(none)"}`,
+  );
 
   return true;
 }
@@ -287,6 +338,7 @@ export function stopAutoGroup(): void {
 
   clearTimer(run);
   stopPoll();
+  setCarPickGroupSource(null);
   active = null;
 
   try {
@@ -327,6 +379,7 @@ export function _resetAutoGroup(): void {
   if (active !== null) clearTimer(active);
 
   stopPoll();
+  setCarPickGroupSource(null);
   active = null;
 }
 
@@ -346,9 +399,17 @@ function clearTimer(run: Run): void {
   run.timer = null;
 }
 
-function arm(run: Run): void {
+/** Runs the settle step after `delayMs`, or in this turn when that is 0 (Instant). */
+function arm(run: Run, delayMs: number): void {
   clearTimer(run);
-  run.timer = setTimeout(() => settle(run), AUTO_GROUP_SETTLE_MS);
+
+  if (delayMs === 0) {
+    settle(run);
+
+    return;
+  }
+
+  run.timer = setTimeout(() => settle(run), delayMs);
 }
 
 function startPoll(): void {
@@ -396,7 +457,8 @@ function onPoll(): void {
  * switch of the angle is weighed against). A read with no car shows nothing,
  * so it moves neither time. A change inside {@link AUTO_GROUP_FOCUS_ECHO_MS}
  * of the run's own focus switch is that switch's echo: the new car is
- * recorded and nothing is armed.
+ * recorded and nothing is armed. So is a change to a car a pick took there
+ * together with its group ({@link takeCarried}).
  */
 function observe(telemetry: TelemetryData | null): void {
   const run = active;
@@ -432,10 +494,95 @@ function observe(telemetry: TelemetryData | null): void {
     return;
   }
 
+  if (takeCarried(run, car, at)) {
+    run.logger.debug(`Auto group: car ${previousCar} -> ${car} was picked together with its group, nothing armed`);
+
+    return;
+  }
+
   run.changedAt = at;
   run.changedSince = previousSeenAt ?? at;
   run.trigger++;
-  arm(run);
+  arm(run, AUTO_GROUP_SETTLE_MS[run.speed]);
+}
+
+/**
+ * Whether a change to `car`, seen at `at`, is that of a pick which carried its
+ * group within {@link AUTO_GROUP_PICK_ECHO_MS}. That pick and the ones before
+ * it are then done with, so a later change to the same car is a trigger again.
+ */
+function takeCarried(run: Run, car: number, at: number): boolean {
+  dropOldCarried(run, at);
+
+  if (run.carried.length === 0) return false;
+
+  const raw = carNumberRawOf(car);
+  const index = run.carried.findIndex((pick) => pick.carNumberRaw === raw);
+
+  if (index === -1) return false;
+
+  run.carried.splice(0, index + 1);
+
+  return true;
+}
+
+function dropOldCarried(run: Run, at: number): void {
+  run.carried = run.carried.filter((pick) => at - pick.at < AUTO_GROUP_PICK_ECHO_MS);
+}
+
+/** The `CarNumberRaw` the session gives a car index, or null. */
+function carNumberRawOf(carIdx: number): number | null {
+  const sessionInfo = getController().getSessionInfo();
+
+  return sessionInfo ? getCarNumberRawFromSessionInfo(sessionInfo, carIdx) : null;
+}
+
+/**
+ * The group a car pick takes along (#1989), as it goes out: the run's next
+ * one, while it runs at Instant. Null, and so a pick like any other, at the
+ * other speeds, with no telemetry, or when the pick changes no car: the car is
+ * the one on camera, or the one a carried pick has just sent it to.
+ *
+ * With no other group to go to, the pick goes out as it is but still counts as
+ * carried, so the change to its car asks for nothing.
+ */
+function carriedGroup(carNumberRaw: number): CarPickGroup | null {
+  const run = active;
+
+  if (run === null || run.speed !== "instant") return null;
+
+  const telemetry = getController().getCurrentTelemetry();
+  const carIdx = telemetry?.CamCarIdx;
+
+  if (!telemetry || typeof carIdx !== "number" || carIdx < 0) return null;
+
+  dropOldCarried(run, now());
+
+  if (carNumberRaw === (run.carried.at(-1)?.carNumberRaw ?? carNumberRawOf(carIdx))) return null;
+
+  const currentGroup = typeof telemetry.CamGroupNumber === "number" ? telemetry.CamGroupNumber : null;
+  const target = pickAutoGroup(autoGroupTargets(run, false), currentGroup, run.pick, run.lastPicked);
+
+  return {
+    groupNum: target?.groupNum ?? null,
+    sent: (success) => {
+      if (!success || run !== active) return;
+
+      // The pick answers for the camera from here: a switch still held for an
+      // earlier car change would name that car.
+      clearTimer(run);
+      run.trigger++;
+      run.carried.push({ carNumberRaw, at: now() });
+
+      if (target === null) return;
+
+      run.lastPicked = target.groupName;
+      run.logger.info("Camera group switched automatically");
+      run.logger.debug(
+        `Sent with the pick of carNumberRaw ${carNumberRaw}, group: ${target.groupNum} (${target.groupName}), pick: ${run.pick}`,
+      );
+    },
+  };
 }
 
 /**
@@ -568,7 +715,7 @@ function sendAuto(run: Run, trigger: number, car: number): void {
     // car change: a replay tick keeps the focus, the grace running out ends
     // it (the `replay-left` boundary) and the car is named.
     run.logger.debug("Auto group: the replay may just have been left, the switch waits for the replay state to settle");
-    arm(run);
+    arm(run, AUTO_GROUP_HOLD_RETRY_MS);
 
     return;
   }
@@ -576,8 +723,7 @@ function sendAuto(run: Run, trigger: number, car: number): void {
   if (focus !== null) {
     keep = { focus };
   } else {
-    const sessionInfo = controller.getSessionInfo();
-    const carNumberRaw = sessionInfo ? getCarNumberRawFromSessionInfo(sessionInfo, carIdx) : null;
+    const carNumberRaw = carNumberRawOf(carIdx);
 
     if (carNumberRaw === null) {
       run.logger.info("Auto group switch skipped: the camera's car has no car number");

@@ -5497,13 +5497,20 @@ describe("Auto Group on Car Change key (#1656)", () => {
       const parsed = ActionFields.parse({ target: "auto-group" });
 
       expect(parsed.autoGroupPick).toBe("in-order");
+      expect(parsed.autoGroupSpeed).toBe("normal");
       expect(parsed.autoGroupSubset).toBeUndefined();
     });
 
     it("keeps the key's mode when either field holds junk", () => {
-      const parsed = ActionFields.parse({ target: "auto-group", autoGroupSubset: 42, autoGroupPick: "sideways" });
+      const parsed = ActionFields.parse({
+        target: "auto-group",
+        autoGroupSubset: 42,
+        autoGroupPick: "sideways",
+        autoGroupSpeed: "warp",
+      });
 
       expect(parsed.target).toBe("auto-group");
+      expect(parsed.autoGroupSpeed).toBe("normal");
       expect(parsed.autoGroupPick).toBe("in-order");
       expect(parsed.autoGroupSubset).toBeUndefined();
     });
@@ -5650,12 +5657,18 @@ describe("Auto Group on Car Change key (#1656)", () => {
 
     it("starts with the key's own list and pick order", async () => {
       const action = newAction();
-      const settings = { autoGroupSubset: { groups: { Chase: true, Nose: true } }, autoGroupPick: "random" };
+      const settings = {
+        autoGroupSubset: { groups: { Chase: true, Nose: true } },
+        autoGroupPick: "random",
+        autoGroupSpeed: "instant",
+      };
       const ctx = await appear(action, "ag-1", settings);
 
       await press(action, ctx, settings);
 
-      expect(action["logger"].debug).toHaveBeenCalledWith("Auto group owner ag-1, pick random, groups: Chase, Nose");
+      expect(action["logger"].debug).toHaveBeenCalledWith(
+        "Auto group owner ag-1, pick random, speed instant, groups: Chase, Nose",
+      );
     });
 
     it("hands the automation to a second key, which lights while the first goes off", async () => {
@@ -5779,10 +5792,16 @@ describe("Auto Group on Car Change key (#1656)", () => {
       const ctx = await appear(action, "ag-1");
       await press(action, ctx);
 
-      await edit(action, ctx, { autoGroupSubset: { groups: { Chase: true } }, autoGroupPick: "random" });
+      await edit(action, ctx, {
+        autoGroupSubset: { groups: { Chase: true } },
+        autoGroupPick: "random",
+        autoGroupSpeed: "fast",
+      });
 
       expect(autoGroupOwner()).toBe("ag-1");
-      expect(action["logger"].debug).toHaveBeenCalledWith("Auto group settings updated: pick random, groups: Chase");
+      expect(action["logger"].debug).toHaveBeenCalledWith(
+        "Auto group settings updated: pick random, speed fast, groups: Chase",
+      );
     });
 
     it("ignores another key's edit until that key is pressed", async () => {
@@ -5834,6 +5853,7 @@ describe("Auto Group on Car Change key (#1656)", () => {
       pressAction: "auto-group",
       autoGroupSubset: { groups: { Chase: true } },
       autoGroupPick: "random",
+      autoGroupSpeed: "fast",
     };
 
     function dialContext(id: string) {
@@ -5879,7 +5899,9 @@ describe("Auto Group on Car Change key (#1656)", () => {
       await pressDial(action, ctx);
 
       expect(autoGroupOwner()).toBe("dial-1");
-      expect(action["logger"].debug).toHaveBeenCalledWith("Auto group owner dial-1, pick random, groups: Chase");
+      expect(action["logger"].debug).toHaveBeenCalledWith(
+        "Auto group owner dial-1, pick random, speed fast, groups: Chase",
+      );
       expect(marked(ctx)).toBe(true);
 
       await pressDial(action, ctx);
@@ -5940,7 +5962,9 @@ describe("Auto Group on Car Change key (#1656)", () => {
         },
       } as never);
 
-      expect(action["logger"].debug).toHaveBeenCalledWith("Auto group settings updated: pick in-order, groups: Nose");
+      expect(action["logger"].debug).toHaveBeenCalledWith(
+        "Auto group settings updated: pick in-order, speed fast, groups: Nose",
+      );
     });
 
     it("keeps running when its dial leaves the screen", async () => {
@@ -5990,7 +6014,7 @@ describe("Auto Group on Car Change key (#1656)", () => {
 
         expect(autoGroupOwner()).toBe("dial-1");
         expect(action["logger"].debug).toHaveBeenCalledWith(
-          "Auto group settings updated: pick in-order, groups: Chase",
+          "Auto group settings updated: pick in-order, speed fast, groups: Chase",
         );
         expect(marked(ctx)).toBe(true);
       });

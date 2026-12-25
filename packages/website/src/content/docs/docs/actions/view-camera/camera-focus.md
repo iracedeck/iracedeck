@@ -184,9 +184,9 @@ Let the cameras run by themselves. A press turns the automation on or off. While
 
 With a Focus on Leader, Focus on Incident or Focus on Most Exciting key or dial gesture in charge, on [Replay Control](/docs/actions/view-camera/replay-control/#focus-on-leader) or on a Camera Controls key or dial still set to one, the switch changes only the camera group and iRacing keeps choosing the car, until you pick a car with a key or dial. The plugin does not see choices made on iRacing's own camera screen: a director mode turned on there ends at the first group switch, which keeps the car on screen, and a car picked there after one of these keys goes back to the director at the next switch. The plugin also lets go of the director when iRacing is closed, when the session changes, when you enter or leave a replay, and when you make a long jump with iRacing's own replay controls; after that, the next group switch keeps the car on screen until you press one of these keys again.
 
-The switch goes out once the camera has stayed on the new car for a quarter of a second, so a dial spun through the field, or a key held to repeat, ends in one group change on the car it lands on rather than one per car on the way. Turning the automation on never switches the camera by itself: it waits for the next car change.
+By default the switch goes out once the camera has stayed on the new car for a quarter of a second, so a dial spun through the field, or a key held to repeat, ends in one group change on the car it lands on rather than one per car on the way. [Switch Speed](#setting-switch-speed) shortens that wait, or leaves it out. Turning the automation on never switches the camera by itself: it waits for the next car change.
 
-One automation runs at a time, for the whole deck. Pressing another Auto Group button, or a dial's [Auto Group on/off](#on-a-dial) gesture, takes it over with that button's or dial's own list, and only the one running it shows as on; pressing the one that runs it turns it off. Each button keeps its own list, so two buttons can hold two styles, such as a TV set and an onboard set, and a press chooses between them. Changing the list or **Pick** on the button that runs it applies at once; changing them on any other button takes effect when you press that one. It stops if you change the running button's Mode to something else.
+One automation runs at a time, for the whole deck. Pressing another Auto Group button, or a dial's [Auto Group on/off](#on-a-dial) gesture, takes it over with that button's or dial's own list, and only the one running it shows as on; pressing the one that runs it turns it off. Each button keeps its own list, so two buttons can hold two styles, such as a TV set and an onboard set, and a press chooses between them. Changing the list, **Pick** or **Switch Speed** on the button that runs it applies at once; changing them on any other button takes effect when you press that one. It stops if you change the running button's Mode to something else.
 
 The automation is always off when the plugin starts, so the cameras never start moving by themselves in the middle of a stream. It keeps running when you switch to another Stream Deck profile and the button leaves the screen, and it carries on into the next session if iRacing closes while it is on.
 
@@ -209,6 +209,16 @@ How the next group is chosen from the list. Defaults to **In order**.
 - **Random** — picks any group from the list other than the one the camera is in now
 
 With only one group available, the automation switches to it when the camera is in another group and sends nothing when the camera is already there.
+
+#### Setting: Switch Speed
+
+How soon the camera group changes after the camera moves to another car. Defaults to **Normal**.
+
+- **Normal** (default) — waits a quarter of a second, so a quick run through several cars ends in one group change
+- **Fast** — waits a tenth of a second
+- **Instant** — does not wait. When you pick a car with a key or dial that sends iRacing the car itself, the car and the camera group change together, in a single cut. That covers the car number, position and My Car modes and the Car Selector. After any other car change, the group follows as soon as iRacing shows the new car: Next Car, Previous Car and the Track Order dial, which press iRacing's own keys, the Focus on Leader, Incident and Most Exciting modes, and changes made in iRacing itself
+
+Fast and Instant can change the group more than once when several cars go by quickly. In a paused replay, a group change that follows the car can take up to a fifth of a second longer.
 
 #### Setting: Camera Groups
 
@@ -263,7 +273,7 @@ When the dial mode is **Cycle Camera**, a checkbox grid lets you pick which came
 What a short or long press of the dial button does, chosen from:
 
 - **Change Camera** — switches to the next camera angle
-- **Auto Group on/off** — turns [Auto Group on Car Change](#auto-group-on-car-change) on or off, with this dial's own list (see [Auto Group Camera Groups](#setting-auto-group-camera-groups--pick) below)
+- **Auto Group on/off** — turns [Auto Group on Car Change](#auto-group-on-car-change) on or off, with this dial's own list (see [Auto Group Camera Groups](#setting-auto-group-camera-groups--pick--switch-speed) below)
 - **None** (default) — does nothing
 
 Both default to **None** (blind-safe). A press is classified when you release the dial — a hold past the [Long-press threshold](/docs/features/dials/#the-long-press-threshold) fires the Long Press action. Turning the dial while pressed cycles the target (a "push + turn") and never fires the press action. On a Mirabox knob, the same choices are offered on Push. The Focus My Car, Focus on Leader, Focus on Incident and Focus on Most Exciting gestures are now on the [Replay Control dial](/docs/actions/view-camera/replay-control/#setting-press-action--long-press).
@@ -274,8 +284,8 @@ With Long Press set to **Auto Group on/off**, holding past the threshold shows `
 
 Optional touch-strip gestures (Stream Deck+ only), each over the same set { Change Camera, Auto Group on/off, None }. Both default to **None** for VR safety. A Long Touch shows nothing while you hold it, since the Stream Deck app reports a touch only once it has ended.
 
-#### Setting: Auto Group Camera Groups / Pick
+#### Setting: Auto Group Camera Groups / Pick / Switch Speed
 
-Shown while any of the dial's gestures is set to **Auto Group on/off**. They are the dial's own list and pick order for [Auto Group on Car Change](#auto-group-on-car-change), apart from the dial's Camera Groups for Cycle Camera and from every button's, so a dial and a button can run different styles. **Pick** defaults to **In order**, and **Auto Group Camera Groups** has TV1, TV2 and TV3 ticked by default; both work as on the [button](#setting-pick).
+Shown while any of the dial's gestures is set to **Auto Group on/off**. They are the dial's own list, pick order and speed for [Auto Group on Car Change](#auto-group-on-car-change), apart from the dial's Camera Groups for Cycle Camera and from every button's, so a dial and a button can run different styles. **Pick** defaults to **In order**, **Switch Speed** to **Normal**, and **Auto Group Camera Groups** has TV1, TV2 and TV3 ticked by default; all three work as on the [button](#setting-pick).
 
-The automation the dial starts is the same single one a button starts: pressing the gesture again turns it off, and an Auto Group button or another dial takes it over. While this dial runs it, its touch strip (or the screen above a Mirabox knob) shows a small **A** badge in the top-right corner. Changing the dial's list or Pick applies at once while it runs, and setting every gesture on the dial to something other than Auto Group on/off turns it off.
+The automation the dial starts is the same single one a button starts: pressing the gesture again turns it off, and an Auto Group button or another dial takes it over. While this dial runs it, its touch strip (or the screen above a Mirabox knob) shows a small **A** badge in the top-right corner. Changing the dial's list, Pick or Switch Speed applies at once while it runs, and setting every gesture on the dial to something other than Auto Group on/off turns it off.

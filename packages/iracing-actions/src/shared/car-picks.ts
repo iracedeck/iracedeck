@@ -23,6 +23,9 @@
  * - **the focus one-shots and Switch by Position / Car Number**: the group and
  *   camera on screen when the send goes out, `1` for a number telemetry lacks;
  *   with no telemetry at all when it goes out, nothing is sent.
+ *
+ * While Auto Group runs at Instant, a send that names a car takes the next
+ * camera group along instead ({@link carPickGroup}, #1989).
  */
 import { CAR_SELECTOR_PROFILE, requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import { getCommands } from "@iracedeck/deck-iracing";
@@ -37,6 +40,7 @@ import type { ILogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
+import { carPickGroup } from "./car-pick-group.js";
 import { dropPendingSelectIntent, setSelectIntent } from "./car-select-intent.js";
 import { availableProfilesForDevice, isSelectorGridProfile } from "./profile-entries.js";
 
@@ -301,11 +305,47 @@ export function sendCarNumberStep(direction: CarCycleDirection, reads: CarPickRe
 
 /**
  * The camera to a car by its raw number, group and camera kept
- * (`switchNum(raw, 0, 0)`): the dials' Car # and Position modes, and the
- * shared form of my car and the step. Returns what the SDK returned.
+ * (`switchNum(raw, 0, 0)`): the dials' Car # and Position modes, the Car
+ * Selector's focus press, and the shared form of my car and the step. Returns
+ * what the SDK returned.
  */
 export function sendCarNumber(carNumberRaw: number): boolean {
-  return getCommands().camera.switchNum(carNumberRaw, 0, 0);
+  return sendCar(carNumberRaw, { groupNum: 0, cameraNum: 0 }, (groupNum, cameraNum) =>
+    getCommands().camera.switchNum(carNumberRaw, groupNum, cameraNum),
+  );
+}
+
+/**
+ * Sends a pick of a car at `angle`, or at the camera group Auto Group
+ * wants with it (#1989, {@link carPickGroup}), so the car and the group change
+ * in one cut. Every send here that names a car goes through this. A pick whose
+ * car is not known (`null`) takes no group along: Auto Group could not tell the
+ * change it makes from any other, and answers it once the car shows.
+ */
+function sendCar(
+  carNumberRaw: number | null,
+  angle: { groupNum: number; cameraNum: number },
+  send: (groupNum: number, cameraNum: number) => boolean,
+): boolean {
+  const auto = carNumberRaw === null ? null : carPickGroup(carNumberRaw);
+  const success =
+    auto === null || auto.groupNum === null ? send(angle.groupNum, angle.cameraNum) : send(auto.groupNum, 0);
+
+  auto?.sent(success);
+
+  return success;
+}
+
+/**
+ * The raw number of the car in race position `position` by iRacing's official
+ * order (`CarIdxPosition`), the order `switchPos` resolves; null when no car
+ * or no roster entry is found.
+ */
+function carNumberRawInPosition(position: number, telemetry: TelemetryData, sessionInfo: unknown): number | null {
+  // 0 is what every car without a position reads, so it names none.
+  const carIdx = position > 0 ? (telemetry.CarIdxPosition?.indexOf(position) ?? -1) : -1;
+
+  return carIdx === -1 ? null : getCarNumberRawFromSessionInfo(sessionInfo, carIdx);
 }
 
 /**
@@ -343,8 +383,10 @@ export function sendSwitchByPosition(position: number, reads: CarPickReads): voi
     return;
   }
 
-  const { groupNum, cameraNum } = angleOf(telemetry);
-  const success = getCommands().camera.switchPos(position, groupNum, cameraNum);
+  const carNumberRaw = carNumberRawInPosition(position, telemetry, reads.sessionInfo());
+  const success = sendCar(carNumberRaw, angleOf(telemetry), (groupNum, cameraNum) =>
+    getCommands().camera.switchPos(position, groupNum, cameraNum),
+  );
   reads.logger.info("Switch by position executed");
   reads.logger.debug(`Result: ${success}, position: ${position}`);
 }
@@ -383,8 +425,9 @@ export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, r
     return;
   }
 
-  const { groupNum, cameraNum } = angleOf(telemetry);
-  const success = getCommands().camera.switchNum(carNumberRaw, groupNum, cameraNum);
+  const success = sendCar(carNumberRaw, angleOf(telemetry), (groupNum, cameraNum) =>
+    getCommands().camera.switchNum(carNumberRaw, groupNum, cameraNum),
+  );
   reads.logger.info("Switch by car number executed");
   reads.logger.debug(`Result: ${success}, carNumber: ${carNumber}, carNumberRaw: ${carNumberRaw}`);
 }

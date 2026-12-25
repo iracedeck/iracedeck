@@ -241,6 +241,13 @@ describe("the Auto Group settings in the template (#1656)", () => {
     expect(pick.body).toContain('<option value="random">Random</option>');
   });
 
+  it.each(["autoGroupSpeed", "dial.autoGroupSpeed"])("offers %s as Normal, the default, Fast or Instant", (setting) => {
+    const speed = select(setting);
+
+    expect(speed.tag).toContain('default="normal"');
+    expect(speed.values).toEqual(["normal", "fast", "instant"]);
+  });
+
   it.each(["dial.pressAction", "dial.longPressAction", "dial.tapAction", "dial.longTouchAction"])(
     "offers Auto Group on/off last in %s, which still defaults to None",
     (setting) => {
@@ -260,8 +267,10 @@ describe("the Auto Group settings in the template (#1656)", () => {
     const dial = template.slice(template.indexOf('<div id="dial-auto-group-section"'));
 
     expect(keypad).toContain('setting="autoGroupPick"');
+    expect(keypad).toContain('setting="autoGroupSpeed"');
     expect(keypad).toContain('id="auto-group-grid"');
     expect(dial).toContain('setting="dial.autoGroupPick"');
+    expect(dial).toContain('setting="dial.autoGroupSpeed"');
     expect(dial).toContain('id="dial-auto-group-grid"');
   });
 });
