@@ -88,7 +88,7 @@ If you need to keep something on your clipboard, copy it again **after** using a
 
 The chat-send pipeline opens the chat window, pastes the message, presses Enter, then closes the chat window — each step on a short timer. On slower machines, under load, or when a clipboard-manager app briefly steals focus, the default timing can be too tight: the paste lands before the chat input is focused (text lost), Enter fires before the paste registers (empty or partial send), the keypress is dropped entirely, or the window closes before iRacing processes the message and keeps focus afterward.
 
-If you hit this, increase the three delays in the [Settings window](/docs/getting-started/settings/#delays), on the **Delays** tab under **Chat**:
+If you hit this, increase the three delays in the [Settings window](/docs/getting-started/settings/#general), on the **General** tab under **Chat**:
 
 - **Open → Paste delay** (default 200 ms) — the wait after opening chat before pasting.
 - **Paste → Enter delay** (default 200 ms) — the wait after pasting before pressing Enter.

@@ -51,6 +51,35 @@ describe("the General tab's Press Sounds card (#269)", () => {
   });
 });
 
+describe("the General tab's Replay and Chat cards (#2021)", () => {
+  const general = source.slice(
+    source.indexOf('id="pane-general"'),
+    source.indexOf("</section>", source.indexOf('id="pane-general"')),
+  );
+  const card = (title: string, partial: string): string =>
+    `<%- include('accordion', { title: '${title}', content: include('${partial}'), settingsWindow: true }) %>`;
+
+  it.each(["global-common-replay", "global-common-chat"])("includes %s exactly once on the whole page", (partial) => {
+    expect(source.split(`include('${partial}'`).length - 1).toBe(1);
+  });
+
+  it("places Replay, then Chat, between Press Sounds and Usage data", () => {
+    const cards = [
+      card("Press Sounds", "global-common-press-sounds"),
+      card("Replay", "global-common-replay"),
+      card("Chat", "global-common-chat"),
+      card("Usage data", "global-common-usage-data"),
+    ];
+
+    expect(general).toMatch(new RegExp(cards.map(escapeRegExp).join("\\s*")));
+  });
+
+  it("has no Delays tab or pane left", () => {
+    expect(parseNavPanes(source)).not.toContain("delays");
+    expect(source).not.toContain('id="pane-delays"');
+  });
+});
+
 describe("the Appearance tab's Deprecated Keys card (#1813)", () => {
   const appearance = source.slice(
     source.indexOf('id="pane-appearance"'),
