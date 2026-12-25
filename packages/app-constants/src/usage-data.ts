@@ -128,7 +128,7 @@ export interface UsageDataStatus {
 export interface UsageDataPreview {
   readonly status: UsageDataStatus;
   /**
-   * Every install ID this computer's daily summaries were or are sent under
+   * Every install ID this computer has had for its daily summaries, sent or not,
    * and Delete my data would name: the current one first, then the retired
    * ones, newest first, then any whose deletion is still waiting to be sent.
    * Kept apart from the report bodies because those need

@@ -94,7 +94,7 @@ The track and car IDs identify a track layout and a car model, never a driver, a
 
 ## See exactly what is sent
 
-The **Usage data** section of the Settings window's **General** tab has a **See exactly what's sent** button. It shows the next send, including today's summary while it is still being collected, and the last one that was sent, exactly as they go over the wire. It also names the IDs this computer has sent daily summaries under, whether sharing is on or off. The format is public too, in [iRaceDeck's source code](https://github.com/iracedeck/iracedeck/tree/master/packages/usage-report): a report with a field that is not described there is refused, both by iRaceDeck and by the server.
+The **Usage data** section of the Settings window's **General** tab has a **See exactly what's sent** button. It shows the next send, including today's summary while it is still being collected, and the last one that was sent, exactly as they go over the wire. It also names the IDs this computer has had for its daily summaries, the current one and any before it, whether sharing is on or off. The format is public too, in [iRaceDeck's source code](https://github.com/iracedeck/iracedeck/tree/master/packages/usage-report): a report with a field that is not described there is refused, both by iRaceDeck and by the server.
 
 ## Where it is stored and for how long
 
