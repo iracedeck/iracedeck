@@ -131,6 +131,7 @@ describe("the gh api guard", () => {
     `gh api graphql -f query='mutation { createRef(input: {repositoryId: "R", name: "refs/tags/v1.2.3", oid: "1"}) { clientMutationId } }'`,
     `gh api graphql -f n=refs/tags/v1 -f query='mutation($n: String!) { createRef(input: {name: $n, oid: "1"}) { clientMutationId } }'`,
     `gh api graphql -f query='mutation { a: createRef(input: {name: "refs/heads/x"}) { clientMutationId } b: createRef(input: $i) { clientMutationId } }'`,
+    `gh api graphql -f 'i[name]=refs/tags/v1' -f query='mutation($i: CreateRefInput!) { createRef(input: $i) { clientMutationId } }' && echo 'name: "refs/heads/x"'`,
     `gh api graphql -f query='mutation { updateRef(input: {refId: "R", oid: "1"}) { clientMutationId } }'`,
     `gh api graphql -f query='mutation { updateRefs(input: {refUpdates: [{name: "refs/tags/v1", afterOid: "1"}]}) { clientMutationId } }'`,
     `gh api graphql -f query='mutation { deleteRef(input: {refId: "R"}) { clientMutationId } }'`,

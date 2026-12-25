@@ -51,8 +51,8 @@ export const AT_FILING =
 export const GRAPHQL_MERGE = /\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
 /** The GraphQL mutations that make, move or delete a ref, a tag's among them. */
 const GRAPHQL_REF = /\b(?:createRef|updateRefs?|deleteRef)\b/g;
-/** A `name` argument in GraphQL text, and the branch it spells out, if it does. */
-const GRAPHQL_NAME = /\bname\s*:\s*(\\?"refs\/heads\/)?/g;
+/** A `createRef` whose own input spells out a branch; a name elsewhere in the command proves nothing. */
+const GRAPHQL_BRANCH = /\bcreateRef\s*\(\s*input\s*:\s*\{[^{}]*\bname\s*:\s*\\?"refs\/heads\//g;
 /** The GraphQL spellings of filing an issue, and of setting its milestone or assignees. */
 const GRAPHQL_FILES = /\bcreateIssue\b/;
 const GRAPHQL_OWNS = /\b(?:milestoneId|assigneeIds|addAssigneesToAssignable|replaceActorsForAssignable)\b/;
@@ -68,15 +68,10 @@ const TAG_ASK = {
 
 /**
  * Whether GraphQL text writes a ref that may be a tag: any of the mutations but
- * a `createRef` whose name is a spelled-out branch, since the others take the
- * ref by an id that does not say, and a name from a variable says nothing.
+ * a `createRef` of a spelled-out branch, since the others take the ref by an id
+ * that does not say, and a name from a variable says nothing.
  */
-function mayWriteTag(text) {
-  const writes = text.match(GRAPHQL_REF) ?? [];
-  if (!writes.length) return false;
-  const names = [...text.matchAll(GRAPHQL_NAME)];
-  return writes.some((w) => w !== "createRef") || names.length < writes.length || names.some(([, branch]) => !branch);
-}
+const mayWriteTag = (text) => (text.match(GRAPHQL_REF)?.length ?? 0) > (text.match(GRAPHQL_BRANCH)?.length ?? 0);
 
 /**
  * One `gh api` call as gh reads its words (`{ raw, word, known }`): `paths`,

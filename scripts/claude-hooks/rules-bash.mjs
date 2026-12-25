@@ -116,10 +116,11 @@ export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
 /**
  * What may run ahead of a push over the deploy key in the same command (#2011):
  * a `cd` and git commands that only look or fetch, chained. Anything else, a
- * script too, may move `master` after the hook has read it.
+ * script too, may move `master` after the hook has read it, and so may output
+ * written to a file (`>`, `--output`) or a program an option runs.
  */
 const ONLY_LOOKS_AHEAD =
-  /^\s*(?:(?:cd|git(?:\s+-C\s+[^\s;&|]+)?\s+(?:fetch|status|log|diff|show|rev-parse))(?=[\s;&])[^;&|\n$\x60:(]*(?:&&|;|\n)\s*)*$/;
+  /^\s*(?:(?:cd|git(?:\s+-C\s+[^\s;&|]+)?\s+(?:fetch|status|log|diff|show|rev-parse))(?=[\s;&])(?:(?!--(?:ou|upl|ext-))[^;&|\n$\x60:(>])*(?:&&|;|\n)\s*)*$/;
 /** The git commands that may leave another branch checked out, or give one another upstream. */
 const GIT_PICKS_REMOTE = gitVerb(
   String.raw`(?:(?:checkout|switch)\b|branch\s(?:[^|;&\n]*\s)?(?:-[a-zA-Z]*[umMcCf]|--(?:set-up|unset|move|copy|force|track)))`,
