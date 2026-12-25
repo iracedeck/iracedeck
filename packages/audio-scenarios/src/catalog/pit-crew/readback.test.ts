@@ -1195,7 +1195,7 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
 });
 
 // Issue #1869: on the pit approach the sim can arm autofuel and wipe the fuel
-// request one tick after the readback was built, so the autofuel line is the
+// request while the readback is on the air, so the autofuel line is the
 // correction to it. It waits behind the readback as the heavier line, for as
 // long as the readback itself may wait, and is dropped when it comes to play
 // if the plan or the car has moved on.
