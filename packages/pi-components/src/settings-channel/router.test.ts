@@ -457,4 +457,47 @@ describe("createSettingsChannelRouter", () => {
     expect(h.router.state).toBe("bootstrapping");
     expect(h.host).toEqual([BOOTSTRAP, BOOTSTRAP]);
   });
+
+  it("a stale page's unrelated save on the loopback leaves alone what it did not touch (#1931)", () => {
+    const h = harness();
+    h.router.onHostOpen();
+    h.router.onHostMessage(hostReply({ _settingsChannel: CHANNEL }));
+    h.loopOpen();
+    h.loopMessage(hostReply({ usageDataEnabled: true, driverName: "a" }));
+    h.loop.length = 0;
+
+    // Meanwhile sharing was switched off elsewhere; sdpi saves its whole, older snapshot.
+    h.router.onPiSend({ event: "setGlobalSettings", payload: { usageDataEnabled: true, driverName: "b" } });
+
+    expect(h.loop).toEqual([{ event: "setGlobalSettings", payload: { driverName: "b" } }]);
+  });
+
+  it("rebases onto what the page was handed, not onto a host push it never saw", () => {
+    const h = harness();
+    h.router.onHostOpen();
+    h.router.onHostMessage(hostReply({ a: 1, b: 1 })); // fallback: delivered
+    h.router.onHostMessage(hostReply({ _settingsChannel: CHANNEL, a: 1, b: 1 })); // delivered, then connecting
+    h.router.onHostMessage(hostReply({ _settingsChannel: CHANNEL, a: 1, b: 2 })); // connecting: not delivered
+    h.router.onPiSend({ event: "setGlobalSettings", payload: { _settingsChannel: CHANNEL, a: 5, b: 1 } });
+    h.loopOpen();
+
+    expect(h.loop).toEqual([BOOTSTRAP, { event: "setGlobalSettings", payload: { a: 5 } }]);
+  });
+
+  it("asks again when a push crossed this page's save, so the page never stays on the old value", () => {
+    const h = harness();
+    h.router.onHostOpen();
+    h.router.onHostMessage(hostReply({ _settingsChannel: CHANNEL }));
+    h.loopOpen();
+    h.loopMessage(hostReply({ usageDataEnabled: false }));
+    h.loop.length = 0;
+
+    h.router.onPiSend({ event: "setGlobalSettings", payload: { usageDataEnabled: true } });
+    h.loopMessage(hostReply({ usageDataEnabled: false, other: 1 })); // sent before the save arrived
+    expect(h.loop).toEqual([{ event: "setGlobalSettings", payload: { usageDataEnabled: true } }, BOOTSTRAP]);
+
+    h.loopMessage(hostReply({ usageDataEnabled: true, other: 1 }));
+    expect(h.pi.at(-1)).toEqual(hostReply({ usageDataEnabled: true, other: 1 }));
+    expect(h.loop).toHaveLength(2);
+  });
 });
