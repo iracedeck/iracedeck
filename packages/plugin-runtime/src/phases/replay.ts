@@ -64,7 +64,7 @@ export function initReplay(core: Core): Replay {
   });
   // An own incident that reaches the Incident markers level gets a replay marker
   // too (#1854), under the same session scope; the level is read here, so a
-  // change applies to the next incident.
+  // change applies from the next rise.
   core.bus.subscribe("replay.incident", (ev) => {
     const rise = replaySessionStore.incidents.record(ev.data);
 
