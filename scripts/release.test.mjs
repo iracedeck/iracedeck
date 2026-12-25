@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import { isDryRun, main, parseReleaseVersion, releaseItArgs, releaseVersionArgs, withCi } from "./release.mjs";
@@ -183,6 +184,17 @@ describe("pnpm release:dry (main with a dry-run flag)", () => {
     expect(main(["--dry-run"], noCapture.deps)).toBe(1);
     expect(noCapture.errors()).toContain("EACCES");
     expect(noCapture.calls()).toHaveLength(1);
+  });
+});
+
+// #2011: GitHub lets only the deploy key behind `trunk` push to master and the
+// release tags, and a tag on GitHub starts the release build, so it must never
+// arrive without the commit it names.
+describe(".release-it.json's push", () => {
+  it("goes to trunk, the branch and the tag together or not at all", () => {
+    const { git } = JSON.parse(readFileSync(new URL("../.release-it.json", import.meta.url), "utf8"));
+
+    expect(git).toMatchObject({ push: true, pushRepo: "trunk", pushArgs: ["--follow-tags", "--atomic"] });
   });
 });
 

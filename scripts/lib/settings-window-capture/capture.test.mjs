@@ -314,6 +314,16 @@ describe("captureSettingsWindow", () => {
     expect(cdp.sent[metrics].params).toMatchObject({ width: 1172, height: 788, deviceScaleFactor: 2 });
   });
 
+  it("fixes the time zone before navigating, so a date reads the same on every machine", async () => {
+    const { deps, cdp } = createDeps();
+
+    await captureSettingsWindow(OPTIONS, deps);
+
+    const zone = cdp.sent.findIndex((c) => c.method === "Emulation.setTimezoneOverride");
+    expect(cdp.sent[zone]?.params).toEqual({ timezoneId: "UTC" });
+    expect(zone).toBeLessThan(cdp.sent.findIndex((c) => c.method === "Page.navigate"));
+  });
+
   it("serves the page with SimHub stubbed and external openers inert", async () => {
     const { deps } = createDeps();
 

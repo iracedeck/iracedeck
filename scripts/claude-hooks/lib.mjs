@@ -239,6 +239,42 @@ export function currentBranch(dir) {
   return r.ok ? r.out.trim() : undefined;
 }
 
+/**
+ * Where a `git push` in `dir` goes: `{ name, urls }`, the remote `named` or the
+ * one git picks for the current branch, and its push URLs, none for a remote
+ * git does not know. A URL written out gets the one the `url.*` rewrites make
+ * of it, and `tags` says whether `push.followTags` sends tags along.
+ */
+export function pushRemote(dir, named) {
+  const config = (key) => {
+    const r = git(["config", "--get", key], dir);
+    return r.ok ? r.out.trim() : "";
+  };
+  const branch = named ? "" : currentBranch(dir);
+  const name =
+    named ||
+    config(`branch.${branch}.pushRemote`) ||
+    config("remote.pushDefault") ||
+    config(`branch.${branch}.remote`) ||
+    "origin";
+  const r = git(["remote", "get-url", "--push", "--all", name], dir);
+  let urls = r.ok ? r.out.split(/\r?\n/).filter(Boolean) : [];
+  if (!r.ok && /[:/\\]/.test(name)) urls = [rewrittenUrl(name, dir)];
+  // git's own reading of it, where a key without a value is true; one git cannot read counts as set.
+  const follow = git(["config", "--type=bool", "--default", "false", "--get", "push.followTags"], dir);
+  return { name, urls, tags: !follow.ok || follow.out.trim() !== "false" };
+}
+
+/** `url` as git's `url.<base>.pushInsteadOf` and, where none applies, `insteadOf` rewrite it for a push. */
+function rewrittenUrl(url, dir) {
+  const r = git(["config", "--get-regexp", String.raw`^url\..*\.(push)?insteadof$`], dir);
+  const rules = (r.ok ? r.out.split(/\r?\n/) : [])
+    .map((line) => /^url\.(.*)\.(pushinsteadof|insteadof) (.*)$/i.exec(line))
+    .filter((m) => m && url.startsWith(m[3]))
+    .sort((a, b) => b[2].length - a[2].length || b[3].length - a[3].length);
+  return rules.length ? rules[0][1] + url.slice(rules[0][3].length) : url;
+}
+
 /** `[{ path, head, branch }]` for every worktree of the repo containing `dir`. */
 export function listWorktrees(dir) {
   const r = git(["worktree", "list", "--porcelain"], dir);

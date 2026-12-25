@@ -32,6 +32,8 @@ const FLAGS = new Set(["--admin", "--check"]);
 export function parseArgs(argv) {
   const [number, ...more] = argv.filter((a) => !FLAGS.has(a));
   if (more.length || !/^[1-9]\d*$/.test(number ?? "")) return undefined;
+  // Past this, Number() rounds to another PR's number.
+  if (!Number.isSafeInteger(Number(number))) return undefined;
   return { number: Number(number), admin: argv.includes("--admin"), check: argv.includes("--check") };
 }
 

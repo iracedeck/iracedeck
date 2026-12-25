@@ -4,6 +4,8 @@
     "tagName": "v${version}",
     "tagAnnotation": "Release v${version}",
     "push": true,
+    "pushRepo": "trunk",
+    "pushArgs": ["--follow-tags", "--atomic"],
     "requireCleanWorkingDir": true
   },
   "npm": {

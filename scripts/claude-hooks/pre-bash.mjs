@@ -16,6 +16,7 @@ import {
   linkTargets,
   mainRepoRoot,
   originMasterFresh,
+  pushRemote,
   readIndexFile,
   readInput,
   readRepoFile,
@@ -49,6 +50,8 @@ const memo = (fn) => {
 setHookDeadline(Date.now() + 50_000);
 const input = await readInput();
 const command = input.tool_input?.command;
+const MASTER_NEWS = ["log", "-m", "--format=", "--name-only", "--no-renames", "--no-relative", "master"];
+
 if (typeof command === "string" && command.trim()) {
   const cwd = input.cwd ?? process.cwd();
   const ctx = {
@@ -85,6 +88,15 @@ if (typeof command === "string" && command.trim()) {
     // Every path the branch changes since it left origin/master, `undefined` when git cannot say (#2011).
     branchFiles: memo((dir) => {
       const res = git(["diff", "--name-only", "--no-renames", "origin/master...HEAD"], dir);
+      return res.ok ? lines(res) : undefined;
+    }),
+    // Where a push goes (#2011): the remote named, or the one git picks for the branch, with its push URLs.
+    pushRemote: memo((dir, named) => pushRemote(dir, named)),
+    // What the commits GitHub lacks change on master, each commit's own files, a
+    // merge's against every parent. A push to trunk moves trunk/master alone, and
+    // the glob, which git needs to name one ref, matches nothing without that remote.
+    masterNews: memo((dir) => {
+      const res = git([...MASTER_NEWS, "--not", "origin/master", "--remotes=trunk/maste[r]"], dir);
       return res.ok ? lines(res) : undefined;
     }),
     // Already in HEAD means this commit AMENDS the spec rather than adding it.
