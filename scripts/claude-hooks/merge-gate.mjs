@@ -73,8 +73,11 @@ export function reviewDecision(reviews) {
 /** The newest of a non-empty list: gh lists reviews oldest first, and `submittedAt` decides when both carry it. */
 const newestReview = (reviews) => reviews.reduce((a, b) => ((b.submittedAt ?? "") >= (a.submittedAt ?? "") ? b : a));
 
-/** The check `scripts/merge-gate-check.mjs` posts, which this gate never waits for: it judges the same itself. */
+/** The required check `scripts/merge-gate-check.mjs` posts, and the job in `merge-gate.yml` that runs it. */
 export const MERGE_GATE_CHECK = "Merge gate";
+export const MERGE_GATE_JOB = "Judge the review";
+/** What this gate never waits for: it judges the same itself, and a job that failed once stays red beside a later pass. */
+const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB]);
 
 /**
  * What the PR's reviews lack for a merge, and whether the head still has to be
@@ -88,14 +91,14 @@ function reviewProblems(pr, bot) {
     problems.push(`no CodeRabbit review at head ${pr.headRefOid.slice(0, 9)}`);
     return { problems, rebaseCheck: false };
   }
-  const atHead = bot.filter((r) => r.commit?.oid === pr.headRefOid);
+  const newest = newestReview(bot).state;
   if (!bot.some((r) => r.state === "APPROVED")) problems.push("CodeRabbit has never approved this PR");
-  // An approval survives a push, so it must not carry a review of this head that withheld one.
-  else if (atHead.length && newestReview(atHead).state !== "APPROVED")
+  // An approval survives a push, so it must not carry a later review that withheld one, whatever was pushed since.
+  else if (newest !== "APPROVED")
     problems.push(
-      `CodeRabbit's newest review of this head is ${newestReview(atHead).state}, not an approval (ask \`@coderabbitai review\` once its points are answered)`,
+      `CodeRabbit's newest review is ${newest}, not an approval (ask \`@coderabbitai review\` once its points are answered)`,
     );
-  return { problems, rebaseCheck: atHead.length === 0 };
+  return { problems, rebaseCheck: !bot.some((r) => r.commit?.oid === pr.headRefOid) };
 }
 
 /**
@@ -823,7 +826,7 @@ export function mergeGateVerdict(c, ctx) {
     problems.push(...review.problems);
     rebaseCheck = review.rebaseCheck;
   }
-  const rollup = (pr.statusCheckRollup ?? []).filter((x) => checkName(x) !== MERGE_GATE_CHECK);
+  const rollup = (pr.statusCheckRollup ?? []).filter((x) => !OWN_CHECKS.has(checkName(x)));
   const pending = rollup.filter((x) => classifyCheck(x) === "pending").map(checkName);
   const bad = rollup.filter((x) => classifyCheck(x) !== "pending" && classifyCheck(x) !== "ok").map(checkName);
   if (rollup.length === 0) problems.push("no checks reported at all");

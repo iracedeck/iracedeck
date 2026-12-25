@@ -4,9 +4,11 @@
  * `reviewVerdict` in `claude-hooks/merge-gate.mjs` says. Run by
  * `.github/workflows/merge-gate.yml` from `master`'s copy, never the PR's.
  *
- * The check stays in progress while the review is missing, which GitHub holds a
- * merge back for as it does a red one, so a PR waiting for its review does not
- * read as broken. It is red only when the PR cannot be read.
+ * It is a commit status, not a check run: the newest status of a name is the one
+ * that counts, so a later verdict replaces an earlier one, while GitHub does not
+ * say that a finished check run can be opened again. It is pending while the
+ * review is missing, which holds a merge back as a red one does without the PR
+ * reading as broken, and red only when the PR could not be judged.
  *
  * Spec: `docs/superpowers/specs/2026-12-25-issue-2011-protect-master.md`.
  */
@@ -20,9 +22,9 @@ import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { MERGE_GATE_CHECK, reviewVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
-/** The GitHub Actions app, whose token posts the check and which the ruleset names as its source. */
-const ACTIONS_APP = 15368;
 const PER_PAGE = 100;
+/** The longest description GitHub takes on a status. */
+const DESCRIPTION_MAX = 140;
 
 /**
  * The PRs an event is about: its own, the one a run by hand names, or, for a
@@ -44,14 +46,21 @@ export function eventPrs(event, read) {
   }
 }
 
-/** The check run's fields for a PR that passes (`why` null), waits for its review, or could not be read. */
-export function checkFields({ why, unread }) {
-  if (unread)
-    return { status: "completed", conclusion: "failure", output: { title: "Could not be read", summary: why } };
-  if (why) return { status: "in_progress", output: { title: "Waiting for its review", summary: why } };
-  const summary = "CodeRabbit approved this head, or the pull request is one that needs no approval.";
-  return { status: "completed", conclusion: "success", output: { title: "Reviewed", summary } };
-}
+/**
+ * `text` on one line with its control characters escaped. A file name in a
+ * reason comes from the PR, and a line of the log that begins with `::` is a
+ * command to the runner.
+ */
+const oneLine = (text) => String(text).replace(/\p{Cc}/gu, (c) => JSON.stringify(c).slice(1, -1));
+
+const status = (state, text) => {
+  const description = oneLine(text);
+  return {
+    context: MERGE_GATE_CHECK,
+    state,
+    description: description.length > DESCRIPTION_MAX ? `${description.slice(0, DESCRIPTION_MAX - 1)}…` : description,
+  };
+};
 
 /** Judges one PR and posts the check on the head it judged; returns the line to log. `deps` holds the reads and `post`. */
 export async function checkPr(number, deps) {
@@ -59,19 +68,17 @@ export async function checkPr(number, deps) {
   if (!raw?.head?.sha) throw new Error(`could not read PR #${number}`);
   if (raw.state !== "open" || raw.base.ref !== MAIN_BRANCH)
     return `PR #${number} is not an open one into ${MAIN_BRANCH}.`;
-  const pr = await deps.readPr(number);
-  const why = pr
-    ? reviewVerdict(pr, deps.gate, deps.cwd)
-    : "GitHub's answers about this pull request were incomplete: re-run the failed Merge gate workflow.";
-  const head = pr?.headRefOid ?? raw.head.sha;
-  const runs = deps.read(
-    `repos/${HOME_REPO}/commits/${head}/check-runs?check_name=${encodeURIComponent(MERGE_GATE_CHECK)}`,
-  );
-  // One run per head, moved on as the reviews change: a second one would leave the first beside it.
-  const own = runs?.check_runs?.find((r) => r.app?.id === ACTIONS_APP);
-  deps.post(own?.id, { name: MERGE_GATE_CHECK, head_sha: head, ...checkFields({ why, unread: !pr }) });
-  if (!pr) throw new Error(`PR #${number}: ${why}`);
-  return why ?? `PR #${number} at ${head} has the review it needs.`;
+  let pr, why;
+  try {
+    pr = await deps.readPr(number);
+    if (!pr) throw new Error("GitHub's answers about it were incomplete");
+    why = reviewVerdict(pr, deps.gate, deps.cwd);
+  } catch (e) {
+    deps.post(raw.head.sha, status("error", "Could not be judged: re-run the failed Merge gate workflow."));
+    throw new Error(`PR #${number}: ${e.message}`, { cause: e });
+  }
+  deps.post(pr.headRefOid, why ? status("pending", why) : status("success", "It has the review its merge needs."));
+  return oneLine(why ?? `PR #${number} at ${pr.headRefOid} has the review it needs.`);
 }
 
 function realDeps() {
@@ -81,16 +88,17 @@ function realDeps() {
   return {
     cwd,
     read,
-    readPr: (number) => readPr(read, HOME_REPO, number),
+    readPr: (number) => readPr(read, HOME_REPO, number, { reviewOnly: true }),
     gate: {
       replayRebase,
       prChangedFiles,
       baseChangedSince: (n, since, dir) => baseChangedSince(n, since, dir, home),
       prComments: (n, dir) => prComments(n, dir, home),
     },
-    post: (id, fields) => {
-      const at = `repos/${HOME_REPO}/check-runs${id ? `/${id}` : ""}`;
-      const res = gh(["api", "-X", id ? "PATCH" : "POST", at, "--input", "-"], cwd, { input: JSON.stringify(fields) });
+    post: (sha, fields) => {
+      const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: run } = process.env;
+      const input = JSON.stringify({ ...fields, target_url: `${server}/${repo}/actions/runs/${run}` });
+      const res = gh(["api", `repos/${HOME_REPO}/statuses/${sha}`, "--input", "-"], cwd, { input });
       if (!res.ok) throw new Error(`could not post the check: ${(res.err || res.out).trim()}`);
     },
   };
@@ -104,7 +112,7 @@ async function main() {
       console.log(await checkPr(number, deps));
     } catch (e) {
       // The others are still judged.
-      console.log(`::error::${e.message}`);
+      console.log(`::error::${oneLine(e.message)}`);
       process.exitCode = 1;
     }
   }

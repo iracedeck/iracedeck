@@ -61,7 +61,7 @@ async function run(argv, read = github(), gate = {}) {
   const code = await mergePr(argv, {
     cwd: "/repo/master",
     log: (line) => lines.push(line),
-    readPr: (n) => readPr(read, REPO, n, async () => {}),
+    readPr: (n) => readPr(read, REPO, n, { wait: async () => {} }),
     merge: (...args) => (merges.push(args), { ok: true, out: "", err: "" }),
     gate: { baseChangedSince: (n, since) => baseMovedSince(read, REPO, n, since), ...gate },
   });
@@ -203,8 +203,15 @@ describe("the REST reads", () => {
     const wait = vi.fn(async () => {});
     const read = (path) =>
       /\/pulls\/7$/.test(path) ? withPr({ mergeable_state: states.shift() })(path) : github()(path);
-    expect((await readPr(read, REPO, 7, wait)).mergeStateStatus).toBe("CLEAN");
+    expect((await readPr(read, REPO, 7, { wait })).mergeStateStatus).toBe("CLEAN");
     expect(wait).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads a PR for its review alone without its merge state or checks", async () => {
+    const paths = [];
+    const read = (at) => (paths.push(at), withPr({ mergeable_state: "unknown" })(at));
+    expect(await readPr(read, REPO, 7, { reviewOnly: true })).toMatchObject({ number: 7, state: "OPEN" });
+    expect(paths.filter((p) => p.includes("/commits/"))).toEqual([]);
   });
 
   it("reads every page of a list, and none of one too long to read whole", async () => {

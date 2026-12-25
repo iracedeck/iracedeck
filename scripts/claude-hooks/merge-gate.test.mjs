@@ -553,8 +553,7 @@ describe("gh pr merge", () => {
         },
         {
           author: { login: "coderabbitai" },
-          state: "COMMENTED",
-          body: "Actionable comments posted: 1",
+          state: "APPROVED",
           commit: { oid: reviewedOid },
           submittedAt: "2026-10-03T10:00:00Z",
         },
@@ -569,8 +568,7 @@ describe("gh pr merge", () => {
       pr.reviews = [
         {
           author: { login: "coderabbitai" },
-          state: "COMMENTED",
-          body: "Actionable comments posted: 1",
+          state: "APPROVED",
           commit: { oid: reviewedOid },
           submittedAt: "2026-10-03T10:00:00Z",
         },
@@ -1555,13 +1553,16 @@ describe("gh pr merge", () => {
     });
   });
 
-  it("does not let an earlier approval carry a review of this head that withheld one (#2011)", () => {
+  it("does not let an earlier approval carry a later review that withheld one (#2011)", () => {
     const merge = `gh pr merge 7 --squash --match-head-commit ${head}`;
     const [approval] = green().reviews;
     const earlier = { ...approval, commit: { oid: "2".repeat(40) }, submittedAt: "2026-12-25T10:00:00Z" };
     const comment = { ...approval, state: "COMMENTED", body: "One point.", submittedAt: "2026-12-25T11:00:00Z" };
     const reviewed = (...reviews) => ctx({ prView: () => ({ ...green(), reviews }) });
-    expect(deny(merge, reviewed(earlier, comment))).toMatch(/newest review of this head is COMMENTED/);
+    expect(deny(merge, reviewed(earlier, comment))).toMatch(/newest review is COMMENTED/);
+    // Nor is it carried past a push: here a rebase of the head it was given.
+    const older = { ...comment, commit: { oid: "3".repeat(40) } };
+    expect(deny(merge, reviewed(earlier, older))).toMatch(/newest review is COMMENTED/);
     passes(merge, reviewed(earlier, comment, { ...approval, submittedAt: "2026-12-25T12:00:00Z" }));
   });
 
@@ -1569,7 +1570,8 @@ describe("gh pr merge", () => {
     const merge = `gh pr merge 7 --squash --match-head-commit ${head}`;
     const own = { __typename: "CheckRun", name: "Merge gate", status: "IN_PROGRESS", conclusion: "" };
     const checks = (...more) => ctx({ prView: () => ({ ...green(), statusCheckRollup: more }) });
-    passes(merge, checks(...green().statusCheckRollup, own));
+    const failed = { ...own, name: "Judge the review", status: "COMPLETED", conclusion: "FAILURE" };
+    passes(merge, checks(...green().statusCheckRollup, own, failed));
     expect(deny(merge, checks(own))).toMatch(/no checks reported at all/);
   });
 

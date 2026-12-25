@@ -40,22 +40,25 @@ const prAuthor = (user) =>
  * for GitHub to work out whether the PR can merge, and gives up on one it has
  * not: `UNKNOWN` would hide a BLOCKED or DIRTY PR from the gate. `read` takes
  * an API path and returns its JSON; `wait` is injected for the tests.
+ * `reviewOnly` leaves out the merge state and the checks, which the review's
+ * half of the gate never reads, so neither can make the PR unreadable.
  */
-export async function readPr(read, repo, number, wait = sleep) {
+export async function readPr(read, repo, number, { wait = sleep, reviewOnly = false } = {}) {
   let pr;
   for (let i = 0; i < MERGE_STATE_TRIES; i++) {
     if (i) await wait(MERGE_STATE_WAIT_MS);
     pr = read(`repos/${repo}/pulls/${number}`);
     if (!pr?.head?.sha || !pr.base?.sha) return undefined;
-    if (pr.state !== "open" || (pr.mergeable_state && pr.mergeable_state !== "unknown")) break;
+    if (reviewOnly || pr.state !== "open" || (pr.mergeable_state && pr.mergeable_state !== "unknown")) break;
   }
   const state = pr.merged ? "MERGED" : String(pr.state).toUpperCase();
   const mergeState = pr.mergeable_state ?? "unknown";
-  if (state === "OPEN" && mergeState === "unknown") return undefined;
+  if (!reviewOnly && state === "OPEN" && mergeState === "unknown") return undefined;
   const head = pr.head.sha;
   const reviews = allPages(read, `repos/${repo}/pulls/${number}/reviews`);
-  const runs = allPages(read, `repos/${repo}/commits/${head}/check-runs?filter=latest`, (page) => page?.check_runs);
-  const statuses = allPages(read, `repos/${repo}/commits/${head}/status`, (page) => page?.statuses);
+  const checks = (at, pick) => (reviewOnly ? [] : allPages(read, `repos/${repo}/commits/${head}/${at}`, pick));
+  const runs = checks("check-runs?filter=latest", (page) => page?.check_runs);
+  const statuses = checks("status", (page) => page?.statuses);
   if (!reviews || !runs || !statuses) return undefined;
   const views = reviews.map((r) => ({
     author: { login: r.user?.login },
