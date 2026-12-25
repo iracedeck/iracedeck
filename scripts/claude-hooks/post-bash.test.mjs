@@ -393,6 +393,15 @@ describe("post-bash.mjs acts on iracedeck/iracedeck only (#1527)", { timeout: 30
       expect(graphqlFor(calls)).toEqual(["n=1527"]);
     });
 
+    it("leaves the card alone after a spec pull request, whose issue has not been worked yet (#2011)", () => {
+      const { note, calls } = fireWithGh(
+        "gh pr merge 1529 --squash --admin",
+        merged("https://github.com/iracedeck/iracedeck/pull/1529", [], "docs(specs): decide y (#1527)"),
+      );
+      expect(note).toMatch(/A spec pull request: its Roadmap card stays/);
+      expect(graphqlFor(calls)).toEqual([]);
+    });
+
     it("moves the title's card when every closing issue is in another repository", () => {
       const { note, calls } = fireWithGh(
         "gh pr merge 1529 --squash",

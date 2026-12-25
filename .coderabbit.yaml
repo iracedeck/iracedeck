@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # Every PR here is authored as niklam, so all reviews share one per-author
 # allowance. A PR is reviewed once when it opens, then only on
-# `@coderabbitai review`; a `no-coderabbit` PR (Claude-facing prose only) is not
+# `@coderabbitai review`; a `no-coderabbit` PR (Claude-facing prose or specs only) is not
 # reviewed at all. The rules: `.claude/rules/code-review.md` (#1648, #1649).
 reviews:
   poem: true
@@ -15,6 +15,11 @@ reviews:
       - dependabot[bot]
     labels:
       - "!no-coderabbit"
+    # A spec pull request (#2011), told by its title so the label need not be
+    # there when it opens. A PR that only claims to be one gets no approval, so
+    # the merge gate, which reads the files, still refuses it.
+    ignore_title_keywords:
+      - "docs(specs):"
   tools:
     fbinfer:
       enabled: false

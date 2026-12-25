@@ -85,6 +85,13 @@ describe("merge-pr", () => {
     expect(r.said).toMatch(/move its Roadmap cards to Testing/);
   });
 
+  it("names no Roadmap move and no CI run after a spec pull request (#2011)", async () => {
+    const r = await run(["7"], withPr({ title: "docs(specs): decide y (#6)" }));
+    expect(r.code).toBe(0);
+    expect(r.said).toMatch(/card stays where it is/);
+    expect(r.said).not.toMatch(/Testing/);
+  });
+
   it("merges nothing under --check", async () => {
     expect(await run(["7", "--check"])).toMatchObject({ code: 0, merges: [] });
   });

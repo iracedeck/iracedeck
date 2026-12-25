@@ -74,6 +74,7 @@ describe("isNoReviewPath", () => {
       "scripts/CLAUDE.md",
       "packages/deck-core/CLAUDE.md",
       "packages/foo/CLAUDE.md",
+      "docs/superpowers/specs/2026-01-01-issue-1-x.md",
     ])
       expect(isNoReviewPath(file), file).toBe(true);
   });
@@ -107,6 +108,9 @@ describe("isNoReviewPath", () => {
       "packages/CLAUDE.md",
       "scripts/claude-hooks/CLAUDE.md",
       "docs/CLAUDE.md",
+      "docs/superpowers/specs/x.mjs",
+      "docs/superpowers/plans/x.md",
+      "docs/architecture/reviews/x.md",
     ])
       expect(isNoReviewPath(file), file).toBe(false);
   });
