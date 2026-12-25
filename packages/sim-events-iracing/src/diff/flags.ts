@@ -298,12 +298,12 @@ function resolveActiveFlags(
 
 /**
  * The most laps any car has completed on this tick, the player's own count
- * included; `-1` when no count is readable. A rise of its running maximum past its value at the white is the leader
- * starting the final lap. Read from the lap counters rather than from the
- * order or `leaderWhiteFired` (issue #1773): it needs no session info, holds
- * across a change of leader, and sees a leader who crosses on the player's own
- * tick. `leaderWhiteFired` says only that its callout was detected, and stays
- * false in each of those cases on purpose.
+ * included; `-1` when no count is readable. Its running maximum rising past
+ * the value at the white is the leader starting the final lap. Read from the
+ * lap counters rather than from the order or `leaderWhiteFired` (issue #1773):
+ * it needs no session info, holds across a change of leader, and sees a leader
+ * who crosses on the player's own tick. `leaderWhiteFired` says only that its
+ * callout was detected, and stays false in each of those cases on purpose.
  */
 function mostLapsCompleted(telemetry: TelemetryData): number {
   const counts = (telemetry.CarIdxLapCompleted as readonly number[] | undefined) ?? [];
