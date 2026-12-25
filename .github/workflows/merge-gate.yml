@@ -68,6 +68,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       # An earlier verdict must not stand when this one never came: GitHub down, or a checkout that hung.
+      # A run for every open pull request names none: nothing says that one changed, so their verdicts stand
+      # and the next run tries again.
       - if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
