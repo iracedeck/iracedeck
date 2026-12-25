@@ -73,11 +73,15 @@ export function reviewDecision(reviews) {
 /** The newest of a non-empty list: gh lists reviews oldest first, and `submittedAt` decides when both carry it. */
 const newestReview = (reviews) => reviews.reduce((a, b) => ((b.submittedAt ?? "") >= (a.submittedAt ?? "") ? b : a));
 
-/** The required check `scripts/merge-gate-check.mjs` posts, and the job in `merge-gate.yml` that runs it. */
+/**
+ * The required check `scripts/merge-gate-check.mjs` posts, the job in `merge-gate.yml` that runs it, and the
+ * empty one in `merge-gate-review.yml` that starts it.
+ */
 export const MERGE_GATE_CHECK = "Merge gate";
 export const MERGE_GATE_JOB = "Judge the review";
+export const MERGE_GATE_SIGNAL = "Signal the merge gate";
 /** What this gate never waits for: it judges the same itself, and a job that failed once stays red beside a later pass. */
-const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB]);
+const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL]);
 
 /**
  * What the PR's reviews lack for a merge, and whether the head still has to be

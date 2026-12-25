@@ -1576,7 +1576,8 @@ describe("gh pr merge", () => {
     const own = { __typename: "CheckRun", name: "Merge gate", status: "IN_PROGRESS", conclusion: "" };
     const checks = (...more) => ctx({ prView: () => ({ ...green(), statusCheckRollup: more }) });
     const failed = { ...own, name: "Judge the review", status: "COMPLETED", conclusion: "FAILURE" };
-    passes(merge, checks(...green().statusCheckRollup, own, failed));
+    const signal = { ...failed, name: "Signal the merge gate", conclusion: "CANCELLED" };
+    passes(merge, checks(...green().statusCheckRollup, own, failed, signal));
     expect(deny(merge, checks(own))).toMatch(/no checks reported at all/);
   });
 

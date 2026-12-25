@@ -13,6 +13,7 @@ import {
   GITHUB_COMMITTER,
   MERGE_GATE_CHECK,
   MERGE_GATE_JOB,
+  MERGE_GATE_SIGNAL,
 } from "./claude-hooks/merge-gate.mjs";
 import { checkHead, eventHeads, judgeEvent } from "./merge-gate-check.mjs";
 
@@ -278,8 +279,9 @@ describe("its workflows", () => {
     expect(signal.jobs.signal.steps).toEqual([{ run: "true" }]);
   });
 
-  it("are joined by the signal's name, and the job has the name the guard skips, not the check's", () => {
+  it("are joined by the signal's name, and the jobs have the names the guard skips, not the check's", () => {
     expect(gate.jobs.judge.name).toBe(MERGE_GATE_JOB);
+    expect(signal.jobs.signal.name).toBe(MERGE_GATE_SIGNAL);
     expect(gate.on.workflow_run.workflows).toEqual([signal.name]);
     expect(Object.keys(signal.on).sort()).toEqual(["pull_request", "pull_request_review"]);
     expect(signal.on.pull_request.types).toEqual(["opened", "reopened", "synchronize", "edited", "closed"]);
