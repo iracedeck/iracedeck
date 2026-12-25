@@ -391,16 +391,19 @@ export class CameraCatalogList extends HTMLElement {
     this.dressBulkButton(scope);
 
     button.addEventListener("click", () => {
-      if (this.armedBulk?.scope === scope) {
-        this.clearArmedState();
+      const names = this.bulkNames(scope);
+      // A name can cross the age between the two presses with no push to say
+      // so; the press then confirms a count that is no longer true, and shows
+      // the new one instead of sending.
+      const confirmed = this.armedBulk?.scope === scope && sameNames(this.armedBulk.names, names);
+
+      this.clearArmedState();
+
+      if (confirmed) {
         sendToPlugin({ event: "cameraCatalogRemoveUnseen", days: this.bulkDays(scope) });
 
         return;
       }
-
-      this.clearArmedState();
-
-      const names = this.bulkNames(scope);
 
       if (names.length === 0) return;
 

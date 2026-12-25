@@ -375,6 +375,22 @@ describe("ird-camera-catalog-list", () => {
       expect(bulk("all").textContent).toBe("Remove all");
     });
 
+    it("asks again with the new count when a name crosses the age between the presses", () => {
+      // CrankItUp is past 90 days; drone gets there four seconds from now.
+      vi.setSystemTime(new Date("2026-12-30T11:59:56.000Z"));
+      publish(CATALOG);
+      bulk("unseen").click();
+      expect(bulk("unseen").textContent).toBe("Remove 1 group — are you sure?");
+
+      vi.advanceTimersByTime(5000);
+      bulk("unseen").click();
+      expect(send).not.toHaveBeenCalled();
+      expect(bulk("unseen").textContent).toBe("Remove 2 groups — are you sure?");
+
+      bulk("unseen").click();
+      expect(send).toHaveBeenCalledOnce();
+    });
+
     it("keeps its arm and focus over a push that changes nothing it counts", () => {
       publish(CATALOG);
       bulk("all").focus();
