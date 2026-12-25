@@ -423,10 +423,10 @@ export type RaceDistanceSide = {
   from: number | null;
   /** The lowest reading since; `null` before the first. A mark at or above it has passed. */
   low: number | null;
-  /** The session's total while followed, `null` until one was read. A higher one is laps added to the race. */
+  /** The session's total while followed, `null` until one was read. A higher lap total is laps added to the race. */
   total: number | null;
-  /** Consecutive ticks that showed more race than the side was followed with. */
-  risenTicks: number;
+  /** Consecutive ticks that showed more or less race than the side was followed with. */
+  changedTicks: number;
 };
 
 /**
@@ -450,7 +450,7 @@ export type RaceDistanceState = {
 
 /** Neither limit read yet (issue #1974): the initial state. */
 export function createRaceDistanceState(): RaceDistanceState {
-  const unread = (): RaceDistanceSide => ({ from: null, low: null, total: null, risenTicks: 0 });
+  const unread = (): RaceDistanceSide => ({ from: null, low: null, total: null, changedTicks: 0 });
 
   return { laps: unread(), time: unread(), halfway: null, resuming: false };
 }

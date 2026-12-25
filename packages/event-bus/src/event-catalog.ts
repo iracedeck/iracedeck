@@ -1674,8 +1674,7 @@ export type SimEventMap = {
   /**
    * The laps to go in a race came down to a mark (issue #939). Published only
    * in a race the lap limit ends, for the marks the race still had ahead when
-   * the player joined it or it went green; a drop over several marks publishes
-   * the smallest. The count is the race's, the lap the leader is on included,
+   * the player joined it or it went green. The count is the race's, the lap the leader is on included,
    * so it is the same for a lapped car. Each mark comes once, unless the race
    * is extended.
    */
@@ -1694,7 +1693,7 @@ export type SimEventMap = {
   /**
    * The time left in a race came down to a mark (issue #939): the timed
    * counterpart of `race.lapsRemaining.crossed`, published only in a race the
-   * clock ends, by the same rules.
+   * clock ends, by the same rules, and at most half a minute late.
    */
   "race.timeRemaining.crossed": SimEvent<
     "race.timeRemaining.crossed",
@@ -1702,9 +1701,8 @@ export type SimEventMap = {
       /** Minutes to go; a full hour is a multiple of 60. */
       minutes: RaceTimeRemainingMark;
       /**
-       * True when the race is half done at this mark, or within half a minute
-       * of it, so `race.halfway.crossed` says the same number. The mark may be
-       * published up to that long before or after it.
+       * True when `race.halfway.crossed` has just said the same number: at the
+       * same moment, or up to half a minute before this mark.
        */
       atHalfway: boolean;
     }
@@ -1713,8 +1711,9 @@ export type SimEventMap = {
    * The race is half done (issue #939), by the limit that ends it. Published
    * once per race, and again only if the race is extended; never when the
    * race's length is unknown, when the player joined past the midpoint, or in
-   * a race so short that under two laps or a minute are left there. Published
-   * ahead of a mark crossed at the same moment.
+   * a race so short that under two laps or a minute are left there. In a timed
+   * race it comes with a mark up to half a minute ahead of the midpoint that
+   * says the same minutes. Published ahead of a mark crossed at the same moment.
    */
   "race.halfway.crossed": SimEvent<
     "race.halfway.crossed",

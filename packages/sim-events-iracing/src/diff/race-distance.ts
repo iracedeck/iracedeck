@@ -17,14 +17,20 @@
  * whichever-ends-sooner rule), so a 10-lap race with a 23.7-hour clock never
  * publishes an hour. Both sides are still followed on every tick, so when the
  * verdict moves to the other side its passed marks stay passed. While the
- * verdict is `null`, not to be told yet, the tick is left out whole: a mark
- * reached meanwhile is published once the verdict is in, by the right side.
+ * verdict is `null`, not to be told yet (the first lap of a race with both
+ * limits), a side is only seeded: a mark reached meanwhile is published once
+ * the verdict is in, by the right side, if it is still true.
  *
  * **What a side remembers.** `low` is the lowest reading, and a mark is crossed
  * on the tick a reading reaches it while `low` was still above it. `from` is
  * the reading the side was followed from. The first reading after the green or
  * on connecting sets both without an event, so nothing already passed is ever
- * called. A drop over several marks publishes the smallest one only.
+ * called.
+ *
+ * **Only a mark that is still true is published**: at that very lap count, or
+ * within {@link TIME_MARK_LATE_S} of that time. After a stretch without a
+ * verdict, or a jump over several marks, one that is no longer true is passed
+ * in silence.
  *
  * **Halfway** is due on a side followed from above its midpoint once the
  * reading is at or below it, and is published once per race. Publishing on the
@@ -45,9 +51,10 @@
  * (30 laps, 30 minutes), and a driver must not hear the same number twice.
  * The mark is published with `atHalfway: true`, so its callout can leave the
  * moment to the halfway line, and still speak for a driver who turned that
- * line off. For a timed race the flag also covers a mark up to half a minute
- * either side of the midpoint, whose halfway line says the same number of
- * minutes. Halfway is published ahead of the mark on a tick with both.
+ * line off. In a timed race the two can lie up to half a minute apart and
+ * still be the same number of minutes: a mark just before the midpoint brings
+ * halfway forward to it, and one just after is flagged. Halfway is published
+ * ahead of the mark on a tick with both.
  *
  * Nothing is published for a midpoint with under {@link HALFWAY_MIN_LAPS} laps
  * or a minute left: the last lap is the leader's white flag's (`leader-white.ts`).
@@ -63,7 +70,9 @@
  *
  * **After a replay view** (`resetRaceDistanceForReplay` in `state.ts`) what was
  * published stays published, and the first reading back lowers `low` silently,
- * so a mark passed meanwhile is not called late.
+ * so a mark passed meanwhile is not called late. The side is followed anew
+ * when time was added meanwhile, or when the leader is back on the race's first
+ * lap: it was restarted.
  *
  * A full-course caution changes nothing: the race goes on counting down.
  *
@@ -94,14 +103,10 @@ import type { EmitFn } from "./types.js";
 /** How far the clock must rise above its lowest reading to be time added (seconds): more than any resync of it. */
 export const TIME_EXTENSION_MIN_S = 60;
 
-/**
- * How far the laps to go may stand above their lowest reading after a replay
- * view and still be the same count, a new leader a lap behind. More is a race
- * that was extended or restarted meanwhile, and is followed anew.
- */
-const RESUME_LAPS_SLACK = 1;
+/** How long after its moment a time mark is still published (seconds): it is still the nearest minute. */
+export const TIME_MARK_LATE_S = 30;
 
-/** Consecutive ticks a rise must hold to be an extended race: about a second at iRacing's 60 Hz. */
+/** Consecutive ticks a longer or shorter race must hold to be believed: about a second at iRacing's 60 Hz. */
 export const EXTENSION_CONFIRM_TICKS = 60;
 
 /** The fewest laps to go a midpoint is published with: at one the leader is starting the final lap. */
@@ -137,73 +142,106 @@ function midpoint({ left, total }: SideReading): number | null {
   return left === null || total === null || left > total ? null : total / 2;
 }
 
-/** Whether halfway is due on a side: not published yet, followed from above the midpoint, and now at or just past it. */
-function halfwayDue(slice: Readonly<RaceDistanceState>, side: Readonly<RaceDistanceSide>, left: number, half: number) {
+/**
+ * The reading halfway is published at in a timed race (seconds): the midpoint,
+ * or the mark just ahead of it that a line would give the same minutes.
+ */
+function timeHalfwayAt(half: number): number {
+  const sameMinutes = RACE_TIME_REMAINING_MARKS.find((mark) => mark === toMinutes(half));
+
+  return sameMinutes === undefined ? half : Math.max(half, sameMinutes * 60);
+}
+
+/** Whether halfway, at the reading `at`, is due on a side: not published yet, followed from above it, and just reached. */
+function halfwayDue(
+  slice: Readonly<RaceDistanceState>,
+  side: Readonly<RaceDistanceSide>,
+  { left, total }: SideReading,
+  at: number,
+): boolean {
   return (
     slice.halfway === null &&
+    left !== null &&
+    total !== null &&
     side.from !== null &&
-    side.from > half &&
-    left <= half &&
-    left >= half * 2 * HALFWAY_LATEST_SHARE
+    side.from > at &&
+    left <= at &&
+    left >= total * HALFWAY_LATEST_SHARE
   );
 }
 
-/** The smallest of `marks` the reading crossed, or `null`; `unit` is the size of one in the reading's own unit. */
-function smallestCrossed<M extends number>(
+/**
+ * The one of `marks` the reading reached and still tells the truth about, or
+ * `null`. `unit` is the size of one mark and `late` how far past it still
+ * counts, both in the reading's own unit. `late` is less than the distance
+ * between two marks, so at most one fits.
+ */
+function reachedMark<M extends number>(
   side: Readonly<RaceDistanceSide>,
   left: number,
   marks: readonly M[],
   unit: number,
+  late: number,
 ): M | null {
-  let smallest: M | null = null;
+  const { low } = side;
 
-  for (const mark of marks) {
-    const at = mark * unit;
+  if (low === null) return null;
 
-    if (side.low !== null && side.low > at && left <= at && (smallest === null || mark < smallest)) smallest = mark;
-  }
-
-  return smallest;
+  return marks.find((mark) => low > mark * unit && left <= mark * unit && left >= mark * unit - late) ?? null;
 }
 
 /**
  * The side after this tick's reading, and whether the reading confirmed an
- * extended race. `added` is whether it shows more race than the side was
- * followed with.
+ * extended race. `change` is whether it shows more or less race than the side
+ * was followed with; a race confirmed shorter only has its total recorded.
  */
 function advance(
   side: Readonly<RaceDistanceSide>,
   { left, total }: SideReading,
-  added: boolean,
+  change: "more" | "less" | null,
 ): { side: RaceDistanceSide; extended: boolean } {
   if (left === null) return { side: { ...side }, extended: false };
 
   if (side.low === null) return { side: follow({ left, total }), extended: false };
 
-  const risenTicks = added ? side.risenTicks + 1 : 0;
+  const changedTicks = change === null ? 0 : side.changedTicks + 1;
+  const confirmed = changedTicks >= EXTENSION_CONFIRM_TICKS;
 
-  if (risenTicks >= EXTENSION_CONFIRM_TICKS) return { side: follow({ left, total }), extended: true };
+  if (confirmed && change === "more") return { side: follow({ left, total }), extended: true };
 
   return {
-    side: { from: side.from, low: Math.min(side.low, left), total: side.total ?? total, risenTicks },
+    side: {
+      from: side.from,
+      low: Math.min(side.low, left),
+      total: confirmed ? total : (side.total ?? total),
+      changedTicks: confirmed ? 0 : changedTicks,
+    },
     extended: false,
   };
 }
 
-/** A side followed anew from this reading. */
-function follow({ left, total }: SideReading): RaceDistanceSide {
-  return { from: left, low: left, total, risenTicks: 0 };
+/** A side that has no reading yet, seeded with this one; any other as it was. */
+function seed(side: RaceDistanceSide, reading: SideReading): RaceDistanceSide {
+  return side.low === null && reading.left !== null ? follow(reading) : side;
 }
 
-/** The side on the first reading after a replay view: lowered without an event, or followed anew (see the module header). */
-function resume(side: Readonly<RaceDistanceSide>, reading: SideReading, slack: number): RaceDistanceSide {
+/** A side followed anew from this reading. */
+function follow({ left, total }: SideReading): RaceDistanceSide {
+  return { from: left, low: left, total, changedTicks: 0 };
+}
+
+/**
+ * The side on the first reading after a replay view: lowered without an event,
+ * or followed anew when the race `restarted` meanwhile.
+ */
+function resume(side: Readonly<RaceDistanceSide>, reading: SideReading, restarted: boolean): RaceDistanceSide {
   const { left } = reading;
 
   if (left === null) return { ...side };
 
-  if (side.low === null || left > side.low + slack) return follow(reading);
+  if (side.low === null || restarted) return follow(reading);
 
-  return { from: left, low: Math.min(side.low, left), total: side.total ?? reading.total, risenTicks: 0 };
+  return { from: left, low: Math.min(side.low, left), total: side.total ?? reading.total, changedTicks: 0 };
 }
 
 /**
@@ -235,7 +273,7 @@ export function diffRaceDistance(
 
   const clock = telemetry.SessionTimeRemain;
 
-  if (binding === null || isPostRace(telemetry) || (typeof clock === "number" && clock <= 0)) return;
+  if (isPostRace(telemetry) || (typeof clock === "number" && clock <= 0)) return;
 
   const laps: SideReading = {
     left: resolveLapsRemaining(telemetry) || null,
@@ -246,16 +284,26 @@ export function diffRaceDistance(
     total: readTotal(telemetry.SessionTimeTotal, IRSDK_UNLIMITED_TIME),
   };
 
+  // The clock follows nobody, so a clear rise of it is more race. A rise of the
+  // lap counter can be a new leader further back: only a new total tells, or,
+  // after a replay view, a leader back on the first lap.
+  const moreTime = time.left !== null && slice.time.low !== null && time.left >= slice.time.low + TIME_EXTENSION_MIN_S;
+
+  if (binding === null) {
+    slice.laps = seed(slice.laps, laps);
+    slice.time = seed(slice.time, time);
+
+    return;
+  }
+
   if (slice.resuming) {
-    const nextLaps = resume(slice.laps, laps, RESUME_LAPS_SLACK);
-    const nextTime = resume(slice.time, time, TIME_EXTENSION_MIN_S);
-    const [before, after] = binding === "laps" ? [slice.laps, nextLaps] : [slice.time, nextTime];
+    const lapsRestarted =
+      laps.left !== null && slice.laps.low !== null && laps.left > slice.laps.low && laps.left === laps.total;
 
-    // Followed anew from a higher reading: another race distance, whose midpoint is still to come.
-    if (before.low !== null && after.low !== null && after.low > before.low) slice.halfway = null;
+    if (binding === "laps" ? lapsRestarted : moreTime) slice.halfway = null;
 
-    slice.laps = nextLaps;
-    slice.time = nextTime;
+    slice.laps = resume(slice.laps, laps, lapsRestarted);
+    slice.time = resume(slice.time, time, moreTime);
     slice.resuming = false;
 
     return;
@@ -266,10 +314,13 @@ export function diffRaceDistance(
   if (binding === "laps") halfway = publishLaps(slice, laps, emit, logger);
   else if (binding === "time") halfway = publishTime(slice, time, emit, logger);
 
-  const lapsAdded = laps.total !== null && slice.laps.total !== null && laps.total > slice.laps.total;
-  const timeAdded = time.left !== null && slice.time.low !== null && time.left >= slice.time.low + TIME_EXTENSION_MIN_S;
-  const nextLaps = advance(slice.laps, laps, lapsAdded);
-  const nextTime = advance(slice.time, time, timeAdded);
+  const lapsChange = Math.sign((laps.total ?? 0) - (slice.laps.total ?? laps.total ?? 0));
+  const nextLaps = advance(
+    slice.laps,
+    laps,
+    laps.total === null || lapsChange === 0 ? null : lapsChange > 0 ? "more" : "less",
+  );
+  const nextTime = advance(slice.time, time, moreTime ? "more" : null);
 
   if ((binding === "laps" && nextLaps.extended) || (binding === "time" && nextTime.extended)) {
     halfway = null;
@@ -295,11 +346,11 @@ function publishLaps(
 
   const half = midpoint(reading);
 
-  const atMidpoint = half !== null && left >= HALFWAY_MIN_LAPS && halfwayDue(slice, slice.laps, left, half);
+  const atMidpoint = half !== null && left >= HALFWAY_MIN_LAPS && halfwayDue(slice, slice.laps, reading, half);
 
   if (atMidpoint) publishHalfway({ unit: "laps", remaining: left }, emit, logger);
 
-  const count = smallestCrossed(slice.laps, left, RACE_LAPS_REMAINING_MARKS, 1);
+  const count = reachedMark(slice.laps, left, RACE_LAPS_REMAINING_MARKS, 1, 0);
 
   if (count !== null) {
     // Whole laps: a mark at the midpoint is crossed on the midpoint's own tick.
@@ -325,18 +376,15 @@ function publishTime(
   const half = midpoint(reading);
 
   const remaining = toMinutes(left);
-  const atMidpoint = half !== null && remaining >= 1 && halfwayDue(slice, slice.time, left, half);
+  const atMidpoint = half !== null && remaining >= 1 && halfwayDue(slice, slice.time, reading, timeHalfwayAt(half));
 
   if (atMidpoint) publishHalfway({ unit: "minutes", remaining }, emit, logger);
 
-  const minutes = smallestCrossed(slice.time, left, RACE_TIME_REMAINING_MARKS, 60);
+  const minutes = reachedMark(slice.time, left, RACE_TIME_REMAINING_MARKS, 60, TIME_MARK_LATE_S);
 
   if (minutes !== null) {
-    // The mark the halfway line says, which may be crossed some seconds before
-    // the midpoint (still ahead) or after it (already published, in minutes).
-    const said = slice.halfway === "minutes" || (slice.halfway === null && half !== null && half < left);
-    const sameNumber = said && half !== null && toMinutes(half) === minutes;
-    const atHalfway = atMidpoint || sameNumber;
+    // Said on this tick, or up to half a minute ago when the midpoint came first.
+    const atHalfway = atMidpoint || (slice.halfway === "minutes" && half !== null && toMinutes(half) === minutes);
 
     emit({ event: "race.timeRemaining.crossed", data: { minutes, atHalfway } });
     logger.info("Race distance mark");

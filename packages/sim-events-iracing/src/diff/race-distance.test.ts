@@ -94,14 +94,17 @@ describe("diffRaceDistance: the marks", () => {
     expect(time(10 * 60, 0)).toEqual([timeMark(10)]);
   });
 
-  it("publishes only the smallest of several marks crossed at once", () => {
+  it("passes marks jumped over in silence, and publishes one that is still true", () => {
     laps(60, 0);
-    expect(laps(12, 0)).toEqual([lapMark(15)]);
-    expect(laps(10, 0)).toEqual([lapMark(10)]);
+    expect(laps(12, 0)).toEqual([]);
+    expect(laps(5, 0)).toEqual([lapMark(5)]);
 
     state = createRaceDistanceState();
     time(3700, 0);
-    expect(time(1700, 0)).toEqual([timeMark(30)]);
+    expect(time(1700, 0)).toEqual([]);
+    expect(time(1175, 0)).toEqual([timeMark(20)]);
+    expect(time(869, 0)).toEqual([]);
+    expect(time(869, 0)).toEqual([]);
   });
 
   it("has no mark at one lap to go, and reads a count of 0 as no reading", () => {
@@ -159,7 +162,7 @@ describe("diffRaceDistance: the limit that ends the race", () => {
 describe("diffRaceDistance: halfway", () => {
   it("publishes once, with what is left, at half the laps", () => {
     laps(37, 37);
-    expect(laps(19, 37)).toEqual([lapMark(20)]);
+    expect(laps(19, 37)).toEqual([]);
     expect(laps(18, 37)).toEqual([halfway("laps", 18)]);
     expect(laps(17, 37)).toEqual([]);
   });
@@ -183,10 +186,10 @@ describe("diffRaceDistance: halfway", () => {
   });
 
   it("flags a mark crossed just before or just after the midpoint, when the halfway line says the same minutes", () => {
-    // Midpoint at 14:50: the mark comes first.
+    // Midpoint at 14:50: the mark comes first and brings halfway with it.
     time(1780, 1780);
-    expect(time(899, 1780)).toEqual([timeMark(15, true)]);
-    expect(time(889, 1780)).toEqual([halfway("minutes", 15)]);
+    expect(time(899, 1780)).toEqual([halfway("minutes", 15), timeMark(15, true)]);
+    expect(time(889, 1780)).toEqual([]);
 
     // Midpoint at 15:20: the mark comes after.
     state = createRaceDistanceState();
@@ -251,14 +254,22 @@ describe("diffRaceDistance: an extended race", () => {
     expect(time(600, 0)).toEqual([timeMark(10)]);
   });
 
-  it("ignores a rise that does not hold", () => {
-    laps(11, 0);
-    laps(10, 0);
-    hold(() => laps(20, 0), EXTENSION_CONFIRM_TICKS - 1);
-    expect(laps(10, 0)).toEqual([]);
+  it("ignores a longer race that does not hold", () => {
+    laps(11, 30);
+    laps(10, 30);
+    hold(() => laps(20, 40), EXTENSION_CONFIRM_TICKS - 1);
+    expect(laps(10, 30)).toEqual([]);
     // The count of ticks starts over.
-    hold(() => laps(20, 0), EXTENSION_CONFIRM_TICKS - 1);
-    expect(laps(10, 0)).toEqual([]);
+    hold(() => laps(20, 40), EXTENSION_CONFIRM_TICKS - 1);
+    expect(laps(10, 30)).toEqual([]);
+  });
+
+  it("knows a race made longer again after it was made shorter", () => {
+    laps(40, 40);
+    hold(() => laps(12, 20));
+    laps(10, 20);
+    hold(() => laps(20, 30));
+    expect(laps(10, 30)).toEqual([lapMark(10)]);
   });
 
   it.each([1, 3])("repeats nothing when the counter rises by %d for good, a new leader further back", (rise) => {
@@ -280,7 +291,7 @@ describe("diffRaceDistance: a race with both limits, whose verdict moves", () =>
 
   it("still publishes halfway when each side passed its midpoint while the other ended the race", () => {
     both(40, 3600, "laps");
-    expect(both(22, 1795, "laps")).toEqual([lapMark(25)]);
+    expect(both(22, 1795, "laps")).toEqual([]);
     expect(both(20, 1600, "time")).toEqual([halfway("minutes", 27)]);
     expect(both(19, 1500, "time")).toEqual([]);
   });
@@ -306,6 +317,25 @@ describe("diffRaceDistance: a race with both limits, whose verdict moves", () =>
 
     state = held;
     expect(both(25, 1198, "time")).toEqual([timeMark(20)]);
+  });
+});
+
+describe("diffRaceDistance: the first lap of a race with both limits, its verdict not in yet", () => {
+  const both = (left: number, clock: number, binding: BindingLimit | null) =>
+    tick({ SessionLapsRemainEx: left, SessionTimeRemain: clock }, binding);
+
+  it("publishes the mark the first lap ended on once the verdict is in", () => {
+    both(26, 2700, null);
+    expect(both(25, 2640, null)).toEqual([]);
+    expect(both(25, 2630, "laps")).toEqual([lapMark(25)]);
+    expect(both(25, 2629, "laps")).toEqual([]);
+  });
+
+  it("does not publish a time mark that is no longer true by then", () => {
+    both(40, 900, null);
+    both(39, 390, null);
+    expect(both(39, 340, "time")).toEqual([]);
+    expect(both(39, 300, "time")).toEqual([timeMark(5)]);
   });
 });
 
@@ -348,6 +378,24 @@ describe("diffRaceDistance: after a replay view", () => {
     glance();
     laps(16, 30);
     expect(laps(15, 30)).toEqual([halfway("laps", 15), lapMark(15, true)]);
+  });
+
+  it("repeats nothing when the leader dropped out meanwhile, the next one laps back", () => {
+    laps(20, 20);
+    laps(10, 20);
+    laps(9, 20);
+    glance();
+    expect(laps(12, 20)).toEqual([]);
+    expect(laps(10, 20)).toEqual([]);
+    expect(laps(5, 20)).toEqual([lapMark(5)]);
+  });
+
+  it("starts again when time was added meanwhile", () => {
+    time(1800, 1800);
+    time(899, 1800);
+    glance();
+    expect(time(1500, 3000)).toEqual([]);
+    expect(time(1200, 3000)).toEqual([timeMark(20)]);
   });
 
   it("starts again when the race was restarted meanwhile", () => {
