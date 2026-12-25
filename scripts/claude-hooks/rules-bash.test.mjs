@@ -355,13 +355,11 @@ describe("git push over the deploy key (#2011)", () => {
   it("passes master with specs alone, in any plain spelling", () => {
     for (const c of [
       "git push trunk master",
-      "git log --oneline -3 && git push trunk master",
       "git push -q --atomic trunk master:master 2>&1 | tail -3",
       "git push trunk refs/heads/master",
       `git push ${SSH} master`,
-      "git fetch origin && git push trunk master",
-      "git status && git push 'trunk' \"master\"",
-      "cd ../master && git status; git log --oneline -3 && git push trunk master",
+      "git push 'trunk' \"master\"",
+      "cd ../master && git push trunk master",
       "git push trunk master && git fetch origin",
       "git push trunk master && git commit -m x -- a.ts",
     ])
@@ -478,6 +476,8 @@ describe("git push over the deploy key (#2011)", () => {
       "git log -1 --format=%H --output=.git/refs/heads/master feature",
       "git fetch --upload-pack=./x origin",
       "git diff --ext-diff",
+      "git fetch origin",
+      "git status",
     ])
       expect(asks(`${ahead} && git push trunk master`, pc()), ahead).toMatch(/cannot read/);
   });

@@ -115,12 +115,10 @@ export const GIT_PUSH = gitVerb(String.raw`push\b`);
 export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
 /**
  * What may run ahead of a push over the deploy key in the same command (#2011):
- * a `cd` and git commands that only look or fetch, chained. Anything else, a
- * script too, may move `master` after the hook has read it, and so may output
- * written to a file (`>`, `--output`) or a program an option runs.
+ * a `cd` and nothing else. Any other command may move `master` after the hook
+ * has read it, a fetch by its configured refspec and a log by `--output` too.
  */
-const ONLY_LOOKS_AHEAD =
-  /^\s*(?:(?:cd|git(?:\s+-C\s+[^\s;&|]+)?\s+(?:fetch|status|log|diff|show|rev-parse))(?=[\s;&])(?:(?!--(?:ou|upl|ext-))[^;&|\n$\x60:(>])*(?:&&|;|\n)\s*)*$/;
+const ONLY_CD_AHEAD = /^\s*(?:cd(?=[\s;&])[^;&|\n$\x60:(>]*(?:&&|;|\n)\s*)*$/;
 /** The git commands that may leave another branch checked out, or give one another upstream. */
 const GIT_PICKS_REMOTE = gitVerb(
   String.raw`(?:(?:checkout|switch)\b|branch\s(?:[^|;&\n]*\s)?(?:-[a-zA-Z]*[umMcCf]|--(?:set-up|unset|move|copy|force|track)))`,
@@ -669,7 +667,7 @@ export const rules = [
             if (moved || unknown || (!name && has(ahead, GIT_PICKS_REMOTE))) return undefined;
             return ctx.pushRemote(dir, name);
           },
-          news: () => (unknown || !ONLY_LOOKS_AHEAD.test(ahead) ? undefined : ctx.masterNews(dir)),
+          news: () => (unknown || !ONLY_CD_AHEAD.test(ahead) ? undefined : ctx.masterNews(dir)),
         };
         const why = trunkPushReason(ownWords(read), push, more);
         // Judged as its shell reads it, so an ask stands instead of the decoded hit's refusal.

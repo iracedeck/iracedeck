@@ -49,10 +49,11 @@ export const AT_FILING =
 
 /** The GraphQL mutations that merge, or arm a merge. */
 export const GRAPHQL_MERGE = /\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
-/** The GraphQL mutations that make, move or delete a ref, a tag's among them. */
-const GRAPHQL_REF = /\b(?:createRef|updateRefs?|deleteRef)\b/g;
-/** A `createRef` whose own input spells out a branch; a name elsewhere in the command proves nothing. */
-const GRAPHQL_BRANCH = /\bcreateRef\s*\(\s*input\s*:\s*\{[^{}]*\bname\s*:\s*\\?"refs\/heads\//g;
+/**
+ * The GraphQL mutations that make, move or delete a ref. Any may be a tag's:
+ * most take the ref by an id that does not say, and a branch has its REST spelling.
+ */
+const GRAPHQL_REF = /\b(?:createRef|updateRefs?|deleteRef)\b/;
 /** The GraphQL spellings of filing an issue, and of setting its milestone or assignees. */
 const GRAPHQL_FILES = /\bcreateIssue\b/;
 const GRAPHQL_OWNS = /\b(?:milestoneId|assigneeIds|addAssigneesToAssignable|replaceActorsForAssignable)\b/;
@@ -65,13 +66,6 @@ const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
 const TAG_ASK = {
   ask: "Creating, moving or deleting a tag, or writing a release, can cut a release. The maintainer confirms.",
 };
-
-/**
- * Whether GraphQL text writes a ref that may be a tag: any of the mutations but
- * a `createRef` of a spelled-out branch, since the others take the ref by an id
- * that does not say, and a name from a variable says nothing.
- */
-const mayWriteTag = (text) => (text.match(GRAPHQL_REF)?.length ?? 0) > (text.match(GRAPHQL_BRANCH)?.length ?? 0);
 
 /**
  * One `gh api` call as gh reads its words (`{ raw, word, known }`): `paths`,
@@ -141,9 +135,9 @@ export function apiWriteVerdict(words, text) {
   // A split endpoint is refused where it could be the whole call, or where the
   // command spells a merge it could hold; `pulls/$N` alone is an everyday read.
   if (splits.some(onlyExpansions) || (splits.length && MERGE_MENTION.test(text))) return UNQUOTED_ENDPOINT;
-  if ((uncertain || ends(/^graphql$/i)) && mayWriteTag(text)) return TAG_ASK;
   if (method === "GET") return null;
   if (openEnded && !/^(?:POST|PATCH|DELETE)$/.test(method)) return UNREADABLE_PUT;
+  if ((uncertain || ends(/^graphql$/i)) && GRAPHQL_REF.test(text)) return TAG_ASK;
   // Any ref but a spelled-out branch, since a variable may hold a tag; publishing a draft release makes its tag.
   const namesTag = fields.some(([name, value]) => name === "ref" && !/^refs\/heads\//.test(value));
   if (

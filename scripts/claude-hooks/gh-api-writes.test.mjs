@@ -80,7 +80,6 @@ describe("the gh api guard", () => {
     `gh api ${R}/git/refs -f ref=refs/heads/x -f sha=1`,
     `gh api ${R}/releases`,
     `gh api graphql -f query='query { viewer { login } }'`,
-    `gh api graphql -f query='mutation { createRef(input: {repositoryId: "R", name: "refs/heads/x", oid: "1"}) { clientMutationId } }'`,
     `gh api graphql -f query='mutation { createIssue(input: {repositoryId: "R", title: "x"}) { clientMutationId } }'`,
     `gh api graphql -f query='mutation { updateIssue(input: {id: "I", milestoneId: "M"}) { clientMutationId } }'`,
     `git log --grep "gh api -X PUT ${R}/pulls/7/merge"`,
@@ -128,19 +127,20 @@ describe("the gh api guard", () => {
     `gh api ${R}/git/refs -f ref="$REF" -f sha=1`,
     `gh api -X DELETE ${R}/git/refs/tags/v1.2.3`,
     `gh api -X PATCH ${R}/releases/123 -F draft=false`,
+    `gh api graphql -f query='mutation { createRef(input: {repositoryId: "R", name: "refs/heads/x", oid: "1"}) { clientMutationId } }'`,
     `gh api graphql -f query='mutation { createRef(input: {repositoryId: "R", name: "refs/tags/v1.2.3", oid: "1"}) { clientMutationId } }'`,
     `gh api graphql -f n=refs/tags/v1 -f query='mutation($n: String!) { createRef(input: {name: $n, oid: "1"}) { clientMutationId } }'`,
-    `gh api graphql -f query='mutation { a: createRef(input: {name: "refs/heads/x"}) { clientMutationId } b: createRef(input: $i) { clientMutationId } }'`,
-    `gh api graphql -f 'i[name]=refs/tags/v1' -f query='mutation($i: CreateRefInput!) { createRef(input: $i) { clientMutationId } }' && echo 'name: "refs/heads/x"'`,
     `gh api graphql -f query='mutation { updateRef(input: {refId: "R", oid: "1"}) { clientMutationId } }'`,
     `gh api graphql -f query='mutation { updateRefs(input: {refUpdates: [{name: "refs/tags/v1", afterOid: "1"}]}) { clientMutationId } }'`,
     `gh api graphql -f query='mutation { deleteRef(input: {refId: "R"}) { clientMutationId } }'`,
   ])("asks on %s", (command) => expect(verdict(command)?.ask).toMatch(/can cut a release/));
 
-  it.each([`gh api -X PUT ${R}/pulls/7/$A`, `gh api -X PUT "${R}/pulls/7/merge$Q"`, `gh api -X $M ${R}/pulls/7/$A`])(
-    "refuses the PUT whose end it cannot read: %s",
-    (command) => expect(verdict(command)).toMatch(/write it out/),
-  );
+  it.each([
+    `gh api -X PUT ${R}/pulls/7/$A`,
+    `gh api -X PUT "${R}/pulls/7/merge$Q"`,
+    `gh api -X $M ${R}/pulls/7/$A`,
+    `gh api "${R}/pulls/7/$A" -X PUT -H $H --jq .createRef`,
+  ])("refuses the PUT whose end it cannot read: %s", (command) => expect(verdict(command)).toMatch(/write it out/));
 
   it.each([`gh api -X PATCH ${R}/issues/$N -F milestone=3`, `gh api -X PATCH ${R}/pulls/$N -f body=x`])(
     "passes a write whose number is a variable: %s",
