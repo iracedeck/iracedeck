@@ -247,10 +247,16 @@ describe("OPPONENT_PIT_CONTRACTS", () => {
 });
 
 describe("a car the player passed while its line waited (#1728)", () => {
+  /** The other projection answers a place that turns the verdict round, so a read of the wrong one shows. */
   const admits = (id: string, car: number | null, own: number, isMultiClass = false): boolean | undefined => {
+    const swapped = car !== null && car < own ? { car: 9, own: 1 } : { car: 1, own: 9 };
     const contract = createOpponentPitContracts(
-      () => car,
-      () => ({ position: own, classPosition: own, isMultiClass }),
+      (query) => (query.isMultiClass === isMultiClass ? car : swapped.car),
+      () => ({
+        position: isMultiClass ? swapped.own : own,
+        classPosition: isMultiClass ? own : swapped.own,
+        isMultiClass,
+      }),
     ).find((c) => c.id === id);
     const event = { event: "opponentPit.entered", data: { relation: "leader", carIdx: 7, position: 1, isMultiClass } };
 
@@ -261,6 +267,14 @@ describe("a car the player passed while its line waited (#1728)", () => {
     expect(admits(id, 2, 1)).toBe(false);
     expect(admits(id, 2, 1, true)).toBe(false);
     expect(admits(id, 1, 2)).toBe(true);
+    expect(admits(id, 2, 3, true)).toBe(true);
+  });
+
+  // The engine asks the gate once per fire: a cut line would come back unchecked.
+  it("is not replayed after a cut, by the gated lines alone", () => {
+    const dropped = createOpponentPitContracts().filter((c) => c.dropWhenCut === true);
+
+    expect(dropped.map((c) => c.id)).toEqual(["pit-crew.opponent-pit-leader", "pit-crew.opponent-pit-ahead"]);
   });
 
   it("speaks when a position cannot be read", () => {

@@ -80,8 +80,8 @@ export type CarPitPlaceTick = {
   readonly confirmed: readonly number[];
   /**
    * The cars (carIdx) that came back onto the track from an approach never
-   * confirmed, over the grass or the kerb included, and have stayed out of the
-   * pits for {@link PIT_ZONE_CLIP_SETTLE_S} since: the racing line clips the
+   * confirmed, over the grass or the kerb included, and were seen to stay out of
+   * the pits for {@link PIT_ZONE_CLIP_SETTLE_S} since: the racing line clips the
    * zone (#1728). Named once, on the tick that time is up. Not one that wavered
    * over the zone's edge on its way in, nor one just out of the pits, since
    * iRacing paints the zone past some pit exits too, nor one moved there rather
@@ -256,8 +256,9 @@ export function stepCarPitPlaces(
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 
       if (clippedZone && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
-      // In the pits after all: it wavered over the zone's edge on its way in.
-      else if (place === "pitLane" || place === "stall") leftZone[carIdx] = null;
+      // In the pits after all, so it wavered over the zone's edge on its way in,
+      // or out of the world, where it may have gone into them unseen.
+      else if (place !== "circuit") leftZone[carIdx] = null;
 
       const leftAt = leftZone[carIdx];
 
