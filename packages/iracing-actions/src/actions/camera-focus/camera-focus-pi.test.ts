@@ -1148,6 +1148,92 @@ describe("camera-focus PI Cycle Camera grids: the Remembered groups section (#16
     });
   });
 
+  describe("the standard groups the loaded camera file lacks (#1988)", () => {
+    const ALL_GRIDS = [
+      "camera-groups-grid",
+      "dial-camera-groups-grid",
+      "auto-group-grid",
+      "dial-auto-group-grid",
+    ] as const;
+    /** A file with every standard group but TV Static, and Blimp in another case. */
+    const FILE: CameraCatalogView = {
+      ...CATALOG,
+      current: {
+        trackId: 2,
+        groups: [...STANDARD.filter((n) => n !== "TV Static" && n !== "Blimp"), "BLIMP", "StaticTV"],
+      },
+    };
+
+    const dimmedStandard = (id: string): string[] =>
+      read(id)
+        .entries.filter((e) => STANDARD.includes(e.name) && e.dimmed)
+        .map((e) => e.name);
+
+    /** The tooltip of every standard group's label, by name, where there is one. */
+    const tooltips = (id: string): Record<string, string> =>
+      Object.fromEntries(
+        Array.from(grid(id).children)
+          .map((c): [string, string] => [c.querySelector("input")?.dataset.group ?? "", c.title])
+          .filter(([name, title]) => STANDARD.includes(name) && title !== ""),
+      );
+
+    it.each(ALL_GRIDS)("dims only those in #%s, with the tooltip, and keeps the order", (id) => {
+      const standardOrder = (): string[] =>
+        read(id)
+          .entries.map((e) => e.name)
+          .filter((n) => STANDARD.includes(n));
+      const before = standardOrder();
+
+      pushCatalog(FILE);
+
+      expect(dimmedStandard(id)).toEqual(["TV Static"]);
+      expect(tooltips(id)).toEqual({ "TV Static": "Not on this track" });
+      expect(standardOrder()).toEqual(before);
+    });
+
+    it.each(ALL_GRIDS)("follows the session while the settings are open in #%s, writing nothing", (id) => {
+      expect(dimmedStandard(id)).toEqual([]);
+
+      const ticked = read(id).entries.filter((e) => e.checked);
+
+      pushCatalog(FILE);
+      checkbox(id, "TV Static")?.focus();
+      pushCatalog({ ...FILE, current: { trackId: 1, groups: STANDARD.filter((n) => n !== "TV1") } });
+
+      expect(dimmedStandard(id)).toEqual(["TV1"]);
+      expect(dom.document.activeElement).toBe(checkbox(id, "TV Static"));
+
+      pushCatalog({ ...FILE, current: null });
+
+      expect(dimmedStandard(id)).toEqual([]);
+      expect(tooltips(id)).toEqual({});
+      expect(read(id).entries.filter((e) => e.checked)).toEqual(ticked);
+
+      for (const save of [keypadSave, dialSave, ...otherSaves.values()]) expect(save).not.toHaveBeenCalled();
+    });
+
+    it("still takes a tick on a dimmed group, and stores it as any other", () => {
+      pushKeypadSubset({});
+      pushCatalog(FILE);
+      toggle("camera-groups-grid", "TV Static");
+
+      expect(lastSaved(keypadSave)["TV Static"]).toBe(true);
+
+      toggle("camera-groups-grid", "TV Static");
+
+      expect(lastSaved(keypadSave)["TV Static"]).toBe(false);
+    });
+
+    it("Select All ticks a dimmed group too", () => {
+      pushKeypadSubset({});
+      pushCatalog(FILE);
+      grid("btn-select-all").click();
+
+      expect(lastSaved(keypadSave)["TV Static"]).toBe(true);
+      expect(read("camera-groups-grid").entries).toContainEqual({ name: "TV Static", checked: true, dimmed: true });
+    });
+  });
+
   it("subscribes to the catalog under the key the plugin publishes", () => {
     expect(global.has(CAMERA_CATALOG_KEY)).toBe(true);
   });

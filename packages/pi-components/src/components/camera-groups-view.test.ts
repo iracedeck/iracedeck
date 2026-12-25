@@ -26,6 +26,7 @@ import {
   PICKER_HEADINGS,
   resolveTypedCameraGroupName,
   selectAllRemembered,
+  standardGroupStates,
 } from "./camera-groups-view.js";
 
 const STANDARD_NAMES = STANDARD_CAMERA_GROUP_OPTIONS.map((o) => o.name);
@@ -513,6 +514,60 @@ describe("buildRememberedGroups", () => {
 
   it("lists nothing with no catalog and nothing ticked", () => {
     expect(buildRememberedGroups(null, undefined)).toEqual([]);
+  });
+});
+
+describe("standardGroupStates (#1988)", () => {
+  const PRESENT = { dimmed: false, title: "" };
+  const MISSING = { dimmed: true, title: "Not on this track" };
+
+  function dimmedNames(view: CameraCatalogView | null): string[] {
+    return Object.entries(standardGroupStates(view))
+      .filter(([, state]) => state.dimmed)
+      .map(([name]) => name);
+  }
+
+  it("dims only the standard group the loaded file does not have, with a tooltip", () => {
+    const view = catalog([], { trackId: 1, groups: [...STANDARD_NAMES.filter((n) => n !== "TV Static"), "StaticTV"] });
+
+    expect(dimmedNames(view)).toEqual(["TV Static"]);
+    expect(standardGroupStates(view)["TV Static"]).toEqual(MISSING);
+    expect(standardGroupStates(view)["TV1"]).toEqual(PRESENT);
+  });
+
+  it("covers all 25 standard groups, and nothing else", () => {
+    const states = standardGroupStates(catalog([group("Drone")], { trackId: 1, groups: ["Drone"] }));
+
+    expect(Object.keys(states)).toEqual(STANDARD_NAMES);
+    expect(Object.values(states)).toEqual(STANDARD_NAMES.map(() => MISSING));
+  });
+
+  it.each([
+    ["another case", "TV Static", "tv static"],
+    ["the legacy spelling", "Pit Lane 2", "Pit Lane2"],
+    ["the legacy spelling in another case", "Pit Lane 2", "PIT LANE2"],
+  ])("does not dim a group the file spells in %s, which a press finds", (_label, name, spelled) => {
+    expect(standardGroupStates(catalog([], { trackId: 1, groups: [spelled] }))[name]).toEqual(PRESENT);
+  });
+
+  it("dims a name that matches two groups differing only in case, which a press skips", () => {
+    const view = catalog([], { trackId: 1, groups: ["tv static", "TV STATIC"] });
+
+    expect(standardGroupStates(view)["TV Static"]).toEqual(MISSING);
+  });
+
+  it("does not dim a name the file has exactly, beside one in another case", () => {
+    const view = catalog([], { trackId: 1, groups: ["tv static", "TV Static"] });
+
+    expect(standardGroupStates(view)["TV Static"]).toEqual(PRESENT);
+  });
+
+  it.each([
+    ["no catalog", null],
+    ["no session", catalog([group("Drone", [0])])],
+    ["a session that reports no groups", catalog([], { trackId: 1, groups: [] })],
+  ])("dims nothing with %s", (_label, view) => {
+    expect(dimmedNames(view)).toEqual([]);
   });
 });
 
