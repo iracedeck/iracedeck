@@ -1,0 +1,55 @@
+name: Merge gate
+
+# Posts the required "Merge gate" check: whether a pull request has the review
+# its merge needs (scripts/merge-gate-check.mjs, #2011). Every trigger here runs
+# master's copy of this file and checks out master, so a pull request cannot
+# change what judges it. Its commits are fetched and read as git objects; never
+# check them out or run anything of theirs here.
+on:
+  pull_request_target:
+    branches: [master]
+    types: [opened, reopened, synchronize, edited]
+  workflow_run:
+    workflows: [Merge gate review]
+    types: [completed]
+  # CodeRabbit's summary, which a clean later review edits instead of filing one.
+  issue_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  judge:
+    # Not "Merge gate": the script posts the check of that name on the pull request's head.
+    name: Judge the review
+    # An edited title or description changes nothing here; an edited base does.
+    if: >-
+      github.event_name == 'workflow_run' ||
+      (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base)) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'coderabbitai[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      checks: write
+      contents: read
+      issues: read
+      pull-requests: read
+    # One at a time, or a run that read the reviews earlier could post last.
+    concurrency:
+      group: merge-gate
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+
+      - run: node scripts/merge-gate-check.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

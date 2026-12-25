@@ -8,6 +8,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
+import { reviewDecision } from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -34,25 +35,6 @@ const prAuthor = (user) =>
     ? { is_bot: true, login: `app/${String(user.login).replace(/\[bot\]$/, "")}` }
     : { is_bot: false, login: user?.login };
 
-/** Who may stand behind an approval: someone with a role in the repository, or CodeRabbit. */
-const APPROVERS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-const mayApprove = (r) =>
-  APPROVERS.has(r.author_association) || (r.user?.type === "Bot" && r.user.login === "coderabbitai[bot]");
-
-/**
- * GitHub's `reviewDecision`, which REST does not give, from the PR's reviews,
- * oldest first: each reviewer's last review that is no plain comment counts.
- * Stricter than GitHub where the two could differ: a request for changes by
- * anyone stands, and an approval counts only from {@link mayApprove}.
- */
-export function reviewDecision(reviews) {
-  const last = new Map();
-  for (const r of reviews) if (r.state !== "COMMENTED" && r.state !== "PENDING") last.set(r.user?.id ?? null, r);
-  const standing = [...last.values()];
-  if (standing.some((r) => r.state === "CHANGES_REQUESTED")) return "CHANGES_REQUESTED";
-  return standing.some((r) => r.state === "APPROVED" && mayApprove(r)) ? "APPROVED" : "REVIEW_REQUIRED";
-}
-
 /**
  * The PR as `gh pr view --json …` gives it to the gate, or `undefined`. Waits
  * for GitHub to work out whether the PR can merge, and gives up on one it has
@@ -75,6 +57,14 @@ export async function readPr(read, repo, number, wait = sleep) {
   const runs = allPages(read, `repos/${repo}/commits/${head}/check-runs?filter=latest`, (page) => page?.check_runs);
   const statuses = allPages(read, `repos/${repo}/commits/${head}/status`, (page) => page?.statuses);
   if (!reviews || !runs || !statuses) return undefined;
+  const views = reviews.map((r) => ({
+    author: { login: r.user?.login },
+    authorAssociation: r.author_association,
+    state: r.state,
+    body: r.body,
+    submittedAt: r.submitted_at,
+    commit: { oid: r.commit_id },
+  }));
   return {
     number: pr.number,
     url: pr.html_url,
@@ -85,7 +75,7 @@ export async function readPr(read, repo, number, wait = sleep) {
     headRefName: pr.head.ref,
     baseRefName: pr.base.ref,
     baseRefOid: pr.base.sha,
-    reviewDecision: reviewDecision(reviews),
+    reviewDecision: reviewDecision(views),
     isDraft: pr.draft === true,
     mergeStateStatus: mergeState.toUpperCase(),
     statusCheckRollup: [
@@ -101,13 +91,7 @@ export async function readPr(read, repo, number, wait = sleep) {
         state: String(s.state ?? "").toUpperCase(),
       })),
     ],
-    reviews: reviews.map((r) => ({
-      author: { login: r.user?.login },
-      state: r.state,
-      body: r.body,
-      submittedAt: r.submitted_at,
-      commit: { oid: r.commit_id },
-    })),
+    reviews: views,
   };
 }
 

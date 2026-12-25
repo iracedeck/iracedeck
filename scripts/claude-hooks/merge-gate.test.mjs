@@ -1573,6 +1573,17 @@ describe("gh pr merge", () => {
     });
   });
 
+  it("works the decision out from the reviews where GitHub gives none, as a base that requires no approval does (#2011)", () => {
+    const merge = `gh pr merge 7 --squash --match-head-commit ${green().headRefOid}`;
+    const undecided = (reviews) =>
+      ctx({ prView: () => ({ ...green(), reviewDecision: "", ...(reviews && { reviews }) }) });
+    passes(merge, undecided());
+    const [approval] = green().reviews;
+    expect(
+      deny(merge, undecided([approval, { ...approval, author: { login: "x" }, state: "CHANGES_REQUESTED" }])),
+    ).toMatch(/reviewDecision is CHANGES_REQUESTED/);
+  });
+
   it("refuses more than one merge in a command — each is checked on its own", () =>
     expect(deny("gh pr merge 7 --squash && gh pr merge 8 --squash", ctx({ prView: green }))).toMatch(
       /One `gh pr merge` per command/,

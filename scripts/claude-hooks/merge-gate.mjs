@@ -49,6 +49,65 @@ export const coderabbitReviews = (reviews) =>
     (r) => CODERABBIT.test(r.author?.login ?? "") && !(r.state === "COMMENTED" && !(r.body ?? "").trim()),
   );
 
+/** Who may stand behind an approval: someone with a role in the repository, or CodeRabbit. */
+const APPROVERS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const mayApprove = (r) => APPROVERS.has(r.authorAssociation) || CODERABBIT.test(r.author?.login ?? "");
+
+/**
+ * GitHub's `reviewDecision` worked out from the PR's reviews, oldest first, for
+ * where GitHub gives none: REST never does, and a base branch whose rules ask
+ * for no approval leaves it empty (#2011). Each reviewer's last review that is
+ * no plain comment counts. Stricter than GitHub where the two could differ: a
+ * request for changes by anyone stands, and an approval counts only from
+ * {@link mayApprove}.
+ */
+export function reviewDecision(reviews) {
+  const last = new Map();
+  for (const r of reviews ?? [])
+    if (r.state !== "COMMENTED" && r.state !== "PENDING") last.set(r.author?.login ?? null, r);
+  const standing = [...last.values()];
+  if (standing.some((r) => r.state === "CHANGES_REQUESTED")) return "CHANGES_REQUESTED";
+  return standing.some((r) => r.state === "APPROVED" && mayApprove(r)) ? "APPROVED" : "REVIEW_REQUIRED";
+}
+
+/**
+ * What the PR's reviews lack for a merge, and whether the head still has to be
+ * shown reviewed by the summary or as a pure rebase ({@link unreviewedHeadVerdict}).
+ */
+function reviewProblems(pr, bot) {
+  const problems = [];
+  if (pr.reviewDecision !== "APPROVED")
+    problems.push(`reviewDecision is ${pr.reviewDecision ?? "unset"}, not APPROVED`);
+  if (bot.length === 0) {
+    problems.push(`no CodeRabbit review at head ${pr.headRefOid.slice(0, 9)}`);
+    return { problems, rebaseCheck: false };
+  }
+  if (!bot.some((r) => r.state === "APPROVED")) problems.push("CodeRabbit has never approved this PR");
+  return { problems, rebaseCheck: !bot.some((r) => r.commit?.oid === pr.headRefOid) };
+}
+
+/**
+ * Whether the PR has the review its merge needs at its current head, for the
+ * required `Merge gate` check (`scripts/merge-gate-check.mjs`, #2011): `null`,
+ * or the reason it has not. This is the review half of {@link mergeGateVerdict}
+ * from the same parts, so the check passes nothing the gate refuses. A PR
+ * nobody can approve ({@link adminQualifies}) needs none, judged by its files.
+ * An ask is a no, since a check has nobody to ask.
+ */
+export function reviewVerdict(pr, ctx, dir) {
+  const at = `PR #${pr.number} at ${pr.headRefOid.slice(0, 9)}`;
+  if (pr.reviewDecision === "CHANGES_REQUESTED") return `${at}: a review asked for changes.`;
+  const isBackMerge = /^release\//.test(pr.headRefName ?? "");
+  const q = adminQualifies(pr, ctx, isBackMerge, dir);
+  if (q.ok) return null;
+  const bot = coderabbitReviews(pr.reviews);
+  const { problems, rebaseCheck } = reviewProblems(pr, bot);
+  if (problems.length)
+    return `${at}: ${problems.join("; ")}; and it is not a PR that needs no approval, since ${q.why}.`;
+  const verdict = rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, dir) : null;
+  return verdict?.ask ?? verdict;
+}
+
 /** A `gh pr merge` in the masked text: where the gate reads the repository and directory from. */
 export const GH_PR_MERGE = /\bgh\s+pr\s+merge\b/;
 /**
@@ -702,7 +761,9 @@ export function mergeGateVerdict(c, ctx) {
     return `This \`gh pr merge\` targets ${named}, not ${HOME_REPO}. The merge gate can judge only ${HOME_REPO} PRs, and agents here merge nothing else (#1393).`;
   // Read where the merge runs (the chained `cd`s move it) with the repository
   // it names, so a branch's PR is the branch the merge sees.
-  const pr = ctx.prView(ref, ahead.dir, named && !repoOfUrl(ref) ? named : undefined);
+  const read = ctx.prView(ref, ahead.dir, named && !repoOfUrl(ref) ? named : undefined);
+  // GitHub gives no decision where the base branch's rules ask for no approval (#2011).
+  const pr = read && { ...read, reviewDecision: read.reviewDecision || reviewDecision(read.reviews) };
   if (!pr)
     return `Could not read the PR${ref ? ` "${ref}"` : " for this branch"} with gh; refusing to merge blind. Where GitHub refuses \`gh pr\` itself (a cloud thread), merge with \`node scripts/merge-pr.mjs <pr>\`.`;
   // Whatever gh resolved the repository from — a checkout the chain moved
@@ -737,22 +798,19 @@ export function mergeGateVerdict(c, ctx) {
   const admin = flag("--admin");
   // #1648: `--admin` skips the review checks; whether the PR is one the
   // bypass is for is judged last (`adminVerdict`), since it costs git and
-  // gh work. The one block it may then pass is the missing approval itself.
+  // gh work. The one block it may then pass is the missing approval itself,
+  // which only GitHub's own decision says is what blocks it.
   const unapproved =
-    admin && !isBackMerge && pr.mergeStateStatus === "BLOCKED" && pr.reviewDecision === "REVIEW_REQUIRED";
+    admin && !isBackMerge && pr.mergeStateStatus === "BLOCKED" && read.reviewDecision === "REVIEW_REQUIRED";
   const bot = coderabbitReviews(pr.reviews);
   // Set when the head has no review object of its own but an older one exists:
   // the summary (#1386) and pure-rebase (#1307) checks, run last because they
   // are the ones that cost a gh read and git work.
   let rebaseCheck = false;
   if (!admin) {
-    if (pr.reviewDecision !== "APPROVED")
-      problems.push(`reviewDecision is ${pr.reviewDecision ?? "unset"}, not APPROVED`);
-    if (bot.length === 0) problems.push(`no CodeRabbit review at head ${pr.headRefOid.slice(0, 9)}`);
-    else {
-      if (!bot.some((r) => r.state === "APPROVED")) problems.push("CodeRabbit has never approved this PR");
-      rebaseCheck = !bot.some((r) => r.commit?.oid === pr.headRefOid);
-    }
+    const review = reviewProblems(pr, bot);
+    problems.push(...review.problems);
+    rebaseCheck = review.rebaseCheck;
   }
   const rollup = pr.statusCheckRollup ?? [];
   const pending = rollup.filter((x) => classifyCheck(x) === "pending").map(checkName);

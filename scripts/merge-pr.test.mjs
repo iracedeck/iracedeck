@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { baseMovedSince, readPr, reviewDecision } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
 const REPO = "iracedeck/iracedeck";
@@ -215,16 +215,17 @@ describe("the REST reads", () => {
     expect(pr.author).toEqual({ is_bot: true, login: "app/dependabot" });
   });
 
-  it("takes each reviewer's last word, and no outsider's approval", () => {
-    const person = (id, author_association) => ({ user: { id, login: `u${id}`, type: "User" }, author_association });
+  it("takes each reviewer's last word, and no outsider's approval", async () => {
+    const person = (login, author_association) => ({ user: { login, type: "User" }, author_association });
     const changes = review({ state: "CHANGES_REQUESTED" });
-    expect(reviewDecision([changes, review()])).toBe("APPROVED");
-    expect(reviewDecision([review(), changes])).toBe("CHANGES_REQUESTED");
-    expect(reviewDecision([review(), review({ state: "COMMENTED" })])).toBe("APPROVED");
-    expect(reviewDecision([review(), review({ state: "DISMISSED" })])).toBe("REVIEW_REQUIRED");
-    expect(reviewDecision([review(person(2, "NONE"))])).toBe("REVIEW_REQUIRED");
-    expect(reviewDecision([review(person(2, "MEMBER"))])).toBe("APPROVED");
-    expect(reviewDecision([review(), review({ ...person(2, "NONE"), state: "CHANGES_REQUESTED" })])).toBe(
+    const decision = async (...reviews) => (await readPr(github({ reviews }), REPO, 7)).reviewDecision;
+    expect(await decision(changes, review())).toBe("APPROVED");
+    expect(await decision(review(), changes)).toBe("CHANGES_REQUESTED");
+    expect(await decision(review(), review({ state: "COMMENTED" }))).toBe("APPROVED");
+    expect(await decision(review(), review({ state: "DISMISSED" }))).toBe("REVIEW_REQUIRED");
+    expect(await decision(review(person("u", "NONE")))).toBe("REVIEW_REQUIRED");
+    expect(await decision(review(person("u", "MEMBER")))).toBe("APPROVED");
+    expect(await decision(review(), review({ ...person("u", "NONE"), state: "CHANGES_REQUESTED" }))).toBe(
       "CHANGES_REQUESTED",
     );
   });
