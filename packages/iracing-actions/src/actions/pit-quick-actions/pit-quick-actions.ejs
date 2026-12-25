@@ -7,10 +7,11 @@
 		<%- include('section-header', { title: 'Action Settings' }) %>
 
 		<sdpi-item label="Mode">
-			<sdpi-select setting="mode" default="clear-all-checkboxes">
+			<sdpi-select id="mode-select" setting="mode" default="clear-all-checkboxes">
 				<option value="clear-all-checkboxes">Clear All Checkboxes</option>
 				<option value="windshield-tearoff">Windshield Tearoff</option>
 				<option value="request-fast-repair">Request Fast Repair</option>
+				<option value="pit-summary">Pit Summary</option>
 			</sdpi-select>
 		</sdpi-item>
 
@@ -26,10 +27,54 @@
 		<%- include('graphic-overrides') %>
 		<%- include('common-settings') %>
 
-		<%- include('key-bindings-section') %>
+		<%# Hidden until updateVisibility() reveals it: the SDK modes use no key binding (#1970). %>
+		<%- include('key-bindings-section', {
+			keyBindings: require('./data/key-bindings.json').pitQuickActions,
+			hidden: true
+		}) %>
 
 		<%- include('docs-link') %>
 
 		<%- include('version') %>
+
+		<script>
+			// From the comms catalog, so a mode that gains a binding shows this section by itself.
+			const KEYBOARD_MODES = <%- JSON.stringify(Object.keys(__comms).filter((mode) => __comms[mode].method === 'keybind')) %>;
+
+			function updateVisibility(mode) {
+				document.getElementById("key-bindings-section")?.classList.toggle("hidden", !KEYBOARD_MODES.includes(mode));
+			}
+
+			async function initialize() {
+				await customElements.whenDefined("sdpi-select");
+
+				const modeSelect = document.getElementById("mode-select");
+				if (!modeSelect) return;
+
+				let lastMode;
+				const apply = () => {
+					const mode = modeSelect.value || "clear-all-checkboxes";
+					if (mode === lastMode) return;
+					lastMode = mode;
+					updateVisibility(mode);
+				};
+
+				apply();
+				modeSelect.addEventListener("change", apply);
+				modeSelect.addEventListener("input", apply);
+				// Polling fallback — sdpi component events can be unreliable.
+				window.irdPoll(apply);
+			}
+
+			if (document.readyState === "loading") {
+				document.addEventListener("DOMContentLoaded", initialize);
+			} else {
+				initialize();
+			}
+		</script>
+
+		<style>
+			.hidden { display: none !important; }
+		</style>
 	</body>
 </html>

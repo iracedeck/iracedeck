@@ -1036,6 +1036,14 @@
       "setting": "spotterSilence"
     }
   ],
+  "pitQuickActions": [
+    {
+      "id": "pitSummary",
+      "label": "Pit Summary",
+      "default": "",
+      "setting": "pitQuickActionsPitSummary"
+    }
+  ],
   "replayControl": [
     { "id": "nextCar", "label": "Next Car", "default": "V", "setting": "replayControlNextCar" },
     { "id": "prevCar", "label": "Previous Car", "default": "Shift+V", "setting": "replayControlPrevCar" }

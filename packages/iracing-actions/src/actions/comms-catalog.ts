@@ -780,7 +780,10 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "take-giant-screenshot": keybind("mediaCaptureGiantScreenshot"),
   }),
 
-  "pit-quick-actions": entry("mode", allApi(["clear-all-checkboxes", "windshield-tearoff", "request-fast-repair"])),
+  "pit-quick-actions": entry("mode", {
+    ...allApi(["clear-all-checkboxes", "windshield-tearoff", "request-fast-repair"]),
+    "pit-summary": keybind("pitQuickActionsPitSummary"),
+  }),
 
   "replay-control": entry("mode", {
     ...allApi([
