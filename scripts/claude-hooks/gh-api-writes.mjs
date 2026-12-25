@@ -6,7 +6,8 @@
  * `rules-bash.mjs` finds each `gh api` command and hands its words here.
  *
  * What it does not see: an endpoint a variable holds the end of on anything but
- * a PUT; a PR title or a tag that a splitting value adds, and an owner field in
+ * a PUT; a merge that a splitting part of an endpoint (`pulls/$N`) brings from
+ * outside the command; a PR title or a tag that a splitting value adds, and an owner field in
  * one the command itself does not spell, as for `gh issue create`; and a
  * payload `--input` reads from a file. The CI check on a PR
  * (`scripts/pr-rules.mjs`) covers a title that arrives in any of these ways.
@@ -39,6 +40,8 @@ const MERGE_REFUSED =
   "A merge goes through the merge gate, which this call skips (#2004): run `node scripts/merge-pr.mjs <pr>`, which judges approval, checks and CodeRabbit's review at the current head and then merges, or `gh pr merge` where that works.";
 const UNREADABLE_PUT =
   "The last part of this PUT's endpoint is only known when it runs, so the guard cannot tell a merge from anything else (#2004): write it out.";
+const UNQUOTED_ENDPOINT =
+  "An unquoted variable in the endpoint can bring flags of its own, `-X PUT` among them, so the guard cannot tell a merge from a read (#2004): quote it, or write the call out. A merge goes through `node scripts/merge-pr.mjs <pr>`.";
 export const AT_FILING =
   "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).";
 
@@ -46,6 +49,8 @@ export const AT_FILING =
 export const GRAPHQL_MERGE = /\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
 /** An owner field spelled as `-f` / `-F` takes it, not as a query string does (`?milestone=3`). */
 const OWNER_FIELD_MENTION = /(?:^|[\s"']|-[fF])(?:milestone|assignees?(?:\[\])?)=/;
+/** An operand that is nothing but expansions (`$CALL`, `$(cat call)`), so it may be a whole call. */
+const ONLY_EXPANSION = /^(?:\$\w+|\$\{[^{}]*\}|\$\([\s\S]*\)|\x60[^\x60]*\x60)+$/;
 /** A merge endpoint anywhere in a call whose words cannot be read. */
 const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
 
@@ -54,7 +59,8 @@ const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
  * every operand without its host, query string and outer slashes; `method`,
  * the explicit one or else gh's default, POST with a field or `--input` and
  * GET without; `fields`, `[name, value]` pairs in order; `openEnded`, when an
- * operand's last segment holds an expansion; and `uncertain`, when
+ * operand's last segment holds an expansion; `splits`, the operands' raw text
+ * where the shell may split one into more words; and `uncertain`, when
  * a word may be flags at run time. gh takes one operand, so a second one means
  * that (`gh api $FLAGS repos/…`), and either may then be the endpoint; so does
  * a flag's value the shell may split (`-H $HEADERS`, {@link splitsUnquoted}).
@@ -88,6 +94,7 @@ export function readApiCall(words) {
         .replace(/[?#].*$/, "")
         .replace(/^\/+|\/+$/g, ""),
     ),
+    splits: operands.map(({ raw }) => raw).filter(splitsUnquoted),
     openEnded: operands.some(({ word, known }) => known === false && /[$\x60)][^/]*$/.test(word)),
     method: method ?? (body ? "POST" : "GET"),
     fields,
@@ -106,12 +113,16 @@ export function readApiCall(words) {
  */
 export function apiWriteVerdict(words, text) {
   if (!words) return MERGE_MENTION.test(text) || GRAPHQL_MERGE.test(text) ? MERGE_REFUSED : null;
-  const { paths, method, fields, uncertain, openEnded } = readApiCall(words);
+  const { paths, method, fields, uncertain, openEnded, splits } = readApiCall(words);
   const ends = (re) => paths.some((p) => re.test(p));
   if (GRAPHQL_MERGE.test(text) && (uncertain || ends(/^graphql$/i))) return MERGE_REFUSED;
   // A DELETE takes auto-merge off a PR, which merges nothing.
   if ((uncertain || !/^(?:GET|DELETE)$/.test(method)) && ends(/(?:^|\/)(?:merges?|ccr\/auto_merge)$/i))
     return MERGE_REFUSED;
+  // A split endpoint is refused where it could be the whole call, or where the
+  // command spells a merge it could hold; `pulls/$N` alone is an everyday read.
+  if (splits.some((raw) => ONLY_EXPANSION.test(raw)) || (splits.length && MERGE_MENTION.test(text)))
+    return UNQUOTED_ENDPOINT;
   if (method === "GET") return null;
   if (openEnded && !/^(?:POST|PATCH|DELETE)$/.test(method)) return UNREADABLE_PUT;
   // Any ref but a spelled-out branch, since a variable may hold a tag; publishing a draft release makes its tag.

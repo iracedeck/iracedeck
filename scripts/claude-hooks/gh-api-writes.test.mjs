@@ -83,6 +83,20 @@ describe("the gh api guard", () => {
     `git log --grep "gh api -X PUT ${R}/pulls/7/merge"`,
   ])("passes %s", (command) => expect(verdict(command)).toBeNull());
 
+  it.each([
+    `X='-X PUT ${R}/pulls/7/merge'; gh api $X`,
+    `gh api $(cat call)`,
+    "gh api ${CALL} --jq .state",
+    `N='7/merge -X PUT'; gh api ${R}/pulls/$N`,
+  ])("refuses the endpoint that may bring its own flags: %s", (command) =>
+    expect(verdict(command)).toMatch(/quote it/),
+  );
+
+  it.each([`gh api "$URL"`, `gh api ${R}/pulls/$N`, `gh api $P/pulls/$N/files --jq .[].filename`])(
+    "passes the read %s",
+    (command) => expect(verdict(command)).toBeNull(),
+  );
+
   it("judges a PR's title on create and on edit", () => {
     expect(verdict(`gh api ${R}/pulls -f title="add a thing" -f head=x`)).toMatch(/PR title "add a thing"/);
     expect(verdict(`gh api ${R}/pulls -f "title=add a thing" -f head=x`)).toMatch(/PR title "add a thing"/);
