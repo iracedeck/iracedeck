@@ -43,6 +43,8 @@ function ctx(overrides = {}) {
     specFiles: () => ["2026-01-01-issue-1-topic.md", "2026-01-01-issue-5-topic.md", "2026-01-01-issue-6-topic.md"],
     committedText: () => undefined,
     tracked: () => false,
+    pushRemote: (_dir, name = "origin") => ({ name, urls: ["https://github.com/iracedeck/iracedeck.git"] }),
+    masterNews: () => [],
     issueLabels: () => undefined,
     issueParent: () => undefined,
     linkTargets: () => [],
@@ -390,6 +392,54 @@ describe("git push over the deploy key (#2011)", () => {
       expect(asks(c, pc()), c).toMatch(/deploy key/);
   });
 
+  it("reads the remote past an option's value, in any spelling git takes", () => {
+    for (const c of [
+      "git push --recurse-submodules no trunk feature/1-x:master",
+      "git push --push-opt x trunk feature/1-x",
+      "git push -qo ci.skip trunk feature/1-x",
+      "git push -o ci.skip trunk feature/1-x",
+      "git push --rep=trunk --force",
+      "git push --rep trunk --tags",
+      "git push -- trunk feature/1-x",
+      "git push {trunk,feature/1-x:master}",
+      "git push $OPTS trunk feature/1-x",
+      "git push -$OPTS trunk feature/1-x",
+      "git push git@github.com:niklam/iracedeck.git feature/1-x:master",
+    ])
+      expect(asks(c, pc()), c).toMatch(/deploy key/);
+    for (const c of ["git push -o trunk origin feature/1-x", "git push --recurse-submodules=no origin feature/1-x"])
+      passes(c, pc());
+  });
+
+  it("asks where the command may change which remote it reaches, or the hook cannot read it", () => {
+    for (const c of [
+      `git remote set-url origin ${SSH} && git push origin feature/1-x:master`,
+      `git remote add gh ${SSH} && git push gh feature/1-x:master`,
+      "git push nowhere feature/1-x",
+      `git config remote.origin.pushurl ${SSH} && git push origin feature/1-x`,
+      `git -c remote.origin.pushurl=${SSH} push origin feature/1-x:master`,
+      "git -c push.followTags=true push trunk master",
+      `git -c "url.git@github.com:.pushInsteadOf=https://github.com/" push origin feature/1-x`,
+      `bash -c "git -c push.followTags=true push trunk master"`,
+      "GIT_CONFIG_COUNT=1 git push origin feature/1-x",
+      "git checkout release/3.12 && git push",
+      'cd "$WT" && git push alias feature/1-x',
+      'git -C "$WT" push alias feature/1-x',
+    ])
+      expect(asks(c, pc()), c).toMatch(/deploy key/);
+    asks("git push", pc({ pushRemote: () => undefined }));
+    for (const c of [
+      "git remote -v && git push origin feature/1-x",
+      "git config --get user.name && git push origin feature/1-x",
+      "git -c core.pager=cat push origin feature/1-x",
+      "git checkout -b feature/1-x && git push -u origin feature/1-x",
+      "git add a.ts && git commit -m x && git push",
+      'git -C "$WT" push -u origin feature/1-x',
+      "git push ../backup.git feature/1-x",
+    ])
+      passes(c, pc());
+  });
+
   it("asks where master holds more than specs, or that cannot be read", () => {
     const news = (masterNews) => asks("git push trunk master", pc({ masterNews }));
     expect(news(() => [SPEC, "scripts/x.mjs"])).toMatch(/scripts\/x\.mjs/);
@@ -398,6 +448,7 @@ describe("git push over the deploy key (#2011)", () => {
     // The commit is not there yet when the hook reads the branch.
     expect(asks("git commit --only -m x -- a.ts && git push trunk master", pc())).toMatch(/cannot read/);
     expect(asks("git merge release/3.12 && git push trunk master", pc())).toMatch(/cannot read/);
+    expect(asks("git fetch origin feature/1-x:master && git push trunk master", pc())).toMatch(/cannot read/);
   });
 
   it("asks for a push that names no remote, or no branch, where git would pick that one", () => {

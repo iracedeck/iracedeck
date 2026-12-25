@@ -7057,12 +7057,13 @@ function envMoves(command, text, upTo) {
  * cannot know what the command acts on. A variable anywhere in the live text
  * ahead of the command counts, as a prefix, an `export` or an assignment to a
  * variable the environment may already carry. `end` bounds where the git word
- * is looked for.
+ * is looked for. `config` holds the keys its `-c` and `--config-env` set
+ * ({@link gitGlobals}).
  */
 export function gitPlaceAt(command, start, base, shell = BASH, end = command.length) {
   const text = trustedMask(command);
   const word = gitWord(command, text, start, end);
-  if (!word) return { dir: base, movesRepo: false, movesTree: false, movesIndex: false };
+  if (!word) return { dir: base, movesRepo: false, movesTree: false, movesIndex: false, config: [] };
   const options = gitGlobals(command, word.index + word[0].length);
   let dir = base;
   for (const d of options.dirs) dir = resolveDir(dir, d, { shell });
@@ -7073,6 +7074,7 @@ export function gitPlaceAt(command, start, base, shell = BASH, end = command.len
     movesRepo: options.gitDir !== undefined || options.dirUnknown || env.has("repo"),
     movesTree: options.workTree !== undefined || options.config.includes("core.worktree") || env.has("tree"),
     movesIndex: env.has("index"),
+    config: options.config,
   };
 }
 

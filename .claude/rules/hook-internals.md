@@ -115,7 +115,9 @@ The post-hook's worktree trigger reads its target through the rule's own `worktr
 
 ## A push over the deploy key (#2011)
 
-GitHub's rules let the deploy key on Niklas's PC past them, and git uses it for any SSH connection to this repository. So `trunkPushReason` (`trunk-push.mjs`) goes by the push URL, not the remote's name: `trunk` always counts, and so does another name or a written-out URL that reaches `iracedeck/iracedeck` over anything but HTTPS. A push that names no remote goes where git would send it (`pushRemote` in `lib.mjs`), which matters on a release branch whose upstream release-it set to `trunk`.
+GitHub's rules let the deploy key on Niklas's PC past them, and git uses it for any SSH connection to this repository. So `trunkPushReason` (`trunk-push.mjs`) goes by the push URL, not the remote's name: `trunk` always counts, and so does another name or a written-out URL that reaches `iracedeck/iracedeck` (or `niklam/iracedeck`, which redirects there) over anything but HTTPS. A push that names no remote goes where git would send it (`pushRemote` in `lib.mjs`), which matters on a release branch whose upstream release-it set to `trunk`.
+
+A push passes only when the hook sees where it goes. It asks when the remote is one git does not know, a word the shell may change, or one the same command may have moved: `git remote add` or `set-url`, `git config`, a `-c` of `remote.`, `url.`, `push.` or `branch.`, a `GIT_CONFIG` variable, or a checkout ahead of a push that names no remote. In a tree the hook cannot place, a named remote is read from the session's own directory, since worktrees share their remotes, and an unnamed one asks.
 
 Unasked it takes `master` alone, with the plain options, when every commit `origin/master` lacks changes only specs. Everything else asks: another ref, a tag, `--force`, a delete, code, a merge (judged against each parent), a chain that moves a branch before the push (its commits are not there yet), a tree the hook cannot place. A `--dry-run` passes. release-it pushes from inside its own process, where no hook looks; a release is Niklas's go already.
 

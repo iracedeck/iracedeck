@@ -358,7 +358,7 @@ export function fixedContext({ cwd, shell, workspace = NO_WORKSPACE }) {
     toplevel: () => cwd,
     untracked: () => [],
     branchFiles: () => [],
-    pushRemote: (dir, name = "origin") => ({ name, urls: [] }),
+    pushRemote: (dir, name = "origin") => ({ name, urls: ["https://github.com/iracedeck/iracedeck.git"] }),
     masterNews: () => [],
     tracked: () => false,
     issueLabels: () => undefined,

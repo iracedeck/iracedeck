@@ -115,8 +115,16 @@ export const GIT_PUSH = gitVerb(String.raw`push\b`);
 export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
 /** The git commands that may put a branch on other commits. */
 const GIT_MOVES_BRANCH = gitVerb(
-  String.raw`(?:commit|merge|pull|rebase|cherry-pick|revert|am|reset|checkout|switch|branch|update-ref)\b`,
+  String.raw`(?:(?:commit|merge|pull|rebase|cherry-pick|revert|am|reset|checkout|switch|branch|update-ref)\b|fetch\b[^|;&\n]*:)`,
 );
+/** The git commands that may leave another branch checked out, or give one another upstream. */
+const GIT_PICKS_REMOTE = gitVerb(String.raw`(?:checkout|switch|branch)\b`);
+/** The commands and variables that may change where a remote's name leads. */
+const GIT_SETS_REMOTE = gitVerb(
+  String.raw`(?:remote\s+(?:-v\s+|--verbose\s+)?(?:add|set-url|rename)\b|config\b(?!\s+(?:--get|--list|-l\b|get\b|list\b)))`,
+);
+/** Configuration set for one git command that may move its push, or add to it. */
+const MOVES_PUSH = /^(?:remote|url|push|branch|include|includeif)\.|[$\x60]/;
 /** The branch of a spec pull request (`specs-and-plans.md`, #2011): `docs/<issue>-spec`, a topic after it allowed. */
 const SPEC_BRANCH = /^docs\/\d+-spec(?:-|$)/;
 export const GIT_WORKTREE_ADD = gitVerb(String.raw`worktree\s+add\b(.*)$`);
@@ -634,17 +642,23 @@ export const rules = [
         GIT_PUSH,
         ctx.shell,
       )) {
-        const { dir, movesRepo } = gitPlaceAt(c, start, base, ctx.shell);
+        const { dir, movesRepo, config } = gitPlaceAt(c, start, base, ctx.shell);
         let read = c.slice(at, end);
         let unknown = movesRepo || Boolean(lost);
+        let moved = config.some((key) => MOVES_PUSH.test(key)) || has(c, GIT_SETS_REMOTE) || c.includes("GIT_CONFIG");
         if (decoded !== undefined) {
           const verb = new RegExp(GIT_PUSH.inner.source, "y").exec(decoded);
           read = verb ? decoded.slice(verb[0].length) : decoded;
           unknown ||= !verb || /(?:^|\s)(?:-C|--git-dir|--work-tree)(?=[\s=]|$)/.test(verb[0]);
+          moved ||= !verb || /\s(?:-c|--config-env)(?=[\s=]|$)/.test(verb[0]);
         }
         if (via === "cmd") read = read.replace(/'/g, "\\'");
         const why = trunkPushReason(ownWords(read), {
-          remote: (name) => (unknown ? { name } : ctx.pushRemote?.(dir, name)),
+          remote: (name) => {
+            if (moved || (!name && (unknown || has(c, GIT_PICKS_REMOTE)))) return undefined;
+            // The worktrees share their remotes, so one the hook cannot place is read from here.
+            return ctx.pushRemote(unknown ? ctx.cwd : dir, name);
+          },
           branch: () => (unknown ? undefined : ctx.branch(dir)),
           // A commit made ahead of the push in the same command is not there to be read yet.
           news: () => (unknown || has(c, GIT_MOVES_BRANCH) ? undefined : ctx.masterNews?.(dir)),

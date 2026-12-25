@@ -12,13 +12,19 @@
  * Spec: `docs/superpowers/specs/2026-12-25-issue-2011-protect-master.md`.
  */
 import { MAIN_BRANCH, SPEC_DIR } from "./lib.mjs";
-import { HOME_REPO } from "./rules-post.mjs";
+import { FORMER_HOME_REPOS, HOME_REPO } from "./rules-post.mjs";
 
 /** The remote whose pushes use the deploy key, by name where git cannot say its URL. */
 export const TRUNK = "trunk";
 
-/** This repository over anything but HTTPS: git hands every SSH connection the key, whatever the remote is called. */
-const KEYED_URL = new RegExp(String.raw`^(?!https?:).*[:/]${HOME_REPO}(?:\.git)?/?$`, "i");
+/**
+ * This repository, by its name or one GitHub redirects here, over anything but
+ * HTTPS: git hands every SSH connection the key, whatever the remote is called.
+ */
+const KEYED_URL = new RegExp(
+  String.raw`^(?!https?:).*[:/](?:${[HOME_REPO, ...FORMER_HOME_REPOS].join("|")})(?:\.git)?/*$`,
+  "i",
+);
 
 /** The options of a push that change neither what it pushes nor how GitHub takes it. */
 const PLAIN = new Set([
@@ -33,8 +39,10 @@ const PLAIN = new Set([
   "--atomic",
 ]);
 
-/** `git push` options whose value is the next word when not attached with `=`; `--repo` is read apart. */
-const VALUED = new Set(["-o", "--push-option", "--receive-pack", "--exec"]);
+/** `git push`'s long options whose value is the next word when not attached with `=`; `-o` is the one short one. */
+const VALUED = ["--repo", "--push-option", "--receive-pack", "--exec", "--recurse-submodules"];
+
+const UNKNOWN_REMOTE = "the hook cannot tell which remote it pushes to";
 
 /** The refspecs that push `master` to `master` from any branch, and those that do where it is checked out. */
 const HEADS = `(?:refs/heads/|heads/)?${MAIN_BRANCH}`;
@@ -45,10 +53,34 @@ const HEAD_REF = new RegExp(`^(?:HEAD|@)(?::${HEADS})?$`);
 export const usesKey = (name, urls) => name === TRUNK || [name, ...(urls ?? [])].some((u) => KEYED_URL.test(u ?? ""));
 
 /**
- * The push whose words (`{ word, known }`, the verb and redirections left out)
- * are `words`: null when it needs no go, or why it does. `ctx` answers for the
- * tree it runs in: `remote(name)`, the `{ name, urls }` it pushes to, `name`
- * undefined for the one git picks; `branch()`; and `news()`, the files the
+ * Whether the shell may make another word, or several, of `w`: an expansion, a
+ * brace list or a glob outside quotes, a PowerShell splat (`@args`).
+ */
+const mayChange = ({ raw, known }) => {
+  const bare = raw.replace(/'[^']*'|"[^"]*"/g, "");
+  return !known || /\{[^}]*(?:,|\.\.)|[*?[]/.test(bare) || /^@\w/.test(bare);
+};
+
+/**
+ * Whether the option written `raw` may be another option, or several words: an
+ * expansion in its name or cluster, quoted or not, or an unquoted one in the
+ * value attached to it.
+ */
+const optionMayChange = (raw) => {
+  const [, name, value] = /^(--[^=]*|-[^-o]*o?)(.*)$/s.exec(raw) ?? [undefined, raw, ""];
+  return /[$\x60{*?[]/.test(name) || /[$\x60]|\{[^}]*(?:,|\.\.)/.test(value.replace(/'[^']*'|"[^"]*"/g, ""));
+};
+
+/** The valued long option `name` spells, as git takes any beginning of one; one it could not tell apart, git refuses. */
+const valued = (name) => VALUED.find((v) => v.startsWith(name));
+
+/**
+ * The push whose words (`{ raw, word, known }`, the verb and redirections left
+ * out) are `words`: null when it needs no go, or why it does. It passes only
+ * what is seen to stay off the key, or to carry specs alone. `ctx` answers for
+ * the tree it runs in: `remote(name)`, the `{ name, urls }` it pushes to,
+ * `name` undefined for the one git picks, and `undefined` when that cannot be
+ * read; `branch()`; and `news()`, the files the
  * commits of `master` that `origin/master` lacks change, `undefined` when that
  * cannot be read. `words` is undefined for a push the hook cannot read.
  */
@@ -59,16 +91,30 @@ export function trunkPushReason(words, ctx) {
   let repo;
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
-    if (w.word === "--repo") repo = words[++i];
-    else if (w.word.startsWith("--repo=")) repo = { word: w.word.slice(7), known: w.known };
-    else if (VALUED.has(w.word)) options.push(words[i++]);
-    else if (w.word.startsWith("-") && w.word !== "-") options.push(w);
-    else positional.push(w);
+    if (!w.word.startsWith("-") || w.word === "-") {
+      positional.push(w);
+      continue;
+    }
+    // Ahead of the remote, an option that is not what it reads as may take the remote's place.
+    if (!positional.length && optionMayChange(w.raw)) return UNKNOWN_REMOTE;
+    const [name, attached] = w.word.startsWith("--") ? w.word.split(/=(.*)/s) : [w.word];
+    const option = name.length > 2 && name.startsWith("--") ? valued(name) : undefined;
+    const value = option
+      ? attached === undefined
+        ? words[++i]
+        : { ...w, word: attached }
+      : /^-[^-o]*o$/.test(name)
+        ? words[++i]
+        : undefined;
+    if (option === "--repo") repo = value;
+    else options.push(w);
   }
   const [named = repo, ...refs] = positional;
-  if (named && !named.known) return "the hook cannot tell which remote it pushes to";
-  const { name, urls } = ctx.remote(named?.word) ?? { name: named?.word };
-  if (!usesKey(name, urls)) return null;
+  if (named && mayChange(named)) return UNKNOWN_REMOTE;
+  const to = ctx.remote(named?.word);
+  // A name git does not know: made by the same command, or a mistake. A URL or a path speaks for itself.
+  if (!to || (!usesKey(to.name, to.urls) && !to.urls?.length && !/[:/\\]/.test(to.name))) return UNKNOWN_REMOTE;
+  if (!usesKey(to.name, to.urls)) return null;
   if (options.some((o) => o.word === "--dry-run" || o.word === "-n") && !options.some((o) => o.word === "--no-dry-run"))
     return null;
 
