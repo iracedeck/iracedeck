@@ -2112,6 +2112,53 @@ describe("the run's own switches overlapping a pick (#1989)", () => {
     ]);
   });
 
+  it("takes a landing for the own switch that went out before a pick of the same car and group", () => {
+    start("key-a", ["TV1", "TV2"], "in-order");
+    fake.controller.camera(2, G.Nose);
+    vi.advanceTimersByTime(1);
+    sendCarNumber(103);
+    vi.advanceTimersByTime(1);
+    sendCarNumber(102);
+
+    for (const [car, group] of [
+      [2, G.TV1],
+      [3, G.TV2],
+      [2, G.TV1],
+    ]) {
+      fake.controller.camera(car, group);
+      fake.controller.tick();
+    }
+
+    expect(switchNum.mock.calls).toEqual([
+      [102, G.TV1, 0],
+      [103, G.TV2, 0],
+      [102, G.TV1, 0],
+    ]);
+  });
+
+  it("does so too when the landing is itself a car change", () => {
+    start("key-a", ["TV1", "TV2"], "in-order");
+    fake.controller.camera(2, G.Nose);
+    fake.controller.camera(5, G.Nose);
+    vi.advanceTimersByTime(1);
+    sendCarNumber(103);
+    vi.advanceTimersByTime(1);
+    sendCarNumber(102);
+    const sent = switchNum.mock.calls.length;
+
+    for (const [car, group] of [
+      [2, G.TV1],
+      [5, G.TV2],
+      [3, G.TV1],
+      [2, G.TV2],
+    ]) {
+      fake.controller.camera(car, group);
+      fake.controller.tick();
+    }
+
+    expect(switchNum).toHaveBeenCalledTimes(sent);
+  });
+
   it("is done with an own switch that lands while a pick is on its way: a later change to its car is answered", () => {
     start("key-a", TVS, "in-order");
     fake.controller.camera(4, G.Nose);
