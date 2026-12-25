@@ -1988,6 +1988,42 @@ describe("a car pick carries the group (#1989)", () => {
       expect(switchNum).toHaveBeenCalledTimes(2);
     });
 
+    it("never answers its car once the car still on camera was picked after it", () => {
+      const replay = { ...POSITIONS, ReplayFrameNumEnd: 50_000 };
+
+      fake.controller.setCamera(1, G.Nose, replay);
+      start("key-a", TVS, "in-order");
+      sendSwitchByPosition(3, reads);
+      sendCarNumber(101);
+      fake.controller.camera(2, G.Nose, replay);
+      fake.controller.camera(1, G.TV1, replay);
+      expect(switchNum).toHaveBeenCalledExactlyOnceWith(101, G.TV1, 0);
+
+      // Too old to count, it leaves a pick of the car on camera alone.
+      sendSwitchByPosition(3, reads);
+      vi.advanceTimersByTime(AUTO_GROUP_PICK_ECHO_MS);
+      sendCarNumber(101);
+      expect(switchNum).toHaveBeenLastCalledWith(101, 0, 0);
+    });
+
+    it("never answers its car once the car picked before it was picked again", () => {
+      const replay = { ...POSITIONS, ReplayFrameNumEnd: 50_000 };
+
+      fake.controller.setCamera(1, G.Nose, replay);
+      start("key-a", TVS, "in-order");
+      sendCarNumber(104);
+      sendSwitchByPosition(3, reads);
+      sendCarNumber(104);
+      fake.controller.camera(4, G.TV1, replay);
+      fake.controller.camera(2, G.TV1, replay);
+      fake.controller.camera(4, G.TV2, replay);
+
+      expect(switchNum.mock.calls).toEqual([
+        [104, G.TV1, 0],
+        [104, G.TV2, 0],
+      ]);
+    });
+
     it("leaves the group to a later pick of a known car", () => {
       const replay = { ...POSITIONS, ReplayFrameNumEnd: 50_000 };
 

@@ -237,11 +237,12 @@ interface Run {
    */
   carried: NamedCar[];
   /**
-   * Whether a pick of a car nobody could name went out after the newest of
-   * {@link carried}: a change to a car none of them named is then its landing,
-   * and is answered like any car change.
+   * When ({@link now}) a pick of a car nobody could name went out after the
+   * newest of {@link carried}, for {@link AUTO_GROUP_PICK_ECHO_MS}; null
+   * otherwise. A change to a car none of them named is then its landing, and
+   * is answered like any car change.
    */
-  unknownPickLast: boolean;
+  unknownPickAt: number | null;
   /** The run's own switches that named a car, oldest first. One counts for {@link AUTO_GROUP_OWN_ECHO_MS}. */
   named: NamedCar[];
   /**
@@ -305,7 +306,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     focusSentAt: null,
     carried: [],
     named: [],
-    unknownPickLast: false,
+    unknownPickAt: null,
     settled: null,
     sentGroup: null,
     trigger: 0,
@@ -532,7 +533,9 @@ function observe(telemetry: TelemetryData | null): void {
   }
 
   // iRacing takes the switches in order, so the picks before that one have landed too.
-  if (run.unknownPickLast) run.carried = [];
+  if (run.unknownPickAt !== null) run.carried = [];
+
+  run.unknownPickAt = null;
 
   if (run.carried.length > 0) {
     run.logger.debug(`Auto group: car ${previousCar} -> ${car} while a pick is on its way, nothing sent`);
@@ -661,6 +664,8 @@ function currentGroup(run: Run, telemetry: TelemetryData): number | null {
 
 function dropOldCarried(run: Run, at: number): void {
   run.carried = run.carried.filter((pick) => at - pick.at < AUTO_GROUP_PICK_ECHO_MS);
+
+  if (run.unknownPickAt !== null && at - run.unknownPickAt >= AUTO_GROUP_PICK_ECHO_MS) run.unknownPickAt = null;
 }
 
 function dropOldNamed(run: Run, at: number): void {
@@ -741,7 +746,7 @@ function unknownPick(): CarPickGroup | null {
   return {
     groupNum: null,
     sent: (success) => {
-      if (success && run === active) run.unknownPickLast = true;
+      if (success && run === active) run.unknownPickAt = now();
     },
   };
 }
@@ -788,7 +793,7 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
 
   const pending = run.carried.at(-1);
 
-  if (pending?.carNumberRaw === carNumberRaw) {
+  if (pending?.carNumberRaw === carNumberRaw && run.unknownPickAt === null) {
     return {
       groupNum: pending.groupNum,
       sent: (success) => {
@@ -800,14 +805,17 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
         const again = { ...pending, at };
 
         run.carried.splice(-1, 1, again);
-        run.unknownPickLast = false;
+        run.unknownPickAt = null;
 
         if (run.sentGroup?.groupNum === pending.groupNum) run.sentGroup = { ...run.sentGroup, at, by: again };
       },
     };
   }
 
-  if (pending === undefined && carNumberRaw === carNumberRawOf(carIdx)) return null;
+  const isOnCamera = carNumberRaw === carNumberRawOf(carIdx);
+
+  // With another pick on its way, the camera leaves this car before it comes back.
+  if (isOnCamera && pending === undefined && run.unknownPickAt === null) return null;
 
   const target = pickAutoGroup(autoGroupTargets(run, false), currentGroup(run, telemetry), run.pick, run.lastPicked);
 
@@ -829,7 +837,7 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
       const pick: NamedCar = { carNumberRaw, groupNum, from, at: now() };
 
       run.carried.push(pick);
-      run.unknownPickLast = false;
+      run.unknownPickAt = null;
 
       if (target === null) {
         // It took along the group of the one before it, which is now this pick's.
