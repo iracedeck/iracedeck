@@ -11,6 +11,9 @@ The workflow is the one in `.claude/rules/issue-workflow.md`, with the same gate
 
 A project thread runs no Claude Code hook, the repository's or the user's. `scripts/cloud-setup.mjs` writes the guards into the user settings, but a thread started from that setup on 2026-12-25 was refused nothing: the hook answers when called by hand, and Claude Code does not call it. Every "the hook refuses" in the rules is therefore yours to check before the command: read the table in `hooks.md`, above all its rows on merges, PR titles, specs, filing an issue and tags.
 
+- **An "ask" row means stop.** No prompt appears, so ask Niklas in the thread and run the command only after his answer. `issue-lead`'s `waiting-prompt`, which reports and then runs the command, does not apply.
+- **Nothing runs after an edit.** Run the generator of an edited source yourself (`scripts/CLAUDE.md`), and `pnpm generate:changelog-data` after a changelog fragment, which is its validation.
+
 One command tells whether that has changed:
 
 ```bash

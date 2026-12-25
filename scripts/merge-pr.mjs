@@ -1,9 +1,10 @@
 /**
  * `node scripts/merge-pr.mjs <pr> [--admin] [--check]`: merges a pull request
  * over the REST API behind the merge gate (#2004). It is the merge for a
- * checkout where `gh pr merge` cannot run, a cloud thread above all; there the
- * `gh api` guard refuses a bare merge call and names this script. `--check`
- * prints the gate's verdict and merges nothing.
+ * checkout where `gh pr merge` cannot run, a cloud thread above all. The `gh api`
+ * guard refuses a bare merge call and names this script, but no guard runs in a
+ * project thread, so there it is used by choice. `--check` prints the gate's
+ * verdict and merges nothing.
  *
  * The verdict is the gate's own (`claude-hooks/merge-gate.mjs`): the script
  * writes the `gh pr merge` command it stands for, pinned to the head it read,
