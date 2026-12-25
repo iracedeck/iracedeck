@@ -249,7 +249,7 @@ interface Run {
   /** The run's own switches that named a car, oldest first. One counts for {@link AUTO_GROUP_OWN_ECHO_MS}. */
   named: NamedCar[];
   /**
-   * The switch last seen to land, while the camera stays on its car: a reading
+   * The switch last seen to land, while the camera stays on its car and group: a reading
    * that still shows its camera is no landing of a later switch to the same one.
    */
   settled: NamedCar | null;
@@ -567,7 +567,7 @@ function observe(telemetry: TelemetryData | null): void {
 function retireLanded(run: Run, telemetry: TelemetryData, car: number): Landed | null {
   const group = groupOf(telemetry);
 
-  if (run.settled !== null && run.settled.carNumberRaw !== carNumberRawOf(car)) run.settled = null;
+  if (run.settled !== null && hasLeft(run.settled, car, group)) run.settled = null;
 
   if (group === null) return null;
 
@@ -592,6 +592,17 @@ function retireLanded(run: Run, telemetry: TelemetryData, car: number): Landed |
   retireSentGroup(run, group);
 
   return landed;
+}
+
+/**
+ * Whether the camera has left where `landed` took it, for another car or
+ * another group. The group it went out from is no leaving: the car can show
+ * before its group does.
+ */
+function hasLeft(landed: NamedCar, car: number, group: number | null): boolean {
+  if (landed.carNumberRaw !== carNumberRawOf(car)) return true;
+
+  return group !== null && group !== landed.groupNum && group !== landed.from.group;
 }
 
 /**
