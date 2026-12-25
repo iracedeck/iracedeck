@@ -50,6 +50,8 @@ const memo = (fn) => {
 setHookDeadline(Date.now() + 50_000);
 const input = await readInput();
 const command = input.tool_input?.command;
+const MASTER_NEWS = ["log", "-m", "--format=", "--name-only", "--no-renames", "master"];
+
 if (typeof command === "string" && command.trim()) {
   const cwd = input.cwd ?? process.cwd();
   const ctx = {
@@ -89,10 +91,13 @@ if (typeof command === "string" && command.trim()) {
       return res.ok ? lines(res) : undefined;
     }),
     // Where a push goes (#2011): the remote named, or the one git picks for the branch, with its push URLs.
-    pushRemote: memo((dir, named) => pushRemote(dir, named)),
-    // What the commits origin/master lacks change on master, each commit's own files, a merge's against every parent.
+    // Without a directory it is read from this checkout.
+    pushRemote: memo((dir, named) => pushRemote(dir ?? import.meta.dirname, named)),
+    // What the commits GitHub lacks change on master, each commit's own files, a
+    // merge's against every parent. A push to trunk moves trunk/master alone, and
+    // the glob, which git needs to name one ref, matches nothing without that remote.
     masterNews: memo((dir) => {
-      const res = git(["log", "-m", "--format=", "--name-only", "--no-renames", "origin/master..master"], dir);
+      const res = git([...MASTER_NEWS, "--not", "origin/master", "--remotes=trunk/maste[r]"], dir);
       return res.ok ? lines(res) : undefined;
     }),
     // Already in HEAD means this commit AMENDS the spec rather than adding it.

@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { createGitFixture } from "../lib/git-fixture.mjs";
+import { pushRemote } from "./lib.mjs";
 
 // This file proves the WIRING around the rules, not the rules: the stdin
 // payload, `ctx.shell` from `tool_name`, the real context readers in
@@ -210,7 +211,7 @@ describe("pre-bash.mjs reads where a push goes and what is new on master", SPAWN
   const work = mkdtempSync(path.join(os.tmpdir(), "ird-trunk-push-"));
   afterAll(() => rmSync(work, { recursive: true, force: true }));
 
-  it("passes a spec, asks for code, and finds the key behind a branch's upstream", () => {
+  it("passes a spec, asks for code, and reads the remote, its rewrites and the tag setting", () => {
     const fx = createGitFixture(path.join(work, "fixture"));
     const repo = fx.init(path.join(work, "repo"));
     const add = (file) => {
@@ -226,9 +227,21 @@ describe("pre-bash.mjs reads where a push goes and what is new on master", SPAWN
     expect(fire("git push trunk master", { cwd: repo, env: fx.env })).toBeNull();
 
     add("scripts/x.mjs");
-    fx.git(repo, "config", "branch.master.remote", "trunk");
-    const asked = fire("git push", { cwd: repo, env: fx.env });
+    const asked = fire("git push trunk master", { cwd: repo, env: fx.env });
     expect(asked?.permissionDecision).toBe("ask");
     expect(asked?.permissionDecisionReason).toContain("scripts/x.mjs");
+
+    // GitHub has it once trunk/master does, whether or not origin/master was fetched since.
+    fx.git(repo, "update-ref", "refs/remotes/trunk/master", "HEAD");
+    expect(fire("git push trunk master", { cwd: repo, env: fx.env })).toBeNull();
+
+    fx.git(repo, "config", "branch.master.remote", "trunk");
+    expect(pushRemote(repo)).toMatchObject({ name: "trunk", tags: false });
+    fx.git(repo, "config", "push.followTags", "true");
+    expect(pushRemote(repo)).toMatchObject({ name: "trunk", tags: true });
+    const url = "https://github.com/iracedeck/iracedeck.git";
+    expect(pushRemote(repo, url).urls).toEqual([url]);
+    fx.git(repo, "config", "url.git@github.com:.pushInsteadOf", "https://github.com/");
+    expect(pushRemote(repo, url).urls).toEqual(["git@github.com:iracedeck/iracedeck.git"]);
   });
 });

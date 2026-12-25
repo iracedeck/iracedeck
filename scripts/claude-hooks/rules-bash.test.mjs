@@ -356,13 +356,12 @@ describe("git push over the deploy key (#2011)", () => {
       "git push trunk master",
       "git push -q --atomic trunk master:master 2>&1 | tail -3",
       "git push trunk refs/heads/master",
-      "git push trunk HEAD",
-      "git push trunk",
-      "git push --repo=trunk",
       `git push ${SSH} master`,
       "git fetch origin && git push trunk master",
       "git status && git push 'trunk' \"master\"",
-      `bash -c "git push trunk master"`,
+      "cd ../master && git status; git log --oneline -3 && git push trunk master",
+      "git push trunk master && git fetch origin",
+      "git push trunk master && git commit -m x -- a.ts",
     ])
       passes(c, pc());
     passes("git push trunk master", pc({ masterNews: () => [] }));
@@ -376,6 +375,12 @@ describe("git push over the deploy key (#2011)", () => {
       "git push trunk feature/1-x:master",
       "git push trunk +master",
       "git push trunk :master",
+      "git push trunk",
+      "git push trunk HEAD",
+      "git push --repo=trunk",
+      "git tag --points-at HEAD | xargs git push trunk master",
+      "echo trunk v1 | xargs git push",
+      "git push trunk v1 --dry-run --no-dry",
       "git push --force trunk master",
       "git push -f trunk master",
       "git push --delete trunk master",
@@ -423,6 +428,8 @@ describe("git push over the deploy key (#2011)", () => {
       `bash -c "git -c push.followTags=true push trunk master"`,
       "GIT_CONFIG_COUNT=1 git push origin feature/1-x",
       "git checkout release/3.12 && git push",
+      "git branch -u trunk/release/3.12 && git push",
+      "git --git-dir=/other/.git push origin feature/1-x:master",
       'cd "$WT" && git push alias feature/1-x',
       'git -C "$WT" push alias feature/1-x',
     ])
@@ -431,6 +438,11 @@ describe("git push over the deploy key (#2011)", () => {
     for (const c of [
       "git remote -v && git push origin feature/1-x",
       "git config --get user.name && git push origin feature/1-x",
+      "git push; git branch -vv",
+      "git branch --show-current && git push",
+      "git push && git checkout release/3.12",
+      "git config user.email; git push origin feature/1-x",
+      "git push origin feature/1-x && git config user.name x",
       "git -c core.pager=cat push origin feature/1-x",
       "git checkout -b feature/1-x && git push -u origin feature/1-x",
       "git add a.ts && git commit -m x && git push",
@@ -445,19 +457,33 @@ describe("git push over the deploy key (#2011)", () => {
     expect(news(() => [SPEC, "scripts/x.mjs"])).toMatch(/scripts\/x\.mjs/);
     expect(news(() => ["docs/superpowers/specs/x.mjs"])).toMatch(/no spec/);
     expect(news(() => undefined)).toMatch(/cannot read/);
-    // The commit is not there yet when the hook reads the branch.
-    expect(asks("git commit --only -m x -- a.ts && git push trunk master", pc())).toMatch(/cannot read/);
-    expect(asks("git merge release/3.12 && git push trunk master", pc())).toMatch(/cannot read/);
-    expect(asks("git fetch origin feature/1-x:master && git push trunk master", pc())).toMatch(/cannot read/);
+    // What the command itself puts on master is not there yet when the hook reads it.
+    for (const ahead of [
+      "git commit --only -m x -- a.ts",
+      "git merge release/3.12",
+      "git fetch origin feature/1-x:master",
+      "node scripts/x.mjs",
+      "gh pr checkout 5",
+      "cat a | tee b",
+    ])
+      expect(asks(`${ahead} && git push trunk master`, pc()), ahead).toMatch(/cannot read/);
   });
 
-  it("asks for a push that names no remote, or no branch, where git would pick that one", () => {
-    const tracks = (name, branch) => pc({ pushRemote: () => ({ name, urls: [SSH] }), branch: () => branch });
-    asks("git push", tracks("trunk", "release/3.12"));
-    asks("git push trunk HEAD", tracks("trunk", "release/3.12"));
-    asks("git push trunk HEAD:master", tracks("trunk", "release/3.12"));
-    passes("git push", tracks("trunk", "master"));
+  it("asks where the configuration sends tags along", () => {
+    const tags = (urls) => pc({ pushRemote: (_dir, name) => ({ name, urls, tags: true }) });
+    expect(asks("git push trunk master", tags([SSH]))).toMatch(/followTags/);
+    passes("git push origin feature/1-x", tags([HTTPS]));
   });
+
+  it("asks where PowerShell computes words the text does not show", () => {
+    const ps = pc({ shell: POWERSHELL });
+    asks('git push trunk master ("v" + $v)', ps);
+    asks("git push (Get-Remote) feature/1-x", ps);
+    passes("git push trunk master", ps);
+  });
+
+  it("asks for a push that names no remote where git would pick that one", () =>
+    void asks("git push", pc({ pushRemote: () => ({ name: "trunk", urls: [SSH] }) })));
 
   it("leaves every other push alone", () => {
     for (const c of [
@@ -3887,8 +3913,8 @@ describe("every git trap reads git's global options (#1606)", () => {
       expect(deny("git --git-dir=x push", inTree())).toMatch(/git -C <dir> push/);
       expect(deny("GIT_DIR=x git push -u origin HEAD", inTree())).toMatch(/git -C <dir> push/);
       expect(deny("git --git-dir=x worktree add ../ir-1 -b fix/1-x")).toMatch(/git -C <dir> worktree add/);
-      // A refspec says what is pushed whatever the repository; the work tree is no push's business.
-      passes("git --git-dir=x push origin master", inTree());
+      // Its `origin` may be this repository over the deploy key (#2011); the work tree is no push's business.
+      expect(asks("git --git-dir=x push origin master", inTree())).toMatch(/cannot tell which remote/);
       passes("git --work-tree=x push", inTree());
       passes("git --work-tree=x worktree add ../ir-1 -b fix/1-x");
       expect(asks("git --git-dir=x push origin v3.2.0")).toMatch(/release/);

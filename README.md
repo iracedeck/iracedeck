@@ -308,7 +308,7 @@ A tag release deploys the catalog the tag carries, so **a `release/*` branch tha
 
 ### Requirements
 
-- The `trunk` remote, `git@github.com:iracedeck/iracedeck.git` over SSH with the repository's deploy key. GitHub's rules on `master` and the release tags let only that key push, so a release runs from the maintainer's machine; `git push --dry-run trunk master` shows whether it is set up
+- The `trunk` remote, `git@github.com:iracedeck/iracedeck.git` over SSH with the repository's deploy key. GitHub's rules on `master` and the release tags let only that key push, so a release runs from the maintainer's machine; `git push --dry-run trunk` on `master` shows whether it is set up
 - A clean working tree — release-it refuses to start otherwise (`requireCleanWorkingDir`)
 - [GitHub CLI](https://cli.github.com/) (`gh`) authenticated — `pnpm release` reads a token from `gh auth token` unless `GITHUB_TOKEN` is already set. Only the GitHub Release step needs it, so declining that prompt works without either
 - For a stable release, a Chromium-based browser (Edge or Chrome) for the screenshot capture, and the native toolchain (Visual Studio's C++ build tools for node-gyp): the bumped version rebuilds `iracing-native` and `audio-native`. An MSVC `LNK1318` abort while linking is a toolchain hiccup, not a defect: restore with the two commands above and release again

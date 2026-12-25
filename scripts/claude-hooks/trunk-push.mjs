@@ -42,12 +42,14 @@ const PLAIN = new Set([
 /** `git push`'s long options whose value is the next word when not attached with `=`; `-o` is the one short one. */
 const VALUED = ["--repo", "--push-option", "--receive-pack", "--exec", "--recurse-submodules"];
 
-const UNKNOWN_REMOTE = "the hook cannot tell which remote it pushes to";
+/** The reasons that do not say the push uses the key, only that it may. */
+const UNKNOWN_REMOTE = "the hook cannot tell which remote this push goes to";
+const UNREADABLE = "the hook cannot read this push";
+export const mayUseKey = (why) => why === UNKNOWN_REMOTE || why === UNREADABLE;
 
-/** The refspecs that push `master` to `master` from any branch, and those that do where it is checked out. */
+/** The refspecs that push `master` to `master` from any branch. */
 const HEADS = `(?:refs/heads/|heads/)?${MAIN_BRANCH}`;
 const MASTER_REF = new RegExp(`^${HEADS}(?::${HEADS})?$`);
-const HEAD_REF = new RegExp(`^(?:HEAD|@)(?::${HEADS})?$`);
 
 /** Whether a push to the remote named or written as `name`, whose push URLs git gives as `urls`, uses the key. */
 export const usesKey = (name, urls) => name === TRUNK || [name, ...(urls ?? [])].some((u) => KEYED_URL.test(u ?? ""));
@@ -80,12 +82,12 @@ const valued = (name) => VALUED.find((v) => v.startsWith(name));
  * what is seen to stay off the key, or to carry specs alone. `ctx` answers for
  * the tree it runs in: `remote(name)`, the `{ name, urls }` it pushes to,
  * `name` undefined for the one git picks, and `undefined` when that cannot be
- * read; `branch()`; and `news()`, the files the
- * commits of `master` that `origin/master` lacks change, `undefined` when that
- * cannot be read. `words` is undefined for a push the hook cannot read.
+ * read; and `news()`, the files changed by the commits of `master` that GitHub
+ * lacks, `undefined` when that cannot be read. `words` is undefined for a push
+ * the hook cannot read, and `more` says the push may get words it does not show.
  */
-export function trunkPushReason(words, ctx) {
-  if (!words) return "the hook cannot read this push";
+export function trunkPushReason(words, ctx, more = false) {
+  if (!words) return UNREADABLE;
   const positional = [];
   const options = [];
   let repo;
@@ -110,20 +112,22 @@ export function trunkPushReason(words, ctx) {
     else options.push(w);
   }
   const [named = repo, ...refs] = positional;
-  if (named && mayChange(named)) return UNKNOWN_REMOTE;
+  if (named ? mayChange(named) : more) return UNKNOWN_REMOTE;
   const to = ctx.remote(named?.word);
   // A name git does not know: made by the same command, or a mistake. A URL or a path speaks for itself.
   if (!to || (!usesKey(to.name, to.urls) && !to.urls?.length && !/[:/\\]/.test(to.name))) return UNKNOWN_REMOTE;
   if (!usesKey(to.name, to.urls)) return null;
-  if (options.some((o) => o.word === "--dry-run" || o.word === "-n") && !options.some((o) => o.word === "--no-dry-run"))
-    return null;
+  if (more) return "the hook cannot see all it pushes";
+  const has = (re) => options.some((o) => re.test(o.word));
+  if (has(/^(?:--dry-run|-n)$/) && !has(/^--no-/)) return null;
 
   const odd = options.find((o) => !o.known || !PLAIN.has(o.word));
   if (odd) return `it carries \`${odd.word}\``;
-  const onMaster = () => ctx.branch() === MAIN_BRANCH;
-  const other = refs.find((r) => !r.known || !(MASTER_REF.test(r.word) || (HEAD_REF.test(r.word) && onMaster())));
+  const other = refs.find((r) => !r.known || !MASTER_REF.test(r.word));
   if (other) return `it pushes \`${other.word}\`, not \`${MAIN_BRANCH}\` alone`;
-  if (!refs.length && !onMaster()) return `it pushes the current branch, which is not \`${MAIN_BRANCH}\``;
+  // What git pushes then is the current branch or the configuration's to say.
+  if (!refs.length) return `it does not name \`${MAIN_BRANCH}\``;
+  if (to.tags) return "`push.followTags` is set, which sends tags along";
   const files = ctx.news();
   if (!files) return `the hook cannot read what is new on \`${MAIN_BRANCH}\``;
   const code = files.find((f) => !(f.startsWith(SPEC_DIR) && f.endsWith(".md")));

@@ -77,7 +77,7 @@ import {
   words,
 } from "./shell-lexer.mjs";
 import { missingSpecParts, specExistsFor } from "./spec-sections.mjs";
-import { trunkPushReason } from "./trunk-push.mjs";
+import { mayUseKey, TRUNK, trunkPushReason } from "./trunk-push.mjs";
 
 // ---------------------------------------------------------------------------
 
@@ -113,15 +113,20 @@ const lostDir = (verb) =>
 /** The git shapes whose rules read a `-C`; exported so the post-hook scopes the same way. */
 export const GIT_PUSH = gitVerb(String.raw`push\b`);
 export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
-/** The git commands that may put a branch on other commits. */
-const GIT_MOVES_BRANCH = gitVerb(
-  String.raw`(?:(?:commit|merge|pull|rebase|cherry-pick|revert|am|reset|checkout|switch|branch|update-ref)\b|fetch\b[^|;&\n]*:)`,
-);
+/**
+ * What may run ahead of a push over the deploy key in the same command (#2011):
+ * a `cd` and git commands that only look or fetch, chained. Anything else, a
+ * script too, may move `master` after the hook has read it.
+ */
+const ONLY_LOOKS_AHEAD =
+  /^\s*(?:(?:cd|git(?:\s+-C\s+[^\s;&|]+)?\s+(?:fetch|status|log|diff|show|rev-parse))(?=[\s;&])[^;&|\n$\x60:(]*(?:&&|;|\n)\s*)*$/;
 /** The git commands that may leave another branch checked out, or give one another upstream. */
-const GIT_PICKS_REMOTE = gitVerb(String.raw`(?:checkout|switch|branch)\b`);
-/** The commands and variables that may change where a remote's name leads. */
+const GIT_PICKS_REMOTE = gitVerb(
+  String.raw`(?:(?:checkout|switch)\b|branch\s(?:[^|;&\n]*\s)?(?:-[a-zA-Z]*[umMcCf]|--(?:set-up|unset|move|copy|force|track)))`,
+);
+/** The commands that may change where a remote's name leads; a `git config` of a key alone reads it. */
 const GIT_SETS_REMOTE = gitVerb(
-  String.raw`(?:remote\s+(?:-v\s+|--verbose\s+)?(?:add|set-url|rename)\b|config\b(?!\s+(?:--get|--list|-l\b|get\b|list\b)))`,
+  String.raw`(?:remote\s+(?:-v\s+|--verbose\s+)?(?:add|set-url|rename)\b|config\b(?!\s+(?:--get|--list|-l\b|get\b|list\b|(?:--\w+\s+)*[\w.-]+\s*(?:$|[;&|\n)]))))`,
 );
 /** Configuration set for one git command that may move its push, or add to it. */
 const MOVES_PUSH = /^(?:remote|url|push|branch|include|includeif)\.|[$\x60]/;
@@ -636,36 +641,39 @@ export const rules = [
     // release tags, so what it refuses elsewhere is asked for here.
     name: "git push: the deploy key pushes specs to master unasked, and nothing else",
     test: (c, ctx) => {
-      for (const { base, start, at, end, decoded, occurrence, lost, via } of chainCommands(
-        c,
-        ctx.cwd,
-        GIT_PUSH,
-        ctx.shell,
-      )) {
+      const pushes = chainCommands(c, ctx.cwd, GIT_PUSH, ctx.shell);
+      for (const { base, start, head, at, end, cut, decoded, occurrence, lost, via } of pushes) {
         const { dir, movesRepo, config } = gitPlaceAt(c, start, base, ctx.shell);
         let read = c.slice(at, end);
         let unknown = movesRepo || Boolean(lost);
-        let moved = config.some((key) => MOVES_PUSH.test(key)) || has(c, GIT_SETS_REMOTE) || c.includes("GIT_CONFIG");
+        // A string handed to a shell is judged with the whole command around it.
+        const ahead = decoded === undefined && !via ? c.slice(0, start) : c;
+        let moved =
+          config.some((key) => MOVES_PUSH.test(key)) ||
+          has(ahead, GIT_SETS_REMOTE) ||
+          c.slice(0, at).includes("GIT_CONFIG") ||
+          (movesRepo && /--git-dir|GIT_(?:COMMON_)?DIR/.test(c.slice(0, at)));
         if (decoded !== undefined) {
           const verb = new RegExp(GIT_PUSH.inner.source, "y").exec(decoded);
           read = verb ? decoded.slice(verb[0].length) : decoded;
           unknown ||= !verb || /(?:^|\s)(?:-C|--git-dir|--work-tree)(?=[\s=]|$)/.test(verb[0]);
-          moved ||= !verb || /\s(?:-c|--config-env)(?=[\s=]|$)/.test(verb[0]);
+          moved ||= !verb || /\s(?:-c|--config-env|--git-dir)(?=[\s=]|$)/.test(verb[0]);
         }
         if (via === "cmd") read = read.replace(/'/g, "\\'");
-        const why = trunkPushReason(ownWords(read), {
+        // `xargs` and a PowerShell `( … )` give git words the text does not show.
+        const more = cut === "(" || /(?:^|[\s/])(?:xargs|parallel)\s/.test(head);
+        const push = {
           remote: (name) => {
-            if (moved || (!name && (unknown || has(c, GIT_PICKS_REMOTE)))) return undefined;
-            // The worktrees share their remotes, so one the hook cannot place is read from here.
-            return ctx.pushRemote(unknown ? ctx.cwd : dir, name);
+            if (moved || (!name && (unknown || has(ahead, GIT_PICKS_REMOTE)))) return undefined;
+            // The worktrees share their remotes, so in one the hook cannot place it reads this checkout's.
+            return ctx.pushRemote(unknown ? undefined : dir, name);
           },
-          branch: () => (unknown ? undefined : ctx.branch(dir)),
-          // A commit made ahead of the push in the same command is not there to be read yet.
-          news: () => (unknown || has(c, GIT_MOVES_BRANCH) ? undefined : ctx.masterNews?.(dir)),
-        });
+          news: () => (unknown || !ONLY_LOOKS_AHEAD.test(ahead) ? undefined : ctx.masterNews(dir)),
+        };
+        const why = trunkPushReason(ownWords(read), push, more);
         if (why)
           return {
-            ask: `This push goes over the deploy key, which GitHub lets past the rules on ${MAIN_BRANCH} and the release tags, and ${why}. The maintainer confirms. Unasked it takes ${MAIN_BRANCH} alone, with specs and nothing else new on it, in a command of its own (#2011).`,
+            ask: `${mayUseKey(why) ? `This push may go over the deploy key: ${why}. GitHub lets that key` : `This push goes over the deploy key, and ${why}. GitHub lets that key`} past the rules on ${MAIN_BRANCH} and the release tags. The maintainer confirms. Unasked it takes \`git push ${TRUNK} ${MAIN_BRANCH}\` with specs and nothing else new, in a command of its own (#2011).`,
           };
         if (decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, occurrence);
       }
