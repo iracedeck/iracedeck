@@ -881,6 +881,21 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     expect(press("pit-approach-entry", 2).filter((e) => e.event === "pitService.readbackRequested")).toHaveLength(2);
   });
 
+  it.each(["pit-approach-entry", "auto-fuel-takeover"])(
+    "%s still engages the limiter after a button that left a stop in progress",
+    (id) => {
+      const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === id);
+      const { controller } = startTranslator();
+      const toggles = vi.fn();
+
+      runSequence(controller, [{ patch: { PitstopActive: true }, holdMs: 100, tick: true }]);
+      getEventBus().subscribe("carControl.limiterToggled", toggles);
+      runSequence(controller, [...(shortcut?.telemetrySequence ?? []), ...(shortcut?.teardownSequence ?? [])]);
+
+      expect(toggles).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("opponent-pit-leader-entry names the leader once", () => {
     expect(press("opponent-pit-leader-entry")).toEqual([
       { event: "opponentPit.entered", data: { relation: "leader", carIdx: 1, position: 1, isMultiClass: false } },

@@ -94,6 +94,18 @@ describe("stepPitApproachEpisode (#1728)", () => {
     expect(drive(reading(0, 0, unknown), reading(400, 8, { ...unknown, surface: TrkLoc.OnTrack }))).toBe("closed");
   });
 
+  it("still takes the entry of a car whose track length or position came back only now", () => {
+    const blind = [{ trackLengthM: null }, { pct: null }];
+
+    for (const missing of blind) {
+      const ticks = [1, 2, 3, 4, 5].map((s) => reading(60 * s, s, missing));
+
+      expect(drive(reading(0, 0), ...ticks, reading(330, 5.5, { onPitRoad: true }))).toBe("confirmed");
+      // A tow into the stall in that gap is still a tow.
+      expect(drive(reading(0, 0), ...ticks, reading(900, 5.5, { surface: TrkLoc.InPitStall }))).toBe("closed");
+    }
+  });
+
   it("starts the distance at the first position it can read", () => {
     const lost = { pct: null };
 
