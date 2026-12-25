@@ -10,8 +10,13 @@
  * a pit entry by itself: at some tracks the racing line clips that zone (Oran
  * Park). The tracker opens an approach episode there and confirms it at the
  * pit-road line, after 100 m in the zone, or at the stall, and everything
- * here (the gates, the classification, the cooldown and the aggregation
- * window) runs on the confirming tick. A clip is never seen here.
+ * published (the gates, the cooldown and the aggregation window) runs on the
+ * confirming tick, so a clip is never announced. The one thing taken earlier
+ * is what the car IS to the player: a pitting car slows, so a rival right
+ * behind passes it before the line, and judged there the leader would be "the
+ * car behind". Its standing is kept from the first tick of its approach it had
+ * one on (`approachStandings`), and judged on the confirming tick only for a
+ * car without one.
  *
  * **Arrivals only (#1212).** iRacing reports the pit lane as `AproachingPits`
  * on the way OUT as well as in, so a car leaving its stall makes an
@@ -79,7 +84,7 @@
 import type { SimEventName } from "@iracedeck/event-bus";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 
-import type { OpponentPitState } from "../state.js";
+import type { OpponentPitStanding, OpponentPitState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import { type CarPitPlaceTick, enteredPitLane } from "./car-pit-place.js";
 import { carProgressThisTick, type ProgressReadings } from "./car-progress.js";
@@ -99,11 +104,6 @@ export const OPPONENT_PIT_AGGREGATE_THRESHOLD = 3;
  */
 export const OPPONENT_PIT_CAR_COOLDOWN_MS = 30_000;
 
-type Classification = {
-  relation: "leader" | "ahead" | "behind" | "nearby";
-  position: number;
-};
-
 /**
  * Classify a pit-entering car against the player: the (class) leader always,
  * otherwise a same-lap car within ±2 positions. The class screen, the
@@ -119,21 +119,21 @@ function classify(
   carIdx: number,
   isMultiClass: boolean,
   readings: ProgressReadings | null,
-): Classification | null {
+): OpponentPitStanding | null {
   const s = resolveStanding(telemetry, positions, player, playerCarIdx, carIdx, isMultiClass, readings);
 
   if (s.carPos <= 0) return null;
 
   // The (class) leader always qualifies — no player, same-lap or window check.
-  if (s.carPos === 1) return { relation: "leader", position: 1 };
+  if (s.carPos === 1) return { relation: "leader", position: 1, isMultiClass };
 
   if (s.reason !== null) return null;
 
-  if (s.placesAhead === 1) return { relation: "ahead", position: s.carPos };
+  if (s.placesAhead === 1) return { relation: "ahead", position: s.carPos, isMultiClass };
 
-  if (s.placesAhead === -1) return { relation: "behind", position: s.carPos };
+  if (s.placesAhead === -1) return { relation: "behind", position: s.carPos, isMultiClass };
 
-  if (s.placesAhead === 2 || s.placesAhead === -2) return { relation: "nearby", position: s.carPos };
+  if (s.placesAhead === 2 || s.placesAhead === -2) return { relation: "nearby", position: s.carPos, isMultiClass };
 
   return null;
 }
@@ -242,19 +242,59 @@ export function diffOpponentPit(
     }
   }
 
+  // The player's standing, the same for every car this tick: resolved at
+  // most once, and only on a tick with a car on its approach or at its entry.
+  // A unit that throws before the assignment leaves it for the next car.
+  let player: PlayerStanding | null = null;
+  // The car the units below read, set by their loops: one closure each per tick
+  // rather than one per car.
+  let i = 0;
+  const judge = (): OpponentPitStanding | null => {
+    player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass, readings);
+
+    return classify(telemetry, frozenPositions, player, playerCarIdx, i, isMultiClass, readings);
+  };
+
+  if (view !== null && (view.approaching.length > 0 || slice.approachStandings.size > 0)) {
+    // Rebuilt from the cars still on their approach or at their entry, so one
+    // that ended its approach, or a gated tick, leaves nothing behind.
+    const standings = new Map<number, OpponentPitStanding>();
+    const keep = (carIdx: number): boolean => {
+      const known = slice.approachStandings.get(carIdx);
+
+      if (known !== undefined) standings.set(carIdx, known);
+
+      return known !== undefined;
+    };
+    const note = (): void => {
+      if (carProgressThisTick(telemetry, i, readings) === null) return;
+
+      const c = judge();
+
+      if (c !== null) standings.set(i, c);
+    };
+
+    for (const carIdx of slice.pendingEdges) keep(carIdx);
+
+    if (!gated) {
+      for (const carIdx of view.approaching) {
+        if (carIdx === playerCarIdx || carIdx === paceCarIdx || keep(carIdx)) continue;
+
+        i = carIdx;
+        runUnit(emit, note);
+      }
+    }
+
+    slice.approachStandings = standings;
+  }
+
   if (edges === null) return;
 
-  const qualifying: Array<{ carIdx: number; c: Classification }> = [];
+  const qualifying: Array<{ carIdx: number; c: OpponentPitStanding }> = [];
   // The cars whose unit threw this tick: pending again on the next tick.
   // `null` (no allocation) on a tick nothing threw.
   let failed: number[] | null = null;
-  // The player's standing, the same for every car this tick: resolved at
-  // most once, and only on a tick with a qualifying pit entry. A unit that
-  // throws before the assignment leaves it for the next car to retry.
-  let player: PlayerStanding | null = null;
-  // The car the unit below reads, set by the loop: one closure per tick rather
-  // than one per car. The unit emits nothing; it qualifies the car or not.
-  let i = 0;
+  // It emits nothing; it qualifies the car or not.
   const detect = (): void => {
     // In-world test: a race-progress reading this tick (#1742, the reading
     // every live reader of progress takes) — blipped/vanished cars skip.
@@ -262,9 +302,7 @@ export function diffOpponentPit(
 
     if (now < (slice.carCooldownUntil[i] ?? 0)) return;
 
-    player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass, readings);
-
-    const c = classify(telemetry, frozenPositions, player, playerCarIdx, i, isMultiClass, readings);
+    const c = slice.approachStandings.get(i) ?? judge();
 
     if (c) qualifying.push({ carIdx: i, c });
   };
@@ -289,7 +327,7 @@ export function diffOpponentPit(
       // Leader-first: always individual, even mid-aggregation.
       emit({
         event: "opponentPit.entered",
-        data: { relation: "leader", carIdx, position: c.position, isMultiClass },
+        data: { relation: "leader", carIdx, position: c.position, isMultiClass: c.isMultiClass },
       });
       continue;
     }
@@ -299,7 +337,7 @@ export function diffOpponentPit(
     if (slice.recentEntries.length < OPPONENT_PIT_AGGREGATE_THRESHOLD) {
       emit({
         event: "opponentPit.entered",
-        data: { relation: c.relation, carIdx, position: c.position, isMultiClass },
+        data: { relation: c.relation, carIdx, position: c.position, isMultiClass: c.isMultiClass },
       });
     } else {
       // Threshold reached: collapse to the aggregate tail, once per episode.

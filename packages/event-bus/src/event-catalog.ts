@@ -991,11 +991,13 @@ export type SimEventMap = {
   /**
    * Another driver is entering the pits (issue #622), published once the entry
    * is confirmed (issue #1728): at the pit-road line, or further into a long
-   * approach zone, never for a car whose racing line only clips that zone. Announced
-   * for the leader plus same-lap cars within ±2 effective positions of the
-   * player (class space in multi-class, #588). `position` is the car's
-   * effective position at emit time — consumers prefer a live speak-time read
-   * and use this as the fallback. `isMultiClass` records the projection the
+   * approach zone, never for a car whose racing line only clips that zone.
+   * Announced for the leader plus same-lap cars within ±2 effective positions
+   * of the player (class space in multi-class, #588). `relation` and `position`
+   * (effective) are the car's as it drove into the approach zone, so a car the
+   * player passed while it slowed for the pits is not renamed by that; judged
+   * at the confirmation for a car without a standing there. For the position
+   * consumers prefer a live speak-time read and use this as the fallback. `isMultiClass` records the projection the
    * classification ran in; speak-time live reads take their number in the
    * SAME projection (a transient session-info dropout at read time must not
    * flip a class-space number to overall space). `carIdx`/`position` are

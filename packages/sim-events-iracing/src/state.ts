@@ -8,6 +8,7 @@
  */
 import {
   type IncidentType,
+  type OpponentPitRelation,
   type PitBoxMark,
   type RadarState,
   type TireCorner,
@@ -745,6 +746,13 @@ export function createCarPitPlaceState(): CarPitPlaceState {
   return { places: [], episodes: [], seeded: false };
 }
 
+/** What a pitting car is to the player: its relation, and its position in the space that was judged in (issue #622). */
+export type OpponentPitStanding = {
+  readonly relation: Exclude<OpponentPitRelation, "others">;
+  readonly position: number;
+  readonly isMultiClass: boolean;
+};
+
 /**
  * The opponent pit-entry diff's memory (issues #622, #1926,
  * `diff/opponent-pit.ts`): the per-car cooldowns, the aggregation window, the
@@ -756,6 +764,13 @@ export function createCarPitPlaceState(): CarPitPlaceState {
  * glance keeps the episode ({@link resetOpponentPitForReplay}).
  */
 export type OpponentPitState = {
+  /**
+   * What each car (by carIdx) was to the player as it drove into the approach
+   * zone (#1728), for the call its confirmation makes: a car passed while it
+   * slowed for the pits is named as what it was. Only cars on an open approach,
+   * or confirmed and still pending, are in it.
+   */
+  approachStandings: ReadonlyMap<number, OpponentPitStanding>;
   /**
    * Per-car re-announce cooldown deadlines (epoch ms), indexed by carIdx — a
    * car crawling back and forth across the pit-entry boundary can't
@@ -785,7 +800,13 @@ export type OpponentPitState = {
 
 /** No entry seen and nothing pending (issue #622): the initial state. */
 export function createOpponentPitState(): OpponentPitState {
-  return { carCooldownUntil: [], recentEntries: [], aggregateAnnounced: false, pendingEdges: [] };
+  return {
+    approachStandings: new Map(),
+    carCooldownUntil: [],
+    recentEntries: [],
+    aggregateAnnounced: false,
+    pendingEdges: [],
+  };
 }
 
 /**
@@ -793,8 +814,9 @@ export function createOpponentPitState(): OpponentPitState {
  * as #1926 moves it here from the translator's wipe): the aggregation window,
  * the episode's aggregate flag and the per-car cooldowns survive, so glancing
  * at the incident replay mid-pit-train never makes a car the aggregate
- * already covered re-announce individually. The pending-edge list goes: the
- * tracker it pairs with re-seeds, so the edges it names are gone too.
+ * already covered re-announce individually. The pending-edge list and the
+ * approach standings go: the tracker they pair with re-seeds, so the edges and
+ * the approaches they name are gone too.
  */
 export function resetOpponentPitForReplay(slice: OpponentPitState): OpponentPitState {
   return {
