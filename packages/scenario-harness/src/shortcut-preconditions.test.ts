@@ -1,6 +1,6 @@
 import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
-import type { SessionInfo, TelemetryData } from "@iracedeck/iracing-sdk";
+import { Flags, type SessionInfo, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import {
   isOvalTrack,
@@ -321,6 +321,31 @@ describe("the track-length precondition (issue #1168)", () => {
 
     vi.mocked(parseTrackLengthMeters).mockReturnValueOnce(2000);
     expect(checkShortcutPreconditions(["track-length"], connectedWith({}))).toBeNull();
+  });
+});
+
+describe("the no-yellow-shown precondition (issue #1871)", () => {
+  const withFlags = (SessionFlags: number): HarnessPreconditionState => ({
+    ...connectedWith(null),
+    translatorTelemetry: { ...BOOT_TELEMETRY, SessionFlags } as TelemetryData,
+  });
+
+  it("refuses Yellow Cleared while the translator sees a yellow or caution, whose speak gate would drop the line", () => {
+    const requires = requiresOf("flag-yellow-cleared");
+
+    for (const bit of [Flags.Yellow, Flags.YellowWaving, Flags.Caution, Flags.CautionWaving]) {
+      expect(checkShortcutPreconditions(requires, withFlags(bit)), String(bit)).toContain("SessionFlags to 0");
+    }
+
+    expect(checkShortcutPreconditions(requires, withFlags(Flags.Servicible))).toBeNull();
+  });
+
+  it("runs while disconnected, where the gate reads no telemetry and speaks", () => {
+    expect(checkShortcutPreconditions(requiresOf("flag-yellow-cleared"), AT_BOOT)).toBeNull();
+  });
+
+  it("writes no flags of its own — clearing a yellow would make the translator publish a second clear", () => {
+    expect(SCENARIO_SHORTCUTS.find((s) => s.id === "flag-yellow-cleared")).not.toHaveProperty("telemetryPatch");
   });
 });
 

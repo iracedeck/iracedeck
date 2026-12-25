@@ -117,7 +117,14 @@
  * entirely (the last-lap scenario is race-only).
  */
 import type { FlagScope, SimEventName } from "@iracedeck/event-bus";
-import { Flags, hasFlag, isPenaltyFlagActive, isPlayerInPitStall, type TelemetryData } from "@iracedeck/iracing-sdk";
+import {
+  Flags,
+  hasFlag,
+  isPenaltyFlagActive,
+  isPlayerInPitStall,
+  isYellowFlagActive,
+  type TelemetryData,
+} from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
 import type { EmitFn } from "./types.js";
@@ -200,7 +207,6 @@ function resolveActiveFlags(
 ): {
   flags: Set<FlagKey>;
   yellowScope: FlagScope | null;
-  anyYellow: boolean;
   fullCourseYellow: boolean;
 } {
   const flags = new Set<FlagKey>();
@@ -238,12 +244,6 @@ function resolveActiveFlags(
   if (yellowWaving) flags.add("yellow-waving");
 
   if (cautionWaving) flags.add("caution-waving");
-
-  // `anyYellow` is the true "is the field under any caution" signal, used for
-  // the `flag.yellow.cleared` edge — independent of the static `"yellow"` key
-  // (which leaves `activeFlags` on a static→waving escalation). Derived from
-  // the four locals (localStatic || yellowWaving === Yellow || yellowWaving).
-  const anyYellow = localStatic || yellowWaving || fullStatic || cautionWaving;
 
   // Is the field under a FULL-COURSE caution this tick — `Caution ||
   // CautionWaving` (`fullStatic` is `Caution && !cautionWaving`, so the pair
@@ -290,7 +290,7 @@ function resolveActiveFlags(
   // Race-start sets both green and blue bits — suppress blue.
   if (flags.has("green") && flags.has("blue")) flags.delete("blue");
 
-  return { flags, yellowScope, anyYellow, fullCourseYellow };
+  return { flags, yellowScope, fullCourseYellow };
 }
 
 /** The events {@link diffFlags} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
@@ -347,9 +347,14 @@ export function diffFlags(
   const {
     flags: current,
     yellowScope,
-    anyYellow,
     fullCourseYellow,
   } = resolveActiveFlags(sessionFlags, state.yellowEpisodeFullCourse);
+  // The true "is the field under any caution" signal, used for the
+  // `flag.yellow.cleared` edge — independent of the static `"yellow"` key
+  // (which leaves `activeFlags` on a static→waving escalation). Shared with the
+  // audio layer's speak-time gate on that line (issue #1871), so the two
+  // definitions of "a yellow is out" can't diverge.
+  const anyYellow = isYellowFlagActive(telemetry);
 
   // Player S/F crossing tracking (issue #771). A scored `LapCompleted`
   // increment is the player taking the line — the signal the checkered

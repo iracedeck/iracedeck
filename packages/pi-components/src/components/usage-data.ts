@@ -14,9 +14,9 @@
  *  - "See exactly what's sent", a read-only viewer with *Next send* and *Last
  *    sent* tabs pretty-printing the JSON of `GET /usage/preview`; while
  *    sharing is off, the off note and, when something was sent, the last
- *    accepted request, so the install ID the Privacy page asks for stays
- *    readable after an opt-out when that request carried an install report
- *    (one with session notes alone has no ID);
+ *    accepted request. Above the JSON, on or off, it names this computer's
+ *    install IDs, which the Privacy page asks for in a request for a copy: a
+ *    last request with session notes alone carries none (#1931);
  *  - "Reset my ID" (no confirm, spec §6.2) and "Delete my data" (inline
  *    confirm), each one `sendToPlugin` frame naming only its event.
  *
@@ -71,6 +71,7 @@ export const USAGE_DATA_COPY = Object.freeze({
   added: "Added to what's shared since you said yes:",
   addition: (version: string, text: string) => `${version}: ${text}`,
   erasePending: "Deletion requested: it will be sent when iracedeck.com can be reached.",
+  resetUnsaved: "Your new ID could not be saved yet. iRaceDeck keeps trying, and sends nothing until it is.",
   see: "See exactly what's sent",
   reset: "Reset my ID",
   delete: "Delete my data",
@@ -86,6 +87,8 @@ export const USAGE_DATA_COPY = Object.freeze({
   today: "Today so far: still being collected, sent after the day ends",
   nothingWaiting: "Nothing is waiting to be sent.",
   sentOn: (date: string) => `Sent ${date}`,
+  oneId: "This computer's ID:",
+  manyIds: "This computer's IDs, past and present:",
 });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -126,7 +129,11 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
 
   if (typeof status.erasePending !== "boolean" || typeof status.hasId !== "boolean") return undefined;
 
+  if (typeof status.resetUnsaved !== "boolean") return undefined;
+
   if (!Array.isArray(status.additions) || !status.additions.every(isAdditionNotice)) return undefined;
+
+  if (!Array.isArray(preview.installIds) || !preview.installIds.every((id) => typeof id === "string")) return undefined;
 
   const lastSent = preview.lastSent as Partial<NonNullable<UsageDataPreview["lastSent"]>> | null | undefined;
 
@@ -138,8 +145,10 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
       lastSentDate: status.lastSentDate,
       erasePending: status.erasePending,
       hasId: status.hasId,
+      resetUnsaved: status.resetUnsaved,
       additions: status.additions.map(({ version, text }) => ({ version, text })),
     },
+    installIds: [...preview.installIds],
     nextSend: preview.nextSend ?? null,
     today: preview.today ?? null,
     lastSent: lastSent ? { date: lastSent.date as string, envelope: lastSent.envelope ?? null } : null,
@@ -283,7 +292,20 @@ export class UsageData extends HTMLElement {
       this.inFlight = false;
     }
 
-    if (this.isConnected) this.render();
+    // A poll leaves the card alone while text in it is selected: a repaint
+    // would drop the ID a reader is about to copy. The next one catches up.
+    if (this.isConnected && (force || !this.hasSelection())) this.render();
+  }
+
+  private hasSelection(): boolean {
+    const selection = document.getSelection();
+
+    return (
+      selection !== null &&
+      !selection.isCollapsed &&
+      this.container !== null &&
+      this.container.contains(selection.anchorNode)
+    );
   }
 
   /** Send one usage command, then ask again at once rather than waiting for the next tick. */
@@ -325,11 +347,11 @@ export class UsageData extends HTMLElement {
       if (!preview) {
         viewer = this.loaded.kind;
       } else if (preview.status.state === "off") {
-        viewer = { tab: "off", lastSent: preview.lastSent };
+        viewer = { tab: "off", ids: preview.installIds, lastSent: preview.lastSent };
       } else if (this.viewerTab === "next") {
-        viewer = { tab: "next", nextSend: preview.nextSend, today: preview.today };
+        viewer = { tab: "next", ids: preview.installIds, nextSend: preview.nextSend, today: preview.today };
       } else {
-        viewer = { tab: "last", lastSent: preview.lastSent };
+        viewer = { tab: "last", ids: preview.installIds, lastSent: preview.lastSent };
       }
     }
 
@@ -448,14 +470,16 @@ export class UsageData extends HTMLElement {
     if (preview.status.state === "off") {
       viewer.appendChild(note(USAGE_DATA_COPY.off));
 
-      // The last accepted request outlives an opt-out, and its envelope is
-      // where the install ID shows when it carried an install report (session
-      // notes alone carry none): a user asking for a copy of their data reads
-      // it here, without switching sharing back on.
+      // Both outlive an opt-out: a user asking for a copy of their data reads
+      // the ID here, without switching sharing back on.
+      if (preview.installIds.length > 0) viewer.appendChild(installIds(preview.installIds));
+
       if (preview.lastSent !== null) viewer.appendChild(lastSentPanel(preview.lastSent));
 
       return viewer;
     }
+
+    if (preview.installIds.length > 0) viewer.appendChild(installIds(preview.installIds));
 
     const tabs = document.createElement("div");
     tabs.className = "ird-usage-tabs";
@@ -523,6 +547,8 @@ export function statusLines(preview: UsageDataPreview): string[] {
 
   if (status.erasePending) lines.push(USAGE_DATA_COPY.erasePending);
 
+  if (status.resetUnsaved) lines.push(USAGE_DATA_COPY.resetUnsaved);
+
   if (status.state === "paused") {
     lines.push(USAGE_DATA_COPY.paused);
   } else if (status.state === "collecting") {
@@ -553,6 +579,24 @@ function additions(notices: readonly UsageDataAdditionNotice[]): HTMLDivElement 
   }
 
   box.append(lead, list);
+
+  return box;
+}
+
+/** This computer's install IDs, as text to copy: a lead line, then one per line. */
+function installIds(ids: readonly string[]): HTMLDivElement {
+  const box = document.createElement("div");
+  box.className = "ird-usage-ids";
+
+  const list = document.createElement("ul");
+
+  for (const id of ids) {
+    const item = document.createElement("li");
+    item.textContent = id;
+    list.appendChild(item);
+  }
+
+  box.append(note(ids.length === 1 ? USAGE_DATA_COPY.oneId : USAGE_DATA_COPY.manyIds), list);
 
   return box;
 }

@@ -14,6 +14,7 @@ import {
   isPostRace,
   isPreGreen,
   isReplayExitUnsettled,
+  isYellowFlagActive,
   nextPauseState,
   nextReplayState,
   type PauseState,
@@ -239,6 +240,29 @@ describe("telemetry-features", () => {
     it("returns false for null/undefined telemetry", () => {
       expect(isPenaltyFlagActive(null)).toBe(false);
       expect(isPenaltyFlagActive(undefined)).toBe(false);
+    });
+  });
+
+  describe("isYellowFlagActive", () => {
+    it.each([
+      ["Yellow", Flags.Yellow],
+      ["YellowWaving", Flags.YellowWaving],
+      ["Caution", Flags.Caution],
+      ["CautionWaving", Flags.CautionWaving],
+    ])("returns true when the %s bit is set, alone or beside unrelated bits", (_name, bit) => {
+      expect(isYellowFlagActive(telemetry({ SessionFlags: bit }))).toBe(true);
+      expect(isYellowFlagActive(telemetry({ SessionFlags: bit | Flags.Servicible | Flags.Blue }))).toBe(true);
+    });
+
+    it("returns false when no yellow bit is set", () => {
+      expect(isYellowFlagActive(telemetry({ SessionFlags: 0 }))).toBe(false);
+      expect(isYellowFlagActive(telemetry({ SessionFlags: Flags.Green | Flags.Debris | Flags.Red }))).toBe(false);
+    });
+
+    it("returns false when SessionFlags or the telemetry is absent (don't punish missing data)", () => {
+      expect(isYellowFlagActive(telemetry({}))).toBe(false);
+      expect(isYellowFlagActive(null)).toBe(false);
+      expect(isYellowFlagActive(undefined)).toBe(false);
     });
   });
 

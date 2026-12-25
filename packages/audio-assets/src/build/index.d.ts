@@ -29,6 +29,12 @@ export type VoiceTailTrim = {
   thresholdDbfs: number;
   /** The length of the non-overlapping windows the clip is scanned in, in milliseconds. */
   windowMs: number;
+  /** A final click has at most this much of the clip after it, in milliseconds (#1714). */
+  clickEndMs: number;
+  /** A final click lasts at most this long, in milliseconds. */
+  clickMaxMs: number;
+  /** A final click has at least this much below the threshold straight before it, in milliseconds. */
+  clickMinQuietMs: number;
 };
 
 /** A clip decoded to 32-bit float PCM: interleaved `samples`, `channels` per frame. */
@@ -132,7 +138,7 @@ export declare function encodeWavF32(pcm: DecodedPcm, frames: number): Buffer;
 /**
  * How many of `pcm`'s frames survive the trailing-silence trim: the speech end
  * plus `keepMs`, never more than the clip holds; all of them for a clip with
- * no speech (#1643).
+ * no speech (#1643). A click at the very end of the clip is not speech (#1714).
  *
  * @internal Exported for testing.
  */

@@ -127,10 +127,10 @@ const FFMPEG_BINARY_ENV_VAR = (() => {
  * whole `VOICE_LOUDNESS_NORMALIZATION` descriptor: target, clamp, rounding step,
  * silence floor and measurement method), the trailing-silence trim that runs
  * ahead of both (`tailTrim`, #1643 — the whole `VOICE_TAIL_TRIM` descriptor:
- * the silence kept, the speech threshold and the window), the encode arguments, and the
- * `ffmpeg-static` release whose binary runs them, read from
- * its installed `package.json` — the same resolution `require("ffmpeg-static")`
- * below uses. That version names the binary that ran only while
+ * the silence kept, the speech threshold, the window and the final-click limits
+ * of #1714), the encode arguments, and the `ffmpeg-static` release whose binary
+ * runs them, read from its installed `package.json` — the same resolution
+ * `require("ffmpeg-static")` below uses. That version names the binary that ran only while
  * `ffmpeg-static` serves its own: with its `FFMPEG_BIN` override set, it
  * exports that path instead, and a different binary from the same package
  * version would otherwise keep the same cache key and pipeline hash. So the
@@ -640,8 +640,11 @@ export function encodeWavF32(pcm, frames) {
  * `trim.windowMs` (the last one may be shorter); a window is speech when the
  * mean of its squared samples, over every channel, is at least the square of
  * `trim.thresholdDbfs` as a linear amplitude. The speech end is the end of the
- * last such window. Both lengths are rounded to whole frames at the clip's own
- * rate, and the cut is a frame index, so no float time ever reaches ffmpeg; the
+ * last such window, unless the last run of them is a click at the very end of
+ * the clip (`isFinalClick`, #1714): then it is the end of the run before it.
+ * At most one run is ignored, so the trim cannot walk backwards through a clip
+ * that is quiet by nature. `windowMs` and `keepMs` are rounded to whole frames
+ * at the clip's own rate, and the cut is a frame index, so no float time ever reaches ffmpeg; the
  * one transcendental, the threshold's `10 **`, is computed by V8's own math
  * library and so is the same on every machine running the same Node.
  *
@@ -656,9 +659,10 @@ export function encodeWavF32(pcm, frames) {
  */
 export function tailTrimFrames(pcm, trim = VOICE_TAIL_TRIM) {
   const { sampleRate, channels, samples } = pcm;
-  const { keepMs, thresholdDbfs, windowMs } = trim;
+  const { keepMs, thresholdDbfs, windowMs, clickEndMs, clickMaxMs, clickMinQuietMs } = trim;
+  const lengths = [keepMs, clickEndMs, clickMaxMs, clickMinQuietMs];
 
-  if (!(windowMs > 0) || !(keepMs >= 0) || !Number.isFinite(thresholdDbfs)) {
+  if (!(windowMs > 0) || !lengths.every((ms) => ms >= 0) || !Number.isFinite(thresholdDbfs)) {
     throw new Error(`tailTrimFrames: not a trim descriptor: ${JSON.stringify(trim)}`);
   }
 
@@ -667,20 +671,58 @@ export function tailTrimFrames(pcm, trim = VOICE_TAIL_TRIM) {
   const keepFrames = Math.round((sampleRate * keepMs) / 1000);
   const threshold = 10 ** (thresholdDbfs / 20);
   const thresholdSquare = threshold * threshold;
-  let speechEnd = 0;
+  const windows = Math.ceil(frames / windowFrames);
+  // The last two unbroken runs of windows at the threshold, in window indices, `end` exclusive.
+  let previousRun = null;
+  let lastRun = null;
 
-  for (let start = 0; start < frames; start += windowFrames) {
+  for (let window = 0; window < windows; window++) {
+    const start = window * windowFrames;
     const end = Math.min(start + windowFrames, frames);
     let sum = 0;
 
     for (let i = start * channels; i < end * channels; i++) sum += samples[i] * samples[i];
 
-    if (sum / ((end - start) * channels) >= thresholdSquare) speechEnd = end;
+    const isSpeech = sum / ((end - start) * channels) >= thresholdSquare;
+
+    if (isSpeech && lastRun?.end === window) {
+      lastRun.end = window + 1;
+    } else if (isSpeech) {
+      previousRun = lastRun;
+      lastRun = { start: window, end: window + 1 };
+    }
   }
 
-  if (speechEnd === 0) return frames;
+  if (lastRun === null) return frames;
 
-  return Math.min(frames, speechEnd + keepFrames);
+  const speech = previousRun !== null && isFinalClick(previousRun, lastRun, windows, trim) ? previousRun : lastRun;
+
+  return Math.min(frames, speech.end * windowFrames + keepFrames);
+}
+
+/**
+ * Is `run`, the clip's last run of windows at the threshold, a click rather
+ * than speech (#1714)? Some `eleven_v4` takes end the file on one. It is when
+ * the run ends within `clickEndMs` of the clip's end, lasts at most
+ * `clickMaxMs` and follows at least `clickMinQuietMs` of quiet after `previous`,
+ * the run before it. The caller has already found that run, so a clip holding
+ * nothing but a click never gets here and is left whole.
+ *
+ * Counted in windows rather than frames, because a window is rounded to whole
+ * frames: at 22.05 kHz four windows are 884 frames, while 40 ms is 882.
+ *
+ * @param {{ start: number, end: number }} previous
+ * @param {{ start: number, end: number }} run
+ * @param {number} windows — how many windows the clip has
+ * @param {import("./index.d.ts").VoiceTailTrim} trim
+ * @returns {boolean}
+ */
+function isFinalClick(previous, run, windows, { windowMs, clickEndMs, clickMaxMs, clickMinQuietMs }) {
+  return (
+    (windows - run.end) * windowMs <= clickEndMs &&
+    (run.end - run.start) * windowMs <= clickMaxMs &&
+    (run.start - previous.end) * windowMs >= clickMinQuietMs
+  );
 }
 
 async function runWithConcurrency(tasks, limit) {

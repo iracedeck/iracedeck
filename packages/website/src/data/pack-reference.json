@@ -1188,7 +1188,7 @@
       "weightBand": "SAFETY",
       "queueable": true,
       "interrupt": false,
-      "speakGate": null,
+      "speakGate": "No yellow or caution flag is being shown when the call comes to speak.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "A LOCAL yellow has been withdrawn — a short all-clear, replayed after a busier line finishes rather than dropped. It is spoken only for an episode that stayed local, because a local yellow ends with no flag shown at all and this line is the only way the driver learns the sector is clear. A full-course caution ends with a restart instead, and the restart has a line of its own (caution-restart), so no all-clear lands on top of it.",

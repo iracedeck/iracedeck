@@ -23,9 +23,10 @@
  */
 import { silentLogger } from "@iracedeck/logger";
 import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 
 import { createSDK } from "../factory.js";
+import { resolveOutputPath } from "./output-path.js";
 import {
   buildConnectionRecord,
   buildMetaRecord,
@@ -95,17 +96,14 @@ async function main(): Promise<void> {
   }
 
   // Resolve the sink. --output wins over --output-dir (same precedence as
-  // telemetry-snapshot); neither means stdout. INIT_CWD keeps paths
-  // relative to where the user typed the command, not the package dir
-  // pnpm --filter runs in.
-  const baseCwd = process.env.INIT_CWD || process.cwd();
+  // telemetry-snapshot); neither means stdout.
   let fileStream: WriteStream | null = null;
   let outputPath: string | null = null;
 
   if (options.output) {
-    outputPath = resolve(baseCwd, options.output);
+    outputPath = resolveOutputPath(options.output);
   } else if (options.outputDir) {
-    const dir = resolve(baseCwd, options.outputDir);
+    const dir = resolveOutputPath(options.outputDir);
     mkdirSync(dir, { recursive: true });
     outputPath = join(dir, `${watchBaseName()}.jsonl`);
   }

@@ -16,7 +16,11 @@
  * like any other, and on an ordinary object the first would replace the
  * prototype instead of adding an entry. Lookups go through `Object.hasOwn`.
  */
-import type { CameraCatalogView, CameraCatalogViewCurrent } from "@iracedeck/app-constants";
+import {
+  type CameraCatalogView,
+  type CameraCatalogViewCurrent,
+  isCameraGroupUnseenSince,
+} from "@iracedeck/app-constants";
 import { normalizeCameraGroupName } from "@iracedeck/iracing-sdk";
 
 /** The file format's version. A file with any other is not read (see {@link parseCameraCatalog}). */
@@ -80,7 +84,7 @@ export interface CameraGroupObservation {
   readonly groups: readonly string[];
 }
 
-/** What {@link recordCameraGroups} and {@link removeCameraGroup} return. */
+/** What {@link recordCameraGroups} and the removals return. */
 export interface CameraCatalogUpdate {
   /** The new catalog, or the input itself when nothing changed. */
   readonly catalog: CameraCatalog;
@@ -247,6 +251,32 @@ export function removeCameraGroup(catalog: CameraCatalog, name: string): CameraC
   const groups = copyDict(catalog.groups);
 
   delete groups[name];
+
+  return { catalog: { version: CAMERA_CATALOG_VERSION, tracks: catalog.tracks, groups }, changed: true };
+}
+
+/**
+ * Remove every remembered name last seen before `cutoff` (#1987); `null`
+ * matches every name (Remove all). Names in `keep`, the current session's
+ * groups, always stay, and a missing or unreadable `lastSeen` counts as old:
+ * the rule is `isCameraGroupUnseenSince` in `@iracedeck/app-constants`, which
+ * the card counts with too. Tracks' lists are left as they are, as for
+ * {@link removeCameraGroup}. Never mutates `catalog`.
+ */
+export function removeCameraGroupsNotSeenSince(
+  catalog: CameraCatalog,
+  cutoff: Date | null,
+  keep: ReadonlySet<string>,
+): CameraCatalogUpdate {
+  const groups = dict<CameraCatalogGroup>();
+  let changed = false;
+
+  for (const [name, group] of Object.entries(catalog.groups)) {
+    if (isCameraGroupUnseenSince({ name, lastSeen: group.lastSeen }, cutoff, keep)) changed = true;
+    else groups[name] = group;
+  }
+
+  if (!changed) return { catalog, changed: false };
 
   return { catalog: { version: CAMERA_CATALOG_VERSION, tracks: catalog.tracks, groups }, changed: true };
 }

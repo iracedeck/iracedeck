@@ -11,14 +11,14 @@ import {
 class FakeNativeWebSocket {
   static instances: FakeNativeWebSocket[] = [];
   readonly url: string;
-  private listeners: Record<string, Array<() => void>> = {};
+  private listeners: Record<string, Array<(ev?: unknown) => void>> = {};
 
   constructor(url: string) {
     this.url = url;
     FakeNativeWebSocket.instances.push(this);
   }
 
-  addEventListener(type: string, fn: () => void): void {
+  addEventListener(type: string, fn: (ev?: unknown) => void): void {
     (this.listeners[type] ??= []).push(fn);
   }
 
@@ -31,6 +31,11 @@ class FakeNativeWebSocket {
     if (type === "close") this.readyState = 3;
 
     for (const fn of this.listeners[type] ?? []) fn();
+  }
+
+  /** A frame arriving from the plugin. */
+  deliver(frame: unknown): void {
+    for (const fn of this.listeners.message ?? []) fn({ data: JSON.stringify(frame) });
   }
 
   readonly sent: string[] = [];
@@ -100,6 +105,79 @@ describe("installSettingsWindowBridge", () => {
       close,
     };
   }
+
+  it("two windows on one store: a stale one's unrelated save does not undo an opt-out made in the other (#1931)", () => {
+    /** A window whose sdpi holds one snapshot and saves it whole, as sdpi does. */
+    function openWindow() {
+      const { win, connect } = fakeWindow("?t=tok");
+      let sdpi: FakeNativeWebSocket | undefined;
+
+      connect.mockImplementation(() => {
+        sdpi = new (win as unknown as { WebSocket: typeof FakeNativeWebSocket }).WebSocket("ws://localhost:1");
+      });
+      installSettingsWindowBridge(win);
+
+      const socket = sdpi!;
+      let snapshot: Record<string, unknown> = {};
+
+      socket.addEventListener("message", (ev) => {
+        snapshot = JSON.parse((ev as { data: string }).data).payload.settings;
+      });
+
+      return {
+        socket,
+        set(key: string, value: unknown) {
+          snapshot[key] = value;
+          socket.send(JSON.stringify({ event: "setGlobalSettings", payload: snapshot }));
+        },
+      };
+    }
+
+    const store: Record<string, unknown> = { usageDataEnabled: true, driverName: "a" };
+    const push = () => ({ event: "didReceiveGlobalSettings", payload: { settings: { ...store } } });
+    const landLast = (w: ReturnType<typeof openWindow>) =>
+      Object.assign(store, JSON.parse(w.socket.sent.at(-1)!).payload);
+    const first = openWindow();
+    const stale = openWindow();
+
+    first.socket.deliver(push());
+    stale.socket.deliver(push());
+
+    first.set("usageDataEnabled", false);
+    landLast(first);
+    // The push of that opt-out has not reached the other window yet.
+    stale.set("driverName", "b");
+    landLast(stale);
+
+    expect(store).toEqual({ usageDataEnabled: false, driverName: "b" });
+
+    // Its own toggle is still its to change, once it has heard of the opt-out.
+    stale.socket.deliver(push());
+    stale.set("usageDataEnabled", true);
+    landLast(stale);
+    expect(store.usageDataEnabled).toBe(true);
+  });
+
+  it("sends nothing for a save that changes nothing, and passes every other frame through as it is", () => {
+    const { win, connect } = fakeWindow("?t=tok");
+    let socket: FakeNativeWebSocket | undefined;
+
+    connect.mockImplementation(() => {
+      socket = new (win as unknown as { WebSocket: typeof FakeNativeWebSocket }).WebSocket("ws://localhost:1");
+    });
+    installSettingsWindowBridge(win);
+    socket!.deliver({ event: "didReceiveGlobalSettings", payload: { settings: { a: 1 } } });
+    socket!.send(JSON.stringify({ event: "setGlobalSettings", payload: { a: 1 } }));
+    socket!.send('{"event":"getGlobalSettings"}');
+    socket!.send("not json");
+
+    expect(socket!.sent).toEqual(['{"event":"getGlobalSettings"}', "not json"]);
+
+    // A push that crossed a save is followed by one read.
+    socket!.send(JSON.stringify({ event: "setGlobalSettings", payload: { a: 2 } }));
+    socket!.deliver({ event: "didReceiveGlobalSettings", payload: { settings: { a: 1 } } });
+    expect(socket!.sent.slice(2).map((s) => JSON.parse(s).event)).toEqual(["setGlobalSettings", "getGlobalSettings"]);
+  });
 
   it("redirects sdpi's socket to the same host with the launch token, then restores WebSocket", () => {
     const { win, connect } = fakeWindow("?t=tok");
