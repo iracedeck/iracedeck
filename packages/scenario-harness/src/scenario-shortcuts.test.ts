@@ -219,6 +219,7 @@ describe('the "Caution → restart" shortcut (issue #1127)', () => {
 
   const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === "flag-caution-restart");
   const steps = shortcut?.telemetrySequence ?? [];
+  const teardown = shortcut?.teardownSequence ?? [];
 
   it("drives the translator rather than publishing an event", () => {
     // Publishing `flag.yellow.cleared` would speak the line whatever the
@@ -267,20 +268,24 @@ describe('the "Caution → restart" shortcut (issue #1127)', () => {
     expect(steps.every((s) => Object.keys(s.patch).every((key) => ALLOWED_PATCH_KEYS.has(key)))).toBe(true);
   });
 
-  it("gives the canonical order the per-car lap progress it ranks by at one to go, and takes it away at the end", () => {
+  it("gives the canonical order the per-car lap progress it ranks by at one to go, and takes it away in the teardown's bracket", () => {
     // The position line speaks the RACE position (`getLivePosition()`), which
     // the hot-lap preset alone cannot answer — it carries no per-car arrays.
     // Patched at the one-to-go step, not the throw, so the crossing count
     // before it still sees no canonical order ("Caution → extra lap" rests on
-    // that), and deleted at the end so the next press starts from the preset.
+    // that), and deleted in the teardown so the next press starts from the
+    // preset — inside a replay bracket, or the translator remembers it (#1952).
     const oneToGo = steps.findIndex((s) => ((s.patch.SessionFlags as number) & Flags.OneLapToGreen) !== 0);
-    const last = steps.at(-1);
 
     expect(oneToGo).toBeGreaterThan(0);
     expect(steps.slice(0, oneToGo).some((s) => "CarIdxLapDistPct" in s.patch)).toBe(false);
     expect(Array.isArray(steps[oneToGo].patch.CarIdxLapCompleted)).toBe(true);
     expect(Array.isArray(steps[oneToGo].patch.CarIdxLapDistPct)).toBe(true);
-    expect(last?.patch).toMatchObject({ CarIdxLapCompleted: null, CarIdxLapDistPct: null });
+    expect(steps.slice(oneToGo + 1).some((s) => "CarIdxLapDistPct" in s.patch)).toBe(false);
+    expect(teardown[0]).toMatchObject({
+      patch: { IsReplayPlaying: true, CarIdxLapCompleted: null, CarIdxLapDistPct: null },
+      tick: true,
+    });
   });
 
   it("stays under half a minute, and listens past the validated-clear window after the restart", () => {
@@ -371,7 +376,7 @@ describe('the "Caution → restart" shortcut (issue #1127)', () => {
 
     expect(getLivePosition()).toMatchObject({ position: 7, isMultiClass: false });
 
-    runSequence(controller, steps.slice(oneToGo + 2));
+    runSequence(controller, [...steps.slice(oneToGo + 2), ...teardown]);
 
     expect(getLivePosition()).toBeNull();
   });
@@ -379,10 +384,10 @@ describe('the "Caution → restart" shortcut (issue #1127)', () => {
   it("ends with no flag shown, so a second press plays the same sequence again", () => {
     const { controller, events } = startTranslator();
 
-    runSequence(controller, steps);
+    runSequence(controller, [...steps, ...teardown]);
     const firstPress = events.splice(0);
 
-    runSequence(controller, steps);
+    runSequence(controller, [...steps, ...teardown]);
 
     expect(events).toEqual(firstPress);
     expect(firstPress).not.toEqual([]);
@@ -497,11 +502,12 @@ describe("the two follow-on caution shortcuts (issue #1127)", () => {
   });
 
   function stepsOf(id: string): readonly TelemetryStep[] {
-    const steps = SCENARIO_SHORTCUTS.find((s) => s.id === id)?.telemetrySequence;
+    const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === id);
 
-    expect(steps, `"${id}" drives no telemetry`).toBeDefined();
+    expect(shortcut?.telemetrySequence, `"${id}" drives no telemetry`).toBeDefined();
 
-    return steps ?? [];
+    // A whole press: the teardown takes the race order away again (#1952).
+    return [...(shortcut?.telemetrySequence ?? []), ...(shortcut?.teardownSequence ?? [])];
   }
 
   it('"Caution → extra lap" reports the extra lap — the leader\'s crossing is seen through the lineup fallback', () => {
@@ -1835,8 +1841,10 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     // (#1759), the five pit-visit buttons, whose teardown drops the race order
     // they seeded inside a bracket (#1756), the two pitted-cars buttons, whose
     // teardown is the same (#943), the start-review buttons, whose race order
-    // is taken out inside one too (#1925), and the four approach-zone buttons
-    // (#1728), and no other.
+    // is taken out inside one too (#1925), the four approach-zone buttons
+    // (#1728), and since #1952 the three race-lap position buttons and the
+    // three older caution buttons, for their race order, and "Limiter off on
+    // pit road", which takes its car off it, and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-off-no-refuel",
       "auto-fuel-off-refuel",
@@ -1847,6 +1855,9 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "auto-fuel-takeover-short-approach",
       "damage-repair-needed",
       "flag-caution-catch-up",
+      "flag-caution-extra-lap",
+      "flag-caution-lineup-change",
+      "flag-caution-restart",
       "flag-one-lap-to-green",
       "fuel-countdown-run",
       "incident-collision-during-spotter-call",
@@ -1855,6 +1866,7 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "incident-escalation-while-another-line-plays",
       "limiter-dropped-exit",
       "limiter-dropped-exit-early",
+      "limiter-missing",
       "live-view-exit-drops-queued",
       "live-view-exit-keeps-race-result",
       "opponent-pit-leader-clip",
@@ -1869,6 +1881,9 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "position-pit-visit-level-silent",
       "position-pit-visit-lost-one",
       "position-pit-visit-lost-three",
+      "position-race-improved",
+      "race-status-cadence-hit",
+      "race-status-leader",
       "rolling-start-formation",
       "rolling-start-lineup-changed",
       "rolling-start-pace-car-moving",
