@@ -499,6 +499,9 @@ describe("diffPitApproach: where no car clips the zone (#1728)", () => {
       1000,
       () => car.calls.push(1000),
     );
+    // Nor once the flag drops and it reaches pit road.
+    car.at(2000, "zone", 10);
+    car.at(3000, "pitRoad", 39);
     expect(car.calls).toEqual([]);
   });
 

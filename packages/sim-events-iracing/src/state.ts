@@ -656,8 +656,10 @@ export type PitApproachEpisode = {
    */
   readonly last: PitApproachPosition | null;
   /** The clocks of the last tick the car was in the world: what an absence is timed from. */
+  readonly present: { readonly sessionTime: number; readonly sessionTick: number };
+  /** The same, of the last such tick its move could be judged on: how long a frozen position has had to move. */
   readonly seen: { readonly sessionTime: number; readonly sessionTick: number };
-  /** Whether the car has been out of the world since {@link seen}. */
+  /** Whether the car has been out of the world since {@link present}. */
   readonly away: boolean;
 };
 

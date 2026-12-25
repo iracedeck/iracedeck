@@ -56,6 +56,13 @@ describe("stepPitApproachEpisode (#1728)", () => {
     expect(drive(reading(0, 0), reading(40, 1, { surface: TrkLoc.OffTrack }))).toBe("closed");
   });
 
+  it("times an absence from the last tick in the world, not from the last position", () => {
+    const blind = [1, 2, 3, 4, 5, 6].map((s) => reading(0, s, { pct: null }));
+    const blink = reading(0, 6.1, { surface: TrkLoc.NotInWorld, pct: null });
+
+    expect(drive(reading(0, 0), ...blind, blink, reading(40, 6.2, { surface: TrkLoc.InPitStall }))).toBe("confirmed");
+  });
+
   it("closes on a surface that cannot be read", () => {
     expect(drive(reading(0, 0), reading(10, 0.5, { surface: undefined }))).toBe("closed");
   });

@@ -165,14 +165,16 @@ export function diffPitApproach(
     };
 
     if (episode === null) {
-      if (inZone && !alertFired && !fromPits) {
+      // Its box flag up while its surface still reads the zone: no arrival.
+      if (inZone && placed) exitingSuppressed = true;
+      else if (inZone && !alertFired && !fromPits) {
         episode = openPitApproachEpisode(reading);
 
         // iRacing paints the zone past some pit exits too, so a car just off
         // pit road waits for the confirmation.
         const justLeftPits = leftPitRoadAt !== null && now - leftPitRoadAt < PIT_REJOIN_SETTLE_MS;
 
-        if (!zoneClipped && !placed && !justLeftPits && !calledAtZone) calledAtZone = announce();
+        if (!zoneClipped && !justLeftPits && !calledAtZone) calledAtZone = announce();
       } else if (arrivedOnPitRoad && !alertFired && !placed && !exitingSuppressed) confirm();
     } else {
       const step: PitApproachStep = placed ? { outcome: "closed" } : stepPitApproachEpisode(episode, reading);

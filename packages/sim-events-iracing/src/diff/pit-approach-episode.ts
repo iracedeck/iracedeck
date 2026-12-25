@@ -174,6 +174,7 @@ export function openPitApproachEpisode(reading: PitApproachReading): PitApproach
   return {
     startPct: pct,
     last: readPitApproachPosition(reading),
+    present: { sessionTime, sessionTick },
     seen: { sessionTime, sessionTick },
     away: false,
   };
@@ -194,7 +195,9 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
   // `NaN` (no clock moved) is no time that can be judged: held.
   const sinceSeen = elapsedSeconds(episode.seen, sessionTime, sessionTick);
 
-  if ((surface === TrkLoc.NotInWorld || episode.away) && sinceSeen > PIT_APPROACH_MAX_ABSENCE_S) return placed();
+  const absent = elapsedSeconds(episode.present, sessionTime, sessionTick);
+
+  if ((surface === TrkLoc.NotInWorld || episode.away) && absent > PIT_APPROACH_MAX_ABSENCE_S) return placed();
 
   if (surface === TrkLoc.NotInWorld) return { outcome: "open", episode: { ...episode, away: true } };
 
@@ -220,7 +223,7 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
 
   // The first position seen in the zone starts the distance. A tick without one
   // is no frozen position, so `seen` stays: the next move has all that time.
-  if (pct === null) return { outcome: "open", episode: { ...episode, away: false } };
+  if (pct === null) return { outcome: "open", episode: { ...episode, present: seen, away: false } };
 
   // As does the first one with a clock, when the ones before it had none, and
   // each one while the track length is unknown: nothing before it was judged.
@@ -231,7 +234,7 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
 
   // A move that could not be judged proves no distance, and the next tick is
   // judged from the last one that could.
-  if (driven === null) return { outcome: "open", episode: { ...episode, seen, away: false } };
+  if (driven === null) return { outcome: "open", episode: { ...episode, present: seen, seen, away: false } };
 
   if (pitLaneSignedDeltaPct(episode.startPct, pct) * trackLengthM >= PIT_APPROACH_CONFIRM_M) {
     return CONFIRMED;
@@ -242,6 +245,7 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
     episode: {
       startPct: episode.startPct,
       last: pct === last.pct ? last : { pct, sessionTime, sessionTick },
+      present: seen,
       seen,
       away: false,
     },
