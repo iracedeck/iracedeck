@@ -1,14 +1,14 @@
 name: Merge gate
 
-# Posts the required "Merge gate" check: whether a pull request has the review
+# Posts the "Merge gate" check: whether a pull request has the review
 # its merge needs (scripts/merge-gate-check.mjs, #2011). Every trigger here runs
 # master's copy of this file and checks out master, so a pull request cannot
 # change what judges it. Its commits are fetched and read as git objects; never
 # check them out or run anything of theirs here.
 on:
   pull_request_target:
-    branches: [master]
-    # `closed` for another pull request with the same head, which the check then speaks for alone.
+    # `closed`, and a base changed away from master, for another pull request with
+    # the same head, which the check then speaks for alone.
     types: [opened, reopened, synchronize, edited, closed]
   workflow_run:
     workflows: [Merge gate review]
@@ -16,6 +16,9 @@ on:
   # CodeRabbit's summary, which a clean later review edits instead of filing one.
   issue_comment:
     types: [created, edited]
+  # What no event brought: the signal above runs the pull request's own copy, which one could remove.
+  schedule:
+    - cron: '17 * * * *'
 
   # The one trigger that runs the copy of the branch it is started from, so start it from master.
   # By hand, for a pull request no event has judged: one that was open before this existed, or whose run never started.
@@ -33,8 +36,9 @@ jobs:
     name: Judge the review
     # An edited title or description changes nothing here; an edited base does.
     if: >-
-      github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base)) ||
+      github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
+      (github.event_name == 'pull_request_target' && (github.event.changes.base ||
+      (github.event.action != 'edited' && github.event.pull_request.base.ref == 'master'))) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'coderabbitai[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -1,5 +1,5 @@
 /**
- * The required `Merge gate` check (#2011): what it posts for each kind of PR,
+ * The `Merge gate` check (#2011): what it posts for each kind of PR,
  * and that its workflow never runs a PR's own code. How the review itself is
  * judged is tested with the gate (`claude-hooks/merge-gate.test.mjs`).
  */
@@ -14,7 +14,7 @@ import {
   MERGE_GATE_CHECK,
   MERGE_GATE_JOB,
 } from "./claude-hooks/merge-gate.mjs";
-import { checkPr, eventPrs } from "./merge-gate-check.mjs";
+import { checkHead, eventHeads } from "./merge-gate-check.mjs";
 
 const HEAD = "a".repeat(40);
 const OLD = "c".repeat(40);
@@ -28,31 +28,25 @@ const APPROVAL = {
 const CODE = { ok: true, files: ["scripts/x.mjs"], commits: [], blobs: {} };
 
 /** Judges PR 7 as `pr` and `files` describe it; `posts` holds each `[sha, status]` sent. */
-async function judge({ pr = {}, files = CODE, raw = {}, gate = {}, sharing = {} } = {}) {
+async function judge({ pr = {}, files = CODE, gate = {}, sharing = {}, shown = [] } = {}) {
   const posts = [];
-  const one = { number: 7, state: "open", head: { sha: HEAD }, base: { ref: "master" }, ...raw };
-  const listed = Object.keys(sharing).map((n) => ({ ...one, state: "open", number: Number(n) }));
-  const read = (at) =>
-    at.includes("/pulls?")
-      ? [
-          ...(one.state === "open" && one.base.ref === "master" ? [one] : []),
-          { number: 6, head: { sha: OLD } },
-          ...listed,
-        ]
-      : one;
+  const listed = Object.keys(sharing).map((n) => ({ number: Number(n), head: { sha: HEAD } }));
+  const read = (at) => (at.includes("/pulls?") ? [{ number: 6, head: { sha: OLD } }, ...listed] : { statuses: shown });
   let waits = 0;
   const view = {
     number: 7,
     url: "https://github.com/iracedeck/iracedeck/pull/7",
     author: { is_bot: false, login: "someone" },
+    state: "OPEN",
     headRefOid: HEAD,
+    baseRefName: "master",
     headRefName: "feature/6-y",
     baseRefOid: "b".repeat(40),
     reviewDecision: "APPROVED",
     reviews: [APPROVAL],
     ...pr,
   };
-  const said = await checkPr(7, {
+  const said = await checkHead(HEAD, 7, {
     cwd: "/repo",
     read,
     readPr: async (n) => (pr ? { ...view, ...sharing[n] } : undefined),
@@ -70,7 +64,7 @@ const outcome = async (over) => {
 const APPROVED_VIEW = { reviewDecision: "APPROVED" };
 const UNREVIEWED = { reviewDecision: "REVIEW_REQUIRED", reviews: [] };
 
-describe("checkPr", () => {
+describe("checkHead", () => {
   it("passes a PR CodeRabbit approved at the head, on that head", async () => {
     const { posts } = await judge();
     expect(posts).toEqual([[HEAD, expect.objectContaining({ context: "Merge gate", state: "success" })]]);
@@ -150,36 +144,53 @@ describe("checkPr", () => {
     expect(posts[0][1].description).not.toMatch(/[\ud800-\udfff]/);
   });
 
-  it("posts nothing on a closed PR or one into another branch", async () => {
-    expect((await judge({ raw: { state: "closed" } })).posts).toEqual([]);
-    expect((await judge({ raw: { base: { ref: "release/3.12" } } })).posts).toEqual([]);
+  it("posts nothing for a PR that closed, moved on or has another base", async () => {
+    for (const pr of [{ state: "CLOSED" }, { headRefOid: OLD }, { baseRefName: "release/3.12" }])
+      expect((await judge({ pr })).posts).toEqual([]);
   });
 
-  it("judges a head again for the PRs left when one of them closes", async () => {
-    const closed = { raw: { state: "closed" }, pr: { reviewDecision: "CHANGES_REQUESTED" } };
-    expect(await outcome({ ...closed, sharing: { 8: APPROVED_VIEW } })).toBe("success");
-    expect(await outcome({ ...closed, sharing: { 8: {} } })).toBe("pending");
+  it("judges a head for the PRs left when one of them closes, moves on or changes its base", async () => {
+    for (const gone of [{ state: "CLOSED" }, { headRefOid: OLD }, { baseRefName: "release/3.12" }]) {
+      const pr = { reviewDecision: "CHANGES_REQUESTED", ...gone };
+      const left = { state: "OPEN", headRefOid: HEAD, baseRefName: "master" };
+      expect(await outcome({ pr, sharing: { 8: { ...left, ...APPROVED_VIEW } } })).toBe("success");
+      expect(await outcome({ pr, sharing: { 8: left } })).toBe("pending");
+      expect(await outcome({ sharing: { 8: pr } })).toBe("success");
+    }
+  });
+
+  it("does not post a verdict the head already shows", async () => {
+    const [[, verdict]] = (await judge()).posts;
+    expect((await judge({ shown: [{ ...verdict, target_url: "x" }] })).posts).toEqual([]);
+    expect((await judge({ pr: UNREVIEWED, shown: [verdict] })).posts).toHaveLength(1);
+    expect((await judge({ shown: [{ ...verdict, context: "other" }] })).posts).toHaveLength(1);
   });
 });
 
-describe("eventPrs", () => {
-  it("takes the event's own PR, or finds the open ones by the head a followed run had", () => {
-    expect(eventPrs({ pull_request: { number: 3 } })).toEqual([3]);
-    expect(eventPrs({ issue: { number: 4 } })).toEqual([4]);
-    const pages = [
-      Array.from({ length: 100 }, (_, i) => ({ number: i, head: { sha: OLD } })),
-      [{ number: 200, head: { sha: HEAD } }],
-    ];
+describe("eventHeads", () => {
+  it("takes the event's own head, and the one a push left", () => {
+    const pull_request = { number: 3, head: { sha: HEAD } };
+    expect(eventHeads({ pull_request })).toEqual({ own: 3, heads: [HEAD] });
+    expect(eventHeads({ pull_request, before: OLD })).toEqual({ own: 3, heads: [HEAD, OLD] });
+    expect(eventHeads({ workflow_run: { head_sha: HEAD } })).toEqual({ heads: [HEAD] });
+    expect(() => eventHeads({})).toThrow(/names no pull request/);
+  });
+
+  it("reads the head of a PR known by its number", () => {
+    const read = () => ({ head: { sha: HEAD } });
+    expect(eventHeads({ issue: { number: 4 } }, read)).toEqual({ own: 4, heads: [HEAD] });
+    expect(eventHeads({ inputs: { pr: "5" } }, read)).toEqual({ own: 5, heads: [HEAD] });
+    expect(() => eventHeads({ issue: { number: 4 } }, () => undefined)).toThrow(/could not read PR #4/);
+  });
+
+  it("takes every open PR's head, once each, on the schedule and by hand without a number", () => {
+    const pages = [Array.from({ length: 100 }, () => ({ head: { sha: OLD } })), [{ head: { sha: HEAD } }]];
     const read = (at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1];
-    expect(eventPrs({ workflow_run: { head_sha: HEAD } }, read)).toEqual([200]);
+    // By hand, a run given no inputs sends none.
+    for (const event of [{ schedule: "17 * * * *" }, { inputs: { pr: "" } }, { inputs: null }])
+      expect(eventHeads(event, read)).toEqual({ heads: [OLD, HEAD] });
     pages.pop();
-    expect(() => eventPrs({ workflow_run: { head_sha: HEAD } }, read)).toThrow(/page 2/);
-    // By hand: the one named, or every open one; a run without inputs sends none.
-    expect(eventPrs({ inputs: { pr: "5" } })).toEqual([5]);
-    const open = () => [{ number: 1, head: { sha: OLD } }];
-    expect(eventPrs({ inputs: { pr: "" } }, open)).toEqual([1]);
-    expect(eventPrs({ inputs: null }, open)).toEqual([1]);
-    expect(() => eventPrs({})).toThrow(/names no pull request/);
+    expect(() => eventHeads({ inputs: null }, read)).toThrow(/page 2/);
   });
 });
 
@@ -193,6 +204,7 @@ describe("its workflows", () => {
     expect(Object.keys(gate.on).sort()).toEqual([
       "issue_comment",
       "pull_request_target",
+      "schedule",
       "workflow_dispatch",
       "workflow_run",
     ]);
