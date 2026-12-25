@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 66">
+  <desc>{"colors":{"backgroundColor":"#3a2a2a","textColor":"#ffffff","graphic1Color":"#ffffff"},"title":{"text":"PIT\\nSUMMARY"},"border":{"color":"#6a5a5a"}}</desc>
+
+    <rect x="1" y="1" width="88" height="64" rx="7" fill="{{graphic1Color}}"/>
+    <rect x="22" y="7" width="8" height="5" rx="1.5" fill="{{backgroundColor}}"/>
+    <circle cx="26" cy="27" r="15" fill="{{backgroundColor}}"/>
+    <path d="M26 27 V17 M26 27 L33 31" fill="none" stroke="{{graphic1Color}}" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="50" y="14" width="30" height="7" rx="3.5" fill="{{backgroundColor}}"/>
+    <rect x="50" y="29" width="22" height="7" rx="3.5" fill="{{backgroundColor}}"/>
+    <rect x="9" y="49" width="72" height="9" rx="4.5" fill="{{backgroundColor}}"/>
+    <rect x="11" y="51" width="44" height="5" rx="2.5" fill="#2ecc71"/>
+
+</svg>
