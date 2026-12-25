@@ -57,8 +57,9 @@ import { elapsedSeconds, PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS } from "./pit-lane-lan
  * every other car (spec decision 4). Chosen to outlast a clip, some tens of
  * metres, and to leave most of a long approach still ahead (443 m at Bathurst,
  * 502 m at Misano); on the short ones, 39 to 89 m, the pit-road line comes
- * first. No capture of a racing line that clips the entry exists yet: if one
- * shows a clip longer than half of this, it becomes twice the longest clip.
+ * first. So it does at Oran Park (82 m), where a recorded race has clips of 12
+ * to 78 m: no clip there can reach this. No clip on a long approach is recorded
+ * yet; one longer than half of this would call for a longer distance.
  *
  * A known limit: iRacing paints the zone past some pit exits too, and a car
  * that drives on in it for this far is taken for a pitting one. One car did in
