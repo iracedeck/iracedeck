@@ -112,8 +112,8 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
   // since been superseded, stops before it touches another deck or newer state.
   let epoch = 0;
   const switched = new Map<string, SwitchedDeck>();
-  // Decks left out at some point since the reactor last switched them.
-  const wasLeftOut = new Set<string>();
+  // The profile each switched deck was on when the user left it out.
+  const profileWhenLeftOut = new Map<string, string | undefined>();
   let unsubscribers: Array<() => void> = [];
 
   const resetSession = (): void => {
@@ -121,18 +121,18 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     appliedPass.clear();
     lastUnclassifiedType = "";
     switched.clear();
-    wasLeftOut.clear();
+    profileWhenLeftOut.clear();
   };
 
   const isLeftOut = (deckId: string): boolean =>
     deps.getSettings().profileAutoSwitchExcludedDecks.some((deck) => deck.id === deckId);
 
   // Turning a left-out deck back on switches it at once.
-  const noteLeftOutDecks = (settings: ProfileAutoSwitchSettings): void => {
-    for (const { id } of settings.profileAutoSwitchExcludedDecks) {
-      appliedPass.delete(id);
+  const noteLeftOut = (deckId: string): void => {
+    appliedPass.delete(deckId);
 
-      if (switched.has(id)) wasLeftOut.add(id);
+    if (switched.has(deckId) && !profileWhenLeftOut.has(deckId)) {
+      profileWhenLeftOut.set(deckId, deps.getCurrentProfile(deckId));
     }
   };
 
@@ -147,7 +147,12 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
 
     if (!known) return current;
 
-    const moved = wasLeftOut.has(deckId) && current !== undefined && current !== known.current;
+    // `known.current` covers a deck left out while its own switch was in flight.
+    const moved =
+      profileWhenLeftOut.has(deckId) &&
+      current !== undefined &&
+      current !== profileWhenLeftOut.get(deckId) &&
+      current !== known.current;
 
     return moved ? current : known.previous;
   };
@@ -174,7 +179,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
       if (appliedPass.get(deck.id) !== pass) continue;
 
       if (isLeftOut(deck.id)) {
-        appliedPass.delete(deck.id);
+        noteLeftOut(deck.id);
         continue;
       }
 
@@ -188,7 +193,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
       const first = !switched.has(deck.id);
 
       switched.set(deck.id, { type: deck.type, previous: profileToReturnTo(deck.id), current: manifestName });
-      wasLeftOut.delete(deck.id);
+      profileWhenLeftOut.delete(deck.id);
 
       try {
         await deps.switchProfile(deck.id, manifestName, 0);
@@ -221,7 +226,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         return;
       }
 
-      noteLeftOutDecks(settings);
+      for (const { id } of settings.profileAutoSwitchExcludedDecks) noteLeftOut(id);
 
       const kind = deps.getSessionKind();
 

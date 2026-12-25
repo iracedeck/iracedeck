@@ -517,6 +517,22 @@ describe("createSessionProfileReactor", () => {
       expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Car Selector SD"]]);
     });
 
+    it("keeps the first profile for a deck the user moved before turning it off, not while it was off", async () => {
+      const h = harness({ kind: "race" });
+
+      h.state.current.set("sd-1", "iRaceDeck Default SD");
+      await h.tick();
+      h.state.current.set("sd-1", "iRaceDeck Car Selector SD");
+      h.state.settings = leaveOut(SD);
+      await h.tick(3);
+      h.state.settings = settingsWith();
+      await h.tick();
+      h.switchProfile.mockClear();
+      await h.exit();
+
+      expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Default SD"]]);
+    });
+
     it("switches a deck once when it is turned off and on again while an earlier deck's switch is in flight", async () => {
       const h = harness({ kind: "race", decks: [SD, XL] });
       let release: (() => void) | undefined;
