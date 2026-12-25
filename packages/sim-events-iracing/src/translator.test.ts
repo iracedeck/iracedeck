@@ -2700,10 +2700,10 @@ describe("sim-events-iracing translator", () => {
 
       // Seed on track.
       controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.OnTrack }));
-      // Enter the approach zone: not an entry yet (#1728).
+      // Enter the approach zone: called there, no car having clipped it (#1728).
       controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.AproachingPits }));
-      expect(handler).not.toHaveBeenCalled();
-      // The pit-road line confirms it.
+      expect(handler).toHaveBeenCalledTimes(1);
+      // The pit-road line confirms it, and calls nothing again.
       controller.__tick(telemetry({ OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits }));
       // Still on pit road, should not re-fire.
       controller.__tick(telemetry({ OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits }));
@@ -2727,6 +2727,45 @@ describe("sim-events-iracing translator", () => {
 
       expect(entered).not.toHaveBeenCalled();
       expect(stallEntered).not.toHaveBeenCalled();
+    });
+
+    it("calls the player's own first clip once, driving alone, and no later one until a reconnect (#1728)", () => {
+      const controller = createMockController();
+      controller.__setSessionInfo({
+        WeekendInfo: { TrackType: "road course", TrackLength: "4.00 km" },
+        SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Offline Testing" }] },
+        DriverInfo: { DriverCarIdx: 0, Drivers: [{ CarIdx: 0, CarNumber: "10" }] },
+      });
+      const bus = getEventBus();
+      const handler = vi.fn();
+      bus.subscribe("pitLane.approaching", handler);
+      vi.useFakeTimers();
+
+      try {
+        initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+
+        const lap = (): void => {
+          for (const surface of [TrkLoc.OnTrack, TrkLoc.AproachingPits, TrkLoc.OnTrack]) {
+            controller.__tick(telemetry({ PlayerTrackSurface: surface, CarIdxTrackSurface: [surface] }));
+          }
+
+          // Past the re-entry cooldown, so only the memory keeps the next one quiet.
+          vi.advanceTimersByTime(90_000);
+        };
+
+        lap();
+        expect(handler).toHaveBeenCalledTimes(1);
+        lap();
+        lap();
+        expect(handler).toHaveBeenCalledTimes(1);
+
+        // The next connection may be at another track.
+        controller.__tick(null, false);
+        lap();
+        expect(handler).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("says nothing of a pit entry, for the player or a rival, when the field's racing line clips the approach zone (#1728)", () => {
@@ -2771,6 +2810,19 @@ describe("sim-events-iracing translator", () => {
           metres += 4;
         }
       };
+
+      // The two rivals come through first, and teach it that the zone is clipped.
+      for (const surface of [TrkLoc.OnTrack, TrkLoc.AproachingPits, TrkLoc.OnTrack]) {
+        controller.__tick(
+          telemetry({
+            SessionState: SessionState.Racing,
+            SessionTime: seconds,
+            PlayerTrackSurface: TrkLoc.OnTrack,
+            CarIdxTrackSurface: [TrkLoc.OnTrack, surface, surface],
+          }),
+        );
+        seconds += 0.1;
+      }
 
       drive(50, TrkLoc.OnTrack);
       // 60 m of the zone, then back on the racing line.

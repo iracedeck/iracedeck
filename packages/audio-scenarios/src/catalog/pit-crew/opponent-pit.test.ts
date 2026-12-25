@@ -26,6 +26,7 @@ import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } fro
 import { familyReferences } from "./family-references.test-util.js";
 import {
   _resetOpponentPitPending,
+  createOpponentPitContracts,
   OPPONENT_PIT_CLIP_SOURCES,
   OPPONENT_PIT_CONTRACTS,
   OPPONENT_PIT_SCENARIO_IDS,
@@ -242,6 +243,35 @@ describe("OPPONENT_PIT_CONTRACTS", () => {
     expect(where?.(entered("nearby", { carIdx: -1 }))).toBe(false);
     expect(where?.(entered("nearby", { carIdx: 6.5 }))).toBe(false);
     expect(where?.(entered("nearby", { position: 4.5 }))).toBe(false);
+  });
+});
+
+describe("a car the player passed while its line waited (#1728)", () => {
+  const admits = (id: string, car: number | null, own: number, isMultiClass = false): boolean | undefined => {
+    const contract = createOpponentPitContracts(
+      () => car,
+      () => ({ position: own, classPosition: own, isMultiClass }),
+    ).find((c) => c.id === id);
+    const event = { event: "opponentPit.entered", data: { relation: "leader", carIdx: 7, position: 1, isMultiClass } };
+
+    return contract?.speakGate?.admit({ event } as never);
+  };
+
+  it.each(["pit-crew.opponent-pit-leader", "pit-crew.opponent-pit-ahead"])("%s is refused at speak time", (id) => {
+    expect(admits(id, 2, 1)).toBe(false);
+    expect(admits(id, 2, 1, true)).toBe(false);
+    expect(admits(id, 1, 2)).toBe(true);
+  });
+
+  it("speaks when a position cannot be read", () => {
+    expect(admits("pit-crew.opponent-pit-leader", null, 1)).toBe(true);
+    expect(admits("pit-crew.opponent-pit-leader", 1, 0)).toBe(true);
+  });
+
+  it("gates no other line", () => {
+    const gated = createOpponentPitContracts().filter((c) => c.speakGate !== undefined);
+
+    expect(gated.map((c) => c.id)).toEqual(["pit-crew.opponent-pit-leader", "pit-crew.opponent-pit-ahead"]);
   });
 });
 

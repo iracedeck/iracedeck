@@ -52,10 +52,10 @@ import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, OPPONENT_PIT_CALLOUTS } from "@iracedeck/callout-settings";
 import type { SimEventOf } from "@iracedeck/event-bus";
 
-import type { ScenarioContract } from "../../dsl.js";
+import type { ScenarioContract, SpeakGate } from "../../dsl.js";
 import { poolRef } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
-import type { LiveCarPositionQuery, LiveCarPositionResolver } from "./position-readout.js";
+import type { LiveCarPositionQuery, LiveCarPositionResolver, LivePositionResolver } from "./position-readout.js";
 
 /**
  * The pitting car the nearby line speaks about — stashed at `where:` time from
@@ -126,6 +126,29 @@ const OPPONENT_PIT_DESCRIPTIONS: Record<OpponentPitSubject, string> = {
     "A third car around you heads into the pits within twelve seconds of the first two in a race, and further stops stay uncalled until the burst has passed.",
 };
 
+/**
+ * The leader and car-ahead lines wait in the queue, and the player may pass
+ * the car, slowing for the pits, meanwhile (#1728): what the driver saw is not
+ * said. An unreadable position lets the line through.
+ */
+function notPassedGate(getLiveCarPosition: LiveCarPositionResolver, getLivePosition: LivePositionResolver): SpeakGate {
+  return {
+    description: "you have not passed the pitting car while the line waited.",
+    admit: (ctx) => {
+      const { carIdx, position, isMultiClass } = (ctx.event as SimEventOf<"opponentPit.entered">).data;
+      const player = getLivePosition();
+
+      if (carIdx === undefined || position === undefined || player === null) return true;
+
+      const inClass = isMultiClass === true;
+      const car = getLiveCarPosition({ carIdx, position, isMultiClass: inClass });
+      const own = inClass ? player.classPosition : player.position;
+
+      return car === null || own <= 0 || car < own;
+    },
+  };
+}
+
 function opponentPitContract(
   subject: OpponentPitSubject,
   where?: (e: SimEventOf<"opponentPit.entered">) => boolean,
@@ -152,36 +175,47 @@ function opponentPitContract(
   };
 }
 
-export const OPPONENT_PIT_CONTRACTS: readonly ScenarioContract[] = [
-  opponentPitContract("leader"),
-  opponentPitContract("ahead"),
-  opponentPitContract("behind"),
-  opponentPitContract("nearby", (ev) => {
-    const { carIdx, position, isMultiClass } = ev.data;
+/** The family's five contracts, the leader and car-ahead ones gated on live positions at speak time. */
+export function createOpponentPitContracts(
+  getLiveCarPosition: LiveCarPositionResolver = () => null,
+  getLivePosition: LivePositionResolver = () => null,
+): readonly ScenarioContract[] {
+  const speakGate = notPassedGate(getLiveCarPosition, getLivePosition);
 
-    // No usable car/position → nothing to speak; reject before firing. A
-    // fractional position would build a `position-number/4.5` lookup with
-    // no clip behind it, so non-negative integers only.
-    if (
-      typeof carIdx !== "number" ||
-      !Number.isInteger(carIdx) ||
-      carIdx < 0 ||
-      typeof position !== "number" ||
-      !Number.isInteger(position) ||
-      position <= 0
-    ) {
-      return false;
-    }
+  return [
+    { ...opponentPitContract("leader"), speakGate },
+    { ...opponentPitContract("ahead"), speakGate },
+    opponentPitContract("behind"),
+    opponentPitContract("nearby", (ev) => {
+      const { carIdx, position, isMultiClass } = ev.data;
 
-    // Stash AFTER the relation + validity checks and behind the opt-in
-    // wrappers (#922's shape), so only a fully-gated nearby fire can
-    // repoint what a deferred nearby line speaks.
-    pendingNearby = { carIdx, position, isMultiClass: isMultiClass === true };
+      // No usable car/position → nothing to speak; reject before firing. A
+      // fractional position would build a `position-number/4.5` lookup with
+      // no clip behind it, so non-negative integers only.
+      if (
+        typeof carIdx !== "number" ||
+        !Number.isInteger(carIdx) ||
+        carIdx < 0 ||
+        typeof position !== "number" ||
+        !Number.isInteger(position) ||
+        position <= 0
+      ) {
+        return false;
+      }
 
-    return true;
-  }),
-  opponentPitContract("others"),
-];
+      // Stash AFTER the relation + validity checks and behind the opt-in
+      // wrappers (#922's shape), so only a fully-gated nearby fire can
+      // repoint what a deferred nearby line speaks.
+      pendingNearby = { carIdx, position, isMultiClass: isMultiClass === true };
+
+      return true;
+    }),
+    opponentPitContract("others"),
+  ];
+}
+
+/** The contracts on no live position, for what reads only their shape. */
+export const OPPONENT_PIT_CONTRACTS: readonly ScenarioContract[] = createOpponentPitContracts();
 
 /**
  * Stable identifiers for the two opponent-pit opt-ins (issue #622). `leader`

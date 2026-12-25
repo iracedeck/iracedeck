@@ -135,6 +135,7 @@ import { buildSnapshot as buildReadbackSnapshot, diffPitReadback } from "./diff/
 import { diffPitSpeeding } from "./diff/pit-speeding.js";
 import { diffPitStatus } from "./diff/pit-status.js";
 import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
+import { createPitZoneClips, type PitZoneClips, recordPitZoneClips } from "./diff/pit-zone-clips.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
 import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
@@ -433,6 +434,8 @@ type TranslatorInstance = {
    * unwritten samples.
    */
   pitLaneLearner: PitLaneLandmarkLearner;
+  /** Whether the racing line clips this track's approach zone, learned since the connect (#1728, `diff/pit-zone-clips.ts`). */
+  pitZoneClips: PitZoneClips;
   /**
    * The track identity `resolvePitLaneTrackIdentity` last built (issue
    * #1112), keyed on the session-info object it read, as
@@ -785,6 +788,7 @@ export function initializeSimEventsIracing(
     freshConnectReplaySkipLogged: false,
     fuelLaps: createFuelLapTracker(),
     pitLaneLearner: createPitLaneLandmarkLearner(),
+    pitZoneClips: createPitZoneClips(),
     pitLaneTrackMemo: null,
     trafficClassMemo: null,
     sessionDescriptorMemo: null,
@@ -3200,6 +3204,8 @@ function handleDisconnect(self: TranslatorInstance): void {
   // The learned pit-lane landmarks (issue #1112) are reloaded from the store
   // on the first live tick after a reconnect.
   self.pitLaneLearner = createPitLaneLandmarkLearner();
+  // The next connection may be at another track.
+  self.pitZoneClips = createPitZoneClips();
   self.pitLaneTrackMemo = null;
 }
 
@@ -4113,7 +4119,15 @@ function handleLiveSteps(
   let approachUnconfirmed = false;
 
   steps.live("diffPitApproach", pending, () => {
-    approachUnconfirmed = diffPitApproach(self.state.pitApproach, telemetry, trackType, trackLengthMeters, now, emit);
+    approachUnconfirmed = diffPitApproach(
+      self.state.pitApproach,
+      telemetry,
+      trackType,
+      trackLengthMeters,
+      self.pitZoneClips.clipped,
+      now,
+      emit,
+    );
   });
   // Start-light gantry edges (issue #480). Sits beside diffFlags (after the
   // replay guard — the gantry lines are in-car only) and reads the
@@ -4629,9 +4643,15 @@ function handleOrderSteps(
   // that edge would be lost. Directly before `diffOpponentPit`, its first
   // reader. Its seed tick and a throw hand on `null`, never a stale view; a
   // throw leaves the baseline for the next tick, which then sees the edge.
-  const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () =>
-    stepCarPitPlaces(self.state.carPitPlace, telemetry, trackLengthMeters, steps.runUnit),
-  );
+  // The cars it saw clip the approach zone are what `diffPitApproach` is told
+  // from the next tick on (#1728).
+  const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () => {
+    const view = stepCarPitPlaces(self.state.carPitPlace, telemetry, trackLengthMeters, steps.runUnit);
+
+    if (view !== null) recordPitZoneClips(self.pitZoneClips, view.clipped, playerCarIdx);
+
+    return view;
+  });
 
   // Opponent pit entries (issue #622) — consumes the same canonical frozen
   // order as diffOvertakes on the same tick, and the tracker's view above for

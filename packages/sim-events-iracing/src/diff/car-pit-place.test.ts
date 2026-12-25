@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { type CarPitPlaceState, createCarPitPlaceState } from "../state.js";
 import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
-import { type CarPitPlaceTick, enteredPitLane, lastSeenPitPlace, stepCarPitPlaces } from "./car-pit-place.js";
+import {
+  type CarPitPlaceTick,
+  enteredPitLane,
+  lastSeenPitPlace,
+  PIT_ZONE_CLIP_REJOIN_S,
+  stepCarPitPlaces,
+} from "./car-pit-place.js";
 
 /**
  * One tick's telemetry: the surfaces, and each car's own pit-road flag, true
@@ -261,7 +267,7 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
   it("keeps a car that clips the approach zone on the circuit for every reader", () => {
     const zone = drive(AproachingPits, 0);
 
-    expect(zone).toMatchObject({ current: ["circuit"], approaching: [0], confirmed: [] });
+    expect(zone).toMatchObject({ current: ["circuit"], approaching: [0], confirmed: [], clipped: [] });
     expect(lastSeenPitPlace(zone!, 0)).toBe("circuit");
     expect(drive(AproachingPits, 40)).toMatchObject({ current: ["circuit"], approaching: [0] });
     expect(drive(OnTrack, 80)).toMatchObject({
@@ -269,7 +275,36 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       previous: ["circuit"],
       approaching: [],
       confirmed: [],
+      clipped: [0],
     });
+    expect(drive(OnTrack, 100)).toMatchObject({ clipped: [] });
+  });
+
+  it("names a car that leaves the zone over the grass as clipping it once it is back on the track", () => {
+    drive(AproachingPits, 0);
+    expect(drive(TrkLoc.OffTrack, 30)).toMatchObject({ clipped: [] });
+    expect(drive(TrkLoc.OffTrack, 60)).toMatchObject({ clipped: [] });
+    expect(drive(OnTrack, 90)).toMatchObject({ clipped: [0] });
+    expect(drive(OnTrack, 120)).toMatchObject({ clipped: [] });
+  });
+
+  it("names no clip for a car that runs over the grass into the pits, is moved, or has just rejoined", () => {
+    drive(AproachingPits, 0);
+    drive(TrkLoc.OffTrack, 20);
+    drive(AproachingPits, 25);
+    expect(drive(AproachingPits, 39, true)).toMatchObject({ confirmed: [0], clipped: [] });
+    drive(OnTrack, 80);
+    drive(AproachingPits, 100);
+    expect(drive(OnTrack, 130)).toMatchObject({ clipped: [] });
+
+    seconds += PIT_ZONE_CLIP_REJOIN_S;
+    drive(OnTrack, 160);
+    drive(AproachingPits, 170);
+    // Half a lap away a second later: moved there.
+    expect(drive(OnTrack, 1900)).toMatchObject({ clipped: [] });
+
+    drive(AproachingPits, 1910);
+    expect(drive(OnTrack, 1940)).toMatchObject({ clipped: [0] });
   });
 
   it("confirms at the pit-road flag, once", () => {
@@ -281,7 +316,7 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       approaching: [],
       confirmed: [0],
     });
-    expect(drive(AproachingPits, 60, true)).toMatchObject({ current: ["pitLane"], confirmed: [] });
+    expect(drive(AproachingPits, 60, true)).toMatchObject({ current: ["pitLane"], confirmed: [], clipped: [] });
   });
 
   it("confirms by the distance driven in a long zone, before the flag", () => {
@@ -294,7 +329,7 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
   it("confirms at the stall for a car that was out of the world across the pit-road line", () => {
     drive(AproachingPits, 0);
 
-    expect(drive(NotInWorld, 0)).toMatchObject({ current: [null], approaching: [0], confirmed: [] });
+    expect(drive(NotInWorld, 0)).toMatchObject({ current: [null], approaching: [0], confirmed: [], clipped: [] });
     expect(slice.places).toEqual(["circuit"]);
     expect(drive(InPitStall, 80)).toMatchObject({ current: ["stall"], previous: ["circuit"], confirmed: [0] });
   });
@@ -302,16 +337,26 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
   it("reads a car that jumps to its stall as placed there, not as an entry", () => {
     drive(AproachingPits, 0);
 
-    expect(drive(InPitStall, 1500)).toMatchObject({ current: ["stall"], approaching: [], confirmed: [] });
+    expect(drive(InPitStall, 1500)).toMatchObject({ current: ["stall"], approaching: [], confirmed: [], clipped: [] });
   });
 
   it("reads the drive out of the stall and a car first seen in the zone as in the pit lane at once", () => {
     drive(InPitStall, 200);
-    expect(drive(AproachingPits, 220)).toMatchObject({ current: ["pitLane"], approaching: [], confirmed: [] });
+    expect(drive(AproachingPits, 220)).toMatchObject({
+      current: ["pitLane"],
+      approaching: [],
+      confirmed: [],
+      clipped: [],
+    });
 
     slice = createCarPitPlaceState();
     drive(NotInWorld, 0);
-    expect(drive(AproachingPits, 0)).toMatchObject({ current: ["pitLane"], approaching: [], confirmed: [] });
+    expect(drive(AproachingPits, 0)).toMatchObject({
+      current: ["pitLane"],
+      approaching: [],
+      confirmed: [],
+      clipped: [],
+    });
   });
 
   it("still names a car whose read threw on its approach, and confirms it on the next tick", () => {
@@ -336,7 +381,13 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       ),
     );
 
-    expect(thrown).toMatchObject({ current: [null], previous: ["circuit"], approaching: [0], confirmed: [] });
+    expect(thrown).toMatchObject({
+      current: [null],
+      previous: ["circuit"],
+      approaching: [0],
+      confirmed: [],
+      clipped: [],
+    });
     expect(drive(AproachingPits, 39, true)).toMatchObject({ current: ["pitLane"], confirmed: [0] });
   });
 });
@@ -347,6 +398,7 @@ describe("enteredPitLane (#1926)", () => {
     current,
     approaching: [],
     confirmed: [],
+    clipped: [],
   });
 
   it("is true for exactly the cars whose entry was confirmed on this tick (#1728)", () => {
@@ -398,6 +450,7 @@ describe("lastSeenPitPlace (#1926)", () => {
       current: ["pitLane", null, null],
       approaching: [],
       confirmed: [],
+      clipped: [],
     };
 
     expect(lastSeenPitPlace(view, 0)).toBe("pitLane");
