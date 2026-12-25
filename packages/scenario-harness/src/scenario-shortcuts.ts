@@ -1697,6 +1697,9 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT = {
         PlayerCarInPitStall: false,
         PitstopActive: false,
         PlayerTrackSurface: TrkLoc.OnTrack,
+        // Off, or a limiter the last button left on makes the run's own press no press.
+        EngineWarnings: 0,
+        dcPitSpeedLimiterToggle: false,
         PitSvFlags: 0,
         dpFuelAutoFillEnabled: 1,
         dpFuelAutoFillActive: 0,
@@ -1750,7 +1753,7 @@ function everyServiceTakeover(
       if (typeof patch.PitSvFlags === "number") patch.PitSvFlags |= AUTO_FUEL_OTHER_SERVICES;
 
       if (i === 0) {
-        patch.EngineWarnings = { setBits: DAMAGE_REPAIR_MASK } satisfies BitsPatch;
+        patch.EngineWarnings = DAMAGE_REPAIR_MASK;
         patch.FastRepairAvailable = 1;
       }
 

@@ -268,6 +268,12 @@ describe("a car the player passed while its line waited (#1728)", () => {
     expect(admits("pit-crew.opponent-pit-leader", 1, 0)).toBe(true);
   });
 
+  it("speaks when fired without an event", () => {
+    const gate = createOpponentPitContracts()[0].speakGate;
+
+    expect(gate?.admit({ event: null } as never)).toBe(true);
+  });
+
   it("gates no other line", () => {
     const gated = createOpponentPitContracts().filter((c) => c.speakGate !== undefined);
 

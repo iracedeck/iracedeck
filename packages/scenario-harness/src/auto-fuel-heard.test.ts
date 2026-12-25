@@ -67,6 +67,16 @@ describe("what the autofuel buttons are heard to do (issue #1869)", () => {
     expect(radio().filter((clip) => clip === "sfx/IRD-tick-close")).toHaveLength(3);
   });
 
+  it("with every service queued, a second press sounds the same, the limiter the first left on put back off", () => {
+    boot("race");
+    press("auto-fuel-takeover-every-service");
+    const first = heard();
+
+    press("auto-fuel-takeover-every-service");
+
+    expect(heard()).toEqual([...first, ...first]);
+  });
+
   it("with fuel alone queued: the readback, then the autofuel line, both heard whole", () => {
     boot("race");
     press("auto-fuel-takeover");
