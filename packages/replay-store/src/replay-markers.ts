@@ -33,7 +33,18 @@ export interface ReplayMarker {
   sessionNum: number;
   /** `SessionTime` when the marker was set, in ms; descriptive only. */
   sessionTimeMs: number;
+  /**
+   * What added the marker (#1854): {@link MARKER_ORIGIN_INCIDENT}, or whatever
+   * a newer build wrote. Absent on a hand-placed marker, which every marker
+   * from before #1854 is.
+   */
+  origin?: unknown;
+  /** The incident's total when the marker was added, on an incident marker only. */
+  incidentCount?: unknown;
 }
+
+/** The `origin` of a marker added automatically at the driver's own incident (#1854). */
+export const MARKER_ORIGIN_INCIDENT = "incident";
 
 function isMarker(value: unknown): value is ReplayMarker {
   if (value === null || typeof value !== "object") return false;

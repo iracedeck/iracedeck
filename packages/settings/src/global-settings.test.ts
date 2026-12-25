@@ -1284,6 +1284,29 @@ describe("replayJumpPlayback (issue #1276)", () => {
   });
 });
 
+describe("replayIncidentMarkers (issue #1854)", () => {
+  it("defaults to off when not specified", () => {
+    const parsed = GlobalSettingsSchema.parse({}) as Record<string, unknown>;
+    expect(parsed.replayIncidentMarkers).toBe("off");
+  });
+
+  it.each(["off", "1x", "2x", "4x"])("accepts %s", (level) => {
+    const parsed = GlobalSettingsSchema.parse({ replayIncidentMarkers: level }) as Record<string, unknown>;
+    expect(parsed.replayIncidentMarkers).toBe(level);
+  });
+
+  it("reads an unknown stored value as off instead of aborting the parse (issue #896)", () => {
+    for (const value of ["8x", "OFF", "", 2, true, null]) {
+      const parsed = GlobalSettingsSchema.parse({ replayIncidentMarkers: value, driverName: "nick" }) as Record<
+        string,
+        unknown
+      >;
+      expect(parsed.replayIncidentMarkers).toBe("off");
+      expect(parsed.driverName).toBe("nick");
+    }
+  });
+});
+
 describe("chatEnterToCloseDelayMs (issue #589)", () => {
   it("defaults to 200 when not specified", () => {
     const parsed = GlobalSettingsSchema.parse({}) as Record<string, unknown>;

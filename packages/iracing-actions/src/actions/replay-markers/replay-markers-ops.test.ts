@@ -36,6 +36,7 @@ import {
   type ReplayContextSource,
   resolveJumpTarget,
   resolveMarkerViewStart,
+  reviewedMarkerOrigin,
   walkMarkers,
 } from "./replay-markers-ops.js";
 
@@ -54,6 +55,7 @@ vi.mock("@iracedeck/settings", () => ({
 vi.mock("@iracedeck/replay-store", () => ({
   MARKER_DEDUPE_FRAMES: 60,
   MARKER_DELETE_WINDOW_FRAMES: 600,
+  MARKER_ORIGIN_INCIDENT: "incident",
   MARKER_NEXT_MIN_AHEAD_FRAMES: 60,
   MARKER_PREVIOUS_MIN_BEHIND_FRAMES: 120,
 }));
@@ -969,5 +971,57 @@ describe("where a step starts: a view reads it at once, a press waits for a sear
     );
 
     expect(handed).toEqual([[{ ok: false, reason: "Not connected to iRacing" }, "not in a replay"]]);
+  });
+});
+
+describe("reviewedMarkerOrigin (#1854)", () => {
+  const at = (frame: number, extra: Record<string, unknown> = {}): ReplayMarker => ({
+    frame,
+    sessionNum: 0,
+    sessionTimeMs: 0,
+    ...extra,
+  });
+
+  function originAt(cursorFrame: number | null, markers: ReplayMarker[], inReplay = true) {
+    const context = {
+      ok: true,
+      telemetry: (cursorFrame === null
+        ? {}
+        : { IsReplayPlaying: inReplay, ReplayFrameNum: cursorFrame }) as TelemetryData,
+      inReplay,
+      frame: cursorFrame ?? 0,
+      cursorFrame,
+      store: { markers: { list: () => markers } } as unknown as ReplaySessionStore,
+      scope: undefined,
+    } satisfies ReplayContext;
+
+    return reviewedMarkerOrigin(context);
+  }
+
+  it("is the last marker at or before the frame, for ten seconds", () => {
+    const markers = [at(1_000), at(1_300, { origin: "incident", incidentCount: 4 })];
+
+    expect(originAt(999, markers)).toBeNull();
+    expect(originAt(1_000, markers)).toEqual({ kind: "manual" });
+    expect(originAt(1_299, markers)).toEqual({ kind: "manual" });
+    expect(originAt(1_300, markers)).toEqual({ kind: "incident", count: 4 });
+    expect(originAt(1_900, markers)).toEqual({ kind: "incident", count: 4 });
+    expect(originAt(1_901, markers)).toBeNull();
+  });
+
+  it("is none from the car, nor with no frame to measure from", () => {
+    expect(originAt(1_000, [at(1_000)], false)).toBeNull();
+    expect(originAt(null, [at(0)])).toBeNull();
+  });
+
+  it("an origin only a newer build knows is neither manual nor an incident", () => {
+    expect(originAt(1_000, [at(1_000, { origin: "overtake" })])).toBeNull();
+  });
+
+  it("an incident marker without a readable count is still an incident", () => {
+    expect(originAt(1_000, [at(1_000, { origin: "incident", incidentCount: "2" })])).toEqual({
+      kind: "incident",
+      count: null,
+    });
   });
 });

@@ -17,6 +17,23 @@
   spot. <strong>Play</strong> always plays at normal speed. <strong>Stopped</strong>
   always pauses on the new spot.
 </div>
+<sdpi-item label="Incident markers">
+  <sdpi-select setting="replayIncidentMarkers" global default="off">
+    <option value="off">Off</option>
+    <option value="1x">1x and up</option>
+    <option value="2x">2x and up</option>
+    <option value="4x">4x and up</option>
+  </sdpi-select>
+</sdpi-item>
+<div class="ird-supporting-text">
+  Adds a replay marker by itself when you get an incident of this size or larger
+  while you drive, so Replay Markers' "Previous / Next Marker" steps to it.
+  <strong>1x and up</strong> marks every incident, <strong>2x and up</strong>
+  skips off-tracks, and <strong>4x and up</strong> marks heavy contact only.
+  Incident points gained within ten seconds of the first one count as one
+  incident. The marker lands five seconds before the incident, and one you
+  delete stays deleted.
+</div>
 <sdpi-item label="Fastest Lap Search Delay (ms)">
   <ird-range-input setting="fastestLapSearchDelayMs" min="50" max="1000" step="50" default="400" global showlabels></ird-range-input>
 </sdpi-item>

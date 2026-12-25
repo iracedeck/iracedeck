@@ -102,7 +102,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `476-pit-readback.md` — **Pit readback** (#476, #481): compositional scenarios (several pools per fire) and the snapshot-at-fire-time pattern.
 - `479-pit-service-status.md` — **Pit-service status** (#479): a per-target opt-in across eight subjects and sentinel suppression (`*` → None); extended by #951.
 - `951-repeat-an-uncorrected-state-until-the.md` — **Pit-box positioning nags** (#951): extends #479 — repeat a latched, uncorrected state until fixed, on its own event and NOT in its transition sibling's family.
-- `474-autofuel-announced-when-it-is-switched.md` — **Autofuel switched** (#474): announce at a moment where the cause is knowable instead of guessing who flipped a shared bit; a sibling subject gets its own event.
+- `474-autofuel-announced-when-it-is-switched.md` — **Autofuel switched** (#474): announce at a moment where the cause is knowable instead of guessing who flipped a shared bit; a sibling subject gets its own event; refined by #1869.
 - `655-pit-window-open-closed.md` — **Pit window open/closed** (#655): a telemetry boolean as a `{ from, to }` event, two directional scenarios under one opt-in and family, race-gated in the diff (its replay term went in #1324).
 - `600-pit-box-count-in.md` — **Pit-box count-in** (#600): a callout driven by a derived continuous distance, banded thresholds, and entry seeding so joining mid-band never speaks a passed mark; its track-length cache moved by #1758.
 - `634-track-type-conditional-emission.md` — **Track-type-conditional pit entry** (#634): reuse an event but branch the edge the diff emits it on by track type (dirt-oval drive-in vs approach zone); extended by #650, refined by #1728.
@@ -142,6 +142,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1138-a-contract-level-speak-time-gate.md` — **Contract-level speak-time gate** (#1138, #1137): whether to speak at all is the contract's `speakGate`, not a script `if`; a cooldown claim commits only where the line will play.
 - `1185-a-bounded-queue-replaces-the-one.md` — **Bounded queue** (#1185, #1288): replaces #652's pending slot — replacement by `supersedeGroup`, not weight, a max wait, a clear on session change; lists the groups in use; refined by #1681.
 - `1681-a-cut-line-keeps-its-due.md` — **A cut line keeps its due time** (#1681): refines #1185/#758 — one clock for expiry, order and cap; an expired newcomer refused; `dropWhenCut` for a summary that must not replay.
+- `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale.
 
 ## Code-owned audio: SFX cues, key presses and acknowledgments
 

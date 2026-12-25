@@ -12,16 +12,17 @@ import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" 
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import { type CalloutScript } from "@iracedeck/callout-script";
-import type { IEventBus, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
+import type { IEventBus, PitReadbackSnapshot, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyReferences } from "./family-references.test-util.js";
+import { READBACK_MAX_QUEUE_WAIT_MS } from "./readback.js";
 import {
   AUTO_FUEL_CLIP_SOURCES,
-  AUTO_FUEL_CONTRACTS,
   AUTO_FUEL_SCENARIO_IDS,
+  buildAutoFuelContracts,
   FAST_REPAIR_TOGGLE_CONTRACTS,
   FUEL_TOGGLE_CONTRACTS,
   TIRE_COMPOUND_CONTRACTS,
@@ -159,9 +160,26 @@ let bus: ReturnType<typeof createMockBus>;
 let audio: FakeAudio;
 let engine: IScenarioEngine;
 let activeVoice: string;
+/** What the autofuel gate reads as its line comes to play (issue #1869): the live fuel plan and the stall. */
+let fuelPlan: PitReadbackSnapshot["fuel"] | null;
+let inPitStall: boolean | null;
+
+const AUTO_FUEL_CONTRACTS = buildAutoFuelContracts({
+  // The gate reads nothing but the snapshot's fuel.
+  getReadbackSnapshot: () => (fuelPlan === null ? null : ({ fuel: fuelPlan } as PitReadbackSnapshot)),
+  getPlayerInPitStall: () => inPitStall,
+});
+
+/** Autofuel is switched as the translator reports it: the live plan already reads what the event says. */
+function switchAutoFuel(data: SimEventMap["pitService.autoFuelSwitched"]["data"]): void {
+  fuelPlan = { auto: data.on, queued: data.refuel };
+  bus.publishEvent("pitService.autoFuelSwitched", data);
+}
 
 beforeEach(() => {
   activeVoice = "luca";
+  fuelPlan = null;
+  inPitStall = null;
   bus = createMockBus();
   audio = createFakeAudio();
   engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => activeVoice);
@@ -321,10 +339,56 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
     }
   });
 
+  it("waits as long as the entry readback it may have to correct, where a driver's press keeps the default (#1869)", () => {
+    for (const c of AUTO_FUEL_CONTRACTS) expect(c.maxQueueWaitMs, c.id).toBe(READBACK_MAX_QUEUE_WAIT_MS);
+
+    for (const c of TOGGLE_CONFIRMATION_CONTRACTS) expect(c.maxQueueWaitMs, c.id).toBeUndefined();
+  });
+
+  describe("the speak-time gate (issue #1869)", () => {
+    it.each(CASES)("on=$on refuel=$refuel speaks only while the live plan is the one it states", ({ on, refuel }) => {
+      for (const auto of [true, false]) {
+        for (const queued of [true, false]) {
+          audio._played.length = 0;
+          fuelPlan = { auto, queued };
+          bus.publishEvent("pitService.autoFuelSwitched", { on, refuel });
+          flush(audio);
+
+          const stands = auto === on && queued === refuel;
+
+          expect(voiceClipsPlayed(), `auto=${auto} queued=${queued}`).toHaveLength(stands ? 1 : 0);
+        }
+      }
+    });
+
+    it("is refused in the pit stall, and speaks off it or while the stall is unknown", () => {
+      const heardWith = (stall: boolean | null): number => {
+        audio._played.length = 0;
+        inPitStall = stall;
+        switchAutoFuel({ on: true, refuel: false });
+        flush(audio);
+
+        return voiceClipsPlayed().length;
+      };
+
+      expect(heardWith(true)).toBe(0);
+      expect(heardWith(false)).toBe(1);
+      expect(heardWith(null)).toBe(1);
+    });
+
+    it("is refused with no snapshot, when nothing vouches for the plan", () => {
+      fuelPlan = null;
+      bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: false });
+      flush(audio);
+
+      expect(audio._played).toEqual([]);
+    });
+  });
+
   it.each(CASES)(
     "on=$on refuel=$refuel speaks its own line only, bare inside the radio frame",
     ({ on, refuel, heard }) => {
-      bus.publishEvent("pitService.autoFuelSwitched", { on, refuel });
+      switchAutoFuel({ on, refuel });
       flush(audio);
 
       const played = audio._played.map((p) => p.path);
@@ -339,7 +403,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
   it("each pair is answered by exactly one contract — no other autofuel line comes out", () => {
     for (const { on, refuel, heard } of CASES) {
       audio._played.length = 0;
-      bus.publishEvent("pitService.autoFuelSwitched", { on, refuel });
+      switchAutoFuel({ on, refuel });
       flush(audio);
 
       const others = CASES.filter((c) => c.heard !== heard).map((c) => c.heard);
@@ -351,7 +415,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
   });
 
   it("an autofuel switch never plays the manual lines, and a manual press never plays the autofuel lines", () => {
-    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: true });
+    switchAutoFuel({ on: true, refuel: true });
     flush(audio);
 
     expect(voiceClipsPlayed()).toEqual([clip("auto-fuel-on-refuel")]);
@@ -370,7 +434,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
 
   it("substitutes the active voice", () => {
     activeVoice = "titan";
-    bus.publishEvent("pitService.autoFuelSwitched", { on: false, refuel: true });
+    switchAutoFuel({ on: false, refuel: true });
     flush(audio);
 
     expect(voiceClipsPlayed()).toEqual([clip("auto-fuel-off-refuel", "titan")]);
@@ -379,7 +443,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
   describe("family replacement on a burst", () => {
     /** Run the frame's open tick out, so the autofuel line itself is what is on the air. */
     function startAutoLine(on: boolean, refuel: boolean, heard: string): void {
-      bus.publishEvent("pitService.autoFuelSwitched", { on, refuel });
+      switchAutoFuel({ on, refuel });
       audio._triggerChannelEnd(AudioChannel.SFX);
       expect(voiceClipsPlayed()).toEqual([heard]);
     }
@@ -404,7 +468,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
     it("a second autofuel switch replaces the first rather than stacking behind it", () => {
       startAutoLine(true, true, clip("auto-fuel-on-refuel"));
 
-      bus.publishEvent("pitService.autoFuelSwitched", { on: false, refuel: false });
+      switchAutoFuel({ on: false, refuel: false });
       flush(audio);
 
       expect(voiceClipsPlayed()).toEqual([clip("auto-fuel-on-refuel"), clip("auto-fuel-off-no-refuel")]);
@@ -413,7 +477,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
 
     it("an autofuel switch straight after a manual press replaces the confirmation", () => {
       bus.publishEvent("pitService.toggled", { service: "fuel", on: true });
-      bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: false });
+      switchAutoFuel({ on: true, refuel: false });
       flush(audio);
 
       const voice = voiceClipsPlayed();

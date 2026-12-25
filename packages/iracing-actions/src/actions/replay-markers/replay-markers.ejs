@@ -146,7 +146,7 @@
 		<div id="keypad-appearance">
 			<%- include('title-overrides') %>
 
-			<%- include('color-overrides', { slots: ['backgroundColor', 'textColor', 'graphic1Color'], defaults: require('./data/icon-defaults.json')['replay-markers'] }) %>
+			<%- include('color-overrides', { slots: ['backgroundColor', 'textColor', 'graphic1Color', 'graphic2Color'], defaults: Object.assign({}, require('./data/icon-defaults.json')['replay-markers'], { graphic2Color: '' }) }) %>
 			<%- include('border-overrides', { defaults: require('./data/icon-defaults.json')['replay-markers'] }) %>
 			<%- include('graphic-overrides') %>
 		</div>

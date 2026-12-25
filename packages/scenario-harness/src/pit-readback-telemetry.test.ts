@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { snapshotToTelemetryPatch } from "./pit-readback-telemetry.js";
 
 const EMPTY_SNAPSHOT: PitReadbackSnapshot = {
-  fuel: { queued: false },
+  fuel: { queued: false, auto: false },
   tires: { lf: false, rf: false, lr: false, rr: false },
   compoundChange: null,
   fastRepair: { queued: false, available: false },
@@ -36,7 +36,7 @@ describe("snapshotToTelemetryPatch", () => {
 
   it("ORs every PitSvFlags bit when every service is queued", () => {
     const snapshot: PitReadbackSnapshot = {
-      fuel: { queued: true },
+      fuel: { queued: true, auto: false },
       tires: { lf: true, rf: true, lr: true, rr: true },
       compoundChange: null,
       fastRepair: { queued: true, available: true },
