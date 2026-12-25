@@ -7,7 +7,8 @@
  * to help. At a few (Oran Park) the racing line clips the zone, and the call has
  * to wait for its confirmation (`pit-approach-episode.ts`). Nothing in the
  * telemetry says which kind a track is, but a clip does: a car whose approach
- * ended back on the track, as the pit-place tracker sees it
+ * ended back on the track and that then stayed out of the pits, as the
+ * pit-place tracker sees it
  * (`CarPitPlaceTick.clipped`).
  *
  * One clip by the player settles it, since that is the call it would repeat.

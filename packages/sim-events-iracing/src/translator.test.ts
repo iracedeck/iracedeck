@@ -2729,7 +2729,7 @@ describe("sim-events-iracing translator", () => {
       expect(stallEntered).not.toHaveBeenCalled();
     });
 
-    it("calls the player's own first clip once, driving alone, and no later one until a reconnect (#1728)", () => {
+    it("calls the player's own first clip once, driving alone, and no later one until a reconnect, a wavering entry aside (#1728)", () => {
       const controller = createMockController();
       controller.__setSessionInfo({
         WeekendInfo: { TrackType: "road course", TrackLength: "4.00 km" },
@@ -2744,14 +2744,46 @@ describe("sim-events-iracing translator", () => {
       try {
         initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
 
-        const lap = (): void => {
-          for (const surface of [TrkLoc.OnTrack, TrkLoc.AproachingPits, TrkLoc.OnTrack]) {
-            controller.__tick(telemetry({ PlayerTrackSurface: surface, CarIdxTrackSurface: [surface] }));
-          }
-
-          // Past the re-entry cooldown, so only the memory keeps the next one quiet.
-          vi.advanceTimersByTime(90_000);
+        let seconds = 100;
+        const drive = (surface: TrkLoc, onPitRoad = false): void => {
+          seconds += 1;
+          controller.__tick(
+            telemetry({
+              SessionTime: seconds,
+              PlayerTrackSurface: surface,
+              OnPitRoad: onPitRoad,
+              CarIdxTrackSurface: [surface],
+              CarIdxOnPitRoad: [onPitRoad],
+            }),
+          );
         };
+        // Past the re-entry cooldown, so only the memory keeps the next one quiet.
+        const restOfTheLap = (): void => {
+          vi.advanceTimersByTime(90_000);
+          seconds += 90;
+          drive(TrkLoc.OnTrack);
+        };
+        const lap = (): void => {
+          drive(TrkLoc.OnTrack);
+          drive(TrkLoc.AproachingPits);
+          drive(TrkLoc.OnTrack);
+          restOfTheLap();
+        };
+
+        // Over the zone's edge and back on the way into the pits: one call, and
+        // no clip, so the next entry is called at the edge too.
+        drive(TrkLoc.OnTrack);
+        drive(TrkLoc.AproachingPits);
+        drive(TrkLoc.OnTrack);
+        drive(TrkLoc.OnTrack);
+        drive(TrkLoc.AproachingPits);
+
+        drive(TrkLoc.AproachingPits, true);
+        expect(handler).toHaveBeenCalledTimes(1);
+        // Out of the pits, and a lap on.
+        restOfTheLap();
+        restOfTheLap();
+        handler.mockClear();
 
         lap();
         expect(handler).toHaveBeenCalledTimes(1);
@@ -2811,7 +2843,8 @@ describe("sim-events-iracing translator", () => {
         }
       };
 
-      // The two rivals come through first, and teach it that the zone is clipped.
+      // The two rivals come through first, and teach it that the zone is clipped
+      // by staying out of the pits in the seconds after.
       for (const surface of [TrkLoc.OnTrack, TrkLoc.AproachingPits, TrkLoc.OnTrack]) {
         controller.__tick(
           telemetry({
@@ -2824,7 +2857,7 @@ describe("sim-events-iracing translator", () => {
         seconds += 0.1;
       }
 
-      drive(50, TrkLoc.OnTrack);
+      drive(60, TrkLoc.OnTrack);
       // 60 m of the zone, then back on the racing line.
       drive(15, TrkLoc.AproachingPits);
       drive(20, TrkLoc.OnTrack);

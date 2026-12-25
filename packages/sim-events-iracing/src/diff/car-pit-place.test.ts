@@ -9,6 +9,7 @@ import {
   enteredPitLane,
   lastSeenPitPlace,
   PIT_ZONE_CLIP_REJOIN_S,
+  PIT_ZONE_CLIP_SETTLE_S,
   stepCarPitPlaces,
 } from "./car-pit-place.js";
 
@@ -258,6 +259,14 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
     );
   }
 
+  /** Every clip named while the car drives on along the track past the settle time, from `metres`. */
+  function clipsFrom(metres: number): number[] {
+    return Array.from(
+      { length: PIT_ZONE_CLIP_SETTLE_S + 2 },
+      (_, i) => drive(OnTrack, metres + (i + 1) * 20)!.clipped,
+    ).flat();
+  }
+
   beforeEach(() => {
     slice = createCarPitPlaceState();
     seconds = 100;
@@ -275,17 +284,39 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       previous: ["circuit"],
       approaching: [],
       confirmed: [],
-      clipped: [0],
+      clipped: [],
     });
-    expect(drive(OnTrack, 100)).toMatchObject({ clipped: [] });
+    expect(clipsFrom(80)).toEqual([0]);
   });
 
   it("names a car that leaves the zone over the grass as clipping it once it is back on the track", () => {
     drive(AproachingPits, 0);
     expect(drive(TrkLoc.OffTrack, 30)).toMatchObject({ clipped: [] });
     expect(drive(TrkLoc.OffTrack, 60)).toMatchObject({ clipped: [] });
-    expect(drive(OnTrack, 90)).toMatchObject({ clipped: [0] });
-    expect(drive(OnTrack, 120)).toMatchObject({ clipped: [] });
+    expect(drive(OnTrack, 90)).toMatchObject({ clipped: [] });
+    expect(clipsFrom(90)).toEqual([0]);
+  });
+
+  it("names no clip for a car that wavers over the zone's edge on its way into the pits", () => {
+    drive(AproachingPits, 0);
+    drive(OnTrack, 12);
+    drive(OnTrack, 20);
+    drive(AproachingPits, 30);
+    // Still undecided when the time is up: the open approach decides.
+    seconds += PIT_ZONE_CLIP_SETTLE_S;
+    expect(drive(AproachingPits, 40)).toMatchObject({ approaching: [0], clipped: [] });
+    expect(drive(AproachingPits, 80, true)).toMatchObject({ confirmed: [0], clipped: [] });
+    expect(drive(InPitStall, 200)).toMatchObject({ clipped: [] });
+    expect(clipsFrom(200)).toEqual([]);
+  });
+
+  it("names no clip for a car that left the world before the time was up, wherever it comes back", () => {
+    drive(AproachingPits, 0);
+    drive(OnTrack, 40);
+    drive(NotInWorld, 0);
+    seconds += PIT_ZONE_CLIP_SETTLE_S;
+    expect(drive(NotInWorld, 0)).toMatchObject({ clipped: [] });
+    expect(clipsFrom(300)).toEqual([]);
   });
 
   it("names no clip for a car that runs over the grass into the pits, is moved, or has just rejoined", () => {
@@ -295,21 +326,21 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
     expect(drive(AproachingPits, 39, true)).toMatchObject({ confirmed: [0], clipped: [] });
     drive(OnTrack, 80);
     drive(AproachingPits, 100);
-    expect(drive(OnTrack, 130)).toMatchObject({ clipped: [] });
+    expect(clipsFrom(100)).toEqual([]);
 
     seconds += PIT_ZONE_CLIP_REJOIN_S;
     drive(OnTrack, 160);
     drive(AproachingPits, 170);
     // Half a lap away a second later: moved there.
-    expect(drive(OnTrack, 1900)).toMatchObject({ clipped: [] });
+    expect(clipsFrom(1900)).toEqual([]);
 
     // The same from the grass beside the zone.
     drive(AproachingPits, 1900);
     drive(TrkLoc.OffTrack, 1910);
-    expect(drive(OnTrack, 200)).toMatchObject({ clipped: [] });
+    expect(clipsFrom(200)).toEqual([]);
 
-    drive(AproachingPits, 210);
-    expect(drive(OnTrack, 240)).toMatchObject({ clipped: [0] });
+    drive(AproachingPits, 400);
+    expect(clipsFrom(430)).toEqual([0]);
   });
 
   it("confirms at the pit-road flag, once", () => {
