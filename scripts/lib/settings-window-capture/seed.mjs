@@ -45,6 +45,9 @@ export function buildSeedSettings() {
       { id: "737065616b657273", name: "Speakers (Realtek High Definition Audio)" },
     ]),
     _deckDevices: JSON.stringify([{ id: "DEVICE-1", name: "Stream Deck +", type: 7 }]),
+    // An unplugged deck left out of the automatic profile switch (#1969), so the
+    // Profiles shot shows both kinds of row.
+    profileAutoSwitchExcludedDecks: [{ id: "DEVICE-2", name: "Stream Deck XL" }],
     // The name each pack gave its voice (#1034) — what the dropdown shows in
     // place of the capitalised id. Seeded because a real install always has it:
     // the plugin writes it in the same call as the list above, and since stage 3

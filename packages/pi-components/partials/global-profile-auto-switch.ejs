@@ -19,6 +19,10 @@
   an option's text drops the "iRaceDeck " prefix every template shares, while
   its value keeps the full display name the plugin resolves.
 
+  Under the rows, ird-auto-switch-decks lists the decks with a switch each
+  (#1969), all on by default. It gets the device types a bundled profile exists
+  for, from profiles.json, so a deck that can never switch is not listed.
+
   The checkbox carries no `default`: off is the schema default, and
   `default="false"` would render it checked (a truthy string).
 %>
@@ -31,9 +35,11 @@
     { label: 'Replay', setting: 'profileForSessionKindReplay' }
   ];
   var __profileNames = [];
+  var __deviceTypes = [];
   require('./data/profiles.json').forEach(function (p) {
     var name = p.displayName || p.name;
     if (__profileNames.indexOf(name) < 0) __profileNames.push(name);
+    if (typeof p.deviceType === 'number' && __deviceTypes.indexOf(p.deviceType) < 0) __deviceTypes.push(p.deviceType);
   });
 %>
 <sdpi-item label="Auto switch">
@@ -45,9 +51,8 @@
   <b>Switch profiles by session type</b> to use them.
 </ird-auto-switch-note>
 <div class="ird-supporting-text">
-  When on, iRaceDeck switches every connected Stream Deck to the profile you pick below
-  for the session type, and switches it back to the profile it was on when iRacing
-  closes. Nothing switches until you pick a profile for at least one session type.
+  When on, iRaceDeck switches your Stream Decks to the profile you pick below for the
+  session type, and switches each back to the profile it was on when iRacing closes. Nothing switches until you pick a profile for at least one session type.
 </div>
 <% __kinds.forEach(function (kind) { %>
 <sdpi-item label="<%= kind.label %>">
@@ -57,6 +62,12 @@
 <% }); %>  </sdpi-select>
 </sdpi-item>
 <% }); %>
+<sdpi-item label="Stream Decks">
+  <ird-auto-switch-decks device-types="<%= __deviceTypes.join(',') %>"></ird-auto-switch-decks>
+</sdpi-item>
+<div class="ird-supporting-text">
+  iRaceDeck leaves a Stream Deck you turn off alone. Switch Profile keys still work on it.
+</div>
 <div class="ird-supporting-text">
   Only iRaceDeck's own profiles can be picked: the Stream Deck app doesn't let a plugin
   switch to profiles you made yourself. To make one yours, edit it in the Stream Deck app.
