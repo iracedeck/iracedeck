@@ -8,7 +8,7 @@ import {
 } from "@iracedeck/iracing-sdk";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { createRaceDistanceState, type RaceDistanceState } from "../state.js";
+import { createRaceDistanceState, type RaceDistanceState, resetRaceDistanceForReplay } from "../state.js";
 import { diffRaceDistance, EXTENSION_CONFIRM_TICKS } from "./race-distance.js";
 import type { PendingEvent } from "./types.js";
 
@@ -18,7 +18,11 @@ beforeEach(() => {
   state = createRaceDistanceState();
 });
 
-function tick(telemetry: Partial<TelemetryData>, binding: BindingLimit, isRace = true): PendingEvent[] {
+function tick(
+  telemetry: Partial<TelemetryData>,
+  binding: BindingLimit | null,
+  isRace: boolean | null = true,
+): PendingEvent[] {
   const out: PendingEvent[] = [];
 
   diffRaceDistance(
@@ -257,12 +261,102 @@ describe("diffRaceDistance: an extended race", () => {
     expect(laps(10, 0)).toEqual([]);
   });
 
-  it("does not repeat a mark when the counter rises by one lap for good, a new leader a lap behind", () => {
-    laps(11, 0);
-    expect(laps(10, 0)).toEqual([lapMark(10)]);
-    expect(hold(() => laps(11, 0), EXTENSION_CONFIRM_TICKS * 2)).toEqual([]);
-    expect(laps(10, 0)).toEqual([]);
-    expect(laps(5, 0)).toEqual([lapMark(5)]);
+  it.each([1, 3])("repeats nothing when the counter rises by %d for good, a new leader further back", (rise) => {
+    laps(20, 20);
+    expect(laps(10, 20)).toEqual([halfway("laps", 10), lapMark(10, true)]);
+    expect(hold(() => laps(10 + rise, 20), EXTENSION_CONFIRM_TICKS * 2)).toEqual([]);
+    expect(laps(10, 20)).toEqual([]);
+    expect(laps(5, 20)).toEqual([lapMark(5)]);
+  });
+});
+
+describe("diffRaceDistance: a race with both limits, whose verdict moves", () => {
+  /** 40 laps or 60 minutes. */
+  const both = (left: number, clock: number, binding: BindingLimit | null) =>
+    tick(
+      { SessionLapsRemainEx: left, SessionLapsTotal: 40, SessionTimeRemain: clock, SessionTimeTotal: 3600 },
+      binding,
+    );
+
+  it("still publishes halfway when each side passed its midpoint while the other ended the race", () => {
+    both(40, 3600, "laps");
+    expect(both(22, 1795, "laps")).toEqual([lapMark(25)]);
+    expect(both(20, 1600, "time")).toEqual([halfway("minutes", 27)]);
+    expect(both(19, 1500, "time")).toEqual([]);
+  });
+
+  it("gives halfway up once the race is well past it", () => {
+    both(40, 3600, "laps");
+    both(22, 1795, "laps");
+    expect(both(21, 1400, "time")).toEqual([]);
+  });
+
+  it("does not leave a time mark to a halfway line that gave laps", () => {
+    both(40, 3600, "laps");
+    both(21, 2000, "laps");
+    expect(both(20, 1980, "laps")).toEqual([halfway("laps", 20), lapMark(20, true)]);
+    expect(both(19, 1799, "time")).toEqual([timeMark(30)]);
+  });
+
+  it("holds a mark reached while the verdict cannot be told, and publishes it by the limit that ends the race", () => {
+    both(26, 1210, "laps");
+    expect(both(25, 1199, null)).toEqual([]);
+    const held = structuredClone(state);
+    expect(both(25, 1198, "laps")).toEqual([lapMark(25)]);
+
+    state = held;
+    expect(both(25, 1198, "time")).toEqual([timeMark(20)]);
+  });
+});
+
+describe("diffRaceDistance: after a replay view", () => {
+  const glance = () => (state = resetRaceDistanceForReplay(state));
+
+  it("does not call a mark that passed meanwhile, and calls the next", () => {
+    laps(30, 0);
+    glance();
+    expect(laps(18, 0)).toEqual([]);
+    expect(laps(15, 0)).toEqual([lapMark(15)]);
+  });
+
+  it("does not repeat a mark or halfway when the counter stands a lap higher on the way back", () => {
+    laps(20, 20);
+    laps(10, 20);
+    glance();
+    expect(laps(11, 20)).toEqual([]);
+    expect(laps(10, 20)).toEqual([]);
+    expect(laps(5, 20)).toEqual([lapMark(5)]);
+  });
+
+  it("still knows the halfway line gave the mark's number", () => {
+    time(1840, 1840);
+    time(1000, 1840);
+    expect(time(919, 1840)).toEqual([halfway("minutes", 15)]);
+    glance();
+    expect(time(910, 1840)).toEqual([]);
+    expect(time(899, 1840)).toEqual([timeMark(15, true)]);
+  });
+
+  it("does not publish a halfway that passed meanwhile, and does one still ahead", () => {
+    laps(30, 30);
+    glance();
+    expect(laps(14, 30)).toEqual([]);
+    expect(laps(13, 30)).toEqual([]);
+
+    state = createRaceDistanceState();
+    laps(30, 30);
+    glance();
+    laps(16, 30);
+    expect(laps(15, 30)).toEqual([halfway("laps", 15), lapMark(15, true)]);
+  });
+
+  it("starts again when the race was restarted meanwhile", () => {
+    laps(20, 20);
+    laps(9, 20);
+    glance();
+    expect(laps(20, 20)).toEqual([]);
+    expect(laps(15, 20)).toEqual([lapMark(15)]);
+    expect(laps(10, 20)).toEqual([halfway("laps", 10), lapMark(10, true)]);
   });
 });
 
@@ -299,6 +393,12 @@ describe("diffRaceDistance: ticks that say nothing", () => {
     state = createRaceDistanceState();
     laps(11, 0);
     expect(laps(10, 0, { SessionTimeRemain: blip })).toEqual([]);
+    expect(laps(10, 0)).toEqual([lapMark(10)]);
+  });
+
+  it("keeps what it knew through a tick whose session type could not be read", () => {
+    laps(11, 0);
+    expect(tick({ SessionLapsRemainEx: 10 }, "laps", null)).toEqual([]);
     expect(laps(10, 0)).toEqual([lapMark(10)]);
   });
 

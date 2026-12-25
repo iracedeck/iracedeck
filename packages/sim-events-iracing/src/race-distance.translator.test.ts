@@ -43,12 +43,8 @@ function raceTick(overrides: Partial<TelemetryData>): TelemetryData {
 }
 
 describe("raceBindingLimit", () => {
-  const verdict = (lapsLeft: number, clock: number, overrides: Partial<TelemetryData> = {}, crossed = false) =>
-    raceBindingLimit(
-      raceTick({ SessionLapsRemainEx: lapsLeft, SessionTimeRemain: clock, ...overrides }),
-      ORDER,
-      crossed,
-    );
+  const verdict = (lapsLeft: number, clock: number, overrides: Partial<TelemetryData> = {}) =>
+    raceBindingLimit(raceTick({ SessionLapsRemainEx: lapsLeft, SessionTimeRemain: clock, ...overrides }), ORDER);
   const noLapTimes = { CarIdxLastLapTime: [-1, -1], CarIdxBestLapTime: [-1, -1] };
 
   it("is the only limit a race has, with or without a leader's lap time", () => {
@@ -61,13 +57,26 @@ describe("raceBindingLimit", () => {
 
   it("is laps in the 2026-08-08 race: 10 laps, with a clock of 85,464 s", () => {
     expect(verdict(10, 85464)).toBe("laps");
-    expect(verdict(10, 85464, noLapTimes)).toBe("laps");
+  });
+
+  it("cannot be told in a race with both before the leader's first racing lap time is in", () => {
+    // Lap one, the parade lap as the last; the line just crossed, that time still standing; then settled.
+    const parade = { CarIdxLastLapTime: [150, 150] };
+    const settled = { CarIdxLapCompleted: [1, 1] };
+
+    expect(verdict(26, 2700, { ...parade, CarIdxLapCompleted: [0, 0] })).toBeNull();
+    expect(verdict(25, 2640, { ...parade, ...settled, CarIdxLapDistPct: [0, 0.01] })).toBeNull();
+    expect(verdict(25, 2640, { ...settled, CarIdxLapDistPct: [0, 0.1] })).toBe("laps");
+    expect(verdict(10, 85464, noLapTimes)).toBeNull();
+  });
+
+  it("is not moved to the clock by the leader's caution or pit lap", () => {
+    expect(verdict(10, 1100, { CarIdxLastLapTime: [150, 150], CarIdxBestLapTime: [90, 90] })).toBe("laps");
   });
 
   it("is the one that ends the race sooner when both can", () => {
     expect(verdict(100, 1200)).toBe("time");
     expect(verdict(5, 1200)).toBe("laps");
-    expect(verdict(100, -1, {}, true)).toBe("time");
   });
 });
 
@@ -75,7 +84,10 @@ describe("the race distance events on the bus", () => {
   let events: Array<{ event: string; data: unknown }>;
   let send: (overrides: Partial<TelemetryData>) => void;
 
+  let failReads: boolean;
+
   function start(sessionType: string): void {
+    failReads = false;
     const sessionInfo = {
       SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: sessionType }] },
       DriverInfo: { DriverCarIdx: 0 },
@@ -87,7 +99,7 @@ describe("the race distance events on the bus", () => {
     const controller = {
       subscribe: (_id: string, cb: TelemetryCallback) => subscribers.push(cb),
       unsubscribe: () => undefined,
-      getSessionInfo: () => sessionInfo,
+      getSessionInfo: () => (failReads ? null : sessionInfo),
       getReplayState: () => replayState.read(nowMs),
       onPauseChange: () => () => undefined,
       getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
@@ -175,6 +187,17 @@ describe("the race distance events on the bus", () => {
     lapsLeft(2, replay);
     lapsLeft(2);
     expect(events).toEqual([]);
+  });
+
+  it("calls a mark reached on a tick whose session info could not be read, one tick later", () => {
+    lapsLeft(4);
+    failReads = true;
+    lapsLeft(3);
+    expect(events).toEqual([]);
+
+    failReads = false;
+    lapsLeft(3);
+    expect(events).toEqual([{ event: "race.lapsRemaining.crossed", data: { count: 3, atHalfway: false } }]);
   });
 
   it("says nothing in practice", () => {

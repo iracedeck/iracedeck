@@ -207,6 +207,7 @@ import {
   resetFlagsForReplay,
   resetFuelCalloutBaselines,
   resetOpponentPitForReplay,
+  resetRaceDistanceForReplay,
   resetSectorTimesForReplay,
   resetTrafficArrivalMotion,
   type RollingStartFormation,
@@ -2655,37 +2656,63 @@ function leaderCrossingsToGo(
 ): number | null {
   return bindingLapsToGo(
     resolveLapsRemaining(telemetry),
-    timeSideCrossings(telemetry, leaderIdx, leaderCrossedSinceExpiry),
+    timeSideCrossings(telemetry, leaderIdx, leaderCrossedSinceExpiry, leaderRecentLapS(telemetry, leaderIdx)),
   );
 }
 
 /**
- * Which limit ends the race (issue #1974): the verdict behind
- * {@link leaderCrossingsToGo}, over the same two sides, so the race distance
- * calls and the gap horizon never disagree about it.
+ * Which limit ends the race (issue #1974), or `null` when that cannot be told
+ * yet. `session-limit.ts`' rule over the gap horizon's two sides
+ * ({@link leaderCrossingsToGo}), with a pace of its own, because the horizon's
+ * safe direction is not this one's: a count too low only withholds a gap call,
+ * but here it names the wrong limit.
  *
- * One case is added. A race with no lap limit ends on its clock whether or not
- * the leader has a lap time to convert it by, and on the first lap they have
- * none; the side is then passed as unbounded, which is enough for the rule to
- * name it. With a lap limit an unconvertible clock stays unknown, and the lap
- * limit stands.
+ * - **A race with one limit** ends on it, whatever is known of the leader.
+ * - **With both**, the clock is converted by the leader's faster known lap
+ *   ({@link leaderConversionLapS}), so a caution or pit lap never moves the
+ *   verdict to the clock. Once the clock wins at that pace, slower laps cannot
+ *   change it back.
+ * - **With both and no racing lap of the leader's**, the answer is `null`: on
+ *   the first lap their last lap is unset or the parade lap, and it stays so
+ *   for up to a second after the line ({@link LEADER_FIRST_LAP_SETTLED_PCT}).
+ *
+ * It answers for a running clock: `diffRaceDistance` leaves out a tick whose
+ * clock reads zero or less, so whether the leader has crossed since the expiry
+ * is not asked for.
  *
  * @param telemetry - The tick's telemetry
  * @param positions - The tick's canonical live order (`calculateFrozenRacePositions`)
- * @param leaderCrossedSinceExpiry - `state.leaderWhitePostExpiryCrossed` after this tick's `diffLeaderWhite`
  * @internal Exported for testing
  */
-export function raceBindingLimit(
-  telemetry: TelemetryData,
-  positions: readonly number[],
-  leaderCrossedSinceExpiry: boolean,
-): BindingLimit {
+export function raceBindingLimit(telemetry: TelemetryData, positions: readonly number[]): BindingLimit | null {
   const lapsSide = resolveLapsRemaining(telemetry);
-  const leaderIdx = positions.findIndex((position) => position === 1);
-  const timeSide = timeSideCrossings(telemetry, leaderIdx, leaderCrossedSinceExpiry);
-  const clockAlone = lapsSide === null && resolveTimeRemainingS(telemetry) !== null;
+  const clockKnown = resolveTimeRemainingS(telemetry) !== null;
 
-  return resolveBindingLimit(lapsSide, timeSide ?? (clockAlone ? Infinity : null));
+  // One limit or none: the clock counts as unbounded laps, which is enough for the rule to name it.
+  if (lapsSide === null || !clockKnown) return resolveBindingLimit(lapsSide, clockKnown ? Infinity : null);
+
+  const leaderIdx = positions.findIndex((position) => position === 1);
+  const leaderLapS = hasRacingLap(telemetry, leaderIdx) ? leaderConversionLapS(telemetry, leaderIdx) : null;
+  const timeSide = timeSideCrossings(telemetry, leaderIdx, false, leaderLapS);
+
+  return timeSide === null ? null : resolveBindingLimit(lapsSide, timeSide);
+}
+
+/**
+ * How far into their second lap the leader's last lap time is taken as their
+ * first racing lap (issue #1974): it can arrive up to about a second after
+ * the counter, and until then reads the parade lap. A tenth of a lap is
+ * longer than that on the shortest oval.
+ */
+const LEADER_FIRST_LAP_SETTLED_PCT = 0.1;
+
+/** Whether the leader has completed a racing lap and its time has had time to arrive. */
+function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
+  const completed = telemetry.CarIdxLapCompleted?.[leaderIdx] ?? -1;
+
+  if (completed !== 1) return completed > 1;
+
+  return (readLapFraction(telemetry, leaderIdx) ?? 0) >= LEADER_FIRST_LAP_SETTLED_PCT;
 }
 
 /**
@@ -2826,7 +2853,8 @@ function positiveLapS(lapS: number | undefined): number | null {
  *   the lap cap. A one-tick negative blip mid-race also reads `2` for that
  *   tick, and the marker can be set by a leader change while expired; both
  *   under-count, which only withholds an announcement.
- * - **Clock running** (`t` seconds, leader lap `L`, leader lap fraction `f`):
+ * - **Clock running** (`t` seconds, leader lap `L`, `leaderLapTimeS`, the pace
+ *   the caller chose, and leader lap fraction `f`):
  *   the leader's k-th crossing from now is at `(k − f) · L`, the white is the
  *   first at or after expiry, `k = ceil(t / L + f)`, and the chequered is the
  *   one after it. The crossing model is `leader-finish.ts`' (#1405), which the
@@ -2838,6 +2866,7 @@ function timeSideCrossings(
   telemetry: TelemetryData,
   leaderIdx: number,
   leaderCrossedSinceExpiry: boolean,
+  leaderLapTimeS: number | null,
 ): number | null {
   const raw = telemetry.SessionTimeRemain;
 
@@ -2846,8 +2875,6 @@ function timeSideCrossings(
   const timeRemainS = resolveTimeRemainingS(telemetry);
 
   if (timeRemainS === null) return null;
-
-  const leaderLapTimeS = leaderRecentLapS(telemetry, leaderIdx);
 
   if (leaderLapTimeS === null) return null;
 
@@ -3281,6 +3308,9 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // count (issue #1405) re-seed; which part, and why, is
     // `resetFuelCalloutBaselines`' (issue #1405, under #1588's convention).
     fuelCallout: resetFuelCalloutBaselines(self.state.fuelCallout),
+    // The race distance (issue #1974): which marks have passed and whether
+    // halfway was published, by `resetRaceDistanceForReplay`.
+    raceDistance: resetRaceDistanceForReplay(self.state.raceDistance),
     // The opponent-pit episode state (issue #622): glancing at the incident
     // replay mid-caution-pit-train must not reset the aggregation window,
     // the once-per-episode aggregate flag, or the per-car cooldowns — the
@@ -4314,6 +4344,7 @@ function handleLiveSteps(
       canonicalPositions: order.value.positions,
       orderSource: order.value.source,
       isRaceSession,
+      sessionTypeRead: sessionType !== "",
       playerCarIdx,
       paceCarIdx,
       isMultiClass,
@@ -4570,6 +4601,8 @@ type OrderStepValues = {
   /** Which source `canonicalPositions` came from (`race-order.ts`, issue #1758). */
   orderSource: CanonicalOrderSource;
   isRaceSession: boolean;
+  /** Whether the session type was read this tick; `isRaceSession` is `false` when it was not (#1461). */
+  sessionTypeRead: boolean;
   playerCarIdx: number;
   paceCarIdx: number | null;
   isMultiClass: boolean | null;
@@ -4608,6 +4641,7 @@ function handleOrderSteps(
     canonicalPositions,
     orderSource,
     isRaceSession,
+    sessionTypeRead,
     playerCarIdx,
     paceCarIdx,
     isMultiClass,
@@ -4799,14 +4833,13 @@ function handleOrderSteps(
   );
 
   // Race distance (issue #1974, epic #939): the laps or time to go at the
-  // marks, and halfway. After `diffLeaderWhite`, whose post-expiry crossing
-  // marker the verdict on which limit ends the race reads.
+  // marks, and halfway, by the limit that ends the race.
   steps.live("diffRaceDistance", pending, () =>
     diffRaceDistance(
       self.state.raceDistance,
       telemetry,
-      isRaceSession,
-      raceBindingLimit(telemetry, canonicalPositions, self.state.leaderWhitePostExpiryCrossed),
+      sessionTypeRead ? isRaceSession : null,
+      raceBindingLimit(telemetry, canonicalPositions),
       emit,
       self.raceDistanceLogger,
     ),
