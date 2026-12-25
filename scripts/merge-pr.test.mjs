@@ -73,9 +73,16 @@ describe("parseArgs", () => {
     expect(parseArgs(["7"])).toEqual({ number: 7, admin: false, check: false });
     expect(parseArgs(["--check", "7", "--admin"])).toEqual({ number: 7, admin: true, check: true });
   });
-  it.each([[[]], [["7", "8"]], [["x"]], [["7", "--force"]], [["07"]], [["--check"]]])("refuses %j", (argv) =>
-    expect(parseArgs(argv)).toBeUndefined(),
-  );
+  it.each([
+    [[]],
+    [["7", "8"]],
+    [["x"]],
+    [["7", "--force"]],
+    [["07"]],
+    [["--check"]],
+    [["9007199254740993"]],
+    [["9".repeat(400)]],
+  ])("refuses %j", (argv) => expect(parseArgs(argv)).toBeUndefined());
 });
 
 describe("merge-pr", () => {

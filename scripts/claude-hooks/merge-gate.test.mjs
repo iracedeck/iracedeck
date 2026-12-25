@@ -43,6 +43,7 @@ function ctx(overrides = {}) {
     replayRebase: () => undefined,
     baseChangedSince: () => undefined,
     prComments: () => undefined,
+    pushRemote: (_dir, name = "origin") => ({ name, urls: ["https://github.com/iracedeck/iracedeck.git"] }),
     prChangedFiles: () => undefined,
     ...overrides,
   };

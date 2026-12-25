@@ -21,6 +21,7 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | Command shape | Verdict | Rule it enforces |
 | --- | --- | --- |
 | `git push` of a tag | ask | a tag cuts a release |
+| `git push` over the deploy key (the `trunk` remote) of anything but `master` with only specs new on it | ask | GitHub lets that key past every rule (#2011) |
 | `git push` of the `integration` branch | deny | that branch is local (#1520) |
 | `gh pr create` | deny on a title that is not `<type>(<scope>): … (#<issue>)` | PR title discipline |
 | `gh pr merge` | deny unless OPEN, `--squash` (`--merge` for a `release/*` head), pinned with `--match-head-commit <head>` (#1820), APPROVED, every check green, not BLOCKED/DIRTY and CodeRabbit reviewed the current head; one plain merge per command, in `iracedeck/iracedeck` only; `--admin` passes only a prose-only or wholly-Dependabot PR (`build-and-commit.md` *Merging*), else asks or refuses. Mechanics: `hook-merge-gate.md` | approval and checks are head-specific |

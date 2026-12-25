@@ -59,7 +59,7 @@ Before an enhancement's issue lead starts, its spec must be on `origin/master` (
 
 1. Spawn the `architect` agent (`model: "opus"`) on the draft path, and fold its findings in. A seam it says is getting worse gets its thorough fix in the spec, or a new issue, proposed to Niklas through the `file-issue` skill and, once approved, ordered before this one.
 2. If the spec settles a product question Niklas has not answered, ask him that question and nothing else; otherwise do not wait on him.
-3. Commit it alone, `docs(specs): <summary> (#<n>)`, and push `master` after checking the changed-files list is only the spec.
+3. Commit it alone, `docs(specs): <summary> (#<n>)`, and `git push trunk master && git fetch origin` after checking the changed-files list is only the spec (`trunk`: `specs-and-plans.md`).
 4. Link it from the issue in a comment (`blob/master/…`, not a permalink), saying what it decided beyond the issue.
 
 An issue lead's amendment request comes to you; edit, commit and push it the same way, then tell the lead.

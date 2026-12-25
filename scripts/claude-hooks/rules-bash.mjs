@@ -77,6 +77,7 @@ import {
   words,
 } from "./shell-lexer.mjs";
 import { missingSpecParts, specExistsFor } from "./spec-sections.mjs";
+import { mayUseKey, TRUNK, trunkPushReason } from "./trunk-push.mjs";
 
 // ---------------------------------------------------------------------------
 
@@ -112,6 +113,22 @@ const lostDir = (verb) =>
 /** The git shapes whose rules read a `-C`; exported so the post-hook scopes the same way. */
 export const GIT_PUSH = gitVerb(String.raw`push\b`);
 export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
+/**
+ * What may run ahead of a push over the deploy key in the same command (#2011):
+ * a `cd` and nothing else. Any other command may move `master` after the hook
+ * has read it, a fetch by its configured refspec and a log by `--output` too.
+ */
+const ONLY_CD_AHEAD = /^\s*(?:cd(?=[\s;&])[^;&|\n$\x60:(>]*(?:&&|;|\n)\s*)*$/;
+/** The git commands that may leave another branch checked out, or give one another upstream. */
+const GIT_PICKS_REMOTE = gitVerb(
+  String.raw`(?:(?:checkout|switch)\b|branch\s(?:[^|;&\n]*\s)?(?:-[a-zA-Z]*[umMcCf]|--(?:set-up|unset|move|copy|force|track)))`,
+);
+/** The commands that may change where a remote's name leads; a `git config` of a key alone reads it. */
+const GIT_SETS_REMOTE = gitVerb(
+  String.raw`(?:remote\s+(?:-v\s+|--verbose\s+)?(?:add|set-url|rename)\b|config\b(?!\s+(?:--get|--list|-l\b|get\b|list\b|(?:--\w+\s+)*[\w.-]+\s*(?:$|[;&|\n)]))))`,
+);
+/** Configuration set for one git command that may move its push, or add to it, or whose key expands. */
+const MOVES_PUSH = /^(?:remote|url|push|branch|include|includeif)\.|[$\x60]/;
 /** The branch of a spec pull request (`specs-and-plans.md`, #2011): `docs/<issue>-spec`, a topic after it allowed. */
 const SPEC_BRANCH = /^docs\/\d+-spec(?:-|$)/;
 export const GIT_WORKTREE_ADD = gitVerb(String.raw`worktree\s+add\b(.*)$`);
@@ -614,6 +631,51 @@ export const rules = [
             : `The \`${INTEGRATION_BRANCH}\` branch is local and never pushed: it is origin/${MAIN_BRANCH} plus the branches under manual test, rebuilt by scripts/integration-build.mjs (#1520). Push each issue branch from its own ../ir-<issue> tree.`;
         // Judged as its shell reads it: its decoded hit is excused only now.
         if (decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, occurrence);
+      }
+      return null;
+    },
+  },
+  {
+    // #2011: GitHub lets the deploy key past every rule on `master` and the
+    // release tags, so what it refuses elsewhere is asked for here.
+    name: "git push: the deploy key pushes specs to master unasked, and nothing else",
+    test: (c, ctx) => {
+      const pushes = chainCommands(c, ctx.cwd, GIT_PUSH, ctx.shell);
+      for (const { base, start, head, at, end, cut, decoded, occurrence, lost, via } of pushes) {
+        const { dir, movesRepo, config } = gitPlaceAt(c, start, base, ctx.shell);
+        let read = c.slice(at, end);
+        let unknown = movesRepo || Boolean(lost);
+        // A string handed to a shell is judged with the whole command around it.
+        const ahead = decoded === undefined && !via ? c.slice(0, start) : c;
+        let moved =
+          config.some((key) => MOVES_PUSH.test(key)) ||
+          has(ahead, GIT_SETS_REMOTE) ||
+          /GIT_CONFIG/i.test(c.slice(0, at)) ||
+          (movesRepo && /--git-dir|GIT_(?:COMMON_)?DIR/i.test(c.slice(0, at)));
+        if (decoded !== undefined) {
+          const verb = new RegExp(GIT_PUSH.inner.source, "y").exec(decoded);
+          read = verb ? decoded.slice(verb[0].length) : decoded;
+          unknown ||= !verb || /(?:^|\s)(?:-C|--git-dir|--work-tree)(?=[\s=]|$)/.test(verb[0]);
+          moved ||= !verb || /\s(?:-c|--config-env|--git-dir)(?=[\s=]|$)/.test(verb[0]);
+        }
+        if (via === "cmd") read = read.replace(/'/g, "\\'");
+        // `xargs` and a PowerShell `( … )` give git words the text does not show.
+        const more = cut === "(" || /(?:^|[\s/])(?:xargs|parallel)\s/.test(head);
+        const push = {
+          remote: (name) => {
+            // A tree the hook cannot place may be another clone, with remotes of its own.
+            if (moved || unknown || (!name && has(ahead, GIT_PICKS_REMOTE))) return undefined;
+            return ctx.pushRemote(dir, name);
+          },
+          news: () => (unknown || !ONLY_CD_AHEAD.test(ahead) ? undefined : ctx.masterNews(dir)),
+        };
+        const why = trunkPushReason(ownWords(read), push, more);
+        // Judged as its shell reads it, so an ask stands instead of the decoded hit's refusal.
+        if (decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, occurrence);
+        if (why)
+          return {
+            ask: `${mayUseKey(why) ? `This push may go over the deploy key: ${why}. GitHub lets that key` : `This push goes over the deploy key, and ${why}. GitHub lets that key`} past the rules on ${MAIN_BRANCH} and the release tags. The maintainer confirms. Unasked it takes \`git push ${TRUNK} ${MAIN_BRANCH}\` with specs and nothing else new, in a command of its own (#2011).`,
+          };
       }
       return null;
     },
