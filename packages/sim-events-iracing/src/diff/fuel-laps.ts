@@ -61,6 +61,14 @@ import { classifySession } from "../session-type.js";
 import { closePitLap, createPitLapLatch, observePitLap, openPitLap, type PitLapLatch } from "./pit-lap.js";
 import type { EmitFn } from "./types.js";
 
+/**
+ * How long after a segment opened the chequered flag still makes it a
+ * cool-down lap (seconds). A winner's own finish is what raises the flag,
+ * possibly a tick or two after their crossing. Another car's finish inside it
+ * costs a real lap of a car about to start its last one, the safe direction.
+ */
+export const FUEL_LAP_CHEQUERED_GRACE_S = 2;
+
 /** The events {@link diffFuelLaps} emits (issue #1081): its emitter's type, and its row in `TICK_ORDER`. */
 export const FUEL_LAPS_EVENTS = ["fuel.lapRecorded"] as const satisfies readonly SimEventName[];
 
@@ -197,8 +205,13 @@ export type FuelLapTracker = PitLapLatch & {
   wasCaution: boolean;
   /** The session was before its green flag at some point during the current segment. */
   wasPreGreen: boolean;
-  /** The current segment began after the chequered flag. */
+  /** The current segment began after the chequered flag, or within {@link FUEL_LAP_CHEQUERED_GRACE_S} of it. */
   beganPostRace: boolean;
+  /**
+   * The session type read as qualifying at some point during the current
+   * segment. Latched, so a crossing on a tick it cannot be read is still judged.
+   */
+  wasQualifying: boolean;
   /**
    * `SessionTime` of an observed `LapDistPct` wrap awaiting its `Lap` counter
    * increment; expires after `FUEL_LAP_CROSSING_WINDOW_S`. `null` = none pending.
@@ -283,6 +296,7 @@ export function createFuelLapTracker(): FuelLapTracker {
     wasCaution: false,
     wasPreGreen: false,
     beganPostRace: false,
+    wasQualifying: false,
     pendingWrapAt: null,
     pendingCounterAt: null,
     partial: true,
@@ -309,6 +323,7 @@ type SegmentAnchor = {
   caution: boolean;
   preGreen: boolean;
   postRace: boolean;
+  qualifying: boolean;
   partial: boolean;
 };
 
@@ -322,6 +337,7 @@ function resetSegment(t: FuelLapTracker, anchor: SegmentAnchor): void {
   t.wasCaution = anchor.caution;
   t.wasPreGreen = anchor.preGreen;
   t.beganPostRace = anchor.postRace;
+  t.wasQualifying = anchor.qualifying;
   t.pendingWrapAt = null;
   t.pendingCounterAt = null;
   t.partial = anchor.partial;
@@ -333,11 +349,7 @@ function resetSegment(t: FuelLapTracker, anchor: SegmentAnchor): void {
  * segment at the crossing (a crossing is by definition a clean lap start, so
  * the new segment is never partial). Returns the lap when it is one to keep.
  */
-function finalizeCrossing(
-  t: FuelLapTracker,
-  anchor: Omit<SegmentAnchor, "partial">,
-  isQualifyingLap: boolean,
-): FuelLap | null {
+function finalizeCrossing(t: FuelLapTracker, anchor: Omit<SegmentAnchor, "partial">): FuelLap | null {
   const lapTime = anchor.sessionTime - t.lapStartTime;
   const counterDelta = anchor.lap - t.lapStartLap;
   let recorded: FuelLap | null = null;
@@ -360,13 +372,13 @@ function finalizeCrossing(
         !t.wasCaution &&
         !t.wasPreGreen &&
         !t.beganPostRace &&
-        !isQualifyingLap,
+        !t.wasQualifying,
       ...pit,
       wasTowed: t.wasTowed,
       wasCaution: t.wasCaution,
       wasPreGreen: t.wasPreGreen,
       isPostRaceLap: t.beganPostRace,
-      isQualifyingLap,
+      isQualifyingLap: t.wasQualifying,
     };
 
     t.history.push(record);
@@ -474,7 +486,9 @@ export function diffFuelLaps(
   // Missing SessionFlags must not count as caution — don't punish missing data.
   const caution = hasAnyFlag(telemetry.SessionFlags, CAUTION_FLAGS);
   const preGreen = isPreGreen(telemetry);
-  const anchor = { lap, sessionTime, fuelLevel, onPitRoad, towed, caution, preGreen, postRace: isPostRace(telemetry) };
+  const postRace = isPostRace(telemetry);
+  const qualifying = classifySession(session.sessionType)?.category === "qualifying";
+  const anchor = { lap, sessionTime, fuelLevel, onPitRoad, towed, caution, preGreen, postRace, qualifying };
 
   if (!t.initialized) {
     t.initialized = true;
@@ -548,6 +562,10 @@ export function diffFuelLaps(
 
   if (preGreen) t.wasPreGreen = true;
 
+  if (qualifying) t.wasQualifying = true;
+
+  if (postRace && sessionTime - t.lapStartTime <= FUEL_LAP_CHEQUERED_GRACE_S) t.beganPostRace = true;
+
   // Refuel-aware accounting: accumulate debounced mid-lap fuel increases.
   const fuelDelta = fuelLevel - t.lastFuelLevel;
 
@@ -567,7 +585,7 @@ export function diffFuelLaps(
   let recorded: FuelLap | null = null;
 
   if (counterIncremented && t.pendingWrapAt !== null) {
-    recorded = finalizeCrossing(t, anchor, classifySession(session.sessionType)?.category === "qualifying");
+    recorded = finalizeCrossing(t, anchor);
   } else if (counterIncremented) {
     if (t.pendingCounterAt === null) {
       t.pendingCounterAt = sessionTime;

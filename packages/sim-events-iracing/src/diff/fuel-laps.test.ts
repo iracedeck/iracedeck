@@ -457,6 +457,31 @@ describe("diffFuelLaps — parade and qualifying laps (issue #1081)", () => {
     expect(t.history[1]!.isPostRaceLap).toBe(true);
   });
 
+  it("does not count the winner's cool-down lap, whose chequered flag rises a tick after their crossing", () => {
+    const t = seededTracker();
+    prime(t, { lap: 1, time: 100, fuel: 50 });
+    cross(t, { lap: 1, time: 190, fuel: 47 });
+    diffFuelLaps(
+      t,
+      tick({ Lap: 2, LapDistPct: 0.05, SessionTime: 190.1, FuelLevel: 47, SessionState: SessionState.Checkered }),
+    );
+    cross(t, { lap: 2, time: 310, fuel: 45.5 });
+
+    expect(t.history.map((l) => l.isValidForCalc)).toEqual([true, false]);
+  });
+
+  it("does not count a qualifying lap that ends on a tick the session type cannot be read", () => {
+    const t = seededTracker();
+    prime(t, { lap: 1, time: 100, fuel: 50 });
+    diffFuelLaps(t, tick({ Lap: 1, LapDistPct: 0.9, SessionTime: 189, FuelLevel: 47 }), {
+      ...PRACTICE,
+      sessionType: "Lone Qualify",
+    });
+    diffFuelLaps(t, crossingTick(), { ...PRACTICE, sessionType: "" });
+
+    expect(t.history[0]!.isValidForCalc).toBe(false);
+  });
+
   it.each(["Lone Qualify", "Open Qualify"])("neither counts nor publishes a lap in %s", (sessionType) => {
     const t = seededTracker();
     const qualifying = { ...PRACTICE, sessionType };

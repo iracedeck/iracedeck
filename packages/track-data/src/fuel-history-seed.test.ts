@@ -92,6 +92,33 @@ describe("loadFuelHistorySeed", () => {
     expect(ask(T0 + 100 * LOAD_RETRY_MS)).toEqual({ kind: "kept" });
   });
 
+  it("takes a track's changed name or length without asking again", () => {
+    const seed = createFuelHistorySeed();
+    const loader = vi.fn<FuelLapsLoader>(() => null);
+    const renamed = { ...identity(), track: { ...identity().track, trackName: "tsukuba new" } };
+
+    loadFuelHistorySeed(seed, identity(), loader, T0);
+
+    expect(loadFuelHistorySeed(seed, renamed, loader, T0 + 1)).toEqual({ kind: "kept" });
+    expect(seed.identity).toBe(renamed);
+    expect(loader).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out what ended meanwhile when the clock was set back too", () => {
+    const seed = createFuelHistorySeed();
+    const answers: ReturnType<FuelLapsLoader>[] = [
+      FUEL_LAPS_UNAVAILABLE,
+      [lap(1, T0 - 7_200_000), lap(2, T0 - 3_590_000)],
+    ];
+    const loader: FuelLapsLoader = () => answers.shift()!;
+
+    loadFuelHistorySeed(seed, identity(), loader, T0);
+
+    expect(loadFuelHistorySeed(seed, identity(), loader, T0 - 3_600_000)).toMatchObject({
+      laps: [{ lap: 1 }],
+    });
+  });
+
   it("starts the back-off over for another car", () => {
     const seed = createFuelHistorySeed();
     const loader: FuelLapsLoader = () => FUEL_LAPS_UNAVAILABLE;

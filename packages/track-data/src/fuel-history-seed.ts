@@ -94,11 +94,16 @@ export function loadFuelHistorySeed(
   const same = seed.identity !== null && isSameFuelHistory(seed.identity, identity);
   const retry = same ? seed.retry : null;
 
-  if (same && (retry === null || !isLoadRetryDue(retry, now))) return KEPT;
-
+  // Taken even when nothing is loaded: laps are recorded under it, and one
+  // recorded under a track's former name or length would read as another
+  // track's file to the store.
   seed.identity = identity;
 
-  if (!same) seed.askedAt = now;
+  // A clock set back while a retry waits moves the mark with it, or a lap that
+  // ended since would pass for an older one and count twice.
+  if (!same || now < seed.askedAt) seed.askedAt = now;
+
+  if (same && (retry === null || !isLoadRetryDue(retry, now))) return KEPT;
 
   // Set only by the unavailable answer: a loader that throws is not asked again.
   seed.retry = null;
