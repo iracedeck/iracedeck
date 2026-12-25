@@ -14,8 +14,11 @@
 import { DEFAULT_MAX_QUEUE_WAIT_MS } from "@iracedeck/audio-scenarios";
 import {
   buildOvertakePittedCarsContract,
+  buildPositionContract,
   buildPositionPitVisitContract,
+  buildRaceStatusContract,
   CAUTION_LINEUP_CHANGE_DELAY_MS,
+  LIMITER_MISSING_DELAY_MS,
   type QualifyingInvalidationSnapshot,
   ROLLING_START_LINEUP_CHANGE_DELAY_MS,
   type SectorComparisonInput,
@@ -469,7 +472,10 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
  * check reads the translator's latest tick, so the tick must land before the
  * publish whatever the tick rate or pause state. `OnPitRoad` is left alone,
  * so a tester who parked the car on pit road hears the real suppression, and
- * so is `Speed`, which no position readout reads.
+ * so is `Speed`, which no position readout reads. No BUTTON parks it there
+ * for the next one: a shortcut that puts the car on pit road takes it off
+ * again in its own teardown (#1952), which `position-pit-road-shortcuts.test.ts`
+ * holds over the catalog.
  *
  * A separate step from {@link AT_RACING_SPEED}, not a reuse of it: the overtake
  * gate's tests derive their set from that step, and these buttons do not
@@ -552,15 +558,21 @@ export function pitStopRaceOrder(playerPosition: number): Record<string, number[
   return { CarIdxLapCompleted: lapCompleted, CarIdxLapDistPct: lapDistPct };
 }
 
-/** Undoes {@link pitStopRaceOrder} — `null` deletes a key from the mock's telemetry. */
-const PIT_STOP_RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
+/**
+ * Undoes a seeded race order, {@link pitStopRaceOrder}'s or
+ * {@link CAUTION_RACE_ORDER_PATCH}'s — `null` deletes a key from the mock's
+ * telemetry. Applied inside a replay-mode bracket, never live: see
+ * {@link raceOrderTeardown}.
+ */
+const RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
 
 /**
  * A seeded-order button's setup step after the in-car one: the race order
  * seeded with the player at `playerPosition`, ticked so the translator's
  * latest tick — what `getLivePosition()` reads — holds it before the publish,
- * whatever the tick rate or pause state. The pit-stop buttons (issue #1756)
- * and the pitted-cars buttons (issue #943) carry it.
+ * whatever the tick rate or pause state. The pit-stop buttons (issue #1756),
+ * the pitted-cars buttons (issue #943) and the race-lap position buttons
+ * (issue #1952) carry it.
  */
 function pitStopRaceOrderStep(playerPosition: number): TelemetryStep {
   return { patch: pitStopRaceOrder(playerPosition), tick: true };
@@ -617,6 +629,30 @@ export function pittedCarsListenMs(): number {
 }
 
 /**
+ * How long a race-status button keeps its race order after the publish (issue
+ * #1952): {@link listenPastQueueWait} for the status line, which waits behind
+ * its own lap's time.
+ *
+ * @internal Exported for testing
+ */
+export function raceStatusListenMs(): number {
+  // Only the scheduling is read here, so the live read is a stand-in.
+  return listenPastQueueWait(buildRaceStatusContract(() => false));
+}
+
+/**
+ * How long "Improved in Race" keeps its race order after the publish (issue
+ * #1952): {@link listenPastQueueWait} for the position-change line, whose race
+ * branch reads the live position too.
+ *
+ * @internal Exported for testing
+ */
+export function racePositionListenMs(): number {
+  // Only the scheduling is read here, so the live read is a stand-in.
+  return listenPastQueueWait(buildPositionContract(() => false));
+}
+
+/**
  * How long a start-review button listens before the race order is taken away
  * and replay mode opened (issues #1925, #1759): past the review's own queue
  * wait ({@link START_REVIEW_MAX_QUEUE_WAIT_MS}, 20 s), the same shape as
@@ -646,16 +682,14 @@ export const START_REVIEW_LISTEN_MS = START_REVIEW_MAX_QUEUE_WAIT_MS + 2000;
  * The setup also puts the car back into a green race inside a replay-mode
  * bracket, the {@link backFromThePits} pattern: off pit road, racing, no
  * caution flag. Each is a refusal of the review's gate that a button can leave
- * behind ("Limiter off on pit road" leaves `OnPitRoad` set; a caution or
- * formation run that fails part-way leaves its flags or session state), and
+ * behind (a tester's own patch or the pit-road preset leaves `OnPitRoad` set;
+ * a formation run that fails part-way leaves its flags or session state), and
  * clearing it live would publish `pitLane.exited` and play the pit-exit
  * readback over the review, or announce a green. The race order is seeded in
  * the same bracket: set live over an order an earlier run left behind, the
  * translator would read it as a move from that one, past its teleport
  * threshold, and keep the old place, so the review would say the wrong number. The bracket
  * opens a replay, so a line already playing when the button is pressed is cut.
- * The shared {@link IN_CAR_ON_TRACK} step and the other buttons it wraps are
- * #1952's.
  */
 function startReview(shortcut: BusEventShortcut): BusEventShortcut {
   const position = (shortcut.data as { position: number }).position;
@@ -680,12 +714,7 @@ function startReview(shortcut: BusEventShortcut): BusEventShortcut {
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
       SEEDED_TICK,
     ],
-    teardownSequence: [
-      { patch: {}, holdMs: START_REVIEW_LISTEN_MS },
-      // Inside a replay bracket, so the translator re-seeds from the cleared order rather than announcing it.
-      { patch: { IsReplayPlaying: true, ...CAUTION_RACE_ORDER_CLEAR }, tick: true },
-      ...CLOSE_REPLAY_TEARDOWN,
-    ],
+    teardownSequence: raceOrderTeardown(START_REVIEW_LISTEN_MS),
   });
 }
 
@@ -1023,12 +1052,13 @@ const CAUTION_RESTART_PACE_ROW = [0, 1, 0, 2, 1, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 8
  * the three shortcuts' "We're currently seven" true. The pace car at index 0
  * has no completed lap, which is how the calculator leaves it out.
  *
- * Patched at ONE TO GO and not at the throw, and deleted at the end: before
+ * Patched at ONE TO GO and not at the throw, and deleted in the teardown
+ * ({@link CAUTION_TEARDOWN}): before
  * one to go `diff/caution.ts` counts leader crossings, and "Caution → extra
  * lap" rests on the canonical order ranking NOBODY there (see
  * {@link CAUTION_EXTRA_LAP_BASELINE}). After one to go a crossing changes
- * nothing, and the delete at the end restores the preset's premise for the
- * next press of any caution button.
+ * nothing, and the delete restores the preset's premise for the next press of
+ * any caution button.
  */
 const CAUTION_RACE_LAP_COMPLETED = [-1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4];
 const CAUTION_RACE_LAP_DIST_PCT = [
@@ -1058,8 +1088,104 @@ const CAUTION_RACE_ORDER_PATCH = {
   CarIdxLapDistPct: CAUTION_RACE_LAP_DIST_PCT,
 };
 
-/** Undoes {@link CAUTION_RACE_ORDER_PATCH} — `null` deletes a key from the mock's telemetry. */
-const CAUTION_RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
+/**
+ * How long a replay-mode bracket's closing step (`IsReplayPlaying: false`) is
+ * held before the run is live, and before a shortcut's own first live step.
+ * The translator's guard reads the controller's debounced replay state
+ * (#1324), which stays "in a replay" for `REPLAY_EXIT_GRACE_MS` after the
+ * last replay tick — so a seek's ~300 ms blip of the flag is not a trip to
+ * live — and the mock controller steps the same rule. A step inside that
+ * grace is the replay's still: an edge there is absorbed, never announced.
+ * The margin on top is a few of the mock's 14 ms ticks for the re-seed.
+ */
+const REPLAY_EXIT_SETTLE_MS = REPLAY_EXIT_GRACE_MS + 200;
+
+/**
+ * The step that makes the translator RE-SEED after a replay-mode bracket,
+ * whatever the mock's tick loop is doing (issues #1167, #1168): an empty patch
+ * that asks for a tick, placed right after the bracket's close has been held.
+ *
+ * The margin in {@link REPLAY_EXIT_SETTLE_MS} is enough for a loop ticking
+ * every 14 ms. A loop the tester has slowed past that margin may not tick
+ * again until AFTER the next step's patch has landed, and then the re-seed
+ * tick takes that patch for its baseline: the edge the button exists to drive
+ * — the flag thrown, the `ParadeLaps` entry — is seeded instead of announced,
+ * and the button plays less than it promises for no reason the tester can
+ * see. One tick here pins the baseline to what the bracket arranged.
+ */
+const SEEDED_TICK: TelemetryStep = { patch: {}, tick: true };
+
+/**
+ * The teardown of a run that opens a replay-mode bracket and closes it again
+ * in its own steps (issue #1768): replay mode off, held for the exit grace
+ * ({@link REPLAY_EXIT_SETTLE_MS}), then {@link SEEDED_TICK}.
+ *
+ * The UI applies a teardown after a FAILED run too, and a POST failing inside
+ * the run's opening bracket otherwise leaves the mock in replay, where the
+ * translator publishes nothing, so every translator-driven button pressed
+ * after it is silent with nothing on the page saying why. The close keeps its
+ * hold in the failed-run copy ({@link failedRunTeardown}), so the next button
+ * is not pressed inside the exit grace, and the seeding tick re-seeds the
+ * translator on what the run left rather than on the next button's first
+ * patch, with the tick loop paused or slowed. After a run that went through
+ * replay mode is already off, so the patch changes nothing.
+ *
+ * It closes replay mode and nothing else: what the run arranged stays, as it
+ * would had the run gone through. That it stays SILENT rests on the run's
+ * opening step asking for a tick (see {@link TelemetryStep}): the translator
+ * has then entered the replay, so the seeding tick takes the arrangement for
+ * its baseline instead of the close announcing it. A run whose closing
+ * bracket also hands back a car (the autofuel takeover, the empty stop, the
+ * two limiter cuts) carries that bracket as its teardown instead.
+ */
+const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
+  { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+  SEEDED_TICK,
+];
+
+/**
+ * A seeded-order button's teardown (issue #1756): listen for `listenMs`, the
+ * hold its line's queue wait asks for ({@link listenPastQueueWait}), then
+ * delete the race order inside a replay-mode bracket, so the next button
+ * starts from the presets' premise: no per-car lap progress, which the caution
+ * buttons count on, and none remembered.
+ *
+ * Deleting the order alone is not enough. The translator keeps its last order
+ * through ticks that rank nobody, so the next button's order would be read as
+ * a move from this one's: past the teleport threshold the player's place
+ * freezes, and "gained one" after "lost three" says P7 for P5; under it the
+ * overtake diff can publish a pass nobody made. The replay wipe drops both.
+ *
+ * The bracket is here and not in the setup because entering a replay cuts the
+ * line on the air, and a tester may press one of these behind another line to
+ * hear it queue. After a failed run the listening hold is dropped
+ * ({@link failedRunTeardown}); the bracket and its settle stay.
+ */
+function raceOrderTeardown(listenMs: number): readonly TelemetryStep[] {
+  return [
+    // The order must outlive a wait in the queue: a line that waited behind
+    // another reads its number only as it leaves the queue, and with the order
+    // already gone it resolves no number and drops whole.
+    { patch: {}, holdMs: listenMs },
+    { patch: { IsReplayPlaying: true, ...RACE_ORDER_CLEAR }, tick: true },
+    ...CLOSE_REPLAY_TEARDOWN,
+  ];
+}
+
+/**
+ * The teardown of the three caution buttons that seed a race order (issue
+ * #1952): the order deleted inside a replay-mode bracket, for the reason
+ * {@link raceOrderTeardown} gives. Deleted live, it stayed the translator's
+ * last known order, and the next button to seed one (a pit-stop button, say)
+ * was read as a move from it: P7 to P5 at racing speed published an overtake
+ * nobody made. No listening hold: each run's own last steps listen past the
+ * restart. The flags go down here too, so a run that failed part-way does not
+ * leave the harness under a caution.
+ */
+const CAUTION_TEARDOWN: readonly TelemetryStep[] = [
+  { patch: { IsReplayPlaying: true, SessionFlags: RACING_NO_FLAG, ...RACE_ORDER_CLEAR }, tick: true },
+  ...CLOSE_REPLAY_TEARDOWN,
+];
 
 /**
  * A full-course caution and its restart, driven through the TRANSLATOR
@@ -1140,8 +1266,9 @@ const CAUTION_RESTART_SHORTCUT: TelemetrySequenceShortcut = {
     },
     { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
     { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG, ...CAUTION_RACE_ORDER_CLEAR } },
+    { patch: { SessionFlags: RACING_NO_FLAG } },
   ],
+  teardownSequence: CAUTION_TEARDOWN,
 };
 
 /**
@@ -1226,8 +1353,9 @@ const CAUTION_LINEUP_CHANGE_SHORTCUT: TelemetrySequenceShortcut = {
     { patch: { LapDistPct: CHECKPOINT_AFTER_PCT }, holdMs: CHECKPOINT_MS },
     { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
     { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG, ...CAUTION_RACE_ORDER_CLEAR } },
+    { patch: { SessionFlags: RACING_NO_FLAG } },
   ],
+  teardownSequence: CAUTION_TEARDOWN,
 };
 
 /**
@@ -1300,99 +1428,72 @@ const CAUTION_EXTRA_LAP_SHORTCUT: TelemetrySequenceShortcut = {
     { patch: { LapDistPct: CHECKPOINT_AFTER_PCT }, holdMs: CHECKPOINT_MS },
     { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
     { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG, ...CAUTION_RACE_ORDER_CLEAR } },
+    { patch: { SessionFlags: RACING_NO_FLAG } },
   ],
+  teardownSequence: CAUTION_TEARDOWN,
 };
-
-/**
- * How long a replay-mode bracket's closing step (`IsReplayPlaying: false`) is
- * held before the run is live, and before a shortcut's own first live step.
- * The translator's guard reads the controller's debounced replay state
- * (#1324), which stays "in a replay" for `REPLAY_EXIT_GRACE_MS` after the
- * last replay tick — so a seek's ~300 ms blip of the flag is not a trip to
- * live — and the mock controller steps the same rule. A step inside that
- * grace is the replay's still: an edge there is absorbed, never announced.
- * The margin on top is a few of the mock's 14 ms ticks for the re-seed.
- */
-const REPLAY_EXIT_SETTLE_MS = REPLAY_EXIT_GRACE_MS + 200;
-
-/**
- * The step that makes the translator RE-SEED after a replay-mode bracket,
- * whatever the mock's tick loop is doing (issues #1167, #1168): an empty patch
- * that asks for a tick, placed right after the bracket's close has been held.
- *
- * The margin in {@link REPLAY_EXIT_SETTLE_MS} is enough for a loop ticking
- * every 14 ms. A loop the tester has slowed past that margin may not tick
- * again until AFTER the next step's patch has landed, and then the re-seed
- * tick takes that patch for its baseline: the edge the button exists to drive
- * — the flag thrown, the `ParadeLaps` entry — is seeded instead of announced,
- * and the button plays less than it promises for no reason the tester can
- * see. One tick here pins the baseline to what the bracket arranged.
- */
-const SEEDED_TICK: TelemetryStep = { patch: {}, tick: true };
-
-/**
- * The teardown of a run that opens a replay-mode bracket and closes it again
- * in its own steps (issue #1768): replay mode off, held for the exit grace
- * ({@link REPLAY_EXIT_SETTLE_MS}), then {@link SEEDED_TICK}.
- *
- * The UI applies a teardown after a FAILED run too, and a POST failing inside
- * the run's opening bracket otherwise leaves the mock in replay, where the
- * translator publishes nothing, so every translator-driven button pressed
- * after it is silent with nothing on the page saying why. The close keeps its
- * hold in the failed-run copy ({@link failedRunTeardown}), so the next button
- * is not pressed inside the exit grace, and the seeding tick re-seeds the
- * translator on what the run left rather than on the next button's first
- * patch, with the tick loop paused or slowed. After a run that went through
- * replay mode is already off, so the patch changes nothing.
- *
- * It closes replay mode and nothing else: what the run arranged stays, as it
- * would had the run gone through. That it stays SILENT rests on the run's
- * opening step asking for a tick (see {@link TelemetryStep}): the translator
- * has then entered the replay, so the seeding tick takes the arrangement for
- * its baseline instead of the close announcing it. A run whose closing
- * bracket also hands back a car (the autofuel takeover, the empty stop, the
- * two limiter cuts) carries that bracket as its teardown instead.
- */
-const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
-  { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
-  SEEDED_TICK,
-];
-
-/**
- * A seeded-order button's teardown (issue #1756): listen for `listenMs`, the
- * hold its line's queue wait asks for ({@link listenPastQueueWait}), then
- * delete the race order inside a replay-mode bracket, so the next button
- * starts from the presets' premise: no per-car lap progress, which the caution
- * buttons count on, and none remembered.
- *
- * Deleting the order alone is not enough. The translator keeps its last order
- * through ticks that rank nobody, so the next button's order would be read as
- * a move from this one's: past the teleport threshold the player's place
- * freezes, and "gained one" after "lost three" says P7 for P5; under it the
- * overtake diff can publish a pass nobody made. The replay wipe drops both.
- *
- * The bracket is here and not in the setup because entering a replay cuts the
- * line on the air, and a tester may press one of these behind another line to
- * hear it queue. After a failed run the listening hold is dropped
- * ({@link failedRunTeardown}); the bracket and its settle stay.
- */
-function raceOrderTeardown(listenMs: number): readonly TelemetryStep[] {
-  return [
-    // The order must outlive a wait in the queue: a line that waited behind
-    // another reads its number only as it leaves the queue, and with the order
-    // already gone it resolves no number and drops whole.
-    { patch: {}, holdMs: listenMs },
-    { patch: { IsReplayPlaying: true, ...PIT_STOP_RACE_ORDER_CLEAR }, tick: true },
-    ...CLOSE_REPLAY_TEARDOWN,
-  ];
-}
 
 /** The pit-stop buttons' teardown (issue #1756): {@link raceOrderTeardown} past the pit-stop line's wait. */
 const PIT_STOP_TEARDOWN = raceOrderTeardown(pitStopListenMs());
 
 /** The pitted-cars buttons' teardown (issue #943): {@link raceOrderTeardown} past the pitted-cars line's wait. */
 const PITTED_CARS_TEARDOWN = raceOrderTeardown(pittedCarsListenMs());
+
+/** What a race-lap position button needs before it runs (issue #1952): see {@link inRaceOrder}. */
+const RACE_LAP_READOUT_REQUIRES: readonly ShortcutPrecondition[] = [
+  "race-preset-roster",
+  "sdk-connected",
+  "position-readout-free",
+];
+
+/**
+ * A race-lap position button (issue #1952): the race status and the
+ * position change in a race. Both say the LIVE position, which the harness's
+ * own telemetry has none of, so the button seeds a race order with the player
+ * at the payload's position ({@link pitStopRaceOrder}), as the pit-stop
+ * buttons do, and takes it away again past the line's queue wait
+ * (`listenMs`). Refused without the race presets' roster, which the order is
+ * indexed for, while disconnected, since the order reaches the line through a
+ * tick, and within the shared position window (`position-readout-free`), where
+ * the line would be silent by its own rule.
+ */
+function inRaceOrder(listenMs: number, shortcut: BusEventShortcut): BusEventShortcut {
+  const position = (shortcut.data as { position: number }).position;
+
+  return inCarOnTrack({
+    ...shortcut,
+    description: `${shortcut.description ?? ""} Needs the "race" or "race-oval" session preset.`.trim(),
+    requires: RACE_LAP_READOUT_REQUIRES,
+    telemetrySequence: [pitStopRaceOrderStep(position)],
+    teardownSequence: raceOrderTeardown(listenMs),
+  });
+}
+
+/**
+ * How long "Limiter off on pit road" leaves the car there (issue #1952): the
+ * warning's own delay, then the engine's queue wait, so the line, which asks
+ * for pit road again as it speaks, has been admitted or dropped by then. The
+ * margin covers a few of the speak gate's checks.
+ *
+ * @internal Exported for testing
+ */
+export const LIMITER_MISSING_LISTEN_MS = LIMITER_MISSING_DELAY_MS + DEFAULT_MAX_QUEUE_WAIT_MS + 1000;
+
+/**
+ * "Limiter off on pit road"'s teardown (issue #1952): the car off pit road
+ * once its line has been heard, so the next button does not find it parked
+ * there and stay silent. Every position readout and the overtake gate refuse
+ * on pit road, and they leave `OnPitRoad` alone so that a tester who parks the
+ * car by hand hears that refusal, so the button that put it there takes it
+ * away. Inside a replay-mode bracket: live, it would be a pit exit, and its
+ * readback would play over the next button's line. The rest of the car stays
+ * as the button's own patch pinned it.
+ */
+const LIMITER_MISSING_TEARDOWN: readonly TelemetryStep[] = [
+  { patch: {}, holdMs: LIMITER_MISSING_LISTEN_MS },
+  { patch: { IsReplayPlaying: true, OnPitRoad: false }, tick: true },
+  ...CLOSE_REPLAY_TEARDOWN,
+];
 
 /**
  * How long the two "Live View" buttons (issue #1759) listen after leaving the
@@ -2396,7 +2497,7 @@ function leaderApproachShortcut(
       {
         patch: {
           IsReplayPlaying: true,
-          ...PIT_STOP_RACE_ORDER_CLEAR,
+          ...RACE_ORDER_CLEAR,
           CarIdxTrackSurface: null,
           CarIdxOnPitRoad: null,
         },
@@ -3852,7 +3953,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       "Entered pit road without the limiter. Plays ~2.5s AFTER the click, as an ESCALATION once the " +
       'readback\'s earlier "Remember the pit limiter." has gone unheeded — engaging it inside that ' +
-      "window is silence.",
+      "window is silence. The car is taken off pit road again once the line has had its time.",
     event: "limiter.missing",
     data: {},
     // Must satisfy the DELAYED re-check (#1051): still unengaged and still on
@@ -3878,6 +3979,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       PlayerTrackSurface: TrkLoc.OffTrack,
       Speed: 0,
     },
+    teardownSequence: LIMITER_MISSING_TEARDOWN,
   },
   {
     id: "limiter-dropped",
@@ -5268,7 +5370,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       isMultiClass: false,
     },
   }),
-  inCarOnTrack({
+  inRaceOrder(racePositionListenMs(), {
     id: "position-race-improved",
     category: "Position",
     label: "Improved in Race",
@@ -5422,16 +5524,17 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // the same setup, so its silence is the no-change rule's and not missing
   // data. All five refuse to start while the mock SDK is disconnected: a
   // disconnected translator takes no tick, so the seeded order would never
-  // reach the line.
+  // reach the line; and without the race presets' roster
+  // (`race-preset-roster`), which the order is indexed for (#1952).
   inCarOnTrack({
     id: "position-pit-visit-lost-one",
     category: "Position",
     label: "Pit stop lost one (5 → 6)",
     description:
-      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(6)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -5440,10 +5543,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop lost three (5 → 8)",
     description:
-      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(8)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -5452,10 +5555,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop gained one (6 → 5)",
     description:
-      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -5464,10 +5567,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop gained two (7 → 5)",
     description:
-      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: -2, previousPosition: 7, position: 5, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -5476,18 +5579,19 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop changed nothing (silent)",
     description:
-      'The race order settled after a pit stop that changed no places, P5 → P5 — the pit-stop line speaks only a change, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that changed no places, P5 → P5 — the pit-stop line speaks only a change, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
   // Race-status (issue #569). Fires when lapsSincePositionChange > 0 && % 3 === 0
   // in a race session. Each shortcut sets the cadence-hit value directly so the
   // scenario reads as if the diff had anchored or reset position several laps
-  // back.
-  inCarOnTrack({
+  // back. Both speaking buttons seed the live position the line says
+  // (`inRaceOrder`, #1952): the payload decides only that an update is due.
+  inRaceOrder(raceStatusListenMs(), {
     id: "race-status-cadence-hit",
     category: "Race",
     label: "Status update (P5 on lap 7)",
@@ -5508,7 +5612,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       lapsSincePositionChange: 3,
     },
   }),
-  inCarOnTrack({
+  inRaceOrder(raceStatusListenMs(), {
     id: "race-status-leader",
     category: "Race",
     label: "Leader status (P1 on lap 6)",
@@ -5944,8 +6048,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // start while the mock SDK is disconnected: a disconnected translator takes
   // no tick, so the seeded order would never reach the line; and without the
   // race presets' roster (`race-preset-roster`), which the order is indexed
-  // for, as the start-review buttons do. How a button leaves a pit road an
-  // earlier one left set is #1952's, for every button `inCarOnTrack` wraps.
+  // for, as the start-review buttons do.
   inCarOnTrack({
     id: "overtake-pitted-car",
     category: "Overtakes",

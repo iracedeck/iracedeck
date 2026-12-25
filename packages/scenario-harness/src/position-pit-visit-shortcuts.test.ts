@@ -108,9 +108,10 @@ describe("the pit-stop buttons' setup", () => {
 describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
   const { boot, apply, publish, press, heard, heardAndCleared } = useHeardRig(CLIP_MS);
 
-  it.each(BUTTONS)("%s refuses to start while the mock SDK is disconnected", (id) => {
-    // A disconnected translator takes no tick, so the seeded order would never be read.
-    expect(shortcutOf(id).requires).toEqual(["sdk-connected"]);
+  it.each(BUTTONS)("%s refuses to start disconnected or without the race presets' roster", (id) => {
+    // A disconnected translator takes no tick, so the seeded order would never be read;
+    // and the order is indexed for that roster (#1952).
+    expect(shortcutOf(id).requires).toEqual(["race-preset-roster", "sdk-connected"]);
   });
 
   it.each(["race", "race-oval"])("lost one is heard at its live position, P6, on the %s preset", (preset) => {

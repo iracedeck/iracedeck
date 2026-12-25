@@ -327,7 +327,7 @@ export {
 } from "./readback.js";
 export { LIMITER_ON_CLIP, readLimiterCueDebugState } from "./limiter-cue-engine.js";
 export { PIT_EXIT_CLIP, readPitExitCueDebugState } from "./pit-exit-cue-engine.js";
-export { type PitLimiterCalloutId, PIT_LIMITER_SCENARIO_IDS } from "./pit-limiter.js";
+export { LIMITER_MISSING_DELAY_MS, type PitLimiterCalloutId, PIT_LIMITER_SCENARIO_IDS } from "./pit-limiter.js";
 export {
   readTrafficDebugState,
   registerTrafficVocabulary,

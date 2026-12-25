@@ -92,6 +92,7 @@ function connectedWith(sessionInfo: Record<string, unknown> | null): HarnessPrec
     translatorTelemetry: BOOT_TELEMETRY,
     playerFinalLapStarted: false,
     translatorSubSessionId: null,
+    positionReadoutFree: true,
   };
 }
 
@@ -103,6 +104,7 @@ const AT_BOOT: HarnessPreconditionState = {
   translatorTelemetry: null,
   playerFinalLapStarted: null,
   translatorSubSessionId: null,
+  positionReadoutFree: true,
 };
 
 function readSessionPreset(name: string): Record<string, unknown> {
@@ -202,6 +204,7 @@ describe("checkShortcutPreconditions", () => {
         translatorTelemetry: null,
         playerFinalLapStarted: null,
         translatorSubSessionId: null,
+        positionReadoutFree: true,
       });
 
       expect(refusal, `"${id}" ran disconnected`).toEqual(expect.stringContaining("Connect the mock SDK"));
@@ -233,6 +236,7 @@ describe("checkShortcutPreconditions", () => {
         translatorTelemetry: null,
         playerFinalLapStarted: null,
         translatorSubSessionId: null,
+        positionReadoutFree: true,
       });
 
       expect(refusal, `ran disconnected on ${preset}`).toEqual(expect.stringContaining("Connect the mock SDK"));
@@ -402,6 +406,19 @@ describe("the race-preset-roster precondition (issue #1925)", () => {
     for (const id of startReviewIds) expect(requiresOf(id), id).toContain("race-preset-roster");
   });
 
+  it("is declared by every bus-event button that seeds a race order, whose roster the order is indexed for (#1952)", () => {
+    const seeding = SCENARIO_SHORTCUTS.filter(
+      (s) =>
+        s.event !== undefined &&
+        (s.telemetrySequence ?? []).some(({ patch }) => Array.isArray(patch.CarIdxLapCompleted)),
+    );
+
+    // The nine start reviews, five pit stops, two pitted-cars and three race-lap buttons.
+    expect(seeding.length).toBe(19);
+
+    for (const s of seeding) expect(s.requires, s.id).toContain("race-preset-roster");
+  });
+
   it.each(SESSION_PRESETS)(
     "lets a start review button run exactly when the session names car 7 as yours (%s)",
     (preset) => {
@@ -421,6 +438,19 @@ describe("the race-preset-roster precondition (issue #1925)", () => {
       expect(refusal).toEqual(expect.stringContaining('"race" or "race-oval"'));
       expect(refusal).toEqual(expect.stringContaining("index 7"));
     }
+  });
+});
+
+describe("the position-readout-free precondition (issue #1952)", () => {
+  it("refuses inside the shared position window, saying how long to wait, and permits outside it", () => {
+    const race = connectedWith(readSessionPreset("race"));
+    const refusal = checkShortcutPreconditions(requiresOf("race-status-leader"), {
+      ...race,
+      positionReadoutFree: false,
+    });
+
+    expect(refusal).toContain("20 seconds");
+    expect(checkShortcutPreconditions(requiresOf("race-status-leader"), race)).toBeNull();
   });
 });
 
@@ -472,6 +502,7 @@ describe("the rolling-start preconditions (issue #1167)", () => {
         translatorTelemetry: null,
         playerFinalLapStarted: null,
         translatorSubSessionId: null,
+        positionReadoutFree: true,
       });
 
       expect(refusal, `"${id}" ran disconnected`).toEqual(expect.stringContaining("Connect the mock SDK"));
@@ -546,6 +577,7 @@ describe("the rolling-start preconditions (issue #1167)", () => {
       translatorTelemetry: { ...BOOT_TELEMETRY, SessionNum } as TelemetryData,
       playerFinalLapStarted: false,
       translatorSubSessionId: null,
+      positionReadoutFree: true,
     });
 
     expect(checkShortcutPreconditions(["rolling-start-oval-grid"], inSession(0))).not.toBeNull();

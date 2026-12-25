@@ -111,7 +111,7 @@ describe("the start review shortcuts and the live race order", () => {
       expect(exit.patch).toMatchObject({ IsReplayPlaying: true });
     });
 
-    it(`${shortcut.id}: is heard alone after "Limiter off on pit road" left the car on pit road`, () => {
+    it(`${shortcut.id}: is heard alone after "Limiter off on pit road" failed before its teardown and left the car on pit road`, () => {
       boot("race");
       apply([{ patch: preset("hot-lap"), tick: true }]);
       // The UI posts a bus-event shortcut's `telemetryPatch` before the publish.
