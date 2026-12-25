@@ -115,9 +115,11 @@ describe("prMessages", () => {
   it("reads every page, and throws on one it cannot read", () => {
     const pages = [page(100, "a"), page(1, "Fixes #1")];
     const read = (at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1];
-    expect(prMessages(read, "o/r", 7).at(-1)).toBe("Fixes #1");
+    expect(prMessages(read, "o/r", 7, 101).at(-1)).toBe("Fixes #1");
+    expect(() => prMessages(read, "o/r", 7, 102)).toThrow(/lists 101 of the 102 commits/);
+    expect(() => prMessages(read, "o/r", 7, undefined)).toThrow(/lists 101/);
     pages.pop();
-    expect(() => prMessages(read, "o/r", 7)).toThrow(/could not read page 2 of the commits/);
+    expect(() => prMessages(read, "o/r", 7, 101)).toThrow(/could not read page 2 of the commits/);
   });
 });
 

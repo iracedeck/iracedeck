@@ -4,7 +4,7 @@ on:
   pull_request:
     types: [opened, edited]
 
-# In order, so an older title's run never takes off a label a newer one put on.
+# One at a time, so each run's title is still the title when it sets the label.
 concurrency:
   group: pr-labeler-${{ github.event.pull_request.number }}
   # Every edit waits its turn: by default a third run would cancel the second.
@@ -21,9 +21,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
           OLD_TITLE: ${{ github.event.changes.title.from }}
         run: |
+          # The title as it is now: runs may start in another order than the edits.
+          PR_TITLE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
           LABEL=""
 
           # No longer a spec pull request: no-coderabbit would keep it out of the release notes.

@@ -347,7 +347,8 @@ describe("gh pr create", () => {
 describe("git commit", () => {
   it("passes specs, and nothing else, on a spec pull request's branch, and asks a new one for its sections (#2011)", () => {
     const A = "docs/superpowers/specs/a.md";
-    const on = (branch, staged, over = {}) => ctx({ branch: () => branch, staged: () => staged, ...over });
+    const on = (branch, staged, over = {}) =>
+      ctx({ branch: () => branch, staged: () => staged, branchFiles: () => [], ...over });
     passes("git commit -m x", on("docs/12-spec-thing", [A]));
     passes("git commit -m x", on("docs/12-spec", [A]));
     expect(deny("git commit -m x", on("docs/12-spec", [A], { committedText: () => "# T" }))).toMatch(/is missing/);
@@ -356,6 +357,9 @@ describe("git commit", () => {
     // Cut from a feature branch, so it already carries code.
     expect(deny("git commit -m x", on("docs/12-spec", [A], { branchFiles: () => [A, "b.ts"] }))).toMatch(
       /holds specs alone, not b\.ts/,
+    );
+    expect(deny("git commit -m x", on("docs/12-spec", [A], { branchFiles: () => undefined }))).toMatch(
+      /Could not read what docs\/12-spec changes/,
     );
     for (const branch of ["docs/12-specials", "docs/12-thing", "feature/12-spec", "release/3.12", "HEAD"])
       expect(deny("git commit -m x", on(branch, [A])), branch).toMatch(/never on a feature branch/);

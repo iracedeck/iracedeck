@@ -703,9 +703,10 @@ export const rules = [
         if (branch && branch !== MAIN_BRANCH && specs.length && !alone)
           return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request from a \`docs/<issue>-spec\` branch, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
         // What it already holds counts too: it may have been cut from a feature branch.
-        const others = alone
-          ? [...committed, ...(ctx.branchFiles?.(dir) ?? [])].filter((f) => !f.startsWith(SPEC_DIR))
-          : [];
+        const held = alone ? ctx.branchFiles?.(dir) : [];
+        if (!held)
+          return `Could not read what ${branch} changes against origin/${MAIN_BRANCH}, so it cannot be shown to hold specs alone; run \`git fetch origin ${MAIN_BRANCH}\` first.`;
+        const others = alone ? [...committed, ...held].filter((f) => !f.startsWith(SPEC_DIR)) : [];
         if (others.length)
           return `${branch} is a spec pull request's branch and holds specs alone, not ${others.join(", ")}. See .claude/rules/specs-and-plans.md.`;
         // The commit is where a spec's bytes are knowable and its author is still
