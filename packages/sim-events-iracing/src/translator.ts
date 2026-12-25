@@ -4747,8 +4747,9 @@ function handleOrderSteps(
   //
   // Pit cycles (issue #943): the pit-place tracker's view above gives each
   // crossing of the player its cause, and the learned pit-lane landmarks say
-  // when the player is past the pits, read only while a burst is open. The
-  // diff returns the crossings a confirmation consumed, valid for this tick;
+  // when the player is past the pits, read only while the quiet window (issue
+  // #1990) is open. The diff returns the cars behind a change it confirmed,
+  // valid for this tick;
   // nothing reads them until #942's diff takes them from here.
   steps.live("diffOvertakes", pending, () => {
     diffOvertakes(

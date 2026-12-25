@@ -44,18 +44,12 @@ export type CrossingCause = "pit" | "retirement" | "racing";
 /** `gained`: the player moved ahead of the car; `lost`: the car moved ahead of the player. */
 export type CrossingDirection = "gained" | "lost";
 
-/** One car that crossed the player, with the cause decided on the tick of the crossing. */
+/** One car that crossed the player, with its cause. */
 export type Crossing = {
   readonly carIdx: number;
   readonly direction: CrossingDirection;
   readonly cause: CrossingCause;
 };
-
-/**
- * A crossing a confirmed gain or loss was decided from, as `diffOvertakes`
- * returns it on the confirmation tick. Valid for that tick only.
- */
-export type ConsumedCrossing = Crossing;
 
 /** The facts {@link classifyCrossing} reads, all of this tick. */
 export type CrossingFacts = {
@@ -133,6 +127,31 @@ export function detectCrossings(
   facts: CrossingFacts,
   runUnit: UnitRunner = runUnitsDirectly,
 ): Crossing[] {
+  return carsThatChangedSides(
+    previousOrder,
+    order,
+    playerCarIdx,
+    screen,
+    (carIdx) => classifyCrossing(carIdx, facts),
+    runUnit,
+  );
+}
+
+/**
+ * Every car on the other side of the player in `order` than in
+ * `previousOrder`, screened as {@link detectCrossings} says, each with the
+ * cause `causeOf` gives it. The two orders may be any number of ticks apart
+ * (issue #1990): a car that crossed several times and ended where it began is
+ * not in the answer.
+ */
+export function carsThatChangedSides(
+  previousOrder: readonly number[],
+  order: readonly number[],
+  playerCarIdx: number,
+  screen: CrossingScreen,
+  causeOf: (carIdx: number) => CrossingCause,
+  runUnit: UnitRunner = runUnitsDirectly,
+): Crossing[] {
   const crossings: Crossing[] = [];
   const previousPlayerRank = previousOrder[playerCarIdx];
   const playerRank = order[playerCarIdx];
@@ -157,7 +176,7 @@ export function detectCrossings(
 
       if (screen.isMultiClass && classScreenMiss(screen.carClasses, playerCarIdx, carIdx, true) !== null) return;
 
-      crossings.push({ carIdx, direction: wasAhead ? "gained" : "lost", cause: classifyCrossing(carIdx, facts) });
+      crossings.push({ carIdx, direction: wasAhead ? "gained" : "lost", cause: causeOf(carIdx) });
     });
   }
 

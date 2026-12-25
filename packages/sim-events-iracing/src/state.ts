@@ -18,7 +18,7 @@ import { type GapTrendDirection, type ProgressTrace, TrkLoc } from "@iracedeck/i
 import type { CornerMarker } from "@iracedeck/track-data";
 
 import type { CarPitPlace } from "./diff/car-pit-place.js";
-import type { Crossing } from "./diff/crossing-cause.js";
+import type { CrossingCause } from "./diff/crossing-cause.js";
 import { createPitLapLatch, type PitLapFacts, type PitLapLatch } from "./diff/pit-lap.js";
 import type { TrafficReferenceSourceName } from "./diff/traffic-arrival.js";
 
@@ -864,123 +864,76 @@ export function createOvertakesState(): OvertakesState {
   };
 }
 
-/** A lost crossing held by the pending loss: the crossing, and whether it is a re-cross of a pit-cycle member. */
-export type PendingLostCrossing = Crossing & {
-  /**
-   * Whether, on the tick of the crossing, the car had been counted into the
-   * open burst less than `PIT_CYCLE_RECROSS_MS` earlier: the car passed in
-   * the exit lane coming back past. Cleared when the burst closes.
-   */
-  readonly recross: boolean;
-};
-
-/** One pass of the pits (issue #943, decision 3): the pit-cycle gains since the first, netted. */
-export type PitCycleBurst = {
-  /** When the first pit-cycle gain confirmed (the tick's `now`): the 60 s cap counts from here. */
-  openedAt: number;
-  /** When the last pit-cycle gain confirmed: the quiet fallback counts from here. */
-  lastGainAt: number;
-  /** Net places gained on pitted cars, in the detection space: gains added, pit-cycle losses subtracted. */
-  places: number;
-  /**
-   * The part of {@link places} counted since the last position published: the
-   * burst's opening, or an ordinary `overtake.completed` / `overtake.lost`
-   * while it is open, whose readout already said the places before it. Set to
-   * `0` by such a publish, and added to and subtracted from with `places`
-   * otherwise; read by the round-trip baseline (#597).
-   */
-  withheld: number;
-  /** The player's overall position before the first of the gains. */
-  previousPosition: number;
-  /** The player's class position before the first of the gains; `0` = unknown. */
-  previousClassPosition: number;
-};
-
 /**
- * The overall and in-class positions a pending change given back was measured
- * from (issue #943): where the next change opening on that tick counts from.
+ * A standing the overtake diff compares another with (issue #1990): the
+ * player's position on one completed tick, the canonical order it was read
+ * from, and why cars have crossed the player since.
  */
-export type SettledPositions = { previousPosition: number; previousClassPosition: number };
+export type PlaceReference = {
+  /** The player's overall position; `-1` before seeding. */
+  readonly position: number;
+  /** The player's class position; `0` = unknown. */
+  readonly classPosition: number;
+  /** The canonical order the two were read from: frozen, shared, never written. `[]` before seeding. */
+  readonly order: readonly number[];
+  /**
+   * Why each car that has crossed the player since crossed them, by carIdx:
+   * `pit` once any of its crossings was one, otherwise its latest cause.
+   * Never a count: writing a crossing twice changes nothing, so a tick that
+   * runs again after a throw (#1559) is harmless.
+   */
+  readonly causes: Map<number, CrossingCause>;
+};
+
+/** Nothing compared yet: the reference before seeding. */
+export function createPlaceReference(): PlaceReference {
+  return { position: -1, classPosition: 0, order: [], causes: new Map() };
+}
+
+/** The quiet window beside the pits (issue #1990): open from the first pit crossing until the player is past the pits. */
+export type PitQuietWindow = {
+  /** When the window opened (the tick's `now`): the 60 s cap counts from here. */
+  openedAt: number;
+  /** When a car last crossed the player in the pits, either way: the quiet fallback counts from here. */
+  lastPitCrossingAt: number;
+  /** When the player's position (in the detection space) last changed; the opening tick at the earliest. */
+  changedAt: number;
+  /**
+   * The last standing inside the window that held for `OVERTAKE_HOLD_MS`; the
+   * reference the window opened from until one has. What the cap compares.
+   */
+  held: PlaceReference;
+  /** When {@link held}'s position was taken up; read only once a standing has held. */
+  heldSince: number;
+};
 
 /**
- * Places gained by passing pitted cars (issue #943, `diff/overtakes.ts`):
- * what the overtake diff keeps beside its `overtakes` slice to tell a pit
- * cycle from a pass. Written by `diffOvertakes` alone.
+ * What the overtake diff keeps beside its `overtakes` slice to say the places
+ * that changed hands beside the pits once, past them (issues #943, #1990;
+ * `diff/overtakes.ts`). Written by `diffOvertakes` alone.
  *
  * Recreated with the state at a session change and a disconnect, and wiped
- * whole at the replay wipe (not in `preservedAcrossReplay`): a burst is a run
+ * whole at the replay wipe (not in `preservedAcrossReplay`): a window is a run
  * of live facts a replay glance breaks, as the traffic episodes are. The diff
- * clears it in place wherever it resets or silently rolls the `overtakes`
- * slice (not a race, on pit road, a caution, before the green, a change of
- * detection space), so nothing is counted there (decision 4).
+ * drops the window wherever it resets or silently rolls the `overtakes` slice
+ * (not a race, on pit road, a caution, before the green, a change of detection
+ * space), and the reference then follows that slice's baselines.
  */
 export type PitCycleState = {
   /**
-   * The gained crossings of the open pending gain (`OvertakesState.pendingGainPos`),
-   * from the tick it opened; empty when none is open. Consumed when the gain
-   * confirms, discarded when the place is given back.
+   * The position the diff had last settled on, never one still pending: it
+   * follows the baselines on every completed tick with no pending change and
+   * no open window, and stands still otherwise. The "before" of the window's
+   * one comparison.
    */
-  pendingGainCrossings: Crossing[];
-  /** The lost crossings of the open pending loss, the mirror of {@link pendingGainCrossings}. */
-  pendingLossCrossings: PendingLostCrossing[];
-  /**
-   * The positions a pit-cycle loss takes its places from at least: the
-   * settled positions a pending gain given back on the tick the loss opened
-   * was measured from, so the given-back places, which nothing counted, are
-   * not taken off the burst. Settled means the boundary carries through
-   * reversals: a gain that itself opened on a loss given back was measured
-   * from its {@link pendingGainCeiling}, and hands that on. `null` when the
-   * loss opened otherwise or none is open.
-   */
-  pendingLossFloor: SettledPositions | null;
-  /**
-   * The cars of a pending gain given back on the tick the open loss opened:
-   * one of them coming back past the player returns a place nothing counted,
-   * so its crossing is no part of the loss and cannot make a pit-lane loss an
-   * `overtake.lost`. Empty when the loss opened otherwise or none is open.
-   */
-  pendingLossReturnedCars: number[];
-  /**
-   * The mirror of {@link pendingLossFloor} on the gain side: the positions a
-   * pending loss given back on the tick the open gain opened was measured
-   * from, its own floor carried on the same way. A pit-cycle gain counts its
-   * places from no further back than here, so the given-back places, which
-   * nothing counted, are not added to the burst, and a burst it opens
-   * announces the move from here. `null` when the gain opened otherwise or
-   * none is open.
-   */
-  pendingGainCeiling: SettledPositions | null;
-  /**
-   * The mirror of {@link pendingLossReturnedCars}: the cars of a pending loss
-   * given back on the tick the open gain opened. Passing one of them back
-   * returns a place nothing counted, so its crossing is no part of the gain
-   * and cannot make a pit-cycle gain an `overtake.completed`. Empty when the
-   * gain opened otherwise or none is open.
-   */
-  pendingGainReturnedCars: number[];
-  /**
-   * The cars counted into the open burst less than `PIT_CYCLE_RECROSS_MS`
-   * ago, with the time the gain confirmed, for the re-cross rule; older
-   * entries are pruned on every tick the diff runs past its gates, and all of
-   * them are forgotten when the burst closes.
-   */
-  recentMembers: { carIdx: number; time: number }[];
-  /** The open burst; `null` when none is. */
-  burst: PitCycleBurst | null;
+  settled: PlaceReference;
+  /** The open quiet window; `null` when none is. */
+  window: PitQuietWindow | null;
 };
 
-/** Nothing collected, no burst (issue #943): the initial state, and the replay wipe's. */
+/** Nothing settled, no window: the initial state, and the replay wipe's. */
 export function createPitCycleState(): PitCycleState {
-  return {
-    pendingGainCrossings: [],
-    pendingLossCrossings: [],
-    pendingLossFloor: null,
-    pendingLossReturnedCars: [],
-    pendingGainCeiling: null,
-    pendingGainReturnedCars: [],
-    recentMembers: [],
-    burst: null,
-  };
+  return { settled: createPlaceReference(), window: null };
 }
 
 /**

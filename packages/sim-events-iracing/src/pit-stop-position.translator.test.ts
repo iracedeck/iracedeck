@@ -378,22 +378,21 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
   it.each([
     { visit: "a stop", stallTicks: 10 },
     { visit: "a drive-through", stallTicks: 0 },
-  ])("drops an open pitted-cars burst silently on the tick the hold starts, on $visit (#943)", ({ stallTicks }) => {
+  ])("drops an open quiet window silently on the tick the hold starts, on $visit (#943)", ({ stallTicks }) => {
     // Car 4, just ahead, sits in its box: the player passes it on the
-    // circuit, a gain on a pitted car, and the burst opens once it confirms.
+    // circuit, a gain on a pitted car, and the quiet window opens.
     field.surface[4] = TrkLoc.InPitStall;
     field.step[4] = 0;
     field.run(18, "circuit");
     expect(field.progress[0]).toBeGreaterThan(field.progress[4]!);
-    expect(translatorState().pitCycle.burst?.places).toBe(1);
+    expect(translatorState().pitCycle.window).not.toBeNull();
 
-    // The player turns in before the burst is past the pits or quiet: the
+    // The player turns in before they are past the pits or it is quiet: the
     // approach lane is off pit road, so only the hold puts the diff on its
-    // reset path, and the burst goes on that tick.
+    // reset path, and the window goes on that tick.
     field.tick("approach");
     expect(slice().open).toBe(true);
-    expect(translatorState().pitCycle.burst).toBeNull();
-    expect(translatorState().pitCycle.pendingGainCrossings).toEqual([]);
+    expect(translatorState().pitCycle.window).toBeNull();
 
     field.run(1, "approach");
     field.run(stallTicks > 0 ? 4 : 20, "pitRoad");
