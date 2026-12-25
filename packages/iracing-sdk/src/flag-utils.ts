@@ -4,6 +4,7 @@ import { hasAnyFlag, hasFlag } from "./utils.js";
 
 /** The bits each multi-bit flag below answers to, built once rather than per check. */
 const BLACK_FLAGS = [Flags.Black, Flags.Disqualify] as const;
+
 /** Every yellow-ish bit: a local yellow or a full-course caution, standing or waving. */
 export const YELLOW_FLAGS = [Flags.Yellow, Flags.YellowWaving, Flags.Caution, Flags.CautionWaving] as const;
 

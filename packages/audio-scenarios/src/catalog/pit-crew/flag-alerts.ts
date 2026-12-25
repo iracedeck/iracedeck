@@ -50,9 +50,9 @@
  * (spotter call, pit chatter) replays when the bus idles instead of being
  * silently dropped. Its `speakGate` re-reads the live yellow bits when the
  * line comes to speak, so a clear that waited while a yellow came back is
- * refused rather than announced (issue #1871). The waving contracts carry a 30 s `cooldown`
- * ({@link WAVING_FLAG_COOLDOWN_MS}) because iRacing re-raises the waving
- * bits on every re-approach of a persistent incident zone.
+ * refused rather than announced (issue #1871). The waving contracts carry a
+ * 30 s `cooldown` ({@link WAVING_FLAG_COOLDOWN_MS}) because iRacing re-raises
+ * the waving bits on every re-approach of a persistent incident zone.
  *
  * **Penalty-flag delivery (issue #923).** The penalty raises — `BLACK`,
  * `DISQUALIFY`, `DQ_SCORING_INVALID` — are `queueable`: each is a one-shot
@@ -89,8 +89,9 @@ import { isRaceSession, sessionCategoryOf } from "./race-start.js";
  * from the translator: the classified session for the race-only gates and the
  * `session.*` vocabulary, the standing-start grid for the rolling-only
  * formation cue, and the latest telemetry tick for the speak-time gates of
- * the yellow all-clear and the furled pair. {@link buildFlagAlerts} closes over one of these, so the
- * gate a contract asks and the condition a pack may write are one definition.
+ * the yellow all-clear and the furled pair. {@link buildFlagAlerts} closes
+ * over one of these, so the gate a contract asks and the condition a pack may
+ * write are one definition.
  */
 export type FlagAlertsDeps = {
   getLatestTelemetry: () => TelemetryData | null;
