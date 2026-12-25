@@ -110,8 +110,8 @@
  * {@link WHITE_LAST_LAP_MIN_GAP_MS} so a crossing landing while the
  * heads-up is still playing skips the second line instead of preempting it
  * mid-sentence. Only the line is skipped: the sticky
- * `playerFinalLapStarted` marker is set at that crossing whatever the gap
- * (issue #1773). Should the bit ever land at/after the race leader's scored
+ * `playerFinalLapStarted` marker is still set at such a crossing when the
+ * player leads or the leader has started their final lap (issue #1773). Should the bit ever land at/after the race leader's scored
  * crossing, the leader skip (`leaderTookTheLine`) speaks only the last-lap
  * line — a safety net mirroring the checkered grace. Practice/qualifying
  * keep the single raise-time callout: their white is shown to the player
@@ -636,17 +636,23 @@ export function diffFlags(
     state.whiteLastLapFired = false;
     state.whiteRaisedAt = 0;
   } else if (isRaceSession && crossedThisTick && state.activeFlags.has("white") && !current.has("checkered")) {
-    // The marker takes no part in the gap guard (issue #1773): the guard only
-    // spares the heads-up still playing, and a lap whose spoken line is
-    // skipped is the player's final lap all the same. `activeFlags` still
-    // holds the previous tick's set, so a crossing on the raise tick itself,
-    // which predates the flag (the checkered deferral's rule), sets nothing.
-    state.playerFinalLapStarted = true;
+    // `activeFlags` still holds the previous tick's set, so a crossing on the
+    // raise tick itself, which predates the flag (the checkered deferral's
+    // rule), is not one under it.
+    const headsUpDone = state.whiteRaisedAt === 0 || now - state.whiteRaisedAt >= WHITE_LAST_LAP_MIN_GAP_MS;
 
-    if (
-      !state.whiteLastLapFired &&
-      (state.whiteRaisedAt === 0 || now - state.whiteRaisedAt >= WHITE_LAST_LAP_MIN_GAP_MS)
-    ) {
+    // The gap guard spares the heads-up still playing; it is not what makes a
+    // lap the final one, so a crossing inside it sets the marker too (issue
+    // #1773), once the leader has started theirs. The white is out some
+    // seconds before the leader reaches the line, so a lapped car running just
+    // ahead of them crosses inside the gap with one more lap to run, and the
+    // sticky marker would silence its fuel calls on the lap they matter most.
+    // `leaderWhiteFired` is `diffLeaderWhite`'s, which runs after this diff:
+    // a follower crosses on a later tick than the leader. Unknown (no leader
+    // resolved) leaves the marker unset, so the fuel calls keep speaking.
+    if (headsUpDone || playerIsLeader || state.leaderWhiteFired) state.playerFinalLapStarted = true;
+
+    if (headsUpDone && !state.whiteLastLapFired) {
       emit({ event: "flag.white-last-lap.raised", data: {} });
       state.whiteLastLapFired = true;
     }

@@ -20,6 +20,7 @@ import {
   WHITE_LAST_LAP_MIN_GAP_MS,
   YELLOW_CLEARED_HOLD_MS,
 } from "./flags.js";
+import { diffLeaderWhite } from "./leader-white.js";
 import type { PendingEvent } from "./types.js";
 
 const T0 = 1_000_000;
@@ -1250,13 +1251,16 @@ describe("diffFlags — white two-stage (issue #772)", () => {
 
   it.each([
     ["the leader", LEADER],
-    ["a close follower", !LEADER],
+    ["a close follower, the leader already on their final lap,", !LEADER],
   ])("%s crossing inside the gap sets the sticky final-lap marker and speaks nothing (issue #1773)", (_who, leads) => {
     const state = createInitialState();
     state.flagStateInitialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, leads);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, leads); // heads-up
     expect(state.playerFinalLapStarted).toBe(false);
+
+    // What `diffLeaderWhite` latches at the leader's own crossing.
+    if (!leads) state.leaderWhiteFired = true;
 
     const cross = collect();
     diffFlags(
@@ -1269,6 +1273,32 @@ describe("diffFlags — white two-stage (issue #772)", () => {
     );
 
     expect(cross.events).toEqual([]);
+    expect(state.playerFinalLapStarted).toBe(true);
+  });
+
+  it("a lapped car crossing just ahead of the leader sets the marker at its next crossing, not this one (issue #1773)", () => {
+    const state = createInitialState();
+    state.flagStateInitialized = true;
+    // Car 0 leads, car 1 is the player a lap down, just ahead of it on track.
+    const step = (at: number, flags: number, leaderLap: number, playerLap: number, lapsRemain: number) => {
+      const telemetry = liveTick(flags, {
+        LapCompleted: playerLap,
+        CarIdxLapCompleted: [leaderLap, playerLap],
+        SessionLapsRemainEx: lapsRemain,
+      });
+      diffFlags(state, telemetry, at, () => {}, RACE, !LEADER);
+      diffLeaderWhite(state, telemetry, 1, RACE, false, false, [1, 2], () => {});
+    };
+
+    step(T0, 0, 11, 10, 2);
+    step(T0 + 100, Flags.White, 11, 10, 2); // the white, the leader 5 s from the line
+    step(T0 + 2100, Flags.White, 11, 11, 2); // the player crosses first
+    expect(state.playerFinalLapStarted).toBe(false);
+
+    step(T0 + 5100, Flags.White, 12, 11, 1); // the leader starts their final lap
+    expect(state.playerFinalLapStarted).toBe(false);
+
+    step(T0 + 92_000, Flags.White, 12, 12, 1); // the player's own final lap
     expect(state.playerFinalLapStarted).toBe(true);
   });
 
@@ -1311,6 +1341,7 @@ describe("diffFlags — white two-stage (issue #772)", () => {
     ]) {
       const state = createInitialState();
       state.flagStateInitialized = true;
+      state.leaderWhiteFired = true;
       diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, race, !LEADER);
       diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, race, !LEADER);
       diffFlags(state, liveTick(flags, { LapCompleted: 11 }), T0 + 2100, () => {}, race, !LEADER);
