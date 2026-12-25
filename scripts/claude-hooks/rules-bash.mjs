@@ -77,6 +77,7 @@ import {
   words,
 } from "./shell-lexer.mjs";
 import { missingSpecParts, specExistsFor } from "./spec-sections.mjs";
+import { trunkPushReason } from "./trunk-push.mjs";
 
 // ---------------------------------------------------------------------------
 
@@ -112,6 +113,10 @@ const lostDir = (verb) =>
 /** The git shapes whose rules read a `-C`; exported so the post-hook scopes the same way. */
 export const GIT_PUSH = gitVerb(String.raw`push\b`);
 export const GIT_COMMIT = gitVerb(String.raw`commit\b`);
+/** The git commands that may put a branch on other commits. */
+const GIT_MOVES_BRANCH = gitVerb(
+  String.raw`(?:commit|merge|pull|rebase|cherry-pick|revert|am|reset|checkout|switch|branch|update-ref)\b`,
+);
 /** The branch of a spec pull request (`specs-and-plans.md`, #2011): `docs/<issue>-spec`, a topic after it allowed. */
 const SPEC_BRANCH = /^docs\/\d+-spec(?:-|$)/;
 export const GIT_WORKTREE_ADD = gitVerb(String.raw`worktree\s+add\b(.*)$`);
@@ -613,6 +618,41 @@ export const rules = [
             ? movedRepo("push")
             : `The \`${INTEGRATION_BRANCH}\` branch is local and never pushed: it is origin/${MAIN_BRANCH} plus the branches under manual test, rebuilt by scripts/integration-build.mjs (#1520). Push each issue branch from its own ../ir-<issue> tree.`;
         // Judged as its shell reads it: its decoded hit is excused only now.
+        if (decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, occurrence);
+      }
+      return null;
+    },
+  },
+  {
+    // #2011: GitHub lets the deploy key past every rule on `master` and the
+    // release tags, so what it refuses elsewhere is asked for here.
+    name: "git push: the deploy key pushes specs to master unasked, and nothing else",
+    test: (c, ctx) => {
+      for (const { base, start, at, end, decoded, occurrence, lost, via } of chainCommands(
+        c,
+        ctx.cwd,
+        GIT_PUSH,
+        ctx.shell,
+      )) {
+        const { dir, movesRepo } = gitPlaceAt(c, start, base, ctx.shell);
+        let read = c.slice(at, end);
+        let unknown = movesRepo || Boolean(lost);
+        if (decoded !== undefined) {
+          const verb = new RegExp(GIT_PUSH.inner.source, "y").exec(decoded);
+          read = verb ? decoded.slice(verb[0].length) : decoded;
+          unknown ||= !verb || /(?:^|\s)(?:-C|--git-dir|--work-tree)(?=[\s=]|$)/.test(verb[0]);
+        }
+        if (via === "cmd") read = read.replace(/'/g, "\\'");
+        const why = trunkPushReason(ownWords(read), {
+          remote: (name) => (unknown ? { name } : ctx.pushRemote?.(dir, name)),
+          branch: () => (unknown ? undefined : ctx.branch(dir)),
+          // A commit made ahead of the push in the same command is not there to be read yet.
+          news: () => (unknown || has(c, GIT_MOVES_BRANCH) ? undefined : ctx.masterNews?.(dir)),
+        });
+        if (why)
+          return {
+            ask: `This push goes over the deploy key, which GitHub lets past the rules on ${MAIN_BRANCH} and the release tags, and ${why}. The maintainer confirms. Unasked it takes ${MAIN_BRANCH} alone, with specs and nothing else new on it, in a command of its own (#2011).`,
+          };
         if (decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, occurrence);
       }
       return null;

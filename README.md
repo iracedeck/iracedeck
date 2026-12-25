@@ -269,7 +269,7 @@ A release then runs in this order:
 5. On a **stable** version only, the `after:bump` hook (`scripts/release-capture.mjs`) captures the Settings window screenshots the website shows, so they carry the new version and the folded notes. It refuses a developer tree before building anything (`feature-flags.local.json` or `dev.local.json` at the root, or `IRACEDECK_DEV_VOICES` set to any value, `0` included), records the changes steps 1–4 made, builds the Stream Deck plugin and its dependencies (with pnpm's verify-deps off, since the bumped `package.json` files would otherwise make every turbo task reinstall at once), checks that the built plugin carries no development voice root, captures every tab into `packages/website/src/assets/settings-window/` (refusing a page whose header does not show the new version), writes `capture.json` beside the screenshots, refuses any other tracked file the build changed, and stages the folder. Branches never commit these screenshots: `pnpm capture:settings` captures into the gitignored `local/settings-window-capture/` to look at a change, and the release captures the committed set. A pre-release skips this step.
 6. release-it commits the result as `chore(release): vX.Y.Z`.
 7. It creates the annotated tag `vX.Y.Z`.
-8. It pushes the branch and the tag to origin.
+8. It pushes the branch and the tag together to the `trunk` remote: GitHub takes both or neither.
 9. It creates a GitHub Release named `vX.Y.Z`.
 
 If step 5 fails, the release stops before the commit, and nothing is rolled back for you: release-it arms its own rollback only after that hook. The failure names the two commands that return the tree to its last commit — the second removes a screenshot written for a tab that had none:
@@ -308,6 +308,7 @@ A tag release deploys the catalog the tag carries, so **a `release/*` branch tha
 
 ### Requirements
 
+- The `trunk` remote, `git@github.com:iracedeck/iracedeck.git` over SSH with the repository's deploy key. GitHub's rules on `master` and the release tags let only that key push, so a release runs from the maintainer's machine; `git push --dry-run trunk master` shows whether it is set up
 - A clean working tree — release-it refuses to start otherwise (`requireCleanWorkingDir`)
 - [GitHub CLI](https://cli.github.com/) (`gh`) authenticated — `pnpm release` reads a token from `gh auth token` unless `GITHUB_TOKEN` is already set. Only the GitHub Release step needs it, so declining that prompt works without either
 - For a stable release, a Chromium-based browser (Edge or Chrome) for the screenshot capture, and the native toolchain (Visual Studio's C++ build tools for node-gyp): the bumped version rebuilds `iracing-native` and `audio-native`. An MSVC `LNK1318` abort while linking is a toolchain hiccup, not a defect: restore with the two commands above and release again

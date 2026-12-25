@@ -16,6 +16,7 @@ import {
   linkTargets,
   mainRepoRoot,
   originMasterFresh,
+  pushRemote,
   readIndexFile,
   readInput,
   readRepoFile,
@@ -85,6 +86,13 @@ if (typeof command === "string" && command.trim()) {
     // Every path the branch changes since it left origin/master, `undefined` when git cannot say (#2011).
     branchFiles: memo((dir) => {
       const res = git(["diff", "--name-only", "--no-renames", "origin/master...HEAD"], dir);
+      return res.ok ? lines(res) : undefined;
+    }),
+    // Where a push goes (#2011): the remote named, or the one git picks for the branch, with its push URLs.
+    pushRemote: memo((dir, named) => pushRemote(dir, named)),
+    // What the commits origin/master lacks change on master, each commit's own files, a merge's against every parent.
+    masterNews: memo((dir) => {
+      const res = git(["log", "-m", "--format=", "--name-only", "--no-renames", "origin/master..master"], dir);
       return res.ok ? lines(res) : undefined;
     }),
     // Already in HEAD means this commit AMENDS the spec rather than adding it.

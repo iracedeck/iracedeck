@@ -335,6 +335,93 @@ describe("git push", () => {
   });
 });
 
+describe("git push over the deploy key (#2011)", () => {
+  const SPEC = "docs/superpowers/specs/2026-01-01-issue-1-x.md";
+  const SSH = "git@github.com:iracedeck/iracedeck.git";
+  const HTTPS = "https://github.com/iracedeck/iracedeck.git";
+  const pc = (over = {}) =>
+    ctx({
+      pushRemote: (_dir, name = "origin") => ({
+        name,
+        urls: { trunk: [SSH], origin: [HTTPS], alias: [SSH] }[name] ?? [],
+      }),
+      masterNews: () => [SPEC],
+      ...over,
+    });
+
+  it("passes master with specs alone, in any plain spelling", () => {
+    for (const c of [
+      "git push trunk master",
+      "git push -q --atomic trunk master:master 2>&1 | tail -3",
+      "git push trunk refs/heads/master",
+      "git push trunk HEAD",
+      "git push trunk",
+      "git push --repo=trunk",
+      `git push ${SSH} master`,
+      "git fetch origin && git push trunk master",
+      "git status && git push 'trunk' \"master\"",
+      `bash -c "git push trunk master"`,
+    ])
+      passes(c, pc());
+    passes("git push trunk master", pc({ masterNews: () => [] }));
+    passes("git push --dry-run trunk v9.9.9", pc());
+  });
+
+  it("asks for anything else", () => {
+    for (const c of [
+      "git push trunk feature/1-x",
+      "git push trunk master feature/1-x",
+      "git push trunk feature/1-x:master",
+      "git push trunk +master",
+      "git push trunk :master",
+      "git push --force trunk master",
+      "git push -f trunk master",
+      "git push --delete trunk master",
+      "git push --follow-tags trunk master",
+      "git push --repo trunk --force",
+      'git push trunk "$BRANCH"',
+      "git push $REMOTE master",
+      `git push ${SSH} feature/1-x`,
+      "git push ssh://git@github.com/iracedeck/iracedeck feature/1-x",
+      "git push alias feature/1-x",
+      `bash -c "git push trunk feature/1-x"`,
+      "git push origin feature/1-x && git push trunk feature/1-x",
+    ])
+      expect(asks(c, pc()), c).toMatch(/deploy key/);
+  });
+
+  it("asks where master holds more than specs, or that cannot be read", () => {
+    const news = (masterNews) => asks("git push trunk master", pc({ masterNews }));
+    expect(news(() => [SPEC, "scripts/x.mjs"])).toMatch(/scripts\/x\.mjs/);
+    expect(news(() => ["docs/superpowers/specs/x.mjs"])).toMatch(/no spec/);
+    expect(news(() => undefined)).toMatch(/cannot read/);
+    // The commit is not there yet when the hook reads the branch.
+    expect(asks("git commit --only -m x -- a.ts && git push trunk master", pc())).toMatch(/cannot read/);
+    expect(asks("git merge release/3.12 && git push trunk master", pc())).toMatch(/cannot read/);
+  });
+
+  it("asks for a push that names no remote, or no branch, where git would pick that one", () => {
+    const tracks = (name, branch) => pc({ pushRemote: () => ({ name, urls: [SSH] }), branch: () => branch });
+    asks("git push", tracks("trunk", "release/3.12"));
+    asks("git push trunk HEAD", tracks("trunk", "release/3.12"));
+    asks("git push trunk HEAD:master", tracks("trunk", "release/3.12"));
+    passes("git push", tracks("trunk", "master"));
+  });
+
+  it("leaves every other push alone", () => {
+    for (const c of [
+      "git push",
+      "git push -u origin feature/1-x",
+      "git push origin trunk",
+      "git push --force-with-lease origin feature/1-x",
+      `git push ${HTTPS} feature/1-x`,
+      'git push -u origin "$(git branch --show-current)"',
+      'echo "git push trunk feature/1-x"',
+    ])
+      passes(c, pc({ masterNews: () => ["scripts/x.mjs"] }));
+  });
+});
+
 describe("gh pr create", () => {
   it("passes with a well-formed title", () => passes(`gh pr create --title "feat(x): thing (#12)" --body-file -`));
   it("passes with no title (gh prompts for one)", () => passes("gh pr create --fill"));

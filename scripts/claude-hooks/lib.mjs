@@ -239,6 +239,27 @@ export function currentBranch(dir) {
   return r.ok ? r.out.trim() : undefined;
 }
 
+/**
+ * Where a `git push` in `dir` goes: `{ name, urls }`, the remote `named` or the
+ * one git picks for the current branch, and its push URLs, none for a remote
+ * git does not know, such as a URL written out.
+ */
+export function pushRemote(dir, named) {
+  const config = (key) => {
+    const r = git(["config", "--get", key], dir);
+    return r.ok ? r.out.trim() : "";
+  };
+  const branch = named ? "" : currentBranch(dir);
+  const name =
+    named ||
+    config(`branch.${branch}.pushRemote`) ||
+    config("remote.pushDefault") ||
+    config(`branch.${branch}.remote`) ||
+    "origin";
+  const r = git(["remote", "get-url", "--push", "--all", name], dir);
+  return { name, urls: r.ok ? r.out.split(/\r?\n/).filter(Boolean) : [] };
+}
+
 /** `[{ path, head, branch }]` for every worktree of the repo containing `dir`. */
 export function listWorktrees(dir) {
   const r = git(["worktree", "list", "--porcelain"], dir);

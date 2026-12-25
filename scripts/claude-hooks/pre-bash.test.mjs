@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { createGitFixture } from "../lib/git-fixture.mjs";
+
 // This file proves the WIRING around the rules, not the rules: the stdin
 // payload, `ctx.shell` from `tool_name`, the real context readers in
 // `pre-bash.mjs` (the workspace's packages, the nearest package.json, the
@@ -199,5 +201,34 @@ describe("pre-bash.mjs's merge-gate reads", () => {
       "prComments",
     ])
       expect(src, read).toMatch(new RegExp(String.raw`\n\s+${read}: memo\(`));
+  });
+});
+
+// #2011: `pushRemote` and `masterNews` read a real repository. Which pushes ask
+// is `rules-bash.test.mjs`'s business.
+describe("pre-bash.mjs reads where a push goes and what is new on master", SPAWNS, () => {
+  const work = mkdtempSync(path.join(os.tmpdir(), "ird-trunk-push-"));
+  afterAll(() => rmSync(work, { recursive: true, force: true }));
+
+  it("passes a spec, asks for code, and finds the key behind a branch's upstream", () => {
+    const fx = createGitFixture(path.join(work, "fixture"));
+    const repo = fx.init(path.join(work, "repo"));
+    const add = (file) => {
+      mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+      writeFileSync(path.join(repo, file), "x\n");
+      fx.git(repo, "add", file);
+      fx.git(repo, "commit", "-qm", file);
+    };
+    add("base.md");
+    fx.git(repo, "update-ref", "refs/remotes/origin/master", "HEAD");
+    fx.git(repo, "remote", "add", "trunk", "git@github.com:iracedeck/iracedeck.git");
+    add("docs/superpowers/specs/2026-01-01-issue-1-x.md");
+    expect(fire("git push trunk master", { cwd: repo, env: fx.env })).toBeNull();
+
+    add("scripts/x.mjs");
+    fx.git(repo, "config", "branch.master.remote", "trunk");
+    const asked = fire("git push", { cwd: repo, env: fx.env });
+    expect(asked?.permissionDecision).toBe("ask");
+    expect(asked?.permissionDecisionReason).toContain("scripts/x.mjs");
   });
 });
