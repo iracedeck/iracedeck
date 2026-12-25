@@ -56,6 +56,7 @@ iRaceDeck can switch your Stream Deck for you when the session changes — the P
 
 1. Turn on **Switch profiles by session type**.
 2. Pick a profile for each session type you want switched. Every row starts as **Do not change the profile**, so nothing switches until you pick at least one.
+3. Under **Stream Decks**, turn off any deck you want left alone, such as one you use for streaming. Every deck starts on.
 
 | Row | When it applies |
 |-----|-----------------|
@@ -67,9 +68,10 @@ iRaceDeck can switch your Stream Deck for you when the session changes — the P
 
 How it behaves:
 
-- **Every connected Stream Deck** that has a version of the chosen profile switches, landing on the profile's first page. A deck without one (see [supported devices](#supported-devices)) is left alone.
+- **Every connected Stream Deck you left on** switches if it has a version of the chosen profile, landing on the profile's first page. A deck without one (see [supported devices](#supported-devices)) is left alone.
+- **A deck you turned off** is never switched automatically, so the Stream Deck app never asks to install a profile on it when a session starts. [Switch Profile](/docs/actions/stream-deck/switch-profile/) keys still work on it. Your choice is remembered while the deck is unplugged. If you turn a deck off during a session, it stays on the profile it is on, also when iRacing closes.
 - **It switches when the session type changes**, not continuously. If you switch profiles yourself mid-session, iRaceDeck leaves your choice alone until the next session type begins.
-- **Changes apply straight away.** Turning it on, or changing a row, during a session switches to the profile for the session you are in.
+- **Changes apply straight away.** Turning it on, turning a deck back on, or changing a row during a session switches to the profile for the session you are in.
 - **When iRacing closes**, each deck it switched goes back to the last iRaceDeck profile it knew the deck was on before the first automatic switch, or to **iRaceDeck Default** when it knew none. iRaceDeck can't see or switch to your own profiles, so if you were on one of yours, switch back to it in the Stream Deck app.
 
 Only iRaceDeck's own bundled profiles can be chosen: the Stream Deck app doesn't let a plugin switch to profiles you made yourself. To make a session's layout your own, edit the bundled profile for it in the Stream Deck app.
