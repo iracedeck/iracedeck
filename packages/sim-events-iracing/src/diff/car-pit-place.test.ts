@@ -296,7 +296,7 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
 
     expect(drive(NotInWorld, 0)).toMatchObject({ current: [null], approaching: [0], confirmed: [] });
     expect(slice.places).toEqual(["circuit"]);
-    expect(drive(InPitStall, 200)).toMatchObject({ current: ["stall"], previous: ["circuit"], confirmed: [0] });
+    expect(drive(InPitStall, 80)).toMatchObject({ current: ["stall"], previous: ["circuit"], confirmed: [0] });
   });
 
   it("reads a car that jumps to its stall as placed there, not as an entry", () => {

@@ -678,7 +678,13 @@ export function keepPitStopPositionAcrossReplay(
 
   const entryPlacesBeforeReplay =
     slice.entryPlacesBeforeReplay ??
-    slice.entryCars.map((car) => (carPitPlace.seeded ? (carPitPlace.places[car.carIdx] ?? null) : null));
+    slice.entryCars.map(({ carIdx }) => {
+      if (!carPitPlace.seeded) return null;
+
+      // A car on an approach was driving in, though its entry was not confirmed
+      // yet (#1728): one back in its stall stopped, it was not towed there.
+      return carPitPlace.episodes[carIdx] ? "pitLane" : (carPitPlace.places[carIdx] ?? null);
+    });
 
   return resetPitStopPositionForReplay({ ...slice, excludedCars, entryPlacesBeforeReplay });
 }

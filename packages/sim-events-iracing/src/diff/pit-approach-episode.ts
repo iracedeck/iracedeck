@@ -17,7 +17,11 @@
  * 1. **A move no car can drive is a placement**: judged from the last tick the
  *    car had a position on, by the landmark learner's speed
  *    ({@link PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS}) over the time between the two,
- *    plus {@link PIT_APPROACH_POSITION_SLACK_M}. One that ends in the stall or
+ *    plus {@link PIT_APPROACH_POSITION_SLACK_M}; into the stall, where the car
+ *    has slowed for the pits, by {@link PIT_APPROACH_MAX_STALL_SPEED_MPS}. The
+ *    time runs from when the position last changed, so a car whose position
+ *    froze is judged over the freeze, by at most
+ *    {@link PIT_APPROACH_MAX_FREEZE_S}: a car standing still reads the same. One that ends in the stall or
  *    on pit road (a tow, a reset) closes the episode. One that ends still in
  *    the zone starts the distance again from there: the car is where a pitting
  *    car is, but the jump proves nothing driven.
@@ -64,6 +68,16 @@ export const PIT_APPROACH_CONFIRM_M = 100;
  * either would read as a tow. Far below the way from an approach to a stall.
  */
 export const PIT_APPROACH_POSITION_SLACK_M = 25;
+
+/**
+ * The fastest a car gets from the approach zone to its stall on average, in
+ * metres a second, pit road at the limit included. A tow puts a car there
+ * sooner.
+ */
+export const PIT_APPROACH_MAX_STALL_SPEED_MPS = 35;
+
+/** How much of a frozen lap position counts as time the car was moving, in seconds. */
+export const PIT_APPROACH_MAX_FREEZE_S = 1;
 
 /**
  * How long a car may be out of the world and still be on the approach it left,
@@ -146,10 +160,14 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
 
   if (last !== null && pct !== null && trackLengthM !== null) {
     const moved = Math.abs(pitLaneSignedDeltaPct(last.pct, pct)) * trackLengthM;
-    const elapsed = elapsedSeconds(last, sessionTime, sessionTick);
+    const elapsed = Math.min(
+      elapsedSeconds(last, sessionTime, sessionTick),
+      elapsedSeconds(episode.seen, sessionTime, sessionTick) + PIT_APPROACH_MAX_FREEZE_S,
+    );
+    const fastest = surface === TrkLoc.InPitStall ? PIT_APPROACH_MAX_STALL_SPEED_MPS : PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS;
 
     if (!Number.isNaN(moved) && !Number.isNaN(elapsed)) {
-      driven = moved <= PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS * elapsed + PIT_APPROACH_POSITION_SLACK_M;
+      driven = moved <= fastest * elapsed + PIT_APPROACH_POSITION_SLACK_M;
     }
   }
 
@@ -182,7 +200,7 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
     outcome: "open",
     episode: {
       startPct: episode.startPct,
-      last: { pct, sessionTime, sessionTick },
+      last: pct === last.pct ? last : { pct, sessionTime, sessionTick },
       seen,
     },
   };

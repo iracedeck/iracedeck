@@ -116,8 +116,8 @@ describe("stepPitApproachEpisode (#1728)", () => {
   it("closes on a move no car can drive, even onto pit road or into the stall", () => {
     expect(drive(reading(0, 0), reading(1000, 0.1, { onPitRoad: true }))).toBe("closed");
     expect(drive(reading(0, 0), reading(1000, 0.1, { surface: TrkLoc.InPitStall }))).toBe("closed");
-    // The control: the same move in time a car can drive it in.
-    expect(drive(reading(0, 0), reading(1000, 20, { surface: TrkLoc.InPitStall }))).toBe("confirmed");
+    // The control: a move in time a car can drive it in.
+    expect(drive(reading(0, 0), reading(600, 20, { surface: TrkLoc.InPitStall }))).toBe("confirmed");
   });
 
   it("starts the distance again where a jump inside the zone lands", () => {
@@ -133,12 +133,26 @@ describe("stepPitApproachEpisode (#1728)", () => {
     ).toBe("confirmed");
   });
 
+  it("judges a frozen position that catches up over the freeze, at the pit-road line too", () => {
+    const frozen = Array.from({ length: 42 }, (_, i) => reading(0, i / 60));
+
+    expect(drive(...frozen, reading(30, 0.7, { onPitRoad: true }))).toBe("confirmed");
+    // A car that stood still longer is given no more than that much time.
+    expect(drive(reading(0, 0), reading(0, 30), reading(300, 30.1, { onPitRoad: true }))).toBe("closed");
+  });
+
+  it("closes on a tow into the stall, though it took a second or two", () => {
+    const gone = { surface: TrkLoc.NotInWorld, pct: null };
+
+    expect(drive(reading(0, 0), reading(0, 1, gone), reading(250, 2, { surface: TrkLoc.InPitStall }))).toBe("closed");
+  });
+
   it("closes once the car has been out of the world longer than a blink, so a tow is no entry", () => {
     const gone = { surface: TrkLoc.NotInWorld, pct: null };
     const stall = { surface: TrkLoc.InPitStall };
     const blink = PIT_APPROACH_MAX_ABSENCE_S - 0.5;
 
-    expect(drive(reading(0, 0), reading(0, 1, gone), reading(0, blink, gone), reading(200, blink, stall))).toBe(
+    expect(drive(reading(0, 0), reading(0, 1, gone), reading(0, blink, gone), reading(150, blink, stall))).toBe(
       "confirmed",
     );
     expect(drive(reading(0, 0), reading(0, PIT_APPROACH_MAX_ABSENCE_S + 0.1, gone))).toBe("closed");

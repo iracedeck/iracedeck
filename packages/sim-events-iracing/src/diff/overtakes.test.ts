@@ -3012,6 +3012,22 @@ describe("diffOvertakes — a pit entry that takes longer to confirm than the ho
   });
 });
 
+describe("diffOvertakes — a second car passed on its approach late in the hold (#1728)", () => {
+  it("waits for that car from its own crossing", () => {
+    const race = pitCycleRace(P4);
+    const p2 = [1, PLAYER_IDX, 2, 3, 4, 5];
+
+    race.at(P3, PASS_AT, { approaching: [3] });
+    race.at(p2, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS - 1000, { approaching: [3, 2] });
+    race.at(p2, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS, { approaching: [3, 2] });
+    expect(race.events).toEqual([]);
+
+    race.at(p2, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS + 1000, { lane: [3, 2], confirmed: [3, 2] });
+    expect(race.events).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(2);
+  });
+});
+
 describe("diffOvertakes — the player on an approach with no entry confirmed (#1728)", () => {
   it("says nothing about a place lost while slowing into the pits, and drops it once the stop is open", () => {
     const race = pitCycleRace(P4);
@@ -3022,6 +3038,32 @@ describe("diffOvertakes — the player on an approach with no entry confirmed (#
 
     expect(race.events).toEqual([]);
     expect(race.state.overtakes.pendingLossPos).toBe(-1);
+  });
+
+  it("keeps the retirement it saw during a clip: a car released from a tow then is no pass", () => {
+    const state = createInitialState();
+    const { events, emit } = collect();
+    const tick = (order: readonly number[], now: number, over: Record<string, unknown> = {}): void => {
+      diffOvertakes(
+        state,
+        orderTick(order, { classes: ONE_CLASS }),
+        PLAYER_IDX,
+        true,
+        false,
+        TRACK_LENGTH_M,
+        now,
+        emit,
+        null,
+        over,
+      );
+    };
+
+    tick(P4, 0);
+    tick(P3, PASS_AT, { approachUnconfirmed: true, positionJustReleased: new Set([3]) });
+    tick(P3, PASS_AT + 500, { approachUnconfirmed: true });
+    tick(P3, CONFIRM_AT);
+
+    expect(events.map((e) => e.data)).toMatchObject([{ fromRetirement: true }]);
   });
 
   it("keeps a change that was pending, and judges it after a clip", () => {

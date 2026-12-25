@@ -16,6 +16,7 @@ import {
 } from "./crossing-cause.js";
 
 const CAR = 3;
+const NOW = 1000;
 
 /** A view over one car: its place this tick (`null` out of the world) and its last in-world place before it. */
 function viewOf(current: CarPitPlace | null, previous: CarPitPlace | null = current): CarPitPlaceTick {
@@ -30,6 +31,7 @@ function viewOf(current: CarPitPlace | null, previous: CarPitPlace | null = curr
 
 function facts(over: Partial<CrossingFacts> = {}): CrossingFacts {
   return {
+    now: NOW,
     positionFrozen: new Set(),
     positionJustReleased: new Set(),
     carPitPlaces: viewOf("circuit"),
@@ -129,7 +131,7 @@ describe("a car crossed on its way into the pits (#1728)", () => {
 
   it("is racing, and awaits its pit entry", () => {
     expect(detectCrossings(ORDER_BEFORE, ORDER_AFTER, 0, screen, facts({ carPitPlaces: approaching() }))).toEqual([
-      { carIdx: CAR, direction: "gained", cause: "racing", awaitingPitEntry: true },
+      { carIdx: CAR, direction: "gained", cause: "racing", awaitingPitEntrySince: NOW },
     ]);
   });
 
@@ -148,7 +150,9 @@ describe("a car crossed on its way into the pits (#1728)", () => {
   });
 
   describe("settleAwaitedPitEntries", () => {
-    const awaiting = (): Crossing[] => [{ carIdx: CAR, direction: "gained", cause: "racing", awaitingPitEntry: true }];
+    const awaiting = (): Crossing[] => [
+      { carIdx: CAR, direction: "gained", cause: "racing", awaitingPitEntrySince: NOW },
+    ];
 
     it("becomes pit on the tick the entry is confirmed", () => {
       const held = awaiting();

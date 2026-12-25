@@ -32,7 +32,7 @@
  * **A car passed on its way in (#1728).** The view keeps a car on the circuit
  * until its pit entry is confirmed, a second or three into the approach zone,
  * so a crossing on those ticks is `racing` for a car that is pitting. Such a
- * crossing carries `awaitingPitEntry`, and {@link settleAwaitedPitEntries}
+ * crossing carries `awaitingPitEntrySince`, and {@link settleAwaitedPitEntries}
  * makes it `pit` when the entry is confirmed; the change it belongs to stays
  * pending for that (`OVERTAKE_PIT_ENTRY_WAIT_MS`, `overtakes.ts`). A car that only clipped the zone keeps its cause.
  *
@@ -56,8 +56,11 @@ export type Crossing = {
   readonly carIdx: number;
   readonly direction: CrossingDirection;
   readonly cause: CrossingCause;
-  /** Set on a crossing that is `pit` if the car's open approach is confirmed (#1728); absent otherwise. */
-  readonly awaitingPitEntry?: true;
+  /**
+   * Set on a crossing that is `pit` if the car's open approach is confirmed
+   * (#1728): the tick (ms) it was made on. Absent otherwise.
+   */
+  readonly awaitingPitEntrySince?: number;
 };
 
 /**
@@ -68,6 +71,8 @@ export type ConsumedCrossing = Crossing;
 
 /** The facts {@link classifyCrossing} reads, all of this tick. */
 export type CrossingFacts = {
+  /** The tick's clock (ms). */
+  readonly now: number;
   /** Cars held at their last place on track this tick (`positionFrozen`, `diff/race-finish.ts`). */
   readonly positionFrozen: ReadonlySet<number>;
   /** Cars released from that hold on this tick (`positionJustReleased`). */
@@ -172,7 +177,11 @@ export function detectCrossings(
       const cause = classifyCrossing(carIdx, facts);
       const awaitingPitEntry = cause !== "pit" && classifyCrossing(carIdx, facts, true) === "pit";
 
-      crossings.push(awaitingPitEntry ? { carIdx, direction, cause, awaitingPitEntry } : { carIdx, direction, cause });
+      crossings.push(
+        awaitingPitEntry
+          ? { carIdx, direction, cause, awaitingPitEntrySince: facts.now }
+          : { carIdx, direction, cause },
+      );
     });
   }
 
@@ -181,10 +190,10 @@ export function detectCrossings(
 
 /**
  * Give the held crossings that awaited a pit entry their cause (#1728), in
- * place: `pit` for a car whose entry was confirmed on this tick, or that is in
- * the pits once its approach is over (its entry was confirmed on a tick the
- * caller did not run), and for any other car the cause it had. Safe to run
- * twice on a tick. With no view nothing changes.
+ * place: `pit` for a car that {@link classifyCrossing} finds in the pits once
+ * its approach is over, on the tick its entry was confirmed or a later one, and
+ * for any other car, one held after a tow included, the cause it had. Safe to
+ * run twice on a tick. With no view nothing changes.
  */
 export function settleAwaitedPitEntries(held: Crossing[], facts: CrossingFacts): void {
   const view = facts.carPitPlaces;
@@ -194,12 +203,11 @@ export function settleAwaitedPitEntries(held: Crossing[], facts: CrossingFacts):
   for (let i = 0; i < held.length; i++) {
     const crossing = held[i]!;
 
-    if (crossing.awaitingPitEntry !== true || view.approaching.includes(crossing.carIdx)) continue;
+    if (crossing.awaitingPitEntrySince === undefined || view.approaching.includes(crossing.carIdx)) continue;
 
-    const { awaitingPitEntry: _settled, ...settled } = crossing;
-    const pitted = view.confirmed.includes(crossing.carIdx) || classifyCrossing(crossing.carIdx, facts) === "pit";
+    const { awaitingPitEntrySince: _settled, ...settled } = crossing;
 
-    held[i] = pitted ? { ...settled, cause: "pit" } : settled;
+    held[i] = classifyCrossing(crossing.carIdx, facts) === "pit" ? { ...settled, cause: "pit" } : settled;
   }
 }
 

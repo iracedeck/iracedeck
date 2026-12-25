@@ -8,7 +8,7 @@ issue #1728 (refines #622, #634, #650; extends #1756, #943). `pitLane.approachin
 
 **Move every reader of the fact, not only the one that was heard.** The same clip opened #1756's pit-stop window and turned the player's pit-lane gate on. `playerInPitLane` therefore takes the unconfirmed state as a required parameter, so the compiler names each reader, and the tracker keeps an unconfirmed car on the circuit for all of its readers.
 
-**A late fact has to reach decisions already pending on it.** Confirming later opened a gap: a car passed in the zone, before its entry was confirmed, would have been called a racing pass (#943). Such a crossing is marked `awaitingPitEntry`, and the change it belongs to stays pending until the entry settles (`OVERTAKE_PIT_ENTRY_WAIT_MS` at the most). The player's own unconfirmed approach holds the whole overtake diff for the same reason: a place lost while slowing in is the stop's.
+**A late fact has to reach decisions already pending on it.** Confirming later opened a gap: a car passed in the zone, before its entry was confirmed, would have been called a racing pass (#943). Such a crossing is marked `awaitingPitEntrySince`, and the change it belongs to stays pending until the entry settles (`OVERTAKE_PIT_ENTRY_WAIT_MS` at the most). Nothing is judged while the player's own approach is unconfirmed either: a place lost while slowing in is the stop's.
 
 **Bound every hold, and give every speed check slack.** An episode held without limit through `NotInWorld` calls a towed car's return to its stall an entry, since after enough seconds any distance reads as driven; one judged from tick to tick without slack drops a real entry over a repeated lap position.
 

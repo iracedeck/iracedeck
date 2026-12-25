@@ -648,8 +648,8 @@ export type PitApproachEpisode = {
   /** The lap fraction the confirm distance counts from: the first one read in the zone; `null` until one is. */
   readonly startPct: number | null;
   /**
-   * The last tick the car had a position on, with its two clocks: what the
-   * next move is judged from. `null` until it has one.
+   * The car's last position and the clocks of the tick it was first read on:
+   * what the next move is judged from. `null` until it has one.
    */
   readonly last: { readonly pct: number; readonly sessionTime: number; readonly sessionTick: number } | null;
   /** The clocks of the last tick the car was in the world: what an absence is timed from. */

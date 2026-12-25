@@ -1908,6 +1908,18 @@ describe("keepPitStopPositionAcrossReplay", () => {
     ]);
   });
 
+  it("records a car on an approach not confirmed yet as in the pit lane (#1728)", () => {
+    const approaching = tracker(ALL_ON_CIRCUIT);
+
+    approaching.episodes[6] = {
+      startPct: 0.9,
+      last: { pct: 0.9, sessionTime: 1, sessionTick: 60 },
+      seen: { sessionTime: 1, sessionTick: 60 },
+    };
+
+    expect(keepPitStopPositionAcrossReplay(open, new Set(), approaching).entryPlacesBeforeReplay).toEqual(["pitLane"]);
+  });
+
   it("records no place for any car from a tracker that has not seeded", () => {
     const stale: CarPitPlaceState = {
       places: ["pitLane", "pitLane", "pitLane", "pitLane", "pitLane", "pitLane", "pitLane"],
