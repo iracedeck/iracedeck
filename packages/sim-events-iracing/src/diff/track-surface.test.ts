@@ -49,22 +49,27 @@ describe("isPitLaneSurface (#1926)", () => {
 
 describe("playerInPitLane (#1926)", () => {
   it("is true on OnPitRoad alone", () => {
-    expect(playerInPitLane({ OnPitRoad: true })).toBe(true);
-    expect(playerInPitLane({ OnPitRoad: true, PlayerTrackSurface: TrkLoc.OnTrack })).toBe(true);
+    expect(playerInPitLane({ OnPitRoad: true }, false)).toBe(true);
+    expect(playerInPitLane({ OnPitRoad: true, PlayerTrackSurface: TrkLoc.OnTrack }, false)).toBe(true);
   });
 
   it("is true on a pit-lane surface alone, the approach lane before the speed line included", () => {
-    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.AproachingPits })).toBe(true);
-    expect(playerInPitLane({ PlayerTrackSurface: TrkLoc.InPitStall })).toBe(true);
+    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.AproachingPits }, false)).toBe(true);
+    expect(playerInPitLane({ PlayerTrackSurface: TrkLoc.InPitStall }, false)).toBe(true);
   });
 
   it("is false on the circuit and out of the world", () => {
-    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack })).toBe(false);
-    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.OffTrack })).toBe(false);
-    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.NotInWorld })).toBe(false);
+    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack }, false)).toBe(false);
+    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.OffTrack }, false)).toBe(false);
+    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.NotInWorld }, false)).toBe(false);
+  });
+
+  it("reads the approach zone as the circuit until the entry is confirmed (#1728), and never doubts the flag", () => {
+    expect(playerInPitLane({ OnPitRoad: false, PlayerTrackSurface: TrkLoc.AproachingPits }, true)).toBe(false);
+    expect(playerInPitLane({ OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits }, true)).toBe(true);
   });
 
   it("is false with the fields missing", () => {
-    expect(playerInPitLane({})).toBe(false);
+    expect(playerInPitLane({}, false)).toBe(false);
   });
 });

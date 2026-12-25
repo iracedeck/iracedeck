@@ -26,15 +26,25 @@ iRacing's camera broadcast names the car and the group in one message. So when o
 
 - **Which picks:** every pick that names a car. That is Jump to My Car, Next / Previous Car (Number Order), Switch by Car Number, Switch by Position, the dial's Cars by Number and Cars by Position, the Car Selector, and the old Camera Controls keys and dials for the same modes.
 - **Which do not:** Next Car, Previous Car and the Track Order dial, since they press iRacing's own keys; Focus on Leader, Incident and Most Exciting, since iRacing chooses the car and it may be the one already on camera; and changes made in iRacing or by its director. For those the group follows as in decision 1.
-- **A pick of the car already on camera** carries no group, as it is no car change. Switch by Position looks the car up in iRacing's official order; a position with no known car is sent as before, and the group follows.
+- **A pick of the car already on camera** carries no group, as it is no car change. Switch by Position looks the car up in iRacing's official order; a position with no known car is sent as before, and the group follows. So is one in a live session's replay away from its live edge, since the order telemetry gives there is the live race's.
+- **A car the session does not have** takes no group, and In order keeps its place.
+- **The same pick again** before its car shows sends the same group again.
 - **With no other group to go to,** the pick is sent as before.
 - **In order** moves on only when the switch went out.
 
 The picks share one module, `shared/car-picks.ts`. It asks a small seam, `shared/car-pick-group.ts`, which group to send; Auto Group answers while it is on, and nothing does otherwise.
 
-### 3. A pick's own car change starts nothing
+### 3. A switch still on its way is never answered
 
-A change to a car that a pick named within the last second is that pick's own. Every recent pick counts, not only the last: in a fast spin the camera can show car A after the pick of car B went out, and a group switch naming A would pull the camera back.
+A switch takes a moment to reach the camera, and with no wait the next car change can be seen first. Three rules keep that from pulling the camera about:
+
+- **A pick's own car change starts nothing.** That is the first change to its car within a second of the pick; once the car has shown, the pick is done with, and a later return to that car is a change like any other. Every recent pick counts, not only the last, since in a fast spin car A can show after the pick of car B went out.
+- **Any other car change starts nothing while a pick is on its way.** A group switch names the car it was seen on, so it would land after the pick and take the camera off the car the user picked.
+- **A change back to a car our own group switch named in the last half second, and that was not yet seen to land, is that switch landing late.** Otherwise two quick cuts would answer each other for ever.
+
+The next group is chosen away from the one last sent, until telemetry shows it, so two quick car changes never get the same group.
+
+One case stays open: a Next Car press that reaches iRacing in the few hundredths of a second our group switch is on its way can be undone by it, since that switch names the car before. The old wait met this only after the last press of a burst; now every press opens that moment. It takes presses a few hundredths of a second apart, so a held key more than a tapped one.
 
 ### 4. Every other guard of #1656 stays
 
@@ -58,6 +68,7 @@ Unit, in `auto-group.test.ts`:
 - one car change sends one switch, on the reading that shows it; a burst sends one per car seen, and never two for one car;
 - a user's angle pick around the car change wins; a director focus is named, and its echo triggers nothing;
 - the replay-exit hold retries at its own interval, stops with the run, and gives way to a newer car change or a pick;
-- each kind of pick sends car and group in one switch and no second one; a pick of the car on camera; two picks before either shows; a pick whose car never shows; a failed pick; one candidate group only.
+- each kind of pick sends car and group in one switch and no second one; a pick of the car on camera; two picks before either shows; a pick whose car never shows; a failed pick; one candidate group only;
+- the three rules of decision 3, a repeated pick, a car the session lacks, and Switch by Position in each kind of replay.
 
 By hand, on the sim: single picks, a fast Cars by Number spin that must end on the car the dial shows, Next / Previous Car, and Focus on Most Exciting, live and in a playing and a paused replay. Niklas passed the trial at Instant on 2026-12-25; the simplified version gets a quick recheck.

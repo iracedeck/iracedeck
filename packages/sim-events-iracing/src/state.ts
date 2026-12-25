@@ -639,10 +639,89 @@ export function resetPitStopPositionForReplay(slice: PitStopPositionState): PitS
   };
 }
 
+/** A car's lap fraction, and the clocks of the tick it was read on (issue #1728). */
+export type PitApproachPosition = { readonly pct: number; readonly sessionTime: number; readonly sessionTick: number };
+
+/**
+ * One car's open approach episode (issue #1728, `diff/pit-approach-episode.ts`):
+ * it drove into the pit approach zone and its pit entry is not confirmed yet.
+ * Immutable: each tick that moves it makes a new one.
+ */
+export type PitApproachEpisode = {
+  /** The lap fraction the confirm distance counts from: the first one read in the zone; `null` until one is. */
+  readonly startPct: number | null;
+  /**
+   * The car's last position and the clocks of the tick it was first read on:
+   * what the next move is judged from. `null` until it has one.
+   */
+  readonly last: PitApproachPosition | null;
+  /** The clocks of the last tick the car was in the world: what an absence is timed from. */
+  readonly present: { readonly sessionTime: number; readonly sessionTick: number };
+  /** The same, of the last such tick its move could be judged on: how long a frozen position has had to move. */
+  readonly seen: { readonly sessionTime: number; readonly sessionTick: number };
+  /** Whether the car has been out of the world since {@link present}. */
+  readonly away: boolean;
+};
+
+/**
+ * The player's pit approach (issues #476, #1728, `diff/pit-approach.ts`): the
+ * open episode, and what decides whether an arrival opens one and whether its
+ * confirmation is announced. Written by `diffPitApproach` alone. The episode is
+ * read between ticks too, by the translator's `getPlayerInPitLane`.
+ *
+ * Recreated with the state at a session change and a disconnect, and wiped
+ * whole at the replay wipe (not in `preservedAcrossReplay`), so it re-seeds
+ * silently on the first live tick back.
+ */
+export type PitApproachState = {
+  /** Whether the first tick has seeded the baselines. */
+  initialized: boolean;
+  /** `OnPitRoad` on the previous tick. */
+  lastOnPitRoad: boolean;
+  /**
+   * `PlayerTrackSurface` on the previous tick (issue #1201): tells a drive-in
+   * from a car that came out of the garage (`NotInWorld`) straight into the
+   * approach zone or onto pit road.
+   */
+  lastTrackSurface: TrkLoc;
+  /** The car is in the approach zone coming from pit road, or was placed there: no arrival until it has left. */
+  exitingSuppressed: boolean;
+  /** An entry was confirmed and the car has not been back on track since: no new arrival until it has. */
+  alertFired: boolean;
+  /**
+   * Re-entry cooldown deadline (ms timestamp) for `pitLane.approaching` (issue
+   * #650), re-armed by each publish: a drive-out / drive-back-in within it does
+   * not re-announce. Gates the dirt-oval path too. `0` before the first publish.
+   */
+  cooldownUntil: number;
+  /** The open approach episode; `null` when none is. */
+  episode: PitApproachEpisode | null;
+  /** The entry was already called at the zone's edge, and the car has not been back on track since. */
+  calledAtZone: boolean;
+  /** When the car last came off pit road (epoch ms); `null` when not seen to. */
+  leftPitRoadAt: number | null;
+};
+
+/** Nothing seen (issue #1728): the initial state, and the replay wipe's. */
+export function createPitApproachState(): PitApproachState {
+  return {
+    initialized: false,
+    lastOnPitRoad: false,
+    lastTrackSurface: TrkLoc.NotInWorld,
+    exitingSuppressed: false,
+    alertFired: false,
+    cooldownUntil: 0,
+    episode: null,
+    calledAtZone: false,
+    leftPitRoadAt: null,
+  };
+}
+
 /**
  * The pit-place tracker's baseline (issue #1926, `diff/car-pit-place.ts`):
  * every car's last in-world place relative to the pit lane, read from
- * `CarIdxTrackSurface`. Written by `stepCarPitPlaces` alone, once per live
+ * `CarIdxTrackSurface`, with a pit entry counted once it is confirmed (issue
+ * #1728). Written by `stepCarPitPlaces` alone, once per live
  * tick in `handleOrderSteps`, gated or not; read through the
  * `CarPitPlaceTick` view that step returns, never directly.
  *
@@ -658,13 +737,34 @@ export type CarPitPlaceState = {
    * Sized to the last tick's `CarIdxTrackSurface`.
    */
   places: (CarPitPlace | null)[];
+  /**
+   * Per car, by carIdx: its open approach episode (issue #1728), from its
+   * arrival in the approach zone until its entry is confirmed or it is back on
+   * the circuit; `null` when none is open. While one is open the car's place
+   * in {@link places} stays "circuit".
+   */
+  episodes: (PitApproachEpisode | null)[];
+  /**
+   * Per car, by carIdx: where it was last read since its approach ended off the
+   * track (issue #1728); `null` when it did not. Back on the track next, it
+   * clipped the zone; back in the zone, it was on its way in.
+   */
+  strayed: (PitApproachPosition | null)[];
+  /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
+  rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
+  /**
+   * Per car, by carIdx: the clocks of the tick it came back onto the track from
+   * an approach never confirmed, until it is named as a clip, drives into the
+   * pits after all or leaves the world (issue #1728); `null` otherwise.
+   */
+  leftZone: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
 
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
-  return { places: [], seeded: false };
+  return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], seeded: false };
 }
 
 /**
@@ -678,6 +778,12 @@ export function createCarPitPlaceState(): CarPitPlaceState {
  * glance keeps the episode ({@link resetOpponentPitForReplay}).
  */
 export type OpponentPitState = {
+  /**
+   * Per car, by carIdx: when it was last ahead of the player (epoch ms, #1728).
+   * A car the player passed as it slowed for the pits is not called: the driver
+   * saw it.
+   */
+  lastAheadAt: number[];
   /**
    * Per-car re-announce cooldown deadlines (epoch ms), indexed by carIdx — a
    * car crawling back and forth across the pit-entry boundary can't
@@ -698,7 +804,7 @@ export type OpponentPitState = {
    * car at an edge this tick, so a throw in the step itself retries them all.
    * The tracker's baseline has already moved past such an edge, so this list
    * is what lets the next tick see it again: a listed car is judged while its
-   * place is still the pit lane it arrived in, kept through a `NotInWorld`
+   * place is still the pit lane or the stall its entry was confirmed in, kept through a `NotInWorld`
    * blink (gated or not), and dropped once it is anywhere else or on a gated
    * tick in the world.
    */
@@ -707,7 +813,13 @@ export type OpponentPitState = {
 
 /** No entry seen and nothing pending (issue #622): the initial state. */
 export function createOpponentPitState(): OpponentPitState {
-  return { carCooldownUntil: [], recentEntries: [], aggregateAnnounced: false, pendingEdges: [] };
+  return {
+    lastAheadAt: [],
+    carCooldownUntil: [],
+    recentEntries: [],
+    aggregateAnnounced: false,
+    pendingEdges: [],
+  };
 }
 
 /**
@@ -716,7 +828,8 @@ export function createOpponentPitState(): OpponentPitState {
  * the episode's aggregate flag and the per-car cooldowns survive, so glancing
  * at the incident replay mid-pit-train never makes a car the aggregate
  * already covered re-announce individually. The pending-edge list goes: the
- * tracker it pairs with re-seeds, so the edges it names are gone too.
+ * tracker it pairs with re-seeds, so the edges it names are gone too. So does
+ * who was last ahead, read again on the first tick back.
  */
 export function resetOpponentPitForReplay(slice: OpponentPitState): OpponentPitState {
   return {
@@ -1921,25 +2034,6 @@ export type TranslatorState = {
   lastOnPitRoad: boolean;
   lastInPitStall: boolean;
   /**
-   * `PlayerTrackSurface` on the previous tick (issue #1201). The dirt-oval
-   * `pitLane.approaching` path reads it to tell a drive-in from a car that
-   * came out of the garage (`NotInWorld`) straight onto pit road — a spawn,
-   * whichever of the stall signals iRacing happens to raise first.
-   */
-  lastTrackSurface: TrkLoc;
-  approachExitingSuppressed: boolean;
-  approachAlertFired: boolean;
-  /**
-   * Re-entry cooldown deadline (ms timestamp) for the `pitLane.approaching`
-   * callout (issue #650). The pit-lane diff suppresses the callout while
-   * `now < pitApproachCooldownUntil` and re-arms the window
-   * (`now + PIT_APPROACH_COOLDOWN_MS`) on each real fire, so an accidental
-   * drive-out / drive-back-in within the window doesn't re-announce. Gates both
-   * the dirt-oval drive-in edge and the road-course approach-zone entry. `0`
-   * before the first fire (cooldown inactive).
-   */
-  pitApproachCooldownUntil: number;
-  /**
    * Pit-box count-in marks already spoken (or seeded as already-passed) during
    * the current pit-road visit (issue #600). The diff fires each
    * {@link PitBoxMark} at most once per visit; the set is cleared whenever the
@@ -2797,6 +2891,10 @@ export type TranslatorState = {
   // ── Pit-stop position (issue #1756) ─────────────────────────────────────
   /** See {@link PitStopPositionState}. Kept across a replay stretch by `resetPitStopPositionForReplay`. */
   pitStopPosition: PitStopPositionState;
+  // ── Player's pit approach (issue #1728) ─────────────────────────────────
+  /** See {@link PitApproachState}. Wiped with the rest of the state on a replay glance, so it re-seeds. */
+  pitApproach: PitApproachState;
+
   // ── Car pit places (issue #1926) ────────────────────────────────────────
   /** See {@link CarPitPlaceState}. Wiped with the rest of the state on a replay glance, so it re-seeds. */
   carPitPlace: CarPitPlaceState;
@@ -3375,10 +3473,6 @@ export function createInitialState(): TranslatorState {
     lastOnPitRoad: false,
     lapStartedFromPits: false,
     lastInPitStall: false,
-    lastTrackSurface: TrkLoc.NotInWorld,
-    approachExitingSuppressed: false,
-    approachAlertFired: false,
-    pitApproachCooldownUntil: 0,
     pitBoxMarksSpoken: new Set(),
     pitBoxEntrySeeded: false,
 
@@ -3538,6 +3632,7 @@ export function createInitialState(): TranslatorState {
     carProgress: createCarProgressState(),
 
     startGrid: createStartGridState(),
+    pitApproach: createPitApproachState(),
     carPitPlace: createCarPitPlaceState(),
 
     startSettled: createStartSettledState(),

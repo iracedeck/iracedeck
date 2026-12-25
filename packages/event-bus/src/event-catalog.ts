@@ -882,6 +882,16 @@ export type TrafficPitExitMerge = {
  */
 export type SimEventMap = {
   // ── Transition events (§6.1) — fire once on change ────────────────────────
+  /**
+   * The player is driving into the pits (issues #476, #1728), ahead of or at
+   * the pit-road line and once per entry. Published at the edge of the sim's
+   * approach zone, except where cars were seen clipping that zone on the racing
+   * line, as they do at some tracks: there it waits until the entry is
+   * confirmed. The first clip may therefore publish one that no entry follows.
+   * Never for a car placed in the pits (a tow, a reset, the garage) or on its
+   * way out. `pitLane.entered` is the pit-road line itself, and may be
+   * published before it on the same tick.
+   */
   "pitLane.approaching": SimEvent<"pitLane.approaching", EmptySimEventPayload>;
   "pitLane.entered": SimEvent<"pitLane.entered", EmptySimEventPayload>;
   "pitLane.exited": SimEvent<"pitLane.exited", EmptySimEventPayload>;
@@ -979,12 +989,14 @@ export type SimEventMap = {
    */
   "pitBox.countdown": SimEvent<"pitBox.countdown", { mark: PitBoxMark }>;
   /**
-   * Another driver is entering the pits (issue #622): a car's
-   * `CarIdxTrackSurface` transitioned INTO `TrkLoc.AproachingPits`. Announced
-   * for the leader plus same-lap cars within ±2 effective positions of the
-   * player (class space in multi-class, #588). `position` is the car's
-   * effective position at emit time — consumers prefer a live speak-time read
-   * and use this as the fallback. `isMultiClass` records the projection the
+   * Another driver is entering the pits (issue #622), published once the entry
+   * is confirmed (issue #1728): at the pit-road line, or further into a long
+   * approach zone, never for a car whose racing line only clips that zone.
+   * Announced for the leader plus same-lap cars within ±2 effective positions
+   * of the player (class space in multi-class, #588), but never for a car the
+   * player passed in the seconds before, as it slowed for the pits. `position`
+   * is the car's effective position at emit time — consumers prefer a live
+   * speak-time read and use this as the fallback. `isMultiClass` records the projection the
    * classification ran in; speak-time live reads take their number in the
    * SAME projection (a transient session-info dropout at read time must not
    * flip a class-space number to overall space). `carIdx`/`position` are

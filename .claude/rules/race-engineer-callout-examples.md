@@ -13,9 +13,9 @@ paths:
 ---
 # Race Engineer Callout — Reference Implementations
 
-Worked precedents for the how-to in `@.claude/rules/race-engineer-callouts.md`. Each entry names the pattern a past callout established and the reusable lesson — consult one when a new callout needs a variation the checklist doesn't cover (continuous-distance triggers, multi-class projection, replay gating, cause classification, …). The full rationale for any entry also lives in its linked issue/PR.
+Worked precedents for the how-to in `@.claude/rules/race-engineer-callouts.md`. Each entry names the pattern a past callout established and the reusable lesson — consult one when a new callout needs a variation the checklist doesn't cover.
 
-**This file is only the index. The entries live in `docs/race-engineer-callout-examples/`, one file each: find the kind of change you are making under the headings below and open the file(s) its lines name.** The index loads with the Race Engineer paths; the entries do not, so read the one you need rather than working from its line here (#1745).
+**This file is only the index. The entries live in `docs/race-engineer-callout-examples/`, one file each: find the kind of change you are making under the headings below and open the files its lines name.** The index loads with the Race Engineer paths; the entries do not, so read the one you need rather than working from its line here (#1745).
 
 Entries record what was wired at the time: where one names an opt-in's per-family key map, its Zod field, its checkbox row or a per-family `get<Family>CalloutEnabled` parameter of `registerPitCrew`, today that is one entry in the `@iracedeck/callout-settings` registry and the family's `enabledIn(...)` gate — steps 5 and 6 of the checklist (#1350). A line that says an entry was superseded, corrected or refined names the entry that holds today's design: read both.
 
@@ -71,16 +71,16 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `697-release-a-frozen-car-on-resumed.md` — **Unfreeze on resumed motion** (#697): refines #603 — release a frozen car when it moves again, not near a stale anchor, fixing the stuck position after a tow; refined by #1742.
 - `647-pre-green-sessionstate-gate-on-the.md` — **Pre-green position gate** (#647): one pre-green `SessionState` predicate silences pre-green overtakes (no P0); its own grid read is superseded by the canonical order since #974 (`race-positions.md`); refined by #1758.
 - `1722-no-position-calls-on-pit-road.md` — **No position calls on pit road** (#1722): a family-wide speak-time silence on a live state (pit road, out of the car) through one shared predicate; refined by #1861, partly superseded by #1756.
-- `1756-places-gained-or-lost-in-the-pits.md` — **Places gained or lost in the pits** (#1756): one-shot news on a fact published for every outcome, stamping the window; a returned hold silences the overtake diff; supersedes part of #1722.
+- `1756-places-gained-or-lost-in-the-pits.md` — **Places gained or lost in the pits** (#1756): one-shot news on a fact published for every outcome, stamping the window; a returned hold silences the overtake diff; supersedes part of #1722; extended by #1728.
 - `1758-overtakes-detect-on-the-class-projection.md` — **Overtakes on the class projection** (#1758): corrects #588 — never detect on an official counter with its own refresh; one reader for the start grid; refines #574/#597/#599/#603/#647.
 - `1742-one-reading-per-fact.md` — **One reading per fact** (#1742): every progress reader takes one line reading (a line disagreement is no teleport; a lap count is not progress); one stall reader, via the sim seam; refines #603/#697/#1572/#1548.
 - `1861-the-position-window-records-the-number.md` — **Numbered position window** (#1861): the shared window records the number it covers; ordinary readouts claim it, one-shot news stamps it through the builder's `window` option; refines #1722.
 - `1925-start-review.md` — **Start review** (#1925): the translator publishes facts, the contract grades them and re-grades at speak time; a case resolver stashes the stamp's number.
-- `943-places-gained-on-pitted-cars.md` — **Pitted-car gains** (#943): withhold a crossing's event by its cause; extends #603, refines #597.
+- `943-places-gained-on-pitted-cars.md` — **Pitted-car gains** (#943): withhold a crossing's event by its cause; extends #603, refines #597; extended by #1728.
 
 ## Opponents, gaps and traffic
 
-- `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936.
+- `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936, refined by #1728.
 - `936-opponent-penalty-flags-leader-s-final.md` — **Opponent penalty flags + leader's final lap** (#936): a store/policy split, a per-episode announce, an absorb-only crossing marker; window and wording superseded by #1274.
 - `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload.
 - `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572.
@@ -105,8 +105,9 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `474-autofuel-announced-when-it-is-switched.md` — **Autofuel switched** (#474): announce at a moment where the cause is knowable instead of guessing who flipped a shared bit; a sibling subject gets its own event.
 - `655-pit-window-open-closed.md` — **Pit window open/closed** (#655): a telemetry boolean as a `{ from, to }` event, two directional scenarios under one opt-in and family, race-gated in the diff (its replay term went in #1324).
 - `600-pit-box-count-in.md` — **Pit-box count-in** (#600): a callout driven by a derived continuous distance, banded thresholds, and entry seeding so joining mid-band never speaks a passed mark; its track-length cache moved by #1758.
-- `634-track-type-conditional-emission.md` — **Track-type-conditional pit entry** (#634): reuse an event but branch the edge the diff emits it on by track type (dirt-oval drive-in vs approach zone); extended by #650.
-- `650-re-entry-cooldown-on-the-approaching.md` — **Approaching-pits re-entry cooldown** (#650): extends #634 — a time window keeps one physical approach that bounces its edge from re-announcing.
+- `634-track-type-conditional-emission.md` — **Track-type-conditional pit entry** (#634): reuse an event but branch the edge the diff emits it on by track type (dirt-oval drive-in vs approach zone); extended by #650, refined by #1728.
+- `650-re-entry-cooldown-on-the-approaching.md` — **Approaching-pits re-entry cooldown** (#650): extends #634 — a time window keeps one physical approach that bounces its edge from re-announcing; refined by #1728.
+- `1728-pit-entries-confirmed.md` — **Confirmed pit entries** (#1728): an ambiguous edge opens an episode; refines #622/#634/#650, extends #943/#1756.
 - `639-capability-gated-callout.md` — **Capability-gated limiter callouts** (#639): gate on a car capability read from the PRESENCE of a `dc*` field; the wording problem was later solved by #1051's second family.
 - `1051-pit-limiter-pit-speed-two-families.md` — **Pit limiter / pit speed families** (#1051): a gate on wording becomes a second family split by remedy; a negated fail-safe predicate fails loud; corrected by #1407, #1548.
 - `1407-limiter-dropped-ends-at-the-pit.md` — **Limiter dropped ends at pit exit** (#1407): corrects #1051 — `endsOn` ends a line only true while a state holds; a frame's `cut` tail abandons it audibly.

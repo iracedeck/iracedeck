@@ -26,6 +26,7 @@ import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } fro
 import { familyReferences } from "./family-references.test-util.js";
 import {
   _resetOpponentPitPending,
+  createOpponentPitContracts,
   OPPONENT_PIT_CLIP_SOURCES,
   OPPONENT_PIT_CONTRACTS,
   OPPONENT_PIT_SCENARIO_IDS,
@@ -242,6 +243,55 @@ describe("OPPONENT_PIT_CONTRACTS", () => {
     expect(where?.(entered("nearby", { carIdx: -1 }))).toBe(false);
     expect(where?.(entered("nearby", { carIdx: 6.5 }))).toBe(false);
     expect(where?.(entered("nearby", { position: 4.5 }))).toBe(false);
+  });
+});
+
+describe("a car the player passed while its line waited (#1728)", () => {
+  /** The other projection answers a place that turns the verdict round, so a read of the wrong one shows. */
+  const admits = (id: string, car: number | null, own: number, isMultiClass = false): boolean | undefined => {
+    const swapped = car !== null && car < own ? { car: 9, own: 1 } : { car: 1, own: 9 };
+    const contract = createOpponentPitContracts(
+      (query) => (query.isMultiClass === isMultiClass ? car : swapped.car),
+      () => ({
+        position: isMultiClass ? swapped.own : own,
+        classPosition: isMultiClass ? own : swapped.own,
+        isMultiClass,
+      }),
+    ).find((c) => c.id === id);
+    const event = { event: "opponentPit.entered", data: { relation: "leader", carIdx: 7, position: 1, isMultiClass } };
+
+    return contract?.speakGate?.admit({ event } as never);
+  };
+
+  it.each(["pit-crew.opponent-pit-leader", "pit-crew.opponent-pit-ahead"])("%s is refused at speak time", (id) => {
+    expect(admits(id, 2, 1)).toBe(false);
+    expect(admits(id, 2, 1, true)).toBe(false);
+    expect(admits(id, 1, 2)).toBe(true);
+    expect(admits(id, 2, 3, true)).toBe(true);
+  });
+
+  // The engine asks the gate once per fire: a cut line would come back unchecked.
+  it("is not replayed after a cut, by the gated lines alone", () => {
+    const dropped = createOpponentPitContracts().filter((c) => c.dropWhenCut === true);
+
+    expect(dropped.map((c) => c.id)).toEqual(["pit-crew.opponent-pit-leader", "pit-crew.opponent-pit-ahead"]);
+  });
+
+  it("speaks when a position cannot be read", () => {
+    expect(admits("pit-crew.opponent-pit-leader", null, 1)).toBe(true);
+    expect(admits("pit-crew.opponent-pit-leader", 1, 0)).toBe(true);
+  });
+
+  it("speaks when fired without an event", () => {
+    const gate = createOpponentPitContracts()[0].speakGate;
+
+    expect(gate?.admit({ event: null } as never)).toBe(true);
+  });
+
+  it("gates no other line", () => {
+    const gated = createOpponentPitContracts().filter((c) => c.speakGate !== undefined);
+
+    expect(gated.map((c) => c.id)).toEqual(["pit-crew.opponent-pit-leader", "pit-crew.opponent-pit-ahead"]);
   });
 });
 

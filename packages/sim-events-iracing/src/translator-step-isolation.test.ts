@@ -102,7 +102,8 @@ vi.mock("./diff/lifecycle.js", async (io) => harness.spy(await io(), { diffLifec
 vi.mock("./diff/flags.js", async (io) => harness.spy(await io(), { diffFlags: 3 }));
 vi.mock("./diff/laps.js", async (io) => harness.spy(await io(), { diffLaps: 6 }));
 vi.mock("./diff/limiter.js", async (io) => harness.spy(await io(), { diffLimiter: 4 }));
-vi.mock("./diff/pit-lane.js", async (io) => harness.spy(await io(), { diffPitLane: 4 }));
+vi.mock("./diff/pit-lane.js", async (io) => harness.spy(await io(), { diffPitLane: 2 }));
+vi.mock("./diff/pit-approach.js", async (io) => harness.spy(await io(), { diffPitApproach: 6 }));
 vi.mock("./diff/pace-laps.js", async (io) => harness.spy(await io(), { diffPaceLaps: 3, resolvePaceCarIdx: null }));
 vi.mock("./diff/rolling-start.js", async (io) => harness.spy(await io(), { diffRollingStart: 3 }));
 vi.mock("./diff/pits-open.js", async (io) => harness.spy(await io(), { diffPitsOpen: 3 }));
@@ -128,7 +129,7 @@ vi.mock("./diff/fastest-lap.js", async (io) => harness.spy(await io(), { diffFas
 vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diffOpponentFlags: 12 }));
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));
 vi.mock("./diff/start-grid.js", async (io) => harness.spy(await io(), { stepStartGrid: null }));
-vi.mock("./diff/pit-stop-position.js", async (io) => harness.spy(await io(), { diffPitStopPosition: 10 }));
+vi.mock("./diff/pit-stop-position.js", async (io) => harness.spy(await io(), { diffPitStopPosition: 11 }));
 vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 8 }));
 vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffStartSettled: 7 }));
 vi.mock("./diff/car-progress.js", async (io) => harness.spy(await io(), { stepCarProgress: null }));
@@ -509,13 +510,13 @@ describe("decision 2: a step is all or nothing", () => {
     expect(reported()).toEqual(["translator:diffIncidents"]);
   });
 
-  it("diffPitLane throwing on an approach tick leaves the readback and tire-wear steps a pending list without its edge", () => {
+  it("diffPitApproach throwing on an approach tick leaves the readback and tire-wear steps a pending list without its edge", () => {
     start();
     runTick();
     harness.control.probe = true;
-    harness.control.overrides.set("diffPitLane", (args) => {
-      (args[4] as (ev: unknown) => void)({ event: "pitLane.approaching", data: {} });
-      throw new Error("pit lane broke");
+    harness.control.overrides.set("diffPitApproach", (args) => {
+      (args[6] as (ev: unknown) => void)({ event: "pitLane.approaching", data: {} });
+      throw new Error("pit approach broke");
     });
 
     const { probes } = runTick();
@@ -527,7 +528,7 @@ describe("decision 2: a step is all or nothing", () => {
     expect(seenBy("diffTireWear", 3)).not.toContain("pitLane.approaching");
     // What came before it in the tick (the lap) is still published.
     expect(probes).toContain("diffLaps");
-    expect(probes).not.toContain("diffPitLane");
+    expect(probes).not.toContain("diffPitApproach");
   });
 
   // The per-car units: each diff that loops over independent cars is handed the
@@ -778,6 +779,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
         CarIdxLapCompleted: [3, 3],
         CarIdxLapDistPct: [0.5, 0.6],
         CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.AproachingPits],
+        CarIdxOnPitRoad: [false, true],
       } as Partial<TelemetryData>);
 
     start();
@@ -843,8 +845,8 @@ describe("decision 3: a value that throws takes its last value this session", ()
 
     if (!snapshot.initialized) throw new Error("translator not initialized");
 
-    expect(args?.[4]).toBe(snapshot.raw.state.positionFrozen);
-    expect(args?.[5]).toBe(info);
+    expect(args?.[5]).toBe(snapshot.raw.state.positionFrozen);
+    expect(args?.[6]).toBe(info);
   });
 
   it("hands diffOvertakes the pitCycle slice, the tick's pit-place view and a landmark reader, and no view when the tracker throws (#943)", () => {

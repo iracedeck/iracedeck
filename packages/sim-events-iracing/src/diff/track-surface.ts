@@ -61,13 +61,25 @@ export function isPitLaneSurface(surface: unknown): boolean {
  * `AproachingPits` before `OnPitRoad` turns true at the speed line. Missing
  * fields read as not in the pit lane.
  *
+ * Except while the car's approach is not confirmed yet (#1728): at some tracks
+ * the racing line clips the approach zone, so until `diffPitApproach`
+ * (`pit-approach.ts`) has confirmed a pit entry, the zone is the circuit. The
+ * flag is never doubted.
+ *
  * The pit-lane counterpart of the stall visit's `isDrivingOnCircuit`, and the
  * two deliberately disagree on the approach lane: there the car is in the pit
  * lane by this rule while `isDrivingOnCircuit` still reads it as on the
  * circuit (#1756 decision 1, epic #1923). The rule the Race Engineer catalog
  * reads through `SimRuntime.isPlayerInPitLane` (the translator's
  * `getPlayerInPitLane`), so both sides of the sim seam state it once.
+ *
+ * @param approachUnconfirmed - Whether the player's approach episode is open: `diffPitApproach`'s return on its own tick, or its slice's between ticks. Required, so no reader forgets a clipped zone
  */
-export function playerInPitLane(telemetry: Pick<TelemetryData, "OnPitRoad" | "PlayerTrackSurface">): boolean {
-  return telemetry.OnPitRoad === true || isPitLaneSurface(telemetry.PlayerTrackSurface);
+export function playerInPitLane(
+  telemetry: Pick<TelemetryData, "OnPitRoad" | "PlayerTrackSurface">,
+  approachUnconfirmed: boolean,
+): boolean {
+  if (telemetry.OnPitRoad === true) return true;
+
+  return !approachUnconfirmed && isPitLaneSurface(telemetry.PlayerTrackSurface);
 }
