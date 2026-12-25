@@ -144,12 +144,15 @@ function midpoint({ left, total }: SideReading): number | null {
 
 /**
  * The reading halfway is published at in a timed race (seconds): the midpoint,
- * or the mark just ahead of it that a line would give the same minutes.
+ * or the mark just ahead of it that a line would give the same minutes, unless
+ * the side was only followed `from` below that mark.
  */
-function timeHalfwayAt(half: number): number {
+function timeHalfwayAt(half: number, from: number | null): number {
   const sameMinutes = RACE_TIME_REMAINING_MARKS.find((mark) => mark === toMinutes(half));
 
-  return sameMinutes === undefined ? half : Math.max(half, sameMinutes * 60);
+  if (sameMinutes === undefined || from === null || from <= sameMinutes * 60) return half;
+
+  return Math.max(half, sameMinutes * 60);
 }
 
 /** Whether halfway, at the reading `at`, is due on a side: not published yet, followed from above it, and just reached. */
@@ -204,8 +207,10 @@ function advance(
 
   if (side.low === null) return { side: follow({ left, total }), extended: false };
 
-  const changedTicks = change === null ? 0 : side.changedTicks + 1;
-  const confirmed = changedTicks >= EXTENSION_CONFIRM_TICKS;
+  const step = change === null ? 0 : change === "more" ? 1 : -1;
+  // A tick the other way starts the count over: each direction confirms itself.
+  const changedTicks = step === 0 || side.changedTicks * step < 0 ? step : side.changedTicks + step;
+  const confirmed = Math.abs(changedTicks) >= EXTENSION_CONFIRM_TICKS;
 
   if (confirmed && change === "more") return { side: follow({ left, total }), extended: true };
 
@@ -376,7 +381,8 @@ function publishTime(
   const half = midpoint(reading);
 
   const remaining = toMinutes(left);
-  const atMidpoint = half !== null && remaining >= 1 && halfwayDue(slice, slice.time, reading, timeHalfwayAt(half));
+  const atMidpoint =
+    half !== null && remaining >= 1 && halfwayDue(slice, slice.time, reading, timeHalfwayAt(half, slice.time.from));
 
   if (atMidpoint) publishHalfway({ unit: "minutes", remaining }, emit, logger);
 

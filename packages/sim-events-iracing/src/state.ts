@@ -425,7 +425,7 @@ export type RaceDistanceSide = {
   low: number | null;
   /** The session's total while followed, `null` until one was read. A higher lap total is laps added to the race. */
   total: number | null;
-  /** Consecutive ticks that showed more or less race than the side was followed with. */
+  /** Consecutive ticks that showed more race than the side was followed with; negative while they show less. */
   changedTicks: number;
 };
 

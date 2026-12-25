@@ -264,6 +264,14 @@ describe("diffRaceDistance: an extended race", () => {
     expect(laps(10, 30)).toEqual([]);
   });
 
+  it("does not let ticks of a shorter race confirm a longer one", () => {
+    laps(40, 40);
+    expect(laps(25, 40)).toEqual([lapMark(25)]);
+    hold(() => laps(15, 30), EXTENSION_CONFIRM_TICKS - 1);
+    laps(35, 50);
+    expect(laps(25, 40)).toEqual([]);
+  });
+
   it("knows a race made longer again after it was made shorter", () => {
     laps(40, 40);
     hold(() => laps(12, 20));
@@ -476,5 +484,11 @@ describe("diffRaceDistance: ticks that say nothing", () => {
     expect(time(30 * 60 - 30, race)).toEqual([
       { event: "race.halfway.crossed", data: { unit: "minutes", remaining: 29 } },
     ]);
+  });
+
+  it("still publishes halfway when followed from between the mark ahead of it and the midpoint", () => {
+    // Half of 1780 s is 890 s, called with the 15-minute mark at 900 s.
+    time(895, 1780);
+    expect(time(889, 1780)).toEqual([{ event: "race.halfway.crossed", data: { unit: "minutes", remaining: 15 } }]);
   });
 });
