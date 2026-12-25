@@ -754,8 +754,8 @@ export type CarPitPlaceState = {
   rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /**
    * Per car, by carIdx: the clocks of the tick it came back onto the track from
-   * an approach never confirmed, until it is named as a clip or drives into the
-   * pits after all (issue #1728); `null` otherwise.
+   * an approach never confirmed, until it is named as a clip, drives into the
+   * pits after all or leaves the world (issue #1728); `null` otherwise.
    */
   leftZone: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */

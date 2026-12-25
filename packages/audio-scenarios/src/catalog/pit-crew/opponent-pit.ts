@@ -129,8 +129,9 @@ const OPPONENT_PIT_DESCRIPTIONS: Record<OpponentPitSubject, string> = {
 /**
  * The leader and car-ahead lines wait in the queue, and the player may pass
  * the car, slowing for the pits, meanwhile (#1728): what the driver saw is not
- * said. An unreadable position, or a fire without an
- * event, lets the line through.
+ * said. An unreadable position, or a fire without an event, lets the line
+ * through. The engine asks a gate once per fire, so a line cut after it began
+ * would come back unchecked: both contracts declare `dropWhenCut` instead.
  */
 function notPassedGate(getLiveCarPosition: LiveCarPositionResolver, getLivePosition: LivePositionResolver): SpeakGate {
   return {
@@ -187,8 +188,8 @@ export function createOpponentPitContracts(
   const speakGate = notPassedGate(getLiveCarPosition, getLivePosition);
 
   return [
-    { ...opponentPitContract("leader"), speakGate },
-    { ...opponentPitContract("ahead"), speakGate },
+    { ...opponentPitContract("leader"), speakGate, dropWhenCut: true },
+    { ...opponentPitContract("ahead"), speakGate, dropWhenCut: true },
     opponentPitContract("behind"),
     opponentPitContract("nearby", (ev) => {
       const { carIdx, position, isMultiClass } = ev.data;
