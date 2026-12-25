@@ -83,7 +83,11 @@ export async function mergePr(argv, deps) {
     }
   }
   log(`Merged PR #${args.number} (${pr.title}) at ${pr.headRefOid}.`);
-  log("Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.");
+  log(
+    /^docs\(specs\): /.test(pr.title)
+      ? "A spec pull request: its Roadmap card stays where it is, and no CI runs on the merge commit."
+      : "Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.",
+  );
   return 0;
 }
 

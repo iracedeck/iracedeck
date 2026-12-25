@@ -345,6 +345,21 @@ describe("gh pr create", () => {
 });
 
 describe("git commit", () => {
+  it("passes specs alone on a branch that holds nothing else, and asks a new one for its sections (#2011)", () => {
+    const A = "docs/superpowers/specs/a.md";
+    const onSpecBranch = (over = {}) =>
+      ctx({ branch: () => "docs/1-spec", staged: () => [A], branchFiles: () => [], ...over });
+    passes("git commit -m x", onSpecBranch());
+    passes("git commit -m x", onSpecBranch({ branchFiles: () => ["docs/superpowers/specs/b.md"] }));
+    expect(deny("git commit -m x", onSpecBranch({ committedText: () => "# T" }))).toMatch(/is missing/);
+    for (const over of [
+      { branchFiles: () => ["a.ts"] },
+      { branchFiles: () => undefined },
+      { staged: () => [A, "a.ts"] },
+    ])
+      expect(deny("git commit -m x", onSpecBranch(over))).toMatch(/never on a feature branch/);
+  });
+
   it("denies a spec on a feature branch", () =>
     expect(
       deny("git commit -m x", ctx({ branch: () => "ir-1", staged: () => ["docs/superpowers/specs/a.md"] })),
@@ -3574,7 +3589,7 @@ describe("every spelling of a program reaches the guards that name it (#1606)", 
       );
       const onBranch = ctx({ branch: () => "fix/5-x", staged: () => ["docs/superpowers/specs/a.md"] });
       expect(deny("cd ../ir-5 && $(command -v git) commit -m x", onBranch)).toMatch(
-        /judged as git: A spec commits to master/,
+        /judged as git: A spec goes to master/,
       );
     });
     it("passes when no guard would say anything about either program", () => {

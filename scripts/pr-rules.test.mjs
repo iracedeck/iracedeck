@@ -50,6 +50,20 @@ describe("prProblems", () => {
       ]);
     });
 
+    it.each([
+      "Fixes #1",
+      "closes: #1",
+      "Resolved iracedeck/iracedeck#1",
+      "fix https://github.com/iracedeck/iracedeck/issues/1",
+    ])("refuses the closing keyword in %j", (body) =>
+      expect(judge(TITLE, [SPEC], { body })).toEqual([expect.stringMatching(/before its work begins/)]),
+    );
+
+    it("leaves a mention, and any other PR's keyword, alone", () => {
+      expect(judge(TITLE, [SPEC], { body: "Related to #1. This fixes nothing yet." })).toEqual([]);
+      expect(judge("feat(actions): x (#1)", ["a.ts"], { body: "Fixes #1" })).toEqual([]);
+    });
+
     it("wants the docs(specs) subject", () => {
       expect(judge("feat(actions): x (#1)", [SPEC])).toEqual([expect.stringMatching(/docs\(specs\)/)]);
     });
@@ -94,7 +108,7 @@ describe("prFiles", () => {
     const { files, added } = prFiles((at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1], "o/r", 7, 102);
     expect(files).toHaveLength(103);
     expect(files.slice(-3)).toEqual(["b", "a", "c"]);
-    expect(added).toEqual(["c"]);
+    expect(added).toEqual(["b", "c"]);
   });
 
   it("throws rather than judge a list it could not read", () => {

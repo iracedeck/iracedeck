@@ -25,6 +25,8 @@ jobs:
             fix\(*|fix:*)   LABEL="type: bug" ;;
             perf\(*|perf:*) LABEL="type: performance" ;;
             refactor\(*|refactor:*) LABEL="type: refactor" ;;
+            # A spec pull request (#2011): no review to spend, and nothing for the release notes.
+            docs\(specs\)*) LABEL="no-coderabbit" ;;
             docs\(*|docs:*) LABEL="type: docs" ;;
             ci\(*|ci:*)     LABEL="type: ci" ;;
             chore\(*|chore:*) LABEL="type: chore" ;;

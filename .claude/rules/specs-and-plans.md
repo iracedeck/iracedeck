@@ -67,7 +67,7 @@ A spec goes to `master` as its own `docs(specs): … (#N)` commit — both when 
 
 Three reasons: a spec on a `release/*` branch reaches `master` weeks late via back-merge; a spec on an abandoned branch is lost with it; and a file that only ever changes on one branch can never conflict. `b4945e2a` (the #1035 spec) is the pattern.
 
-**A spec pull request (#2011)** is the same thing from where `master` cannot be pushed to, a claude.ai project thread above all: a branch from `origin/master` that changes specs and nothing else, titled `docs(specs): <summary> (#N)`, targeting `master`, opened with the `no-coderabbit` label and merged once its checks are green. It never carries other files, so the three reasons still hold. CI's *PR title and specs* check refuses a mixed one, and asks a new spec for its sections.
+**A spec pull request (#2011)** is the same thing from where `master` cannot be pushed to, a claude.ai project thread above all: a branch from `origin/master` that changes specs and nothing else, titled `docs(specs): <summary> (#N)`, targeting `master`, saying `Related to #N` (a closing keyword would close the issue before its work begins), and merged once its checks are green. CodeRabbit skips it by its title, and the labeler adds `no-coderabbit` (Niklas, 2026-12-25). It never carries other files, so the three reasons still hold. CI's *PR title and specs* check refuses a mixed one or a closing keyword, and asks a new spec for its sections. An amendment made while the work is under way gets a branch of its own from `origin/master`, never the feature branch.
 
 ## Editing a spec: free before it ships, frozen after
 

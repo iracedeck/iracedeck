@@ -39,12 +39,16 @@ export function isExempt(pr) {
 /** Whether `file` is a spec document: Markdown directly in the specs folder. */
 const isSpec = (file) => file.startsWith(SPEC_DIR) && /^[^/]+\.md$/.test(file.slice(SPEC_DIR.length));
 
+/** A closing keyword with its issue, as GitHub reads one in a PR's description. */
+const CLOSES =
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?(?:#|https:\/\/github\.com\/\S+\/issues\/)\d+/i;
+
 /**
- * What is wrong with a PR, one line each. `files` is every path it touches,
- * `base` the branch it targets, `added` the new files among them, and
- * `textOf` gives a file's text at the head.
+ * What is wrong with a PR, one line each. `body` is its description, `files`
+ * every path it touches, `base` the branch it targets, `added` the paths that
+ * are new, and `textOf` gives a file's text at the head.
  */
-export function prProblems({ title, files, base, added = [], textOf }) {
+export function prProblems({ title, body, files, base, added = [], textOf }) {
   const problems = [];
   if (!isPrTitle(title)) problems.push(prTitleProblem(title));
   const specs = files.filter((f) => f.startsWith(SPEC_DIR));
@@ -57,6 +61,11 @@ export function prProblems({ title, files, base, added = [], textOf }) {
   }
   if (!/^docs\(specs\): /.test(title ?? ""))
     problems.push('A spec pull request is titled "docs(specs): <summary> (#<issue>)".');
+  const closes = CLOSES.exec(body ?? "");
+  if (closes)
+    problems.push(
+      `"${closes[0]}" would close the issue before its work begins: write "Related to #<issue>" in a spec pull request.`,
+    );
   for (const file of added) {
     const missing = missingSpecParts(textOf(file));
     if (missing.length)
@@ -66,7 +75,7 @@ export function prProblems({ title, files, base, added = [], textOf }) {
 }
 
 /**
- * Every path the PR touches, both sides of a rename, and which of them it adds; throws when a page cannot
+ * Every path the PR touches, both sides of a rename, and which are new, a rename's target included; throws when a page cannot
  * be read, or when GitHub lists fewer files than the `count` the PR changes.
  * `read` takes an API path and returns its JSON.
  */
@@ -78,7 +87,7 @@ export function prFiles(read, repo, number, count) {
     const got = read(`repos/${repo}/pulls/${number}/files?per_page=${PER_PAGE}&page=${page}`);
     if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the files PR #${number} changes`);
     files.push(...got.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)));
-    added.push(...got.filter((f) => f.status === "added").map((f) => f.filename));
+    added.push(...got.filter((f) => ["added", "renamed", "copied"].includes(f.status)).map((f) => f.filename));
     listed += got.length;
     if (got.length < PER_PAGE) break;
   }
@@ -98,9 +107,10 @@ function main() {
   const { files, added } = prFiles(read, repository.full_name, number, pr.changed_files);
   // The workflow has the PR's merge result checked out, so a new spec's text is on disk.
   const textOf = (file) => readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
-  const problems = prProblems({ title: pr.title, files, base: pr.base.ref, added, textOf });
+  const problems = prProblems({ title: pr.title, body: pr.body, files, base: pr.base.ref, added, textOf });
   for (const p of problems) console.log(`::error::${p.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);
-  if (problems.length) console.log("After fixing a title, re-run this failed job: the red check stays until then.");
+  if (problems.length)
+    console.log("After fixing a title or a description, re-run this failed job: the red check stays until then.");
   else console.log(`PR #${number}: the title is in form, and any spec is on its own.`);
   return problems.length ? 1 : 0;
 }

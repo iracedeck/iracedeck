@@ -677,7 +677,7 @@ export const rules = [
     },
   },
   {
-    name: "git commit: specs go to master only, with their sections and no control bytes; a dirty lockfile rides with its package.json",
+    name: "git commit: specs go to master or on a branch of their own, with their sections and no control bytes; a dirty lockfile rides with its package.json",
     test: (c, ctx) => {
       if (!has(c, GIT_COMMIT)) return null;
       // Every commit at command position, each in the tree its own `cd`s and
@@ -696,8 +696,16 @@ export const rules = [
         const selection = commitSelection(c, commit, ctx, dir);
         const committed = [...selection.keys()];
         const specs = committed.filter((f) => f.startsWith(SPEC_DIR));
-        if (branch && branch !== MAIN_BRANCH && specs.length)
-          return `A spec commits to ${MAIN_BRANCH} as its own docs(specs) commit, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
+        // A spec pull request's branch holds specs and nothing else, this commit included (#2011).
+        // A branch whose files cannot be read is no such branch.
+        const specsAlone = (files) => files?.every((f) => f.startsWith(SPEC_DIR)) ?? false;
+        if (
+          branch &&
+          branch !== MAIN_BRANCH &&
+          specs.length &&
+          !(specsAlone(committed) && specsAlone(ctx.branchFiles?.(dir)))
+        )
+          return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request, never on a feature branch (${specs.join(", ")} on ${branch}, with other changes). See .claude/rules/specs-and-plans.md.`;
         // The commit is where a spec's bytes are knowable and its author is still
         // holding it. Two things pass on purpose (#1193): a spec ALREADY in HEAD,
         // because the requirement is forward-only like #621's naming convention
