@@ -253,6 +253,8 @@ interface Run {
    * that still shows its camera is no landing of a later switch to the same one.
    */
   settled: NamedCar | null;
+  /** Whether a reading has shown the {@link settled} switch's group, which can come after its car. */
+  settledGroupShown: boolean;
   /**
    * The group last sent, by the run or with a pick, until telemetry shows it
    * or {@link AUTO_GROUP_PICK_ECHO_MS} passes: the camera's group to pick away
@@ -311,6 +313,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     named: [],
     unknownPickAt: null,
     settled: null,
+    settledGroupShown: false,
     sentGroup: null,
     trigger: 0,
     timer: null,
@@ -567,7 +570,7 @@ function observe(telemetry: TelemetryData | null): void {
 function retireLanded(run: Run, telemetry: TelemetryData, car: number): Landed | null {
   const group = groupOf(telemetry);
 
-  if (run.settled !== null && hasLeft(run.settled, car, group)) run.settled = null;
+  updateSettled(run, car, group);
 
   if (group === null) return null;
 
@@ -595,14 +598,28 @@ function retireLanded(run: Run, telemetry: TelemetryData, car: number): Landed |
 }
 
 /**
- * Whether the camera has left where `landed` took it, for another car or
- * another group. The group it went out from is no leaving: the car can show
- * before its group does.
+ * Forgets the settled switch once the camera has left where it went, for
+ * another car or another group. The group it went out from is no leaving until
+ * its own has shown: the car can show before its group does.
  */
-function hasLeft(landed: NamedCar, car: number, group: number | null): boolean {
-  if (landed.carNumberRaw !== carNumberRawOf(car)) return true;
+function updateSettled(run: Run, car: number, group: number | null): void {
+  const { settled } = run;
 
-  return group !== null && group !== landed.groupNum && group !== landed.from.group;
+  if (settled === null) return;
+
+  if (settled.carNumberRaw !== carNumberRawOf(car)) {
+    run.settled = null;
+
+    return;
+  }
+
+  if (group === null) return;
+
+  if (group === settled.groupNum) {
+    run.settledGroupShown = true;
+  } else if (run.settledGroupShown || group !== settled.from.group) {
+    run.settled = null;
+  }
 }
 
 /**
@@ -712,6 +729,7 @@ function settleNamed(run: Run, index: number, group: number | null): void {
  */
 function settle(run: Run, landed: NamedCar, group: number | null): void {
   run.settled = landed;
+  run.settledGroupShown = group === landed.groupNum;
 
   if (run.sentGroup?.by !== landed) return;
 
@@ -829,11 +847,14 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
   // With another pick on its way, the camera leaves this car before it comes back.
   if (isOnCamera && pending === undefined && run.unknownPickAt === null) return null;
 
-  const target = pickAutoGroup(autoGroupTargets(run, false), currentGroup(run, telemetry), run.pick, run.lastPicked);
+  const candidates = autoGroupTargets(run, false);
+  const target = pickAutoGroup(candidates, currentGroup(run, telemetry), run.pick, run.lastPicked);
 
-  // With no other group to go to, one still on its way is sent again: the
-  // angle on screen, which the pick would keep otherwise, is the one before it.
-  const groupNum = target?.groupNum ?? groupInFlight(run);
+  // With no other group to go to, one still on its way is sent again, while
+  // the list still has it: the angle on screen, which the pick would keep
+  // otherwise, is the one before it.
+  const inFlight = groupInFlight(run);
+  const groupNum = target?.groupNum ?? (candidates.some((group) => group.groupNum === inFlight) ? inFlight : null);
   const from = { car: carIdx, group: groupOf(telemetry) };
 
   return {

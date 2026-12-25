@@ -2373,6 +2373,33 @@ describe("picks quicker than telemetry (#1989, second read)", () => {
     expect(switchNum).toHaveBeenCalledTimes(4);
   });
 
+  it("does so too when the angle was changed back to the one before the landing", () => {
+    start("key-a", ["TV1", "TV2"], "in-order");
+    fake.controller.camera(4, G.Nose);
+    fake.controller.camera(4, G.TV1);
+    fake.controller.camera(4, G.Nose);
+    sendCarNumber(105);
+    sendCarNumber(104);
+    expect(switchNum).toHaveBeenLastCalledWith(104, G.TV1, 0);
+    fake.controller.camera(4, G.TV1);
+    fake.controller.camera(6, G.TV1);
+
+    expect(switchNum).toHaveBeenLastCalledWith(106, G.TV2, 0);
+    expect(switchNum).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not send a group on its way again once the list has lost it", () => {
+    start("key-a", ["TV1"], "in-order");
+    sendCarNumber(104);
+    updateAutoGroupSettings("key-a", [], "in-order");
+    sendCarNumber(105);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [105, 0, 0],
+    ]);
+  });
+
   it("does not take a landing whose group shows after its car for a later pick of both", () => {
     start("key-a", ["TV1", "TV2"], "in-order");
     sendCarNumber(104);
