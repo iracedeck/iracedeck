@@ -27,6 +27,7 @@ import { POSITION_CALLOUTS } from "./families/position.js";
 import { QUALIFYING_INVALIDATION_CALLOUTS } from "./families/qualifying-invalidation.js";
 import { RACE_END_CALLOUTS } from "./families/race-end.js";
 import { RACE_ENGINEER_TOGGLE_CALLOUTS } from "./families/race-engineer-toggle.js";
+import { RACE_LAPS_LEFT_CALLOUTS } from "./families/race-laps-left.js";
 import { RACE_START_CALLOUTS } from "./families/race-start.js";
 import { RACE_STATUS_CALLOUTS } from "./families/race-status.js";
 import { PIT_READBACK_CALLOUTS } from "./families/readback.js";
@@ -162,6 +163,13 @@ export const CALLOUT_PI_SECTIONS = [
         description:
           "In a race, the engineer gives you your grid position and the conditions at the start, how the start went, your position every three laps, and your final result.",
         families: [RACE_START_CALLOUTS, RACE_STATUS_CALLOUTS, RACE_END_CALLOUTS],
+      },
+      {
+        id: "race-distance",
+        title: "Race Distance",
+        description:
+          "In a race that ends after a set number of laps, the engineer tells you how many are left, once at each mark you switch on.",
+        families: [RACE_LAPS_LEFT_CALLOUTS],
       },
       {
         id: "position",

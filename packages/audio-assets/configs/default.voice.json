@@ -144,14 +144,6 @@
         "text": "Last few seconds behind the pace car. Get set — clean launch, smart into turn one."
       },
       {
-        "name": "ten-to-go-01",
-        "text": "Ten to go!"
-      },
-      {
-        "name": "five-to-go-01",
-        "text": "Five to go."
-      },
-      {
         "name": "disqualify-01",
         "text": "Disqualified. Pull off."
       },
@@ -1102,6 +1094,56 @@
       {
         "name": "race-covered-01",
         "text": "We have enough fuel to finish the race. No need to box for fuel."
+      }
+    ],
+    "race-marks": [
+      {
+        "name": "laps-400-01",
+        "text": "Four hundred laps to go."
+      },
+      {
+        "name": "laps-300-01",
+        "text": "Three hundred laps to go."
+      },
+      {
+        "name": "laps-200-01",
+        "text": "Two hundred laps to go."
+      },
+      {
+        "name": "laps-100-01",
+        "text": "One hundred laps to go."
+      },
+      {
+        "name": "laps-50-01",
+        "text": "Fifty laps to go."
+      },
+      {
+        "name": "laps-25-01",
+        "text": "Twenty five laps to go."
+      },
+      {
+        "name": "laps-20-01",
+        "text": "Twenty laps to go."
+      },
+      {
+        "name": "laps-15-01",
+        "text": "Fifteen laps to go."
+      },
+      {
+        "name": "laps-10-01",
+        "text": "Ten laps to go."
+      },
+      {
+        "name": "laps-5-01",
+        "text": "Five laps to go."
+      },
+      {
+        "name": "laps-3-01",
+        "text": "Three laps to go."
+      },
+      {
+        "name": "laps-2-01",
+        "text": "Two laps to go."
       }
     ],
     "gap": [
@@ -31440,16 +31482,6 @@
       "test": "Harness → Flags → Green Held, with the race session preset and the hot-lap telemetry preset. In-sim: the final pace lap of a rolling start or restart, several seconds before the pace car leaves the track.",
       "sequence": ["pool:flags/green-held"]
     },
-    "pit-crew.flag-ten-to-go": {
-      "comment": "Ten laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Ten to Go, with the race session preset and the hot-lap telemetry preset. In-sim: ten laps remaining in an oval race.",
-      "sequence": ["pool:flags/ten-to-go"]
-    },
-    "pit-crew.flag-five-to-go": {
-      "comment": "Five laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Five to Go, with the race session preset and the hot-lap telemetry preset. In-sim: five laps remaining in an oval race.",
-      "sequence": ["pool:flags/five-to-go"]
-    },
     "pit-crew.flag-yellow-waving": {
       "comment": "A waving yellow — a fresh incident right ahead, more urgent than the standing yellow. Repeats at most once per 30 seconds while the incident persists.",
       "test": "Harness → Flags → Yellow Waving. In-sim: approach a sector where a car has just crashed or spun.",
@@ -32294,6 +32326,66 @@
           "else": ["{{raceStatus.intro}}", "{{raceStatus.number}}"]
         }
       ]
+    },
+    "pit-crew.race-laps-left-400": {
+      "comment": "Four hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 400 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 400 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-400"]
+    },
+    "pit-crew.race-laps-left-300": {
+      "comment": "Three hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 300 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 300 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-300"]
+    },
+    "pit-crew.race-laps-left-200": {
+      "comment": "Two hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 200 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 200 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-200"]
+    },
+    "pit-crew.race-laps-left-100": {
+      "comment": "One hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 100 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 100 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-100"]
+    },
+    "pit-crew.race-laps-left-50": {
+      "comment": "Fifty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 50 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 50 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-50"]
+    },
+    "pit-crew.race-laps-left-25": {
+      "comment": "Twenty five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 25 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 25 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-25"]
+    },
+    "pit-crew.race-laps-left-20": {
+      "comment": "Twenty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 20 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 20 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-20"]
+    },
+    "pit-crew.race-laps-left-15": {
+      "comment": "Fifteen laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 15 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 15 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-15"]
+    },
+    "pit-crew.race-laps-left-10": {
+      "comment": "Ten laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 10 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 10 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-10"]
+    },
+    "pit-crew.race-laps-left-5": {
+      "comment": "Five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 5 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 5 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-5"]
+    },
+    "pit-crew.race-laps-left-3": {
+      "comment": "Three laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 3 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 3 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-3"]
+    },
+    "pit-crew.race-laps-left-2": {
+      "comment": "Two laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 2 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 2 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-2"]
     },
     "pit-crew.toggle-fuel-on": {
       "comment": "The driver queued fuel for the next stop — a short acknowledgment (got it / roger that / copy that) then the confirmation, the shape every toggle confirmation in this family shares. The acknowledgment is the pit-actions/acknowledgment pool, a small set tuned for this register. Silent for a few seconds after leaving the pit lane, when the sim resets the queue on its own.",

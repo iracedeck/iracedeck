@@ -815,33 +815,6 @@
       }
     },
     {
-      "id": "pit-crew.flag-five-to-go",
-      "family": "flag",
-      "event": "flag.five-to-go.raised",
-      "description": "Five laps remain in a race and iRacing raises the five-to-go flag while you are live in the car; never after the checkered or outside a race.",
-      "frame": "radio",
-      "weight": 70,
-      "weightBand": "SAFETY",
-      "queueable": false,
-      "interrupt": false,
-      "speakGate": null,
-      "endsOn": null,
-      "base": "voice/{voice}",
-      "comment": "Five laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Five to Go, with the race session preset and the hot-lap telemetry preset. In-sim: five laps remaining in an oval race.",
-      "skip": false,
-      "references": {
-        "pools": [
-          "flags/five-to-go"
-        ],
-        "vars": [],
-        "conds": [],
-        "cases": [],
-        "includes": [],
-        "frames": []
-      }
-    },
-    {
       "id": "pit-crew.flag-furled",
       "family": "flag",
       "event": "flag.furled.raised",
@@ -1051,33 +1024,6 @@
       "references": {
         "pools": [
           "flags/red"
-        ],
-        "vars": [],
-        "conds": [],
-        "cases": [],
-        "includes": [],
-        "frames": []
-      }
-    },
-    {
-      "id": "pit-crew.flag-ten-to-go",
-      "family": "flag",
-      "event": "flag.ten-to-go.raised",
-      "description": "Ten laps remain in a race and iRacing raises the ten-to-go flag while you are live in the car; never after the checkered or outside a race.",
-      "frame": "radio",
-      "weight": 70,
-      "weightBand": "SAFETY",
-      "queueable": false,
-      "interrupt": false,
-      "speakGate": null,
-      "endsOn": null,
-      "base": "voice/{voice}",
-      "comment": "Ten laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Ten to Go, with the race session preset and the hot-lap telemetry preset. In-sim: ten laps remaining in an oval race.",
-      "skip": false,
-      "references": {
-        "pools": [
-          "flags/ten-to-go"
         ],
         "vars": [],
         "conds": [],
@@ -3570,6 +3516,330 @@
             ]
           }
         ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-10",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 10 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Ten laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 10 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 10 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-10"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-100",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 100 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "One hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 100 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 100 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-100"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-15",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 15 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Fifteen laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 15 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 15 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-15"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-2",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 2 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Two laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 2 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 2 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-2"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-20",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 20 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Twenty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 20 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 20 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-20"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-200",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 200 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Two hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 200 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 200 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-200"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-25",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 25 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Twenty five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 25 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 25 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-25"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-3",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 3 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Three laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 3 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 3 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-3"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-300",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 300 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Three hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 300 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 300 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-300"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-400",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 400 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Four hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 400 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 400 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-400"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-5",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 5 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 5 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 5 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-5"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-50",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 50 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": null,
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Fifty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 50 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 50 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-50"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
         "includes": [],
         "frames": []
       }
@@ -31328,18 +31598,6 @@
           "playedBy": null
         },
         {
-          "base": "five-to-go",
-          "texts": [
-            "Five to go."
-          ],
-          "takes": 1,
-          "usedBy": [
-            "pit-crew.flag-five-to-go"
-          ],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
           "base": "furled",
           "texts": [
             "We got the furled black flag. We're going to need to give that time back."
@@ -31436,18 +31694,6 @@
           "takes": 1,
           "usedBy": [
             "pit-crew.flag-red"
-          ],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "ten-to-go",
-          "texts": [
-            "Ten to go!"
-          ],
-          "takes": 1,
-          "usedBy": [
-            "pit-crew.flag-ten-to-go"
           ],
           "viaVar": [],
           "playedBy": null

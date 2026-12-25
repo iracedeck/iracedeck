@@ -142,8 +142,6 @@ const FLAG_CLIP_NAMES = [
   "green-held-03",
   "green-held-04",
   "green-held-05",
-  "ten-to-go-01",
-  "five-to-go-01",
   "yellow-waving-01",
   "caution-waving-01",
 ] as const;
@@ -241,8 +239,8 @@ function findContract(id: string): ScenarioContract {
 }
 
 describe("FLAG_CONTRACTS structure", () => {
-  it("defines 23 contracts", () => {
-    expect(FLAG_CONTRACTS).toHaveLength(23);
+  it("defines 21 contracts", () => {
+    expect(FLAG_CONTRACTS).toHaveLength(21);
   });
 
   it("carries no sequence — what a flag says is the voice script's, never the code's (issue #1064)", () => {
@@ -278,8 +276,6 @@ describe("FLAG_CONTRACTS structure", () => {
       "pit-crew.flag-dq-scoring-invalid",
       "pit-crew.flag-crossed",
       "pit-crew.flag-green-held",
-      "pit-crew.flag-ten-to-go",
-      "pit-crew.flag-five-to-go",
       "pit-crew.flag-yellow-waving",
       "pit-crew.flag-caution-waving",
     ]);
@@ -453,18 +449,6 @@ describe("FLAG_CONTRACTS triggers", () => {
       event: "flag.crossed.raised" as const,
       data: {},
       expected: "voice/luca/flags/crossed-01.mp3",
-    },
-    {
-      label: "ten-to-go",
-      event: "flag.ten-to-go.raised" as const,
-      data: {},
-      expected: "voice/luca/flags/ten-to-go-01.mp3",
-    },
-    {
-      label: "five-to-go",
-      event: "flag.five-to-go.raised" as const,
-      data: {},
-      expected: "voice/luca/flags/five-to-go-01.mp3",
     },
     {
       label: "yellow-waving",
@@ -1048,8 +1032,6 @@ describe("FLAG_CLIP_SOURCES", () => {
       "dq-scoring-invalid",
       "crossed",
       "green-held",
-      "ten-to-go",
-      "five-to-go",
       "yellow-waving",
       "caution-waving",
     ]);
@@ -1305,8 +1287,6 @@ describe("FLAG_CONTRACTS race-only gating", () => {
   const RACE_ONLY = [
     { event: "flag.crossed.raised" },
     { event: "flag.green-held.raised" },
-    { event: "flag.ten-to-go.raised" },
-    { event: "flag.five-to-go.raised" },
   ] as const;
 
   it.each(RACE_ONLY)("$event is suppressed in qualifying", ({ event }) => {

@@ -140,7 +140,7 @@ function skippedIds(script: CalloutScript): string[] {
  * dropped from the registration and from every script together — which an
  * up-to-date floor catches as well.
  */
-const CATALOG_FLOOR = 184;
+const CATALOG_FLOOR = 194;
 
 /**
  * How many distinct clip sources each voice's script addresses — `pool:<group>/<base>`

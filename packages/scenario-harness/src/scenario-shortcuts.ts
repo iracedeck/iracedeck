@@ -27,6 +27,7 @@ import {
 } from "@iracedeck/audio-scenarios/pit-crew";
 import {
   OpponentPenaltyFlag,
+  RACE_LAPS_REMAINING_MARKS,
   type RaceStartSnapshot,
   type SimEventName,
   type StartCountdownSeconds,
@@ -4223,8 +4224,6 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // speaks only while the translator holds a formation.
   ONE_LAP_TO_GREEN_SHORTCUT,
   flag("Green Held", "flag.green-held.raised"),
-  flag("Ten to Go", "flag.ten-to-go.raised"),
-  flag("Five to Go", "flag.five-to-go.raised"),
   flag("Disqualify", "flag.disqualify.raised"),
   // The furled pair is gated at SPEAK time on the live `SessionFlags` Furled
   // bit (issue #669): the raise speaks only while the bit is still up, and the
@@ -6260,6 +6259,20 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "gap.thresholdCrossed",
     data: { side: "behind", gapSeconds: 0.8, thresholdSeconds: 1.0, carIdx: 5 },
   }),
+
+  // ── Race Distance (epic #939) ──
+  // One button per laps-to-go mark (issue #1975), published past the
+  // translator. Like the race flags, each line needs a race and a live car, so
+  // apply the race session preset and the hot-lap telemetry preset first. Fire
+  // two in a row to hear the newer mark replace the older one.
+  ...RACE_LAPS_REMAINING_MARKS.map((count): BusEventShortcut => ({
+    id: `race-laps-left-${count}`,
+    category: "Race Distance",
+    label: `${count} laps to go`,
+    description: `The leader starts a lap with ${count} laps to go. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${count === 10 || count === 5 ? "" : `, and switch "${count} laps to go" on (it ships off)`}.`,
+    event: "race.lapsRemaining.crossed",
+    data: { count, atHalfway: false },
+  })),
 
   // ── Fuel (issue #838) ──
   // Fire each laps-of-fuel-left count directly so you hear the clip without

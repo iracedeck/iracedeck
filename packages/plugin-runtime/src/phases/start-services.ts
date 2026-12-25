@@ -27,7 +27,7 @@ import {
   onIRacingTerminated,
 } from "@iracedeck/deck-iracing";
 import {
-  cleanupRetiredDisconnectedSetting,
+  cleanupRetiredSettings,
   initGlobalSettings,
   isGlobalSettingsInitialized,
   migrateFuelMarginDefault,
@@ -85,10 +85,10 @@ export function startServices(
   // Migrate the pre-#953 spring binding keys (Left/Right -> LR/RR) once real settings arrive
   migrateGlobalSettingsKeys(SETUP_CHASSIS_BINDING_KEY_RENAMES, core.adapter.createLogger("SettingsMigration"));
 
-  // Delete the retired `disableWhenDisconnected` key from the settings file
-  // (#1599). Its value carries nothing over to `showDisconnectedState`; every
-  // start, once the stored settings are in, and only when the key is there.
-  cleanupRetiredDisconnectedSetting(core.adapter.createLogger("SettingsMigration"));
+  // Delete the retired keys from the settings file (#1599, #1975). Their values
+  // carry nothing over; every start, once the stored settings are in, and only
+  // when a key is there.
+  cleanupRetiredSettings(core.adapter.createLogger("SettingsMigration"));
 
   // Move a stored fuel margin of exactly the old default 0.3 to the new default
   // 0, once (#1679); any other value is left alone. Every start until marked,
