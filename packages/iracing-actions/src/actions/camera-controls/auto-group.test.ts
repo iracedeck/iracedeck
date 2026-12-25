@@ -2173,6 +2173,33 @@ describe("picks quicker than telemetry (#1989, second read)", () => {
     ]);
   });
 
+  it("never answers the car in between when the same car and group are picked twice", () => {
+    start("key-a", ["TV1", "TV2"], "in-order");
+    sendCarNumber(104);
+    sendCarNumber(105);
+    sendCarNumber(104);
+
+    for (const [car, group] of [
+      [4, G.TV1],
+      [5, G.TV2],
+      [4, G.TV1],
+    ]) {
+      fake.controller.camera(car, group);
+      // The same camera read again is no second landing.
+      fake.controller.tick();
+    }
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [105, G.TV2, 0],
+      [104, G.TV1, 0],
+    ]);
+
+    fake.controller.camera(5, G.TV1);
+    expect(switchNum).toHaveBeenLastCalledWith(105, G.TV2, 0);
+    expect(switchNum).toHaveBeenCalledTimes(4);
+  });
+
   it("answers a change that matches a pick too old to count", () => {
     start("key-a", TVS, "in-order");
     sendCarNumber(104);

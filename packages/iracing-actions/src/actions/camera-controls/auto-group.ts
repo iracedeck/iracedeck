@@ -239,6 +239,11 @@ interface Run {
   /** The run's own switches that named a car, oldest first. One counts for {@link AUTO_GROUP_OWN_ECHO_MS}. */
   named: NamedCar[];
   /**
+   * The switch last seen to land, while the camera stays on its car: a reading
+   * that still shows its camera is no landing of a later switch to the same one.
+   */
+  settled: NamedCar | null;
+  /**
    * The group last sent, by the run or with a pick, until telemetry shows it
    * or {@link AUTO_GROUP_PICK_ECHO_MS} passes: the camera's group to pick away
    * from, since telemetry still reads the one before ({@link currentGroup}).
@@ -288,6 +293,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     focusSentAt: null,
     carried: [],
     named: [],
+    settled: null,
     sentGroup: null,
     trigger: 0,
     timer: null,
@@ -528,12 +534,16 @@ function observe(telemetry: TelemetryData | null): void {
 
 /**
  * Drops what this reading shows to have landed: the sent group, and every
- * switch up to the newest whose car and group are both on camera. A switch
- * that asked for the very camera it went out from is never seen to land and
- * runs out by time. Returns whether one was a car pick.
+ * switch up to the oldest whose car and group are both on camera. The oldest,
+ * since the same car and group can be on their way twice with another car in
+ * between, whose landing would otherwise read as a car change to answer. A
+ * switch that asked for the very camera it went out from is never seen to land
+ * and runs out by time. Returns whether one was a car pick.
  */
 function retireLanded(run: Run, telemetry: TelemetryData, car: number): boolean {
   const group = groupOf(telemetry);
+
+  if (run.settled !== null && run.settled.carNumberRaw !== carNumberRawOf(car)) run.settled = null;
 
   if (group === null) return false;
 
@@ -544,14 +554,18 @@ function retireLanded(run: Run, telemetry: TelemetryData, car: number): boolean 
   }
 
   const raw = carNumberRawOf(car);
+  const alreadySeen = run.settled !== null && run.settled.groupNum === group;
   const landed = (sent: NamedCar): boolean =>
-    sent.carNumberRaw === raw && sent.groupNum === group && !(sent.from.car === car && sent.from.group === group);
-  const pick = run.carried.findLastIndex(landed);
+    !alreadySeen &&
+    sent.carNumberRaw === raw &&
+    sent.groupNum === group &&
+    !(sent.from.car === car && sent.from.group === group);
+  const pick = run.carried.findIndex(landed);
 
   settlePicks(run, pick);
 
   // A change to the car of the run's own switch is `takeNamed`'s to judge.
-  if (car === run.lastCar) run.named.splice(0, run.named.findLastIndex(landed) + 1);
+  if (pick === -1 && car === run.lastCar) settleNamed(run, run.named.findIndex(landed));
 
   retireSentGroup(run, group);
 
@@ -606,7 +620,7 @@ function takeNamed(run: Run, car: number, at: number): boolean {
 
   if (index === -1) return false;
 
-  run.named.splice(0, index + 1);
+  settleNamed(run, index);
 
   return true;
 }
@@ -645,7 +659,15 @@ function dropOldNamed(run: Run, at: number): void {
 function settlePicks(run: Run, index: number): void {
   const landed = run.carried.splice(0, index + 1).at(-1);
 
-  if (landed !== undefined) run.named = run.named.filter((sent) => sent.at > landed.at);
+  if (landed === undefined) return;
+
+  run.settled = landed;
+  run.named = run.named.filter((sent) => sent.at > landed.at);
+}
+
+/** Drops the run's own switches up to `index`, whose landing was seen. Does nothing for an index of -1. */
+function settleNamed(run: Run, index: number): void {
+  run.settled = run.named.splice(0, index + 1).at(-1) ?? run.settled;
 }
 
 /** The `CarNumberRaw` the session gives a car index, or null. */
