@@ -557,7 +557,11 @@ export function diffOvertakes(
     return NO_CROSSINGS;
   }
 
-  if (pitCrossing && pitCycle.window === null) {
+  // Before the next read that can throw: an entry confirmed on this tick is no
+  // longer awaited, so a tick that runs again would not see its crossing.
+  if (pitCrossing && pitCycle.window !== null) {
+    pitCycle.window.lastPitCrossingAt = now;
+  } else if (pitCrossing) {
     clearPendingGain(slice);
     clearPendingLoss(slice);
     pitCycle.pending = null;
@@ -576,7 +580,6 @@ export function diffOvertakes(
       overallPos,
       classPos,
       crossings,
-      pitCrossing,
       judging,
       awaitingPitEntry: isAwaitingPitEntry(pitCycle, now),
       screen,
@@ -937,8 +940,6 @@ type QuietWindowTick = {
   overallPos: number;
   classPos: number;
   crossings: readonly Crossing[];
-  /** Whether one of {@link crossings} was in the pits. */
-  pitCrossing: boolean;
   /** Whether the player is on no approach of their own with the entry unconfirmed (#1728): nothing closes otherwise. */
   judging: boolean;
   /** Whether a car that crossed the player still awaits its pit entry (#1728): only the cap closes over one. */
@@ -994,8 +995,6 @@ function stepQuietWindow(
   const currentPos = classSpace ? tick.classPos : tick.overallPos;
 
   if (currentPos !== (classSpace ? slice.lastClassPosition : slice.lastPosition)) window.changedAt = now;
-
-  if (tick.pitCrossing) window.lastPitCrossingAt = now;
 
   // Whether the standing held is this tick's.
   const isLive = now - window.changedAt >= OVERTAKE_HOLD_MS;

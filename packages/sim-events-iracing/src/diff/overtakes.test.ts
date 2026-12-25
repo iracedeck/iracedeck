@@ -3898,6 +3898,8 @@ type ScriptTick = {
   stall?: number[];
   lane?: number[];
   approaching?: number[];
+  /** No landmarks: the window closes on the quiet rule. */
+  unlearned?: boolean;
   frozen?: number[];
   shift?: number;
 };
@@ -3930,7 +3932,7 @@ function runScript(
         approaching: step.approaching ?? [],
       },
       heldBeforeLeavingWorld: () => false,
-      readPitLaneLandmarks: () => PIT_LANE,
+      readPitLaneLandmarks: () => (step.unlearned ? null : PIT_LANE),
     };
     const run = (failingRead: number): void => {
       let reads = 0;
@@ -4072,6 +4074,19 @@ describe("diffOvertakes — a tick that runs again after a throw (#1559, #1990)"
         { order: P2, now: 60_000, stall: [4], lane: [3] },
         { order: P2, now: 61_000, stall: [4], lane: [3] },
         { order: P2, now: 62_000, stall: [4], lane: [3] },
+      ],
+    },
+    {
+      name: "a pit entry confirmed inside the window as the quiet rule would close it (#1728)",
+      expected: ["position.pittedCarsPassed"],
+      script: [
+        { order: P4, now: 0, unlearned: true },
+        { order: P3, now: 1000, stall: [3], unlearned: true },
+        { order: P2, now: 2000, stall: [3], approaching: [2], unlearned: true },
+        { order: P2, now: 11_000, stall: [3], lane: [2], unlearned: true },
+        // Back past before the ten quiet seconds are up: a line said too early counts one too many.
+        { order: P3, now: 12_000, stall: [3], lane: [2], unlearned: true },
+        { order: P3, now: 22_000, stall: [3], lane: [2], unlearned: true },
       ],
     },
   ] satisfies { name: string; expected: string[]; script: ScriptTick[] }[])(
