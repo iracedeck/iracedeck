@@ -88,9 +88,12 @@
  *   a seek's blip, or the replay left with iRacing's own control, which the
  *   SDK hears of only when the exit grace runs out), a switch that would
  *   send the director focus waits and tries again
- *   {@link AUTO_GROUP_HOLD_RETRY_MS} later, as the same car change: a focus sent in the replay must not turn the
- *   director on live, and naming the car would stop a director still
- *   choosing in the replay.
+ *   {@link AUTO_GROUP_HOLD_RETRY_MS} later, as the same car change: a focus
+ *   sent in the replay must not turn the director on live, and naming the car
+ *   would stop a director still choosing in the replay.
+ * - **A message in flight is never answered** (#1989). A pick that carried its
+ *   group, and the run's own switch, name a car and can land after the camera
+ *   has moved on: see `observe`.
  * - **One monotonic clock** (#1805). Every time the run keeps (a read, a car
  *   change, its focus switch) is `performance.now()`, so a wall-clock step
  *   cannot stretch the echo window or misdate a trigger. Nothing here is
@@ -127,6 +130,17 @@ export const AUTO_GROUP_HOLD_RETRY_MS = 250;
  * or two and a frozen tick's change is read within {@link AUTO_GROUP_POLL_MS}.
  */
 export const AUTO_GROUP_PICK_ECHO_MS = 1_000;
+
+/**
+ * How long after the run's own `switchNum(<car>, group, 0)` a change back to
+ * that car counts as that message landing late (#1989). Two car changes closer
+ * together than a broadcast takes would otherwise answer each other for ever:
+ * the message naming the first car pulls the camera back to it, which reads as
+ * a new change. It covers a frozen tick's read ({@link AUTO_GROUP_POLL_MS})
+ * and a late frame, and is kept short because a user who steps away and back
+ * within it gets no new group for the way back.
+ */
+export const AUTO_GROUP_OWN_ECHO_MS = 500;
 
 /** The run's telemetry subscription id: plugin-wide, apart from every action context's. */
 export const AUTO_GROUP_SUBSCRIBER_ID = "camera-auto-group";
@@ -178,6 +192,18 @@ export type AutoGroupChangeListener = (owner: string | null) => void;
  */
 type AutoGroupKeep = { readonly focus: DirectorFocusMode } | { readonly carNumberRaw: number };
 
+/** A switch that named a car and has not been seen to land. */
+interface NamedCar {
+  readonly carNumberRaw: number;
+  /** When ({@link now}) it went out. */
+  readonly at: number;
+}
+
+/** A car pick that went out with its group; `groupNum` is null when there was no other group to send. */
+interface CarriedPick extends NamedCar {
+  readonly groupNum: number | null;
+}
+
 /** The one running automation. The object is its own identity: a replace makes a new one. */
 interface Run {
   readonly owner: string;
@@ -209,7 +235,15 @@ interface Run {
    * whose car has not been seen yet, oldest first. One counts for
    * {@link AUTO_GROUP_PICK_ECHO_MS}.
    */
-  carried: Array<{ readonly carNumberRaw: number; readonly at: number }>;
+  carried: CarriedPick[];
+  /** The run's own switches that named a car, oldest first. One counts for {@link AUTO_GROUP_OWN_ECHO_MS}. */
+  named: NamedCar[];
+  /**
+   * The group last sent, by the run or with a pick, until telemetry shows it
+   * or {@link AUTO_GROUP_PICK_ECHO_MS} passes: the camera's group to pick away
+   * from, since telemetry still reads the one before ({@link currentGroup}).
+   */
+  sentGroup: { readonly groupNum: number; readonly at: number } | null;
   /**
    * Counts the car changes seen: a switch asked for at one count is the
    * answer to that change only, and is dropped once a later one arrives.
@@ -253,6 +287,8 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     lastSeenAt: null,
     focusSentAt: null,
     carried: [],
+    named: [],
+    sentGroup: null,
     trigger: 0,
     timer: null,
   };
@@ -278,7 +314,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
   }
 
   startPoll();
-  setCarPickGroupSource(carriedGroup);
+  setCarPickGroupSource(carriedGroupOrNone);
 
   run.logger.info("Auto group on");
   run.logger.debug(`Auto group owner ${run.owner}, pick ${run.pick}, groups: ${run.names.join(", ") || "(none)"}`);
@@ -420,7 +456,10 @@ function onPoll(): void {
  * so it moves neither time. A change inside {@link AUTO_GROUP_FOCUS_ECHO_MS}
  * of the run's own focus switch is that switch's echo: the new car is
  * recorded and nothing is asked for. So is a change to a car a pick took there
- * together with its group ({@link takeCarried}).
+ * together with its group ({@link takeCarried}), any other change while such a
+ * pick is still on its way (a switch naming that car would land after the pick
+ * and take the camera off the car the user picked), and a change back to a car
+ * the run's own switch has just named ({@link takeNamed}).
  */
 function observe(telemetry: TelemetryData | null): void {
   const run = active;
@@ -435,6 +474,8 @@ function observe(telemetry: TelemetryData | null): void {
   const previousSeenAt = run.lastSeenAt;
 
   run.lastSeenAt = at;
+
+  if (run.sentGroup !== null && telemetry.CamGroupNumber === run.sentGroup.groupNum) run.sentGroup = null;
 
   if (run.lastCar === null) {
     run.lastCar = car;
@@ -458,6 +499,18 @@ function observe(telemetry: TelemetryData | null): void {
 
   if (takeCarried(run, car, at)) {
     run.logger.debug(`Auto group: car ${previousCar} -> ${car} was picked together with its group, nothing sent`);
+
+    return;
+  }
+
+  if (run.carried.length > 0) {
+    run.logger.debug(`Auto group: car ${previousCar} -> ${car} while a pick is on its way, nothing sent`);
+
+    return;
+  }
+
+  if (takeNamed(run, car, at)) {
+    run.logger.debug(`Auto group: car ${previousCar} -> ${car} is its own switch landing late, nothing sent`);
 
     return;
   }
@@ -490,6 +543,37 @@ function takeCarried(run: Run, car: number, at: number): boolean {
   return true;
 }
 
+/**
+ * Whether a change to `car`, seen at `at`, is the run's own switch to it
+ * landing after the camera had moved on, within {@link AUTO_GROUP_OWN_ECHO_MS}.
+ * Each of the run's switches lands once, so it is then done with.
+ */
+function takeNamed(run: Run, car: number, at: number): boolean {
+  run.named = run.named.filter((sent) => at - sent.at < AUTO_GROUP_OWN_ECHO_MS);
+
+  if (run.named.length === 0) return false;
+
+  const raw = carNumberRawOf(car);
+  const index = run.named.findIndex((sent) => sent.carNumberRaw === raw);
+
+  if (index === -1) return false;
+
+  run.named.splice(0, index + 1);
+
+  return true;
+}
+
+/**
+ * The group the camera is in, or is about to be: the one last sent while
+ * telemetry has not caught up with it, so two quick car changes never get the
+ * same group. Null when neither is known.
+ */
+function currentGroup(run: Run, telemetry: TelemetryData): number | null {
+  if (run.sentGroup !== null && now() - run.sentGroup.at < AUTO_GROUP_PICK_ECHO_MS) return run.sentGroup.groupNum;
+
+  return typeof telemetry.CamGroupNumber === "number" ? telemetry.CamGroupNumber : null;
+}
+
 function dropOldCarried(run: Run, at: number): void {
   run.carried = run.carried.filter((pick) => at - pick.at < AUTO_GROUP_PICK_ECHO_MS);
 }
@@ -501,11 +585,35 @@ function carNumberRawOf(carIdx: number): number | null {
   return sessionInfo ? getCarNumberRawFromSessionInfo(sessionInfo, carIdx) : null;
 }
 
+/** Whether the session's roster has a car with this `CarNumberRaw`. */
+function isCarInSession(carNumberRaw: number): boolean {
+  const sessionInfo = getController().getSessionInfo() as {
+    DriverInfo?: { Drivers?: ReadonlyArray<{ CarNumberRaw?: number }> };
+  } | null;
+
+  return sessionInfo?.DriverInfo?.Drivers?.some((driver) => driver.CarNumberRaw === carNumberRaw) ?? false;
+}
+
+/**
+ * {@link carriedGroup} as the pick's source: an error while the group is
+ * worked out must not cost the user the pick, which then goes out as it is.
+ */
+function carriedGroupOrNone(carNumberRaw: number): CarPickGroup | null {
+  try {
+    return carriedGroup(carNumberRaw);
+  } catch (err) {
+    active?.logger.warn(`Auto group: no group for a car pick, sent as it is: ${describeError(err)}`);
+
+    return null;
+  }
+}
+
 /**
  * The group a car pick takes along (#1989), as it goes out: the run's next
- * one. Null, and so a pick like any other, with no
- * telemetry, or when the pick changes no car: the car is
- * the one on camera, or the one a carried pick has just sent it to.
+ * one. Null, and so a pick like any other, with no telemetry, for a car the
+ * session does not have (no change to it would ever show), or for the car on
+ * camera. A repeat of the pick still on its way sends that pick's group again:
+ * the angle on screen, which it would keep otherwise, is still the old one.
  *
  * With no other group to go to, the pick goes out as it is but still counts as
  * carried, so the change to its car asks for nothing.
@@ -520,12 +628,17 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
 
   if (!telemetry || typeof carIdx !== "number" || carIdx < 0) return null;
 
+  if (!isCarInSession(carNumberRaw)) return null;
+
   dropOldCarried(run, now());
 
-  if (carNumberRaw === (run.carried.at(-1)?.carNumberRaw ?? carNumberRawOf(carIdx))) return null;
+  const pending = run.carried.at(-1);
 
-  const currentGroup = typeof telemetry.CamGroupNumber === "number" ? telemetry.CamGroupNumber : null;
-  const target = pickAutoGroup(autoGroupTargets(run, false), currentGroup, run.pick, run.lastPicked);
+  if (pending?.carNumberRaw === carNumberRaw) return { groupNum: pending.groupNum, sent: () => {} };
+
+  if (pending === undefined && carNumberRaw === carNumberRawOf(carIdx)) return null;
+
+  const target = pickAutoGroup(autoGroupTargets(run, false), currentGroup(run, telemetry), run.pick, run.lastPicked);
 
   return {
     groupNum: target?.groupNum ?? null,
@@ -536,10 +649,11 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
       // earlier car change would name that car.
       clearTimer(run);
       run.trigger++;
-      run.carried.push({ carNumberRaw, at: now() });
+      run.carried.push({ carNumberRaw, groupNum: target?.groupNum ?? null, at: now() });
 
       if (target === null) return;
 
+      run.sentGroup = { groupNum: target.groupNum, at: now() };
       run.lastPicked = target.groupName;
       run.logger.info("Camera group switched automatically");
       run.logger.debug(
@@ -697,11 +811,11 @@ function sendAuto(run: Run, trigger: number, car: number): void {
     keep = { carNumberRaw };
   }
 
-  const currentGroup = typeof telemetry.CamGroupNumber === "number" ? telemetry.CamGroupNumber : null;
-  const target = pickAutoGroup(autoGroupTargets(run, false), currentGroup, run.pick, run.lastPicked);
+  const group = currentGroup(run, telemetry);
+  const target = pickAutoGroup(autoGroupTargets(run, false), group, run.pick, run.lastPicked);
 
   if (target === null) {
-    run.logger.debug(`Auto group: no other group to switch to (camera in group ${currentGroup}), nothing sent`);
+    run.logger.debug(`Auto group: no other group to switch to (camera in group ${group}), nothing sent`);
 
     return;
   }
@@ -718,9 +832,15 @@ function sendAuto(run: Run, trigger: number, car: number): void {
       ? `switchPos(${CameraFocusMode[keep.focus]}), keeping the director focus`
       : `switchNum(carNumberRaw ${keep.carNumberRaw}), keeping the car`;
 
-  if (success) run.lastPicked = target.groupName;
+  if (success) {
+    const at = now();
 
-  if (success && "focus" in keep) run.focusSentAt = now();
+    run.lastPicked = target.groupName;
+    run.sentGroup = { groupNum: target.groupNum, at };
+
+    if ("focus" in keep) run.focusSentAt = at;
+    else run.named.push({ carNumberRaw: keep.carNumberRaw, at });
+  }
 
   run.logger.info(success ? "Camera group switched automatically" : "Automatic camera group switch failed");
   run.logger.debug(`Result: ${success}, ${sent}, group: ${target.groupNum} (${target.groupName}), pick: ${run.pick}`);

@@ -31,6 +31,7 @@ import {
   _resetAutoGroup,
   AUTO_GROUP_FOCUS_ECHO_MS,
   AUTO_GROUP_HOLD_RETRY_MS,
+  AUTO_GROUP_OWN_ECHO_MS,
   AUTO_GROUP_PICK_ECHO_MS,
   AUTO_GROUP_POLL_MS,
   AUTO_GROUP_SUBSCRIBER_ID,
@@ -1871,5 +1872,132 @@ describe("a car pick carries the group (#1989)", () => {
     vi.advanceTimersByTime(AUTO_GROUP_HOLD_RETRY_MS * 2);
 
     expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+  });
+
+  it("never answers a change to another car while a pick is on its way", () => {
+    start("key-a", TVS, "in-order");
+    sendCarNumber(102);
+    // The director's cut to car 5 was under way when the pick went out.
+    fake.controller.camera(5, G.Nose);
+    show(2, G.TV1);
+
+    expect(switchNum).toHaveBeenCalledExactlyOnceWith(102, G.TV1, 0);
+  });
+
+  it("sends the same group again for a repeat of the pick still on its way", () => {
+    start("key-a", TVS, "in-order");
+    sendSwitchByCarNumber(104, "104", reads);
+    sendSwitchByCarNumber(104, "104", reads);
+    show(4, G.TV1);
+    sendCarNumber(105);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [104, G.TV1, 0],
+      [105, G.TV2, 0],
+    ]);
+  });
+
+  it("never sends the group of a pick on its way to the next car", () => {
+    fake.controller.setCamera(1, G.TV1);
+    start("key-a", ["TV1", "TV2"], "in-order");
+    sendCarNumber(104);
+    sendCarNumber(105);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV2, 0],
+      [105, G.TV1, 0],
+    ]);
+  });
+
+  it("goes by telemetry's group again once the sent one shows, and once it is too old", () => {
+    fake.controller.setCamera(1, G.TV1);
+    start("key-a", ["TV1", "TV2"], "in-order");
+    sendCarNumber(104);
+    show(4, G.TV2);
+    // The user puts the camera back in TV1 by hand.
+    fake.controller.camera(4, G.TV1);
+    sendCarNumber(105);
+    expect(switchNum).toHaveBeenLastCalledWith(105, G.TV2, 0);
+
+    vi.advanceTimersByTime(AUTO_GROUP_PICK_ECHO_MS);
+    sendCarNumber(103);
+    expect(switchNum).toHaveBeenLastCalledWith(103, G.TV2, 0);
+  });
+
+  it("sends a car the session does not have as it is, and keeps its place in the list", () => {
+    start("key-a", TVS, "in-order");
+    sendSwitchByCarNumber(12, "12", reads);
+    show(4, G.Nose);
+
+    expect(switchNum.mock.calls).toEqual([
+      [12, G.Nose, 1],
+      [104, G.TV1, 0],
+    ]);
+  });
+
+  it("sends the pick as it is when working out its group throws", () => {
+    start("key-a", TVS, "in-order");
+    fake.controller.getCurrentTelemetry.mockImplementationOnce(() => {
+      throw new Error("read failed");
+    });
+    sendCarNumber(104);
+
+    expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, 0, 0);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  describe("Switch by Position in a replay", () => {
+    const POSITIONS = { CarIdxPosition: [0, 1, 2, 4, 3], IsReplayPlaying: true };
+
+    it("leaves the group to the car change when the positions are the live field's", () => {
+      fake.controller.setCamera(1, G.Nose, { ...POSITIONS, ReplayFrameNumEnd: 50_000 });
+      start("key-a", TVS, "in-order");
+      sendSwitchByPosition(3, reads);
+      expect(switchPos).toHaveBeenCalledExactlyOnceWith(3, G.Nose, 1);
+
+      // The replay's P3 was car 2, not the live car 4.
+      show(2, G.Nose);
+      expect(switchNum).toHaveBeenCalledExactlyOnceWith(102, G.TV1, 0);
+    });
+
+    it("carries the group at the live edge, and anywhere in a saved replay", () => {
+      fake.controller.setCamera(1, G.Nose, { ...POSITIONS, ReplayFrameNumEnd: 10 });
+      start("key-a", TVS, "in-order");
+      sendSwitchByPosition(3, reads);
+      expect(switchPos).toHaveBeenLastCalledWith(3, G.TV1, 0);
+
+      (fake.controller.sessionInfo as { WeekendInfo?: unknown }).WeekendInfo = { SimMode: "replay" };
+      fake.controller.setCamera(1, G.Nose, { ...POSITIONS, ReplayFrameNumEnd: 50_000 });
+      sendSwitchByPosition(2, reads);
+      expect(switchPos).toHaveBeenLastCalledWith(2, G.TV2, 0);
+    });
+  });
+});
+
+describe("the run's own switch landing late (#1989)", () => {
+  it("is no car change, so two quick cuts cannot answer each other for ever", () => {
+    start("key-a", TVS, "in-order");
+    fake.controller.camera(4, G.Nose);
+    fake.controller.camera(5, G.Nose);
+    // Each message lands after the camera moved on: back to 4, then to 5.
+    fake.controller.camera(4, G.TV1);
+    fake.controller.camera(5, G.TV2);
+    vi.advanceTimersByTime(LATER_MS);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [105, G.TV2, 0],
+    ]);
+  });
+
+  it("stops counting after its window: a change back to the car is answered again", () => {
+    start("key-a", TVS, "in-order");
+    fake.controller.camera(4, G.Nose);
+    fake.controller.camera(5, G.TV1);
+    vi.advanceTimersByTime(AUTO_GROUP_OWN_ECHO_MS);
+    fake.controller.camera(4, G.TV2);
+
+    expect(switchNum).toHaveBeenLastCalledWith(104, G.TV3, 0);
   });
 });

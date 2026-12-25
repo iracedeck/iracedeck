@@ -34,6 +34,8 @@ import {
   getCarNumberFromSessionInfo,
   getCarNumberRawByCarNumber,
   getCarNumberRawFromSessionInfo,
+  isReplayOnlySession,
+  REPLAY_LIVE_EDGE_MAX_FRAMES,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
@@ -339,9 +341,22 @@ function sendCar(
 /**
  * The raw number of the car in race position `position` by iRacing's official
  * order (`CarIdxPosition`), the order `switchPos` resolves; null when no car
- * or no roster entry is found.
+ * or no roster entry is found. Null too in a live session's replay away from
+ * its live edge: `CarIdxPosition` there is the live field's, not the one on
+ * screen (#1281), so the car iRacing picks may be another.
  */
 function carNumberRawInPosition(position: number, telemetry: TelemetryData, sessionInfo: unknown): number | null {
+  const { IsReplayPlaying, ReplayFrameNumEnd } = telemetry;
+
+  if (IsReplayPlaying && !isReplayOnlySession(sessionInfo)) {
+    const atLiveEdge =
+      typeof ReplayFrameNumEnd === "number" &&
+      ReplayFrameNumEnd >= 0 &&
+      ReplayFrameNumEnd <= REPLAY_LIVE_EDGE_MAX_FRAMES;
+
+    if (!atLiveEdge) return null;
+  }
+
   // 0 is what every car without a position reads, so it names none.
   const carIdx = position > 0 ? (telemetry.CarIdxPosition?.indexOf(position) ?? -1) : -1;
 

@@ -1,5 +1,5 @@
 /**
- * The camera group a car pick takes along (#1989, decision 6 of
+ * The camera group a car pick takes along (#1989, decision 2 of
  * `docs/superpowers/specs/2026-12-23-issue-1989-auto-group-speed.md`).
  *
  * iRacing's camera broadcast names the car and the group in one message, so a
