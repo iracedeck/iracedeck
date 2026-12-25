@@ -37,7 +37,7 @@ Three of its steps do something rather than only explain it: one press turns on 
 
 <SettingsShot file="general.png" alt="The General tab of the iRaceDeck Settings window" />
 
-Behaviour that affects every key you press.
+Settings that apply across the whole plugin.
 
 **Focus iRacing** brings iRacing to the foreground before iRaceDeck sends input, so a press isn't lost to whatever window happened to have focus. **Always** (the default) does it before every press; **When required** does it only before a keyboard binding, a chat command or a touch-strip gesture that taps a binding — a key that talks to iRacing over its own API arrives whatever has focus, and a binding set to a SimHub role is handed to SimHub rather than pressed here, so neither pulls the sim over your window; **Never** turns it off. A single key can override it in its own Common Settings, to always or never bring iRacing forward. See [Focus iRacing Window](/docs/features/focus-iracing-window/).
 
@@ -46,6 +46,20 @@ Behaviour that affects every key you press.
 **Dual-press** governs the keys and dials that do one thing on a tap and another on a hold. The **long-press threshold** is how long you must hold a key or dial before it counts as a long press, and it applies to every long press: the setup keys, the dials, Car Control's Wipers and Visor, the Pit Crew Corner Names key and the Press Sounds double bleep — shorter feels snappier, longer is more forgiving if you catch keys accidentally. **Directions** picks which way a tap goes on a setup key's View sub-mode; the hold always fires the opposite.
 
 **Press Sounds** plays a single short bleep when a press acts as a tap and a double bleep when a held key or dial reaches the long-press threshold, so you can hear a press land without looking at the deck. **Press sound** picks **No sound** (the default), **Taps**, **Long-press** or **Both**, and the **Test tap** and **Test long press** buttons let you hear each one before you choose, whatever the setting says. A real press makes a sound only when it starts while iRacing is connected, at your Radar volume. See [Press Sounds](/docs/features/press-sounds/).
+
+<span id="delays"></span>**Replay jump playback** chooses what the replay does once a jump has landed — Replay Control's [Jump to Fastest Lap](/docs/actions/view-camera/replay-control/#jump-to-fastest-lap) and [Jump to Race Start](/docs/actions/view-camera/replay-control/#jump-to-race-start), or a Replay Markers [Previous / Next Marker](/docs/actions/view-camera/replay-markers/#next-marker) jump from a key or the dial:
+
+- **Remember state** — the default. The replay carries on exactly as it was before the press: paused stays paused, and normal speed, slow motion, fast-forward and rewind continue at the same speed from the new spot.
+- **Play** — the replay always plays at normal speed.
+- **Stopped** — the replay always pauses on the new spot.
+
+A replay that is moving is paused for the jump, and the setting is applied only once it has arrived. A jump across a long replay takes iRacing a while, and it is waited for as long as iRacing is still getting there. If the replay stops short of the new spot and stays there for three seconds (or four times **Fastest Lap Search Delay**, if that is longer), it is left paused where it stopped, whatever this setting says. Pressing another Replay Control key during a jump cancels it, and that key's command stands: a speed you pick mid-jump is not overwritten. A key that switches the camera is the exception: Replay Control's car keys, Camera Controls' keys and the Car Selector's car keys do not stop a jump, but wait for it to land and for this setting to be applied, and then switch the camera. The one exception to the exception is the search Jump to Fastest Lap and Jump to Race Start make when the lap was never recorded: while it searches, a key that changes the car stops the search instead: the replay goes back to the frame and the speed it had when that search began, and then the camera switches. Replay Control's other jumps — Next / Previous Session, Lap and Incident, Jump to Beginning, Jump to Live and Jump to My Car — do not follow this setting.
+
+**Incident markers** adds a [replay marker](/docs/actions/view-camera/replay-markers/#markers-at-your-own-incidents) by itself, five seconds before each of your own incidents of the chosen size or larger: **Off** (the default), **1x and up**, **2x and up** or **4x and up**. Incident points gained within ten seconds of the first one count as one incident.
+
+**Fastest Lap Search Delay** is how long Replay Control's *Jump to Fastest Lap* waits between steps when it has to search the replay for the lap — a lap iRaceDeck recorded while it was driven is a single jump and needs no search. iRacing resolves each lap boundary after the fact, so too short a delay leaves the cursor parked mid-lap, and each step may take up to four times the delay to settle before the search gives up (the single jump to a recorded lap waits at least three seconds). Longer tracks and slower machines may need more than the default. *Jump to Race Start* uses the same delay when it has to search the replay for the race start.
+
+The three **Chat** delays are timing, and **the defaults suit most machines**: come here only if something misbehaves. They space out the steps of sending a chat message: opening the box, pasting, pressing Enter, closing. Two symptoms worth recognising: text arriving empty or half-typed usually means the paste-to-Enter delay is too short, and the chat box keeping focus after you send means the Enter-to-close delay is. Raise them on a slower machine, or if a clipboard manager gets in the way.
 
 **Usage data** is off unless you turn it on. **Share usage data** sends iracedeck.com a small daily summary of how you use it, under a random ID made on this computer, and a short anonymous note about each session, such as the track, the car and roughly how long. New versions may add to what's shared; the card names whatever was added since you said yes, and the Privacy page lists every addition. It never sends your name, your iRacing account or session IDs, or anything you typed. **See exactly what's sent** shows the next send and the last one, exactly as they are; **Reset my ID** carries on under a new ID, and **Delete my data** asks iracedeck.com to delete every daily summary stored under this computer's IDs. If you used iRaceDeck before this setting existed, the window asks you once, the next time you open it, and never again, unless a later version wants something your yes doesn't cover. [Privacy](/privacy/) explains what is collected and why.
 
@@ -146,26 +160,6 @@ If you load many camera files, two buttons clear out the list without going name
 Both ask for a second press that says how many names will go, such as **Remove 42 groups — are you sure?**, and a button with nothing to remove is greyed out. Both keep the camera groups of the session you are in, which iRaceDeck would only record again. Nothing is ever removed by itself.
 
 Removing a name never changes a key: one set to a removed group still shows it and still switches to it.
-
-### Delays
-
-<SettingsShot file="delays.png" alt="The Delays tab, showing the chat and replay timing tunables" />
-
-Timing for the actions that drive iRacing's own interface rather than talking to it directly. **The defaults suit most machines** — come here only if something misbehaves.
-
-The three **Chat** delays space out the steps of sending a chat message: opening the box, pasting, pressing Enter, closing. Two symptoms worth recognising: text arriving empty or half-typed usually means the paste-to-Enter delay is too short, and the chat box keeping focus after you send means the Enter-to-close delay is. Raise them on a slower machine, or if a clipboard manager gets in the way.
-
-**Replay jump playback** and **Incident markers** are preferences, not timings. **Replay jump playback** chooses what the replay does once a jump has landed — Replay Control's [Jump to Fastest Lap](/docs/actions/view-camera/replay-control/#jump-to-fastest-lap) and [Jump to Race Start](/docs/actions/view-camera/replay-control/#jump-to-race-start), or a Replay Markers [Previous / Next Marker](/docs/actions/view-camera/replay-markers/#next-marker) jump from a key or the dial:
-
-- **Remember state** — the default. The replay carries on exactly as it was before the press: paused stays paused, and normal speed, slow motion, fast-forward and rewind continue at the same speed from the new spot.
-- **Play** — the replay always plays at normal speed.
-- **Stopped** — the replay always pauses on the new spot.
-
-A replay that is moving is paused for the jump, and the setting is applied only once it has arrived. A jump across a long replay takes iRacing a while, and it is waited for as long as iRacing is still getting there. If the replay stops short of the new spot and stays there for three seconds (or four times **Fastest Lap Search Delay**, if that is longer), it is left paused where it stopped, whatever this setting says. Pressing another Replay Control key during a jump cancels it, and that key's command stands: a speed you pick mid-jump is not overwritten. A key that switches the camera is the exception: Replay Control's car keys, Camera Controls' keys and the Car Selector's car keys do not stop a jump, but wait for it to land and for this setting to be applied, and then switch the camera. The one exception to the exception is the search Jump to Fastest Lap and Jump to Race Start make when the lap was never recorded: while it searches, a key that changes the car stops the search instead: the replay goes back to the frame and the speed it had when that search began, and then the camera switches. Replay Control's other jumps — Next / Previous Session, Lap and Incident, Jump to Beginning, Jump to Live and Jump to My Car — do not follow this setting.
-
-**Incident markers** adds a [replay marker](/docs/actions/view-camera/replay-markers/#markers-at-your-own-incidents) by itself, five seconds before each of your own incidents of the chosen size or larger: **Off** (the default), **1x and up**, **2x and up** or **4x and up**. Incident points gained within ten seconds of the first one count as one incident.
-
-**Fastest Lap Search Delay** is how long Replay Control's *Jump to Fastest Lap* waits between steps when it has to search the replay for the lap — a lap iRaceDeck recorded while it was driven is a single jump and needs no search. iRacing resolves each lap boundary after the fact, so too short a delay leaves the cursor parked mid-lap, and each step may take up to four times the delay to settle before the search gives up (the single jump to a recorded lap waits at least three seconds). Longer tracks and slower machines may need more than the default. *Jump to Race Start* uses the same delay when it has to search the replay for the race start.
 
 ### SimHub
 
