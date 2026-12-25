@@ -123,6 +123,14 @@ export interface UsageDataStatus {
 export interface UsageDataPreview {
   readonly status: UsageDataStatus;
   /**
+   * Every install ID this computer's daily summaries were or are sent under
+   * and Delete my data would name: the current one first, then the retired
+   * ones, newest first. Kept apart from the report bodies because those need
+   * not carry one: after an opt-out only the last sent request is left, and
+   * one with session notes alone has no ID (#1931).
+   */
+  readonly installIds: readonly string[];
+  /**
    * The request body that would be sent now (the sealed days and session
    * reports in the queue), or `null` when nothing is waiting. Always `null`
    * while `status.state` is `off`.

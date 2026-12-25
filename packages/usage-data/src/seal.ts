@@ -21,6 +21,7 @@
  * held and folds the rest into one `other` value.
  */
 import type { UnitSystem } from "@iracedeck/app-constants";
+import { canSendByScanCode } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
 import { GlobalSettingsSchema, KeyBindingValueSchema, SimHubBindingValueSchema } from "@iracedeck/settings";
@@ -81,8 +82,10 @@ export function reportedMinutes(minutes: number): number {
 
 /**
  * How a stored binding value is set, never what it is: `simhub` for a SimHub
- * role binding, `keyboard` for a keyboard shortcut, `unbound` for anything
- * else (absent, empty, unparsable). Accepts the JSON string the Property
+ * role binding, `keyboard` for a keyboard shortcut iRaceDeck can send,
+ * `unbound` for anything else: absent, empty, unparsable, or a shortcut with no
+ * scan code (`canSendByScanCode`), which the binding dispatcher reads as
+ * unbound too (#1495). Accepts the JSON string the Property
  * Inspector writes and an already-parsed object, as `deck-core`'s
  * `parseBinding` does, through the same `@iracedeck/settings` schemas.
  */
@@ -105,7 +108,9 @@ export function bindingStateOf(raw: unknown): BindingState {
     return SimHubBindingValueSchema.safeParse(value).success ? "simhub" : "unbound";
   }
 
-  return KeyBindingValueSchema.safeParse(value).success ? "keyboard" : "unbound";
+  const keyboard = KeyBindingValueSchema.safeParse(value);
+
+  return keyboard.success && canSendByScanCode(keyboard.data) ? "keyboard" : "unbound";
 }
 
 // ---------------------------------------------------------------------------

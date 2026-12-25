@@ -14,9 +14,9 @@
  *  - "See exactly what's sent", a read-only viewer with *Next send* and *Last
  *    sent* tabs pretty-printing the JSON of `GET /usage/preview`; while
  *    sharing is off, the off note and, when something was sent, the last
- *    accepted request, so the install ID the Privacy page asks for stays
- *    readable after an opt-out when that request carried an install report
- *    (one with session notes alone has no ID);
+ *    accepted request. Above the JSON, on or off, it names this computer's
+ *    install IDs, which the Privacy page asks for in a request for a copy: a
+ *    last request with session notes alone carries none (#1931);
  *  - "Reset my ID" (no confirm, spec §6.2) and "Delete my data" (inline
  *    confirm), each one `sendToPlugin` frame naming only its event.
  *
@@ -86,6 +86,8 @@ export const USAGE_DATA_COPY = Object.freeze({
   today: "Today so far: still being collected, sent after the day ends",
   nothingWaiting: "Nothing is waiting to be sent.",
   sentOn: (date: string) => `Sent ${date}`,
+  oneId: "This computer's ID:",
+  manyIds: "This computer's IDs, newest first:",
 });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -128,6 +130,8 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
 
   if (!Array.isArray(status.additions) || !status.additions.every(isAdditionNotice)) return undefined;
 
+  if (!Array.isArray(preview.installIds) || !preview.installIds.every((id) => typeof id === "string")) return undefined;
+
   const lastSent = preview.lastSent as Partial<NonNullable<UsageDataPreview["lastSent"]>> | null | undefined;
 
   if (lastSent !== null && (typeof lastSent !== "object" || typeof lastSent?.date !== "string")) return undefined;
@@ -140,6 +144,7 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
       hasId: status.hasId,
       additions: status.additions.map(({ version, text }) => ({ version, text })),
     },
+    installIds: [...preview.installIds],
     nextSend: preview.nextSend ?? null,
     today: preview.today ?? null,
     lastSent: lastSent ? { date: lastSent.date as string, envelope: lastSent.envelope ?? null } : null,
@@ -325,11 +330,11 @@ export class UsageData extends HTMLElement {
       if (!preview) {
         viewer = this.loaded.kind;
       } else if (preview.status.state === "off") {
-        viewer = { tab: "off", lastSent: preview.lastSent };
+        viewer = { tab: "off", ids: preview.installIds, lastSent: preview.lastSent };
       } else if (this.viewerTab === "next") {
-        viewer = { tab: "next", nextSend: preview.nextSend, today: preview.today };
+        viewer = { tab: "next", ids: preview.installIds, nextSend: preview.nextSend, today: preview.today };
       } else {
-        viewer = { tab: "last", lastSent: preview.lastSent };
+        viewer = { tab: "last", ids: preview.installIds, lastSent: preview.lastSent };
       }
     }
 
@@ -448,14 +453,16 @@ export class UsageData extends HTMLElement {
     if (preview.status.state === "off") {
       viewer.appendChild(note(USAGE_DATA_COPY.off));
 
-      // The last accepted request outlives an opt-out, and its envelope is
-      // where the install ID shows when it carried an install report (session
-      // notes alone carry none): a user asking for a copy of their data reads
-      // it here, without switching sharing back on.
+      // Both outlive an opt-out: a user asking for a copy of their data reads
+      // the ID here, without switching sharing back on.
+      if (preview.installIds.length > 0) viewer.appendChild(installIds(preview.installIds));
+
       if (preview.lastSent !== null) viewer.appendChild(lastSentPanel(preview.lastSent));
 
       return viewer;
     }
+
+    if (preview.installIds.length > 0) viewer.appendChild(installIds(preview.installIds));
 
     const tabs = document.createElement("div");
     tabs.className = "ird-usage-tabs";
@@ -553,6 +560,24 @@ function additions(notices: readonly UsageDataAdditionNotice[]): HTMLDivElement 
   }
 
   box.append(lead, list);
+
+  return box;
+}
+
+/** This computer's install IDs, as text to copy: a lead line, then one per line. */
+function installIds(ids: readonly string[]): HTMLDivElement {
+  const box = document.createElement("div");
+  box.className = "ird-usage-ids";
+
+  const list = document.createElement("ul");
+
+  for (const id of ids) {
+    const item = document.createElement("li");
+    item.textContent = id;
+    list.appendChild(item);
+  }
+
+  box.append(note(ids.length === 1 ? USAGE_DATA_COPY.oneId : USAGE_DATA_COPY.manyIds), list);
 
   return box;
 }

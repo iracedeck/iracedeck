@@ -262,6 +262,7 @@ function answerJson(res: ServerResponse, produce: () => Promise<unknown>, fallba
  */
 export const USAGE_PREVIEW_FALLBACK: UsageDataPreview = Object.freeze({
   status: Object.freeze({ state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] }),
+  installIds: [],
   nextSend: null,
   today: null,
   lastSent: null,

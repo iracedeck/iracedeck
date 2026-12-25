@@ -583,7 +583,7 @@ flowchart TB
   udata --> eb
   udata --> appc
   udata --> futils
-  udata -.-> dc
+  udata --> dc
   uend --> ureport
 
   sdk --> pinat
