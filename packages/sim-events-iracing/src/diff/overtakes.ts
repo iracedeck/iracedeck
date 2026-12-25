@@ -816,8 +816,12 @@ type QuietWindowTick = {
  *
  * - the player's position has not changed for {@link OVERTAKE_HOLD_MS};
  * - the player is past the pits ({@link isPastThePits});
- * - after a net change, the neighbour on its side is at least
- *   {@link OVERTAKE_MIN_GAP_M} away, as for any gain or loss.
+ * - when an `overtake.*` is due, the car now next to the player on the side of
+ *   the change is not one of the cars it is about, or is at least
+ *   {@link OVERTAKE_MIN_GAP_M} away: that place is still contested otherwise. A
+ *   car that only follows closely holds nothing back, and neither the
+ *   pitted-cars line nor a silent close waits for a gap, so the reference
+ *   follows on time (#1942).
  *
  * What is compared is `pitCycle.settled`, the standing before the window, with
  * the last standing that held inside it: this tick's, except at the cap. A
@@ -879,7 +883,23 @@ function stepQuietWindow(
     net === 0 || !isLive ? -1 : findNeighbour(net > 0 ? "behind" : "ahead", tick, currentPos, classSpace);
   const gapMeters = computeGapMeters(tick.telemetry, playerCarIdx, neighbourIdx, tick.trackLengthMeters);
 
-  if (!capped && gapMeters !== undefined && gapMeters < OVERTAKE_MIN_GAP_M) return NO_CROSSINGS;
+  const pitted = cars.some((car) => car.cause === "pit");
+  const racing = cars.some((car) => car.cause === "racing");
+  const due: (typeof OVERTAKES_EVENTS)[number] | null =
+    net > 0
+      ? pitted && !racing
+        ? "position.pittedCarsPassed"
+        : "overtake.completed"
+      : net < 0 && !(cars.length > 0 && cars.every((car) => car.cause === "pit"))
+        ? "overtake.lost"
+        : null;
+  const contested =
+    (due === "overtake.completed" || due === "overtake.lost") &&
+    gapMeters !== undefined &&
+    gapMeters < OVERTAKE_MIN_GAP_M &&
+    cars.some((car) => car.carIdx === neighbourIdx);
+
+  if (!capped && contested) return NO_CROSSINGS;
 
   // The change since the held standing, at the cap: its cars, read here so
   // nothing after the publish can throw.
@@ -888,8 +908,6 @@ function stepQuietWindow(
     younger > 0 &&
     changedSides(held, positions, "gained", playerCarIdx, screen, runUnit).some((car) => car.cause === "retirement");
 
-  const pitted = cars.some((car) => car.cause === "pit");
-  const racing = cars.some((car) => car.cause === "racing");
   const standing = {
     position: held.position,
     previousPosition: before.position,
@@ -901,9 +919,9 @@ function stepQuietWindow(
   // the cap until the player left it.
   const sustained = (isLive ? now : window.changedAt) - window.heldSince;
 
-  if (net > 0 && pitted && !racing) {
+  if (due === "position.pittedCarsPassed") {
     tick.emit({ event: "position.pittedCarsPassed", data: { places: net, ...standing } });
-  } else if (net > 0) {
+  } else if (due === "overtake.completed") {
     tick.emit({
       event: "overtake.completed",
       data: {
@@ -918,7 +936,7 @@ function stepQuietWindow(
       },
     });
     slice.lastConfirmedCarIdx = neighbourIdx;
-  } else if (net < 0 && !(cars.length > 0 && cars.every((car) => car.cause === "pit"))) {
+  } else if (due === "overtake.lost") {
     tick.emit({
       event: "overtake.lost",
       data: {

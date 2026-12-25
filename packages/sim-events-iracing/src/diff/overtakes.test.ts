@@ -2419,6 +2419,8 @@ function raceBesideThePits(landmarks: PitCycleLandmarks | null = null): ReturnTy
 
 const names = (events: PendingEvent[]): string[] => events.map((e) => e.event);
 
+/** P3 past car 3, car 4 right behind the player on the road. */
+const CAR4_BEHIND = [1, 2, PLAYER_IDX, 4, 3, 5] as const;
 /** P4 with car 4 past the player and the player past car 3. */
 const CAR4_FOR_CAR3 = [1, 2, 4, PLAYER_IDX, 3, 5] as const;
 
@@ -2877,24 +2879,80 @@ describe("diffOvertakes — when the quiet window closes (#943, #1990)", () => {
     expect(race.events.map((e) => e.data)).toMatchObject([{ places: 2, position: 2 }]);
   });
 
-  it("not while the car on the side of the change is within 10 m", () => {
-    const race = pitCycleRace(P4);
+  describe("the 10 m gap", () => {
+    /** Puts a car `offset` of a lap from the player; 0.005 is 5 m. */
     const close =
       (carIdx: number, offset: number) =>
       (t: TelemetryData): void => {
         const pct = t.CarIdxLapDistPct as number[];
+
         pct[carIdx] = pct[PLAYER_IDX]! + offset;
       };
 
-    race.at(P3, PASS_AT, { stall: [3] });
-    race.at(P3, QUIET_AT, { stall: [3], mutate: close(3, -0.005) });
+    it("holds back a pass while a car passed is still within it", () => {
+      const race = pitCycleRace(P4);
+      // Car 2 in its stall, car 3 racing and now right behind.
+      const p2 = [1, PLAYER_IDX, 3, 2, 4, 5];
 
-    expect(race.events).toEqual([]);
+      race.at(p2, PASS_AT, { stall: [2] });
+      race.at(p2, QUIET_AT, { stall: [2], mutate: close(3, -0.005) });
 
-    // A car close ahead is on the other side of a gain.
-    race.at(P3, QUIET_AT + 1, { stall: [3], mutate: close(2, 0.005) });
+      expect(race.events).toEqual([]);
 
-    expect(names(race.events)).toEqual(["position.pittedCarsPassed"]);
+      race.at(p2, QUIET_AT + 1, { stall: [2] });
+
+      expect(names(race.events)).toEqual(["overtake.completed"]);
+    });
+
+    it("holds back a loss while a car that got past is still within it", () => {
+      const race = pitCycleRace(P4);
+      const p6 = [1, 2, 3, 4, 5, PLAYER_IDX];
+
+      race.at(p6, PASS_AT, { lane: [4] });
+      race.at(p6, QUIET_AT, { mutate: close(5, 0.005) });
+
+      expect(race.events).toEqual([]);
+
+      race.at(p6, QUIET_AT + 1);
+
+      expect(names(race.events)).toEqual(["overtake.lost"]);
+    });
+
+    it("never holds back a pass for a car that only follows closely", () => {
+      const race = pitCycleRace([1, 2, 3, PLAYER_IDX, 5, 4]);
+      const p2 = [1, PLAYER_IDX, 5, 2, 3, 4];
+
+      race.at(p2, PASS_AT, { stall: [3] });
+      race.at(p2, QUIET_AT, { stall: [3], mutate: close(5, -0.005) });
+
+      expect(names(race.events)).toEqual(["overtake.completed"]);
+    });
+
+    it.each([
+      { name: "a racing car that follows closely", order: CAR4_BEHIND, carIdx: 4 },
+      { name: "the pitted car itself", order: P3, carIdx: 3 },
+    ])("never holds back the pitted-cars line, for $name", ({ order, carIdx }) => {
+      const race = pitCycleRace(P4);
+
+      race.at(order, PASS_AT, { stall: [3] });
+      race.at(order, QUIET_AT, { stall: [3], mutate: close(carIdx, -0.005) });
+
+      expect(names(race.events)).toEqual(["position.pittedCarsPassed"]);
+    });
+
+    it("never holds a silent loss open: passing that car back on the road is a pass (#1942)", () => {
+      const race = pitCycleRace(P4);
+
+      race.at(P5, PASS_AT, { lane: [4] });
+      race.at(P5, QUIET_AT, { mutate: close(4, 0.005) });
+
+      expect(race.state.pitCycle.window).toBeNull();
+
+      race.at(P4, 30_000);
+      race.at(P4, 30_000 + OVERTAKE_HOLD_MS);
+
+      expect(names(race.events)).toEqual(["overtake.completed"]);
+    });
   });
 
   it("reads the pit lane's span forward across start/finish", () => {
