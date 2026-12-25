@@ -1854,6 +1854,34 @@ describe("opt-out, reset and delete (§5.7)", () => {
       expect((await h.usage.service.preview()).status.resetUnsaved).toBe(false);
     });
 
+    it("a reset that could not be written is retried each minute while intake is stopped, and sends nothing", async () => {
+      const { store, disk, control } = diskStore({ installId: ID_A, stoppedForVersion: VERSION });
+      const h = harness({ settings: ON, store });
+
+      await h.start();
+      expect((await h.usage.service.preview()).status.state).toBe("paused");
+      control.failing = true;
+      expect(await h.usage.service.reset()).toBe(false);
+
+      await h.advance(MINUTE_MS * 2);
+      expect((await h.usage.service.preview()).status.resetUnsaved).toBe(true);
+
+      control.failing = false;
+      await h.advance(MINUTE_MS);
+
+      expect(disk()?.installId).toBe(h.file().installId);
+      expect(disk()?.installId).not.toBe(ID_A);
+      expect((await h.usage.service.preview()).status.resetUnsaved).toBe(false);
+
+      // Written, so the timer ends: nothing is saved or counted while paused.
+      const saves = store.saved.length;
+
+      await h.advance(MINUTE_MS * 10);
+      expect(store.saved).toHaveLength(saves);
+      expect(h.usage.recorder.enabled).toBe(false);
+      expect(h.fetch.reports()).toEqual([]);
+    });
+
     it("the first report after an opt-in goes only once its id is on disk", async () => {
       const { store, disk } = diskStore({});
       const seen: Array<string | null | undefined> = [];

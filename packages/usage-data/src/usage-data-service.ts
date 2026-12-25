@@ -727,7 +727,8 @@ class Service implements UsageDataService {
   }
 
   /**
-   * The recorder's switch and the minute timer follow {@link collecting}.
+   * The recorder's switch follows {@link collecting}, and so does the minute
+   * timer, which also runs while a reset is unsaved: a paused run retries it too.
    * Switching on records the deck as it is into today: the recorder tracked
    * it while off, without describing it.
    */
@@ -739,9 +740,11 @@ class Service implements UsageDataService {
 
     if (switchedOn) this.recorder.recordLiveContexts();
 
-    if (on && this.minuteTimer === null) {
+    const ticking = on || (this.resetUnsaved && !this.stopped);
+
+    if (ticking && this.minuteTimer === null) {
       this.minuteTimer = this.scheduler.setInterval(() => this.minute(), MINUTE_MS);
-    } else if (!on && this.minuteTimer !== null) {
+    } else if (!ticking && this.minuteTimer !== null) {
       this.minuteTimer.cancel();
       this.minuteTimer = null;
     }
@@ -749,10 +752,15 @@ class Service implements UsageDataService {
 
   private minute(): void {
     try {
-      if (!this.collecting()) return;
-
       // The opt-out or the reset this run could not write yet.
       if (this.optOutPending() || this.resetUnsaved) this.landState();
+
+      if (!this.collecting()) {
+        // Ticking only for the reset: the timer ends once that is written.
+        this.applyCollecting();
+
+        return;
+      }
 
       const hadSession = this.capture.openSession !== null;
 
@@ -941,6 +949,7 @@ class Service implements UsageDataService {
       const landed = this.landState();
 
       this.resetUnsaved = !landed;
+      this.applyCollecting();
 
       this.logger.debug(
         landed
