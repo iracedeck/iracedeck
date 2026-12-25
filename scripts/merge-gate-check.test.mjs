@@ -168,10 +168,7 @@ describe("checkHead", () => {
 });
 
 describe("eventHeads", () => {
-  it("takes the event's own head, and the one a push left", () => {
-    const pull_request = { number: 3, head: { sha: HEAD } };
-    expect(eventHeads({ pull_request })).toEqual({ own: 3, heads: [HEAD] });
-    expect(eventHeads({ pull_request, before: OLD })).toEqual({ own: 3, heads: [HEAD, OLD] });
+  it("takes the head the signal ran at", () => {
     expect(eventHeads({ workflow_run: { head_sha: HEAD } })).toEqual({ heads: [HEAD] });
     expect(() => eventHeads({})).toThrow(/names no pull request/);
   });
@@ -195,8 +192,8 @@ describe("eventHeads", () => {
 });
 
 describe("judgeEvent", () => {
-  /** A push from `OLD` to `HEAD`, where the PRs still at the `broken` heads cannot be read. */
-  async function push(...broken) {
+  /** The hourly run over one PR at `HEAD` and one at `OLD`, where those at the `broken` heads cannot be read. */
+  async function sweep(...broken) {
     const posts = [];
     const judged = [];
     const numbers = { 7: HEAD, 8: OLD };
@@ -218,26 +215,25 @@ describe("judgeEvent", () => {
       judged: (sha) => judged.push(sha),
       gate: {},
     };
-    const event = { pull_request: { number: 7, head: { sha: HEAD } }, before: OLD };
-    return { all: await judgeEvent(event, deps, () => {}), posts, judged };
+    return { all: await judgeEvent({ schedule: "17 * * * *" }, deps, () => {}), posts, judged };
   }
 
-  it("judges the head a push left as well, and says which verdict stands", async () => {
+  it("judges every head, and says which verdict stands", async () => {
     const posts = [
       [HEAD, "pending"],
       [OLD, "pending"],
     ];
-    expect(await push()).toEqual({ all: true, posts, judged: [HEAD] });
+    expect(await sweep()).toEqual({ all: true, posts, judged: [HEAD] });
   });
 
   it("fails on one head without losing the other's verdict", async () => {
-    const left = await push(OLD);
+    const left = await sweep(OLD);
     expect(left).toMatchObject({ all: false, judged: [HEAD] });
     expect(left.posts).toEqual([
       [HEAD, "pending"],
       [OLD, "error"],
     ]);
-    const own = await push(HEAD);
+    const own = await sweep(HEAD);
     expect(own).toMatchObject({ all: false, judged: [] });
     expect(own.posts).toEqual([
       [HEAD, "error"],
@@ -252,10 +248,9 @@ describe("its workflows", () => {
   const signal = load("merge-gate-review.yml");
 
   it("run master's copy on every trigger, and check out master alone", () => {
-    // `pull_request` and `pull_request_review` would run the PR's own copy.
+    // `pull_request` and `pull_request_review` would run the PR's own copy; `pull_request_target` never starts (#2011).
     expect(Object.keys(gate.on).sort()).toEqual([
       "issue_comment",
-      "pull_request_target",
       "schedule",
       "workflow_dispatch",
       "workflow_run",
@@ -286,6 +281,8 @@ describe("its workflows", () => {
   it("are joined by the signal's name, and the job has the name the guard skips, not the check's", () => {
     expect(gate.jobs.judge.name).toBe(MERGE_GATE_JOB);
     expect(gate.on.workflow_run.workflows).toEqual([signal.name]);
+    expect(Object.keys(signal.on).sort()).toEqual(["pull_request", "pull_request_review"]);
+    expect(signal.on.pull_request.types).toEqual(["opened", "reopened", "synchronize", "edited", "closed"]);
     for (const [id, job] of Object.entries({ ...gate.jobs, ...signal.jobs }))
       expect(job.name ?? id).not.toBe(MERGE_GATE_CHECK);
   });

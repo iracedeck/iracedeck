@@ -6,10 +6,8 @@ name: Merge gate
 # change what judges it. Its commits are fetched and read as git objects; never
 # check them out or run anything of theirs here.
 on:
-  pull_request_target:
-    # `closed`, and a base changed away from master, for another pull request with
-    # the same head, which the check then speaks for alone.
-    types: [opened, reopened, synchronize, edited, closed]
+  # A pull request or a review of one changed. Not `pull_request_target`: GitHub refuses to start
+  # a public repository's workflow for it, unless a policy in its settings allows that.
   workflow_run:
     workflows: [Merge gate review]
     types: [completed]
@@ -34,11 +32,8 @@ jobs:
   judge:
     # Not "Merge gate": the script posts the check of that name on the pull request's head.
     name: Judge the review
-    # An edited title or description changes nothing here; an edited base does.
     if: >-
       github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
-      (github.event_name == 'pull_request_target' && (github.event.changes.base ||
-      (github.event.action != 'edited' && github.event.pull_request.base.ref == 'master'))) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'coderabbitai[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -73,7 +68,7 @@ jobs:
       - if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
           PR: ${{ github.event.issue.number || inputs.pr }}
         run: |
           if [ -z "$HEAD" ] && [ -n "$PR" ]; then HEAD=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha); fi

@@ -43,14 +43,13 @@ function openPrs(read) {
 
 /**
  * What an event asks to be judged: the heads, and its own PR's number where it
- * names one. A push is about the head it left too, which another PR may still
- * have. A `workflow_run` names its PR only when the branch is in this
- * repository, so it goes by its head. A run on the schedule, or by hand with no
- * number, is about every open PR into `master`.
+ * names one. A `workflow_run` names its PR only when the branch is in this
+ * repository, so it goes by its head. The head a push left is not judged again:
+ * a PR gone from it can only have made its verdict too strict, and the hourly
+ * run puts that right for another PR still there. A run on the schedule, or by
+ * hand with no number, is about every open PR into `master`.
  */
 export function eventHeads(event, read) {
-  const pr = event.pull_request;
-  if (pr) return { own: pr.number, heads: [pr.head.sha, ...(event.before ? [event.before] : [])] };
   if (event.workflow_run) return { heads: [event.workflow_run.head_sha] };
   const own = Number(event.issue?.number ?? event.inputs?.pr) || undefined;
   if (own) {

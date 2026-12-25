@@ -1,9 +1,13 @@
 name: Merge gate review
 
-# A review arrived. This runs the pull request's own copy of the file, so it
-# may do nothing: finishing is the signal merge-gate.yml follows, with
-# master's copy (#2011).
+# A pull request or a review of one changed. This runs the pull request's own
+# copy of the file, so it may do nothing: finishing is the signal merge-gate.yml
+# follows, with master's copy (#2011).
 on:
+  pull_request:
+    # `closed`, and a base changed away from master, for another pull request with
+    # the same head, which the check then speaks for alone.
+    types: [opened, reopened, synchronize, edited, closed]
   pull_request_review:
     types: [submitted, dismissed]
 
