@@ -34,7 +34,7 @@ jq --version
 | CodeRabbit CLI before the PR | `issue-lead` step 7's command plus `--api-key "$CODERABBIT_API_KEY"` (below) |
 | Deck hosts, the sim, audio, voice clips | None here. Niklas tests on the PC, from the pushed branch |
 
-**CodeRabbit's key** is an Agentic API key in the environment, never in the chat, a file or a commit. `CODERABBIT_API_KEY` holds it as a variable, or a placeholder when the real key is a network secret (header `x-coderabbitai-api-key`, for `app.coderabbit.ai` and `cli.coderabbit.ai`); `CODERABBIT_API_KEY_HEADER_ONLY=1` then has to be set too. Where the variable is missing or `coderabbit doctor` cannot reach the service, say in the PR body that the round did not run.
+**CodeRabbit's key** is an Agentic API key in the environment, never in the chat, a file or a commit. `CODERABBIT_API_KEY` holds it as a variable, or a placeholder when the real key is a network secret (header `x-coderabbitai-api-key`, for `app.coderabbit.ai` and `cli.coderabbit.ai`); `CODERABBIT_API_KEY_HEADER_ONLY=1` then has to be set too. The review needs only `cli.coderabbit.ai` allowed; `coderabbit doctor` also fails on `app.coderabbit.ai`, which a review with a key runs without. The network secret route is untested (2026-12-25). Where the variable is missing or a run fails, say in the PR body that the round did not run.
 
 ## 3. The worktree
 
