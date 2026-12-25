@@ -171,6 +171,14 @@ describe("checkHead", () => {
 describe("eventHeads", () => {
   it("takes the head the signal ran at", () => {
     expect(eventHeads({ workflow_run: { head_sha: HEAD } })).toEqual({ heads: [HEAD] });
+    const listed = (number, sha, id) => ({ number, head: { sha }, base: { repo: { id } } });
+    const run = (...pull_requests) => ({ repository: { id: 1 }, workflow_run: { head_sha: HEAD, pull_requests } });
+    expect(eventHeads(run())).toEqual({ heads: [HEAD] });
+    // A fork's PR has a number of its own repository, and one that moved on is not this event's.
+    expect(eventHeads(run(listed(9, HEAD, 2), listed(8, OLD, 1), listed(3, HEAD, 1)))).toEqual({
+      own: 3,
+      heads: [HEAD],
+    });
     expect(() => eventHeads({})).toThrow(/names no pull request/);
   });
 
@@ -181,11 +189,11 @@ describe("eventHeads", () => {
     expect(() => eventHeads({ issue: { number: 4 } }, () => undefined)).toThrow(/could not read PR #4/);
   });
 
-  it("takes every open PR's head, once each, on the schedule and by hand without a number", () => {
+  it("takes every open PR's head, once each, on the schedule, on a push to master and by hand without a number", () => {
     const pages = [Array.from({ length: 100 }, () => ({ head: { sha: OLD } })), [{ head: { sha: HEAD } }]];
     const read = (at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1];
     // By hand, a run given no inputs sends none.
-    for (const event of [{ schedule: "17 * * * *" }, { inputs: { pr: "" } }, { inputs: null }])
+    for (const event of [{ schedule: "17 * * * *" }, { after: HEAD }, { inputs: { pr: "" } }, { inputs: null }])
       expect(eventHeads(event, read)).toEqual({ heads: [OLD, HEAD] });
     pages.pop();
     expect(() => eventHeads({ inputs: null }, read)).toThrow(/page 2/);
@@ -252,10 +260,12 @@ describe("its workflows", () => {
     // `pull_request` and `pull_request_review` would run the PR's own copy; `pull_request_target` never starts (#2011).
     expect(Object.keys(gate.on).sort()).toEqual([
       "issue_comment",
+      "push",
       "schedule",
       "workflow_dispatch",
       "workflow_run",
     ]);
+    expect(gate.on.push).toEqual({ branches: ["master"] });
     const { steps } = gate.jobs.judge;
     expect(steps.filter((s) => s.uses?.startsWith("actions/checkout@")).map((s) => s.with)).toEqual([
       { ref: "master", "fetch-depth": 0, filter: "blob:none", "persist-credentials": false },
@@ -284,6 +294,9 @@ describe("its workflows", () => {
     expect(signal.jobs.signal.name).toBe(MERGE_GATE_SIGNAL);
     expect(gate.on.workflow_run.workflows).toEqual([signal.name]);
     expect(Object.keys(signal.on).sort()).toEqual(["pull_request", "pull_request_review"]);
+    // A skipped job still ends the run, and so still reaches the gate.
+    expect(signal.jobs.signal.if).toBe("github.event.action != 'edited' || github.event.changes.base");
+    expect(gate.jobs.judge.if).toContain("github.event.workflow_run.conclusion != 'skipped'");
     expect(signal.on.pull_request.types).toEqual(["opened", "reopened", "synchronize", "edited", "closed"]);
     for (const [id, job] of Object.entries({ ...gate.jobs, ...signal.jobs }))
       expect(job.name ?? id).not.toBe(MERGE_GATE_CHECK);

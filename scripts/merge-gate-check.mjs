@@ -43,21 +43,26 @@ function openPrs(read) {
 
 /**
  * What an event asks to be judged: the heads, and its own PR's number where it
- * names one. A `workflow_run` names its PR only when the branch is in this
- * repository, so it goes by its head. The head a push left is not judged again:
- * a PR gone from it can only have made its verdict too strict, and the hourly
- * run puts that right for another PR still there. A run on the schedule, or by
- * hand with no number, is about every open PR into `master`.
+ * names one. A `workflow_run` goes by its head: it names a PR only when the
+ * branch is in this repository, and may name a fork's. The head a push left is
+ * not judged again: a PR gone from it can only have made its verdict too strict,
+ * and the hourly run puts that right for another PR still there. A run on the
+ * schedule, for a push to `master` or by hand with no number is about every open
+ * PR into `master`.
  */
 export function eventHeads(event, read) {
-  if (event.workflow_run) return { heads: [event.workflow_run.head_sha] };
+  const run = event.workflow_run;
+  if (run) {
+    const pr = run.pull_requests?.find((p) => p.head.sha === run.head_sha && p.base.repo.id === event.repository.id);
+    return { own: pr?.number, heads: [run.head_sha] };
+  }
   const own = Number(event.issue?.number ?? event.inputs?.pr) || undefined;
   if (own) {
     const head = read(`repos/${HOME_REPO}/pulls/${own}`)?.head?.sha;
     if (!head) throw new Error(`could not read PR #${own}`);
     return { own, heads: [head] };
   }
-  if (!("inputs" in event) && !event.schedule) throw new Error("the event names no pull request");
+  if (!("inputs" in event) && !event.schedule && !event.after) throw new Error("the event names no pull request");
   return { heads: [...new Set(openPrs(read).map((p) => p.head.sha))] };
 }
 

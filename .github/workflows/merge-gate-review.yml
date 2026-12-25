@@ -17,6 +17,8 @@ jobs:
   signal:
     # The name the merge guard skips: it says nothing about the pull request (scripts/claude-hooks/merge-gate.mjs).
     name: Signal the merge gate
+    # An edited title or description changes nothing the gate reads; an edited base does.
+    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:

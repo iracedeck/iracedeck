@@ -14,7 +14,11 @@ on:
   # CodeRabbit's summary, which a clean later review edits instead of filing one.
   issue_comment:
     types: [created, edited]
-  # What no event brought: the signal above runs the pull request's own copy, which one could remove.
+  # `pull_request` starts nothing while the pull request conflicts, and this is what can end a conflict without a push to it.
+  push:
+    branches: [master]
+  # What no event brought: the signal above runs the pull request's own copy, which one could remove, and
+  # GitHub starts none for a head commit that says `[skip ci]` or a contributor still to be approved.
   schedule:
     - cron: '17 * * * *'
 
@@ -33,7 +37,8 @@ jobs:
     # Not "Merge gate": the script posts the check of that name on the pull request's head.
     name: Judge the review
     if: >-
-      github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'skipped') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push' ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'coderabbitai[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
