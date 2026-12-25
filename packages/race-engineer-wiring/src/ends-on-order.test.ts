@@ -121,7 +121,7 @@ const TRIGGER_AFTER_END_EXEMPTIONS: readonly TriggerAfterEndExemption[] = [
   {
     // #943: the pitted-cars line ends at pit entry like the readouts, and its
     // trigger comes from the same `diffOvertakes`, which resets on the tick
-    // `OnPitRoad` turns true, dropping an open burst, so it publishes no
+    // `OnPitRoad` turns true, dropping an open quiet window, so it publishes no
     // `position.pittedCarsPassed` after the end on that tick.
     trigger: "position.pittedCarsPassed",
     end: "pitLane.entered",

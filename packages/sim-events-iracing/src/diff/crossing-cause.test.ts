@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 import type { UnitRunner } from "../tick-steps.js";
 import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
 import {
+  carsAheadUnrankedIn,
   classifyCrossing,
-  type Crossing,
   type CrossingFacts,
   type CrossingScreen,
   detectCrossings,
@@ -150,60 +150,99 @@ describe("a car crossed on its way into the pits (#1728)", () => {
   });
 
   describe("settleAwaitedPitEntries", () => {
-    const awaiting = (): Crossing[] => [
-      { carIdx: CAR, direction: "gained", cause: "racing", awaitingPitEntrySince: NOW },
-    ];
+    const settle = (over: Partial<CrossingFacts>): ReturnType<typeof settleAwaitedPitEntries> =>
+      settleAwaitedPitEntries(new Map([[CAR, NOW]]), facts(over));
 
-    it("becomes pit on the tick the entry is confirmed", () => {
-      const held = awaiting();
-
-      settleAwaitedPitEntries(held, facts({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } }));
-
-      expect(held).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "pit" }]);
+    it("is an entry on the tick it is confirmed", () => {
+      expect(settle({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } })).toEqual([
+        { carIdx: CAR, entered: true },
+      ]);
     });
 
-    it("becomes pit for a car already in the pit lane or its stall, its confirming tick missed", () => {
+    it("is an entry for a car already in the pit lane or its stall, its confirming tick missed", () => {
       for (const place of ["pitLane", "stall"] as const) {
-        const held = awaiting();
-
-        settleAwaitedPitEntries(held, facts({ carPitPlaces: viewOf(place) }));
-
-        expect(held, place).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "pit" }]);
+        expect(settle({ carPitPlaces: viewOf(place) }), place).toEqual([{ carIdx: CAR, entered: true }]);
       }
     });
 
-    it("keeps its cause for a car towed to its stall, held where it was towed from", () => {
-      const held = awaiting();
-
-      settleAwaitedPitEntries(held, facts({ carPitPlaces: viewOf("stall"), positionFrozen: new Set([CAR]) }));
-
-      expect(held).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "racing" }]);
+    it("is none for a car towed to its stall, held where it was towed from", () => {
+      expect(settle({ carPitPlaces: viewOf("stall"), positionFrozen: new Set([CAR]) })).toEqual([
+        { carIdx: CAR, entered: false },
+      ]);
     });
 
-    it("keeps its cause once the car is back on the racing line", () => {
-      const held = awaiting();
-
-      settleAwaitedPitEntries(held, facts({ carPitPlaces: viewOf("circuit") }));
-
-      expect(held).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "racing" }]);
+    it("is none once the car is back on the racing line", () => {
+      expect(settle({ carPitPlaces: viewOf("circuit") })).toEqual([{ carIdx: CAR, entered: false }]);
     });
 
-    it("goes on waiting while the approach is open, and on a tick with no view", () => {
-      const held = awaiting();
-
-      settleAwaitedPitEntries(held, facts({ carPitPlaces: approaching() }));
-      settleAwaitedPitEntries(held, facts({ carPitPlaces: null }));
-
-      expect(held).toStrictEqual(awaiting());
+    it("says nothing while the approach is open, and on a tick with no view", () => {
+      expect(settle({ carPitPlaces: approaching() })).toEqual([]);
+      expect(settle({ carPitPlaces: null })).toEqual([]);
     });
 
-    it("leaves a crossing alone that awaited nothing, though the same car's entry is confirmed", () => {
-      const held: Crossing[] = [{ carIdx: CAR, direction: "gained", cause: "racing" }];
+    it("reads each car as a unit: one whose read throws is still awaited, and the others settle", () => {
+      const catching: UnitRunner = (emit, unit) => {
+        try {
+          unit(emit);
 
-      settleAwaitedPitEntries(held, facts({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } }));
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      const breaksOnCar1 = facts({
+        carPitPlaces: { ...viewOf("pitLane"), current: new Array<CarPitPlace | null>(8).fill(null) },
+        positionFrozen: new Set([1]),
+        heldBeforeLeavingWorld: (carIdx) => {
+          if (carIdx === 1) throw new Error("car 1 broke");
 
-      expect(held).toStrictEqual([{ carIdx: CAR, direction: "gained", cause: "racing" }]);
+          return false;
+        },
+      });
+      const inPits = { ...breaksOnCar1.carPitPlaces!, previous: new Array<CarPitPlace | null>(8).fill("pitLane") };
+
+      expect(
+        settleAwaitedPitEntries(
+          new Map([
+            [1, NOW],
+            [CAR, NOW],
+          ]),
+          { ...breaksOnCar1, carPitPlaces: inPits },
+          catching,
+        ),
+      ).toEqual([{ carIdx: CAR, entered: true }]);
     });
+
+    it("says nothing of a car that is not awaited, though its entry is confirmed", () => {
+      const entered = facts({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } });
+
+      expect(settleAwaitedPitEntries(new Map(), entered)).toEqual([]);
+    });
+  });
+});
+
+describe("carsAheadUnrankedIn (#1990)", () => {
+  /** Ranks by carIdx, the player car 0. */
+  const PLAYER_THIRD = [3, 1, 2, 4];
+  const screen: CrossingScreen = { paceCarIdx: null, carClasses: undefined, isMultiClass: false };
+
+  it("names the cars ahead that the other order does not rank, or is too short to hold", () => {
+    expect(carsAheadUnrankedIn([1, 0, 2, 0], PLAYER_THIRD, 0, screen)).toEqual([1]);
+    expect(carsAheadUnrankedIn([1, 2], PLAYER_THIRD, 0, screen)).toEqual([2]);
+    expect(carsAheadUnrankedIn([4, 1, 2, 3], PLAYER_THIRD, 0, screen)).toEqual([]);
+  });
+
+  it("leaves out the pace car, and a car of another class in a multi-class race", () => {
+    const carClasses = [10, 20, 10, 10];
+
+    expect(carsAheadUnrankedIn([1, 0, 0, 0], PLAYER_THIRD, 0, { ...screen, paceCarIdx: 1 })).toEqual([2]);
+    expect(carsAheadUnrankedIn([1, 0, 0, 0], PLAYER_THIRD, 0, { ...screen, carClasses, isMultiClass: true })).toEqual([
+      2,
+    ]);
+  });
+
+  it("names none while the order does not rank the player", () => {
+    expect(carsAheadUnrankedIn([0, 0], [0, 1], 0, screen)).toEqual([]);
   });
 });
 

@@ -51,6 +51,35 @@ describe("the General tab's Press Sounds card (#269)", () => {
   });
 });
 
+describe("the General tab's Replay and Chat cards (#2021)", () => {
+  const general = source.slice(
+    source.indexOf('id="pane-general"'),
+    source.indexOf("</section>", source.indexOf('id="pane-general"')),
+  );
+  const card = (title: string, partial: string): string =>
+    `<%- include('accordion', { title: '${title}', content: include('${partial}'), settingsWindow: true }) %>`;
+
+  it.each(["global-common-replay", "global-common-chat"])("includes %s exactly once on the whole page", (partial) => {
+    expect(source.split(`include('${partial}'`).length - 1).toBe(1);
+  });
+
+  it("places Replay, then Chat, between Press Sounds and Usage data", () => {
+    const cards = [
+      card("Press Sounds", "global-common-press-sounds"),
+      card("Replay", "global-common-replay"),
+      card("Chat", "global-common-chat"),
+      card("Usage data", "global-common-usage-data"),
+    ];
+
+    expect(general).toMatch(new RegExp(cards.map(escapeRegExp).join("\\s*")));
+  });
+
+  it("has no Delays tab or pane left", () => {
+    expect(parseNavPanes(source)).not.toContain("delays");
+    expect(source).not.toContain('id="pane-delays"');
+  });
+});
+
 describe("the Appearance tab's Deprecated Keys card (#1813)", () => {
   const appearance = source.slice(
     source.indexOf('id="pane-appearance"'),
@@ -358,13 +387,13 @@ describe("the General tab's Usage data card (#1814)", () => {
     expect(source.split("include('global-common-usage-data')").length - 1).toBe(1);
   });
 
-  it("places it as a card directly after Press Sounds", () => {
-    const pressSounds =
-      "<%- include('accordion', { title: 'Press Sounds', content: include('global-common-press-sounds'), settingsWindow: true }) %>";
+  it("places it as a card directly after Chat, the last card (#2021)", () => {
+    const chat =
+      "<%- include('accordion', { title: 'Chat', content: include('global-common-chat'), settingsWindow: true }) %>";
     const usageData =
       "<%- include('accordion', { title: 'Usage data', content: include('global-common-usage-data'), settingsWindow: true }) %>";
 
-    expect(general).toMatch(new RegExp(`${escapeRegExp(pressSounds)}\\s*${escapeRegExp(usageData)}`));
+    expect(general).toMatch(new RegExp(`${escapeRegExp(chat)}\\s*${escapeRegExp(usageData)}\\s*</div>`));
   });
 
   it("binds the toggle nowhere on the page itself (rule 12: one control per key)", () => {

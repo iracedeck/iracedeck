@@ -5237,8 +5237,8 @@ export function splitsUnquoted(raw) {
   return false;
 }
 
-/** A plain expansion's name after its `$`: `$NAME`, `$1`, `$@`, `$*`. */
-const PLAIN_EXPANSION = /\$(?:\w+|[@*])/y;
+/** A plain expansion's name after its `$`: `$NAME`, `$1` (one digit: `$1user` is `${1}user`), `$@`, `$*`. */
+const PLAIN_EXPANSION = /\$(?:[A-Za-z_]\w*|[\d@*])/y;
 
 /**
  * What adds no text to a word: an escaped line break anywhere, and outside
@@ -7057,12 +7057,13 @@ function envMoves(command, text, upTo) {
  * cannot know what the command acts on. A variable anywhere in the live text
  * ahead of the command counts, as a prefix, an `export` or an assignment to a
  * variable the environment may already carry. `end` bounds where the git word
- * is looked for.
+ * is looked for. `config` holds the keys its `-c` and `--config-env` set
+ * ({@link gitGlobals}).
  */
 export function gitPlaceAt(command, start, base, shell = BASH, end = command.length) {
   const text = trustedMask(command);
   const word = gitWord(command, text, start, end);
-  if (!word) return { dir: base, movesRepo: false, movesTree: false, movesIndex: false };
+  if (!word) return { dir: base, movesRepo: false, movesTree: false, movesIndex: false, config: [] };
   const options = gitGlobals(command, word.index + word[0].length);
   let dir = base;
   for (const d of options.dirs) dir = resolveDir(dir, d, { shell });
@@ -7073,6 +7074,7 @@ export function gitPlaceAt(command, start, base, shell = BASH, end = command.len
     movesRepo: options.gitDir !== undefined || options.dirUnknown || env.has("repo"),
     movesTree: options.workTree !== undefined || options.config.includes("core.worktree") || env.has("tree"),
     movesIndex: env.has("index"),
+    config: options.config,
   };
 }
 
@@ -7108,8 +7110,12 @@ export function gitGlobals(command, from) {
     } else if (name === "--git-dir") out.gitDir = value;
     else if (name === "--work-tree") out.workTree = value;
     // A key that expands may be core.worktree: on doubt it moves (CodeRabbit on PR #1628).
-    else if (name === "-c" || name === "--config-env")
-      out.config.push(mayNameWorktree(raw, true) ? "core.worktree" : value.split("=")[0].toLowerCase());
+    else if (name === "-c" || name === "--config-env") {
+      const key = value.split("=")[0].toLowerCase();
+      if (mayNameWorktree(raw, true)) out.config.push("core.worktree");
+      // The key as written too: one that expands may be any other as well (#2011).
+      if (key !== "core.worktree") out.config.push(key);
+    }
   }
   return out;
 }

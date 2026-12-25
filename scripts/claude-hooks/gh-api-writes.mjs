@@ -49,10 +49,23 @@ export const AT_FILING =
 
 /** The GraphQL mutations that merge, or arm a merge. */
 export const GRAPHQL_MERGE = /\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
+/**
+ * The GraphQL mutations that make, move or delete a ref. Any may be a tag's:
+ * most take the ref by an id that does not say, and a branch has its REST spelling.
+ */
+const GRAPHQL_REF = /\b(?:createRef|updateRefs?|deleteRef)\b/;
+/** The GraphQL spellings of filing an issue, and of setting its milestone or assignees. */
+const GRAPHQL_FILES = /\bcreateIssue\b/;
+const GRAPHQL_OWNS = /\b(?:milestoneId|assigneeIds|addAssigneesToAssignable|replaceActorsForAssignable)\b/;
 /** An owner field spelled as `-f` / `-F` takes it, not as a query string does (`?milestone=3`). */
 const OWNER_FIELD_MENTION = /(?:^|[\s"']|-[fF])(?:milestone|assignees?(?:\[\])?)=/;
 /** A merge endpoint anywhere in a call whose words cannot be read. */
 const MERGE_MENTION = /\/(?:merges?|ccr\/auto_merge)\b/i;
+
+/** What a write of a tag, or of a release, is asked about with. */
+const TAG_ASK = {
+  ask: "Creating, moving or deleting a tag, or writing a release, can cut a release. The maintainer confirms.",
+};
 
 /**
  * One `gh api` call as gh reads its words (`{ raw, word, known }`): `paths`,
@@ -124,15 +137,14 @@ export function apiWriteVerdict(words, text) {
   if (splits.some(onlyExpansions) || (splits.length && MERGE_MENTION.test(text))) return UNQUOTED_ENDPOINT;
   if (method === "GET") return null;
   if (openEnded && !/^(?:POST|PATCH|DELETE)$/.test(method)) return UNREADABLE_PUT;
+  if ((uncertain || ends(/^graphql$/i)) && GRAPHQL_REF.test(text)) return TAG_ASK;
   // Any ref but a spelled-out branch, since a variable may hold a tag; publishing a draft release makes its tag.
   const namesTag = fields.some(([name, value]) => name === "ref" && !/^refs\/heads\//.test(value));
   if (
     ends(/(?:^|\/)(?:git\/refs\/tags\/.+|git\/tags|releases(?:\/(?!generate-notes$).+)?)$/i) ||
     (namesTag && ends(/(?:^|\/)git\/refs$/i))
   )
-    return {
-      ask: "Creating, moving or deleting a tag, or writing a release, can cut a release. The maintainer confirms.",
-    };
+    return TAG_ASK;
   if (method === "DELETE") return null;
   if (ends(/(?:^|\/)pulls(?:\/[^/]+)?$/i)) {
     const title = fields.findLast(([name]) => name === "title")?.[1];
@@ -157,6 +169,7 @@ export function apiIssueRole(words, text) {
   const mayOwn = uncertain && OWNER_FIELD_MENTION.test(text);
   if (/^(?:GET|DELETE)$/.test(method) && !mayOwn) return { files: false, owns: false };
   const ends = (re) => paths.some((p) => re.test(p));
+  if (ends(/^graphql$/i)) return { files: GRAPHQL_FILES.test(text), owns: GRAPHQL_OWNS.test(text) };
   const files = ends(/(?:^|\/)issues$/i);
   const named = mayOwn || fields.some(([name]) => /^(?:milestone|assignees?(?:\[\])?)$/.test(name));
   return { files, owns: ends(/(?:^|\/)issues\/.+\/assignees$/i) || (named && ends(/(?:^|\/)issues(?:\/[^/]+)?$/i)) };

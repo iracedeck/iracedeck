@@ -739,6 +739,8 @@ export async function captureSettingsWindow(options, deps) {
       { width: size.width, height: size.height, deviceScaleFactor, mobile: false },
       sessionId,
     );
+    // The page shows dates in local time, so a shot would vary with the machine.
+    await cdp.send("Emulation.setTimezoneOverride", { timezoneId: "UTC" }, sessionId);
 
     // Navigate only once the page session is configured, so the first paint
     // already has the right viewport and no capture shows a reflow.
