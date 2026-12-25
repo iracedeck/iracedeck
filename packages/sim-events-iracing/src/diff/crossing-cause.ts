@@ -29,6 +29,15 @@
  *   world from there (`heldBeforeLeavingWorld`, `race-finish.ts`).
  * - `racing`: anything else.
  *
+ * **A car passed on its way in (#1728).** The view keeps a car on the circuit
+ * until its pit entry is confirmed, a second or three into the approach zone,
+ * so a crossing on those ticks is `racing` for a car that is pitting. Such a
+ * crossing carries `awaitingPitEntrySince`, and {@link settleAwaitedPitEntries}
+ * says when the entry is confirmed: the overtake diff then makes the crossing
+ * `pit`, and judges no change it belongs to before that
+ * (`OVERTAKE_PIT_ENTRY_WAIT_MS`, `overtakes.ts`). A car that only clipped the
+ * zone keeps its cause.
+ *
  * With no view (the tracker's seed tick, or a throw) no crossing is `pit`, so
  * a gain falls back to an ordinary pass. The incident cause (a spun or
  * crawling car) is #942's to add here. Decision record:
@@ -49,10 +58,17 @@ export type Crossing = {
   readonly carIdx: number;
   readonly direction: CrossingDirection;
   readonly cause: CrossingCause;
+  /**
+   * Set on a crossing that is `pit` if the car's open approach is confirmed
+   * (#1728): the tick (ms) it was made on. Absent otherwise.
+   */
+  readonly awaitingPitEntrySince?: number;
 };
 
 /** The facts {@link classifyCrossing} reads, all of this tick. */
 export type CrossingFacts = {
+  /** The tick's clock (ms). */
+  readonly now: number;
   /** Cars held at their last place on track this tick (`positionFrozen`, `diff/race-finish.ts`). */
   readonly positionFrozen: ReadonlySet<number>;
   /** Cars released from that hold on this tick (`positionJustReleased`). */
@@ -85,8 +101,10 @@ export type CrossingScreen = {
  * test comes before the hold, and asks whether it was held before it left; a
  * car in the world and held is a tow in its box (or a car that blinked and has
  * not yet rejoined), whatever surface it reads.
+ *
+ * @param entryAssumed - Judge a car whose approach is still unconfirmed as if its entry were (#1728)
  */
-export function classifyCrossing(carIdx: number, facts: CrossingFacts): CrossingCause {
+export function classifyCrossing(carIdx: number, facts: CrossingFacts, entryAssumed = false): CrossingCause {
   if (facts.positionJustReleased.has(carIdx)) return "retirement";
 
   const view = facts.carPitPlaces;
@@ -95,7 +113,7 @@ export function classifyCrossing(carIdx: number, facts: CrossingFacts): Crossing
   if (view === null) return frozen ? "retirement" : "racing";
 
   const lastSeen = lastSeenPitPlace(view, carIdx);
-  const inPits = lastSeen === "pitLane" || lastSeen === "stall";
+  const inPits = lastSeen === "pitLane" || lastSeen === "stall" || (entryAssumed && view.approaching.includes(carIdx));
   const inWorld = (view.current[carIdx] ?? null) !== null;
 
   if (inWorld) {
@@ -132,7 +150,12 @@ export function detectCrossings(
     order,
     playerCarIdx,
     screen,
-    (carIdx) => classifyCrossing(carIdx, facts),
+    (carIdx) => {
+      const cause = classifyCrossing(carIdx, facts);
+      const awaitingPitEntry = cause !== "pit" && classifyCrossing(carIdx, facts, true) === "pit";
+
+      return awaitingPitEntry ? { cause, awaitingPitEntrySince: facts.now } : { cause };
+    },
     runUnit,
   );
 }
@@ -140,7 +163,7 @@ export function detectCrossings(
 /**
  * Every car on the other side of the player in `order` than in
  * `previousOrder`, screened as {@link detectCrossings} says, each with the
- * cause `causeOf` gives it. The two orders may be any number of ticks apart
+ * cause `readCar` gives it. The two orders may be any number of ticks apart
  * (issue #1990): a car that crossed several times and ended where it began is
  * not in the answer.
  */
@@ -149,7 +172,7 @@ export function carsThatChangedSides(
   order: readonly number[],
   playerCarIdx: number,
   screen: CrossingScreen,
-  causeOf: (carIdx: number) => CrossingCause,
+  readCar: (carIdx: number) => Pick<Crossing, "cause" | "awaitingPitEntrySince">,
   runUnit: UnitRunner = runUnitsDirectly,
 ): Crossing[] {
   const crossings: Crossing[] = [];
@@ -176,11 +199,34 @@ export function carsThatChangedSides(
 
       if (screen.isMultiClass && classScreenMiss(screen.carClasses, playerCarIdx, carIdx, true) !== null) return;
 
-      crossings.push({ carIdx, direction: wasAhead ? "gained" : "lost", cause: causeOf(carIdx) });
+      crossings.push({ carIdx, direction: wasAhead ? "gained" : "lost", ...readCar(carIdx) });
     });
   }
 
   return crossings;
+}
+
+/**
+ * What became of the approaches a crossing awaited (#1728): the cars whose
+ * approach is over, each with whether it ended in a pit entry. `entered` for a
+ * car {@link classifyCrossing} finds in the pits, on the tick its entry was
+ * confirmed or a later one; not for any other, one held after a tow included,
+ * whose crossing keeps the cause it had. A car still on its approach is not in
+ * the answer, and with no view no car is. Writes nothing.
+ *
+ * @param awaiting - The cars whose crossing awaits a pit entry (`pitCycle.awaiting`)
+ */
+export function settleAwaitedPitEntries(
+  awaiting: ReadonlyMap<number, number>,
+  facts: CrossingFacts,
+): { readonly carIdx: number; readonly entered: boolean }[] {
+  const view = facts.carPitPlaces;
+
+  if (view === null) return [];
+
+  return [...awaiting.keys()]
+    .filter((carIdx) => !view.approaching.includes(carIdx))
+    .map((carIdx) => ({ carIdx, entered: classifyCrossing(carIdx, facts) === "pit" }));
 }
 
 /** The units here publish nothing. */

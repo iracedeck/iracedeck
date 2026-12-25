@@ -1,0 +1,389 @@
+/**
+ * Unit tests for the player's pit-entry signal, `pitLane.approaching` (issues
+ * #476, #634, #650, #1201, #1728): a confirmed entry publishes it once, a
+ * racing line that clips the approach zone never does, and the re-entry
+ * cooldown gates both paths. The confirm rule itself is tested in
+ * `pit-approach-episode.test.ts`.
+ *
+ * The diff is called directly with an explicit `now`, so a test can move time
+ * across the 10 s cooldown.
+ */
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { describe, expect, it } from "vitest";
+
+import { createPitApproachState, type PitApproachState } from "../state.js";
+import { TrackType } from "../track-type.js";
+import { diffPitApproach, PIT_APPROACH_COOLDOWN_MS } from "./pit-approach.js";
+
+const TRACK_M = 4000;
+/** Where the approach zone starts, as a lap fraction. */
+const ZONE = 0.9;
+
+/** Where the player's car is on a tick. */
+type Place = "track" | "grass" | "zone" | "pitRoad" | "stall" | "garage";
+
+const PLACES: Record<Place, Partial<TelemetryData>> = {
+  track: { PlayerTrackSurface: TrkLoc.OnTrack },
+  grass: { PlayerTrackSurface: TrkLoc.OffTrack },
+  zone: { PlayerTrackSurface: TrkLoc.AproachingPits },
+  pitRoad: { PlayerTrackSurface: TrkLoc.AproachingPits, OnPitRoad: true },
+  stall: { PlayerTrackSurface: TrkLoc.InPitStall, OnPitRoad: true, PlayerCarInPitStall: true },
+  garage: { PlayerTrackSurface: TrkLoc.NotInWorld },
+};
+
+/** The player's car driven through the diff, one step at a time. */
+class Drive {
+  readonly slice: PitApproachState = createPitApproachState();
+  /** The `now` of each `pitLane.approaching`. */
+  readonly calls: number[] = [];
+
+  constructor(
+    readonly trackType: TrackType = TrackType.RoadCourse,
+    readonly trackLengthM: number | null = TRACK_M,
+  ) {}
+
+  /** One tick at `place` at `ms`, `metres` past the zone's start; returns whether an unconfirmed approach is open. */
+  at(ms: number, place: Place, metres = 0): boolean {
+    return diffPitApproach(
+      this.slice,
+      {
+        OnPitRoad: false,
+        PlayerCarInPitStall: false,
+        LapDistPct: ZONE + metres / TRACK_M,
+        SessionTime: ms / 1000,
+        SessionTick: Math.round((ms / 1000) * 60),
+        ...PLACES[place],
+      } as unknown as TelemetryData,
+      this.trackType,
+      this.trackLengthM,
+      ms,
+      () => this.calls.push(ms),
+    );
+  }
+}
+
+describe("diffPitApproach: a clipped approach zone (#1728)", () => {
+  it("says nothing lap after lap, and leaves the cooldown and the rearm alone", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+
+    for (let lap = 1; lap <= 5; lap++) {
+      const start = lap * 90_000;
+
+      expect(car.at(start, "zone", 0)).toBe(true);
+      expect(car.at(start + 500, "zone", 25)).toBe(true);
+      expect(car.at(start + 1000, lap % 2 === 0 ? "track" : "grass", 50)).toBe(false);
+      car.at(start + 2000, "track", 100);
+    }
+
+    expect(car.calls).toEqual([]);
+    expect(car.slice.cooldownUntil).toBe(0);
+    expect(car.slice.alertFired).toBe(false);
+  });
+
+  it("does not keep back the real entry right after it", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    car.at(1500, "track", 25);
+    car.at(2000, "zone", 50);
+    car.at(2500, "pitRoad", 75);
+
+    expect(car.calls).toEqual([2500]);
+  });
+});
+
+describe("diffPitApproach: a confirmed entry (#1728)", () => {
+  it("is published once at the pit-road line on a short approach, and arms the cooldown there", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    expect(car.at(1000, "zone")).toBe(true);
+    expect(car.calls).toEqual([]);
+    expect(car.at(2000, "pitRoad", 39)).toBe(false);
+    car.at(3000, "pitRoad", 60);
+    car.at(9000, "stall", 200);
+
+    expect(car.calls).toEqual([2000]);
+    expect(car.slice.cooldownUntil).toBe(2000 + PIT_APPROACH_COOLDOWN_MS);
+  });
+
+  it("is published 100 m into a long approach, before the pit-road line, and once", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    car.at(2000, "zone", 60);
+    expect(car.at(3000, "zone", 120)).toBe(false);
+    car.at(9000, "zone", 400);
+    // Past the cooldown, still the same entry.
+    car.at(20_000, "pitRoad", 443);
+
+    expect(car.calls).toEqual([3000]);
+  });
+
+  it("waits for the pit-road line when the track length is unknown", () => {
+    const car = new Drive(TrackType.RoadCourse, null);
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    car.at(8000, "zone", 400);
+    expect(car.calls).toEqual([]);
+    car.at(9000, "pitRoad", 443);
+
+    expect(car.calls).toEqual([9000]);
+  });
+
+  it.each([TrackType.Unknown, TrackType.RoadCourse])("takes the zone path on track type %s", (trackType) => {
+    const car = new Drive(trackType);
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    car.at(2000, "pitRoad", 39);
+
+    expect(car.calls).toEqual([2000]);
+  });
+});
+
+describe("diffPitApproach: in the zone but not driving in", () => {
+  it("says nothing for a car the first tick finds in the zone or on pit road", () => {
+    for (const first of ["zone", "pitRoad"] as const) {
+      const car = new Drive();
+
+      expect(car.at(0, first)).toBe(false);
+      expect(car.at(1000, "zone", 60)).toBe(false);
+      expect(car.at(3000, "zone", 160)).toBe(false);
+      car.at(4000, "pitRoad", 200);
+
+      expect(car.calls).toEqual([]);
+    }
+  });
+
+  it("says nothing on the way out through the zone, and calls the next real entry", () => {
+    const car = new Drive();
+
+    car.at(0, "stall");
+    car.at(1000, "pitRoad");
+    expect(car.at(2000, "zone", 50)).toBe(false);
+    expect(car.at(5000, "zone", 250)).toBe(false);
+    car.at(6000, "track", 300);
+    expect(car.calls).toEqual([]);
+
+    car.at(90_000, "zone");
+    car.at(91_000, "pitRoad", 39);
+    expect(car.calls).toEqual([91_000]);
+  });
+
+  it("says nothing for a car placed in the zone from the garage (#1201), and calls the next real entry", () => {
+    const car = new Drive();
+
+    car.at(0, "garage");
+    expect(car.at(1000, "zone")).toBe(false);
+    expect(car.at(4000, "zone", 150)).toBe(false);
+    car.at(5000, "pitRoad", 160);
+    expect(car.calls).toEqual([]);
+    expect(car.slice.cooldownUntil).toBe(0);
+
+    car.at(20_000, "track");
+    car.at(30_000, "zone");
+    car.at(31_000, "pitRoad", 39);
+    expect(car.calls).toEqual([31_000]);
+  });
+
+  it("closes the episode when the car leaves the world, and says nothing where it comes back", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    expect(car.at(2000, "garage")).toBe(false);
+    car.at(3000, "zone", 20);
+    car.at(4000, "pitRoad", 60);
+
+    expect(car.calls).toEqual([]);
+  });
+
+  it("closes the episode when the car is put in its box from the zone", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    expect(car.at(4000, "stall", 200)).toBe(false);
+
+    expect(car.calls).toEqual([]);
+  });
+
+  it("starts the distance again after a jump of the lap position inside the zone, and still calls the entry", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    expect(car.at(1100, "zone", 94)).toBe(true);
+    expect(car.at(3000, "zone", 150)).toBe(true);
+    expect(car.calls).toEqual([]);
+
+    car.at(4000, "pitRoad", 180);
+    expect(car.calls).toEqual([4000]);
+  });
+});
+
+describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
+  /** Into the zone, out onto the grass at 1500, then `rest`. */
+  const wide = (): Drive => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    car.at(1500, "grass", 25);
+
+    return car;
+  };
+
+  it("calls the entry at the pit-road line, once", () => {
+    const car = wide();
+
+    car.at(2000, "pitRoad", 45);
+    car.at(2500, "pitRoad", 55);
+
+    expect(car.calls).toEqual([2000]);
+  });
+
+  it("calls an entry whose zone was never read, from the circuit straight onto pit road", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "pitRoad", 39);
+    car.at(1500, "pitRoad", 50);
+
+    expect(car.calls).toEqual([1000]);
+  });
+
+  it("calls it once the car is off the grass, when it crossed the line on it", () => {
+    const car = wide();
+
+    diffPitApproach(
+      car.slice,
+      { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack, LapDistPct: ZONE + 40 / TRACK_M } as TelemetryData,
+      TrackType.RoadCourse,
+      TRACK_M,
+      1800,
+      () => car.calls.push(1800),
+    );
+    car.at(2000, "pitRoad", 45);
+
+    expect(car.calls).toEqual([2000]);
+  });
+
+  it("says nothing for a car that runs wide on pit road on its way out of its box", () => {
+    const car = new Drive();
+
+    car.at(0, "garage");
+    car.at(1000, "stall", 300);
+    diffPitApproach(
+      car.slice,
+      { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack } as TelemetryData,
+      TrackType.RoadCourse,
+      TRACK_M,
+      2000,
+      () => car.calls.push(2000),
+    );
+    car.at(2500, "pitRoad", 330);
+
+    expect(car.calls).toEqual([]);
+  });
+
+  it("says nothing for a car placed in its box, or gone from the world, in between", () => {
+    for (const place of ["stall", "garage"] as const) {
+      const car = wide();
+
+      car.at(2000, place, 300);
+      car.at(2500, "pitRoad", 300);
+
+      expect(car.calls, place).toEqual([]);
+    }
+  });
+});
+
+describe("diffPitApproach: the re-entry cooldown (#650)", () => {
+  it.each([TrackType.Unknown, TrackType.DirtOval])(
+    "keeps back a second entry within the window and publishes one at its end, on track type %s",
+    (trackType) => {
+      const car = new Drive(trackType);
+
+      /** Into the zone and onto pit road at `ms`, back on track after. */
+      const enterAt = (ms: number): void => {
+        if (trackType !== TrackType.DirtOval) car.at(ms - 100, "zone");
+
+        car.at(ms, "pitRoad", 5);
+        car.at(ms + 200, "track", 10);
+      };
+
+      car.at(0, "track");
+      enterAt(1000);
+      enterAt(2000);
+      enterAt(1000 + PIT_APPROACH_COOLDOWN_MS);
+
+      expect(car.calls).toEqual([1000, 1000 + PIT_APPROACH_COOLDOWN_MS]);
+      expect(car.slice.cooldownUntil).toBe(1000 + 2 * PIT_APPROACH_COOLDOWN_MS);
+    },
+  );
+
+  it("still counts an entry it kept back as one: no second call from the same approach", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(900, "zone");
+    car.at(1000, "pitRoad", 5);
+    car.at(1200, "track", 10);
+    car.at(9000, "zone");
+    // Confirmed by distance inside the window: kept back.
+    car.at(10_500, "zone", 120);
+    car.at(14_000, "zone", 300);
+    car.at(15_000, "pitRoad", 443);
+
+    expect(car.calls).toEqual([1000]);
+  });
+});
+
+describe("diffPitApproach: a dirt oval (#634)", () => {
+  it("publishes on the drive-in edge, with no zone and no episode", () => {
+    const car = new Drive(TrackType.DirtOval);
+
+    car.at(0, "track");
+    expect(car.at(1000, "pitRoad")).toBe(false);
+    car.at(2000, "stall");
+
+    expect(car.calls).toEqual([1000]);
+  });
+
+  it("opens no episode in the zone", () => {
+    const car = new Drive(TrackType.DirtOval);
+
+    car.at(0, "track");
+    expect(car.at(1000, "zone")).toBe(false);
+    expect(car.at(3000, "zone", 150)).toBe(false);
+
+    expect(car.calls).toEqual([]);
+  });
+
+  it("stays silent, the cooldown unarmed, for a car put straight in its box", () => {
+    const car = new Drive(TrackType.DirtOval);
+
+    car.at(0, "track");
+    car.at(1000, "stall");
+
+    expect(car.calls).toEqual([]);
+    expect(car.slice.cooldownUntil).toBe(0);
+  });
+
+  it("stays silent for a car out of the garage onto pit road, though the stall signals lag a tick (#1201)", () => {
+    const car = new Drive(TrackType.DirtOval);
+
+    car.at(0, "garage");
+    car.at(1000, "pitRoad");
+
+    expect(car.calls).toEqual([]);
+    expect(car.slice.cooldownUntil).toBe(0);
+  });
+});

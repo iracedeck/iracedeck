@@ -1,7 +1,7 @@
 /**
  * The pit-place tracker (issue #1926, epic #1923): where every car is
- * relative to the pit lane, read from `CarIdxTrackSurface` alone, and where it
- * was last seen in the world.
+ * relative to the pit lane, read from `CarIdxTrackSurface`, and where it was
+ * last seen in the world.
  *
  * One baseline of one per-car fact, shared by every reader that asks it: the
  * opponent pit-entry diff's arrival edge (#622, #1212) today, the overtake
@@ -16,16 +16,34 @@
  * readers screen those themselves. The player's own pit-lane test is
  * `playerInPitLane` (`track-surface.ts`), which reads the player's scalars.
  *
- * It publishes nothing. The decision record is
- * `docs/superpowers/specs/2026-12-06-issue-1923-pit-cycle-position-changes.md` (WI 1).
+ * **A pit entry counts once it is confirmed (#1728).** At some tracks the
+ * racing line clips the approach zone, so a car driving into it from the
+ * circuit opens an approach episode (`pit-approach-episode.ts`) and its place
+ * stays "circuit" until the entry is confirmed: by its own pit-road flag
+ * (`CarIdxOnPitRoad`), by its stall, or by the distance driven in the zone. A
+ * car back on the circuit was never in the pit lane for any reader. Every
+ * other way of reading a pit surface (the drive out of the stall, a car placed
+ * there, one first seen there) is its place at once, and never an entry. The
+ * episode is held through a `NotInWorld` blink; the seed opens none.
+ *
+ * It publishes nothing. The decision records are
+ * `docs/superpowers/specs/2026-12-06-issue-1923-pit-cycle-position-changes.md` (WI 1)
+ * and `docs/superpowers/specs/2026-11-21-issue-1728-pit-entry-on-racing-line.md`.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
-import type { CarPitPlaceState } from "../state.js";
+import type { CarPitPlaceState, PitApproachEpisode } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
+import {
+  openPitApproachEpisode,
+  type PitApproachReading,
+  readPitApproachClock,
+  readPitApproachPct,
+  stepPitApproachEpisode,
+} from "./pit-approach-episode.js";
 import { isPitLaneSurface, isRacingSurface } from "./track-surface.js";
 
-/** Where a car is relative to the pit lane, read from `CarIdxTrackSurface` alone. */
+/** Where a car is relative to the pit lane, read from `CarIdxTrackSurface`, an entry once it is confirmed (#1728). */
 export type CarPitPlace = "circuit" | "pitLane" | "stall";
 
 /**
@@ -36,8 +54,9 @@ export type CarPitPlace = "circuit" | "pitLane" | "stall";
 export type CarPitPlaceTick = {
   /**
    * The car's place on this tick's surface: `OnTrack` / `OffTrack` →
-   * "circuit", `AproachingPits` → "pitLane", `InPitStall` → "stall". `null`
-   * when the car is not in the world this tick (`NotInWorld`) or its surface
+   * "circuit", `AproachingPits` → "pitLane", `InPitStall` → "stall"; a car
+   * whose approach is not confirmed yet ({@link approaching}) is still on the
+   * "circuit". `null` when the car is not in the world this tick (`NotInWorld`) or its surface
    * could not be read.
    */
   readonly current: readonly (CarPitPlace | null)[];
@@ -48,7 +67,18 @@ export type CarPitPlaceTick = {
    * world since the tracker seeded.
    */
   readonly previous: readonly (CarPitPlace | null)[];
+  /**
+   * The cars (carIdx) with an approach episode open after this tick: in the
+   * approach zone from the circuit, or out of the world since, their entry not
+   * confirmed yet (#1728).
+   */
+  readonly approaching: readonly number[];
+  /** The cars (carIdx) whose pit entry was confirmed on this tick (#1728). */
+  readonly confirmed: readonly number[];
 };
+
+/** No car: shared, so the usual tick allocates neither list. */
+const NO_CARS: readonly number[] = Object.freeze([]);
 
 /** A surface's place: `null` for `NotInWorld` and for anything that is not a surface at all. */
 function placeOf(surface: unknown): CarPitPlace | null {
@@ -67,12 +97,17 @@ export function lastSeenPitPlace(view: CarPitPlaceTick, carIdx: number): CarPitP
   return view.current[carIdx] ?? view.previous[carIdx] ?? null;
 }
 
-/** Whether the car drove into the pit lane on this tick: from the circuit, to the pit lane, in the world. */
+/**
+ * Whether the car's pit entry was confirmed on this tick: it drove into the
+ * approach zone from the circuit, on this tick or an earlier one, and is now in
+ * the pit lane or, seen again only there, in its stall (#1728).
+ *
+ * From the circuit only: `stall → pitLane` is the drive OUT of the stall, which
+ * iRacing reports as `AproachingPits` too (#1212), and a car whose last place
+ * is unknown was placed, not driven in.
+ */
 export function enteredPitLane(view: CarPitPlaceTick, carIdx: number): boolean {
-  // From the circuit only: `stall → pitLane` is the drive OUT of the stall,
-  // which iRacing reports as `AproachingPits` too (#1212), and a car whose
-  // last place is unknown was placed, not driven in.
-  return view.current[carIdx] === "pitLane" && view.previous[carIdx] === "circuit";
+  return view.confirmed.includes(carIdx);
 }
 
 /**
@@ -87,16 +122,19 @@ export function enteredPitLane(view: CarPitPlaceTick, carIdx: number): boolean {
  * sees the edge.
  *
  * Each car is read as a unit (`runUnit`): a car whose read throws has no place
- * this tick (`current` is `null`) and keeps its baseline, so its edge is seen
+ * this tick (`current` is `null`) and keeps its baseline, an open approach
+ * included, so its edge is seen
  * on the next tick, while every other car is read and advanced as usual.
  *
  * @param slice - The tracker's own slice, `TranslatorState.carPitPlace`
+ * @param trackLengthM - The track length in metres (`resolveTrackLengthMeters`), for the confirm distance and the speed check of an approach (#1728); `null` when unknown, and the pit-road flag and the stall alone confirm then
  * @param runUnit - The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud
  * @returns The tick's view, or `null` on the seed tick and on a tick without the surface array
  */
 export function stepCarPitPlaces(
   slice: CarPitPlaceState,
   telemetry: TelemetryData,
+  trackLengthM: number | null,
   runUnit: UnitRunner = runUnitsDirectly,
 ): CarPitPlaceTick | null {
   const surfaces = telemetry.CarIdxTrackSurface as readonly unknown[] | undefined;
@@ -107,26 +145,64 @@ export function stepCarPitPlaces(
   const count = surfaces.length;
   const current = new Array<CarPitPlace | null>(count);
   const next = new Array<CarPitPlace | null>(count);
+  const onPitRoads = telemetry.CarIdxOnPitRoad as readonly unknown[] | undefined;
+  const pcts = telemetry.CarIdxLapDistPct as readonly unknown[] | undefined;
+  const clock = readPitApproachClock(telemetry);
+  const episodes = new Array<PitApproachEpisode | null>(count);
+  let approaching: number[] | null = null;
+  let confirmed: number[] | null = null;
 
   for (let carIdx = 0; carIdx < count; carIdx++) {
     // Until the unit completes the car has no place this tick and keeps its
     // baseline, so a car whose read throws is judged again on the next tick.
     current[carIdx] = null;
     next[carIdx] = before[carIdx] ?? null;
+    episodes[carIdx] = slice.episodes[carIdx] ?? null;
 
     runUnit<never>(noEmit, () => {
       const surface: unknown = surfaces[carIdx];
-      const place = placeOf(surface);
+      let place = placeOf(surface);
+      let episode = episodes[carIdx];
+      let entryConfirmed = false;
+
+      // An arrival in the approach zone from the circuit, or one still open.
+      // The arrival tick is stepped too: a car whose pit-road flag is already
+      // up needs no second tick to be confirmed.
+      if (episode !== null || (place === "pitLane" && before[carIdx] === "circuit")) {
+        const reading: PitApproachReading = {
+          surface,
+          onPitRoad: onPitRoads?.[carIdx] === true,
+          pct: readPitApproachPct(pcts?.[carIdx]),
+          ...clock,
+          trackLengthM,
+        };
+        const step = stepPitApproachEpisode(episode ?? openPitApproachEpisode(reading), reading);
+
+        episode = step.outcome === "open" ? step.episode : null;
+        entryConfirmed = step.outcome === "confirmed";
+
+        // On the circuit until confirmed; in the pits from then on, whatever
+        // the surface reads at the line. Closed, it is where its surface says.
+        if (entryConfirmed) place = place === "stall" ? "stall" : "pitLane";
+        else if (episode !== null && place !== null) place = "circuit";
+      }
 
       current[carIdx] = place;
       // A `NotInWorld` tick keeps the last in-world place; any other surface,
       // an unreadable one included (which clears it), replaces it.
       next[carIdx] = surface === TrkLoc.NotInWorld ? (before[carIdx] ?? null) : place;
+      episodes[carIdx] = episode;
+
+      if (entryConfirmed) (confirmed ??= []).push(carIdx);
     });
+
+    // Outside the unit: a car whose read threw is still on its approach.
+    if (episodes[carIdx] !== null) (approaching ??= []).push(carIdx);
   }
 
   if (!slice.seeded) {
     slice.places = next;
+    slice.episodes = episodes;
     slice.seeded = true;
 
     return null;
@@ -139,6 +215,7 @@ export function stepCarPitPlaces(
     before.length === count ? before : Array.from({ length: count }, (_, carIdx) => before[carIdx] ?? null);
 
   slice.places = next;
+  slice.episodes = episodes;
 
-  return { current, previous };
+  return { current, previous, approaching: approaching ?? NO_CARS, confirmed: confirmed ?? NO_CARS };
 }

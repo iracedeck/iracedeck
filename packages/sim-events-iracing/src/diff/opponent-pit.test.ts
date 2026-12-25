@@ -17,6 +17,8 @@ const PLAYER = 0;
 
 type MutableField = {
   CarIdxTrackSurface: number[];
+  /** Each car's own pit-road flag; left out, a car reads on pit road wherever its surface is a pit one. */
+  CarIdxOnPitRoad?: boolean[];
   CarIdxLapCompleted: number[];
   CarIdxLapDistPct: number[];
   CarIdxClass: number[];
@@ -36,6 +38,21 @@ function makeField(): MutableField {
 
 /** frozenPositions indexed by carIdx (1-based ranks). */
 const POSITIONS = [4, 1, 2, 3, 5, 6, 7, 8];
+
+/**
+ * The tick with every car on a pit surface past the pit-road line unless the
+ * test sets the flags itself, so an arrival is confirmed on its own tick.
+ */
+function withPitRoad(telemetry: MutableField): MutableField {
+  const surfaces = telemetry.CarIdxTrackSurface as number[] | undefined;
+
+  return {
+    ...telemetry,
+    CarIdxOnPitRoad:
+      telemetry.CarIdxOnPitRoad ??
+      surfaces?.map((surface) => surface === TrkLoc.AproachingPits || surface === TrkLoc.InPitStall),
+  };
+}
 
 function run(
   state: TranslatorState,
@@ -57,7 +74,7 @@ function run(
   // The translator's order (#1926): the pit-place tracker's step, then the diff on its view.
   diffOpponentPit(
     state.opponentPit,
-    stepCarPitPlaces(state.carPitPlace, telemetry as never),
+    stepCarPitPlaces(state.carPitPlace, withPitRoad(telemetry) as never, null),
     telemetry as never,
     opts.player ?? PLAYER,
     opts.pace ?? null,
@@ -636,6 +653,74 @@ describe("diffOpponentPit", () => {
     expect(state.carPitPlace.seeded).toBe(false);
   });
 
+  describe("a pit entry is announced once it is confirmed (#1728)", () => {
+    const AHEAD_3 = {
+      event: "opponentPit.entered",
+      data: { relation: "ahead", carIdx: 3, position: 3, isMultiClass: false },
+    };
+
+    /** The field with car 3 on `surface`, its pit-road flag as given. */
+    function car3(surface: TrkLoc, onPitRoad = false): MutableField {
+      const t = makeField();
+
+      t.CarIdxTrackSurface[3] = surface;
+      t.CarIdxOnPitRoad = t.CarIdxTrackSurface.map((_, carIdx) => carIdx === 3 && onPitRoad);
+
+      return t;
+    }
+
+    it("stays silent for a car whose racing line clips the zone, lap after lap, its cooldown untouched", () => {
+      run(state, makeField(), 1000);
+
+      for (let lap = 1; lap <= 4; lap++) {
+        expect(run(state, car3(TrkLoc.AproachingPits), lap * 90_000)).toEqual([]);
+        expect(run(state, car3(TrkLoc.AproachingPits), lap * 90_000 + 500)).toEqual([]);
+        expect(run(state, car3(TrkLoc.OnTrack), lap * 90_000 + 1000)).toEqual([]);
+      }
+
+      // The real entry right after a clip is announced, at the pit-road line.
+      expect(run(state, car3(TrkLoc.AproachingPits), 361_500)).toEqual([]);
+      expect(run(state, car3(TrkLoc.AproachingPits, true), 362_500)).toEqual([AHEAD_3]);
+    });
+
+    it("counts no clip towards the aggregate: a field through the zone is no pit train", () => {
+      const clipping = makeField();
+
+      clipping.CarIdxTrackSurface = clipping.CarIdxTrackSurface.map((s, i) => (i === 0 ? s : TrkLoc.AproachingPits));
+      clipping.CarIdxOnPitRoad = clipping.CarIdxTrackSurface.map(() => false);
+
+      run(state, makeField(), 1000);
+      expect(run(state, clipping, 2000)).toEqual([]);
+      expect(run(state, makeField(), 3000)).toEqual([]);
+      expect(state.opponentPit.aggregateAnnounced).toBe(false);
+
+      expect(run(state, car3(TrkLoc.AproachingPits, true), 4000)).toEqual([AHEAD_3]);
+    });
+
+    it("announces a car seen again only in its stall, there", () => {
+      run(state, makeField(), 1000);
+      run(state, car3(TrkLoc.AproachingPits), 2000);
+      run(state, car3(TrkLoc.NotInWorld), 3000);
+
+      expect(run(state, car3(TrkLoc.InPitStall, true), 9000)).toEqual([AHEAD_3]);
+      expect(run(state, car3(TrkLoc.InPitStall, true), 9100)).toEqual([]);
+    });
+
+    it("runs the per-car cooldown from the confirming tick", () => {
+      run(state, makeField(), 1000);
+      run(state, car3(TrkLoc.AproachingPits), 2000);
+      run(state, car3(TrkLoc.AproachingPits, true), 5000);
+      run(state, car3(TrkLoc.OnTrack), 6000);
+
+      // Past 30 s after the zone, not after the confirmation.
+      const early = 2000 + OPPONENT_PIT_CAR_COOLDOWN_MS + 1000;
+
+      expect(run(state, car3(TrkLoc.AproachingPits, true), early)).toEqual([]);
+      run(state, car3(TrkLoc.OnTrack), early + 1000);
+      expect(run(state, car3(TrkLoc.AproachingPits, true), 5000 + OPPONENT_PIT_CAR_COOLDOWN_MS)).toEqual([AHEAD_3]);
+    });
+  });
+
   describe("one car's throw costs that car only (#1559)", () => {
     /**
      * The translator's runner over a real #1558 boundary: the diff runs as a live
@@ -655,7 +740,9 @@ describe("diffOpponentPit", () => {
       });
       const pending: PendingEvent[] = [];
 
-      const view = steps.fallbackValue("stepCarPitPlaces", null, () => stepCarPitPlaces(state.carPitPlace, t as never));
+      const view = steps.fallbackValue("stepCarPitPlaces", null, () =>
+        stepCarPitPlaces(state.carPitPlace, withPitRoad(t) as never, null),
+      );
 
       steps.live("diffOpponentPit", pending, () =>
         diffOpponentPit(

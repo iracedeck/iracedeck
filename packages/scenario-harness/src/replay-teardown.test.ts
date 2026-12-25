@@ -62,6 +62,8 @@ const HANDS_BACK = [
   "pit-status-empty-stop",
   "limiter-dropped-exit",
   "limiter-dropped-exit-early",
+  "pit-approach-clip",
+  "pit-approach-entry",
 ];
 
 /** The seeding tick every bracket's teardown ends on: an empty patch that asks for a tick. */
@@ -76,7 +78,7 @@ function served(id: string): ReturnType<typeof servedShortcut> {
 }
 
 describe("every shortcut that opens a replay-mode bracket carries a teardown that closes it (issue #1768)", () => {
-  it("finds the bracketed shortcuts, the four that hand back a car among them", () => {
+  it("finds the bracketed shortcuts, the six that hand back a car among them", () => {
     const ids = BRACKETED.map((s) => s.id);
 
     expect(ids.length).toBeGreaterThanOrEqual(19);

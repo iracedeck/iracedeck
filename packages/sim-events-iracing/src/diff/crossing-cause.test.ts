@@ -6,9 +6,16 @@ import { describe, expect, it } from "vitest";
 
 import type { UnitRunner } from "../tick-steps.js";
 import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
-import { classifyCrossing, type CrossingFacts, type CrossingScreen, detectCrossings } from "./crossing-cause.js";
+import {
+  classifyCrossing,
+  type CrossingFacts,
+  type CrossingScreen,
+  detectCrossings,
+  settleAwaitedPitEntries,
+} from "./crossing-cause.js";
 
 const CAR = 3;
+const NOW = 1000;
 
 /** A view over one car: its place this tick (`null` out of the world) and its last in-world place before it. */
 function viewOf(current: CarPitPlace | null, previous: CarPitPlace | null = current): CarPitPlaceTick {
@@ -18,11 +25,12 @@ function viewOf(current: CarPitPlace | null, previous: CarPitPlace | null = curr
   currentPlaces[CAR] = current;
   previousPlaces[CAR] = previous;
 
-  return { current: currentPlaces, previous: previousPlaces };
+  return { current: currentPlaces, previous: previousPlaces, approaching: [], confirmed: [] };
 }
 
 function facts(over: Partial<CrossingFacts> = {}): CrossingFacts {
   return {
+    now: NOW,
     positionFrozen: new Set(),
     positionJustReleased: new Set(),
     carPitPlaces: viewOf("circuit"),
@@ -114,6 +122,71 @@ describe("classifyCrossing (#943)", () => {
   });
 });
 
+describe("a car crossed on its way into the pits (#1728)", () => {
+  const ORDER_BEFORE = [2, 0, 0, 1, 0, 0, 0, 0];
+  const ORDER_AFTER = [1, 0, 0, 2, 0, 0, 0, 0];
+  const screen: CrossingScreen = { paceCarIdx: null, carClasses: undefined, isMultiClass: false };
+  const approaching = (): CarPitPlaceTick => ({ ...viewOf("circuit"), approaching: [CAR] });
+
+  it("is racing, and awaits its pit entry", () => {
+    expect(detectCrossings(ORDER_BEFORE, ORDER_AFTER, 0, screen, facts({ carPitPlaces: approaching() }))).toEqual([
+      { carIdx: CAR, direction: "gained", cause: "racing", awaitingPitEntrySince: NOW },
+    ]);
+  });
+
+  it("awaits nothing when it is held: a tow stays a retirement", () => {
+    const held = facts({ carPitPlaces: approaching(), positionFrozen: new Set([CAR]) });
+
+    expect(detectCrossings(ORDER_BEFORE, ORDER_AFTER, 0, screen, held)).toEqual([
+      { carIdx: CAR, direction: "gained", cause: "retirement" },
+    ]);
+  });
+
+  it("awaits nothing for a car that is not on an approach", () => {
+    expect(detectCrossings(ORDER_BEFORE, ORDER_AFTER, 0, screen, facts())).toStrictEqual([
+      { carIdx: CAR, direction: "gained", cause: "racing" },
+    ]);
+  });
+
+  describe("settleAwaitedPitEntries", () => {
+    const settle = (over: Partial<CrossingFacts>): ReturnType<typeof settleAwaitedPitEntries> =>
+      settleAwaitedPitEntries(new Map([[CAR, NOW]]), facts(over));
+
+    it("is an entry on the tick it is confirmed", () => {
+      expect(settle({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } })).toEqual([
+        { carIdx: CAR, entered: true },
+      ]);
+    });
+
+    it("is an entry for a car already in the pit lane or its stall, its confirming tick missed", () => {
+      for (const place of ["pitLane", "stall"] as const) {
+        expect(settle({ carPitPlaces: viewOf(place) }), place).toEqual([{ carIdx: CAR, entered: true }]);
+      }
+    });
+
+    it("is none for a car towed to its stall, held where it was towed from", () => {
+      expect(settle({ carPitPlaces: viewOf("stall"), positionFrozen: new Set([CAR]) })).toEqual([
+        { carIdx: CAR, entered: false },
+      ]);
+    });
+
+    it("is none once the car is back on the racing line", () => {
+      expect(settle({ carPitPlaces: viewOf("circuit") })).toEqual([{ carIdx: CAR, entered: false }]);
+    });
+
+    it("says nothing while the approach is open, and on a tick with no view", () => {
+      expect(settle({ carPitPlaces: approaching() })).toEqual([]);
+      expect(settle({ carPitPlaces: null })).toEqual([]);
+    });
+
+    it("says nothing of a car that is not awaited, though its entry is confirmed", () => {
+      const entered = facts({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } });
+
+      expect(settleAwaitedPitEntries(new Map(), entered)).toEqual([]);
+    });
+  });
+});
+
 describe("detectCrossings (#943)", () => {
   const PLAYER = 0;
   const PACE = 7;
@@ -162,6 +235,8 @@ describe("detectCrossings (#943)", () => {
     const view: CarPitPlaceTick = {
       current: new Array<CarPitPlace | null>(8).fill(null),
       previous: new Array<CarPitPlace | null>(8).fill("stall"),
+      approaching: [],
+      confirmed: [],
     };
     const breaksOnCar2 = facts({
       carPitPlaces: view,

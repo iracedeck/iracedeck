@@ -123,6 +123,7 @@ import { diffOpponentPit } from "./diff/opponent-pit.js";
 import { diffOvertakes } from "./diff/overtakes.js";
 import { diffPaceLaps, resolvePaceCarIdx } from "./diff/pace-laps.js";
 import { type PaceLineup, resolvePaceLineup } from "./diff/pace-lineup.js";
+import { diffPitApproach } from "./diff/pit-approach.js";
 import { diffPitBoxCountdown } from "./diff/pit-box-countdown.js";
 import {
   diffPitLaneLandmarks,
@@ -232,7 +233,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 73 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 74 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -942,6 +943,7 @@ export function isPlayerFinalLapStarted(): boolean | null {
  * `playerInPitLane` (`diff/track-surface.ts`) over the telemetry the
  * translator last processed, the same tick {@link getLatestTelemetry} returns.
  * `null` with no translator, before its first tick, and after a disconnect.
+ * An approach still unconfirmed on that tick (#1728) is not the pit lane.
  *
  * The one rule for the player's pit lane on both sides of the sim seam (epic
  * #1923, #1926): what the Race Engineer catalog reads through
@@ -954,7 +956,7 @@ export function getPlayerInPitLane(): boolean | null {
 
   if (!telemetry) return null;
 
-  return playerInPitLane(telemetry);
+  return playerInPitLane(telemetry, instance?.state.pitApproach.episode != null);
 }
 
 /**
@@ -3945,8 +3947,17 @@ function handleLiveSteps(
   const pitSpeedLimitMps = steps.value("resolvePitSpeedLimit", values, self.pitSpeedLimitMps, () =>
     resolvePitSpeedLimit(self, sessionInfo, telemetry),
   );
-  // Track discipline drives the pit-entry emission edge in diffPitLane (dirt
-  // ovals fire on pit-road drive-in; everything else on approach-zone entry).
+  // The track length (issue #574): it measures how far a car has driven into
+  // the pit approach zone (`diffPitApproach`, the pit-place tracker, #1728) and
+  // powers the overtake diff's 10 m physical-gap gate, the pit-box count-in and
+  // the gap diffs. Resolved here so the diffs stay out of session-info parsing;
+  // `null` until the YAML has been parsed, which each reader treats as "no
+  // distance data".
+  const trackLengthMeters = steps.value("resolveTrackLengthMeters", values, self.state.trackLength.meters, () =>
+    resolveTrackLengthMeters(self.state.trackLength, sessionInfo, telemetry),
+  );
+  // Track discipline drives the pit-entry signal in diffPitApproach (dirt ovals
+  // fire on pit-road drive-in; everything else on a confirmed approach).
   const trackType = steps.value("resolveTrackType", values, TrackType.Unknown, () => resolveTrackType(sessionInfo));
   // Read once for the tick (#1559): `diffLaps`, the two opponent diffs,
   // `diffFastestLap` and `diffOvertakes` take the multi-class flag, and the two
@@ -4063,7 +4074,17 @@ function handleLiveSteps(
   // car is off pit road, the tick `pitLane.exited` fires on), so the order is
   // the second guard.
   steps.live("diffLimiter", pending, () => diffLimiter(self.state, telemetry, pitSpeedLimitMps, now, emit));
-  steps.live("diffPitLane", pending, () => diffPitLane(self.state, telemetry, trackType, now, emit));
+  steps.live("diffPitLane", pending, () => diffPitLane(self.state, telemetry, emit));
+  // The player's pit-entry signal (issues #476, #1728): published once the
+  // entry is confirmed. Ahead of `diffPitReadback` and `diffTireWear`, which
+  // read it out of `pending`. Its return, whether an approach is still
+  // unconfirmed, is a same-tick value (#1559) for the readers of the player's
+  // pit-lane test below; a throw leaves `false`, the plain surface test.
+  let approachUnconfirmed = false;
+
+  steps.live("diffPitApproach", pending, () => {
+    approachUnconfirmed = diffPitApproach(self.state.pitApproach, telemetry, trackType, trackLengthMeters, now, emit);
+  });
   // Start-light gantry edges (issue #480). Sits beside diffFlags (after the
   // replay guard — the gantry lines are in-car only) and reads the
   // already-resolved `sessionInfo` for the standing-start gate. The numeric
@@ -4126,7 +4147,7 @@ function handleLiveSteps(
   // and handed to the diff that asks whether a stall visit is a pit stop. It has
   // no fallback (#1559): when it throws, `diffTireWear` is skipped for the tick.
   const stallVisit = steps.requiredValue("updateStallVisit", () =>
-    updateStallVisit(self.state.stallVisit, telemetry, pending),
+    updateStallVisit(self.state.stallVisit, telemetry, pending, approachUnconfirmed),
   );
 
   // The tire wear of a stop (issue #1108) rides the exit readback: it reads the
@@ -4154,15 +4175,6 @@ function handleLiveSteps(
     diffIncidents(self.state, telemetry, now, emit, collisionCarValue, self.logger),
   );
   steps.live("diffDamage", pending, () => diffDamage(self.state, telemetry, now, emit));
-  // Overtake gain/loss (issue #574). Track length powers the 10 m physical-gap
-  // gate; resolved here so the diff stays out of session-info parsing. `null`
-  // when the YAML hasn't been parsed yet — the diff treats it as "no gap data"
-  // and lets emissions through without gating on gap. `isMultiClass` is the
-  // same value passed to `diffLaps`; the overtake payload mirrors `lap.completed`
-  // so multi-class consumers can branch on class vs overall.
-  const trackLengthMeters = steps.value("resolveTrackLengthMeters", values, self.state.trackLength.meters, () =>
-    resolveTrackLengthMeters(self.state.trackLength, sessionInfo, telemetry),
-  );
   // Self-managed running order (issue #603). iRacing zeroes a car's
   // lc/dp/ts to -1 the instant it's NotInWorld and teleports dp on a tow, so
   // we maintain a per-car last-known on-track score ourselves and freeze cars
@@ -4230,6 +4242,7 @@ function handleLiveSteps(
       trackSectors,
       liveReadings,
       stallVisit: stallVisit.ok ? stallVisit.value : null,
+      approachUnconfirmed,
     });
   }
 
@@ -4486,6 +4499,8 @@ type OrderStepValues = {
   trackSectors: readonly number[] | null;
   /** This tick's stall visit (`updateStallVisit`), read by the pit-stop position diff; `null` when that step threw. */
   stallVisit: StallVisit | null;
+  /** Whether the player's approach is still unconfirmed (`diffPitApproach`, #1728), read by the pit-stop position diff. */
+  approachUnconfirmed: boolean;
   /**
    * The live line-progress step's readings for this telemetry
    * (`stepLiveProgress`, issue #1742), which every reader of race progress in
@@ -4520,6 +4535,7 @@ function handleOrderSteps(
     trackLengthMeters,
     trackSectors,
     stallVisit,
+    approachUnconfirmed,
     liveReadings,
   } = values;
 
@@ -4584,7 +4600,7 @@ function handleOrderSteps(
   // reader. Its seed tick and a throw hand on `null`, never a stale view; a
   // throw leaves the baseline for the next tick, which then sees the edge.
   const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () =>
-    stepCarPitPlaces(self.state.carPitPlace, telemetry, steps.runUnit),
+    stepCarPitPlaces(self.state.carPitPlace, telemetry, trackLengthMeters, steps.runUnit),
   );
 
   // Opponent pit entries (issue #622) — consumes the same canonical frozen
@@ -4724,6 +4740,7 @@ function handleOrderSteps(
       self.state.pitStopPosition,
       telemetry,
       stallVisit,
+      approachUnconfirmed,
       canonicalPositions,
       self.state.positionFrozen,
       sessionInfo,
@@ -4770,6 +4787,7 @@ function handleOrderSteps(
         orderSource,
         startGrid,
         heldForPitStop,
+        approachUnconfirmed,
         carPitPlaces,
         heldBeforeLeavingWorld: (carIdx) => heldBeforeLeavingWorld(self.state, carIdx),
         readPitLaneLandmarks: () => resolvePitLaneLandmarks(self.pitLaneLearner),

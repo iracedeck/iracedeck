@@ -36,7 +36,9 @@
  *      moment the user connects.
  *   5. **Sustainment.** New position must hold for `OVERTAKE_HOLD_MS`
  *      (3000 ms). Filters wheel-to-wheel oscillation that swaps the lead
- *      every corner.
+ *      every corner. Longer while one of its cars is on an approach with no
+ *      pit entry confirmed (#1728), `OVERTAKE_PIT_ENTRY_WAIT_MS` at the most;
+ *      and nothing is judged while the player is on one.
  *   6. **Sim-glitch filter.** A jump of more than `OVERTAKE_MAX_JUMP`
  *      positions in a single tick is treated as a teleport / tow / DC
  *      and ignored.
@@ -143,7 +145,9 @@
  * and the cars from the two orders, so what is said always matches the net
  * change. A change still pending when the window opens was never said, so it is
  * folded in: `pitCycle.settled` is the standing from before it. A tick the jump
- * filter (rule 6) refuses opens no window and drops an open one.
+ * filter (rule 6) refuses opens no window and drops an open one. A car crossed
+ * on its approach is `racing` until its entry is confirmed (#1728): no change is
+ * judged while one is awaited, and its confirmation is a pit crossing.
  *
  * `lastCalledPosition` moves to the position the window closes at whether or
  * not a line was said, so the next real pass or loss is measured from there
@@ -176,12 +180,27 @@ import {
 } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { CarPitPlaceTick } from "./car-pit-place.js";
-import { carsThatChangedSides, type Crossing, type CrossingScreen, detectCrossings } from "./crossing-cause.js";
+import {
+  carsThatChangedSides,
+  type Crossing,
+  type CrossingFacts,
+  type CrossingScreen,
+  detectCrossings,
+  settleAwaitedPitEntries,
+} from "./crossing-cause.js";
 import { classScreenMiss, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
 
 export const OVERTAKE_HOLD_MS = 3000;
+/**
+ * The longest a pending change waits, from the crossing, for a car in it to
+ * settle an approach whose pit entry is not confirmed yet (#1728). An approach
+ * confirms within about 100 m, some 4 to 6 s for a car slowing to pit speed;
+ * a car that stops or disappears in the zone settles nothing, and the change
+ * is then judged without it.
+ */
+export const OVERTAKE_PIT_ENTRY_WAIT_MS = 10_000;
 /**
  * The largest change in one tick read as a real gain or loss; a bigger jump is
  * a teleport (rule 6 above). The `overtake.lost` catalog doc states this value
@@ -266,6 +285,12 @@ export type OvertakeTickValues = {
    * overtake, and the first tick after it seeds silently.
    */
   heldForPitStop: boolean;
+  /**
+   * Whether the player is in the approach zone with no pit entry confirmed
+   * (`diffPitApproach`'s return, #1728): the diff then judges and publishes
+   * nothing.
+   */
+  approachUnconfirmed: boolean;
   /**
    * The pit-place tracker's view this tick (`stepCarPitPlaces`,
    * `diff/car-pit-place.ts`), read by the crossing classifier (issue #943);
@@ -460,6 +485,13 @@ export function diffOvertakes(
     return NO_CROSSINGS;
   }
 
+  // The player is on an approach whose entry is not confirmed (#1728): the diff
+  // goes on collecting, and judges and publishes nothing. Confirmed, the stop
+  // window opens and drops what is pending, so a place lost while slowing into
+  // the pits is the stop's; after a clip it is judged a moment later.
+  const judging = !values.approachUnconfirmed;
+  const facts: CrossingFacts = { ...values, now };
+
   const fromRetirement = (): boolean =>
     isRetirementGain(
       slice.previousOrder,
@@ -487,12 +519,26 @@ export function diffOvertakes(
   // and folds a pending change into it: nothing said it, and the reference is
   // the standing from before it.
   const screen: CrossingScreen = { paceCarIdx: values.paceCarIdx, carClasses, isMultiClass: classSpace };
-  const crossings = detectCrossings(slice.previousOrder, positions, playerCarIdx, screen, values, runUnit);
-  const pitCrossing = crossings.some((crossing) => crossing.cause === "pit");
+  const crossings = detectCrossings(slice.previousOrder, positions, playerCarIdx, screen, facts, runUnit);
+  // A car crossed on its way into the pits whose entry is confirmed only now
+  // (#1728). Read before the writes below, so a throw leaves it to be read again.
+  const settledEntries = settleAwaitedPitEntries(pitCycle.awaiting, facts);
+  let pitCrossing = crossings.some((crossing) => crossing.cause === "pit");
+
+  for (const { carIdx, entered } of settledEntries) {
+    // Its crossing becomes a pit one, and counts as one made on this tick.
+    if (entered && recordPitEntry(pitCycle, carIdx)) pitCrossing = true;
+
+    pitCycle.awaiting.delete(carIdx);
+  }
 
   recordCauses(pitCycle.settled, crossings);
 
   if (pitCycle.pending !== null) recordCauses(pitCycle.pending, crossings);
+
+  for (const { carIdx, awaitingPitEntrySince } of crossings) {
+    if (awaitingPitEntrySince !== undefined) pitCycle.awaiting.set(carIdx, awaitingPitEntrySince);
+  }
 
   // A teleport (rule 6) beside the pits: nothing measured across it means
   // anything, so the window goes silently and the reference starts again here.
@@ -529,6 +575,8 @@ export function diffOvertakes(
       classPos,
       crossings,
       pitCrossing,
+      judging,
+      awaitingPitEntry: isAwaitingPitEntry(pitCycle, now),
       screen,
       positionFrozen: values.positionFrozen,
       readPitLaneLandmarks: values.readPitLaneLandmarks,
@@ -545,6 +593,9 @@ export function diffOvertakes(
   const carsBehindTheChange = (direction: Crossing["direction"]): readonly Crossing[] =>
     changedSides(pitCycle.pending ?? pitCycle.settled, positions, direction, playerCarIdx, screen, runUnit);
 
+  // Whether a change that has held may be judged on this tick (#1728).
+  const mayJudge = judging && !isAwaitingPitEntry(pitCycle, now);
+
   let consumed: readonly Crossing[] = NO_CROSSINGS;
   let gainConfirmed = false;
   let lossConfirmed = false;
@@ -552,7 +603,7 @@ export function diffOvertakes(
   // ── Confirm pending GAIN ──────────────────────────────────────────────
   if (slice.pendingGainPos > 0) {
     if (currentPos <= slice.pendingGainPos) {
-      if (now - slice.pendingGainTime >= OVERTAKE_HOLD_MS) {
+      if (mayJudge && now - slice.pendingGainTime >= OVERTAKE_HOLD_MS) {
         const carBehindIdx = classSpace
           ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCarIdx).behindIdx
           : findCarIdxAtPosition(positions, currentPos + 1);
@@ -631,7 +682,7 @@ export function diffOvertakes(
   // ── Confirm pending LOSS ──────────────────────────────────────────────
   if (slice.pendingLossPos > 0) {
     if (currentPos >= slice.pendingLossPos) {
-      if (now - slice.pendingLossTime >= OVERTAKE_HOLD_MS) {
+      if (mayJudge && now - slice.pendingLossTime >= OVERTAKE_HOLD_MS) {
         const carAheadIdx = classSpace
           ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCarIdx).aheadIdx
           : findCarIdxAtPosition(positions, currentPos - 1);
@@ -766,6 +817,7 @@ function completeTick(
 function followBaselines(slice: OvertakesState, pitCycle: PitCycleState): void {
   pitCycle.window = null;
   pitCycle.pending = null;
+  pitCycle.awaiting.clear();
   pitCycle.settled = baselineReference(slice);
 }
 
@@ -812,6 +864,39 @@ function recordCauses(reference: PlaceReference, crossings: readonly Crossing[])
   }
 }
 
+/**
+ * Whether a car that crossed the player is on an approach whose pit entry is
+ * not confirmed yet (#1728), for {@link OVERTAKE_PIT_ENTRY_WAIT_MS} from its
+ * crossing at the most: whether it was a pitted car is not known until then,
+ * so nothing it may be part of is judged.
+ */
+function isAwaitingPitEntry(pitCycle: PitCycleState, now: number): boolean {
+  return [...pitCycle.awaiting.values()].some((madeAt) => now - madeAt < OVERTAKE_PIT_ENTRY_WAIT_MS);
+}
+
+/**
+ * Make the kept crossing of a car whose pit entry is confirmed only now a pit
+ * one (#1728), in every reference that has it.
+ *
+ * @returns Whether the car had crossed the player since the settled reference: whether this is a pit crossing at all
+ */
+function recordPitEntry(pitCycle: PitCycleState, carIdx: number): boolean {
+  const { settled, pending, window } = pitCycle;
+
+  if (!settled.causes.has(carIdx)) return false;
+
+  settled.causes.set(carIdx, "pit");
+
+  if (pending?.causes.has(carIdx)) pending.causes.set(carIdx, "pit");
+
+  // Inside the window the crossing belongs to the change after the held
+  // standing when it was made since, and to that standing otherwise.
+  if (window?.held.causes.has(carIdx)) window.held.causes.set(carIdx, "pit");
+  else if (window?.heldCauses.has(carIdx)) window.heldCauses.set(carIdx, "pit");
+
+  return true;
+}
+
 /** The cars on the other side of the player in `order` than in the reference's, in one direction, with the cause kept for each. */
 function changedSides(
   reference: PlaceReference,
@@ -823,9 +908,9 @@ function changedSides(
 ): readonly Crossing[] {
   // A car with no cause kept is one whose crossing could not be read on its
   // tick: racing, so a gap in the record falls back to an ordinary change.
-  const causeOf = (carIdx: number): Crossing["cause"] => reference.causes.get(carIdx) ?? "racing";
+  const readCar = (carIdx: number): Pick<Crossing, "cause"> => ({ cause: reference.causes.get(carIdx) ?? "racing" });
 
-  return carsThatChangedSides(reference.order, order, playerCarIdx, screen, causeOf, runUnit).filter(
+  return carsThatChangedSides(reference.order, order, playerCarIdx, screen, readCar, runUnit).filter(
     (car) => car.direction === direction,
   );
 }
@@ -844,6 +929,10 @@ type QuietWindowTick = {
   crossings: readonly Crossing[];
   /** Whether one of {@link crossings} was in the pits. */
   pitCrossing: boolean;
+  /** Whether the player is on no approach of their own with the entry unconfirmed (#1728): nothing closes otherwise. */
+  judging: boolean;
+  /** Whether a car that crossed the player still awaits its pit entry (#1728): only the cap closes over one. */
+  awaitingPitEntry: boolean;
   screen: CrossingScreen;
   /** Cars held at their last place on track (`OvertakeTickValues.positionFrozen`). */
   positionFrozen: ReadonlySet<number>;
@@ -856,10 +945,13 @@ type QuietWindowTick = {
  * held, and close the window once the player is past the pits, with one
  * comparison and at most one event.
  *
- * It closes {@link PIT_CYCLE_MAX_OPEN_MS} after it opened whatever else holds,
- * and before that on the first tick on which all of these do:
+ * It never closes while the player is on an approach of their own with no entry
+ * confirmed (#1728): the stop drops it, or it closes after a clip. It closes
+ * {@link PIT_CYCLE_MAX_OPEN_MS} after it opened whatever else holds, and before
+ * that on the first tick on which all of these do:
  *
  * - the player's position has not changed for {@link OVERTAKE_HOLD_MS};
+ * - no car that crossed the player still awaits its pit entry (#1728);
  * - the player is past the pits ({@link isPastThePits});
  * - when an `overtake.*` is due, the car now next to the player on the side of
  *   the change is not one of the cars it is about, or is at least
@@ -916,7 +1008,9 @@ function stepQuietWindow(
   const { held } = window;
   const capped = now - window.openedAt >= PIT_CYCLE_MAX_OPEN_MS;
 
-  if (!capped && (!isLive || !isPastThePits(window, tick))) return NO_CROSSINGS;
+  if (!tick.judging) return NO_CROSSINGS;
+
+  if (!capped && (!isLive || tick.awaitingPitEntry || !isPastThePits(window, tick))) return NO_CROSSINGS;
 
   // The causes as of the held standing: at the cap a younger crossing is not
   // part of what is compared.
@@ -1007,6 +1101,11 @@ function stepQuietWindow(
   slice.lastCalledPosition = inSpace(held);
   pitCycle.settled = held;
   pitCycle.window = null;
+
+  // A car still awaited whose crossing was in what was just compared is judged.
+  for (const carIdx of [...pitCycle.awaiting.keys()]) {
+    if (!held.causes.has(carIdx)) pitCycle.awaiting.delete(carIdx);
+  }
 
   if (younger !== 0) {
     if ([...held.causes.values()].includes("pit")) {

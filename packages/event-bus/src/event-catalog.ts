@@ -882,6 +882,14 @@ export type TrafficPitExitMerge = {
  */
 export type SimEventMap = {
   // ── Transition events (§6.1) — fire once on change ────────────────────────
+  /**
+   * The player is driving into the pits (issues #476, #1728), ahead of or at
+   * the pit-road line and once per entry. Published when the entry is
+   * confirmed, not at the edge of the sim's approach zone, which the racing
+   * line clips at some tracks; never for a car placed in the pits (a tow, a
+   * reset, the garage) or on its way out. `pitLane.entered` is the pit-road
+   * line itself, and may be published before it on the same tick.
+   */
   "pitLane.approaching": SimEvent<"pitLane.approaching", EmptySimEventPayload>;
   "pitLane.entered": SimEvent<"pitLane.entered", EmptySimEventPayload>;
   "pitLane.exited": SimEvent<"pitLane.exited", EmptySimEventPayload>;
@@ -979,8 +987,9 @@ export type SimEventMap = {
    */
   "pitBox.countdown": SimEvent<"pitBox.countdown", { mark: PitBoxMark }>;
   /**
-   * Another driver is entering the pits (issue #622): a car's
-   * `CarIdxTrackSurface` transitioned INTO `TrkLoc.AproachingPits`. Announced
+   * Another driver is entering the pits (issue #622), published once the entry
+   * is confirmed (issue #1728): at the pit-road line, or further into a long
+   * approach zone, never for a car whose racing line only clips that zone. Announced
    * for the leader plus same-lap cars within ±2 effective positions of the
    * player (class space in multi-class, #588). `position` is the car's
    * effective position at emit time — consumers prefer a live speak-time read

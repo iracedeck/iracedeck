@@ -25,7 +25,10 @@
  *   (`playerInPitLane`, `diff/track-surface.ts`) after a tick on the racing
  *   surface (decision 1). The entry position is the last racing tick's,
  *   copied then, so a place lost braking down the approach lane counts as the
- *   stop's. A tow (`OnTrack → NotInWorld → InPitStall`) and a pit-lane start
+ *   stop's. The pit lane begins once the entry is confirmed (#1728,
+ *   `diff/pit-approach.ts`): a tick in the approach zone before that neither is
+ *   a racing tick nor breaks a run of them, so a racing line that clips the
+ *   zone opens nothing, and the entry position is still the one from before it. A tow (`OnTrack → NotInWorld → InPitStall`) and a pit-lane start
  *   never open one: the tick before the pit lane is not on the racing surface.
  *   A car that goes from the racing surface to its box in one tick was placed
  *   there too: the window closes on that same tick (`towed`). The stall visit
@@ -384,10 +387,10 @@ function isInCarInWorld(telemetry: TelemetryData): boolean {
  * back from a tow the window has to read as the box, as `pit-status.ts` reads
  * the surface for an overshooting car.
  */
-function placeOf(telemetry: TelemetryData): PitStopPlace {
+function placeOf(telemetry: TelemetryData, approachUnconfirmed: boolean): PitStopPlace {
   if (telemetry.PlayerCarInPitStall === true || telemetry.PlayerTrackSurface === TrkLoc.InPitStall) return "stall";
 
-  return playerInPitLane(telemetry) ? "pitLane" : "circuit";
+  return playerInPitLane(telemetry, approachUnconfirmed) ? "pitLane" : "circuit";
 }
 
 /**
@@ -397,6 +400,7 @@ function placeOf(telemetry: TelemetryData): PitStopPlace {
  *
  * @param slice - The `pitStopPosition` slice, this diff's own
  * @param stallVisit - This tick's stall visit (`updateStallVisit`, `diff/stall-visit.ts`), `null` when that step threw; read only for `arrival`, to tell a drive into the box from a tow
+ * @param approachUnconfirmed - Whether the player is in the approach zone with no pit entry confirmed (`diffPitApproach`'s return, #1728): the pit lane begins once it is
  * @param canonicalPositions - This tick's canonical order (`race-positions.md`), 1-based ranks by carIdx; kept by reference on a racing tick, never written
  * @param positionFrozen - The cars the canonical order holds at their last known score this tick (`updatePositionTracking`), read on the first live tick after a replay stretch
  * @param sessionInfo - The session info, whose `DriverInfo.Drivers[]` names each car (decision 5a); read when a window opens and at the reading
@@ -411,6 +415,7 @@ export function diffPitStopPosition(
   slice: PitStopPositionState,
   telemetry: TelemetryData,
   stallVisit: StallVisit | null,
+  approachUnconfirmed: boolean,
   canonicalPositions: readonly number[],
   positionFrozen: ReadonlySet<number>,
   sessionInfo: Record<string, unknown> | null,
@@ -437,8 +442,10 @@ export function diffPitStopPosition(
   const next: PitStopPositionState = { ...slice, firstTickAfterReplay: false };
 
   // An `Invalid` tick claims nothing: it neither is nor breaks a run of racing
-  // ticks, so the last racing tick before it still counts.
-  if (!invalid) next.lastTickRacing = racingTick;
+  // ticks, so the last racing tick before it still counts. Nor does a tick in
+  // the approach zone with no entry confirmed (#1728), so the entry position
+  // stays the one from before the zone.
+  if (!invalid && !(approachUnconfirmed && isInCarInWorld(telemetry))) next.lastTickRacing = racingTick;
 
   if (racingTick) {
     next.lastRacingPosition = standing.overall;
@@ -452,7 +459,7 @@ export function diffPitStopPosition(
       !isPreGreen(telemetry) &&
       telemetry.IsOnTrack === true &&
       slice.lastTickRacing &&
-      playerInPitLane(telemetry);
+      playerInPitLane(telemetry, approachUnconfirmed);
 
     if (!opens) {
       Object.assign(slice, next);
@@ -524,7 +531,7 @@ export function diffPitStopPosition(
     return true;
   }
 
-  const place = placeOf(telemetry);
+  const place = placeOf(telemetry, approachUnconfirmed);
 
   // Placed, not driven, from the circuit. Between two live ticks that is the
   // car in its box: no car drives from the circuit into its box in one tick,
@@ -555,7 +562,7 @@ export function diffPitStopPosition(
 
   // A tick in the pit lane is never read on: a second entry before the reading
   // continues the window and clears its rejoin edge.
-  if (playerInPitLane(telemetry)) {
+  if (playerInPitLane(telemetry, approachUnconfirmed)) {
     next.rejoinedAt = null;
     Object.assign(slice, next);
 
@@ -671,7 +678,13 @@ export function keepPitStopPositionAcrossReplay(
 
   const entryPlacesBeforeReplay =
     slice.entryPlacesBeforeReplay ??
-    slice.entryCars.map((car) => (carPitPlace.seeded ? (carPitPlace.places[car.carIdx] ?? null) : null));
+    slice.entryCars.map(({ carIdx }) => {
+      if (!carPitPlace.seeded) return null;
+
+      // A car on an approach was driving in, though its entry was not confirmed
+      // yet (#1728): one back in its stall stopped, it was not towed there.
+      return carPitPlace.episodes[carIdx] ? "pitLane" : (carPitPlace.places[carIdx] ?? null);
+    });
 
   return resetPitStopPositionForReplay({ ...slice, excludedCars, entryPlacesBeforeReplay });
 }
