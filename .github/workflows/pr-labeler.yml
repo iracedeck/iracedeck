@@ -7,6 +7,8 @@ on:
 # In order, so an older title's run never takes off a label a newer one put on.
 concurrency:
   group: pr-labeler-${{ github.event.pull_request.number }}
+  # Every edit waits its turn: by default a third run would cancel the second.
+  queue: max
 
 permissions:
   pull-requests: write
