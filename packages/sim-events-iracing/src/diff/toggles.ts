@@ -152,9 +152,13 @@ function toggledEvent(service: PitServiceKind): (on: boolean) => PendingEvent<(t
  * Whether auto-fuel is armed for the next stop (`dpFuelAutoFillActive`,
  * "pitstop auto fill fuel next stop flag"). deck-iracing's `isAutofuelActive`
  * rule, inlined because this package does not depend on the deck layer: an
- * absent field reads as not active, any non-zero value as active.
+ * absent field reads as not active, any non-zero value as active. Exported for
+ * the readback snapshot (`buildSnapshot`, issue #1869), whose `fuel.auto` the
+ * autofuel lines check before they speak: one predicate, so both sides mean
+ * the same by "armed". The event is debounced and the snapshot is not, so a
+ * flip still inside its window already counts against a waiting line.
  */
-function isAutoFuelActive(telemetry: TelemetryData): boolean {
+export function isAutoFuelActive(telemetry: TelemetryData): boolean {
   return (telemetry.dpFuelAutoFillActive ?? 0) !== 0;
 }
 

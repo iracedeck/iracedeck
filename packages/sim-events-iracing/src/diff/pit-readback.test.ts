@@ -53,11 +53,21 @@ describe("buildSnapshot", () => {
         }),
       ),
     ).toMatchObject({
-      fuel: { queued: true },
+      fuel: { queued: true, auto: false },
       tires: { lf: true, rf: true, lr: false, rr: false },
       compoundChange: null,
       limiterEngaged: false,
     });
+  });
+
+  it("fuel.auto follows the sim's armed autofuel, beside the request it leaves (issue #1869)", () => {
+    const fuel = (overrides: Partial<TelemetryData>): unknown => buildSnapshot(tick(overrides)).fuel;
+
+    expect(fuel({ dpFuelAutoFillActive: 1, PitSvFlags: 0 })).toEqual({ queued: false, auto: true });
+    expect(fuel({ dpFuelAutoFillActive: 1, PitSvFlags: PitSvFlags.FuelFill })).toEqual({ queued: true, auto: true });
+    // Enabled only says the car HAS autofuel.
+    expect(fuel({ dpFuelAutoFillEnabled: 1, dpFuelAutoFillActive: 0 })).toEqual({ queued: false, auto: false });
+    expect(fuel({}), "a car without autofuel").toEqual({ queued: false, auto: false });
   });
 
   it("captures limiterEngaged from EngineWarnings", () => {
