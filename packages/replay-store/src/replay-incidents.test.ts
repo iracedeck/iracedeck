@@ -38,13 +38,11 @@ describe("replay incidents section (#1426)", () => {
   it("writes exactly the section's shape", () => {
     const section = emptyIncidentsSection();
 
-    expect(recordIncidentInSection(section, rise())).toBe(true);
-    expect(
-      recordIncidentInSection(
-        section,
-        rise({ carIdx: 12, carNumberRaw: 44, frame: 52000, delta: 4, source: "sessionInfo" }),
-      ),
-    ).toBe(true);
+    recordIncidentInSection(section, rise());
+    recordIncidentInSection(
+      section,
+      rise({ carIdx: 12, carNumberRaw: 44, frame: 52000, delta: 4, source: "sessionInfo" }),
+    );
 
     expect(JSON.parse(JSON.stringify(section))).toEqual({
       version: 1,
@@ -62,11 +60,37 @@ describe("replay incidents section (#1426)", () => {
   });
 
   describe("recordIncidentInSection: the 600-frame fold", () => {
+    it("returns the entry with its total before and after, for a new entry and for a fold (#1854)", () => {
+      const section = emptyIncidentsSection();
+      const incident = {
+        sessionNum: 2,
+        sessionUniqueId: 3,
+        carIdx: 7,
+        carNumberRaw: 2,
+        frame: 40000,
+        sessionTimeMs: 666000,
+        source: "telemetry",
+      };
+
+      expect(recordIncidentInSection(section, rise({ delta: 1 }))).toEqual({
+        incident: { ...incident, delta: 1 },
+        totalBefore: 0,
+        totalAfter: 1,
+      });
+
+      const folded = recordIncidentInSection(section, rise({ frame: 40240, sessionTimeMs: 670000, delta: 2 }));
+      expect(folded).toEqual({ incident: { ...incident, delta: 3 }, totalBefore: 1, totalAfter: 3 });
+
+      // A copy: the caller cannot change the section through it.
+      folded.incident.delta = 99;
+      expect(section.sessions[0]?.incidents[0]?.delta).toBe(3);
+    });
+
     it("folds a rise inside the window into the car's last entry, which keeps its first frame and time", () => {
       const section = emptyIncidentsSection();
 
       recordIncidentInSection(section, rise({ delta: 1 }));
-      expect(recordIncidentInSection(section, rise({ frame: 40240, sessionTimeMs: 670000, delta: 2 }))).toBe(true);
+      recordIncidentInSection(section, rise({ frame: 40240, sessionTimeMs: 670000, delta: 2 }));
 
       expect(section.sessions[0]?.incidents).toEqual([
         { carIdx: 7, carNumberRaw: 2, frame: 40000, sessionTimeMs: 666000, delta: 3, source: "telemetry" },

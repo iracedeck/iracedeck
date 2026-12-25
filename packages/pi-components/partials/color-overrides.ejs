@@ -3,7 +3,7 @@
 
   Parameters:
     - slots: Array of slot names to show
-    - defaults: Object mapping slot names to default hex colors
+    - defaults: Object mapping slot names to default hex colors; graphic2Color '' = no single default
 -->
 <% const slotLabels = {
   backgroundColor: 'Background',
@@ -14,7 +14,9 @@
 var defaultBg = (defaults && defaults.backgroundColor) || '#2a2a2a';
 var defaultText = (defaults && defaults.textColor) || '#ffffff';
 var defaultG1 = (defaults && defaults.graphic1Color) || '#ffffff';
-var defaultG2 = (defaults && defaults.graphic2Color) || '#ffffff';
+// '' leaves the slot unset on the Default preset: an action whose icons have
+// different Graphic 2 defaults (Replay Markers' bands, #1854) has no one colour to set.
+var defaultG2 = (defaults && defaults.graphic2Color) ?? '#ffffff';
 %>
 <%- include('accordion', {
   title: 'Color Overrides',

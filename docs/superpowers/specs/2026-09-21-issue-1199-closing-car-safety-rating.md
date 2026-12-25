@@ -18,6 +18,11 @@ In a race, when the nearest car directly ahead or behind on the road comes withi
 
 Once a car has been announced, it is not announced again until it has been more than 10 s away on the road, or until someone else is driving it. There is no time limit. There are two opt-ins, both on by default under the Race Engineer master: `calloutEnabledClosingCarReadout` (2.5 and above) and `calloutEnabledClosingCarWarning` (below 2.5).
 
+A third opt-in, `calloutEnabledClosingCarIrating`, also on by default, ends either line with the driver's iRating (decision 12):
+
+> "Car behind: B licence, safety rating three point one. iRating four point four K."
+> "Car ahead: C licence, safety rating two point three. Be careful with that car. iRating six hundred."
+
 ## Decisions
 
 ### 1. The car is found in road order and measured with the gap engine's clock
@@ -129,6 +134,7 @@ type DriverRating = {
   userId: number | null; // DriverInfo.Drivers[].UserID when positive
   licenseClass: LicenseClass | null;
   safetyRatingHundredths: number; // 291 means 2.91
+  irating: number | null; // DriverInfo.Drivers[].IRating when positive (decision 12)
 };
 ```
 
@@ -159,8 +165,9 @@ There are two contracts on `closingCar.entered`, split by band so that each opt-
 - `closingCar.side` (var): "Car ahead:" or "Car behind:", from `driver-rating/car-ahead` or `driver-rating/car-behind`, with the side read live as in decision 6.
 - `closingCar.license` (var): the licence, from `driver-rating/license-r` (spoken "Rookie licence") through `driver-rating/license-a`. It resolves to nothing when the letter was not recognised.
 - `closingCar.ratingWhole` (var): the whole part of the cut rating, from the lap-time-second group (lap-time-second/3 is "three", recorded to lead into "point").
-- `closingCar.ratingTenth` (var): the tenth, from the safety-rating-decimal group (safety-rating-decimal/1 is "point one.").
+- `closingCar.ratingTenth` (var): the tenth, from the lap-time-tenths group (lap-time-tenths/1 is "point one.").
 - `closingCar.band` (case, keys `plain`, `careful` and `low`): the band from decision 7.
+- `closingCar.irating` (var): the whole iRating figure as one clip, from the irating group (irating/44 is "four point four K."), as decision 12 says.
 
 Each description names its group, which is how `descriptionNamesGroup` credits the lines to the var. The reference voice's script, with `comment` and `test` left out:
 
@@ -173,14 +180,18 @@ Each description names its group, which is how `descriptionNamesGroup` credits t
       "pool:driver-rating/safety-rating",
       "{{closingCar.ratingWhole}}",
       "{{closingCar.ratingTenth}}"
-    ]
+    ],
+    "closing-car-irating": ["pause:150", "pool:driver-rating/irating", "{{closingCar.irating}}"]
   },
   "scenarios": {
-    "pit-crew.closing-car-readout": { "sequence": ["@closing-car-identity"] },
+    "pit-crew.closing-car-readout": {
+      "sequence": ["@closing-car-identity", { "optional": ["@closing-car-irating"] }]
+    },
     "pit-crew.closing-car-warning": {
       "sequence": [
         "@closing-car-identity",
-        { "case": "closingCar.band", "of": { "careful": ["pool:closing-car/careful"], "low": ["pool:closing-car/low"] } }
+        { "case": "closingCar.band", "of": { "careful": ["pool:closing-car/careful"], "low": ["pool:closing-car/low"] } },
+        { "optional": ["@closing-car-irating"] }
       ]
     }
   }
@@ -194,24 +205,33 @@ The licence is an optional clause because dropping it still leaves a true senten
 Whichever of #1117 and #1199 lands first creates the shared clips, once, for both:
 
 - **`driver-rating`**: `car-ahead` ("Car ahead:"), `car-behind` ("Car behind:"), `license-r` ("Rookie licence,"), `license-d` through `license-a` ("D licence," through "A licence,"), and `safety-rating` ("safety rating").
-- **`safety-rating-decimal`**: `0` through `9` ("point zero." through "point nine."), a value group shaped like `lap-time-decimal` but without "seconds".
+- The tenth reuses `lap-time-tenths` 0–9 ("point zero." through "point nine."), which both first-party voices already have. This spec first planned a `safety-rating-decimal` group with the same ten texts; it is not made. #1117's spec names that group too, and should read the existing one instead.
 - The whole part reuses `lap-time-second` 0–4, whose takes were recorded to lead into "point", the gap readout's pattern. It does not use `session-start-temp-numbers`, which #1117 first planned to use, because #1187 deletes that group.
 
 For #1199 alone, in `closing-car`: `careful` ("Be careful with that car.") and `low` ("Their safety rating is low. Watch out.").
 
-The phrase clips take the generator's `-01` suffix; `safety-rating-decimal` is a value group and does not. Generation is scoped with `--group` after a dry run. The pack version is bumped, and `pack:voice default` and `generate:pack-reference` are run.
+For the iRating (decision 12), 102 clips:
+
+- `driver-rating/irating`: "iRating".
+- **`irating`**: a value group, named by the rounded figure in hundreds. `1` through `9` are "one hundred." through "nine hundred.", `10` through `100` are "one K.", "one point one K." and so on to "ten K.", and `over-100` is "over ten K.".
+
+Each figure is one take. Niklas ruled out "K" as a clip of its own, and on 2026-12-25 heard test clips of one take ("four point four K.") beside two ("four" and "point four K.", 30 clips in all) and chose one take. #1117 and #944 read the same group, so #1117's planned "K" clip is not made.
+
+That makes 112 new clips: 8 in `driver-rating` without "iRating", 2 in `closing-car` and these 102. Both first-party voices use the same ElevenLabs voice and settings, so a text they share is generated once and copied.
+
+The phrase clips take the generator's `-01` suffix; `irating` is a value group and does not. Generation is scoped with `--group` after a dry run. The pack version is bumped, and `pack:voice default` and `generate:pack-reference` are run.
 
 Identifiers and clip names use US spelling, as the code and the website do. The spoken words keep the maintainer's "licence", since spelling does not reach the voice.
 
 ### 10. Settings and the settings window
 
-`calloutEnabledClosingCarReadout` and `calloutEnabledClosingCarWarning` go into `GlobalSettingsSchema`, default true, with `.catch`. `CLOSING_CAR_CALLOUT_SETTING_KEYS` maps them over `ClosingCarCalloutId = "readout" | "warning"`, and a `getClosingCarCalloutEnabled` dep reads them live. On the Race Engineer card, `race-engineer-callouts.ejs` gains a "Closing Cars" item between the Gaps block and the Spotter, with the rows "Safety rating readout" and "Low safety rating warning".
+`calloutEnabledClosingCarReadout` and `calloutEnabledClosingCarWarning` go into `GlobalSettingsSchema`, default true, with `.catch`. `CLOSING_CAR_CALLOUT_SETTING_KEYS` maps them over `ClosingCarCalloutId = "readout" | "warning"`, and a `getClosingCarCalloutEnabled` dep reads them live. On the Race Engineer card, `race-engineer-callouts.ejs` gains a "Closing Cars" item between the Gaps block and the Spotter, with the rows "Safety rating readout", "Low safety rating warning" and "Add the driver's iRating". The third is `calloutEnabledClosingCarIrating`, default true.
 
 There is no setting for the 2.0 s trigger or the 10 s release. Both are the maintainer's values.
 
 ### 11. Harness
 
-`event-names.ts` gains an entry for `closingCar.entered`. Three shortcuts go under a "Closing Car" category, one per line in the issue: B 3.10 behind, C 2.30 ahead and A 1.60 behind. Each needs a race preset with the mock SDK connected and the car on track (`liveRaceCar`).
+`event-names.ts` gains an entry for `closingCar.entered`. Three shortcuts go under a "Closing Car" category, one per line in the issue: B 3.10 behind, C 2.30 ahead and A 1.60 behind. Their drivers carry iRatings of 4,400, 600 and 1,960, heard while the third opt-in is on. Each needs a race preset with the mock SDK connected and the car on track (`liveRaceCar`).
 
 Two harness details follow from the design:
 
@@ -219,6 +239,19 @@ Two harness details follow from the design:
 - Shortcut data is static, and a second press with the same `approachId` would be dropped as already announced. So the harness server stamps a fresh `approachId` on every publish of `closingCar.entered`, and every press is a new approach.
 
 The shortcuts audition the wording; the diff tests prove the translator's decision.
+
+### 12. The iRating at the end of the line
+
+Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to race a car; the iRating says how fast its driver is likely to be.
+
+- **An addition to the line, not a line of its own.** It follows whichever line is spoken, so a car that gets no line gets no iRating: one whose readout is switched off, one already announced as faster class (epic #1973, decision 4), or one whose safety rating is unreadable. It never decides whether, when or how a car is announced, and the bands ignore it.
+- **It comes last**, after the warning tail, so what matters for safety is heard first when time is short.
+- **On by default** (Niklas, 2026-12-25), like the other two. The clause makes the line longer when there is little time (decision 2), which is why it comes last and has a switch of its own.
+- **Rounded to the nearest hundred**, halves up: `hundreds = Math.floor((irating + 50) / 100)`. The safety rating is cut instead because its bands have edges a rounded figure could cross. The iRating has none, and #1117's spec already rounds it. How iRacing itself rounds the figure it shows is unverified.
+- **Said the way a person would** (Niklas, 2026-12-25). Below 1 K it is hundreds: 600 is "six hundred". An even thousand is just that: 1,000 is "one K" and 4,001 is "four K". Anything else has its tenth: 1,100 is "one point one K" and 4,051 is "four point one K". From 10,050 up it is "over ten K". The rounded figure decides, so 949 is "nine hundred" and 950 is "one K".
+- **No usable iRating, no clause.** A missing, zero or negative `IRating`, or one below 50, which would round to zero, drops the clause, and the rest of the line plays.
+
+`closingCar.irating` resolves to nothing when the opt-in is off or there is no usable iRating, which drops the whole clause. A pack without the clip for a figure drops it the same way.
 
 ## Alternatives rejected
 
@@ -228,7 +261,9 @@ The shortcuts audition the wording; the diff tests prove the translator's decisi
 - **A per-driver time window shared with #1117** (at most once every ten minutes, this spec's first draft). The maintainer replaced it with the distance rule. What should be announced once is an encounter, not a slot of time: a car that stays within 10 s for twenty minutes is one encounter, and a car that laps you twice in ten minutes is two. Sharing a "last mentioned" with #1117 went with it, because #1117 is a periodic briefing with its own cadence.
 - **An early bound for fast closers** (announce at twelve seconds from contact, this spec's first draft). It was dropped with the 2.0 s ruling. Decision 2 states what that costs in fast multiclass closing.
 - **Thresholds relative to the licence class.** The premise is that a higher class needs a better incident rate to hold the same rating, so an A 1.8 may drive cleaner than an R 2.6. That premise is unverified, and "below 2.0 is bad" is the rule drivers already use. The bands are flat.
-- **iRating.** It measures pace, not how cleanly someone drives.
+- **iRating as a warning signal.** It measures pace, not how cleanly someone drives. It is spoken as information only (decision 12).
+- **"iRating of the driver is four point four K."** Clearer on its own, but the line has already said which car it is about, and the longer lead-in costs time at 2.0 s.
+- **Always rounding the iRating up**, so 4,001 is "four point one K". It overstates nearly every driver.
 - **A family-wide cooldown between lines.** It would drop the car that matters behind one that did not. The approach rule and the single pending slot already limit how often the Race Engineer speaks.
 - **Arm state held only in the translator**, marking a car announced at emission. The translator cannot know whether the line played, so a line lost to an opt-in, an incident moment or a displaced queue would silence the car for the rest of the encounter. That is the #1137 failure. Decision 3 splits the state instead.
 - **`CarIdxEstTime`, the coarse #936 gap and `CarLeftRight`.** See decision 1.
@@ -253,6 +288,7 @@ The shortcuts audition the wording; the diff tests prove the translator's decisi
   - a numeric YAML scalar, a blank value and a missing field;
   - an unknown token (`P 3.45`, `WC 4.99`), which keeps the rating and drops the class;
   - `LicSubLevel` agreeing, disagreeing and missing, and a zero rating;
+  - `irating` present, missing, zero and negative;
   - the roster skips by `CarIsPaceCar`, `IsSpectator` and `CarIsAI`, including a `PaceCarIdx` that disagrees with the roster's flagged entry;
   - `userId` present and absent.
 - **Road-gap helper** (`gap-utils.ts`): the same lap, a lapped car ahead and behind, across start/finish, and a trace that does not cover the lookup.
@@ -282,9 +318,12 @@ The shortcuts audition the wording; the diff tests prove the translator's decisi
   - a line cut by the spotter counts as announced; its whole replay after release; the replay's abort once the car is gone;
   - the live side after a pass;
   - both lines of one tick playing in order;
-  - the two opt-ins.
+  - the iRating figure at 49, 50, 600, 949, 950, 999, 1,000, 1,100, 4,001, 4,049, 4,050, 4,051, 10,049 and 10,050;
+  - a missing figure clip drops the whole iRating clause;
+  - the iRating clause last in both lines, and dropped without aborting the line when the opt-in is off or there is no usable iRating;
+  - the three opt-ins.
 - **Completeness**: `CATALOG_FLOOR` in `bundled-scripts.test.ts` goes up by two; `script-coverage.test.ts` covers the new groups; the two exhaustive literals in `simhub-service.test.ts` gain the keys.
-- **Manual**, on hardware in an official race: being lapped by a faster class and lapping a slower one, a restart, a car staying close for many laps (announced once), the same car announced again after dropping back beyond 10 s, and a line cut by "Car left".
+- **Manual**, on hardware in an official race: being lapped by a faster class and lapping a slower one, a restart, a car staying close for many laps (announced once), the same car announced again after dropping back beyond 10 s, a line cut by "Car left", and a few lines with the iRating switched off.
 
 ## Affected artifacts
 
@@ -292,16 +331,16 @@ The shortcuts audition the wording; the diff tests prove the translator's decisi
 - `@iracedeck/event-bus`: `closingCar.entered`, `DriverRating` and `LicenseClass`.
 - `@iracedeck/sim-events-iracing`: `diff/closing-car.ts`, its per-side and per-car state, the `handleTick` call after `diffGaps`, `getRoadNeighbors()` and `getDriverRating()`.
 - `@iracedeck/audio-scenarios`: `closing-car.ts` with its approach store, the racing-moment predicate in `overtake-gate.ts`, and the `index.ts` wiring and deps.
-- `@iracedeck/audio-assets`: the three groups, the script entries and the fragment in `configs/default.voice.json`; the regenerated `callouts.json`, manifest and catalog entry; the pack version; `pnpm generate:pack-reference`.
-- `@iracedeck/deck-core`: two schema fields. Also the settings-window partial, the `plugin.ts` of all three plugins (the opt-in closure and the two readers), and the harness (`event-names.ts`, three shortcuts, the fresh `approachId` per publish).
-- Website: a "Closing cars" section on the Pit Crew page (`docs/actions/audio-voice/pit-crew.md`), two rows in its callout table, and the changelog.
+- `@iracedeck/audio-assets`: the three groups (`driver-rating`, `closing-car`, `irating`), the script entries and the fragments in both first-party voices' configs; the regenerated `callouts.json`, manifest and catalog entry; the pack version; `pnpm generate:pack-reference`.
+- `@iracedeck/deck-core`: three schema fields. Also the settings-window partial, the `plugin.ts` of all three plugins (the opt-in closure and the two readers), and the harness (`event-names.ts`, three shortcuts, the fresh `approachId` per publish).
+- Website: a "Closing cars" section on the Pit Crew page (`docs/actions/audio-voice/pit-crew.md`), three rows in its callout table, and the changelog.
 - Rules: an entry in `race-engineer-callout-examples.md`, and this diff added to the track-order consumer list in `race-positions.md`.
 
 ## Settled with the maintainer (2026-09-21)
 
 1. The source is `DriverInfo.Drivers[]`: `LicString`, cross-checked with `LicSubLevel` (the rating ×100). Session incident counts cannot be used in official races (capture `telemetry-snapshot-20260623-202105-132`); hosted sessions have not been captured.
-2. iRating is not used.
+2. iRating is not used to judge a car. Speaking it as an option was added on 2026-12-25 (decision 12).
 3. Every rating is read out, with a tier tail added below 2.5. The thresholds are flat. The three lines and both tails are the maintainer's wording.
 4. The trigger is the car directly ahead or behind on the road, in any class, lapped cars included, whose road gap to the player falls to 2.0 s. The pace car, spectators and AI cars are skipped. A Rookie 2.50 gets the plain readout.
 5. There is no time limit. A car announced once is not announced again until its road gap to the player has gone past 10 s, whatever the cause. The rule is per car, and nothing is shared with #1117.
-6. There are two opt-ins, both on by default under the Race Engineer master: the readout (2.5 and above) and the warning (below 2.5).
+6. There are two opt-ins, both on by default under the Race Engineer master: the readout (2.5 and above) and the warning (below 2.5). The iRating's own, also on by default, came on 2026-12-25.

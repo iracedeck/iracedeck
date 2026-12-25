@@ -63,6 +63,7 @@ import {
   listIncidentsInSection,
   mergeIncidentsSectionInto,
   normalizeIncidentsSection,
+  type RecordedIncidentRise,
   recordIncidentInSection,
   type ReplayIncidentsSection,
 } from "./replay-incidents.js";
@@ -218,11 +219,12 @@ export interface ReplayIncidentsApi {
   /**
    * A car's incident count rose at `frame` (`replay.incident`). A rise within
    * `INCIDENT_FOLD_FRAMES` after the same car's last entry is folded into it.
-   * Returns false when there is no active session, the `subSessionId` differs,
-   * or the file's `incidents` section is a newer build's (carried through, not
-   * written).
+   * Returns the entry the rise went into, with its total before and after
+   * (#1854), or null when nothing was recorded: there is no active session,
+   * the `subSessionId` differs, or the file's `incidents` section is a newer
+   * build's (carried through, not written).
    */
-  record(record: IncidentRecord & SubSessionScoped): boolean;
+  record(record: IncidentRecord & SubSessionScoped): RecordedIncidentRise | null;
   /** Every recorded incident in frame order, or why the record has none to give. */
   list(scope?: SubSessionScoped): IncidentListing;
 }
@@ -1263,19 +1265,19 @@ export function createReplaySessionStore(opts: ReplaySessionStoreOptions): Repla
     record(record) {
       const target = activeFor(record);
 
-      if (target === null) return false;
+      if (target === null) return null;
 
       const section = writableIncidentsOf(target);
 
-      if (section === null) return false;
+      if (section === null) return null;
 
-      recordIncidentInSection(section, record);
+      const recorded = recordIncidentInSection(section, record);
       logger.debug(
         `Incident recorded: car index ${record.carIdx} (#${record.carNumberRaw}) +${record.delta} from ${record.source} at frame ${record.frame} (session ${record.sessionNum}, unique id ${record.sessionUniqueId}, ${record.sessionTimeMs} ms)`,
       );
       scheduleSave();
 
-      return true;
+      return recorded;
     },
 
     list(scope = {}) {

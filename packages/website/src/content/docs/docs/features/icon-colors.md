@@ -14,7 +14,7 @@ Each icon supports up to four customizable color slots:
 | **Background** | The button background color |
 | **Text** | Label text below the icon |
 | **Graphic 1** | Primary artwork (arrows, outlines, shapes) |
-| **Graphic 2** | Secondary element (e.g., chat bubble fill) |
+| **Graphic 2** | Secondary element (e.g., chat bubble fill, the band on a Replay Markers key) |
 
 Not all icons support all slots. Icons with complex or data-driven artwork (like Black Box displays) only expose Background and Text.
 
