@@ -4205,6 +4205,26 @@ describe("splitsUnquoted reads a word's quotes as bash does (PR #1946)", () => {
   ])("%s is one word", (w) => expect(lexer.splitsUnquoted(w)).toBe(false));
 });
 
+describe("onlyExpansions tells a word whose text says nothing of what it holds (#2004)", () => {
+  it.each(["$X", "${X:-a}", "$(cat 'a) b')", "`cat x`", "$1", "$@", '"$@"', '"${A[@]}"', "$A${B}$(c)`d`"])(
+    "%s is expansions alone",
+    (w) => expect(lexer.onlyExpansions(w)).toBe(true),
+  );
+
+  it.each(["", "x", "repos/$X", "$P/pulls", "$(a)x", "$(a)$(b)/c", "$'x'", String.raw`\$X`])("%s is not", (w) =>
+    expect(lexer.onlyExpansions(w)).toBe(false),
+  );
+
+  // A regex for it backtracked exponentially, at 24 substitutions already (CodeRabbit on PR #2005).
+  it("reads a long run of substitutions in time", () => {
+    const { timedOut, value } = probeInChild(({ lex }) => lex.onlyExpansions(`${"$(a)".repeat(2000)}x`), {
+      imports: { lex: new URL("./shell-lexer.mjs", import.meta.url) },
+      timeoutMs: 20_000,
+    });
+    expect({ timedOut, value }).toEqual({ timedOut: false, value: false });
+  }, 30_000);
+});
+
 // #1878: every launch of `wsl` (and `wslg`) at a program position is refused
 // by the stopping rule; a management verb that runs nothing is not.
 describe("the stopping rule: a command run in WSL (#1878)", () => {
