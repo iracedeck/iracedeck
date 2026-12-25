@@ -1,12 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "src/settings-window-bridge",
+    "rootDir": "src",
     "lib": ["ES2022", "DOM"],
     "declaration": false,
     "declarationMap": false,
     "noEmit": false
   },
-  "include": ["src/settings-window-bridge/**/*"],
-  "exclude": ["src/settings-window-bridge/**/*.test.ts"]
+  "include": ["src/settings-window-bridge/**/*", "src/settings-channel/**/*"],
+  "exclude": ["src/**/*.test.ts"]
 }
