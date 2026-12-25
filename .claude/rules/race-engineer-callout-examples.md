@@ -142,7 +142,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1138-a-contract-level-speak-time-gate.md` — **Contract-level speak-time gate** (#1138, #1137): whether to speak at all is the contract's `speakGate`, not a script `if`; a cooldown claim commits only where the line will play.
 - `1185-a-bounded-queue-replaces-the-one.md` — **Bounded queue** (#1185, #1288): replaces #652's pending slot — replacement by `supersedeGroup`, not weight, a max wait, a clear on session change; lists the groups in use; refined by #1681.
 - `1681-a-cut-line-keeps-its-due.md` — **A cut line keeps its due time** (#1681): refines #1185/#758 — one clock for expiry, order and cap; an expired newcomer refused; `dropWhenCut` for a summary that must not replay.
-- `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier non-queueable line waits behind a lighter one, sized by that line's own max wait, with a `speakGate` so it is never stale.
+- `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale.
 
 ## Code-owned audio: SFX cues, key presses and acknowledgments
 
