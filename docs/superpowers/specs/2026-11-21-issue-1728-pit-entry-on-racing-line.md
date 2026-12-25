@@ -27,9 +27,23 @@ A car's **approach episode** opens on the tick it arrives in `AproachingPits` th
 - **confirmed** by the first of the clauses in decisions 2 and 3 — and only then is the event emitted;
 - **closed unconfirmed** when the car reads `OnTrack` or `OffTrack` again (the clip), or when a tick-to-tick move is implausible as a drive (judged as the landmark learner judges an edge: `PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS` over the `SessionTime` span) — a teleport ends it silently.
 
+Amended 2026-12-25, as built:
+
+- A car out of the world for more than 5 s has left, and its episode closes. A shorter absence holds it.
+- A move counts as driven within the plausible speed plus 25 m, since a remote car's position repeats and catches up. Into the stall the limit is 35 m/s.
+
 A closed-unconfirmed episode announces nothing and touches no cooldown, no aggregation window and no `approachAlertFired`. Everything that today follows the announcement keeps following it, now at the confirm tick: the #650 cooldown, the rearm-until-back-on-track, the opponent per-car 30 s cooldown, the 12 s aggregation window and the leader-first order, and the classification of the car against the canonical order, which is read on the confirm tick.
 
 The rule is applied on every track. It is not switched on per track (see *Alternatives rejected*).
+
+**Amended 2026-12-25: the player's call comes at the zone's edge until cars are seen clipping the zone.** Heard at Oulton Park, where the approach is 39 m: a call that waits for its confirmation comes after the driver has pressed the limiter, so the reminder that opens the readback was never spoken. At most tracks a car in the zone is on its way in, so `pitLane.approaching` is published as the player's episode opens. Once the zone is known to be clipped, it waits for the confirmation as decided above.
+
+- **What settles it:** one clip by the player, or clips by two different other cars. It holds until the disconnect or another track, and is not saved.
+- **What a clip is:** the car came back onto the track from an unconfirmed approach and stayed out of the pits for 5 s. In a recorded race at Oran Park one car read the zone for 0.3 s, the track for 0.35 s and the zone again, and then pitted; without the 5 s, two such cars would have taken the reminder away. Not a clip: a crossing within 20 s of leaving the pits (iRacing paints the zone past some pit exits too), or a car that was moved rather than driven.
+- **Within 20 s of leaving pit road** the player's call waits for the confirmation as well.
+- **What it costs:** a player who drives through the zone before the track is settled hears one false call, and after a pass of their own they get no limiter reminder for the rest of the session. In the recorded race that was one false call and two stops without the reminder.
+
+Only the call is early. The pit-lane gate, #1756's stop window and every opponent call still wait for the confirmation.
 
 ### 2. What confirms the player's episode
 
@@ -61,7 +75,7 @@ A `NotInWorld` tick does not close an opponent's episode, for the reason #1212 g
 - **It must outlast any clip.** A car on the racing line that strays into a pit entry's painted area is there for some tens of metres; a hundred metres along the lap inside the zone is a car in the pit-entry lane. The capture below checks it: the longest clip it shows must be at most half of D.
 - **It must not cost the short approaches anything they still have.** On five of the eight measured tracks the pit-road line comes first (39–89 m), so D changes nothing there. On the long ones it gives most of the approach back: Silverstone confirms 77 m before the line, Bathurst about 340 m, Misano about 400 m.
 
-If the capture shows a clip longer than 50 m, D becomes twice the longest clip measured, and the cost table below moves with it. A clip that reaches the pit-road line would make D unusable at that track and is the trigger for the per-track learning rejected below.
+**Amended 2026-12-25: measured, and 100 m stands.** A recorded race at Oran Park, with 187 pit entries by other cars, has clips of 45 to 78 m by the player and two short ones of 12 and 13 m by other cars. That is over the 50 m this spec first set as its limit, but the approach there is 82 m long: the pit-road line always comes first, so no clip can reach 100 m. No clip on a long approach is recorded. One longer than 50 m there would call for a longer distance.
 
 ### 5. What it costs
 
@@ -81,6 +95,8 @@ Opponent calls arrive at the pit-road line on most tracks — a second or three 
 
 The side effects of a false `pitLane.approaching` go with it: a clip no longer cancels a pending exit readback or drops a waiting tire-wear report.
 
+**Amended 2026-12-25:** this cost now applies to the player only at a track seen clipped, and just after leaving the pits.
+
 ### 6. Where the code goes
 
 - **One shared episode module**, `sim-events-iracing/src/diff/pit-approach-episode.ts`: the per-car episode state type and a pure step function that takes one car's tick (surface, previous surface, lap fraction, `SessionTime`, the pit-road flag, the track length) and answers `open`, `confirmed` or `closed`, plus `PIT_APPROACH_CONFIRM_M`. The `pit-lap.ts` precedent: one rule, its readers each keeping their own state.
@@ -89,6 +105,17 @@ The side effects of a false `pitLane.approaching` go with it: a clip no longer c
 - **The player-side readers of `playerInPitLane` (`track-surface.ts`) take the same confirm.** It counts the approach zone as the pit lane, so a racing-line clip of the zone reads as a pit entry there too: #1756's overtake hold (`diffPitStopPosition`) opens a stop window on it, and the pit-lane half of `playerOnPitRoadOrOutOfCar` holds the lines it gates. Both readers move to the confirmed episode, or to a predicate built on it, in the same change.
 - **No new event, no new opt-in, no payload change.** The two events fire later and less often; every consumer stays as it is.
 - **Docs in the same change:** the event-catalog JSDoc of both events, the headers of `pit-readback.ts`, `opponent-pit.ts` and `no-limiter.ts` (all three describe the zone edge as the trigger), the website's Pit Crew page (the opponent-pit trigger paragraph, which promises the call "earlier than waiting for it to be on pit road", and the no-limiter reminder's "a few seconds before the speed line"), a `race-engineer-callout-examples.md` entry, and a Bug Fixes changelog fragment.
+
+Amended 2026-12-25, as built:
+
+- The `pitApproach` slice takes four fields of the flat cluster, not three: `lastTrackSurface` moves too.
+- The other cars' episodes live in the pit-place tracker, so every reader of a car's place sees a confirmed entry.
+- The memory of clips is `diff/pit-zone-clips.ts`, held on the translator so a session change and a replay glance keep it.
+- A car passed while it is approaching leaves the overtake pending until its entry is confirmed or closed.
+
+### 7. No call for a car the player has just passed (added 2026-12-25)
+
+`opponentPit.entered` is not published for a car that was ahead of the player in the 10 s before its entry is confirmed: the driver passed it as it slowed and saw it pit (Niklas, 2026-12-25). The leader and car-ahead lines are checked again as they are spoken, and dropped if the player has passed the car while they waited.
 
 ## The capture that confirms it
 
@@ -104,7 +131,7 @@ The same session gives the real Oran Park approach length, and so the readback's
 - **Fire the player on the `OnPitRoad` edge everywhere, with no distance clause.** Safe, and the simplest rule, but it moves the readback 340–400 m later than it needs to be on the long approaches, the only tracks where today's early start buys anything. The distance clause gives that back for the cost of one constant.
 - **A time dwell instead of a distance.** Time inside the zone depends on speed in the wrong direction: a car braking for the pit lane spends longer per metre than a car accelerating out of a corner, so a threshold that passes the first can pass a slow clip too, and a track's pit-entry speed changes what the number means.
 - **Switch the rule on only at tracks where the zone overlaps the racing line**, from a hand-kept list. No source for the list, hundreds of configurations, stale on every track update — #1112 rejected hard-coded pit geometry for the same reasons.
-- **Learn the overlap: record each clip's span, in the session or in the track store, and keep today's immediate call where none has been seen.** It can only learn from a clip, so the first car on the racing line at a clipped track is announced falsely before anything is known, which the issue's expected behaviour rules out. Learning from other cars' clips means a second writer into the player's state, and persisting it means a new record in a frozen format with a section version bump. It stays the route if the capture shows clips that reach the pit-road line, which D cannot handle.
+- **Learn the overlap and save it per track.** Learning within a session is now what the player's call does (decision 1). Saving it stays rejected: a new record in a frozen format, for one false call a session. A first false call, which this spec first ruled out, is accepted: Niklas chose it over losing the reminder everywhere.
 - **Tell the entry apart by the learned `approachStart`.** A clip and a real entry cross the same boundary, and the clips teach `approachStart` themselves (see *Out of scope*).
 - **Confirm opponents on the learned `pitRoadStart` instead of the flag** (this spec's first choice, dropped 2026-12-21, #1930). It is the same line, known only once a track has been taught, and it is learned from the flag.
 - **Confirm opponents only at the stall.** Always true, but the call would come once the car has stopped; it is kept as the last resort only.
@@ -130,6 +157,8 @@ Unit, in `sim-events-iracing`:
 - **The Oran Park fixture**, once captured: replayed through both diffs, silent on every clip and announcing the real entries.
 
 Scenario harness: two `telemetrySequence` shortcuts (the #1127 shape, mock SDK connected): one that drives the player through the approach zone and back onto the track (silent, the point of the button), and one that drives through it onto pit road (the readback plays). An opponent version patches a leader's `CarIdxTrackSurface` both ways. Each ends by restoring the surface.
+
+The two player buttons in the harness are tested by what is heard: "Drive into the pits" opens with the limiter reminder; after "Racing line clips the pit entry (silent)" the same button reads at the line without it.
 
 Manual (Niklas): at Oran Park, laps on the racing line with no pit call, then a stop with the readback and the opponent calls when others pit; and one long-approach track (Bathurst or Misano) to hear the readback still start well before the line.
 
