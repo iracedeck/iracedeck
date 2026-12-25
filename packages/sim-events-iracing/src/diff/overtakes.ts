@@ -790,7 +790,15 @@ function pendingReference(slice: OvertakesState, crossings: readonly Crossing[])
 
 /** A quiet window opened at `now` from a reference, nothing having held inside it yet. */
 function openWindow(now: number, held: PlaceReference): PitQuietWindow {
-  return { openedAt: now, lastPitCrossingAt: now, changedAt: now, held, heldSince: now };
+  return {
+    openedAt: now,
+    lastPitCrossingAt: now,
+    changedAt: now,
+    held,
+    heldCauses: new Map(),
+    heldSince: now,
+    heldUntil: null,
+  };
 }
 
 /**
@@ -897,8 +905,11 @@ function stepQuietWindow(
       classPosition: tick.classPos,
       order: positions,
     };
+    window.heldCauses = new Map(pitCycle.settled.causes);
     window.heldSince = window.changedAt;
+    window.heldUntil = null;
   } else {
+    window.heldUntil ??= now;
     recordCauses(window.held, tick.crossings);
   }
 
@@ -907,7 +918,9 @@ function stepQuietWindow(
 
   if (!capped && (!isLive || !isPastThePits(window, tick))) return NO_CROSSINGS;
 
-  const before = pitCycle.settled;
+  // The causes as of the held standing: at the cap a younger crossing is not
+  // part of what is compared.
+  const before: PlaceReference = { ...pitCycle.settled, causes: new Map(window.heldCauses) };
   const net = inSpace(before) - inSpace(held);
   const cars =
     net === 0
@@ -961,7 +974,7 @@ function stepQuietWindow(
   };
   // How long the compared position had held, at the least: until now, or at
   // the cap until the player left it.
-  const sustained = (isLive ? now : window.changedAt) - window.heldSince;
+  const sustained = (window.heldUntil ?? now) - window.heldSince;
 
   if (due === "position.pittedCarsPassed") {
     tick.emit({ event: "position.pittedCarsPassed", data: { places: net, ...standing } });

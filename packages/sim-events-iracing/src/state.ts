@@ -903,8 +903,16 @@ export type PitQuietWindow = {
    * reference the window opened from until one has. What the cap compares.
    */
   held: PlaceReference;
+  /**
+   * Why each car had crossed the player since the window's reference, as of
+   * {@link held}: a crossing after it belongs to the change after it, and must
+   * not decide what is said of this one.
+   */
+  heldCauses: ReadonlyMap<number, CrossingCause>;
   /** When {@link held}'s position was taken up; read only once a standing has held. */
   heldSince: number;
+  /** When the player first left {@link held}'s position; `null` while it is the live one. */
+  heldUntil: number | null;
 };
 
 /**

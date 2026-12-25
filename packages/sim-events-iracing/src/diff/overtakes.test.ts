@@ -3208,6 +3208,33 @@ describe("diffOvertakes — the cap with a change younger than the hold (#1990)"
     expect(race.events[1]).toMatchObject({ event: "overtake.completed", data: { fromRetirement: true } });
   });
 
+  it("says the pass that held as a pass, though the car passed on the circuit came back from the pits since", () => {
+    const race = pitCycleRace(P5);
+
+    // Past car 4 on the circuit and car 3 in its stall, until car 4 gets back
+    // past from the pit lane just before the cap.
+    race.at(P3, PASS_AT, { stall: [3], ...lane });
+    race.at(P3, CAP_AT - 1001, { stall: [3], ...lane });
+    race.at(CAR4_FOR_CAR3, CAP_AT - 1000, { stall: [3], lane: [4], ...lane });
+    race.at(CAR4_FOR_CAR3, CAP_AT, { stall: [3], lane: [4], ...lane });
+
+    expect(names(race.events)).toEqual(["overtake.completed"]);
+    expect(race.events[0]?.data).toMatchObject({ position: 3, previousPosition: 5 });
+  });
+
+  it("measures sustained until the player first left the position that held", () => {
+    const race = pitCycleRace(P5);
+
+    race.at(P3, PASS_AT, { stall: [3], ...lane });
+    race.at(P3, CAP_AT - 2001, { stall: [3], ...lane });
+    race.at(CAR4_FOR_CAR3, CAP_AT - 2000, { stall: [3], ...lane });
+    race.at(P5, CAP_AT - 1000, { stall: [3], ...lane });
+    race.at(P5, CAP_AT, { stall: [3], ...lane });
+
+    expect(names(race.events)).toEqual(["overtake.completed"]);
+    expect(race.events[0]?.data).toMatchObject({ position: 3, sustained: CAP_AT - 2000 - PASS_AT });
+  });
+
   it("says nothing when no position held inside the window", () => {
     const race = pitCycleRace(P4);
     let now = PASS_AT;
