@@ -1494,16 +1494,13 @@ describe("ReplayMarkers", () => {
       expect(redrawn(action)).toHaveLength(1);
       expect(lastRedraw(action)).not.toContain("dimmed");
 
-      // Past the marker's own frame it is the one being reviewed, so its badge comes too (#1854).
       replayAt(sdk, 15_000 + reach);
       tick(action);
-      expect(redrawn(action)).toHaveLength(2);
-      expect(lastRedraw(action)).toContain("<svg>delete-manual</svg>");
-      expect(lastRedraw(action)).not.toContain("dimmed");
+      expect(redrawn(action)).toHaveLength(1);
 
       replayAt(sdk, 15_000 + reach + 1);
       tick(action);
-      expect(redrawn(action)).toHaveLength(3);
+      expect(redrawn(action)).toHaveLength(2);
       expect(lastRedraw(action)).toMatch(/\|dimmed$/);
     });
 
@@ -1594,7 +1591,7 @@ describe("ReplayMarkers", () => {
 
     const ADD_LOOK = "|<svg>add</svg>|MARKER\nADD|";
     const DELETE_LOOK = "|<svg>delete</svg>|MARKER\nDELETE|";
-    // With a hand-placed marker being reviewed, Delete carries its hand (#1854).
+    // In a replay, Delete carries the band of the marker it would remove, here a hand-placed one (#1854).
     const DELETE_MANUAL_LOOK = "|<svg>delete-manual</svg>|MARKER\nDELETE|";
     const shown = (action: ReplayMarkers) => vi.mocked(action["setKeyImage"]).mock.calls.at(-1)![1] as string;
     const redrawn = (action: ReplayMarkers) => vi.mocked(action["updateKeyImage"]).mock.calls;
@@ -1621,7 +1618,7 @@ describe("ReplayMarkers", () => {
 
       const near = makeAction({ ...REPLAY, ReplayFrameNum: 14_400 } as TelemetryData).action;
       await appear(near, { mode: "add-delete" });
-      expect(shown(near)).toContain(DELETE_LOOK);
+      expect(shown(near)).toContain(DELETE_MANUAL_LOOK);
       expect(shown(near)).not.toContain("dimmed");
     });
 
@@ -1638,21 +1635,15 @@ describe("ReplayMarkers", () => {
       replayAt(sdk, 14_820);
       tick(action);
       expect(redrawn(action)).toHaveLength(1);
-      expect(lastRedraw(action)).toContain(DELETE_LOOK);
-
-      // Past the marker's own frame its badge comes on the Delete look (#1854).
-      replayAt(sdk, 15_100);
-      tick(action);
-      expect(redrawn(action)).toHaveLength(2);
       expect(lastRedraw(action)).toContain(DELETE_MANUAL_LOOK);
 
-      replayAt(sdk, 15_150);
+      replayAt(sdk, 15_100);
       tick(action);
-      expect(redrawn(action)).toHaveLength(2);
+      expect(redrawn(action)).toHaveLength(1);
 
       replayAt(sdk, 15_181);
       tick(action);
-      expect(redrawn(action)).toHaveLength(3);
+      expect(redrawn(action)).toHaveLength(2);
       expect(lastRedraw(action)).toContain(ADD_LOOK);
     });
 
@@ -1896,6 +1887,51 @@ describe("ReplayMarkers", () => {
       const either = makeAction(REPLAY).action;
       await appear(either, { mode: "add-delete", deleteWindow: 3 });
       expect(shown(either)).toContain("|<svg>add</svg>|");
+    });
+
+    it.each(["delete", "add-delete"])(
+      "a %s key shows the marker its press removes, not the reviewed one",
+      async (mode) => {
+        const markers = workingStore([manual(11_700), incident(12_200)]);
+        const { action } = makeAction(REPLAY);
+        await appear(action, { mode });
+        expect(shown(action)).toContain("|<svg>delete-incident</svg>|");
+
+        await action.onKeyDown(keyDown({ mode }));
+        expect(markers).toEqual([manual(11_700)]);
+      },
+    );
+
+    it("a greyed Delete key keeps the reviewed marker's band", async () => {
+      workingStore([incident(11_700)]);
+      const { action } = makeAction(REPLAY);
+      await appear(action, { mode: "delete", deleteWindow: 3 });
+      expect(shown(action)).toContain("|<svg>delete-incident</svg>|");
+      expect(shown(action)).toMatch(/\|dimmed$/);
+    });
+
+    it("from the car an incident marker never turns an Add / Delete key to Delete: a press adds", async () => {
+      const markers = workingStore([incident(29_700)]);
+      const { action } = makeAction(LIVE);
+      await appear(action, { mode: "add-delete", secondsBack: 2 });
+      expect(shown(action)).toContain("|<svg>add</svg>|");
+
+      await action.onKeyDown(keyDown({ mode: "add-delete", secondsBack: 2 }));
+      expect(markers.map((m) => m.frame)).toEqual([29_700, 29_880]);
+
+      // Its own marker does, and the undo removes that one, never the incident's.
+      vi.advanceTimersByTime(CONFIRMATION_FLASH_MS);
+      expect(lastRedraw(action)).toContain("|<svg>delete</svg>|");
+      await action.onKeyDown(keyDown({ mode: "add-delete", secondsBack: 2 }));
+      expect(markers.map((m) => m.frame)).toEqual([29_700]);
+    });
+
+    it("from the car a Delete Marker key still reaches an incident marker", async () => {
+      const markers = workingStore([incident(29_700)]);
+      const { action } = makeAction(LIVE);
+      await appear(action, { mode: "delete" });
+      await action.onKeyDown(keyDown({ mode: "delete" }));
+      expect(markers).toEqual([]);
     });
 
     it("follows the replay: on at the marker, off past ten seconds, redrawing only on a change", async () => {

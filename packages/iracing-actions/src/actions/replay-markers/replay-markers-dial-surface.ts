@@ -650,6 +650,9 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
       // space, where the side marks would overlap it: draw none there.
       ...(view.dimmed && value === "" ? {} : { sideMarker: view.sides }),
       caption: view.caption,
+      // In a replay the origin caption comes and goes with each marker (#1854);
+      // its line is kept, so the count does not change size and place with it.
+      reserveCaptionLine: context.ok && context.inReplay,
       dimmed: view.dimmed,
       pending: ctx.preview,
       ...(mark ? { captionMark: mark } : {}),

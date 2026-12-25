@@ -46,10 +46,12 @@ import {
   awaitMarkerStepStart,
   CONFIRMATION_FLASH_MS,
   deleteMarkerAt,
+  deleteMarkerOrigin,
   followMarkerJump,
   jumpToMarkerFrame,
   type MarkerDirection,
   previewDeleteMarker,
+  previewToggleDelete,
   readReplayContext,
   type ReplayContext,
   type ReplayContextResult,
@@ -117,6 +119,11 @@ type RestingLook = "available" | "unavailable" | MarkerOperation;
 interface RestingState {
   look: RestingLook;
   origin: MarkerOrigin | null;
+}
+
+/** Which marker a Delete by `mode` removes: an Add / Delete key passes over incident markers from the car (#1854). */
+function deletePreviewOf(mode: ReplayMarkersSettings["mode"]): typeof previewDeleteMarker {
+  return mode === "add-delete" ? previewToggleDelete : previewDeleteMarker;
 }
 
 /** Whether two resting states draw the same key. */
@@ -578,7 +585,7 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
   }
 
   private deleteMarker(context: ReplayContext, settings: ReplayMarkersSettings): ReplayMarkerConfirmation | undefined {
-    const removed = deleteMarkerAt(context, settings.deleteWindow);
+    const removed = deleteMarkerAt(context, settings.deleteWindow, deletePreviewOf(settings.mode));
     this.logger.info(removed ? "Marker deleted" : "No marker near the current frame");
     this.logger.debug(`current=${context.frame} window=${settings.deleteWindow}s removed=${removed?.frame ?? "none"}`);
 
@@ -620,8 +627,9 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
    * on the landing, #1660). Delete greys when a press would remove nothing
    * ({@link previewDeleteMarker}, the press's own pick), from the car as well
    * as in a replay, since it sends no replay command; and Add / Delete shows
-   * Delete while a marker is within its window and Add otherwise (#1454). Each
-   * but a shown Add carries the origin of the marker being reviewed (#1854).
+   * Delete while a marker is within its window and Add otherwise (#1454;
+   * {@link previewToggleDelete}). Next / Previous carry the origin of the marker
+   * being reviewed, a Delete look that of the marker it would remove (#1854).
    */
   private restingState(settings: ReplayMarkersSettings): RestingState | null {
     const { mode } = settings;
@@ -632,15 +640,19 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
 
     if (!context.ok) return { look: mode === "add-delete" ? "add" : "unavailable", origin: null };
 
-    const works = isJumpMode(mode)
-      ? resolveJumpTarget(mode, context) !== null
-      : previewDeleteMarker(context, settings.deleteWindow) !== null;
+    if (isJumpMode(mode)) {
+      const works = resolveJumpTarget(mode, context) !== null;
 
-    if (mode === "add-delete" && !works) return { look: "add", origin: null };
+      return { look: works ? "available" : "unavailable", origin: reviewedMarkerOrigin(context) };
+    }
 
-    const look = mode === "add-delete" ? "delete" : works ? "available" : "unavailable";
+    const target = deletePreviewOf(mode)(context, settings.deleteWindow);
 
-    return { look, origin: reviewedMarkerOrigin(context) };
+    if (mode === "add-delete" && target === null) return { look: "add", origin: null };
+
+    const look = mode === "add-delete" ? "delete" : target !== null ? "available" : "unavailable";
+
+    return { look, origin: deleteMarkerOrigin(context, target) };
   }
 
   /**

@@ -49,6 +49,7 @@ An automatic marker is an ordinary marker: **Next Marker**, **Previous Marker**,
 While you review a marker in the replay, the keys and the dial show where it came from. A marker counts as being reviewed from its own moment until ten seconds past it.
 
 - **Next Marker**, **Previous Marker** and **Delete Marker** keys, and an **Add / Delete Marker** key while it shows Delete, draw a coloured band across the marker: red with the incident count, such as `2x`, for an incident marker, and blue with a pressing hand for one you added. Add Marker shows no band.
+- On a Delete look, the band is that of the marker a press would remove. When the next marker is nearer than the one being reviewed, that is the next one.
 - **The dial** shows a small line under the count: `INCIDENT 2x` or `MANUAL`.
 
 The band is the key's **Graphic 2** colour. Set your own, for one key or for all keys, and it replaces both the red and the blue; the count or the hand still tells the two apart, and turns dark on a light colour. See [Icon colors](/docs/features/icon-colors/).
@@ -108,6 +109,8 @@ How far from the current moment, in seconds, a press reaches for a marker — me
 ### Add / Delete Marker
 
 One key for both: it shows and does **Delete Marker** while a marker is within its **Delete Window**, and **Add Marker** otherwise. The icon and title switch as the replay plays or you drive, so the key always says what a press will do, using the same artwork and titles as the Add Marker and Delete Marker keys. A press does what the key shows at that moment.
+
+While you drive, a marker added [at an incident](#markers-at-your-own-incidents) never turns this key to Delete, so pressing it after a crash marks the moment instead of removing the automatic marker. A Delete Marker key does reach it, and in the replay this key does too.
 
 Right after you add a marker with it, that new marker is within the window, so the key shows **Delete** — an undo for a mistaken press — until the window has passed, and then goes back to **Add**. To mark two moments close together, wait for the key to read Add again, use a separate Add Marker key, or set a shorter Delete Window. Pressing twice quickly from Add never adds and then deletes: the second press adds too, and at normal speed it lands within a second of the first marker and is refused, so you get one marker — in a replay playing faster than normal, the two presses can be far enough apart in the recording to add two.
 

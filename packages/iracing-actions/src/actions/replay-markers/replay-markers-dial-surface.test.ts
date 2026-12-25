@@ -1685,6 +1685,22 @@ describe("ReplayMarkersDialSurface", () => {
         expect(await captionAt(5_300, [incidentAt(1_000), byHand!])).toBe("MANUAL");
       });
 
+      it("the count keeps its size and place as the caption comes and goes", async () => {
+        const countAt = async (frame: number) => {
+          env.markers = [incidentAt(1_000)];
+          env.telemetry = replayAt(frame);
+          const ctx = dialContext();
+          await appear(makeSurface(), ctx);
+
+          // The count's own <text>, without what it says (`1 / 1` while playing, `1` past it).
+          return /<text(?! data-caption)[^>]*>1<\/text>/.exec(lastBox(ctx))?.[0];
+        };
+
+        const captioned = await countAt(1_300);
+        expect(captioned).toBeDefined();
+        expect(await countAt(1_700)).toBe(captioned);
+      });
+
       it("an unchanged caption pushes no frame", async () => {
         env.markers = [incidentAt(1_000)];
         env.telemetry = replayAt(1_200);

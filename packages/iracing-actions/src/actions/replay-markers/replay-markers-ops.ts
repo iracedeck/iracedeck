@@ -343,6 +343,16 @@ export function reviewedMarkerOrigin(context: ReplayContext): MarkerOrigin | nul
 }
 
 /**
+ * The origin a Delete look shows (#1854): that of the marker the press would
+ * remove, which can be the next one ahead rather than the one being reviewed,
+ * and with none in reach the reviewed one's. Null from the car, as
+ * {@link reviewedMarkerOrigin} is.
+ */
+export function deleteMarkerOrigin(context: ReplayContext, target: ReplayMarker | null): MarkerOrigin | null {
+  return context.inReplay && target !== null ? markerOriginOf(target) : reviewedMarkerOrigin(context);
+}
+
+/**
  * Where a Next / Previous press steps from (#1660), handed to `act` with the
  * context read at that moment: within the call when nothing is on its way
  * and no command pressed before it waits in the gate's slot, else once a
@@ -419,17 +429,36 @@ export function addMarkerAt(context: ReplayContext, secondsBack: number): { mark
 
 /**
  * The marker a Delete press at the context's frame would remove within
- * `windowSeconds`, or null. Read-only: the keypad's greyed Delete key, the
- * Add / Delete key's look and the dial's hold preview all ask this, the same
- * pick the press makes (#1454).
+ * `windowSeconds`, or null. Read-only: the keypad's greyed Delete key and the
+ * dial's hold preview ask this, the same pick the press makes (#1454).
  */
 export function previewDeleteMarker(context: ReplayContext, windowSeconds: number): ReplayMarker | null {
   return pickMarkerToDelete(context.store.markers.list(context.scope), context.frame, windowSeconds);
 }
 
-/** Deletes the marker {@link previewDeleteMarker} names; null when there is none in reach. */
-export function deleteMarkerAt(context: ReplayContext, windowSeconds: number): ReplayMarker | null {
-  const target = previewDeleteMarker(context, windowSeconds);
+/**
+ * The marker an Add / Delete key shows and runs Delete for, or null when it is
+ * on Add: {@link previewDeleteMarker}'s pick, except that from the car a marker
+ * added at an incident does not count (#1854). It lands five seconds back,
+ * inside the default window, so the key would turn to Delete right as a driver
+ * presses it to mark the crash, and a deleted one is not added again. A Delete
+ * Marker key still reaches it.
+ */
+export function previewToggleDelete(context: ReplayContext, windowSeconds: number): ReplayMarker | null {
+  if (context.inReplay) return previewDeleteMarker(context, windowSeconds);
+
+  const own = context.store.markers.list(context.scope).filter((m) => m.origin !== MARKER_ORIGIN_INCIDENT);
+
+  return pickMarkerToDelete(own, context.frame, windowSeconds);
+}
+
+/** Deletes the marker `preview` names ({@link previewDeleteMarker} unless given); null when there is none in reach. */
+export function deleteMarkerAt(
+  context: ReplayContext,
+  windowSeconds: number,
+  preview: typeof previewDeleteMarker = previewDeleteMarker,
+): ReplayMarker | null {
+  const target = preview(context, windowSeconds);
 
   // Deleting at the chosen marker's own frame removes exactly that one: it is
   // at distance 0, and Add keeps any other more than 1 s away.
