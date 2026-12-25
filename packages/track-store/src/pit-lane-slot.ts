@@ -73,6 +73,10 @@ export class PitLaneSlot implements SectionSlot<"pitLane"> {
 
   /** Own samples of another track length are dropped: they belong to the old geometry. */
   setIdentity(track: PitLaneTrackIdentity): void {
+    // An unsaved one goes with them. Left dirty, the slot would rebuild the
+    // stored landmarks on the next fuel lap's save, with no sample of its own.
+    if (track.trackLength !== this.identity.trackLength) this.dirty = false;
+
     this.identity = track;
 
     for (const [name, samples] of this.own) {

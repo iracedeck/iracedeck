@@ -6,6 +6,7 @@ import {
   type FuelHistoryIdentity,
   type FuelLapsLoader,
   loadFuelHistorySeed,
+  noteRecordedFuelLap,
 } from "./fuel-history-seed.js";
 import type { FuelHistoryLap } from "./fuel-history.js";
 import { LOAD_RETRY_MAX_MS, LOAD_RETRY_MS } from "./load-retry.js";
@@ -76,7 +77,7 @@ describe("loadFuelHistorySeed", () => {
     expect(loader).toHaveBeenCalledTimes(1);
   });
 
-  it("asks again on a back-off while the laps cannot be read, then leaves out what ended meanwhile", () => {
+  it("asks again on a back-off while the laps cannot be read, then leaves out what was recorded meanwhile", () => {
     let answer: ReturnType<FuelLapsLoader> = FUEL_LAPS_UNAVAILABLE;
     const seed = createFuelHistorySeed();
     const ask = (now: number) => loadFuelHistorySeed(seed, identity(), () => answer, now);
@@ -86,6 +87,7 @@ describe("loadFuelHistorySeed", () => {
     expect(ask(T0 + LOAD_RETRY_MS)).toEqual({ kind: "unavailable", attempt: 2, retryInMs: 2 * LOAD_RETRY_MS });
 
     // The store's answer holds the lap this process recorded since, which the buffer has already.
+    noteRecordedFuelLap(seed, lap(2, T0 + 6_000));
     answer = [lap(1, T0 - 65_000), lap(2, T0 + 6_000)];
 
     expect(ask(T0 + 3 * LOAD_RETRY_MS)).toEqual({ kind: "loaded", laps: [lap(1, T0 - 65_000)] });
@@ -104,19 +106,17 @@ describe("loadFuelHistorySeed", () => {
     expect(loader).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves out what ended meanwhile when the clock was set back too", () => {
+  it("keeps every other stored lap when the clock was set back while a retry waited", () => {
     const seed = createFuelHistorySeed();
-    const answers: ReturnType<FuelLapsLoader>[] = [
-      FUEL_LAPS_UNAVAILABLE,
-      [lap(1, T0 - 7_200_000), lap(2, T0 - 3_590_000)],
-    ];
+    const back = T0 - 3_600_000;
+    const mine = lap(3, back + 1_000);
+    const answers: ReturnType<FuelLapsLoader>[] = [FUEL_LAPS_UNAVAILABLE, [lap(1, T0 - 1_800_000), mine]];
     const loader: FuelLapsLoader = () => answers.shift()!;
 
     loadFuelHistorySeed(seed, identity(), loader, T0);
+    noteRecordedFuelLap(seed, mine);
 
-    expect(loadFuelHistorySeed(seed, identity(), loader, T0 - 3_600_000)).toMatchObject({
-      laps: [{ lap: 1 }],
-    });
+    expect(loadFuelHistorySeed(seed, identity(), loader, back + 2_000)).toMatchObject({ laps: [{ lap: 1 }] });
   });
 
   it("starts the back-off over for another car", () => {

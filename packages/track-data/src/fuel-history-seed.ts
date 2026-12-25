@@ -8,7 +8,7 @@
  * It does no IO and reads no clock: the loader is a callback, `now` is the
  * caller's, and an outcome is returned for the caller to act on and to log.
  */
-import { type FuelCarIdentity, type FuelHistoryLap, isFuelHistoryLap } from "./fuel-history.js";
+import { type FuelCarIdentity, type FuelHistoryLap, isDuplicateFuelLap, isFuelHistoryLap } from "./fuel-history.js";
 import { isLoadRetryDue, type LoadRetry, nextLoadRetry } from "./load-retry.js";
 import type { PitLaneTrackIdentity } from "./pit-lane-landmarks.js";
 
@@ -35,15 +35,23 @@ export type FuelLapsLoader = (
 export type FuelHistorySeed = {
   /** The identity as last handed in; `null` = not seeded. */
   identity: FuelHistoryIdentity | null;
-  /** When the loader was first asked for {@link identity}, epoch ms. */
-  askedAt: number;
   /** Set while the loader's last answer was {@link FUEL_LAPS_UNAVAILABLE}. */
   retry: LoadRetry | null;
+  /** The laps recorded while {@link retry} waits ({@link noteRecordedFuelLap}): in the buffer already. */
+  recorded: FuelHistoryLap[];
 };
 
 /** A seed that has asked for nothing yet. */
 export function createFuelHistorySeed(): FuelHistorySeed {
-  return { identity: null, askedAt: 0, retry: null };
+  return { identity: null, retry: null, recorded: [] };
+}
+
+/**
+ * Tell the seed of a lap handed to the store. While a load waits for its
+ * retry, the store's later answer holds that lap too, and the buffer has it.
+ */
+export function noteRecordedFuelLap(seed: FuelHistorySeed, lap: FuelHistoryLap): void {
+  if (seed.retry !== null) seed.recorded.push(lap);
 }
 
 /**
@@ -77,9 +85,9 @@ const KEPT: FuelHistorySeedLoad = { kind: "kept" };
  * Ask for the stored laps of `identity`, once per identity and again on a
  * back-off while they cannot be read.
  *
- * A load that a retry answers leaves out the laps that ended since the first
- * ask: the store merges this process's unwritten laps into its answer, and
- * those are in the buffer already.
+ * A load that a retry answers leaves out the laps recorded since the first ask
+ * ({@link noteRecordedFuelLap}): the store merges them into its answer, and
+ * they are in the buffer already.
  *
  * @param now The caller's clock, epoch ms.
  */
@@ -99,11 +107,9 @@ export function loadFuelHistorySeed(
   // track's file to the store.
   seed.identity = identity;
 
-  // A clock set back while a retry waits moves the mark with it, or a lap that
-  // ended since would pass for an older one and count twice.
-  if (!same || now < seed.askedAt) seed.askedAt = now;
-
   if (same && (retry === null || !isLoadRetryDue(retry, now))) return KEPT;
+
+  if (!same) seed.recorded = [];
 
   // Set only by the unavailable answer: a loader that throws is not asked again.
   seed.retry = null;
@@ -122,10 +128,14 @@ export function loadFuelHistorySeed(
     return { kind: "unavailable", attempt: seed.retry.attempts, retryInMs: seed.retry.delayMs };
   }
 
-  const laps = (answer ?? []).filter(isFuelHistoryLap);
+  const { recorded } = seed;
+
+  seed.recorded = [];
 
   return {
     kind: "loaded",
-    laps: retry === null ? laps : laps.filter((lap) => Date.parse(lap.endedAt) < seed.askedAt),
+    laps: (answer ?? []).filter(
+      (lap) => isFuelHistoryLap(lap) && !recorded.some((known) => isDuplicateFuelLap(known, lap)),
+    ),
   };
 }

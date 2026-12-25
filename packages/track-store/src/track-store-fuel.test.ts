@@ -301,6 +301,23 @@ describe("the two sections of one file", () => {
     expect(readFile().pitLane?.trackLength).toBe("2.05 km");
   });
 
+  it("a lap on a rebuilt track leaves the landmarks alone with an edge of the old length unsaved, too", () => {
+    const first = makeStore();
+
+    recordEdge(first, "a");
+    first.flushSync();
+
+    const { pitLane } = readFile();
+    const second = makeStore();
+
+    recordEdge(second, "b");
+    recordLap(second, 1, MX5, { ...TRACK, trackLength: "2.05 km", trackLengthM: 2050 });
+    second.flushSync();
+
+    expect(readFile().pitLane).toEqual(pitLane);
+    expect(storedLaps()).toEqual([1]);
+  });
+
   it("a newer fuel section is kept as it is while landmarks are written", () => {
     const fuel = { version: FUEL_SECTION_VERSION + 1, tanks: ["new"] };
     writeFile({ fuel });

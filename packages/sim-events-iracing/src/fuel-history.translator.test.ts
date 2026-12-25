@@ -243,6 +243,20 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     expect(getFuelStats(5).samples).toBe(1);
   });
 
+  it("counts a lap once when it was driven before the stored laps could be read", () => {
+    const load = vi.fn<FuelLapsLoader>(() => FUEL_LAPS_UNAVAILABLE);
+    init(load);
+    driveLap(1, 1000, 4);
+    expect(events).toHaveLength(1);
+
+    // The store's answer holds the lap it was just given.
+    load.mockReturnValue([storedLap(1, 2), events[0]!.data.lap]);
+    vi.advanceTimersByTime(LOAD_RETRY_MS);
+    controller.__tick(tick({ Lap: 2, LapDistPct: 0.1, SessionTime: 1096, FuelLevel: 46 }));
+
+    expect(getFuelStats(5)).toMatchObject({ lastLap: 4, avg: 3, samples: 2 });
+  });
+
   it("asks for nothing while a replay plays or the player has no car of their own", () => {
     const load = vi.fn<FuelLapsLoader>(() => [storedLap(1, 2)]);
     init(load);

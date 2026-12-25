@@ -52,9 +52,14 @@
  * open in `computeFuelStats` — the gates above remove systematic error, so
  * IQR is out of scope here (issue #465).
  */
-import type { SimEventName } from "@iracedeck/event-bus";
+import type { RecordedFuelLap, SimEventName } from "@iracedeck/event-bus";
 import { Flags, hasAnyFlag, isLiveOnTrack, isPostRace, isPreGreen, type TelemetryData } from "@iracedeck/iracing-sdk";
-import { createFuelHistorySeed, FUEL_HISTORY_CAP, type FuelHistorySeed } from "@iracedeck/track-data";
+import {
+  createFuelHistorySeed,
+  FUEL_HISTORY_CAP,
+  type FuelHistorySeed,
+  noteRecordedFuelLap,
+} from "@iracedeck/track-data";
 
 import { classifySessionKind } from "../session-kind.js";
 import { classifySession } from "../session-type.js";
@@ -422,22 +427,21 @@ function publishLap(
 
   const kind = classifySessionKind(session.sessionType, undefined);
 
+  const recorded: RecordedFuelLap = {
+    subSessionId: session.subSessionId,
+    sessionNum,
+    lap: lap.lapNumber,
+    endedAt: new Date(now).toISOString(),
+    // Neither kind gets here: a qualifying lap is not valid, and a saved replay runs no live diff.
+    sessionKind: kind === "qualifying" || kind === "replay" ? null : kind,
+    fuelUsed: lap.fuelUsed,
+    lapTime: lap.lapTime,
+  };
+
+  noteRecordedFuelLap(t.seed, recorded);
   emit({
     event: "fuel.lapRecorded",
-    data: {
-      track: { ...identity.track },
-      car: { ...identity.car },
-      lap: {
-        subSessionId: session.subSessionId,
-        sessionNum,
-        lap: lap.lapNumber,
-        endedAt: new Date(now).toISOString(),
-        // Neither kind gets here: a qualifying lap is not valid, and a saved replay runs no live diff.
-        sessionKind: kind === "qualifying" || kind === "replay" ? null : kind,
-        fuelUsed: lap.fuelUsed,
-        lapTime: lap.lapTime,
-      },
-    },
+    data: { track: { ...identity.track }, car: { ...identity.car }, lap: recorded },
   });
 }
 

@@ -41,6 +41,7 @@ export {
   type FuelLapsLoader,
   isSameFuelHistory,
   loadFuelHistorySeed,
+  noteRecordedFuelLap,
 } from "./fuel-history-seed.js";
 export { LOAD_RETRY_MAX_MS, LOAD_RETRY_MS, type LoadRetry } from "./load-retry.js";
 export { normalizeCornerName, normalizeTrackKey, slugifyCornerName } from "./normalize.js";
