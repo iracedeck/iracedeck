@@ -40,7 +40,7 @@ iRaceDeck can add a marker by itself whenever you get an incident while you driv
 - **2x and up** — skips off-tracks.
 - **4x and up** — heavy contact only.
 
-Incident points you gain within ten seconds of the first one count as one incident, so an off-track that ends in a spin is one 2x incident with one marker, not two. The marker lands five seconds before the incident began, so a jump to it shows the lead-up. It is added as soon as the incident reaches your level, and keeps the count it had then: at **1x and up**, that off-track's marker reads `1x`.
+Incident points you gain within ten seconds of the first one count as one incident, so an off-track that ends in a spin is one 2x incident with one marker, not two. The marker lands five seconds before the incident began, so a jump to it shows the lead-up. It is added as soon as the incident reaches your level, and keeps the count it had then: at **1x and up**, that off-track's marker reads `1x`. If a marker is already within one second of that spot, the moment is marked already: no second one is added, and the existing marker keeps its own kind.
 
 An automatic marker is an ordinary marker: **Next Marker**, **Previous Marker**, **Delete Marker** and the dial treat it like one you added yourself, and one you delete stays deleted. Only your own incidents are marked, never another car's, and a change of level applies from the next incident. Change it within ten seconds of an incident, and that incident can miss its marker, or get back one you deleted, if it grows further. No Replay Markers key is needed on the deck for the markers to be added.
 
