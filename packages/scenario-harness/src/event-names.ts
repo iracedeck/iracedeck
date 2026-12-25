@@ -186,7 +186,7 @@ export const EVENT_TEMPLATES = [
     description: "Engineer pit-service readback (entry / refire / exit)",
     data: {
       reason: "entry",
-      fuel: { queued: true },
+      fuel: { queued: true, auto: false },
       tires: { lf: true, rf: true, lr: true, rr: true },
       compoundChange: null,
       fastRepair: { queued: false, available: true },

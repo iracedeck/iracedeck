@@ -1564,9 +1564,33 @@ const AUTO_FUEL_TAKEOVER_MS = 1000;
 /**
  * How long the car is held on pit road before the teardown restores it:
  * listening time for the entry readback, which is asked for at the pit-road
- * line (#1728) and waits behind the autofuel line.
+ * line (#1728) and waits behind the autofuel line. Both must be heard whole before the
+ * teardown's replay cuts them: about 10 s in the `default` voice, the slower
+ * one (clips measured on 2026-12-25).
  */
-const AUTO_FUEL_PIT_ROAD_LISTEN_MS = 9000;
+const AUTO_FUEL_PIT_ROAD_LISTEN_MS = 11_000;
+
+/**
+ * "Autofuel takeover, short approach" (issue #1869): the takeover is held for
+ * less than the fuel debounce, so the car is on pit road when the switch
+ * settles, and the readback is already playing. Then the listening time: the
+ * readback starts over with every service, about 10 s, and the autofuel line
+ * follows it.
+ */
+const AUTO_FUEL_SHORT_APPROACH_MS = 100;
+const AUTO_FUEL_SHORT_APPROACH_LISTEN_MS = 18_000;
+
+/**
+ * What "Autofuel takeover, short approach" (issue #1869) queues beside the
+ * fuel, for the longest readback: three tires (the longest tire lines keep one
+ * corner), fast repair and the windshield. The takeover clears the fuel alone.
+ */
+const AUTO_FUEL_OTHER_SERVICES =
+  PitSvFlags.LFTireChange |
+  PitSvFlags.RFTireChange |
+  PitSvFlags.LRTireChange |
+  PitSvFlags.FastRepair |
+  PitSvFlags.WindshieldTearoff;
 
 /**
  * The autofuel takeover's teardown (`TelemetrySequenceShortcut.teardownSequence`):
@@ -1640,12 +1664,12 @@ const AUTO_FUEL_TAKEOVER_TEARDOWN: readonly TelemetryStep[] = [
  * holds between one run's approach and the next run's add up past the
  * translator's 10 s approach cooldown, so a second press replays it whole.
  */
-const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
+const AUTO_FUEL_TAKEOVER_SHORTCUT = {
   id: "auto-fuel-takeover",
   category: "Pit Service",
   label: "Autofuel takeover (replay)",
   description:
-    'Drives the TRANSLATOR through the autofuel takeover captured on 2026-09-19, about 15 s end to end: you queue fuel by hand on track, then on the pit approach the sim arms autofuel and wipes your request in the same tick, as it did in the capture (a car with autofuel, armed once earlier in the session). Expect your press confirmed ("Got it." / "Roger that." / "Copy that." then "We\'re refueling at the next pit stop."), then on the approach "Auto fuel is on. We\'re not refueling at the next pit stop." with no acknowledgment, then the entry readback, asked for at the pit-road line and without the fuel the sim has just wiped. Hearing "We\'re skipping fuel" there instead means the translator took the arming for a press of yours. No telemetry preset needed: the run opens and closes inside a replay-mode bracket, which the translator suppresses events through and re-seeds every diff from, so it sets up the car it needs from any preset — in the garage, on pit road, in the stall — and hands back a car on track with nothing queued. Any session preset works. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
+    'Drives the TRANSLATOR through the autofuel takeover captured on 2026-09-19, about 18 s end to end: you queue fuel by hand on track, then on the pit approach the sim arms autofuel and wipes your request in the same tick, as it did in the capture (a car with autofuel, armed once earlier in the session). Expect your press confirmed ("Got it." / "Roger that." / "Copy that." then "We\'re refueling at the next pit stop."), then on the approach "Auto fuel is on. We\'re not refueling at the next pit stop." with no acknowledgment, then the entry readback, asked for at the pit-road line and without the fuel the sim has just wiped. Hearing "We\'re skipping fuel" there instead means the translator took the arming for a press of yours. No telemetry preset needed: the run opens and closes inside a replay-mode bracket, which the translator suppresses events through and re-seeds every diff from, so it sets up the car it needs from any preset — in the garage, on pit road, in the stall — and hands back a car on track with nothing queued. Any session preset works. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
     // The button's own bookkeeping, done inside a REPLAY-MODE bracket. Every
     // run has to put the car on track off pit road with autofuel off and
@@ -1692,7 +1716,88 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
     { patch: OVER_THE_PIT_ROAD_LINE, holdMs: AUTO_FUEL_PIT_ROAD_LISTEN_MS },
   ],
   teardownSequence: AUTO_FUEL_TAKEOVER_TEARDOWN,
+} satisfies TelemetrySequenceShortcut;
+
+/**
+ * The takeover on a short approach with every other service queued (issue
+ * #1869): the pit-road line comes before the switch settles, so the readback is
+ * playing when the autofuel line arrives, and starts over because the plan
+ * changed on pit road. The line then waits behind about 10 s of readback in the
+ * `default` voice, past the engine's 8 s default wait, where it used to be
+ * dropped. The other services, and the damage that makes the readback mention a
+ * fast repair, are seeded in the opening bracket and cleared by the
+ * teardown's, so neither is announced.
+ */
+const AUTO_FUEL_SHORT_APPROACH_SHORTCUT: TelemetrySequenceShortcut = {
+  ...AUTO_FUEL_TAKEOVER_SHORTCUT,
+  id: "auto-fuel-takeover-short-approach",
+  label: "Autofuel takeover, short approach (replay)",
+  description:
+    'The autofuel takeover on a pit road that starts right after the approach, with three tires, a fast repair on a damaged car and the windshield queued too, about 25 s end to end. Expect your fuel press confirmed, then the readback, which starts over almost at once, without its opening words, and names every service but the fuel (about 10 s in the default voice), then "Auto fuel is on. We\'re not refueling at the next pit stop." Silence after the readback means the line was dropped while it waited. No preset needed; needs the mock SDK CONNECTED.',
+  requires: ["sdk-connected"],
+  telemetrySequence: AUTO_FUEL_TAKEOVER_SHORTCUT.telemetrySequence.map((step: TelemetryStep, i, steps) => {
+    const patch = { ...step.patch };
+
+    if (typeof patch.PitSvFlags === "number") patch.PitSvFlags |= AUTO_FUEL_OTHER_SERVICES;
+
+    if (i === 0) {
+      patch.EngineWarnings = { setBits: DAMAGE_REPAIR_MASK } satisfies BitsPatch;
+      patch.FastRepairAvailable = 1;
+    }
+
+    if (patch.dpFuelAutoFillActive === 1) return { ...step, patch, holdMs: AUTO_FUEL_SHORT_APPROACH_MS };
+
+    if (i === steps.length - 1) {
+      patch.EngineWarnings = EngineWarnings.PitSpeedLimiter | DAMAGE_REPAIR_MASK;
+
+      return { ...step, patch, holdMs: AUTO_FUEL_SHORT_APPROACH_LISTEN_MS };
+    }
+
+    return { ...step, patch };
+  }),
 };
+
+/**
+ * One of the four autofuel event buttons (issues #474, #1869). The line checks
+ * the live fuel plan as it comes to play, so the button first puts in place the
+ * plan its event states, out of the stall. Inside a replay-mode bracket: set
+ * live, the arming is a switch the translator then announces itself, 300 ms
+ * after the button's own. The plan is left standing, as "Damage Detected"
+ * leaves its damage, since a line still waiting for the radio is judged by it.
+ */
+function autoFuelSwitch(
+  id: string,
+  label: string,
+  description: string,
+  data: { on: boolean; refuel: boolean },
+): BusEventShortcut {
+  return {
+    id,
+    category: "Pit Service",
+    label,
+    description: `${description}. Sets that plan in the telemetry first, which the line checks before it speaks, and leaves it set.`,
+    requires: ["sdk-connected"],
+    telemetrySequence: [
+      {
+        patch: {
+          IsReplayPlaying: true,
+          PlayerCarInPitStall: false,
+          dpFuelAutoFillActive: data.on ? 1 : 0,
+          PitSvFlags: (data.refuel
+            ? { setBits: PitSvFlags.FuelFill }
+            : { clearBits: PitSvFlags.FuelFill }) satisfies BitsPatch,
+        },
+        holdMs: AUTO_FUEL_SEED_MS,
+        tick: true,
+      },
+      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+      SEEDED_TICK,
+    ],
+    event: "pitService.autoFuelSwitched",
+    data,
+    teardownSequence: CLOSE_REPLAY_TEARDOWN,
+  };
+}
 
 /**
  * The twelve tread readings before the stop: iRacing's `<corner>wear<L|M|R>`
@@ -3524,40 +3629,32 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // acknowledgment a driver's press gets. One button per (switched to, fuel
   // request left at) pair, because the line says both facts: `refuel` is what
   // the request is LEFT at, not what autofuel will put in.
-  {
-    id: "auto-fuel-on-refuel",
-    category: "Pit Service",
-    label: "Autofuel ON, refueling",
-    description: "Autofuel switched on for the next stop, fuel request left set",
-    event: "pitService.autoFuelSwitched",
-    data: { on: true, refuel: true },
-  },
-  {
-    id: "auto-fuel-on-no-refuel",
-    category: "Pit Service",
-    label: "Autofuel ON, no fuel",
-    description:
-      "Autofuel switched on for the next stop, fuel request left clear (what the sim did on the pit approach)",
-    event: "pitService.autoFuelSwitched",
-    data: { on: true, refuel: false },
-  },
-  {
-    id: "auto-fuel-off-refuel",
-    category: "Pit Service",
-    label: "Autofuel OFF, still refueling",
-    description: "Autofuel switched off for the next stop, the fuel request it set left standing",
-    event: "pitService.autoFuelSwitched",
-    data: { on: false, refuel: true },
-  },
-  {
-    id: "auto-fuel-off-no-refuel",
-    category: "Pit Service",
-    label: "Autofuel OFF, no fuel",
-    description: "Autofuel switched off for the next stop with no fuel request left standing",
-    event: "pitService.autoFuelSwitched",
-    data: { on: false, refuel: false },
-  },
+  autoFuelSwitch(
+    "auto-fuel-on-refuel",
+    "Autofuel ON, refueling",
+    "Autofuel switched on for the next stop, fuel request left set",
+    { on: true, refuel: true },
+  ),
+  autoFuelSwitch(
+    "auto-fuel-on-no-refuel",
+    "Autofuel ON, no fuel",
+    "Autofuel switched on for the next stop, fuel request left clear (what the sim did on the pit approach)",
+    { on: true, refuel: false },
+  ),
+  autoFuelSwitch(
+    "auto-fuel-off-refuel",
+    "Autofuel OFF, still refueling",
+    "Autofuel switched off for the next stop, the fuel request it set left standing",
+    { on: false, refuel: true },
+  ),
+  autoFuelSwitch(
+    "auto-fuel-off-no-refuel",
+    "Autofuel OFF, no fuel",
+    "Autofuel switched off for the next stop with no fuel request left standing",
+    { on: false, refuel: false },
+  ),
   AUTO_FUEL_TAKEOVER_SHORTCUT,
+  AUTO_FUEL_SHORT_APPROACH_SHORTCUT,
   {
     id: "windshield-on",
     category: "Pit Service",

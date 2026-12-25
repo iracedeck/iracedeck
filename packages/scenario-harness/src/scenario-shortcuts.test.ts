@@ -1804,7 +1804,12 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     // is taken out inside one too (#1925), and the four approach-zone buttons
     // (#1728), and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
+      "auto-fuel-off-no-refuel",
+      "auto-fuel-off-refuel",
+      "auto-fuel-on-no-refuel",
+      "auto-fuel-on-refuel",
       "auto-fuel-takeover",
+      "auto-fuel-takeover-short-approach",
       "damage-repair-needed",
       "flag-caution-catch-up",
       "flag-one-lap-to-green",

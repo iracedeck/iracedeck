@@ -259,7 +259,7 @@ import { registerSpotterEngine, SPOTTER_STILL_THERE_DEFAULT_MS, type SpotterTrac
 import { buildStartLightContracts } from "./start-lights.js";
 import { registerTelemetryReadoutVocabulary, TELEMETRY_READOUT_CONTRACTS } from "./telemetry-readout.js";
 import { registerTireWearVocabulary, TIRE_WEAR_CONTRACTS } from "./tire-wear.js";
-import { AUTO_FUEL_CONTRACTS, TOGGLE_CONFIRMATION_CONTRACTS } from "./toggle-confirmations.js";
+import { buildAutoFuelContracts, TOGGLE_CONFIRMATION_CONTRACTS } from "./toggle-confirmations.js";
 import { TRACK_CONDITIONS_CONTRACTS } from "./track-conditions.js";
 import {
   buildTrafficContracts,
@@ -1503,7 +1503,10 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // it does for a press. The cooldown does NOT reach the pit approach, where
   // the #474 capture showed the sim arming autofuel and wiping the driver's
   // fuel request in one tick — the moment this callout exists to announce.
-  for (const c of AUTO_FUEL_CONTRACTS) {
+  // There the line waits behind the entry readback, so each is built over the
+  // readback's snapshot and the stall read, and checks both as it comes to
+  // play (issue #1869).
+  for (const c of buildAutoFuelContracts(d)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(
