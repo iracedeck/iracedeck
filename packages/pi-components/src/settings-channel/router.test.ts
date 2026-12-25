@@ -483,4 +483,21 @@ describe("createSettingsChannelRouter", () => {
 
     expect(h.loop).toEqual([BOOTSTRAP, { event: "setGlobalSettings", payload: { a: 5 } }]);
   });
+
+  it("asks again when a push crossed this page's save, so the page never stays on the old value", () => {
+    const h = harness();
+    h.router.onHostOpen();
+    h.router.onHostMessage(hostReply({ _settingsChannel: CHANNEL }));
+    h.loopOpen();
+    h.loopMessage(hostReply({ usageDataEnabled: false }));
+    h.loop.length = 0;
+
+    h.router.onPiSend({ event: "setGlobalSettings", payload: { usageDataEnabled: true } });
+    h.loopMessage(hostReply({ usageDataEnabled: false, other: 1 })); // sent before the save arrived
+    expect(h.loop).toEqual([{ event: "setGlobalSettings", payload: { usageDataEnabled: true } }, BOOTSTRAP]);
+
+    h.loopMessage(hostReply({ usageDataEnabled: true, other: 1 }));
+    expect(h.pi.at(-1)).toEqual(hostReply({ usageDataEnabled: true, other: 1 }));
+    expect(h.loop).toHaveLength(2);
+  });
 });

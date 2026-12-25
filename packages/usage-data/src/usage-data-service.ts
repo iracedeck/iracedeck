@@ -350,6 +350,8 @@ class Service implements UsageDataService {
   private enabledSetting = false;
   /** `stop()` was called: no timer, request or subscription is started after it. */
   private stopped = false;
+  /** The last Reset my ID is not known to be on disk; {@link landState} clears it. */
+  private resetUnsaved = false;
   /** When the state was last written, on the {@link elapsed} clock. */
   private lastPersistAt = 0;
   private loggedNoEndpoint = false;
@@ -749,8 +751,8 @@ class Service implements UsageDataService {
     try {
       if (!this.collecting()) return;
 
-      // The opt-out this run could not write yet.
-      if (this.optOutPending()) this.landState();
+      // The opt-out or the reset this run could not write yet.
+      if (this.optOutPending() || this.resetUnsaved) this.landState();
 
       const hadSession = this.capture.openSession !== null;
 
@@ -937,6 +939,8 @@ class Service implements UsageDataService {
       // On disk before this resolves, not on the store's debounce: a kill in
       // between would bring the id the user just retired back.
       const landed = this.landState();
+
+      this.resetUnsaved = !landed;
 
       this.logger.debug(
         landed
@@ -1396,6 +1400,7 @@ class Service implements UsageDataService {
       lastSentDate: this.state.lastSent?.date ?? null,
       erasePending: this.state.pendingErase.length > 0,
       hasId: this.state.installId !== null || this.state.retiredIds.length > 0,
+      resetUnsaved: this.resetUnsaved && this.state.installId !== null,
       additions: this.additionsSinceYes(),
     };
     const installIds = this.installIds();
@@ -1514,6 +1519,8 @@ class Service implements UsageDataService {
 
     try {
       if (this.store.flushSync()) {
+        this.resetUnsaved = false;
+
         if (this.optOutPending()) this.settings.remove([USAGE_DATA_OPT_OUT_PENDING_KEY]);
 
         return true;

@@ -49,6 +49,18 @@ describe("createSettingsRebaser", () => {
     expect(rebaser.toSend(save({ a: 1, b: 2 }))).toEqual(save({ a: 1 }));
   });
 
+  it("says when a push disagrees with a save made since the last one, once", () => {
+    const rebaser = createSettingsRebaser();
+
+    expect(rebaser.received(push({ a: 1, b: 1 }))).toBe(false);
+    rebaser.toSend(save({ a: 2, b: 1 }));
+    expect(rebaser.received(push({ a: 1, b: 5 }))).toBe(true);
+    expect(rebaser.received(push({ a: 1, b: 6 }))).toBe(false);
+
+    rebaser.toSend(save({ a: 3, b: 6 }));
+    expect(rebaser.received(push({ a: 3, b: 7 }))).toBe(false);
+  });
+
   it("a new push replaces the base whole", () => {
     const rebaser = createSettingsRebaser();
 

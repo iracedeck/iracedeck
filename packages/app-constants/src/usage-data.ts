@@ -106,6 +106,11 @@ export interface UsageDataStatus {
    */
   readonly hasId: boolean;
   /**
+   * Reset my ID could not be written to disk yet (#1917): it is retried, but
+   * iRaceDeck stopping before that brings the old ID back.
+   */
+  readonly resetUnsaved: boolean;
+  /**
    * What was added since the user last said yes (#1980), newest first; empty
    * when nothing was, and while the toggle is off.
    */

@@ -149,7 +149,16 @@ function rebaseSaves(socket: WebSocket): void {
   socket.addEventListener("message", (ev: MessageEvent) => {
     const frame = parseFrame(ev.data);
 
-    if (frame !== undefined) rebaser.received(frame);
+    // The push may have crossed a save of this window: read what the store holds now.
+    if (frame !== undefined && rebaser.received(frame)) {
+      send(
+        JSON.stringify({
+          event: "getGlobalSettings",
+          context: SETTINGS_WINDOW_CONTEXT,
+          action: SETTINGS_WINDOW_ACTION,
+        }),
+      );
+    }
   });
 
   socket.send = (data): void => {

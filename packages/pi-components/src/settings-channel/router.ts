@@ -212,8 +212,14 @@ export function createSettingsChannelRouter(deps: SettingsChannelRouterDeps): Se
 
   /** Every frame to sdpi goes through here, so the rebaser's base is what the page holds. */
   const deliver = (frame: PiFrame): void => {
-    rebaser.received(frame);
+    const crossed = rebaser.received(frame);
+
     deps.toPi(frame);
+
+    // The push may have crossed a save of this page: read what the store holds
+    // now. Always the case for a save queued before the switch-over, which goes
+    // out behind the router's own read.
+    if (crossed && state === "loopback") loop?.send(bootstrapFrame());
   };
 
   const sendToLoopback = (frame: PiFrame): void => {

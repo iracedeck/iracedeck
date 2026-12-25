@@ -20,8 +20,18 @@
 export type PiFrame = Record<string, unknown> & { event?: unknown; payload?: unknown };
 
 export interface SettingsRebaser {
-  /** Every frame handed to sdpi; a `didReceiveGlobalSettings` becomes the base. */
-  received(frame: PiFrame): void;
+  /**
+   * Every frame handed to sdpi; a `didReceiveGlobalSettings` becomes the base.
+   *
+   * `true` when it holds another value for a key this page has saved since the
+   * push before it. The two may have crossed on the way, and the plugin never
+   * echoes a save to its writer, so the page would go on showing the old value
+   * over a store that holds the new one: ask for the settings once more. The
+   * socket keeps order, so that answer is from after the save. A change made
+   * elsewhere after the save looks the same, and then the extra read changes
+   * nothing.
+   */
+  received(frame: PiFrame): boolean;
   /**
    * The frame to send for one sdpi sent: a `setGlobalSettings` cut to the keys
    * that differ from the base, `undefined` when none does, any other frame as
@@ -43,18 +53,26 @@ export function createSettingsRebaser(): SettingsRebaser {
   // Each value as JSON, never by reference: sdpi writes a change into the very
   // object it was handed.
   const base = new Map<string, string | undefined>();
+  /** What this page has saved since the last push. */
+  const saved = new Map<string, string | undefined>();
 
   return {
     received(frame) {
-      if (frame.event !== "didReceiveGlobalSettings") return;
+      if (frame.event !== "didReceiveGlobalSettings") return false;
 
       const settings = asRecord(asRecord(frame.payload)?.settings);
 
-      if (settings === undefined) return;
+      if (settings === undefined) return false;
 
       base.clear();
 
       for (const [key, value] of Object.entries(settings)) base.set(key, JSON.stringify(value));
+
+      const crossed = [...saved].some(([key, json]) => base.get(key) !== json);
+
+      saved.clear();
+
+      return crossed;
     },
 
     toSend(frame) {
@@ -73,6 +91,7 @@ export function createSettingsRebaser(): SettingsRebaser {
 
         changed[key] = value;
         base.set(key, json);
+        saved.set(key, json);
       }
 
       return Object.keys(changed).length === 0 ? undefined : { ...frame, payload: changed };

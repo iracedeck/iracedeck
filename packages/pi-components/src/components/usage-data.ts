@@ -71,6 +71,7 @@ export const USAGE_DATA_COPY = Object.freeze({
   added: "Added to what's shared since you said yes:",
   addition: (version: string, text: string) => `${version}: ${text}`,
   erasePending: "Deletion requested: it will be sent when iracedeck.com can be reached.",
+  resetUnsaved: "Your new ID could not be saved yet. iRaceDeck keeps trying, and sends nothing until it is.",
   see: "See exactly what's sent",
   reset: "Reset my ID",
   delete: "Delete my data",
@@ -128,6 +129,8 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
 
   if (typeof status.erasePending !== "boolean" || typeof status.hasId !== "boolean") return undefined;
 
+  if (typeof status.resetUnsaved !== "boolean") return undefined;
+
   if (!Array.isArray(status.additions) || !status.additions.every(isAdditionNotice)) return undefined;
 
   if (!Array.isArray(preview.installIds) || !preview.installIds.every((id) => typeof id === "string")) return undefined;
@@ -142,6 +145,7 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
       lastSentDate: status.lastSentDate,
       erasePending: status.erasePending,
       hasId: status.hasId,
+      resetUnsaved: status.resetUnsaved,
       additions: status.additions.map(({ version, text }) => ({ version, text })),
     },
     installIds: [...preview.installIds],
@@ -288,7 +292,20 @@ export class UsageData extends HTMLElement {
       this.inFlight = false;
     }
 
-    if (this.isConnected) this.render();
+    // A poll leaves the card alone while text in it is selected: a repaint
+    // would drop the ID a reader is about to copy. The next one catches up.
+    if (this.isConnected && (force || !this.hasSelection())) this.render();
+  }
+
+  private hasSelection(): boolean {
+    const selection = document.getSelection();
+
+    return (
+      selection !== null &&
+      !selection.isCollapsed &&
+      this.container !== null &&
+      this.container.contains(selection.anchorNode)
+    );
   }
 
   /** Send one usage command, then ask again at once rather than waiting for the next tick. */
@@ -529,6 +546,8 @@ export function statusLines(preview: UsageDataPreview): string[] {
   const { status } = preview;
 
   if (status.erasePending) lines.push(USAGE_DATA_COPY.erasePending);
+
+  if (status.resetUnsaved) lines.push(USAGE_DATA_COPY.resetUnsaved);
 
   if (status.state === "paused") {
     lines.push(USAGE_DATA_COPY.paused);

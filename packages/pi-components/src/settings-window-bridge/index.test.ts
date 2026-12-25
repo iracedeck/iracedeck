@@ -172,6 +172,11 @@ describe("installSettingsWindowBridge", () => {
     socket!.send("not json");
 
     expect(socket!.sent).toEqual(['{"event":"getGlobalSettings"}', "not json"]);
+
+    // A push that crossed a save is followed by one read.
+    socket!.send(JSON.stringify({ event: "setGlobalSettings", payload: { a: 2 } }));
+    socket!.deliver({ event: "didReceiveGlobalSettings", payload: { settings: { a: 1 } } });
+    expect(socket!.sent.slice(2).map((s) => JSON.parse(s).event)).toEqual(["setGlobalSettings", "getGlobalSettings"]);
   });
 
   it("redirects sdpi's socket to the same host with the launch token, then restores WebSocket", () => {

@@ -6,7 +6,14 @@ import { SETTINGS_WINDOW_FLAG } from "./settings-window-context.js";
 import { asUsagePreview, formatUsageDate, PREVIEW_POLL_MS, statusLines, USAGE_DATA_COPY } from "./usage-data.js";
 
 const COLLECTING: UsageDataPreview = {
-  status: { state: "collecting", lastSentDate: "2026-11-27", erasePending: false, hasId: true, additions: [] },
+  status: {
+    state: "collecting",
+    lastSentDate: "2026-11-27",
+    erasePending: false,
+    hasId: true,
+    resetUnsaved: false,
+    additions: [],
+  },
   installIds: ["0b6f1c2e-4d3a-4f5b-9c8d-7e6f5a4b3c2d"],
   nextSend: { schema: 1, install: [{ day: "2026-11-28" }], sessions: [] },
   today: { day: "2026-11-29", presses: { "black-box": { "lap-timing": 3 } } },
@@ -14,7 +21,7 @@ const COLLECTING: UsageDataPreview = {
 };
 
 const OFF: UsageDataPreview = {
-  status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] },
+  status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, resetUnsaved: false, additions: [] },
   installIds: [],
   nextSend: null,
   today: null,
@@ -112,6 +119,12 @@ describe("ird-usage-data", () => {
       expect(statusTexts(await mount())).toEqual([
         "Deletion requested: it will be sent when iracedeck.com can be reached.",
       ]);
+    });
+
+    it("says when a reset could not be saved yet", async () => {
+      respondWith(withStatus({ resetUnsaved: true, lastSentDate: null }));
+
+      expect(statusTexts(await mount())).toEqual([USAGE_DATA_COPY.resetUnsaved, USAGE_DATA_COPY.nothingSent]);
     });
 
     it("puts a pending deletion above what sharing is doing", async () => {
@@ -363,6 +376,21 @@ describe("ird-usage-data", () => {
       await click(tab(el, "last"));
 
       expect(ids(el)).toEqual(["new", "<b>old</b>"]);
+    });
+
+    it("a poll keeps a selected ID, and catches up once nothing is selected", async () => {
+      const el = await openViewer();
+      const id = el.querySelector(".ird-usage-ids li")!;
+      const poll = () => (el as unknown as { load(): Promise<void> }).load();
+
+      document.getSelection()!.selectAllChildren(id);
+      respondWith({ ...COLLECTING, today: { day: "2026-11-30" } });
+      await poll();
+      expect(id.isConnected).toBe(true);
+
+      document.getSelection()!.removeAllRanges();
+      await poll();
+      expect(blocks(el)[1]).toEqual({ day: "2026-11-30" });
     });
 
     it("shows no ID line when there is none", async () => {

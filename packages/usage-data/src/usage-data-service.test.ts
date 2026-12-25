@@ -1822,6 +1822,7 @@ describe("opt-out, reset and delete (§5.7)", () => {
 
       expect(await h.usage.service.reset()).toBe(false);
       expect(h.lines.filter((line) => line.includes("could not be written yet"))).toHaveLength(1);
+      expect((await h.usage.service.preview()).status.resetUnsaved).toBe(true);
 
       // The day under the new id is sealed and due, but the file still cannot be written.
       await h.advance(PAST_MIDNIGHT + SEND_CHECK_INTERVAL_MS);
@@ -1837,6 +1838,20 @@ describe("opt-out, reset and delete (§5.7)", () => {
 
       expect(h.fetch.reports().flatMap((e) => e.installReports.map((r) => r.installId))).toEqual([id]);
       expect(disk()?.installId).toBe(id);
+    });
+
+    it("a reset that could not be written is written at the next minute, and no longer reported", async () => {
+      const { store, disk, control } = diskStore({ installId: ID_A });
+      const h = harness({ settings: ON, store });
+
+      await h.start();
+      control.failing = true;
+      await h.usage.service.reset();
+      control.failing = false;
+      await h.advance(MINUTE_MS);
+
+      expect(disk()?.installId).toBe(h.file().installId);
+      expect((await h.usage.service.preview()).status.resetUnsaved).toBe(false);
     });
 
     it("the first report after an opt-in goes only once its id is on disk", async () => {
@@ -2671,7 +2686,14 @@ describe("preview (§6.2)", () => {
     await h.start();
 
     expect(await h.usage.service.preview()).toEqual({
-      status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] },
+      status: {
+        state: "off",
+        lastSentDate: null,
+        erasePending: false,
+        hasId: false,
+        resetUnsaved: false,
+        additions: [],
+      },
       installIds: [],
       nextSend: null,
       today: null,
@@ -2703,6 +2725,7 @@ describe("preview (§6.2)", () => {
       lastSentDate: TODAY,
       erasePending: false,
       hasId: true,
+      resetUnsaved: false,
       additions: [],
     });
     expect(preview.lastSent?.date).toBe(TODAY);

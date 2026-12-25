@@ -261,7 +261,14 @@ function answerJson(res: ServerResponse, produce: () => Promise<unknown>, fallba
  * a non-2xx status, so the page never mistakes it for the client's answer.
  */
 export const USAGE_PREVIEW_FALLBACK: UsageDataPreview = Object.freeze({
-  status: Object.freeze({ state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] }),
+  status: Object.freeze({
+    state: "off",
+    lastSentDate: null,
+    erasePending: false,
+    hasId: false,
+    resetUnsaved: false,
+    additions: [],
+  }),
   installIds: [],
   nextSend: null,
   today: null,
