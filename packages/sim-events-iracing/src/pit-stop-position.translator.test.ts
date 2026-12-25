@@ -5,8 +5,8 @@
  * seconds after the blend-line tick, with no overtake line for the cars that
  * passed in the stop, the merge included, and a drive-through does the same. A
  * place gained in the visit on a car that pitted too is in the count, and gets
- * no overtake line either, nor the pitted-cars line (#943), whose open burst
- * the hold drops silently. A stop keeps its window while the
+ * no overtake line either, nor the pitted-cars line (#943), whose quiet
+ * window the hold drops silently. A stop keeps its window while the
  * driver is away from the car, through the garage, a replay and "Drive"
  * (Niklas's ruling of 2026-12-20), and through a glance from the rejoin tail,
  * and counts its places car by car, leaving out the cars a replay wipe makes
@@ -384,27 +384,26 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
   it.each([
     { visit: "a stop", stallTicks: 10 },
     { visit: "a drive-through", stallTicks: 0 },
-  ])("drops an open pitted-cars burst silently on the tick the hold starts, on $visit (#943)", ({ stallTicks }) => {
+  ])("drops an open quiet window silently on the tick the hold starts, on $visit (#943)", ({ stallTicks }) => {
     sessionInfo = { ...sessionInfo, WeekendInfo: { SimMode: "full", TrackID: 1, TrackLength: "20.00 km" } };
     // Car 4, just ahead, sits in its box: the player passes it on the
-    // circuit, a gain on a pitted car, and the burst opens once it confirms.
+    // circuit, a gain on a pitted car, and the quiet window opens.
     field.surface[4] = TrkLoc.InPitStall;
     field.step[4] = 0;
     field.run(18, "circuit");
     expect(field.progress[0]).toBeGreaterThan(field.progress[4]!);
-    expect(translatorState().pitCycle.burst?.places).toBe(1);
+    expect(translatorState().pitCycle.window).not.toBeNull();
 
-    // The player turns in before the burst is past the pits or quiet. The
+    // The player turns in before they are past the pits or it is quiet. The
     // entry is confirmed by the distance driven, on the third tick in the zone
     // (0.003 lap of 20 km is 60 m a tick, #1728); that tick is off pit road, so
-    // only the hold puts the diff on its reset path, and the burst goes on it.
+    // only the hold puts the diff on its reset path, and the window goes on it.
     field.run(2, "approach");
     expect(slice().open).toBe(false);
-    expect(translatorState().pitCycle.burst?.places).toBe(1);
+    expect(translatorState().pitCycle.window).not.toBeNull();
     field.tick("approach");
     expect(slice().open).toBe(true);
-    expect(translatorState().pitCycle.burst).toBeNull();
-    expect(translatorState().pitCycle.pendingGainCrossings).toEqual([]);
+    expect(translatorState().pitCycle.window).toBeNull();
 
     field.run(stallTicks > 0 ? 4 : 20, "pitRoad");
     field.run(stallTicks, "stall");
