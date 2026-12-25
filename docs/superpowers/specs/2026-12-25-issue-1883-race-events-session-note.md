@@ -29,7 +29,7 @@ Niklas chose on 2026-12-25 what the note gains, for races only: how many stops t
 
 **The note beside the daily summary.** This is the one that matters, because the summary has an ID. The five fields have 432 combinations, and the summary counts callouts by name, the incident lines and pit lines among them. On a day with one race the two could be compared on all of them, where today a common match still leaves hundreds of notes. Repeated over days, that would rebuild the history of tracks and cars per install that #1814 exists to prevent.
 
-**So the summary stops naming those callouts.** Every incident callout, and every callout that a pit stop triggers, is counted as `other`, a value the summary already has, so its shape does not change. The list is closed, lives beside the capture, and a test holds it to the registered catalog: a new contract triggered by an incident or a pit event fails until it is placed. The cost is that we no longer see how often those callouts are heard. Whether they are switched on still shows, since the settings report it.
+**So the summary leaves those callouts out.** Every incident callout, and every callout that a pit stop triggers, is not counted at all, so the summary's shape does not change. Counting them as `other` would not do: nothing else normally lands there, so on a day with one race it would be their exact total. What stays is a loose hint, the presses on pit service keys, which the summary has always counted and which do not say whether a stop was made. The list is closed, lives beside the capture, and a test holds it to the registered catalog: a new contract triggered by an incident or a pit event fails until it is placed. The cost is that we no longer see how often those callouts are heard. Whether they are switched on still shows, since the settings report it.
 
 ### 3. The ranges are not a result
 
@@ -50,7 +50,7 @@ The rule lives in a new `diff/pit-stop-summary.ts` with its own state slice, aft
 
 The capture counts by `points` (1, 2 or 4) and ignores 0, a light contact that scores nothing, and any other value.
 
-An off-track that ends in a car contact is announced twice, first as 1x and then as 4x, but it is one incident. `incident.occurred` therefore gains `replaces: number | null`: the points last announced for the same incident, or `null` for a new one. The translator knows this, because it already follows the chain that makes them one incident; it remembers what it announced and forgets it wherever the chain ends. The capture takes back exactly that value. It must not work it out from `delta`, which describes iRacing's scoring steps and is wrong whenever an earlier step was not announced.
+An off-track that ends in a car contact is announced twice, first as 1x and then as 4x, but it is one incident. `incident.occurred` therefore gains `replaces: number | null`: the points last announced for the same incident, or `null` for a new one. The translator knows this, because it already follows the chain that makes them one incident; it remembers what it announced and forgets it wherever the chain ends. The capture takes back exactly that value, and only when the last incident it saw itself, in this session, had that value. When the earlier step came before the user's yes, or before the plugin started, there is nothing to take back and only the new incident is counted. Stopping at zero would not be enough, since it could still remove a different incident that was counted. It must not work it out from `delta`, which describes iRacing's scoring steps and is wrong whenever an earlier step was not announced.
 
 An incident whose type the sim never said is not counted, and neither is one on pit road, as for the callouts. On dirt a heavy car contact is worth 2, so it counts as 2x.
 
@@ -67,12 +67,12 @@ An incident whose type the sim never said is not counted, and neither is one on 
 - **Going back to 3.11.0** loses queued version 2 notes, the open session and "last sent", and keeps the ID and the user's yes.
 - **The endpoint accepts both.** The table gains five nullable string columns through `ALTER TABLE … ADD COLUMN IF NOT EXISTS`, and the view is created again so it shows them. Order: table, then endpoint, then the plugin release.
 - **One `USAGE_DATA_ADDITIONS` entry for 3.12.0** names `sessionReports.raceEvents` and its five fields. Text: "For races, the session note says how many stops took fuel, how many changed tires, and roughly how many 1x, 2x and 4x incidents you had."
-- **Privacy page:** the same line under "What has been added"; the new fields under "The session note"; the results sentence becomes "no finishing result, position, incident total, number of laps driven or lap time"; the paragraph on matching says that the summary counts incident and pit stop callouts only as "other", so that they cannot be compared with a note; and the callouts line under "The daily summary" says the same.
+- **Privacy page:** the same line under "What has been added"; the new fields under "The session note"; the results sentence becomes "no finishing result, position, incident total, number of laps driven or lap time"; the paragraph on matching says that the summary leaves out incident and pit stop callouts, so that their numbers cannot be compared with a note; and the callouts line under "The daily summary" says the same.
 
 ## Rejected
 
 - **Exact counts.** They make both comparisons in decision 2 far easier.
-- **Keeping the incident and pit callouts by name on the summary.** Decision 2. The two reports would carry nearly the same fingerprint.
+- **Keeping the incident and pit callouts on the summary, by name or as `other`.** Decision 2. By name, the two reports would carry nearly the same fingerprint; as `other`, their exact total.
 - **One incident range for all values.** Niklas asked for the split, and an off-track and a car contact are different questions.
 - **`incident.scored` as the source.** It has no severity.
 - **Reading fuel and tires in `usage-data`.** That puts iRacing's fields into a package that must not know the sim.
@@ -91,7 +91,7 @@ The change is reviewed at `xhigh`: it touches the event catalog, the report cont
 
 - **Translator:** both fixtures replayed give one `pitStop.completed` per driven-in stop with the right `tiresChanged`, and none for the garage start or the tow. Cases for a fuel rise over and under 0.5 l, a stop with neither, tires asked for while stopped, leaving early with some tires done, driving through the box, leaving and re-entering it, a replay opened mid-stop, and missing readings.
 - **`replaces`:** 1x to 4x; a first step whose type was never known, then a 4x (`null`); 2x to 4x where the count moved by 3 and then 1; and a new incident after the chain ends.
-- **Capture, with a fake sim and clock:** ranges at every edge; an upgrade from 1x to 4x counts once; practice, qualifying and replay give `null`; a session change starts from zero; an old saved session loads; counts survive a restore; nothing is counted with usage data off.
+- **Capture, with a fake sim and clock:** ranges at every edge; an upgrade from 1x to 4x counts once; an upgrade whose 1x came before the capture counts one 4x and takes nothing back, and a later 1x still counts; incident and pit callouts change no count on the summary, `other` included; practice, qualifying and replay give `null`; a session change starts from zero; an old saved session loads; counts survive a restore; nothing is counted with usage data off.
 - **Contract:** version 1 is accepted unchanged; version 2 refuses an unknown key, a number, a value outside the enums and race events on a practice session; a queued version 1 note is lifted and still removed once sent; an erase request still carries version 1; the test that keeps the two reports apart covers version 2.
 - **Endpoint:** rows from both versions, the columns against the table, and the check for count columns still passing.
 - **Additions and Privacy page:** `scripts/usage-data-additions.test.mjs`.

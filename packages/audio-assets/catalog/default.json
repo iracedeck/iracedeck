@@ -1,7 +1,7 @@
 {
   "id": "default",
   "label": "Shawn",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "The Race Engineer voice iRaceDeck ships with.",
   "voices": [
     {
@@ -9,8 +9,8 @@
       "label": "Shawn"
     }
   ],
-  "bytes": 29674144,
-  "sha256": "62661c77d04a61a42bb023abaaf96b1d41b3f33e1f9dd9d98be12fc70f333f0e",
-  "url": "https://github.com/iracedeck/iracedeck/releases/download/voices-default-2.0.1/default-2.0.1.zip",
+  "bytes": 29520234,
+  "sha256": "7bd814598d3c45e550ae4dad7eb99ba6a669e61bb9fe6eb63bd0c4682feb1f42",
+  "url": "https://github.com/iracedeck/iracedeck/releases/download/voices-default-2.0.2/default-2.0.2.zip",
   "minPluginVersion": "3.11.0"
 }
