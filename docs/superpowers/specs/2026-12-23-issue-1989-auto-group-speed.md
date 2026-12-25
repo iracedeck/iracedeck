@@ -38,7 +38,7 @@ The picks share one module, `shared/car-picks.ts`. It asks a small seam, `shared
 
 A switch takes a moment to reach the camera, and with no wait the next car change can be seen first. Three rules keep that from pulling the camera about:
 
-- **A pick's own car change starts nothing,** for a second after the pick. Every recent pick counts, not only the last, since in a fast spin car A can show after the pick of car B went out.
+- **A pick's own car change starts nothing.** That is the first change to its car within a second of the pick; once the car has shown, the pick is done with, and a later return to that car is a change like any other. Every recent pick counts, not only the last, since in a fast spin car A can show after the pick of car B went out.
 - **Any other car change starts nothing while a pick is on its way.** A group switch names the car it was seen on, so it would land after the pick and take the camera off the car the user picked.
 - **A change back to a car our own group switch named in the last half second, and that was not yet seen to land, is that switch landing late.** Otherwise two quick cuts would answer each other for ever.
 
