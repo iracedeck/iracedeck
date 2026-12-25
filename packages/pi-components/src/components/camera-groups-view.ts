@@ -1,7 +1,7 @@
 /**
  * The camera catalog as the Property Inspector shows it (issue #1653): the pure
  * view helpers behind the Change Camera picker (`ird-camera-group-select`), the
- * Remembered groups section of both Cycle Camera grids in `camera-focus.ejs`
+ * standard and Remembered groups of the four tick-box lists in `camera-focus.ejs`
  * (reached there as `window.irdCameraGroups`, see {@link CAMERA_GROUP_HELPERS})
  * and the settings window's Camera Groups card (`ird-camera-catalog-list`).
  *
@@ -563,6 +563,38 @@ export function buildRememberedGroups(
   return entries;
 }
 
+/** How a tick-box list draws one of the standard groups (#1988). */
+export interface StandardGroupState {
+  /** The loaded camera file has no group a press on this name would reach. */
+  dimmed: boolean;
+  /** Tooltip; empty when there is nothing to say. */
+  title: string;
+}
+
+/**
+ * How each of the 25 standard groups is drawn in a tick-box list, by its
+ * canonical name (#1988): dimmed, with a tooltip, exactly when a press on it
+ * would find no group in the loaded camera file ({@link matchCameraGroupName}).
+ * A file that spells the group in another case has it; one with two groups that
+ * differ from it only in case does not, since a press skips an ambiguous name.
+ *
+ * With no session, or one that reports no camera groups, there is nothing to
+ * compare with and nothing is dimmed. Dimmed is information only: the box can
+ * still be ticked, because the same key is used on other tracks.
+ */
+export function standardGroupStates(catalog: CameraCatalogView | null): Record<string, StandardGroupState> {
+  const session = catalog?.current?.groups ?? [];
+  const states = Object.create(null) as Record<string, StandardGroupState>;
+
+  for (const { name } of STANDARD_CAMERA_GROUP_OPTIONS) {
+    const dimmed = session.length > 0 && matchCameraGroupName(name, session) === undefined;
+
+    states[name] = { dimmed, title: dimmed ? "Not on this track" : "" };
+  }
+
+  return states;
+}
+
 /**
  * Select All's effect on the remembered groups: tick the current track's custom
  * groups — the ones a press can act on now — and leave every other remembered
@@ -610,6 +642,7 @@ export function clearRemembered(state: Readonly<Record<string, boolean>>): Recor
 export const CAMERA_GROUP_HELPERS = {
   parseCatalog: parseCameraCatalog,
   rememberedGroups: buildRememberedGroups,
+  standardGroupStates,
   selectAllRemembered,
   clearRemembered,
   isStandard: isStandardCameraGroup,
