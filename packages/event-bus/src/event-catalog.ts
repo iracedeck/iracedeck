@@ -1704,8 +1704,10 @@ export type SimEventMap = {
   >;
   /**
    * The player gained places on cars that were in the pits, and is now past the
-   * pit lane (issues #943, #1990). At most one event per pass of the pits. From
-   * the first car that changes places with the player in its box or the pit
+   * pit lane (issues #943, #1990). One event for each stretch that is compared,
+   * so one per pass of the pits, unless the player stays beside them for a
+   * minute: the places that held are then published at that limit, and a later
+   * change is compared on its own. From the first car that changes places with the player in its box or the pit
    * lane, nothing is published about places until the player is past the pit
    * lane (or, where it is not known, such changes have been quiet) and the
    * order has held; the position before is then compared with the position
@@ -1713,7 +1715,8 @@ export type SimEventMap = {
    * multi-class race and in overall position otherwise, so it always equals
    * the previous position less the position. Published only when at least one of
    * the cars passed was in the pits and none was racing on the circuit: a net
-   * gain with a racing car in it is an `overtake.completed`, a net loss an
+   * gain with a racing car in it, or with a car that left the order from ahead,
+   * is an `overtake.completed`, a net loss an
    * `overtake.lost` or nothing, and no net change nothing. Race sessions only,
    * never pre-green, never under a caution, never while the player is on pit
    * road or in their own pit stop.
