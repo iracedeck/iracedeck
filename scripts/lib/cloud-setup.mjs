@@ -1,7 +1,7 @@
 /**
  * What `scripts/cloud-setup.mjs` does to a cloud container (#2004): the pinned
- * Node and pnpm, a git the merge gate can trust, the dependencies, and the
- * command guards. Every function takes its runner and paths, so the tests need
+ * Node and pnpm, a git the merge gate can trust, the dependencies, the
+ * CodeRabbit CLI, and the command guards. Every function takes its runner and paths, so the tests need
  * no network and touch no home directory.
  *
  * The guards need installing because a project's cloud thread does not run a
@@ -136,4 +136,18 @@ export function installGit({ toolsDir, binDir, run, obeys }) {
   run("nix", [...features, "build", "--out-link", out, "nixpkgs#gitMinimal"]);
   link(binDir, "git", path.join(out, "bin", "git"));
   return run(path.join(out, "bin", "git"), ["--version"]).trim();
+}
+
+/**
+ * The CodeRabbit CLI (`coderabbit`) in `binDir`, for the review round before a
+ * PR. Its installer checks CodeRabbit's signature on what it downloads. The key
+ * a review needs is the environment's and is no part of this.
+ */
+export function installCodeRabbit({ toolsDir, binDir, run }) {
+  mkdirSync(toolsDir, { recursive: true });
+  const installer = path.join(toolsDir, "coderabbit-install.sh");
+  const from = "https://cli.coderabbit.ai/install.sh";
+  run("curl", ["--fail", "--silent", "--show-error", "--location", "--retry", "3", "--output", installer, from]);
+  run("sh", [installer], { env: { CODERABBIT_INSTALL_DIR: binDir } });
+  return run(path.join(binDir, "coderabbit"), ["--version"]).trim();
 }

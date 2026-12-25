@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { gitObeysNoRenames } from "./claude-hooks/merge-gate-reads.mjs";
-import { installGit, installHooks, installToolchain } from "./lib/cloud-setup.mjs";
+import { installCodeRabbit, installGit, installHooks, installToolchain } from "./lib/cloud-setup.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const home = os.homedir();
@@ -54,4 +54,5 @@ if (!process.argv.includes("--cloud")) {
     });
     return "installed";
   });
+  step("CodeRabbit CLI", () => installCodeRabbit({ toolsDir, binDir, run }));
 }

@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  installCodeRabbit,
   installGit,
   installHooks,
   installToolchain,
@@ -166,5 +167,25 @@ describe.skipIf(process.platform === "win32")("installGit", () => {
   it("links one from nixpkgs otherwise", () => {
     expect(installGit(opts({ obeys: () => false }))).toBe("git version 9");
     expect(readlinkSync(path.join(dir, "bin", "git"))).toBe(path.join(dir, "tools", "git", "bin", "git"));
+  });
+});
+
+describe("installCodeRabbit", () => {
+  it("runs CodeRabbit's installer into the tools' folder, and reports the version", () => {
+    const calls = [];
+    const binDir = path.join(dir, "bin");
+    const run = (cmd, args, opts) => (calls.push([path.basename(cmd), args, opts]), "1.2.3\n");
+    expect(installCodeRabbit({ toolsDir: dir, binDir, run })).toBe("1.2.3");
+    const installer = calls[0][1][calls[0][1].indexOf("--output") + 1];
+    expect(calls[1]).toEqual(["sh", [installer], { env: { CODERABBIT_INSTALL_DIR: binDir } }]);
+    expect(calls[2].slice(0, 2)).toEqual(["coderabbit", ["--version"]]);
+  });
+
+  it("runs no installer it could not download", () => {
+    const run = (cmd) => {
+      if (cmd !== "curl") throw new Error(`ran ${cmd}`);
+      throw new Error("curl failed");
+    };
+    expect(() => installCodeRabbit({ toolsDir: dir, binDir: dir, run })).toThrow(/curl failed/);
   });
 });
