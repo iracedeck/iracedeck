@@ -27,7 +27,7 @@
 				min-width: 0;
 			}
 
-			/* A remembered group the current track's camera file does not have (#1653). */
+			/* A group, standard or remembered, the current track's camera file does not have (#1653, #1988). */
 			.camera-groups-grid label.dimmed {
 				color: #808080;
 			}
@@ -373,8 +373,8 @@
 				var LEGACY_NAMES = { "Pit Lane2": "Pit Lane 2" };
 				var SETTING_KEY = "cameraGroupSubset";
 				// The camera catalog view the plugin publishes (#1653, CAMERA_CATALOG_KEY).
-				// Its rules — which custom groups the Remembered section lists, in what
-				// order, dimmed or not, and what Select All / Clear do to them — live in
+				// Its rules — which standard groups are dimmed (#1988), which custom
+				// groups the Remembered section lists, in what order, dimmed or not, and what Select All / Clear do to them — live in
 				// pi-components' camera-groups-view.ts as window.irdCameraGroups, where
 				// they are unit-tested; this script only draws what they return.
 				var CATALOG_KEY = "_cameraCatalog";
@@ -622,6 +622,9 @@
 				}
 
 				function drawGroupCheckboxes(grid, state, onToggle, defaults) {
+					// Which standard groups the loaded camera file lacks (#1988). Dimmed is
+					// information only: the box still takes a tick, for other tracks.
+					var standard = window.irdCameraGroups ? window.irdCameraGroups.standardGroupStates(catalog) : {};
 
 					for (var s = 0; s < GROUP_SECTIONS.length; s++) {
 						var section = GROUP_SECTIONS[s];
@@ -633,6 +636,10 @@
 						for (var i = section.start; i < section.end && i < ALL_GROUPS.length; i++) {
 							var name = ALL_GROUPS[i];
 							var label = document.createElement("label");
+							if (own(standard, name) && standard[name].dimmed) {
+								label.className = "dimmed";
+								label.title = standard[name].title;
+							}
 							var checkbox = document.createElement("input");
 							checkbox.type = "checkbox";
 							checkbox.checked = isGroupEnabled(state, name, defaults);
@@ -934,10 +941,10 @@
 					await customElements.whenDefined("sdpi-select");
 
 					if (window.SDPIComponents) {
-						// The camera catalog (#1653): both grids redraw their Remembered
-						// section when it changes. Read on the push only, never in response
-						// to a click; sdpi re-delivers every key on every push, so an
-						// unchanged value is skipped.
+						// The camera catalog (#1653): every grid redraws when it changes, for
+						// its Remembered section and its dimmed standard groups (#1988). Read
+						// on the push only, never in response to a click; sdpi re-delivers
+						// every key on every push, so an unchanged value is skipped.
 						var lastCatalog;
 						function applyCatalog(value) {
 							var raw = typeof value === "string" ? value : JSON.stringify(value === undefined ? null : value);
