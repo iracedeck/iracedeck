@@ -142,9 +142,8 @@
  * There is no running count to keep: the places come from the two positions,
  * and the cars from the two orders, so what is said always matches the net
  * change. A change still pending when the window opens was never said, so it is
- * folded in: `pitCycle.settled` is the standing from before it. The jump
- * filter (rule 6) reads one tick's change and does not apply to the
- * comparison, whose two positions have both held.
+ * folded in: `pitCycle.settled` is the standing from before it. A tick the jump
+ * filter (rule 6) refuses opens no window and drops an open one.
  *
  * `lastCalledPosition` moves to the position the window closes at whether or
  * not a line was said, so the next real pass or loss is measured from there
@@ -493,9 +492,27 @@ export function diffOvertakes(
 
   recordCauses(pitCycle.settled, crossings);
 
+  if (pitCycle.pending !== null) recordCauses(pitCycle.pending, crossings);
+
+  // A teleport (rule 6) beside the pits: nothing measured across it means
+  // anything, so the window goes silently and the reference starts again here.
+  const beforeTick = classSpace ? slice.lastClassPosition : slice.lastPosition;
+  const jumped = beforeTick > 0 && Math.abs(currentPos - beforeTick) > OVERTAKE_MAX_JUMP;
+
+  if (jumped && (pitCrossing || pitCycle.window !== null)) {
+    clearPendingGain(slice);
+    clearPendingLoss(slice);
+    slice.lastCalledPosition = currentPos;
+    pitCycle.window = null;
+    completeTick(slice, pitCycle, overallPos, classPos, positions);
+
+    return NO_CROSSINGS;
+  }
+
   if (pitCrossing && pitCycle.window === null) {
     clearPendingGain(slice);
     clearPendingLoss(slice);
+    pitCycle.pending = null;
     pitCycle.window = openWindow(now, pitCycle.settled);
   }
 
@@ -513,6 +530,7 @@ export function diffOvertakes(
       crossings,
       pitCrossing,
       screen,
+      positionFrozen: values.positionFrozen,
       readPitLaneLandmarks: values.readPitLaneLandmarks,
       runUnit,
     });
@@ -523,9 +541,9 @@ export function diffOvertakes(
   }
 
   // The cars behind a change confirmed on this tick (#942's input): the ones
-  // that are on the other side of the player than on the settled order.
+  // that are on the other side of the player than before the change opened.
   const carsBehindTheChange = (direction: Crossing["direction"]): readonly Crossing[] =>
-    changedSides(pitCycle.settled, positions, direction, playerCarIdx, screen, runUnit);
+    changedSides(pitCycle.pending ?? pitCycle.settled, positions, direction, playerCarIdx, screen, runUnit);
 
   let consumed: readonly Crossing[] = NO_CROSSINGS;
   let gainConfirmed = false;
@@ -696,6 +714,7 @@ export function diffOvertakes(
       // their class held at its anchor, or one released from a tow this tick
       // (#697)? Latched true on later held ticks too.
       slice.pendingGainFromRetirement = fromRetirement();
+      pitCycle.pending = pendingReference(slice, crossings);
     }
   }
 
@@ -708,6 +727,7 @@ export function diffOvertakes(
       slice.pendingLossTime = now;
       slice.pendingLossPrevPos = slice.lastPosition;
       slice.pendingLossPrevClassPos = slice.lastClassPosition;
+      pitCycle.pending = pendingReference(slice, crossings);
     }
   }
 
@@ -745,12 +765,27 @@ function completeTick(
  */
 function followBaselines(slice: OvertakesState, pitCycle: PitCycleState): void {
   pitCycle.window = null;
-  pitCycle.settled = {
+  pitCycle.pending = null;
+  pitCycle.settled = baselineReference(slice);
+}
+
+/** The diff's baselines as a reference, no crossing since. */
+function baselineReference(slice: OvertakesState): PlaceReference {
+  return {
     ...createPlaceReference(),
     position: slice.lastPosition,
     classPosition: slice.lastClassPosition,
     order: slice.previousOrder,
   };
+}
+
+/** What a change opening on this tick is measured from: the baselines, before this tick writes them, and its crossings. */
+function pendingReference(slice: OvertakesState, crossings: readonly Crossing[]): PlaceReference {
+  const reference = baselineReference(slice);
+
+  recordCauses(reference, crossings);
+
+  return reference;
 }
 
 /** A quiet window opened at `now` from a reference, nothing having held inside it yet. */
@@ -802,6 +837,8 @@ type QuietWindowTick = {
   /** Whether one of {@link crossings} was in the pits. */
   pitCrossing: boolean;
   screen: CrossingScreen;
+  /** Cars held at their last place on track (`OvertakeTickValues.positionFrozen`). */
+  positionFrozen: ReadonlySet<number>;
   readPitLaneLandmarks: () => PitCycleLandmarks | null;
   runUnit: UnitRunner;
 };
@@ -901,6 +938,13 @@ function stepQuietWindow(
 
   if (!capped && contested) return NO_CROSSINGS;
 
+  // A car that stopped racing among those passed: the readout only, no "Nice
+  // pass" (issue #603). One whose driver left it in its box crossed as a
+  // pitted car, and is held.
+  const fromRetirement = cars.some(
+    (car) => car.cause === "retirement" || (car.cause === "pit" && tick.positionFrozen.has(car.carIdx)),
+  );
+
   // The change since the held standing, at the cap: its cars, read here so
   // nothing after the publish can throw.
   const younger = isLive ? 0 : inSpace(held) - currentPos;
@@ -930,9 +974,7 @@ function stepQuietWindow(
         ...standing,
         isLeader: held.position === 1,
         ...(gapMeters !== undefined ? { gapBehindMeters: gapMeters } : {}),
-        // A retired or towed car among those passed: the readout only, no
-        // "Nice pass" (issue #603), as outside the window.
-        ...(cars.some((car) => car.cause === "retirement") ? { fromRetirement: true } : {}),
+        ...(fromRetirement ? { fromRetirement: true } : {}),
       },
     });
     slice.lastConfirmedCarIdx = neighbourIdx;
@@ -961,12 +1003,14 @@ function stepQuietWindow(
         changedAt: window.changedAt,
       };
     } else if (younger > 0) {
+      pitCycle.pending = held;
       slice.pendingGainPos = currentPos;
       slice.pendingGainTime = window.changedAt;
       slice.pendingGainPrevPos = held.position;
       slice.pendingGainPrevClassPos = held.classPosition;
       slice.pendingGainFromRetirement = youngerFromRetirement;
     } else {
+      pitCycle.pending = held;
       slice.pendingLossPos = currentPos;
       slice.pendingLossTime = window.changedAt;
       slice.pendingLossPrevPos = held.position;

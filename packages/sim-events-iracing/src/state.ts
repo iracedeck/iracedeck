@@ -927,13 +927,19 @@ export type PitCycleState = {
    * one comparison.
    */
   settled: PlaceReference;
+  /**
+   * What the open pending gain or loss is measured from: the tick before it
+   * opened. Not always {@link settled}: a loss that opens as a pending gain is
+   * given back in part is measured from that gain. `null` when none is open.
+   */
+  pending: PlaceReference | null;
   /** The open quiet window; `null` when none is. */
   window: PitQuietWindow | null;
 };
 
 /** Nothing settled, no window: the initial state, and the replay wipe's. */
 export function createPitCycleState(): PitCycleState {
-  return { settled: createPlaceReference(), window: null };
+  return { settled: createPlaceReference(), pending: null, window: null };
 }
 
 /**

@@ -2330,16 +2330,23 @@ type PitCycleTick = {
   sessionFlags?: number;
   sessionState?: number;
   isRace?: boolean;
+  /** Of {@link stall} and {@link lane}, the cars out of the world, last seen there. */
+  outOfWorld?: readonly number[];
   /** A last edit to the tick's telemetry. */
   mutate?: (t: TelemetryData) => void;
 };
 
-function pitView(carCount: number, stall: readonly number[], lane: readonly number[]): CarPitPlaceTick {
+function pitView(
+  carCount: number,
+  stall: readonly number[],
+  lane: readonly number[],
+  outOfWorld: readonly number[] = [],
+): CarPitPlaceTick {
   const places = Array.from({ length: carCount }, (_, carIdx): CarPitPlace =>
     stall.includes(carIdx) ? "stall" : lane.includes(carIdx) ? "pitLane" : "circuit",
   );
 
-  return { current: places, previous: [...places] };
+  return { current: places.map((place, carIdx) => (outOfWorld.includes(carIdx) ? null : place)), previous: places };
 }
 
 /**
@@ -2383,7 +2390,7 @@ function pitCycleRace(
       emit,
       null,
       {
-        carPitPlaces: o.view === null ? null : pitView(classes.length, o.stall ?? [], o.lane ?? []),
+        carPitPlaces: o.view === null ? null : pitView(classes.length, o.stall ?? [], o.lane ?? [], o.outOfWorld),
         readPitLaneLandmarks: o.readLandmarks ?? (() => o.landmarks ?? null),
       },
       o.runUnit,
@@ -2719,6 +2726,26 @@ describe("diffOvertakes — one comparison past the pits (#1990)", () => {
     // Car 3 racing, car 4 pitted, car 2 held.
     expect(names(race.events)).toEqual(["overtake.completed"]);
     expect(race.events[0]?.data).toMatchObject({ position: 2, previousPosition: 5, fromRetirement: true });
+  });
+
+  it("flags it too when that car's driver left it in its box, so its crossing was in the pits", () => {
+    const race = pitCycleRace(P4);
+
+    race.state.positionFrozen.add(3);
+    // Car 3 is out of the world, last seen in its stall; car 2 is racing.
+    const gone = {
+      stall: [3],
+      mutate: (t: TelemetryData): void => {
+        (t.CarIdxTrackSurface as number[])[3] = TrkLoc.NotInWorld;
+      },
+      outOfWorld: [3],
+    };
+
+    race.at(P2, PASS_AT, gone);
+    race.at(P2, QUIET_AT, gone);
+
+    expect(names(race.events)).toEqual(["overtake.completed"]);
+    expect(race.events[0]?.data).toMatchObject({ position: 2, fromRetirement: true });
   });
 
   it("says a gain left with a held car alone as a retirement, not as a pitted car passed", () => {
@@ -3222,6 +3249,25 @@ describe("diffOvertakes — what drops the quiet window (#943, #1990)", () => {
     expect(race.state.pitCycle.settled).toMatchObject({ position: 3 });
   });
 
+  it.each([
+    { name: "inside it", passAt: PASS_AT },
+    { name: "on the tick that would open it", passAt: null },
+  ])("a jump of more than three places in one tick $name drops it silently (rule 6)", ({ passAt }) => {
+    const race = pitCycleRace([1, 2, PLAYER_IDX, 3, 4, 5, 6, 7], { classes: new Array<number>(8).fill(CLASS_A) });
+    const teleported = [1, 3, 4, 5, 6, 7, PLAYER_IDX, 2];
+
+    if (passAt !== null) race.at([1, PLAYER_IDX, 2, 3, 4, 5, 6, 7], passAt, { stall: [2] });
+
+    race.at(teleported, 5000, { stall: [2, 3] });
+
+    expect(race.state.pitCycle.window).toBeNull();
+
+    for (let now = 6000; now < 90_000; now += 1000) race.at(teleported, now, { stall: [2] });
+
+    expect(race.events).toEqual([]);
+    expect(race.state.overtakes.lastCalledPosition).toBe(7);
+  });
+
   it("publishes when nothing drops it (the control)", () => {
     const race = raceBesideThePits();
 
@@ -3341,6 +3387,17 @@ describe("diffOvertakes — the crossings it returns (#943, #1990)", () => {
     race.at(P5, PASS_AT);
 
     expect(race.at(P5, HELD_AT)).toStrictEqual([{ carIdx: 4, direction: "lost", cause: "racing" }]);
+  });
+
+  it("returns the car behind a loss that opened on a gain given back in part", () => {
+    const race = pitCycleRace(P4);
+
+    // Past cars 3 and 2, then car 2 back: P3, a loss from P2.
+    race.at(P2, PASS_AT);
+    race.at(P3, 2000);
+
+    expect(race.at(P3, 2000 + OVERTAKE_HOLD_MS)).toStrictEqual([{ carIdx: 2, direction: "lost", cause: "racing" }]);
+    expect(names(race.events)).toEqual(["overtake.lost"]);
   });
 
   it("returns nothing on a tick the diff stands down", () => {
@@ -3534,6 +3591,7 @@ describe("the pitCycle slice (#943, #1990)", () => {
   it("starts with nothing settled and no window, as the replay wipe's fresh state does", () => {
     expect(createInitialState().pitCycle).toEqual({
       settled: { position: -1, classPosition: 0, order: [], causes: new Map() },
+      pending: null,
       window: null,
     });
     expect(createInitialState().pitCycle).toEqual(createPitCycleState());
