@@ -1941,12 +1941,12 @@ describe("createReplaySessionStore", () => {
     it("records incidents, folds a rise within 600 frames, lists them in frame order, and writes the section", async () => {
       store.setActiveSession(header());
 
-      expect(store.incidents.record(incidentRise({ subSessionId: SUB, delta: 1 }))).toBe(true);
-      expect(store.incidents.record(incidentRise({ frame: 40240, delta: 2 }))).toBe(true); // the same crash
+      expect(store.incidents.record(incidentRise({ subSessionId: SUB, delta: 1 }))).not.toBeNull();
+      expect(store.incidents.record(incidentRise({ frame: 40240, delta: 2 }))).not.toBeNull(); // the same crash
       expect(
         store.incidents.record(incidentRise({ carIdx: 12, carNumberRaw: 44, frame: 38000, source: "sessionInfo" })),
-      ).toBe(true);
-      expect(store.incidents.record(incidentRise({ frame: 40601 }))).toBe(true); // 601 after: a new incident
+      ).not.toBeNull();
+      expect(store.incidents.record(incidentRise({ frame: 40601 }))).not.toBeNull(); // 601 after: a new incident
 
       expect(store.incidents.list({ subSessionId: SUB })).toEqual({
         hit: true,
@@ -2005,10 +2005,24 @@ describe("createReplaySessionStore", () => {
       });
     });
 
+    it("an incident marker's origin and count survive a write and a reload (#1854)", async () => {
+      const marker = { frame: 39700, sessionNum: 2, sessionTimeMs: 661000, origin: "incident", incidentCount: 2 };
+      const byHand = { frame: 50000, sessionNum: 2, sessionTimeMs: 800000 };
+
+      store.setActiveSession(header());
+      store.markers.add(marker);
+      store.markers.add(byHand);
+      await store.flush();
+      store.clearActiveSession();
+      store.setActiveSession(header());
+
+      expect(store.markers.list()).toEqual([marker, byHand]);
+    });
+
     it("ignores a call whose subSessionId is not the active session's", () => {
       store.setActiveSession(header());
 
-      expect(store.incidents.record(incidentRise({ subSessionId: SUB + 1 }))).toBe(false);
+      expect(store.incidents.record(incidentRise({ subSessionId: SUB + 1 }))).toBeNull();
       expect(store.incidents.list()).toEqual({ hit: false, reason: "no file" });
     });
 
@@ -2032,7 +2046,7 @@ describe("createReplaySessionStore", () => {
       store.setActiveSession(header(0));
 
       expect(store.sessions.record(sessionStarted({ subSessionId: 0 }))).toBe(true);
-      expect(store.incidents.record(incidentRise({ subSessionId: 0 }))).toBe(true);
+      expect(store.incidents.record(incidentRise({ subSessionId: 0 }))).not.toBeNull();
       expect(store.sessions.list({ subSessionId: 0 })).toMatchObject({ hit: true, starts: [{ frame: 0 }] });
       expect(store.incidents.list({ subSessionId: 0 })).toMatchObject({ hit: true, incidents: [{ frame: 40000 }] });
 
@@ -2107,7 +2121,7 @@ describe("createReplaySessionStore", () => {
 
       store.setActiveSession(header());
       expect(store.sessions.record(sessionStarted({ sessionNum: 1, sessionUniqueId: 2, frame: 36120 }))).toBe(true);
-      expect(store.incidents.record(incidentRise({ frame: 40300, delta: 2 }))).toBe(true); // folded into the file's
+      expect(store.incidents.record(incidentRise({ frame: 40300, delta: 2 }))).not.toBeNull(); // folded into the file's
       await store.flush();
 
       const { sections } = JSON.parse(readFileSync(filePath, "utf-8"));
@@ -2164,8 +2178,8 @@ describe("createReplaySessionStore", () => {
       expect(warned.sessions.record(sessionStarted())).toBe(false);
       expect(warned.sessions.record(sessionStarted({ sessionNum: 1, sessionUniqueId: 2 }))).toBe(false);
       expect(warned.sessions.list()).toEqual({ hit: false, reason: "newer format" });
-      expect(warned.incidents.record(incidentRise())).toBe(false);
-      expect(warned.incidents.record(incidentRise({ frame: 90000 }))).toBe(false);
+      expect(warned.incidents.record(incidentRise())).toBeNull();
+      expect(warned.incidents.record(incidentRise({ frame: 90000 }))).toBeNull();
       expect(warned.incidents.list()).toEqual({ hit: false, reason: "newer format" });
       expect(warn).toHaveBeenCalledTimes(2);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("sessions section from a newer iRaceDeck"));
@@ -2263,8 +2277,8 @@ describe("createReplaySessionStore", () => {
       // Recorded while the file was locked.
       expect(retrying.sessions.record(sessionStarted({ frame: 15 }))).toBe(true); // the file has (0, 1) at 0
       expect(retrying.sessions.record(sessionStarted({ sessionNum: 1, sessionUniqueId: 2, frame: 36120 }))).toBe(true);
-      expect(retrying.incidents.record(incidentRise({ frame: 40010, delta: 2 }))).toBe(true); // the file's crash
-      expect(retrying.incidents.record(incidentRise({ frame: 60000, delta: 1 }))).toBe(true);
+      expect(retrying.incidents.record(incidentRise({ frame: 40010, delta: 2 }))).not.toBeNull(); // the file's crash
+      expect(retrying.incidents.record(incidentRise({ frame: 60000, delta: 1 }))).not.toBeNull();
 
       await vi.advanceTimersByTimeAsync(20); // the re-read: readable now, merged, and a save debounced
       expect(retrying.getActiveSession()).toMatchObject({ path: filePath });
@@ -2315,7 +2329,7 @@ describe("createReplaySessionStore", () => {
 
       syncFs.failRead = 1;
       retrying.setActiveSession(header());
-      expect(retrying.incidents.record(incidentRise())).toBe(true);
+      expect(retrying.incidents.record(incidentRise())).not.toBeNull();
 
       await vi.advanceTimersByTimeAsync(20);
       await vi.advanceTimersByTimeAsync(10);
@@ -2340,7 +2354,7 @@ describe("createReplaySessionStore", () => {
       syncFs.failRead = 1;
       retrying.setActiveSession(header());
       expect(retrying.sessions.record(sessionStarted())).toBe(true); // nothing is known of the file yet
-      expect(retrying.incidents.record(incidentRise())).toBe(true);
+      expect(retrying.incidents.record(incidentRise())).not.toBeNull();
 
       await vi.advanceTimersByTimeAsync(20);
       await vi.advanceTimersByTimeAsync(10);
