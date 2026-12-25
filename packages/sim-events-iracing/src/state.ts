@@ -415,6 +415,42 @@ export function createStartSettledState(): StartSettledState {
 }
 
 /**
+ * One limit of the race as `diff/race-distance.ts` follows it (issue #1974):
+ * the lap counter in laps, or the clock in seconds.
+ */
+export type RaceDistanceSide = {
+  /** The lowest reading since the side was seeded; `null` before the first. A threshold at or above it has passed. */
+  low: number | null;
+  /** Consecutive ticks the reading has stood far enough above {@link low} to be an extended race. */
+  risenTicks: number;
+};
+
+/**
+ * What the race distance diff remembers (issue #1974, epic #939,
+ * `diff/race-distance.ts`): each limit's lowest reading, and whether halfway
+ * has been published. Written by `diffRaceDistance` alone, which clears it
+ * outside a race and before the green.
+ *
+ * Recreated with the state at a session change and a disconnect, and wiped
+ * whole at the replay wipe (not in `preservedAcrossReplay`): the first tick
+ * back seeds it silently, so a mark that passed during the glance is not
+ * called late, and one already called is below the seed and not called again.
+ */
+export type RaceDistanceState = {
+  /** The lap counter's side, in laps. */
+  laps: RaceDistanceSide;
+  /** The clock's side, in seconds. */
+  time: RaceDistanceSide;
+  /** Whether `race.halfway.crossed` has been published for this race; cleared when the race is extended. */
+  halfwayDone: boolean;
+};
+
+/** Neither limit read yet (issue #1974): the initial state. */
+export function createRaceDistanceState(): RaceDistanceState {
+  return { laps: { low: null, risenTicks: 0 }, time: { low: null, risenTicks: 0 }, halfwayDone: false };
+}
+
+/**
  * Where the player's car was on a live tick of an open pit-stop window
  * (issue #1756, decision 4): on the circuit, in the pit lane or in its stall.
  */
@@ -2963,6 +2999,10 @@ export type TranslatorState = {
   /** See {@link StartSettledState}. Wiped with the rest of the state on a replay glance. */
   startSettled: StartSettledState;
 
+  // ── Race distance (issue #1974) ─────────────────────────────────────────
+  /** See {@link RaceDistanceState}. Wiped with the rest of the state on a replay glance. */
+  raceDistance: RaceDistanceState;
+
   // ── Pit-stop position (issue #1756) ─────────────────────────────────────
   /** See {@link PitStopPositionState}. Kept across a replay stretch by `resetPitStopPositionForReplay`. */
   pitStopPosition: PitStopPositionState;
@@ -3689,6 +3729,8 @@ export function createInitialState(): TranslatorState {
     carPitPlace: createCarPitPlaceState(),
 
     startSettled: createStartSettledState(),
+
+    raceDistance: createRaceDistanceState(),
 
     pitStopPosition: createPitStopPositionState(),
 

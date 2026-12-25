@@ -38,6 +38,7 @@ import type {
 import { OpponentPenaltyFlag } from "@iracedeck/event-bus";
 import {
   bindingLapsToGo,
+  type BindingLimit,
   CarLeftRight,
   classPositionFromOrder,
   classPositionOrOfficial,
@@ -55,6 +56,7 @@ import {
   type QualifyResultEntry,
   readSubSessionId,
   type ReplayState,
+  resolveBindingLimit,
   resolveLapsRemaining,
   resolveTimeRemainingS,
   SessionState,
@@ -137,6 +139,7 @@ import { diffPitStatus } from "./diff/pit-status.js";
 import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
 import { createPitZoneClips, type PitZoneClips, recordPitZoneClips } from "./diff/pit-zone-clips.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
+import { diffRaceDistance } from "./diff/race-distance.js";
 import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
@@ -235,7 +238,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 75 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 76 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -548,6 +551,8 @@ type TranslatorInstance = {
   opponentFlagLogger: ILogger;
   /** Scoped logger for the start-settled diff (issue #1924): its two info lines and the debug numbers behind them. */
   startSettledLogger: ILogger;
+  /** Scoped logger for the race distance diff (issue #1974): an info line per event and the numbers behind it at debug. */
+  raceDistanceLogger: ILogger;
   /** Scoped logger for the pit-stop position diff (issue #1756): its two info lines and the debug numbers behind them. */
   pitStopPositionLogger: ILogger;
   /**
@@ -814,6 +819,7 @@ export function initializeSimEventsIracing(
     },
     opponentFlagLogger: logger.createScope("OpponentFlags"),
     startSettledLogger: logger.createScope("StartSettled"),
+    raceDistanceLogger: logger.createScope("RaceDistance"),
     pitStopPositionLogger: logger.createScope("PitStopPosition"),
     replayRecorder: null,
     steps: new TickSteps({ boundary, prefix: "translator:" }),
@@ -2651,6 +2657,35 @@ function leaderCrossingsToGo(
     resolveLapsRemaining(telemetry),
     timeSideCrossings(telemetry, leaderIdx, leaderCrossedSinceExpiry),
   );
+}
+
+/**
+ * Which limit ends the race (issue #1974): the verdict behind
+ * {@link leaderCrossingsToGo}, over the same two sides, so the race distance
+ * calls and the gap horizon never disagree about it.
+ *
+ * One case is added. A race with no lap limit ends on its clock whether or not
+ * the leader has a lap time to convert it by, and on the first lap they have
+ * none; the side is then passed as unbounded, which is enough for the rule to
+ * name it. With a lap limit an unconvertible clock stays unknown, and the lap
+ * limit stands.
+ *
+ * @param telemetry - The tick's telemetry
+ * @param positions - The tick's canonical live order (`calculateFrozenRacePositions`)
+ * @param leaderCrossedSinceExpiry - `state.leaderWhitePostExpiryCrossed` after this tick's `diffLeaderWhite`
+ * @internal Exported for testing
+ */
+export function raceBindingLimit(
+  telemetry: TelemetryData,
+  positions: readonly number[],
+  leaderCrossedSinceExpiry: boolean,
+): BindingLimit {
+  const lapsSide = resolveLapsRemaining(telemetry);
+  const leaderIdx = positions.findIndex((position) => position === 1);
+  const timeSide = timeSideCrossings(telemetry, leaderIdx, leaderCrossedSinceExpiry);
+  const clockAlone = lapsSide === null && resolveTimeRemainingS(telemetry) !== null;
+
+  return resolveBindingLimit(lapsSide, timeSide ?? (clockAlone ? Infinity : null));
 }
 
 /**
@@ -4760,6 +4795,20 @@ function handleOrderSteps(
       isPostRace(telemetry),
       canonicalPositions,
       emit,
+    ),
+  );
+
+  // Race distance (issue #1974, epic #939): the laps or time to go at the
+  // marks, and halfway. After `diffLeaderWhite`, whose post-expiry crossing
+  // marker the verdict on which limit ends the race reads.
+  steps.live("diffRaceDistance", pending, () =>
+    diffRaceDistance(
+      self.state.raceDistance,
+      telemetry,
+      isRaceSession,
+      raceBindingLimit(telemetry, canonicalPositions, self.state.leaderWhitePostExpiryCrossed),
+      emit,
+      self.raceDistanceLogger,
     ),
   );
 

@@ -47,6 +47,58 @@ export type RadarState = "clear" | "left" | "right" | "both" | "two-left" | "two
 export type PitServiceKind = "fuel" | "windshield" | "fastRepair";
 
 /**
+ * The laps to go `race.lapsRemaining.crossed` is published at (issue #939),
+ * largest first. Shared by the translator that publishes a mark and the
+ * callout that has a setting and a clip for each. None at 1: the leader's
+ * white flag (`flag.white-leader.raised`) is that moment.
+ */
+export const RACE_LAPS_REMAINING_MARKS = [400, 300, 200, 100, 50, 25, 20, 15, 10, 5, 3, 2] as const;
+
+/** One of {@link RACE_LAPS_REMAINING_MARKS}. */
+export type RaceLapsRemainingMark = (typeof RACE_LAPS_REMAINING_MARKS)[number];
+
+/**
+ * The minutes to go `race.timeRemaining.crossed` is published at (issue
+ * #939), largest first: every full hour from 23 down to 1, then the minute
+ * marks. Always minutes, so a full hour is a multiple of 60.
+ */
+export const RACE_TIME_REMAINING_MARKS = [
+  1380,
+  1320,
+  1260,
+  1200,
+  1140,
+  1080,
+  1020,
+  960,
+  900,
+  840,
+  780,
+  720,
+  660,
+  600,
+  540,
+  480,
+  420,
+  360,
+  300,
+  240,
+  180,
+  120,
+  60,
+  50,
+  40,
+  30,
+  20,
+  15,
+  10,
+  5,
+] as const;
+
+/** One of {@link RACE_TIME_REMAINING_MARKS}. */
+export type RaceTimeRemainingMark = (typeof RACE_TIME_REMAINING_MARKS)[number];
+
+/**
  * Pit-box count-in distance marks (issue #600). One per spoken cue as the
  * driver closes on their pit box: `five`..`one` are the numeric countdown,
  * `pit-now` is the final "stop here" cue. Sim-agnostic string union so any
@@ -1617,6 +1669,60 @@ export type SimEventMap = {
       previousClassPosition?: number;
       /** True iff the current session has more than one car class. */
       isMultiClass?: boolean;
+    }
+  >;
+  /**
+   * The laps to go in a race came down to a mark (issue #939). Published only
+   * in a race the lap limit ends, for the marks the race still had ahead when
+   * the player joined it or it went green; a drop over several marks publishes
+   * the smallest. The count is the race's, the lap the leader is on included,
+   * so it is the same for a lapped car. Each mark comes once, unless the race
+   * is extended.
+   */
+  "race.lapsRemaining.crossed": SimEvent<
+    "race.lapsRemaining.crossed",
+    {
+      /** Laps to go, the lap in progress included. */
+      count: RaceLapsRemainingMark;
+      /**
+       * True when the race is half done at this mark, so `race.halfway.crossed`
+       * says the same number. A consumer speaking both leaves this one out.
+       */
+      atHalfway: boolean;
+    }
+  >;
+  /**
+   * The time left in a race came down to a mark (issue #939): the timed
+   * counterpart of `race.lapsRemaining.crossed`, published only in a race the
+   * clock ends, by the same rules.
+   */
+  "race.timeRemaining.crossed": SimEvent<
+    "race.timeRemaining.crossed",
+    {
+      /** Minutes to go; a full hour is a multiple of 60. */
+      minutes: RaceTimeRemainingMark;
+      /**
+       * True when the race is half done at this mark, or within half a minute
+       * of it, so `race.halfway.crossed` says the same number. The mark may be
+       * published up to that long before or after it.
+       */
+      atHalfway: boolean;
+    }
+  >;
+  /**
+   * The race is half done (issue #939), by the limit that ends it. Published
+   * once per race, and again only if the race is extended; never when the
+   * race's length is unknown, when the player joined past the midpoint, or in
+   * a race so short that under two laps or a minute are left there. Published
+   * ahead of a mark crossed at the same moment.
+   */
+  "race.halfway.crossed": SimEvent<
+    "race.halfway.crossed",
+    {
+      /** The unit of the limit that ends the race. */
+      unit: "laps" | "minutes";
+      /** What is left, a whole number: laps with the one in progress included, or the nearest minute. */
+      remaining: number;
     }
   >;
   /**
