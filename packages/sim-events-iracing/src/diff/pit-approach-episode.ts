@@ -48,7 +48,7 @@
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { pitLaneSignedDeltaPct } from "@iracedeck/track-data";
 
-import type { PitApproachEpisode } from "../state.js";
+import type { PitApproachEpisode, PitApproachPosition } from "../state.js";
 import { elapsedSeconds, PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS } from "./pit-lane-landmarks.js";
 
 /**
@@ -139,13 +139,41 @@ export function readPitApproachClock(telemetry: Pick<TelemetryData, "SessionTime
   };
 }
 
+/** The reading's position; `null` when it has none. */
+export function readPitApproachPosition(reading: PitApproachReading): PitApproachPosition | null {
+  const { pct, sessionTime, sessionTick } = reading;
+
+  return pct === null ? null : { pct, sessionTime, sessionTick };
+}
+
+/**
+ * Whether the car could have driven from `last` to where the reading has it in
+ * `elapsed` seconds at `fastest`; `null` when that cannot be judged.
+ */
+export function couldHaveDriven(
+  last: PitApproachPosition | null,
+  reading: PitApproachReading,
+  elapsed: number,
+  fastest: number = PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS,
+): boolean | null {
+  const { pct, trackLengthM } = reading;
+
+  if (last === null || pct === null || trackLengthM === null) return null;
+
+  const moved = Math.abs(pitLaneSignedDeltaPct(last.pct, pct)) * trackLengthM;
+
+  if (Number.isNaN(moved) || Number.isNaN(elapsed)) return null;
+
+  return moved <= fastest * elapsed + PIT_APPROACH_POSITION_SLACK_M;
+}
+
 /** Open an episode on the tick the car arrives in the approach zone. */
 export function openPitApproachEpisode(reading: PitApproachReading): PitApproachEpisode {
   const { pct, sessionTime, sessionTick } = reading;
 
   return {
     startPct: pct,
-    last: pct === null ? null : { pct, sessionTime, sessionTick },
+    last: readPitApproachPosition(reading),
     seen: { sessionTime, sessionTick },
     away: false,
   };
@@ -173,17 +201,14 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
   const last = episode.last;
   // Whether the car could have driven here from its last position; `null` when
   // that cannot be judged.
-  let driven: boolean | null = null;
-
-  if (last !== null && pct !== null && trackLengthM !== null) {
-    const moved = Math.abs(pitLaneSignedDeltaPct(last.pct, pct)) * trackLengthM;
-    const elapsed = Math.min(elapsedSeconds(last, sessionTime, sessionTick), sinceSeen + PIT_APPROACH_MAX_FREEZE_S);
-    const fastest = surface === TrkLoc.InPitStall ? PIT_APPROACH_MAX_STALL_SPEED_MPS : PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS;
-
-    if (!Number.isNaN(moved) && !Number.isNaN(elapsed)) {
-      driven = moved <= fastest * elapsed + PIT_APPROACH_POSITION_SLACK_M;
-    }
-  }
+  const driven = couldHaveDriven(
+    last,
+    reading,
+    last === null
+      ? Number.NaN
+      : Math.min(elapsedSeconds(last, sessionTime, sessionTick), sinceSeen + PIT_APPROACH_MAX_FREEZE_S),
+    surface === TrkLoc.InPitStall ? PIT_APPROACH_MAX_STALL_SPEED_MPS : PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS,
+  );
 
   if (driven === false) return placed();
 

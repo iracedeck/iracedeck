@@ -148,6 +148,9 @@ export function diffPitApproach(
     // reset): a drive into the box crosses the pit-road line first.
     const placed = surface === TrkLoc.NotInWorld || inBox;
 
+    // Its next drive in is another entry.
+    if (placed) calledAtZone = false;
+
     // Out of its box the car is on its way out, until it has left pit road.
     if (inBox && onPitRoad) exitingSuppressed = true;
 

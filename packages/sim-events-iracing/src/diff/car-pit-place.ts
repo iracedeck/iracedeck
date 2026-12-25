@@ -32,13 +32,15 @@
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
-import type { CarPitPlaceState, PitApproachEpisode } from "../state.js";
+import type { CarPitPlaceState, PitApproachEpisode, PitApproachPosition } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import {
+  couldHaveDriven,
   openPitApproachEpisode,
   type PitApproachReading,
   readPitApproachClock,
   readPitApproachPct,
+  readPitApproachPosition,
   stepPitApproachEpisode,
 } from "./pit-approach-episode.js";
 import { elapsedSeconds } from "./pit-lane-landmarks.js";
@@ -165,7 +167,7 @@ export function stepCarPitPlaces(
   const pcts = telemetry.CarIdxLapDistPct as readonly unknown[] | undefined;
   const clock = readPitApproachClock(telemetry);
   const episodes = new Array<PitApproachEpisode | null>(count);
-  const strayed = new Array<boolean>(count);
+  const strayed = new Array<PitApproachPosition | null>(count);
   const rejoined = new Array<CarPitPlaceState["rejoined"][number]>(count);
   let approaching: number[] | null = null;
   let confirmed: number[] | null = null;
@@ -177,7 +179,7 @@ export function stepCarPitPlaces(
     current[carIdx] = null;
     next[carIdx] = before[carIdx] ?? null;
     episodes[carIdx] = slice.episodes[carIdx] ?? null;
-    strayed[carIdx] = slice.strayed[carIdx] ?? false;
+    strayed[carIdx] = slice.strayed[carIdx] ?? null;
     rejoined[carIdx] = slice.rejoined[carIdx] ?? null;
 
     runUnit<never>(noEmit, () => {
@@ -185,20 +187,31 @@ export function stepCarPitPlaces(
       let place = placeOf(surface);
       let episode = episodes[carIdx];
       let entryConfirmed = false;
-      // Off the approach without a pit entry, and not yet back on the track.
-      let offApproach = strayed[carIdx] && place === "circuit";
+      const strayedAt = strayed[carIdx];
+      const arrived = place === "pitLane" && before[carIdx] === "circuit";
+
+      // Neither on an approach nor just off one: every car, most of the lap.
+      const reading: PitApproachReading | null =
+        episode === null && !arrived && strayedAt === null
+          ? null
+          : {
+              surface,
+              onPitRoad: onPitRoads?.[carIdx] === true,
+              pct: readPitApproachPct(pcts?.[carIdx]),
+              ...clock,
+              trackLengthM,
+            };
+      // Off the approach without a pit entry, driven rather than moved.
+      let offApproach =
+        reading !== null &&
+        strayedAt !== null &&
+        place === "circuit" &&
+        couldHaveDriven(strayedAt, reading, elapsedSeconds(strayedAt, clock.sessionTime, clock.sessionTick)) !== false;
 
       // An arrival in the approach zone from the circuit, or one still open.
       // The arrival tick is stepped too: a car whose pit-road flag is already
       // up needs no second tick to be confirmed.
-      if (episode !== null || (place === "pitLane" && before[carIdx] === "circuit")) {
-        const reading: PitApproachReading = {
-          surface,
-          onPitRoad: onPitRoads?.[carIdx] === true,
-          pct: readPitApproachPct(pcts?.[carIdx]),
-          ...clock,
-          trackLengthM,
-        };
+      if (reading !== null && (episode !== null || arrived)) {
         const step = stepPitApproachEpisode(episode ?? openPitApproachEpisode(reading), reading);
 
         episode = step.outcome === "open" ? step.episode : null;
@@ -223,7 +236,9 @@ export function stepCarPitPlaces(
 
       const clippedZone = offApproach && surface === TrkLoc.OnTrack;
 
-      strayed[carIdx] = offApproach && !clippedZone;
+      // A repeated position keeps its first clocks: the next move has all that time.
+      if (reading === null || !offApproach || clippedZone) strayed[carIdx] = null;
+      else if (strayedAt === null || strayedAt.pct !== reading.pct) strayed[carIdx] = readPitApproachPosition(reading);
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 

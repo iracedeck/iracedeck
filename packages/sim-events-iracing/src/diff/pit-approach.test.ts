@@ -458,6 +458,17 @@ describe("diffPitApproach: where no car clips the zone (#1728)", () => {
     expect(straightOver.calls).toEqual([1000]);
   });
 
+  it("calls the next entry of a car that was moved out of the zone, without a tick on the track", () => {
+    const car = unclipped();
+
+    car.at(1000, "zone");
+    car.at(3000, "garage");
+    car.at(20_000, "grass");
+    car.at(22_000, "pitRoad", 39);
+
+    expect(car.calls).toEqual([1000, 22_000]);
+  });
+
   it("does not call a car that touches the zone just out of the pits", () => {
     const car = unclipped();
 

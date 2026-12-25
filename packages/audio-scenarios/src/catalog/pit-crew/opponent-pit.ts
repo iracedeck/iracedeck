@@ -129,12 +129,16 @@ const OPPONENT_PIT_DESCRIPTIONS: Record<OpponentPitSubject, string> = {
 /**
  * The leader and car-ahead lines wait in the queue, and the player may pass
  * the car, slowing for the pits, meanwhile (#1728): what the driver saw is not
- * said. An unreadable position lets the line through.
+ * said. An unreadable position, or a fire without an
+ * event, lets the line through.
  */
 function notPassedGate(getLiveCarPosition: LiveCarPositionResolver, getLivePosition: LivePositionResolver): SpeakGate {
   return {
     description: "you have not passed the pitting car while the line waited.",
     admit: (ctx) => {
+      // `null` for an imperative `fire(id)`.
+      if (ctx.event === null) return true;
+
       const { carIdx, position, isMultiClass } = (ctx.event as SimEventOf<"opponentPit.entered">).data;
       const player = getLivePosition();
 
