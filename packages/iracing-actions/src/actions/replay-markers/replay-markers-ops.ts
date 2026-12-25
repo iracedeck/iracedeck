@@ -33,10 +33,14 @@ import {
 } from "@iracedeck/replay-engine";
 import {
   MARKER_DEDUPE_FRAMES,
+  MARKER_DELETE_WINDOW_FRAMES,
+  MARKER_ORIGIN_INCIDENT,
   type ReplayMarker,
   type ReplaySessionStore,
   type SubSessionScoped,
 } from "@iracedeck/replay-store";
+
+import type { MarkerOrigin } from "./marker-origin.js";
 
 /** Replay frames per second — the recording's fixed rate. */
 const FRAMES_PER_SECOND = 60;
@@ -300,6 +304,54 @@ export function resolveMarkerViewStart(context: ReplayContext): number | null {
   return start.reason === "search on its way" && context.inReplay ? context.cursorFrame : null;
 }
 
+/** Where one marker came from, or null for an origin only a newer build knows. */
+function markerOriginOf(marker: ReplayMarker): MarkerOrigin | null {
+  if (marker.origin === undefined) return { kind: "manual" };
+
+  if (marker.origin !== MARKER_ORIGIN_INCIDENT) return null;
+
+  const { incidentCount } = marker;
+
+  return {
+    kind: "incident",
+    count: typeof incidentCount === "number" && Number.isFinite(incidentCount) ? incidentCount : null,
+  };
+}
+
+/**
+ * Where the marker being reviewed came from (#1854), or null with none: the
+ * last marker at or before the frame a view measures from
+ * ({@link resolveMarkerViewStart}), while that frame is no more than
+ * {@link MARKER_DELETE_WINDOW_FRAMES} (ten seconds) past it. That covers an
+ * automatic marker's five-second lead-in and the incident after it, where
+ * {@link markerIndexAt}'s two seconds would end before the incident is on
+ * screen. Always null from the car. The dial's caption and the keys' origin
+ * badge both read this.
+ */
+export function reviewedMarkerOrigin(context: ReplayContext): MarkerOrigin | null {
+  if (!context.inReplay) return null;
+
+  const frame = resolveMarkerViewStart(context);
+
+  if (frame === null) return null;
+
+  const reviewed = context.store.markers.list(context.scope).findLast((m) => m.frame <= frame);
+
+  if (reviewed === undefined || frame - reviewed.frame > MARKER_DELETE_WINDOW_FRAMES) return null;
+
+  return markerOriginOf(reviewed);
+}
+
+/**
+ * The origin a Delete look shows (#1854): that of the marker the press would
+ * remove, which can be the next one ahead rather than the one being reviewed,
+ * and with none in reach the reviewed one's. Null from the car, as
+ * {@link reviewedMarkerOrigin} is.
+ */
+export function deleteMarkerOrigin(context: ReplayContext, target: ReplayMarker | null): MarkerOrigin | null {
+  return context.inReplay && target !== null ? markerOriginOf(target) : reviewedMarkerOrigin(context);
+}
+
 /**
  * Where a Next / Previous press steps from (#1660), handed to `act` with the
  * context read at that moment: within the call when nothing is on its way
@@ -377,17 +429,37 @@ export function addMarkerAt(context: ReplayContext, secondsBack: number): { mark
 
 /**
  * The marker a Delete press at the context's frame would remove within
- * `windowSeconds`, or null. Read-only: the keypad's greyed Delete key, the
- * Add / Delete key's look and the dial's hold preview all ask this, the same
- * pick the press makes (#1454).
+ * `windowSeconds`, or null. Read-only: the keypad's greyed Delete key and the
+ * dial's hold preview ask this, the same pick the press makes (#1454).
  */
 export function previewDeleteMarker(context: ReplayContext, windowSeconds: number): ReplayMarker | null {
   return pickMarkerToDelete(context.store.markers.list(context.scope), context.frame, windowSeconds);
 }
 
-/** Deletes the marker {@link previewDeleteMarker} names; null when there is none in reach. */
-export function deleteMarkerAt(context: ReplayContext, windowSeconds: number): ReplayMarker | null {
-  const target = previewDeleteMarker(context, windowSeconds);
+/**
+ * The marker an Add / Delete key shows and runs Delete for, or null when it is
+ * on Add: {@link previewDeleteMarker}'s pick, except that from the car a marker
+ * added at an incident does not count (#1854). It lands five seconds back,
+ * inside the default window, so the key would turn to Delete right as a driver
+ * presses it to mark the crash, and a deleted one is not added again. An Add
+ * landing within the dedupe of it is refused like any duplicate: the moment is
+ * marked already. A Delete Marker key still reaches it.
+ */
+export function previewToggleDelete(context: ReplayContext, windowSeconds: number): ReplayMarker | null {
+  if (context.inReplay) return previewDeleteMarker(context, windowSeconds);
+
+  const own = context.store.markers.list(context.scope).filter((m) => m.origin !== MARKER_ORIGIN_INCIDENT);
+
+  return pickMarkerToDelete(own, context.frame, windowSeconds);
+}
+
+/** Deletes the marker `preview` names ({@link previewDeleteMarker} unless given); null when there is none in reach. */
+export function deleteMarkerAt(
+  context: ReplayContext,
+  windowSeconds: number,
+  preview: typeof previewDeleteMarker = previewDeleteMarker,
+): ReplayMarker | null {
+  const target = preview(context, windowSeconds);
 
   // Deleting at the chosen marker's own frame removes exactly that one: it is
   // at distance 0, and Add keeps any other more than 1 s away.

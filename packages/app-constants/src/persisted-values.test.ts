@@ -10,6 +10,7 @@ import {
   DEFAULT_POINTER_OFFSET_X,
   DEFAULT_POINTER_OFFSET_Y,
   DEFAULT_PRESS_SOUND_MODE,
+  DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL,
   DEFAULT_REPLAY_JUMP_PLAYBACK,
   ENSURED_VOICE_PACK_ID,
   FOCUS_IRACING_MODES,
@@ -21,6 +22,7 @@ import {
   PRESS_SOUND_MODES,
   PRIVACY_PANE,
   PROFILE_CAPTURE_STATUS_KEY,
+  REPLAY_INCIDENT_MARKER_LEVELS,
   REPLAY_JUMP_PLAYBACK_MODES,
   SETTINGS_WINDOW_HTML,
   SETTINGS_WINDOW_OPEN_WARNING_ID,
@@ -94,6 +96,11 @@ describe("app-constants persisted and run-scoped values (spec #1351)", () => {
   it("keeps the replay jump playback modes and their default", () => {
     expect(REPLAY_JUMP_PLAYBACK_MODES).toEqual(["remember", "play", "stopped"]);
     expect(DEFAULT_REPLAY_JUMP_PLAYBACK).toBe("remember");
+  });
+
+  it("keeps the incident marker levels and their default (issue #1854)", () => {
+    expect(REPLAY_INCIDENT_MARKER_LEVELS).toEqual(["off", "1x", "2x", "4x"]);
+    expect(DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL).toBe("off");
   });
 
   it("keeps the press sound key, its modes and their default (issue #269)", () => {

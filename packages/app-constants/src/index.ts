@@ -98,6 +98,13 @@ export {
   type ProfileSwitchSessionKind,
 } from "./profile-auto-switch.js";
 
+// Incident marker levels (issue #1854)
+export {
+  DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL,
+  REPLAY_INCIDENT_MARKER_LEVELS,
+  type ReplayIncidentMarkerLevel,
+} from "./replay-incident-markers.js";
+
 // Replay jump playback modes (issue #1276)
 export {
   DEFAULT_REPLAY_JUMP_PLAYBACK,

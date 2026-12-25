@@ -1,9 +1,11 @@
 /**
  * The `incidents` section of the per-session replay file (issue #1426): each
  * incident at the frame it happened, the driver's own from his counter and
- * other cars' from the session YAML. Recorded and not yet read for a jump:
- * Next / Previous Incident keeps sending iRacing's search, and a later
- * observer compares where that search lands with the nearest recorded entry.
+ * other cars' from the session YAML. Not read for a jump:
+ * Next / Previous Incident keeps sending iRacing's search, and the replay
+ * engine compares where that search lands with the nearest recorded entry.
+ * A rise is answered with the entry it went into ({@link RecordedIncidentRise},
+ * #1854), from which plugin-runtime decides whether to add a replay marker.
  * Pure functions over the section; the store (`replay-session-store.ts`) owns
  * it, and the replay recorder's `replay.incident` event (`sim-events-iracing`'s
  * `replay-recorder.ts`) reaches it through the store's `incidents` API.
@@ -80,6 +82,18 @@ export interface IncidentRecord {
 export interface ReplayIncident extends ReplayIncidentEntry {
   sessionNum: number;
   sessionUniqueId: number;
+}
+
+/**
+ * What recording a rise did (#1854): the entry it opened or was folded into,
+ * as a copy taken after the rise, with the entry's total before and after it.
+ * `totalBefore` is 0 for a new entry. A caller that acts when an incident
+ * reaches a size compares the two and needs no fold of its own.
+ */
+export interface RecordedIncidentRise {
+  incident: ReplayIncident;
+  totalBefore: number;
+  totalAfter: number;
 }
 
 export function emptyIncidentsSection(): ReplayIncidentsSection {
@@ -205,10 +219,10 @@ const isSameCar = (entry: ReplayIncidentEntry, car: { carIdx: number; carNumberR
  * frame. Any other rise — later than the window, before the car's last entry,
  * or the first for the car — is a new entry, inserted in frame order.
  *
- * @returns whether the section changed: always true, since a rise either adds
- * an entry or adds to one
+ * @returns the entry the rise opened or was folded into, with its total before
+ * and after the rise; the section always changes
  */
-export function recordIncidentInSection(section: ReplayIncidentsSection, record: IncidentRecord): boolean {
+export function recordIncidentInSection(section: ReplayIncidentsSection, record: IncidentRecord): RecordedIncidentRise {
   let session = findSessionByPair(section, record.sessionNum, record.sessionUniqueId);
 
   if (session === undefined) {
@@ -219,21 +233,38 @@ export function recordIncidentInSection(section: ReplayIncidentsSection, record:
   const last = session.incidents.findLast((e) => isSameCar(e, record));
 
   if (last !== undefined && record.frame >= last.frame && record.frame - last.frame <= INCIDENT_FOLD_FRAMES) {
+    const totalBefore = last.delta;
+
     last.delta += record.delta;
 
-    return true;
+    return describeRise(session, last, totalBefore);
   }
 
-  insertByFrame(session.incidents, {
+  const entry: ReplayIncidentEntry = {
     carIdx: record.carIdx,
     carNumberRaw: record.carNumberRaw,
     frame: record.frame,
     sessionTimeMs: record.sessionTimeMs,
     delta: record.delta,
     source: record.source,
-  });
+  };
 
-  return true;
+  insertByFrame(session.incidents, entry);
+
+  return describeRise(session, entry, 0);
+}
+
+function describeRise(
+  session: ReplayIncidentsSession,
+  entry: ReplayIncidentEntry,
+  totalBefore: number,
+): RecordedIncidentRise {
+  return { incident: withSession(session, entry), totalBefore, totalAfter: entry.delta };
+}
+
+/** A copy of an entry with the session it belongs to. */
+function withSession(session: ReplayIncidentsSession, entry: ReplayIncidentEntry): ReplayIncident {
+  return { ...entry, sessionNum: session.sessionNum, sessionUniqueId: session.sessionUniqueId };
 }
 
 /**
@@ -278,7 +309,7 @@ export function listIncidentsInSection(section: ReplayIncidentsSection | undefin
 
   for (const session of section.sessions) {
     for (const entry of session.incidents) {
-      all.push({ ...entry, sessionNum: session.sessionNum, sessionUniqueId: session.sessionUniqueId });
+      all.push(withSession(session, entry));
     }
   }
 
