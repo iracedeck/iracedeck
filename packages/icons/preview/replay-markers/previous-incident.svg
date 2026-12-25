@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 63 58">
+  <desc>{"colors":{"backgroundColor":"#2a3a4a","textColor":"#ffffff","graphic1Color":"#ffffff","graphic2Color":"#e74c3c"},"title":{"text":"MARKER\nPREVIOUS"},"border":{"color":"#5a6a7a"}}</desc>
+  <polyline points="18,15 4,29 18,43" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M28,1 H62 V57 L45,43 L28,57 Z" fill="#ffffff"/>
+  <rect x="28" y="9" width="34" height="27" fill="#e74c3c"/>
+  <text x="45" y="{{valueY}}" text-anchor="middle" fill="{{bandTextColor}}" font-family="Arial, sans-serif" font-size="{{valueFontSize}}" font-weight="bold">{{value}}</text>
+</svg>
