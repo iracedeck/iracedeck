@@ -188,20 +188,22 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
 
   const seen = { sessionTime, sessionTick };
 
-  // The first position seen in the zone starts the distance.
-  if (pct === null) return { outcome: "open", episode: { ...episode, seen, away: false } };
+  // The first position seen in the zone starts the distance. A tick without one
+  // is no frozen position, so `seen` stays: the next move has all that time.
+  if (pct === null) return { outcome: "open", episode: { ...episode, away: false } };
 
-  // As does the first one with a clock, when the ones before it had none.
+  // As does the first one with a clock, when the ones before it had none, and
+  // each one while the track length is unknown: nothing before it was judged.
   const timeable = last !== null && (Number.isFinite(last.sessionTime) || Number.isFinite(last.sessionTick));
 
-  if (episode.startPct === null || last === null || !timeable)
+  if (episode.startPct === null || last === null || !timeable || trackLengthM === null)
     return { outcome: "open", episode: openPitApproachEpisode(reading) };
 
   // A move that could not be judged proves no distance, and the next tick is
   // judged from the last one that could.
   if (driven === null) return { outcome: "open", episode: { ...episode, seen, away: false } };
 
-  if (pitLaneSignedDeltaPct(episode.startPct, pct) * (trackLengthM as number) >= PIT_APPROACH_CONFIRM_M) {
+  if (pitLaneSignedDeltaPct(episode.startPct, pct) * trackLengthM >= PIT_APPROACH_CONFIRM_M) {
     return CONFIRMED;
   }
 
