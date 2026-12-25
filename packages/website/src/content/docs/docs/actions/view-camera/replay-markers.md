@@ -46,11 +46,14 @@ An automatic marker is an ordinary marker: **Next Marker**, **Previous Marker**,
 
 ## Manual or incident
 
-While you review a marker in the replay, the keys and the dial show where it came from. A marker counts as being reviewed from its own moment until ten seconds past it.
+Each key shows what kind of marker its press acts on, as a coloured band across the marker: red with the incident count, such as `4x`, for one added at an incident, and blue with a pressing hand for one somebody added with a button. Markers saved before iRaceDeck recorded where they came from count as added by hand.
 
-- **Next Marker**, **Previous Marker** and **Delete Marker** keys, and an **Add / Delete Marker** key while it shows Delete, draw a coloured band across the marker: red with the incident count, such as `2x`, for an incident marker, and blue with a pressing hand for one you added. Add Marker shows no band.
-- On a Delete look, the band is that of the marker a press would remove. When the next marker is nearer than the one being reviewed, that is the next one.
-- **The dial** shows a small line under the count: `INCIDENT 2x` or `MANUAL`.
+- **Next Marker** and **Previous Marker** show the marker a press would jump to. With no marker in that direction the key is grey and has no band.
+- **Delete Marker** shows the marker a press would delete, in the replay and from the car. With none in reach the key is grey and has no band.
+- **Add Marker** always shows the hand.
+- **Add / Delete Marker** follows whichever of the two it shows.
+
+**The dial** shows the marker you are watching instead, on a small line under the count: `INCIDENT 2x` or `MANUAL`, from the marker's own moment until ten seconds past it.
 
 The band is the key's **Graphic 2** colour. Set your own, for one key or for all keys, and it replaces both the red and the blue; the count or the hand still tells the two apart, and turns dark on a light colour. See [Icon colors](/docs/features/icon-colors/).
 
@@ -98,7 +101,7 @@ The key turns grey whenever a press would delete nothing — no marker within it
 - **Method:** Stored by iRaceDeck — no iRacing command
 - **Dial:** No rotation support
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — greyed out while there is no marker within its Delete Window, and shows whether the marker being reviewed is [manual or from an incident](#manual-or-incident)
+- **Telemetry-aware icon:** Yes — greyed out while there is no marker within its Delete Window, and shows whether the marker it would delete is [manual or from an incident](#manual-or-incident)
 
 #### Setting: Delete Window
 
@@ -125,7 +128,7 @@ With **Seconds Back** equal to or larger than **Delete Window**, a press on the 
 - **Method:** Stored by iRaceDeck — no iRacing command
 - **Dial:** No rotation support
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — switches between the Add and Delete looks as a marker comes within or leaves its Delete Window, and the Delete look shows whether the marker being reviewed is [manual or from an incident](#manual-or-incident)
+- **Telemetry-aware icon:** Yes — switches between the Add and Delete looks as a marker comes within or leaves its Delete Window, and the Delete look shows whether the marker it would delete is [manual or from an incident](#manual-or-incident)
 
 #### Setting: Seconds Back
 
@@ -150,7 +153,7 @@ The key turns grey whenever a press would do nothing — no marker ahead, not in
 - **Method:** iRacing API
 - **Dial:** Turning the dial clockwise jumps to the next marker — see [On a dial](#on-a-dial) below
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — greyed out while there is no marker to jump to, and shows whether the marker being reviewed is [manual or from an incident](#manual-or-incident)
+- **Telemetry-aware icon:** Yes — greyed out while there is no marker to jump to, and shows whether that marker is [manual or from an incident](#manual-or-incident)
 
 #### Settings
 
@@ -171,7 +174,7 @@ Like **Next Marker**, the key turns grey whenever a press would do nothing: no m
 - **Method:** iRacing API
 - **Dial:** Turning the dial counter-clockwise jumps to the previous marker — see [On a dial](#on-a-dial) below
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — greyed out while there is no marker to jump to, and shows whether the marker being reviewed is [manual or from an incident](#manual-or-incident)
+- **Telemetry-aware icon:** Yes — greyed out while there is no marker to jump to, and shows whether that marker is [manual or from an incident](#manual-or-incident)
 
 #### Settings
 
@@ -205,7 +208,7 @@ The touch strip (and the screen above a Mirabox knob) shows a "dash box" labelle
 - **`N`** — the number of markers in the session, anywhere else.
 - **`NONE`** — the session has no markers yet.
 - **Arrows** — the left and right arrows beside the label light up when a counter-clockwise or clockwise turn would jump, and stay dimmed when it would do nothing. From the car both stay dimmed, because no turn can jump from there.
-- **Caption** — from the car, when **Press Action** is **Add Marker**, a small line under the count reads `ADD −5 s` (with your **Seconds Back**), so you can see what a press will do while driving. In the replay the same line reads `INCIDENT 2x` or `MANUAL` while a marker is being reviewed — see [Manual or incident](#manual-or-incident).
+- **Caption** — from the car, when **Press Action** is **Add Marker**, a small line under the count reads `ADD −5 s` (with your **Seconds Back**), so you can see what a press will do while driving. In the replay the same line reads `INCIDENT 2x` or `MANUAL` for the marker you are watching — see [Manual or incident](#manual-or-incident).
 
 After a press, the value briefly shows `ADDED k / N` or `DELETED` for one second; a press that adds or deletes nothing shows nothing. The whole box dims while iRacing is not running or reports no replay position. You can override the border, label, value, and background colors in the **Dash Box Appearance** section of the dial settings.
 
