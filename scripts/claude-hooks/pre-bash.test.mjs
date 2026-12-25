@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { createGitFixture } from "../lib/git-fixture.mjs";
 import { pushRemote } from "./lib.mjs";
@@ -209,6 +209,7 @@ describe("pre-bash.mjs's merge-gate reads", () => {
 // is `rules-bash.test.mjs`'s business.
 describe("pre-bash.mjs reads where a push goes and what is new on master", SPAWNS, () => {
   const work = mkdtempSync(path.join(os.tmpdir(), "ird-trunk-push-"));
+  afterEach(() => void vi.unstubAllEnvs());
   afterAll(() => rmSync(work, { recursive: true, force: true }));
 
   it("passes a spec, asks for code, and reads the remote, its rewrites and the tag setting", () => {
@@ -235,9 +236,12 @@ describe("pre-bash.mjs reads where a push goes and what is new on master", SPAWN
     fx.git(repo, "update-ref", "refs/remotes/trunk/master", "HEAD");
     expect(fire("git push trunk master", { cwd: repo, env: fx.env })).toBeNull();
 
+    // Called in this process, so without the fixture's environment they would read the developer's git configuration.
+    for (const [key, value] of Object.entries(fx.env)) vi.stubEnv(key, value);
     fx.git(repo, "config", "branch.master.remote", "trunk");
     expect(pushRemote(repo)).toMatchObject({ name: "trunk", tags: false });
-    fx.git(repo, "config", "push.followTags", "true");
+    // A key without a value is true to git.
+    writeFileSync(path.join(repo, ".git", "config"), "[push]\n\tfollowTags\n", { flag: "a" });
     expect(pushRemote(repo)).toMatchObject({ name: "trunk", tags: true });
     const url = "https://github.com/iracedeck/iracedeck.git";
     expect(pushRemote(repo, url).urls).toEqual([url]);

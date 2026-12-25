@@ -221,7 +221,7 @@ A release branch (e.g. `release/1.21`) collects fixes through its own PRs, then 
 ```bash
 git checkout master
 git fetch origin
-git merge origin/release/<x.y>     # regular merge; resolve conflicts (usually version strings only)
+git merge --no-ff origin/release/<x.y>     # regular merge; resolve conflicts (usually version strings only)
 pnpm install && pnpm build && pnpm test   # verify the merge result before pushing
 git push trunk master
 ```

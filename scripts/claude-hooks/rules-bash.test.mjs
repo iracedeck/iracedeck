@@ -428,6 +428,8 @@ describe("git push over the deploy key (#2011)", () => {
       `git -c "url.git@github.com:.pushInsteadOf=https://github.com/" push origin feature/1-x`,
       `bash -c "git -c push.followTags=true push trunk master"`,
       "GIT_CONFIG_COUNT=1 git push origin feature/1-x",
+      "git_config_count=1 git push origin feature/1-x",
+      "git_dir=/other/.git git push origin feature/1-x",
       "git checkout release/3.12 && git push",
       "git branch -u trunk/release/3.12 && git push",
       "git --git-dir=/other/.git push origin feature/1-x:master",

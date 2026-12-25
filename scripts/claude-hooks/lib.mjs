@@ -260,7 +260,9 @@ export function pushRemote(dir, named) {
   const r = git(["remote", "get-url", "--push", "--all", name], dir);
   let urls = r.ok ? r.out.split(/\r?\n/).filter(Boolean) : [];
   if (!r.ok && /[:/\\]/.test(name)) urls = [rewrittenUrl(name, dir)];
-  return { name, urls, tags: !/^(?:|false|no|off|0)$/i.test(config("push.followTags")) };
+  // git's own reading of it, where a key without a value is true; one git cannot read counts as set.
+  const follow = git(["config", "--type=bool", "--default", "false", "--get", "push.followTags"], dir);
+  return { name, urls, tags: !follow.ok || follow.out.trim() !== "false" };
 }
 
 /** `url` as git's `url.<base>.pushInsteadOf` and, where none applies, `insteadOf` rewrite it for a push. */

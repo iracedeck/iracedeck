@@ -651,8 +651,8 @@ export const rules = [
         let moved =
           config.some((key) => MOVES_PUSH.test(key)) ||
           has(ahead, GIT_SETS_REMOTE) ||
-          c.slice(0, at).includes("GIT_CONFIG") ||
-          (movesRepo && /--git-dir|GIT_(?:COMMON_)?DIR/.test(c.slice(0, at)));
+          /GIT_CONFIG/i.test(c.slice(0, at)) ||
+          (movesRepo && /--git-dir|GIT_(?:COMMON_)?DIR/i.test(c.slice(0, at)));
         if (decoded !== undefined) {
           const verb = new RegExp(GIT_PUSH.inner.source, "y").exec(decoded);
           read = verb ? decoded.slice(verb[0].length) : decoded;
