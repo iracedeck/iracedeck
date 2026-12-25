@@ -21,6 +21,7 @@
  * The reason text lives on the rule rather than on each shortcut, so the three
  * caution buttons cannot drift from each other's wording.
  */
+import { POSITION_READOUT_COOLDOWN_MS } from "@iracedeck/audio-scenarios/pit-crew";
 import type { SessionClass } from "@iracedeck/event-bus";
 import { isYellowFlagActive, readSubSessionId, type TelemetryData } from "@iracedeck/iracing-sdk";
 import {
@@ -87,7 +88,9 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * as the player's, as the "race" and "race-oval" presets do (#1925). The start
  * review buttons seed a race order indexed for that roster, and the review
  * speaks the player's live position from it: on a session naming another car,
- * or none, the live position is unknown and the review is silent.
+ * or none, the live position is unknown and the review is silent. So does
+ * every other button that seeds such an order: the pit-stop, pitted-cars and
+ * race-lap position buttons (#1952).
  *
  * `session-classified` — the Race Engineer can tell what kind of session the
  * mock is in (#1702): practice, test, qualifying or race, as
@@ -124,6 +127,14 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * (#1871). The "Yellow cleared" speak gate asks the same predicate of the same
  * telemetry and refuses the line while one is up, so the button would be
  * accepted and play nothing.
+ *
+ * `position-readout-free` — no position has been read out in the last
+ * {@link POSITION_READOUT_COOLDOWN_MS} (#1952). The race status and the race
+ * position change share that window with every other position line and are
+ * dropped inside it, so a button for one, pressed right after another
+ * position button, would be accepted and play nothing. Declared by the
+ * buttons whose line ASKS the window; a line that only stamps it (a pit stop,
+ * a pass of the pits) is heard whatever it holds.
  */
 export type ShortcutPrecondition =
   | "player-car-index"
@@ -137,7 +148,8 @@ export type ShortcutPrecondition =
   | "race-session"
   | "translator-session-current"
   | "before-final-lap"
-  | "no-yellow-shown";
+  | "no-yellow-shown"
+  | "position-readout-free";
 
 /** The live harness state a precondition is checked against, read by the route on every start. */
 export type HarnessPreconditionState = {
@@ -172,6 +184,11 @@ export type HarnessPreconditionState = {
    * race went on.
    */
   playerFinalLapStarted: boolean | null;
+  /**
+   * The catalog's own `canAnnouncePosition()`: whether the window the race's
+   * position readouts share is open.
+   */
+  positionReadoutFree: boolean;
 };
 
 type PreconditionRule = {
@@ -325,8 +342,8 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
     satisfied: (state) => resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX,
     reason:
       'Apply the "race" or "race-oval" session preset first. This button ranks a field of cars indexed for that ' +
-      `roster, your car at index ${RACE_PRESET_PLAYER_CAR_IDX}, and the start review speaks your live position from ` +
-      "it. On a session naming another car as yours, or none, your position is unknown and the review is silent.",
+      `roster, your car at index ${RACE_PRESET_PLAYER_CAR_IDX}, and its line speaks your live position from it. On a ` +
+      "session naming another car as yours, or none, your position is unknown and the line is silent.",
   },
   "session-classified": {
     satisfied: (state) => classifyMockSession(state) !== null,
@@ -360,6 +377,13 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       "A yellow or caution flag is out in the telemetry, and the Race Engineer never says it has cleared while one is: " +
       "the line would be refused as it reached the radio. Patch SessionFlags to 0 and tick once, then press again. " +
       'Clearing a local yellow this way also makes the translator announce "Yellow cleared" itself, three seconds later.',
+  },
+  "position-readout-free": {
+    satisfied: (state) => state.positionReadoutFree,
+    reason:
+      "Your position was read out a moment ago, and in a race the Race Engineer does not say it again within " +
+      `${POSITION_READOUT_COOLDOWN_MS / 1000} seconds: the line would be dropped. Wait that long after the last ` +
+      "position call and press again.",
   },
   "translator-session-current": {
     satisfied: translatorSeesMockSession,

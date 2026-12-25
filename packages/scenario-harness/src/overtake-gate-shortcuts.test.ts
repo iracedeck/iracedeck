@@ -356,7 +356,13 @@ describe("the car an overtake, gap or position shortcut leaves on track changes 
 
       const alone = eventsOf("race", null, limiterMissing);
 
-      expect(alone).toEqual(["limiter.missing {}", "pitLane.entered {}"]);
+      // Then only the edges of the replay-mode bracket its teardown leaves pit road in (#1952): no pit exit.
+      expect(alone).toEqual([
+        "limiter.missing {}",
+        "pitLane.entered {}",
+        'sim.liveViewChanged {"from":false,"to":true}',
+        'sim.liveViewChanged {"from":true,"to":false}',
+      ]);
       expect(eventsOf("race", before ?? null, limiterMissing)).toEqual(alone);
     },
   );

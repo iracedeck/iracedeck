@@ -3413,7 +3413,7 @@
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
       "comment": "The driver's position after a completed lap, in one of three shapes: a qualifying lap the sim did not count says \"That lap didn't count\", then \"We're currently\" and the position when there is one (on a first lap there is none, and the first sentence plays alone); a lap that put the driver on pole says the pole line alone; every other lap says the intro (\"That puts us to\" for a gain in qualifying, \"We're currently\" otherwise, and always in a race) and the position, read live in a race. Practice stays silent, and a race hold is left to the race-status update.",
-      "test": "Harness → Position → Improved 5 → 3, Worsened 3 → 5, First Valid Lap P1, Qualifying P1 (pole), Holding P1 (qualifying, slow lap), Unchanged P5 (non-PB lap) or the Invalid lap, … buttons (all qualifying). The race branch is mute in the harness (no live position) — In-sim: complete a race lap having gained or lost a place.",
+      "test": "Harness → Position → Improved 5 → 3, Worsened 3 → 5, First Valid Lap P1, Qualifying P1 (pole), Holding P1 (qualifying, slow lap), Unchanged P5 (non-PB lap) or the Invalid lap, … buttons (all qualifying), or Improved in Race with the race or race-oval session preset applied. In-sim: complete a race lap having gained or lost a place.",
       "skip": false,
       "references": {
         "pools": [
@@ -3698,7 +3698,7 @@
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
       "comment": "The every-three-laps status update while the driver holds position in a race: the leader hears the whole still-leading line (still leading our class in a multi-class race), everyone else hears \"we're currently\" and the live position. Both branches are read at speak time, so a deferred update is never stale. The number is part of the sentence and stays required.",
-      "test": "Harness → Scenario Shortcuts → Race → Status update (P5 on lap 7) or Leader status (P1 on lap 6) — both are MUTE in the harness, which has no live position for the readout to speak, so only the fire attempt shows in the log. In-sim: hold the same race position for three consecutive laps after the green; the update comes as you cross the line on the third.",
+      "test": "Harness → Scenario Shortcuts → Race → Status update (P5 on lap 7) or Leader status (P1 on lap 6), with the race or race-oval session preset applied; the lap time is read first. In-sim: hold the same race position for three consecutive laps after the green; the update comes as you cross the line on the third.",
       "skip": false,
       "references": {
         "pools": [],

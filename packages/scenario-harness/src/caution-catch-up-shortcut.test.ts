@@ -513,6 +513,7 @@ describe('the "Caution → catch-up" shortcut (issue #1168)', () => {
       translatorTelemetry: controller.getState().telemetry,
       playerFinalLapStarted: false,
       translatorSubSessionId: null,
+      positionReadoutFree: true,
     });
 
     expect(

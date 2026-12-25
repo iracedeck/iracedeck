@@ -112,6 +112,7 @@ function stateWith(
         : ({ ...BOOT_TELEMETRY, SessionNum: translatorSessionNum } as TelemetryData),
     playerFinalLapStarted: options.playerFinalLapStarted ?? (isConnected ? false : null),
     translatorSubSessionId: null,
+    positionReadoutFree: true,
   };
 }
 
@@ -436,6 +437,7 @@ describe("the final-lap precondition against the running translator (issue #1702
       translatorTelemetry: getLatestTelemetry(),
       playerFinalLapStarted: isPlayerFinalLapStarted(),
       translatorSubSessionId: subSessionIdOf(readSimState()),
+      positionReadoutFree: true,
     };
   }
 

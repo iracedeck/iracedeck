@@ -14,6 +14,7 @@
  */
 import { buildOvertakePittedCarsContract } from "@iracedeck/audio-scenarios/pit-crew";
 import { getEventBus } from "@iracedeck/event-bus";
+import { SessionState } from "@iracedeck/iracing-sdk";
 import { getLatestTelemetry, getLivePosition } from "@iracedeck/sim-events-iracing";
 import { describe, expect, it } from "vitest";
 
@@ -65,7 +66,10 @@ describe("the pitted-cars buttons' setup", () => {
     const shortcut = shortcutOf(id);
 
     expect((shortcut.data as { position: number }).position).toBe(position);
-    expect(shortcut.telemetrySequence).toEqual([IN_CAR_ON_TRACK, { patch: pitStopRaceOrder(position), tick: true }]);
+    expect(shortcut.telemetrySequence).toEqual([
+      IN_CAR_ON_TRACK,
+      { patch: { SessionState: SessionState.Racing, ...pitStopRaceOrder(position) }, tick: true },
+    ]);
   });
 
   it("holds the order past the pitted-cars line's own queue wait, read from its contract", () => {

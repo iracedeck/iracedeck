@@ -299,6 +299,7 @@ describe("the rolling-start shortcuts (issue #1167)", () => {
         translatorTelemetry: rig.controller.getState().telemetry,
         playerFinalLapStarted: false,
         translatorSubSessionId: null,
+        positionReadoutFree: true,
       };
       const foresawGrid = checkShortcutPreconditions(["rolling-start-grid"], state) === null;
       const foresawLane = checkShortcutPreconditions(["rolling-start-oval-grid"], state) === null;
