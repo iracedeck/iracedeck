@@ -3,4 +3,4 @@ category: Bug Fixes
 weight: 50
 ---
 
-A **Race Engineer** "Yellow cleared" call that had to wait for another line is now skipped if a yellow flag is out again when its turn comes.
+When a **Race Engineer** "Yellow cleared" call has had to wait for another line, the flags are now checked again before it starts, and it is skipped if a yellow is out again.
