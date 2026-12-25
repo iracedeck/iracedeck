@@ -91,8 +91,7 @@ if (typeof command === "string" && command.trim()) {
       return res.ok ? lines(res) : undefined;
     }),
     // Where a push goes (#2011): the remote named, or the one git picks for the branch, with its push URLs.
-    // Without a directory it is read from this checkout.
-    pushRemote: memo((dir, named) => pushRemote(dir ?? import.meta.dirname, named)),
+    pushRemote: memo((dir, named) => pushRemote(dir, named)),
     // What the commits GitHub lacks change on master, each commit's own files, a
     // merge's against every parent. A push to trunk moves trunk/master alone, and
     // the glob, which git needs to name one ref, matches nothing without that remote.

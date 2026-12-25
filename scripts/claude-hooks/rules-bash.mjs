@@ -664,9 +664,9 @@ export const rules = [
         const more = cut === "(" || /(?:^|[\s/])(?:xargs|parallel)\s/.test(head);
         const push = {
           remote: (name) => {
-            if (moved || (!name && (unknown || has(ahead, GIT_PICKS_REMOTE)))) return undefined;
-            // The worktrees share their remotes, so in one the hook cannot place it reads this checkout's.
-            return ctx.pushRemote(unknown ? undefined : dir, name);
+            // A tree the hook cannot place may be another clone, with remotes of its own.
+            if (moved || unknown || (!name && has(ahead, GIT_PICKS_REMOTE))) return undefined;
+            return ctx.pushRemote(dir, name);
           },
           news: () => (unknown || !ONLY_LOOKS_AHEAD.test(ahead) ? undefined : ctx.masterNews(dir)),
         };

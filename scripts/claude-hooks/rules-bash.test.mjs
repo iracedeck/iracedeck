@@ -343,9 +343,10 @@ describe("git push over the deploy key (#2011)", () => {
   const HTTPS = "https://github.com/iracedeck/iracedeck.git";
   const pc = (over = {}) =>
     ctx({
-      pushRemote: (_dir, name = "origin") => ({
+      // git answers nothing in a directory whose name is still a variable's.
+      pushRemote: (dir, name = "origin") => ({
         name,
-        urls: { trunk: [SSH], origin: [HTTPS], alias: [SSH] }[name] ?? [],
+        urls: (!dir.includes("$") && { trunk: [SSH], origin: [HTTPS], alias: [SSH] }[name]) || [],
       }),
       masterNews: () => [SPEC],
       ...over,
@@ -434,6 +435,8 @@ describe("git push over the deploy key (#2011)", () => {
       "git branch -u trunk/release/3.12 && git push",
       "git --git-dir=/other/.git push origin feature/1-x:master",
       'cd "$WT" && git push alias feature/1-x',
+      'cd "$WT" && git push origin feature/1-x:master',
+      'git -C "$WT" push origin feature/1-x:master',
       'git -C "$WT" push alias feature/1-x',
     ])
       expect(asks(c, pc()), c).toMatch(/deploy key/);
@@ -449,7 +452,6 @@ describe("git push over the deploy key (#2011)", () => {
       "git -c core.pager=cat push origin feature/1-x",
       "git checkout -b feature/1-x && git push -u origin feature/1-x",
       "git add a.ts && git commit -m x && git push",
-      'git -C "$WT" push -u origin feature/1-x',
       "git push ../backup.git feature/1-x",
     ])
       passes(c, pc());
