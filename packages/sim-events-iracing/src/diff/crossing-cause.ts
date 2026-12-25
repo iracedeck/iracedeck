@@ -207,6 +207,34 @@ export function carsThatChangedSides(
 }
 
 /**
+ * The cars ahead of the player in `order` that `otherOrder` does not rank,
+ * screened as {@link detectCrossings} says. No crossing was seen for one, yet
+ * each moves the player a place: one that joined the order ahead of them
+ * (`order` the later one), or one that was ahead and left it (`order` the
+ * earlier one).
+ */
+export function carsAheadUnrankedIn(
+  otherOrder: readonly number[],
+  order: readonly number[],
+  playerCarIdx: number,
+  screen: CrossingScreen,
+): number[] {
+  const playerRank = order[playerCarIdx];
+
+  if (!isRanked(playerRank)) return [];
+
+  return order.flatMap((rank, carIdx) => {
+    if (carIdx === screen.paceCarIdx || !isRanked(rank) || rank >= playerRank) return [];
+
+    if (isRanked(otherOrder[carIdx])) return [];
+
+    if (screen.isMultiClass && classScreenMiss(screen.carClasses, playerCarIdx, carIdx, true) !== null) return [];
+
+    return [carIdx];
+  });
+}
+
+/**
  * What became of the approaches a crossing awaited (#1728): the cars whose
  * approach is over, each with whether it ended in a pit entry. `entered` for a
  * car {@link classifyCrossing} finds in the pits, on the tick its entry was

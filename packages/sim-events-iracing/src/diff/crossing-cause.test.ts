@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { UnitRunner } from "../tick-steps.js";
 import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
 import {
+  carsAheadUnrankedIn,
   classifyCrossing,
   type CrossingFacts,
   type CrossingScreen,
@@ -217,6 +218,31 @@ describe("a car crossed on its way into the pits (#1728)", () => {
 
       expect(settleAwaitedPitEntries(new Map(), entered)).toEqual([]);
     });
+  });
+});
+
+describe("carsAheadUnrankedIn (#1990)", () => {
+  /** Ranks by carIdx, the player car 0. */
+  const PLAYER_THIRD = [3, 1, 2, 4];
+  const screen: CrossingScreen = { paceCarIdx: null, carClasses: undefined, isMultiClass: false };
+
+  it("names the cars ahead that the other order does not rank, or is too short to hold", () => {
+    expect(carsAheadUnrankedIn([1, 0, 2, 0], PLAYER_THIRD, 0, screen)).toEqual([1]);
+    expect(carsAheadUnrankedIn([1, 2], PLAYER_THIRD, 0, screen)).toEqual([2]);
+    expect(carsAheadUnrankedIn([4, 1, 2, 3], PLAYER_THIRD, 0, screen)).toEqual([]);
+  });
+
+  it("leaves out the pace car, and a car of another class in a multi-class race", () => {
+    const carClasses = [10, 20, 10, 10];
+
+    expect(carsAheadUnrankedIn([1, 0, 0, 0], PLAYER_THIRD, 0, { ...screen, paceCarIdx: 1 })).toEqual([2]);
+    expect(carsAheadUnrankedIn([1, 0, 0, 0], PLAYER_THIRD, 0, { ...screen, carClasses, isMultiClass: true })).toEqual([
+      2,
+    ]);
+  });
+
+  it("names none while the order does not rank the player", () => {
+    expect(carsAheadUnrankedIn([0, 0], [0, 1], 0, screen)).toEqual([]);
   });
 });
 

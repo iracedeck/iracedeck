@@ -3429,6 +3429,59 @@ describe("diffOvertakes — the player on an approach with no entry confirmed (#
   });
 });
 
+describe("diffOvertakes — a car that joins or leaves the order inside the quiet window (#1990)", () => {
+  const seed = [1, 2, 3, PLAYER_IDX, 4];
+
+  it("calls the loss when a car joins ahead after a pitted one got past", () => {
+    const race = pitCycleRace(seed);
+
+    race.at([1, 2, 3, 4, PLAYER_IDX], PASS_AT, { lane: [4] });
+    race.at([1, 2, 3, 5, 4, PLAYER_IDX], 5000, { lane: [4] });
+    race.at([1, 2, 3, 5, 4, PLAYER_IDX], QUIET_AT);
+
+    expect(race.events).toMatchObject([{ event: "overtake.lost", data: { position: 6, previousPosition: 4 } }]);
+  });
+
+  it("stays silent about a pitted car's loss when a car joins behind", () => {
+    const race = pitCycleRace(seed);
+
+    race.at([1, 2, 3, 4, PLAYER_IDX], PASS_AT, { lane: [4] });
+    race.at([1, 2, 3, 4, PLAYER_IDX, 5], QUIET_AT);
+
+    expect(race.events).toEqual([]);
+  });
+
+  it("does not count a car that left from ahead as one passed in the pits", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3] });
+    race.at([1, PLAYER_IDX, 3, 4, 5], 5000, { stall: [3] });
+    race.at([1, PLAYER_IDX, 3, 4, 5], QUIET_AT, { stall: [3] });
+
+    expect(race.events).toMatchObject([{ event: "overtake.completed", data: { position: 2, previousPosition: 4 } }]);
+  });
+
+  it("holds the loss while the car that joined is right ahead", () => {
+    const race = pitCycleRace(seed);
+    const joined = [1, 2, 3, 4, 5, PLAYER_IDX];
+    const close = (t: TelemetryData): void => {
+      const pct = t.CarIdxLapDistPct as number[];
+
+      pct[5] = pct[PLAYER_IDX] + 0.0005;
+    };
+
+    race.at([1, 2, 3, 4, PLAYER_IDX], PASS_AT, { lane: [4] });
+    race.at(joined, 5000);
+    race.at(joined, QUIET_AT, { mutate: close });
+
+    expect(race.events).toEqual([]);
+
+    race.at(joined, QUIET_AT + 1);
+
+    expect(names(race.events)).toEqual(["overtake.lost"]);
+  });
+});
+
 describe("diffOvertakes — an awaited pit entry with the player's position level (#1728, #1990)", () => {
   /** Car 3 passed on its approach and car 4 getting past on the circuit, on one tick: still P4. */
   const SWAPPED = [1, 2, 4, PLAYER_IDX, 3, 5] as const;

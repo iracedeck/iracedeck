@@ -181,6 +181,7 @@ import {
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { CarPitPlaceTick } from "./car-pit-place.js";
 import {
+  carsAheadUnrankedIn,
   carsThatChangedSides,
   type Crossing,
   type CrossingFacts,
@@ -1031,6 +1032,15 @@ function stepQuietWindow(
       ? NO_CROSSINGS
       : changedSides(before, held.order, net > 0 ? "gained" : "lost", playerCarIdx, screen, runUnit);
 
+  // A car that joined the order ahead of the player, or left it from there: not
+  // a crossing, and an ordinary change, as it is outside the window.
+  const joinedOrLeft =
+    net === 0
+      ? []
+      : net > 0
+        ? carsAheadUnrankedIn(held.order, before.order, playerCarIdx, screen)
+        : carsAheadUnrankedIn(before.order, held.order, playerCarIdx, screen);
+
   // The neighbour on the side of the change, on the live order: not read when
   // the cap compares a standing the player has already left.
   const neighbourIdx =
@@ -1038,20 +1048,20 @@ function stepQuietWindow(
   const gapMeters = computeGapMeters(tick.telemetry, playerCarIdx, neighbourIdx, tick.trackLengthMeters);
 
   const pitted = cars.some((car) => car.cause === "pit");
-  const racing = cars.some((car) => car.cause === "racing");
+  const racing = joinedOrLeft.length > 0 || cars.some((car) => car.cause === "racing");
   const due: (typeof OVERTAKES_EVENTS)[number] | null =
     net > 0
       ? pitted && !racing
         ? "position.pittedCarsPassed"
         : "overtake.completed"
-      : net < 0 && !(cars.length > 0 && cars.every((car) => car.cause === "pit"))
+      : net < 0 && !(pitted && joinedOrLeft.length === 0 && cars.every((car) => car.cause === "pit"))
         ? "overtake.lost"
         : null;
   const contested =
     (due === "overtake.completed" || due === "overtake.lost") &&
     gapMeters !== undefined &&
     gapMeters < OVERTAKE_MIN_GAP_M &&
-    cars.some((car) => car.carIdx === neighbourIdx);
+    (joinedOrLeft.includes(neighbourIdx) || cars.some((car) => car.carIdx === neighbourIdx));
 
   if (!capped && contested) return NO_CROSSINGS;
 
