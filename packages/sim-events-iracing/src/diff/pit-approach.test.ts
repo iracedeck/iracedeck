@@ -40,6 +40,7 @@ class Drive {
   constructor(
     readonly trackType: TrackType = TrackType.RoadCourse,
     readonly trackLengthM: number | null = TRACK_M,
+    readonly zoneClipped = true,
   ) {}
 
   /** One tick at `place` at `ms`, `metres` past the zone's start; returns whether an unconfirmed approach is open. */
@@ -56,6 +57,7 @@ class Drive {
       } as unknown as TelemetryData,
       this.trackType,
       this.trackLengthM,
+      this.zoneClipped,
       ms,
       () => this.calls.push(ms),
     );
@@ -267,6 +269,7 @@ describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
       { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack, LapDistPct: ZONE + 40 / TRACK_M } as TelemetryData,
       TrackType.RoadCourse,
       TRACK_M,
+      true,
       1800,
       () => car.calls.push(1800),
     );
@@ -285,6 +288,7 @@ describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
       { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack } as TelemetryData,
       TrackType.RoadCourse,
       TRACK_M,
+      true,
       2000,
       () => car.calls.push(2000),
     );
@@ -385,5 +389,59 @@ describe("diffPitApproach: a dirt oval (#634)", () => {
 
     expect(car.calls).toEqual([]);
     expect(car.slice.cooldownUntil).toBe(0);
+  });
+});
+
+describe("diffPitApproach: where no car clips the zone (#1728)", () => {
+  const unclipped = (): Drive => {
+    const car = new Drive(TrackType.RoadCourse, TRACK_M, false);
+
+    car.at(0, "track");
+
+    return car;
+  };
+
+  it("calls the entry at the zone's edge, once, and still says it is unconfirmed until the line", () => {
+    const car = unclipped();
+
+    expect(car.at(1000, "zone")).toBe(true);
+    expect(car.at(2000, "zone", 30)).toBe(true);
+    expect(car.at(3000, "pitRoad", 39)).toBe(false);
+
+    expect(car.calls).toEqual([1000]);
+  });
+
+  it("does not call it again on an approach longer than the cooldown", () => {
+    const car = unclipped();
+
+    car.at(1000, "zone");
+    car.at(1000 + PIT_APPROACH_COOLDOWN_MS + 5000, "pitRoad", 90);
+
+    expect(car.calls).toEqual([1000]);
+  });
+
+  it("calls the next real entry after one that ended back on the track", () => {
+    const car = unclipped();
+
+    car.at(1000, "zone");
+    car.at(1500, "track", 25);
+    car.at(90_000, "zone");
+
+    expect(car.calls).toEqual([1000, 90_000]);
+  });
+
+  it("still says nothing on the way out, or for a car placed in the zone", () => {
+    const out = unclipped();
+
+    out.at(1000, "zone");
+    out.at(3000, "pitRoad", 39);
+    out.at(60_000, "zone", 300);
+    expect(out.calls).toEqual([1000]);
+
+    const placed = unclipped();
+
+    placed.at(1000, "garage");
+    placed.at(2000, "zone");
+    expect(placed.calls).toEqual([]);
   });
 });

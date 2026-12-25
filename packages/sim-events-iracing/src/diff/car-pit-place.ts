@@ -75,6 +75,8 @@ export type CarPitPlaceTick = {
   readonly approaching: readonly number[];
   /** The cars (carIdx) whose pit entry was confirmed on this tick (#1728). */
   readonly confirmed: readonly number[];
+  /** The cars (carIdx) back on the track on this tick from an approach never confirmed: the racing line clips the zone (#1728). */
+  readonly clipped: readonly number[];
 };
 
 /** No car: shared, so the usual tick allocates neither list. */
@@ -151,6 +153,7 @@ export function stepCarPitPlaces(
   const episodes = new Array<PitApproachEpisode | null>(count);
   let approaching: number[] | null = null;
   let confirmed: number[] | null = null;
+  let clipped: number[] | null = null;
 
   for (let carIdx = 0; carIdx < count; carIdx++) {
     // Until the unit completes the car has no place this tick and keeps its
@@ -164,6 +167,7 @@ export function stepCarPitPlaces(
       let place = placeOf(surface);
       let episode = episodes[carIdx];
       let entryConfirmed = false;
+      let backOnTrack = false;
 
       // An arrival in the approach zone from the circuit, or one still open.
       // The arrival tick is stepped too: a car whose pit-road flag is already
@@ -180,6 +184,7 @@ export function stepCarPitPlaces(
 
         episode = step.outcome === "open" ? step.episode : null;
         entryConfirmed = step.outcome === "confirmed";
+        backOnTrack = step.outcome === "closed" && surface === TrkLoc.OnTrack;
 
         // On the circuit until confirmed; in the pits from then on, whatever
         // the surface reads at the line. Closed, it is where its surface says.
@@ -194,6 +199,8 @@ export function stepCarPitPlaces(
       episodes[carIdx] = episode;
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
+
+      if (backOnTrack) (clipped ??= []).push(carIdx);
     });
 
     // Outside the unit: a car whose read threw is still on its approach.
@@ -217,5 +224,11 @@ export function stepCarPitPlaces(
   slice.places = next;
   slice.episodes = episodes;
 
-  return { current, previous, approaching: approaching ?? NO_CARS, confirmed: confirmed ?? NO_CARS };
+  return {
+    current,
+    previous,
+    approaching: approaching ?? NO_CARS,
+    confirmed: confirmed ?? NO_CARS,
+    clipped: clipped ?? NO_CARS,
+  };
 }

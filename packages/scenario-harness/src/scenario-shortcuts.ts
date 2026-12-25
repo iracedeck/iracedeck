@@ -1563,8 +1563,7 @@ const AUTO_FUEL_TAKEOVER_MS = 1000;
 
 /**
  * How long the car is held on pit road before the teardown restores it:
- * listening time for the entry readback, which is asked for at the pit-road
- * line (#1728) and waits behind the autofuel line.
+ * listening time for the entry readback and the autofuel line.
  */
 const AUTO_FUEL_PIT_ROAD_LISTEN_MS = 9000;
 
@@ -1622,8 +1621,8 @@ const AUTO_FUEL_TAKEOVER_TEARDOWN: readonly TelemetryStep[] = [
  * and nothing changes it. The values are the captured ones; the hold before
  * the approach is compressed, and the run then goes on over the pit-road line
  * with the limiter on, which is what confirms the approach as a pit entry
- * (#1728): the entry readback is asked for there, after the takeover, so it
- * reads the pit service the sim left.
+ * (#1728). The entry readback is asked for on the approach step, before the
+ * takeover, unless the zone was seen clipped since the connect.
  *
  * That last tick is ONE `pitService.autoFuelSwitched { on: true, refuel: false }`
  * — autofuel switched on, the fuel request left clear — with the fuel flip in
@@ -1645,7 +1644,7 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
   category: "Pit Service",
   label: "Autofuel takeover (replay)",
   description:
-    'Drives the TRANSLATOR through the autofuel takeover captured on 2026-09-19, about 15 s end to end: you queue fuel by hand on track, then on the pit approach the sim arms autofuel and wipes your request in the same tick, as it did in the capture (a car with autofuel, armed once earlier in the session). Expect your press confirmed ("Got it." / "Roger that." / "Copy that." then "We\'re refueling at the next pit stop."), then on the approach "Auto fuel is on. We\'re not refueling at the next pit stop." with no acknowledgment, then the entry readback, asked for at the pit-road line and without the fuel the sim has just wiped. Hearing "We\'re skipping fuel" there instead means the translator took the arming for a press of yours. No telemetry preset needed: the run opens and closes inside a replay-mode bracket, which the translator suppresses events through and re-seeds every diff from, so it sets up the car it needs from any preset — in the garage, on pit road, in the stall — and hands back a car on track with nothing queued. Any session preset works. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
+    'Drives the TRANSLATOR through the autofuel takeover captured on 2026-09-19, about 15 s end to end: you queue fuel by hand on track, then on the pit approach the sim arms autofuel and wipes your request in the same tick, as it did in the capture (a car with autofuel, armed once earlier in the session). Expect your press confirmed ("Got it." / "Roger that." / "Copy that." then "We\'re refueling at the next pit stop."), then on the approach "Auto fuel is on. We\'re not refueling at the next pit stop." with no acknowledgment, with the entry readback asked for as the car reaches the approach zone, one step before the takeover (at the pit-road line instead once "Racing line clips the pit entry (silent)" has been played since the mock connected). Hearing "We\'re skipping fuel" there instead means the translator took the arming for a press of yours. No telemetry preset needed: the run opens and closes inside a replay-mode bracket, which the translator suppresses events through and re-seeds every diff from, so it sets up the car it needs from any preset — in the garage, on pit road, in the stall — and hands back a car on track with nothing queued. Any session preset works. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
     // The button's own bookkeeping, done inside a REPLAY-MODE bracket. Every
     // run has to put the car on track off pit road with autofuel off and
@@ -2079,18 +2078,22 @@ const APPROACH_LISTEN_MS = 8000;
 /**
  * The approach zone, driven through the TRANSLATOR (issue #1728). At some
  * tracks (Oran Park) the racing line clips the zone iRacing marks as the
- * approach to the pits, so the translator calls a pit entry only once it is
- * confirmed. The two buttons share every step up to the end of the zone and
- * part there: back onto the track, silent, or over the pit-road line, where
- * the readback is asked for. The world is set up and handed back inside
- * replay-mode brackets (the {@link PIT_STATUS_EMPTY_STOP_SHORTCUT} idiom), so
- * a press plays the same from any preset and leaves no exit readback behind.
+ * approach to the pits, and once cars were seen doing that the translator
+ * calls the player's entry only when it is confirmed. The clip button lets two
+ * rivals through first to teach it that, then sends the player through and
+ * back onto the track, silent. The entry button goes on over the pit-road
+ * line; its readback comes at the zone's edge, or at the line once the clip
+ * button has taught the clip: that memory lasts until the mock disconnects.
+ * The world is set up and handed back inside replay-mode brackets (the
+ * {@link PIT_STATUS_EMPTY_STOP_SHORTCUT} idiom), so a press plays the same from
+ * any preset and leaves no exit readback behind.
  */
 function playerApproachShortcut(
   id: string,
   label: string,
   description: string,
   afterTheZone: TelemetryStep["patch"],
+  rivalsFirst: readonly TelemetryStep[] = [],
 ): TelemetrySequenceShortcut {
   return {
     id,
@@ -2116,24 +2119,51 @@ function playerApproachShortcut(
       },
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
       SEEDED_TICK,
+      ...rivalsFirst,
       { patch: { PlayerTrackSurface: TrkLoc.AproachingPits }, holdMs: APPROACH_ZONE_MS, tick: true },
       { patch: afterTheZone, holdMs: APPROACH_LISTEN_MS, tick: true },
     ],
-    teardownSequence: LIMITER_CUT_TEARDOWN,
+    // The rivals' surfaces are taken out here too, for a run that failed among their steps (#1768).
+    teardownSequence:
+      rivalsFirst.length === 0
+        ? LIMITER_CUT_TEARDOWN
+        : [
+            { ...LIMITER_CUT_TEARDOWN[0], patch: { ...LIMITER_CUT_TEARDOWN[0].patch, CarIdxTrackSurface: null } },
+            ...LIMITER_CUT_TEARDOWN.slice(1),
+          ],
   };
 }
+
+/** Two rivals on `surface`, every other car on the track. */
+function rivalsOn(surface: TrkLoc): TelemetryStep["patch"] {
+  const surfaces = new Array<TrkLoc>(RACE_PRESET_FIELD_SIZE).fill(TrkLoc.OnTrack);
+
+  surfaces[1] = surface;
+  surfaces[2] = surface;
+
+  return { CarIdxTrackSurface: surfaces };
+}
+
+/** Two rivals through the approach zone and back onto the track, which teaches the translator that the racing line clips it. */
+const RIVALS_CLIP_THE_ZONE: readonly TelemetryStep[] = [
+  { patch: rivalsOn(TrkLoc.OnTrack), holdMs: AUTO_FUEL_SEED_MS, tick: true },
+  { patch: rivalsOn(TrkLoc.AproachingPits), holdMs: AUTO_FUEL_SEED_MS, tick: true },
+  { patch: rivalsOn(TrkLoc.OnTrack), holdMs: AUTO_FUEL_SEED_MS, tick: true },
+  { patch: { CarIdxTrackSurface: null }, holdMs: AUTO_FUEL_SEED_MS, tick: true },
+];
 
 const APPROACH_CLIP_SHORTCUT = playerApproachShortcut(
   "pit-approach-clip",
   "Racing line clips the pit entry (silent)",
-  "Drives the TRANSLATOR: the car runs through the approach zone at racing speed and back onto the track, as the racing line does at Oran Park. Expect NOTHING, no pit readback and no limit reminder: hearing either means a clip is taken for a pit entry.",
+  "Drives the TRANSLATOR: two rivals clip the approach zone, then your car runs through it at racing speed and back onto the track, as the racing line does at Oran Park. Expect NOTHING, no pit readback and no limit reminder: hearing either means a clip is taken for a pit entry although others had shown the racing line runs there.",
   { PlayerTrackSurface: TrkLoc.OnTrack },
+  RIVALS_CLIP_THE_ZONE,
 );
 
 const APPROACH_ENTRY_SHORTCUT = playerApproachShortcut(
   "pit-approach-entry",
   "Drive into the pits",
-  "Drives the TRANSLATOR: the same run through the approach zone, then over the pit-road line with the limiter on. Expect silence in the zone for a second, then the pit readback as the car crosses the line (and the limiter-on beep, with that switched on).",
+  "Drives the TRANSLATOR: the same run through the approach zone, then over the pit-road line with the limiter on. Expect the pit readback at once, the limiter reminder first, as the limiter is still off (and a second later the limiter-on beep, with that switched on). After 'Racing line clips the pit entry (silent)' the readback comes a second later, as the car crosses the line and without the reminder, until the mock SDK is disconnected.",
   OVER_THE_PIT_ROAD_LINE,
 );
 

@@ -884,11 +884,13 @@ export type SimEventMap = {
   // ── Transition events (§6.1) — fire once on change ────────────────────────
   /**
    * The player is driving into the pits (issues #476, #1728), ahead of or at
-   * the pit-road line and once per entry. Published when the entry is
-   * confirmed, not at the edge of the sim's approach zone, which the racing
-   * line clips at some tracks; never for a car placed in the pits (a tow, a
-   * reset, the garage) or on its way out. `pitLane.entered` is the pit-road
-   * line itself, and may be published before it on the same tick.
+   * the pit-road line and once per entry. Published at the edge of the sim's
+   * approach zone, except where cars were seen clipping that zone on the racing
+   * line, as they do at some tracks: there it waits until the entry is
+   * confirmed. The first clip may therefore publish one that no entry follows.
+   * Never for a car placed in the pits (a tow, a reset, the garage) or on its
+   * way out. `pitLane.entered` is the pit-road line itself, and may be
+   * published before it on the same tick.
    */
   "pitLane.approaching": SimEvent<"pitLane.approaching", EmptySimEventPayload>;
   "pitLane.entered": SimEvent<"pitLane.entered", EmptySimEventPayload>;

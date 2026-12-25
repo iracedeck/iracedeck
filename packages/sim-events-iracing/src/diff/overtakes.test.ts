@@ -2346,7 +2346,7 @@ function pitView(carCount: number, stall: readonly number[], lane: readonly numb
     stall.includes(carIdx) ? "stall" : lane.includes(carIdx) ? "pitLane" : "circuit",
   );
 
-  return { current: places, previous: [...places], approaching: [], confirmed: [] };
+  return { current: places, previous: [...places], approaching: [], confirmed: [], clipped: [] };
 }
 
 /**

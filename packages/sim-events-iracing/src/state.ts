@@ -691,6 +691,8 @@ export type PitApproachState = {
   cooldownUntil: number;
   /** The open approach episode; `null` when none is. */
   episode: PitApproachEpisode | null;
+  /** The open episode was called at the zone's edge, so its confirmation is not. */
+  calledAtZone: boolean;
 };
 
 /** Nothing seen (issue #1728): the initial state, and the replay wipe's. */
@@ -703,6 +705,7 @@ export function createPitApproachState(): PitApproachState {
     alertFired: false,
     cooldownUntil: 0,
     episode: null,
+    calledAtZone: false,
   };
 }
 
