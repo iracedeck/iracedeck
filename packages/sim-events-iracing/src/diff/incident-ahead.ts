@@ -418,7 +418,7 @@ function publishInRange(
     raised.push({
       ...ahead,
       carCount: cars.length,
-      trigger: fresh.some(({ seenOutOfRange }) => seenOutOfRange) ? "entered-range" : "crash",
+      trigger: slice.slow[ahead.carIdx]!.seenOutOfRange ? "entered-range" : "crash",
     });
   }
 

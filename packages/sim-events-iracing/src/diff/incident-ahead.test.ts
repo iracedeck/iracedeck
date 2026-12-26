@@ -378,6 +378,13 @@ describe("diffIncidentAhead: range", () => {
     expect(run(5)).toMatchObject([{ carIdx: 1, trigger: "entered-range" }]);
   });
 
+  it("calls it a crash when the car it names stopped in range, whatever stands behind that one", () => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1900, 0);
+    car(2, 2070, 0);
+    expect(run(5)).toMatchObject([{ carIdx: 1, carCount: 2, trigger: "crash" }]);
+  });
+
   it("measures over the start/finish line", () => {
     cars[PLAYER]!.m = 4700;
     car(1, 200, 0);
