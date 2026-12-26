@@ -100,17 +100,31 @@ describe("UsageRecorder — counts and the session length key", () => {
     expect(known.aggregate.callouts).toEqual([{ callout: "spotter.clear", length: "no-session", count: 1 }]);
   });
 
+  it("counts an error on a stop or incident event without the event's name (#1883)", () => {
+    const recorder = createRecorder(createFakeClock());
+
+    recorder.boundaryReport("event-bus", "incident.occurred");
+    recorder.boundaryReport("event-bus", "pitStop.completed");
+    // Control: any other event is named.
+    recorder.boundaryReport("event-bus", "flag.blue.raised");
+
+    expect(recorder.aggregate.errors).toEqual([
+      { kind: "event-bus", count: 2 },
+      { kind: "event-bus:flag.blue.raised", count: 1 },
+    ]);
+  });
+
   it("names a boundary report `name` or `name:subKey`, and anything off-grammar safely", () => {
     const recorder = createRecorder(createFakeClock());
 
     recorder.boundaryReport("sdk-controller");
-    recorder.boundaryReport("event-bus", "pitLane.entered");
+    recorder.boundaryReport("event-bus", "lap.completed");
     recorder.boundaryReport("translator-step", "bad sub key!");
     recorder.boundaryReport("Bad Name");
 
     expect(recorder.aggregate.errors).toEqual([
       { kind: "sdk-controller", count: 1 },
-      { kind: "event-bus:pitLane.entered", count: 1 },
+      { kind: "event-bus:lap.completed", count: 1 },
       { kind: "translator-step", count: 1 },
       { kind: "other", count: 1 },
     ]);

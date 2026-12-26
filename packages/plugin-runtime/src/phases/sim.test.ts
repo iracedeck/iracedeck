@@ -194,7 +194,9 @@ describe("initSim", () => {
         "onSessionChanged",
         "onSimTerminated",
         "onTick",
+        "raceFacts",
       ]);
+      expect(sim.usage.raceFacts).toEqual({ incidents: true, refuelling: true, tires: true });
       expect(
         callLog.filter((n) =>
           /Descriptor|OnTrack|Telemetry|Connection|session\.changed|incident\.occurred|pitStop\.completed/.test(n),

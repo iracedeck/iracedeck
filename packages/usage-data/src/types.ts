@@ -65,6 +65,16 @@ export interface UsagePitStop {
   readonly tiresChanged: boolean | null;
 }
 
+/** Which race events the sim behind {@link UsageSim} can report at all (#1883). */
+export interface UsageRaceFacts {
+  /** The player's own incidents, by their points. */
+  readonly incidents: boolean;
+  /** Whether a stop took fuel. */
+  readonly refuelling: boolean;
+  /** Whether a stop changed tires. */
+  readonly tires: boolean;
+}
+
 /**
  * The one interface usage data reads the sim through (spec §5.4). Built by
  * `plugin-runtime`'s `initSim` beside `HostSim`; a separate interface per
@@ -82,6 +92,8 @@ export interface UsageSim {
   onTick(listener: () => void): () => void;
   /** Each session change, as the catalog's `session.changed` reports it. */
   onSessionChanged(listener: () => void): () => void;
+  /** What {@link onIncident} and {@link onPitStop} can say for this sim; the note leaves the rest empty, never "none" (#1883). */
+  readonly raceFacts: UsageRaceFacts;
   /** Each of the player's own incidents (#1883). */
   onIncident(listener: (incident: UsageIncident) => void): () => void;
   /** Each pit stop the player drove into and out of (#1883). */

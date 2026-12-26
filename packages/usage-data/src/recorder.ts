@@ -62,7 +62,7 @@ import { deviceModelSlug } from "./device-model.js";
 import { type Clock, DAY_MS, utcDateOf, utcDateStart } from "./time.js";
 import { createTraitTallies, tallySession, type TraitTallies } from "./trait-tallies.js";
 import type { UsageSources } from "./types.js";
-import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
+import { WITHHELD_CALLOUTS, WITHHELD_EVENTS } from "./withheld-callouts.js";
 
 /** The error kind prefix of a raised warning banner: `warning:<id>`, or `warning:other`. */
 export const WARNING_ERROR_KIND = "warning";
@@ -423,12 +423,13 @@ export class UsageRecorder implements UsageCounter {
 
   /**
    * An error boundary's caught throw: counted as `name:subKey`, or `name` when
-   * that is no valid error kind, or `other` when neither is.
+   * that is no valid error kind, or `other` when neither is. An event of the
+   * player's own stop or incident is never named ({@link WITHHELD_EVENTS}).
    */
   boundaryReport(name: string, subKey?: string): void {
     if (!this.enabled) return;
 
-    const full = subKey === undefined ? name : `${name}:${subKey}`;
+    const full = subKey === undefined || WITHHELD_EVENTS.has(subKey) ? name : `${name}:${subKey}`;
 
     if (ERROR_KIND_PATTERN.test(full)) this.countError(full);
     else if (ERROR_KIND_PATTERN.test(name) && !name.includes(":")) this.countError(name);

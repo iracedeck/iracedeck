@@ -142,6 +142,8 @@ export function createUsageSim(core: Pick<Core, "bus" | "controller">): UsageSim
     },
     onTick: (listener) => onTranslatorTick(listener),
     onSessionChanged: (listener) => core.bus.subscribe("session.changed", () => listener()),
+    // iRacing says all of it: the incident count, the tank and the pit service flags.
+    raceFacts: { incidents: true, refuelling: true, tires: true },
     onIncident: (listener) => core.bus.subscribe("incident.occurred", ({ data }) => listener(data)),
     onPitStop: (listener) => core.bus.subscribe("pitStop.completed", ({ data }) => listener(data)),
     onSimTerminated: (listener) => onIRacingTerminated(listener),

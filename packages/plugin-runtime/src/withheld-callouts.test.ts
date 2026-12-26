@@ -2,49 +2,104 @@ import { _resetAudioScenarios, type ContractReport, initializeAudioScenarios } f
 import { _resetEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
 import { createIracingSimRuntime, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
-import { WITHHELD_CALLOUTS } from "@iracedeck/usage-data/testing";
+import { WITHHELD_CALLOUTS, WITHHELD_EVENTS } from "@iracedeck/usage-data/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // The session note says roughly how many stops and incidents a race had, so the
-// daily summary, which carries an id, must count no callout one of them
-// triggers (#1883): the two could otherwise be matched. `usage-data` holds the
+// daily summary, which carries an id, must count no callout one of them causes
+// or re-arms (#1883): the two could otherwise be matched. `usage-data` holds the
 // list as plain ids, since it knows no catalog; this package is where the two
 // meet. It is held to every contract the production registration
-// (`wireRaceEngineer`) makes, never a hand-picked list: a new callout on an
-// event that sounds like a stop or an incident fails here until it is withheld,
-// or its event is named below with the reason its callouts may be counted.
+// (`wireRaceEngineer`) makes, and nothing passes by default: a callout on an
+// event that is not named below fails here until it is withheld or its event is
+// named with the reason its callouts may be counted.
 
-/** An event that may tell of the player's own stop or incident; every contract on one needs a decision. */
-const SUSPECT_EVENT = /pit|tire|limiter|incident|damage|refuel|rejoin/i;
-
-/** The suspect events whose callouts the summary still counts, each with why. */
+/** Every event whose callouts the summary counts, with why they tell nothing of the player's own stops or incidents. */
 const COUNTED_EVENTS: Readonly<Record<string, string>> = {
-  "pitService.toggled": "the driver asks for a service, any number of times and outside a stop too",
-  "pitService.autoFuelSwitched": "the driver switches autofuel, any number of times and outside a stop too",
-  "tireService.changed": "the driver asks for tires, any number of times and outside a stop too",
-  "tireService.compoundChanged": "the driver chooses a compound, any number of times and outside a stop too",
-  "pitsOpen.changed": "race control opens and closes the pits for everyone",
-  "opponentPit.entered": "another car's stop",
-  "position.pittedCarsPassed": "other cars' stops",
-  "damage.repairNeeded.raised": "the car's repair state, which no incident value decides",
-  "traffic.rejoin": "a car standing beside the track, incident or not; behind a development flag (#1113)",
+  ...because("the race's caution, the same for everyone in it", [
+    "caution.extraLap",
+    "caution.fieldCaught",
+    "caution.gapOpened",
+    "caution.gapStillOpen",
+    "caution.lastLapCheckpoint",
+    "caution.lineup.changed",
+    "caution.oneLapToGreen",
+    "caution.restarted",
+    "flag.caution-waving.raised",
+    "paceCar.deployed",
+    "paceCar.off",
+  ]),
+  ...because("a flag shown to everyone, or for other cars", [
+    "flag.blue.raised",
+    "flag.checkered.raised",
+    "flag.crossed.raised",
+    "flag.debris.raised",
+    "flag.five-to-go.raised",
+    "flag.green-held.raised",
+    "flag.green.raised",
+    "flag.one-pace-lap-to-go.raised",
+    "flag.red.raised",
+    "flag.ten-to-go.raised",
+    "flag.white-last-lap.raised",
+    "flag.white-leader.raised",
+    "flag.white.raised",
+    "flag.yellow-waving.raised",
+    "flag.yellow.cleared",
+    "flag.yellow.raised",
+  ]),
+  ...because("the start, before any stop or incident", [
+    "position.startSettled",
+    "rollingStart.lineup.changed",
+    "rollingStart.pace-car-moving.raised",
+    "startLight.countdown.raised",
+    "startLight.start-go.raised",
+    "startLight.start-ready.raised",
+  ]),
+  ...because("the session's own course and the track", [
+    "cornerName.approaching",
+    "race.finished",
+    "sectorStart.approaching",
+    "session.changed",
+    "track.wetness.changed",
+  ]),
+  ...because("laps, places and gaps, which move with every car", [
+    "fastestLap.set",
+    "gap.thresholdCrossed",
+    "gap.trendChanged",
+    "lap.completed",
+    "overtake.completed",
+    "overtake.lost",
+  ]),
+  ...because("another car's stop or penalty", [
+    "opponentFlag.flagged",
+    "opponentPit.entered",
+    "position.pittedCarsPassed",
+  ]),
+  ...because("race control opens and closes the pits for everyone", ["pitsOpen.changed"]),
+  ...because("the driver asks, any number of times and outside a stop too; the translator is silent in the stall", [
+    "pitService.toggled",
+    "telemetryReadout.requested",
+    "tireService.changed",
+    "tireService.compoundChanged",
+  ]),
+  ...because("the spotter's cars alongside", ["pit-crew.spotter-call", "pit-crew.spotter-info"]),
 };
 
-/** The contracts fired by hand rather than by an event, whose trigger this check cannot read: the spotter's cars alongside. */
-const EVENTLESS = ["pit-crew.spotter-call", "pit-crew.spotter-info"];
+function because(reason: string, events: readonly string[]): Record<string, string> {
+  return Object.fromEntries(events.map((event) => [event, reason]));
+}
 
-const silentAudio = new Proxy({}, { get: () => vi.fn() }) as unknown as Parameters<typeof initializeAudioScenarios>[1];
+/** What decides a contract: its event, or its own id for the ones fired by hand. */
+const keyOf = ({ id, event }: Pick<ContractReport, "id" | "event">): string => event ?? id;
 
-/** The contracts on a suspect event that are neither withheld nor on a counted event, and the undecided eventless ones. */
+/** The contracts neither withheld nor on a counted event. */
 function undecided(contracts: readonly Pick<ContractReport, "id" | "event">[]): string[] {
   return contracts
-    .filter(({ id, event }) => {
-      if (WITHHELD_CALLOUTS.has(id)) return false;
-
-      return event === null ? !EVENTLESS.includes(id) : SUSPECT_EVENT.test(event) && !(event in COUNTED_EVENTS);
-    })
-    .map(({ id, event }) => `${id} (${event ?? "no event"})`);
+    .filter((contract) => !WITHHELD_CALLOUTS.has(contract.id) && !(keyOf(contract) in COUNTED_EVENTS))
+    .map((contract) => `${contract.id} (${keyOf(contract)})`);
 }
+
+const silentAudio = new Proxy({}, { get: () => vi.fn() }) as unknown as Parameters<typeof initializeAudioScenarios>[1];
 
 describe("the callouts the daily summary withholds, against the registered catalog (#1883)", () => {
   let contracts: readonly ContractReport[];
@@ -73,40 +128,39 @@ describe("the callouts the daily summary withholds, against the registered catal
     _resetEventBus();
   });
 
-  it("decides every callout on an event that may tell of a stop or an incident", () => {
+  it("decides every registered callout", () => {
     expect(contracts.length).toBeGreaterThan(100);
     expect(undecided(contracts)).toEqual([]);
   });
 
-  it("control: finds a new callout on a stop or an incident, and one with no event", () => {
+  it("control: a callout on an event nobody has decided fails, however harmless it sounds", () => {
     expect(
       undecided([
         { id: "pit-crew.new-stop-line", event: "pitStop.completed" },
-        { id: "pit-crew.new-incident-line", event: "incident.occurred" },
+        { id: "pit-crew.new-lead-line", event: "raceLead.taken" as never },
         { id: "pit-crew.new-manual-line", event: null },
-        { id: "pit-crew.new-flag-line", event: "flag.blue.raised" },
+        { id: "pit-crew.new-blue-flag-line", event: "flag.blue.raised" },
       ]),
     ).toEqual([
       "pit-crew.new-stop-line (pitStop.completed)",
-      "pit-crew.new-incident-line (incident.occurred)",
-      "pit-crew.new-manual-line (no event)",
+      "pit-crew.new-lead-line (raceLead.taken)",
+      "pit-crew.new-manual-line (pit-crew.new-manual-line)",
     ]);
   });
 
   it("names no callout and no counted event the catalog does not have", () => {
     const ids = new Set(contracts.map(({ id }) => id));
-    const events = new Set(contracts.map(({ event }) => event));
+    const keys = new Set(contracts.map(keyOf));
 
     expect([...WITHHELD_CALLOUTS].filter((id) => !ids.has(id))).toEqual([]);
-    expect(Object.keys(COUNTED_EVENTS).filter((event) => !events.has(event as never))).toEqual([]);
-    expect(EVENTLESS.filter((id) => !ids.has(id))).toEqual([]);
+    expect(Object.keys(COUNTED_EVENTS).filter((key) => !keys.has(key))).toEqual([]);
   });
 
-  it("withholds no callout on a counted event", () => {
-    const both = contracts.filter(
-      ({ id, event }) => WITHHELD_CALLOUTS.has(id) && event !== null && event in COUNTED_EVENTS,
-    );
+  it("withholds the name of every withheld callout's event from the errors, and counts callouts on none of those", () => {
+    const events = contracts.filter(({ id }) => WITHHELD_CALLOUTS.has(id)).map(keyOf);
 
-    expect(both.map(({ id }) => id)).toEqual([]);
+    expect(events.filter((event) => !WITHHELD_EVENTS.has(event))).toEqual([]);
+    expect(Object.keys(COUNTED_EVENTS).filter((event) => WITHHELD_EVENTS.has(event))).toEqual([]);
+    expect(WITHHELD_EVENTS.has("pitStop.completed")).toBe(true);
   });
 });

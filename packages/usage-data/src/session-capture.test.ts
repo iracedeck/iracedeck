@@ -628,6 +628,34 @@ describe("SessionCapture — race events (#1883)", () => {
     expect(tires).toEqual({ ...NONE, tireStops: range });
   });
 
+  it.each([
+    ["incidents", { incidents1x: null, incidents2x: null, incidents4x: null }],
+    ["refuelling", { refuelStops: null }],
+    ["tires", { tireStops: null }],
+  ] as const)("a sim that cannot report %s leaves those empty, never none", (fact, empty) => {
+    const run = setup();
+
+    run.sim.raceFacts = { ...run.sim.raceFacts, [fact]: false };
+    run.open();
+    run.drive(3 * MINUTE);
+    run.sim.changeSession();
+    // One that arrives all the same does not turn the empty into a number.
+    run.open();
+    run.drive(3 * MINUTE);
+    run.sim.incident(1);
+    run.sim.pitStop({ refuelled: true, tiresChanged: true });
+    run.sim.changeSession();
+
+    expect(run.reports[0].raceEvents).toEqual({ ...NONE, ...empty });
+    expect(run.reports[1].raceEvents).toEqual({
+      ...NONE,
+      refuelStops: "1",
+      tireStops: "1",
+      incidents1x: "1-2",
+      ...empty,
+    });
+  });
+
   it("a stop that took both counts in both", () => {
     expect(eventsOf(({ sim }) => sim.pitStop({ refuelled: true, tiresChanged: true }))).toEqual({
       ...NONE,

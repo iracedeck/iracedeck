@@ -9,7 +9,14 @@
  * import its modules directly, and another package's test reaches
  * `describeContext` through `@iracedeck/usage-data/testing`. See `CLAUDE.md`.
  */
-export type { UsageActionDescriptor, UsageIncident, UsagePitStop, UsageSim, UsageSources } from "./types.js";
+export type {
+  UsageActionDescriptor,
+  UsageIncident,
+  UsagePitStop,
+  UsageRaceFacts,
+  UsageSim,
+  UsageSources,
+} from "./types.js";
 export { usageKeyOf } from "./usage-key.js";
 export { createUsageData, type UsageData, type UsageDataService } from "./usage-data-service.js";
 export { resolveUsageDataPath } from "./usage-file.js";

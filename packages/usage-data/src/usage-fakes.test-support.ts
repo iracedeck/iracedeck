@@ -8,7 +8,7 @@ import type { SessionDescriptor } from "@iracedeck/event-bus";
 
 import { UsageRecorder, type UsageRecorderOptions } from "./recorder.js";
 import type { Clock } from "./time.js";
-import type { UsageIncident, UsagePitStop, UsageSim } from "./types.js";
+import type { UsageIncident, UsagePitStop, UsageRaceFacts, UsageSim } from "./types.js";
 
 /** 2026-11-30 (a Monday) 12:00 UTC. */
 export const NOON_MONDAY = Date.parse("2026-11-30T12:00:00Z");
@@ -54,6 +54,7 @@ export interface FakeUsageSim extends UsageSim {
   units: UnitSystem | null;
   /** How often `isConnected()` was read: the sampling's positive control. */
   connectedReads: number;
+  raceFacts: UsageRaceFacts;
   tick(): void;
   changeSession(): void;
   incident(points: number, replaces?: number | null): void;
@@ -84,6 +85,7 @@ export function createFakeSim(): FakeUsageSim {
     onTrack: false,
     units: null,
     connectedReads: 0,
+    raceFacts: { incidents: true, refuelling: true, tires: true },
     getSessionDescriptor: () => sim.descriptor,
     isPlayerOnTrack: () => sim.onTrack,
     isConnected: () => {

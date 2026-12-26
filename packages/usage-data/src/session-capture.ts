@@ -74,7 +74,7 @@ import { z } from "zod";
 
 import type { UsageRecorder } from "./recorder.js";
 import { type Clock, isoWeekMonday, utcDateOf } from "./time.js";
-import type { UsageIncident, UsagePitStop, UsageSim } from "./types.js";
+import type { UsageIncident, UsagePitStop, UsageRaceFacts, UsageSim } from "./types.js";
 
 /** Ticks are sampled at most this often. */
 export const SAMPLE_INTERVAL_MS = 1_000;
@@ -146,25 +146,38 @@ const CountSchema = z.number().int().min(0);
 /** The player's own stops and incidents since the session opened (#1883). */
 const RaceCountsSchema = z
   .object({
-    /** Stops that took fuel; null once a stop's readings did not say, for the rest of the race. */
+    /** Stops that took fuel; null when the sim cannot say, or once a stop's readings did not, for the rest of the race. */
     refuelStops: CountSchema.nullable(),
     /** Stops that changed tires; null as above. */
     tireStops: CountSchema.nullable(),
-    incidents1x: CountSchema,
-    incidents2x: CountSchema,
-    incidents4x: CountSchema,
+    /** The incidents at their last value; null, all three, when the sim cannot say. */
+    incidents1x: CountSchema.nullable(),
+    incidents2x: CountSchema.nullable(),
+    incidents4x: CountSchema.nullable(),
   })
   .strict();
 
 type RaceCounts = z.output<typeof RaceCountsSchema>;
 
-const noRaceCounts = (): RaceCounts => ({
-  refuelStops: 0,
-  tireStops: 0,
-  incidents1x: 0,
-  incidents2x: 0,
-  incidents4x: 0,
-});
+/** The counts a race opens with: zero for what the sim reports, null for what it cannot. */
+function noRaceCounts({ incidents, refuelling, tires }: UsageRaceFacts): RaceCounts {
+  const from = (reported: boolean): number | null => (reported ? 0 : null);
+
+  return {
+    refuelStops: from(refuelling),
+    tireStops: from(tires),
+    incidents1x: from(incidents),
+    incidents2x: from(incidents),
+    incidents4x: from(incidents),
+  };
+}
+
+/** A count changed by `by`, one that cannot be told staying so. */
+const plus = (count: number | null, by: number): number | null => (count === null ? null : count + by);
+
+/** A count as its range, one that cannot be told staying null. */
+const asRange = <R>(count: number | null, rangeOf: (count: number) => R): R | null =>
+  count === null ? null : rangeOf(count);
 
 /** The count an incident of `points` goes to; null for a value the note has no field for. */
 function incidentCountOf(points: number | null): "incidents1x" | "incidents2x" | "incidents4x" | null {
@@ -237,11 +250,11 @@ function raceEventsOf({ descriptor, raceCounts }: OpenSession): RaceEvents | nul
   if (descriptor.kind !== "race" || raceCounts === undefined) return null;
 
   return {
-    refuelStops: raceCounts.refuelStops === null ? null : stopRangeOf(raceCounts.refuelStops),
-    tireStops: raceCounts.tireStops === null ? null : stopRangeOf(raceCounts.tireStops),
-    incidents1x: incidentRangeOf(raceCounts.incidents1x),
-    incidents2x: incidentRangeOf(raceCounts.incidents2x),
-    incidents4x: incidentRangeOf(raceCounts.incidents4x),
+    refuelStops: asRange(raceCounts.refuelStops, stopRangeOf),
+    tireStops: asRange(raceCounts.tireStops, stopRangeOf),
+    incidents1x: asRange(raceCounts.incidents1x, incidentRangeOf),
+    incidents2x: asRange(raceCounts.incidents2x, incidentRangeOf),
+    incidents4x: asRange(raceCounts.incidents4x, incidentRangeOf),
   };
 }
 
@@ -435,9 +448,9 @@ export class SessionCapture {
     const before = incidentCountOf(replaces);
     const now = incidentCountOf(points);
 
-    if (before !== null && replaces === this.lastIncident) counts[before] -= 1;
+    if (before !== null && replaces === this.lastIncident) counts[before] = plus(counts[before], -1);
 
-    if (now !== null) counts[now] += 1;
+    if (now !== null) counts[now] = plus(counts[now], 1);
 
     this.lastIncident = points;
   }
@@ -479,7 +492,7 @@ export class SessionCapture {
         lastSampleAt: now,
         drivenMs: 0,
         everOnTrack: onTrack,
-        raceCounts: noRaceCounts(),
+        raceCounts: noRaceCounts(this.sim.raceFacts),
       };
       this.lastIncident = null;
       this.recorder.noteSim(descriptor.sim);
