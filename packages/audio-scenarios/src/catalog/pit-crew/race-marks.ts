@@ -18,7 +18,9 @@
  * makes the older one untrue, playing or waiting. A mark may wait longer than
  * the engine's default ({@link RACE_MARK_MAX_QUEUE_WAIT_MS}), because a car
  * alongside holds the radio for the spotter, and its speak-time gate drops it
- * once the count has moved on, which on a short oval is within the wait. A
+ * once the count has moved on, which on a short oval is within the wait. The
+ * engine asks that gate once, so a mark cut after it began would come back
+ * unchecked: `dropWhenCut` ends it instead (a re-gated replay is #1774). A
  * full-course caution silences nothing here (the epic spec's decision 6).
  *
  * **Halfway.** A mark that falls on the race's midpoint arrives flagged
@@ -72,6 +74,7 @@ function raceMarkContract(
     base: "voice/{voice}",
     weight: WEIGHT.NORMAL,
     queueable: true,
+    dropWhenCut: true,
     family: "race-marks",
     supersedeGroup: "race-marks",
     maxQueueWaitMs: RACE_MARK_MAX_QUEUE_WAIT_MS,

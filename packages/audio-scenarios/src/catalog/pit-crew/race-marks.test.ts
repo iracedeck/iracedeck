@@ -180,6 +180,7 @@ describe("laps-to-go contracts (issue #1975)", () => {
         base: "voice/{voice}",
         weight: WEIGHT.NORMAL,
         queueable: true,
+        dropWhenCut: true,
         family: "race-marks",
         supersedeGroup: "race-marks",
       });
@@ -256,6 +257,26 @@ describe("laps-to-go contracts (issue #1975)", () => {
     flush(audio);
 
     expect(voiceClipsPlayed().slice(1)).toEqual(said);
+  });
+
+  it("does not repeat a mark an interrupt cut, since the count is not asked again", () => {
+    engine.defineScenario({
+      id: "test.alongside",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      base: "voice/{voice}",
+      weight: WEIGHT.PROXIMITY,
+      interrupt: true,
+      sequence: [{ clip: "test/chatter-01.mp3" }],
+    });
+    reach(10);
+    audio._triggerChannelEnd(AudioChannel.SFX); // the open tick; the mark itself is now playing
+    expect(voiceClipsPlayed()).toEqual([clip(10)]);
+
+    engine.fire("test.alongside");
+    flush(audio);
+
+    expect(voiceClipsPlayed()).toEqual([clip(10), `voice/${VOICE}/test/chatter-01.mp3`]);
   });
 
   it("drops a waiting mark once the lap count has moved on", () => {
