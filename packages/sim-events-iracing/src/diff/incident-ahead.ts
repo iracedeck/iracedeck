@@ -31,10 +31,18 @@
  *   already called. A crash next to a limping car somewhere else is a new one.
  *
  * Both are also taken when nothing is published: an incident around the player
- * while they are slow themselves, since they are in it, and one in range under
- * a local yellow, since the sim is then showing the driver the same thing. One
- * further on waits until the player drives, and everything waits while the
- * player is in the pit lane.
+ * while they are slow themselves, since they are in it; one in range under a
+ * local yellow, since the sim is then showing the driver the same thing; and
+ * one the player reaches within {@link INCIDENT_AHEAD_MIN_SECONDS}, since the
+ * line would end beside it. One further on waits until the player drives, and
+ * everything waits while the player is in the pit lane.
+ *
+ * **One call per corner** (issue #1979). A corner's section can hold two
+ * incidents further apart than the radius, and the driver would hear the same
+ * words twice. So a call takes in every other stopped car ahead in its corner,
+ * in range or not yet, and one that stops there within
+ * {@link INCIDENT_SAME_CORNER_S} of it. A later one is news again, by the same
+ * car too: a driver who crashes twice is called twice.
  *
  * **Silent phases** forget everything: a lone session, whose other cars are not
  * on the player's road; before the green and under a full-course caution, when
@@ -58,7 +66,7 @@
  *
  * All times are `SessionTime`.
  */
-import type { IncidentAhead, SimEventName } from "@iracedeck/event-bus";
+import { INCIDENT_AHEAD_MIN_SECONDS, type IncidentAhead, type SimEventName } from "@iracedeck/event-bus";
 import {
   Flags,
   hasFlag,
@@ -103,6 +111,9 @@ export const INCIDENT_RADIUS_M = 200;
 
 /** How long (s) a place is remembered once no used car is left there. Longer than a car takes to be confirmed after a gap. */
 export const INCIDENT_LINGER_S = 10;
+
+/** How long (s) after a call another incident in the same corner is still part of it. */
+export const INCIDENT_SAME_CORNER_S = 10;
 
 /** The longest gap (s) in the ticks that keeps what was published; after a longer one the road is taken as new. */
 export const INCIDENT_GAP_KEEP_S = 60;
@@ -381,9 +392,14 @@ function publishInRange(
   const flags = telemetry.SessionFlags;
   const localYellow = hasFlag(flags, Flags.Yellow) || hasFlag(flags, Flags.YellowWaving);
   const near = (a: number, b: number): boolean => apartMeters(a, b, trackLengthMeters) <= INCIDENT_RADIUS_M;
-  const locate = (cars: readonly PlacedCar[]): ReturnType<typeof locateAhead> =>
-    context.playerInPits ? null : locateAhead(cars, playerPct, context.cornerMarkers, trackLengthMeters);
-  const raised: IncidentAhead[] = [];
+  const locate = (cars: readonly PlacedCar[]): PlaceAhead | null => {
+    const place = context.playerInPits ? null : locateAhead(cars, playerPct, context.cornerMarkers, trackLengthMeters);
+
+    return place !== null && isInRange(place) ? place : null;
+  };
+  const candidates: Array<{ cars: readonly StoppedCar[]; fresh: readonly StoppedCar[]; ahead: PlaceAhead }> = [];
+
+  slice.calledCorners = slice.calledCorners.filter(({ at }) => now - at <= INCIDENT_SAME_CORNER_S);
 
   // From the first slow reading on, not only once confirmed: the player may come into range meanwhile.
   for (const [key, car] of Object.entries(slice.slow)) {
@@ -420,17 +436,39 @@ function publishInRange(
 
     if (ahead === null) continue;
 
-    useUp(slice, fresh, now);
-    raised.push({
-      ...ahead,
-      carCount: cars.length,
-      trigger: slice.slow[ahead.carIdx]!.seenOutOfRange ? "entered-range" : "crash",
-    });
+    if (ahead.distanceMeters < telemetry.Speed * INCIDENT_AHEAD_MIN_SECONDS) {
+      useUp(slice, fresh, now);
+      logger.debug(`Too close to call: car ${ahead.carIdx}, ${ahead.distanceMeters} m ahead`);
+      continue;
+    }
+
+    if (slice.calledCorners.some(({ startPct }) => startPct === ahead.corner?.startPct)) {
+      useUp(slice, fresh, now);
+      logger.debug(`Part of the call just made for its corner: car ${ahead.carIdx}`);
+      continue;
+    }
+
+    candidates.push({ cars, fresh, ahead });
   }
 
-  raised.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  candidates.sort((a, b) => a.ahead.distanceMeters - b.ahead.distanceMeters);
 
-  for (const data of raised) {
+  for (const { cars, fresh, ahead } of candidates) {
+    // Taken in by a nearer one in the same corner.
+    if (fresh.every(({ carIdx }) => slice.used[carIdx] !== undefined)) continue;
+
+    const others = alsoInCorner(slice, incidents, cars, ahead, context.cornerMarkers, playerPct);
+
+    useUp(slice, [...fresh, ...others], now);
+
+    if (ahead.corner !== null) slice.calledCorners.push({ startPct: ahead.corner.startPct, at: now });
+
+    const data: IncidentAhead = {
+      ...ahead,
+      carCount: cars.length + others.length,
+      trigger: slice.slow[ahead.carIdx]!.seenOutOfRange ? "entered-range" : "crash",
+    };
+
     emit({ event: "incidentAhead.raised", data });
     logger.info("Incident ahead");
     logger.debug(`At ${now.toFixed(1)} s: ${JSON.stringify(data)}`);
@@ -440,13 +478,52 @@ function publishInRange(
 /** A car and where it is on the lap. */
 type PlacedCar = { carIdx: number; pct: number };
 
-/** The first of an incident's new cars ahead and its place, or null when none of its cars is in range. */
+/** The car of an incident the player reaches first, and where it is. */
+type PlaceAhead = Omit<IncidentAhead, "carCount" | "trigger">;
+
+/** Whether a place ahead is near enough to call (module header, "In range"). */
+function isInRange({ distanceMeters, cornersAhead }: PlaceAhead): boolean {
+  return distanceMeters <= INCIDENT_RANGE_M || (cornersAhead !== null && cornersAhead <= INCIDENT_RANGE_CORNERS);
+}
+
+/**
+ * The unpublished cars of the other incidents that reach into the corner of
+ * the one at `ahead`, beyond it. Such an incident is taken whole, a car of it
+ * past the corner's end included, so no part of it is left to be called again.
+ */
+function alsoInCorner(
+  slice: IncidentAheadState,
+  incidents: readonly StoppedCar[][],
+  cars: readonly StoppedCar[],
+  { carIdx, corner }: PlaceAhead,
+  markers: readonly CornerMarker[] | null,
+  playerPct: number,
+): StoppedCar[] {
+  if (corner === null || markers === null) return [];
+
+  const first = cars.find((car) => car.carIdx === carIdx)!;
+  const reach = lapFractionAhead(playerPct, first.pct);
+
+  const isInCorner = ({ pct }: StoppedCar): boolean => {
+    const ahead = lapFractionAhead(playerPct, pct);
+
+    return ahead > reach && ahead <= 0.5 && cornerAt(pct, markers)?.startPct === corner.startPct;
+  };
+
+  return incidents
+    .filter((other) => other !== cars)
+    .map((other) => other.filter((car) => slice.used[car.carIdx] === undefined))
+    .filter((unpublished) => unpublished.some(isInCorner))
+    .flat();
+}
+
+/** The first of an incident's new cars ahead and its place, or null when all of its cars are behind. */
 function locateAhead(
   cars: readonly PlacedCar[],
   playerPct: number,
   markers: readonly CornerMarker[] | null,
   trackLengthMeters: number,
-): Omit<IncidentAhead, "carCount" | "trigger"> | null {
+): PlaceAhead | null {
   const [first] = cars
     .map(({ carIdx, pct }) => ({ carIdx, pct, ahead: lapFractionAhead(playerPct, pct) }))
     .filter(({ ahead }) => ahead <= 0.5)
@@ -463,10 +540,6 @@ function locateAhead(
         return start > 0 && start <= first.ahead;
       }).length
     : null;
-
-  if (distanceMeters > INCIDENT_RANGE_M && (cornersAhead === null || cornersAhead > INCIDENT_RANGE_CORNERS)) {
-    return null;
-  }
 
   return { carIdx: first.carIdx, distanceMeters, cornersAhead, corner: known ? cornerAt(first.pct, markers) : null };
 }
