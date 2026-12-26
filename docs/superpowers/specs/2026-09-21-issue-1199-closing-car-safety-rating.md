@@ -69,7 +69,7 @@ A car is announced once per **approach**. An approach ends when the car's road g
 
 **A line that is never played leaves the approach unannounced.** That covers an opt-in switched off, a caution, the racing-moment gate in `where:`, a gate refusal at speak time, an expansion that aborts, and a queued fire displaced from the single pending slot. Since the translator cannot know whether a line played, it offers the car again: while the same car stays nearest on a side, within 2.0 s and in the same approach, it re-emits every `CLOSING_CAR_REOFFER_S` (5 s). The audio layer drops every offer of an approach already announced, at `where:`, before any work. So a car whose line was lost to an incident moment is announced a few seconds later if it is still close. A driver who switches an opt-in on mid-battle hears the car on the next offer.
 
-**A line cut by the spotter counts as announced.** It had passed the gate, and the driver heard its start. It replays whole after the spotter, as decision 6 describes. If the car is no longer beside the player by then, the replay aborts and the approach stays announced.
+**A line cut by the spotter comes back, and counts as announced once it is heard whole.** It replays from the start after the spotter, as decision 6 describes. If the car is the nearest on neither side by then, the replay aborts and the approach stays announced: the driver heard the line begin and the car is no longer beside them. If the line is lost for any other reason (a full-course caution, an incident, another car's line taking its place, the Race Engineer switched off and on), the approach is unannounced again and the car is offered as usual.
 
 **Short tracks.** On a track whose lap is under about 20 s, no car can be more than 10 s away on the nearer side. Each car there is therefore announced once per session and driver. That is the 10 s rule applied as ruled, and is recorded here so nobody takes it for a bug.
 
@@ -158,7 +158,7 @@ There are two contracts on `closingCar.entered`, split by band so that each opt-
 - a non-null `driver` whose band is the contract's;
 - the racing-moment gate: `overtakeContextAllows` without its alongside clause, as a new sibling predicate in `overtake-gate.ts`. Being off track, crawling below 50 km/h, on pit road, or within ten seconds of an incident all suppress the line. A car alongside does not: that is the spotter's moment, and the focus floor already holds the line back until it passes.
 
-**`speakGate`** (#1138) has the description "The car is still the nearest car directly ahead or behind in the same approach, and no caution is out; speaking it marks this approach as announced." `admit` checks the caution, then checks the car and its approach id against `getRoadNeighbors()` (it admits when there is no snapshot), and calls `tryClaimApproach` last.
+**`speakGate`** (#1138) has the description "The car is still the nearest car directly ahead or behind in the same approach, and no caution is out; speaking it marks this approach as announced." `admit` checks the caution, then the rest of what `where:` asks about the moment (not finished, no incident just now), so a line that waited past the finish is not spoken, then checks the car and its approach id against `getRoadNeighbors()` (it admits when there is no snapshot), and calls `tryClaimApproach` last.
 
 **Vocabulary**, under the family name `closingCar`:
 
@@ -315,7 +315,7 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
   - the claim made only in `admit`, never in `where:`;
   - an announced approach not re-announced on the other side after a pass, and a new approach announced;
   - an approach left unannounced, and announced at the next offer, when the line was dropped by an opt-in, the caution, the racing-moment gate, a refused gate, an aborted expansion or a displaced queue;
-  - a line cut by the spotter counts as announced; its whole replay after release; the replay's abort once the car is gone;
+  - a line cut by the spotter replays whole after release and counts as announced; the replay's abort once the car is gone keeps the approach announced; a line lost for any other reason makes the approach unannounced again;
   - the live side after a pass;
   - both lines of one tick playing in order;
   - the iRating figure at 49, 50, 600, 949, 950, 999, 1,000, 1,100, 4,001, 4,049, 4,050, 4,051, 10,049 and 10,050;
