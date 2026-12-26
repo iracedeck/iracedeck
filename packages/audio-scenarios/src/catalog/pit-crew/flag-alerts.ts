@@ -299,7 +299,10 @@ const BLUE: ScenarioContract = {
       return true;
     },
     release: (event) => {
-      blueFlagLines = blueFlagLines.filter((line) => line.event !== event);
+      // Only the latest: two fires without an event look the same, and the first was heard.
+      const cut = blueFlagLines.findLastIndex((line) => line.event === event);
+
+      blueFlagLines = blueFlagLines.filter((_, i) => i !== cut);
     },
   },
 };

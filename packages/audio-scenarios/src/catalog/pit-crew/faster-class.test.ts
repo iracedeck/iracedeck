@@ -230,6 +230,14 @@ describe("the last call (issue #1119)", () => {
     expect(admits(LAST, last, 6000)).toBe(true);
   });
 
+  it("still counts it when both were fired without an event", () => {
+    blue.speakGate!.admit(contextOf(null, 0));
+    blue.speakGate!.admit(contextOf(null, 500));
+    blue.speakGate!.release!(null);
+    expect(admits(LAST, last, 4999)).toBe(false);
+    expect(admits(LAST, last, 5000)).toBe(true);
+  });
+
   it("is dropped once the car would be beside the driver as it is said", () => {
     const last = { call: "last", arrivalSeconds: 3 } as const;
 
