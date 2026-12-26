@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { RETIRED_SETTING_KEYS } from "./global-settings-migrations.js";
 import { GlobalSettingsSchema } from "./global-settings.js";
 
 /**
@@ -88,8 +89,8 @@ const COLUMNS: readonly string[] = ["owner", "default", "true", '"true"', "false
  * alone, and its test then prints the new pin to write in the same change;
  * nothing else ever moves it.
  */
-const RECORD_ROWS = 121;
-const RECORD_SHA256 = "f3743d43db7380f39066c15d1c83ab063ef7c18c943e01d4ab47356fc89d4ecd";
+const RECORD_ROWS = 142;
+const RECORD_SHA256 = "c6cda1131e65fe45caee66cbd83ee6200759ff973c398bf1f5c6273d2600c13f";
 
 /**
  * The columns a written row never changes, so the pin covers them: the default
@@ -119,7 +120,7 @@ const retiredKeys = Object.keys(baseline).filter(isRetired);
  * retired key live again. Retiring a key appends it here as well as marking
  * its row; an entry is never removed, because a retired key is never reused.
  */
-const RETIRED_KEYS: readonly string[] = [];
+const RETIRED_KEYS: readonly string[] = ["calloutEnabledFlagTenToGo", "calloutEnabledFlagFiveToGo"];
 
 const registryKeys: readonly string[] = CALLOUT_SETTING_KEYS;
 
@@ -231,8 +232,6 @@ describe("callout settings baseline (#1350, #1376)", () => {
     expect(family && calloutIdForKey(family, key)).toBe(calloutId);
   });
 
-  // One test over every retired row rather than one per row, so the rule is
-  // in the run while no key has been retired yet.
   it("every retired key is gone from the registry and from the schema's defaults", () => {
     const defaults = GlobalSettingsSchema.parse({});
 
@@ -247,6 +246,12 @@ describe("callout settings baseline (#1350, #1376)", () => {
         Object.hasOwn(defaults, key),
         `${key} is marked "retiredBy": "${retiredBy}" in ${BASELINE_FILE} but GlobalSettingsSchema still defaults it`,
       ).toBe(false);
+    }
+  });
+
+  it("every retired key is deleted from the settings file", () => {
+    for (const key of retiredKeys) {
+      expect(RETIRED_SETTING_KEYS, `${key} is retired but RETIRED_SETTING_KEYS does not delete it`).toContain(key);
     }
   });
 

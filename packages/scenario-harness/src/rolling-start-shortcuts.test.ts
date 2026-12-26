@@ -312,7 +312,12 @@ describe("the rolling-start shortcuts (issue #1167)", () => {
       expect(lineup?.anchor === "grid" && lineup.line !== null).toBe(foresawLane);
       // Both answers occur across the presets, so neither side is a constant.
       expect([foresawGrid, foresawLane]).toEqual(
-        { "race-oval": [true, true], race: [true, false], "race-multi-class": [true, false] }[preset] ?? [false, false],
+        {
+          "race-oval": [true, true],
+          race: [true, false],
+          "race-multi-class": [true, false],
+          "race-car-numbers": [true, false],
+        }[preset] ?? [false, false],
       );
     },
   );

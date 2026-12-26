@@ -154,7 +154,7 @@ export const GlobalSettingsSchema = z
      *
      * Default: false, for everyone (Niklas, 2026-11-02). It replaces the
      * retired `disableWhenDisconnected`, whose value deliberately does not
-     * carry over (see `cleanupRetiredDisconnectedSetting`). Uses the standard
+     * carry over (see `cleanupRetiredSettings`). Uses the standard
      * string/boolean coercion (#896) so a persisted string value can't abort
      * the whole settings parse.
      */

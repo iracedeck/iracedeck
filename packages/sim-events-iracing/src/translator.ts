@@ -1134,6 +1134,19 @@ export function getTrackDirection(): TrackDirection {
 }
 
 /**
+ * Whether the player's session is on an oval, dirt ovals included (issue
+ * #934): {@link isOvalTrack} over the live session info, the same test the
+ * caution lines name their lanes by, so two wordings can never disagree about
+ * one track. `null` when the translator isn't initialized or there is no
+ * session info, which is not an answer of "road course".
+ */
+export function getPlayerOnOvalTrack(): boolean | null {
+  const sessionInfo = (instance?.controller.getSessionInfo() ?? null) as Record<string, unknown> | null;
+
+  return sessionInfo === null ? null : isOvalTrack(sessionInfo);
+}
+
+/**
  * Rolling fuel consumption statistics over the validated per-lap fuel history
  * (issue #465): the most recent valid lap's usage, the mean over the last
  * `windowLaps` valid laps, and how many laps actually contributed. Values are
@@ -1813,6 +1826,24 @@ export function getLiveCarPosition(carIdx: number): LivePosition | null {
   const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
 
   return carPositionInOrder(readCanonicalOrder(instance, telemetry, sessionInfo), telemetry, sessionInfo, carIdx);
+}
+
+/**
+ * One car's number exactly as the session spells it ("09" stays "09"), for a
+ * callout that names the car its event is about (issue #1172). Read through
+ * the SDK's own session-info reader, which knows the quoted, unquoted (#869)
+ * and blank shapes. `null` when the translator is not running, the session
+ * holds no such car or no number for it, and for the pace car, which no
+ * callout names by number.
+ */
+export function getCarNumber(carIdx: number): string | null {
+  if (!instance) return null;
+
+  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  if (carIdx === resolvePaceCarIdx(sessionInfo)) return null;
+
+  return getCarNumberFromSessionInfo(sessionInfo, carIdx);
 }
 
 /**

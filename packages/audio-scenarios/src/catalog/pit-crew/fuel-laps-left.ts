@@ -11,10 +11,12 @@
  * scheduled; WHAT is said lives in the active voice's `callouts.json` under
  * the same ids (`scenarios["pit-crew.fuel-laps-left-3"]`, …), paired at
  * `setScripts` time. Each line is a single pool the script addresses
- * directly as `pool:fuel/<base>`; no vocabulary is needed, since the count is
+ * directly as `pool:fuel/<base>`. The count needs no vocabulary: it is
  * decided by the contract's `where:` before the script is ever read — a
  * count is a contract, not a variable, so a pack can phrase the three-lap
- * warning differently from the ten-lap one.
+ * warning differently from the ten-lap one. The lines that tell the driver to
+ * stop, or that no stop is needed, branch on `track.isOval` (`track.ts`, issue
+ * #934): oval drivers say "pit" where road drivers say "box".
  *
  * **Scheduling.** `family: "fuel"` so a fresher count supersedes an in-flight
  * one (a rapid estimate drop never plays two stale counts back-to-back).
@@ -292,6 +294,9 @@ export const FUEL_LAPS_LEFT_CLIP_SOURCES: readonly { group: "fuel"; base: string
   { group: "fuel", base: "laps-left-3" },
   { group: "fuel", base: "laps-left-2" },
   { group: "fuel", base: "laps-left-1" },
+  { group: "fuel", base: "laps-left-1-oval" },
   { group: "fuel", base: "laps-left-box" },
+  { group: "fuel", base: "laps-left-box-oval" },
   { group: "fuel", base: "race-covered" },
+  { group: "fuel", base: "race-covered-oval" },
 ];

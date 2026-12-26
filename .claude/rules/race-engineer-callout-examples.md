@@ -13,9 +13,9 @@ paths:
 ---
 # Race Engineer Callout — Reference Implementations
 
-Worked precedents for the how-to in `@.claude/rules/race-engineer-callouts.md`. Each entry names the pattern a past callout established and the reusable lesson — consult one when a new callout needs a variation the checklist doesn't cover.
+Worked precedents for the how-to in `@.claude/rules/race-engineer-callouts.md`. Consult one when a new callout needs a variation the checklist doesn't cover.
 
-**This file is only the index. The entries live in `docs/race-engineer-callout-examples/`, one file each: find the kind of change you are making under the headings below and open the files its lines name.** The index loads with the Race Engineer paths; the entries do not, so read the one you need rather than working from its line here (#1745).
+**This file is only the index. The entries live in `docs/race-engineer-callout-examples/`, one file each: find the kind of change you are making under the headings below and open the files its lines name.** Only the index loads by itself, so read the entry rather than working from its line (#1745).
 
 Entries record what was wired at the time: where one names an opt-in's per-family key map, its Zod field, its checkbox row or a per-family `get<Family>CalloutEnabled` parameter of `registerPitCrew`, today that is one entry in the `@iracedeck/callout-settings` registry and the family's `enabledIn(...)` gate — steps 5 and 6 of the checklist (#1350). A line that says an entry was superseded, corrected or refined names the entry that holds today's design: read both.
 
@@ -78,6 +78,12 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1925-start-review.md` — **Start review** (#1925): the translator publishes facts, the contract grades them and re-grades at speak time; a case resolver stashes the stamp's number.
 - `943-places-gained-on-pitted-cars.md` — **Pitted-car gains** (#943): withhold a crossing's event by its cause; extends #603, refines #597; extended by #1728.
 
+## Race distance
+
+- `1975-laps-to-go-marks.md` — **Laps to go** (#1975): one contract per mark from a constant the translator shares, and retiring a callout end to end; extended by #1976 and #1977.
+- `1976-time-to-go-marks.md` — **Time to go** (#1976): extends #1975 — a uniform set under one opt-in is one contract with a var; extended by #1977.
+- `1977-halfway.md` — **Halfway** (#1977): extends #1975 and #1976 — silences another family's mark on the same number only while it is really said.
+
 ## Opponents, gaps and traffic
 
 - `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936, refined by #1728.
@@ -85,6 +91,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload.
 - `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572.
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
+- `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): #1127's pattern; the numbered branch is required.
 - `1113-approaching-traffic-on-a-rejoin-and.md` — **Traffic on a rejoin and at pit exit** (#1113): a class-consistent arrival model, bands that alert rather than instruct, sentence pools; the rejoin half is behind a dev flag.
 - `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): own memory on a shared measurement; hand off to a flag in the `speakGate`.
 
@@ -123,6 +130,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `880-timed-race-coverage-estimate-positive-reassurance.md` — **Timed-race coverage + reassurance** (#880): estimate laps the sim doesn't give; speak a suppression as one positive line; leader bound superseded by #1405; extended by #936, #1702.
 - `1405-fuel-race-coverage-at-the-finish.md` — **Fuel coverage at the finish** (#1405): refines #866/#880 — one end-of-race crossing model with each consumer's own fallback; coverage judged on the raw tank; extended by #1702.
 - `1702-the-fuel-countdown-in-every-session.md` — **Fuel countdown in every session** (#1702): extends #838 — the first user-selectable session filter, on the Race Engineer side, and a qualifier field on `SessionClass`.
+- `934-oval-pit-wording.md` — **"Pit" on ovals** (#934): refines #838 — wording by track is a script `if` on `track.isOval`, not a contract.
 
 ## Incidents and damage
 
@@ -165,4 +173,4 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 ## Adding an entry
 
-Every new callout, and every change that establishes a new pattern, adds one file `docs/race-engineer-callout-examples/<issue>-<slug>.md` (the issue number without a leading zero, then lowercase words joined by single hyphens) and one line in the right group above, in the same change. The file is `# <title>`, a blank line, the pointer line `` A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it. ``, a blank line, then the entry: the issue, the pattern it established and the reusable lesson. The index line is `` - `<file>` — **<short name>** (#<issue>): <the pattern, in one clause or sentence>. ``, kept under about 250 characters; it names any entry it refines, corrects, supersedes or extends, and the older entry gets a note pointing at it in two places: its index line (`refined by #<n>`, `corrected by #<n>`, …) and one last paragraph of its file, `` *Later:* #<n> refined this — see `<file>`. `` (several as `` *Later:* #<n> refined this (`<file>`); #<m> corrected its <part> (`<file>`). ``), extended when the next one lands rather than written twice. A file goes in exactly one group; when no heading fits, add one named for the kind of change. `scripts/claude-on-demand-load.test.mjs` checks that this index and the folder match. Never put the entries under `.claude/rules/`: Claude Code loads that tree recursively, so they would load whole again.
+Every new callout, and every change that establishes a new pattern, adds in the same change one file `docs/race-engineer-callout-examples/<issue>-<slug>.md` (no leading zero, then lowercase words joined by single hyphens) and one line in one group above; when no heading fits, add one named for the kind of change. The file is `# <title>`, a blank line, the pointer line `` A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it. ``, a blank line, then the entry: the issue, the pattern it established and the reusable lesson. The index line is `` - `<file>` — **<short name>** (#<issue>): <the pattern, in one clause or sentence>. ``, kept under about 250 characters; it names any entry it refines, corrects, supersedes or extends, and the older entry gets a note pointing at it in two places: its index line (`refined by #<n>`, `corrected by #<n>`, …) and one last paragraph of its file, `` *Later:* #<n> refined this — see `<file>`. `` (several as `` *Later:* #<n> refined this (`<file>`); #<m> corrected its <part> (`<file>`). ``), extended when the next one lands. `scripts/claude-on-demand-load.test.mjs` checks that this index and the folder match. Never put the entries under `.claude/rules/`, which loads whole.

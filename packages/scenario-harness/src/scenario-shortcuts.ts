@@ -28,6 +28,8 @@ import {
 } from "@iracedeck/audio-scenarios/pit-crew";
 import {
   OpponentPenaltyFlag,
+  RACE_LAPS_REMAINING_MARKS,
+  RACE_TIME_REMAINING_MARKS,
   type RaceStartSnapshot,
   type SimEventName,
   type StartCountdownSeconds,
@@ -96,7 +98,8 @@ type ScenarioShortcutBase = {
    * session naming the player's car at the index its field writes it into,
    * and a connected mock SDK) and the Fuel buttons (a session the Race
    * Engineer can classify, a race for "Enough fuel to finish", and a
-   * connected mock SDK, issue #1702).
+   * connected mock SDK, issue #1702; an oval too for the three oval ones,
+   * issue #934).
    */
   requires?: readonly ShortcutPrecondition[];
 };
@@ -442,6 +445,17 @@ export const AT_RACING_SPEED: TelemetryStep = {
   patch: { IsOnTrack: true, PlayerTrackSurface: TrkLoc.OnTrack, Speed: 40 },
   tick: true,
 };
+
+/**
+ * Which car a Gaps button names, by session preset (issue #1172). The number is
+ * read from the session info when the line is spoken, for the `carIdx` the
+ * button publishes: 3 ahead, 5 behind. `race-car-numbers.json` is `race.json`
+ * with those two cars renumbered, for the spellings `race.json` lacks.
+ */
+const GAP_AHEAD_NOTE =
+  "Names car nineteen with the race session preset and car oh nine with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
+const GAP_BEHIND_NOTE =
+  "Names car eight with the race session preset and car one oh five with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
 
 /**
  * An overtake or gap shortcut, put on track at racing speed before it
@@ -3706,6 +3720,10 @@ const FUEL_RACE_COVERED_REQUIRES: readonly ShortcutPrecondition[] = [
 const FUEL_SESSION_NOTE =
   'Heard in every session kind the "Speak in" toggles leave on (Race, Practice, Qualifying and Test, all on by default; here they are the "Fuel countdown: speak in …" checkboxes in Global Settings). Apply a session preset first ("practice", "testing", "qualifying", "lone-qualifying", "race" or "race-oval") and connect the mock SDK: with no session info the Race Engineer cannot tell which kind of session it is and speaks no fuel line.';
 
+/** What the three oval Fuel buttons' descriptions end on (issue #934). */
+const FUEL_OVAL_NOTE =
+  'Apply the "race-oval" session preset first and connect the mock SDK. To hear the road-course wording, apply "race" and press the button without "oval"; the wording follows the preset\'s track, so that button says "pit" too while "race-oval" is applied.';
+
 /**
  * Fuel burned per lap in {@link FUEL_COUNTDOWN_RUN}, in liters. Any positive
  * figure gives the same counts; this one is a plausible GT3 lap.
@@ -4301,8 +4319,6 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // speaks only while the translator holds a formation.
   ONE_LAP_TO_GREEN_SHORTCUT,
   flag("Green Held", "flag.green-held.raised"),
-  flag("Ten to Go", "flag.ten-to-go.raised"),
-  flag("Five to Go", "flag.five-to-go.raised"),
   flag("Disqualify", "flag.disqualify.raised"),
   // The furled pair is gated at SPEAK time on the live `SessionFlags` Furled
   // bit (issue #669): the raise speaks only while the bit is still up, and the
@@ -6332,7 +6348,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-ahead-closing",
     category: "Gaps",
     label: "Trend: closing on car ahead",
-    description: "Contact projection entered the horizon — we're catching the car ahead.",
+    description: `Contact projection entered the horizon — we're catching the car ahead. ${GAP_AHEAD_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "ahead", direction: "closing", gapSeconds: 1.8, ratePerLap: -0.8, lapsToContact: 2.3, carIdx: 3 },
   }),
@@ -6340,7 +6356,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-ahead-opening",
     category: "Gaps",
     label: "Trend: car ahead pulling away",
-    description: "Breakaway — we're losing touch with the car ahead.",
+    description: `Breakaway — we're losing touch with the car ahead. ${GAP_AHEAD_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "ahead", direction: "opening", gapSeconds: 3.1, ratePerLap: 0.9, carIdx: 3 },
   }),
@@ -6348,7 +6364,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-behind-closing",
     category: "Gaps",
     label: "Trend: car behind gaining",
-    description: "Contact projection entered the horizon — the car behind is closing in.",
+    description: `Contact projection entered the horizon — the car behind is closing in. ${GAP_BEHIND_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "behind", direction: "closing", gapSeconds: 1.4, ratePerLap: -0.6, lapsToContact: 2.3, carIdx: 5 },
   }),
@@ -6356,7 +6372,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-behind-opening",
     category: "Gaps",
     label: "Trend: dropping the car behind",
-    description: "Breakaway — we're pulling away from the car behind.",
+    description: `Breakaway — we're pulling away from the car behind. ${GAP_BEHIND_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "behind", direction: "opening", gapSeconds: 2.8, ratePerLap: 0.8, carIdx: 5 },
   }),
@@ -6364,7 +6380,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-threshold-ahead",
     category: "Gaps",
     label: "Caught the car ahead (threshold)",
-    description: "Live gap ahead first dropped under the alert threshold.",
+    description: `Live gap ahead first dropped under the alert threshold. ${GAP_AHEAD_NOTE}`,
     event: "gap.thresholdCrossed",
     data: { side: "ahead", gapSeconds: 0.9, thresholdSeconds: 1.0, carIdx: 3 },
   }),
@@ -6372,10 +6388,81 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-threshold-behind",
     category: "Gaps",
     label: "Car behind within threshold",
-    description: "Live gap behind first dropped under the alert threshold.",
+    description: `Live gap behind first dropped under the alert threshold. ${GAP_BEHIND_NOTE}`,
     event: "gap.thresholdCrossed",
     data: { side: "behind", gapSeconds: 0.8, thresholdSeconds: 1.0, carIdx: 5 },
   }),
+
+  // ── Race Distance (epic #939) ──
+  // One button per laps-to-go mark (issue #1975), published past the
+  // translator. Like the race flags, each line needs a race and a live car, so
+  // apply the race session preset and the hot-lap telemetry preset first. Fire
+  // two in a row to hear the newer mark replace the older one.
+  // A mark is dropped when the lap count has moved off it, so each button takes a
+  // count typed into the mock away first.
+  ...RACE_LAPS_REMAINING_MARKS.map((count): BusEventShortcut => ({
+    id: `race-laps-left-${count}`,
+    category: "Race Distance",
+    label: `${count} laps to go`,
+    description: `The leader starts a lap with ${count} laps to go. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${count === 10 || count === 5 ? "" : `, and switch "${count} laps to go" on (it ships off)`}. Clears the lap count (SessionLapsRemainEx).`,
+    event: "race.lapsRemaining.crossed",
+    data: { count, atHalfway: false },
+    telemetryPatch: { SessionLapsRemainEx: null },
+  })),
+  // The time marks (issue #1976), every full hour with a button of its own so
+  // each hour's line can be heard. The call is dropped when the clock is past
+  // its mark, so each button takes the mock's own clock away first.
+  ...RACE_TIME_REMAINING_MARKS.map((minutes): BusEventShortcut => {
+    const hours = minutes / 60;
+    const hourly = Number.isInteger(hours);
+    const left = hourly ? `${hours} hour${hours === 1 ? "" : "s"}` : `${minutes} minutes`;
+    const shipsOn = hourly || [30, 10, 5].includes(minutes);
+
+    return {
+      id: `race-time-left-${minutes}`,
+      category: "Race Distance",
+      label: `${left} to go`,
+      description: `The race clock reaches ${left}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${shipsOn ? "" : `, and switch "${left} to go" on (it ships off)`}. Clears the session clock (SessionTimeRemain).`,
+      event: "race.timeRemaining.crossed",
+      data: { minutes, atHalfway: false },
+      telemetryPatch: { SessionTimeRemain: null },
+    };
+  }),
+  // Halfway (issue #1977): one button per kind of amount, one with no amount
+  // to say, and one mark on the midpoint, which the halfway call silences.
+  ...(
+    [
+      ["laps-15", "Halfway, 15 laps left", "laps", 15, "Both sentences play"],
+      ["laps-37", "Halfway, 37 laps left", "laps", 37, "The nearest amount is said, about thirty five"],
+      ["minutes-15", "Halfway, 15 minutes left", "minutes", 15, "Both sentences play"],
+      ["minutes-90", "Halfway, an hour and a half left", "minutes", 90, "Both sentences play"],
+      [
+        "minutes-3",
+        "Halfway, 3 minutes left",
+        "minutes",
+        3,
+        "Too little for an amount, so only the opening line plays",
+      ],
+    ] as const
+  ).map(([id, label, unit, remaining, heard]): BusEventShortcut => ({
+    id: `race-halfway-${id}`,
+    category: "Race Distance",
+    label,
+    description: `The race is half done with ${remaining} ${unit} left. ${heard}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the lap count and the session clock (SessionLapsRemainEx, SessionTimeRemain).`,
+    event: "race.halfway.crossed",
+    data: { unit, remaining },
+    telemetryPatch: { SessionLapsRemainEx: null, SessionTimeRemain: null },
+  })),
+  {
+    id: "race-time-left-30-at-halfway",
+    category: "Race Distance",
+    label: "30 minutes to go, at halfway",
+    description:
+      'The 30-minute mark on the middle of an hour\'s race. Silent while "Halfway through the race" is on, since that call says the number, and heard when it is off. Apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).',
+    event: "race.timeRemaining.crossed",
+    data: { minutes: 30, atHalfway: true },
+    telemetryPatch: { SessionTimeRemain: null },
+  },
 
   // ── Fuel (issue #838) ──
   // Fire each laps-of-fuel-left count directly so you hear the clip without
@@ -6412,6 +6499,36 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "fuel.lapsLeft.raceCovered",
     data: {},
     requires: FUEL_RACE_COVERED_REQUIRES,
+  },
+  // The oval wording of the three lines above that say "box" on a road course
+  // (issue #934). The same events: the track in the session preset is what the
+  // script branches on, so these differ only in requiring an oval.
+  {
+    id: "fuel-laps-left-1-oval",
+    category: "Fuel",
+    label: "1 lap of fuel left, oval",
+    description: `The one-lap warning on an oval: "Plan to pit." in place of "Plan to box." (Short callouts says the same line on both). ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.crossed",
+    data: { count: 1, lapsLeft: 1.4 },
+    requires: [...FUEL_COUNTDOWN_REQUIRES, "oval-track"],
+  },
+  {
+    id: "fuel-laps-left-box-oval",
+    category: "Fuel",
+    label: "Pit this lap, oval",
+    description: `The count-0 call on an oval: "Pit this lap for fuel. Pit this lap." in place of "Box this lap for fuel. Box this lap." ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.crossed",
+    data: { count: 0, lapsLeft: 0.4 },
+    requires: [...FUEL_COUNTDOWN_REQUIRES, "oval-track"],
+  },
+  {
+    id: "fuel-race-covered-oval",
+    category: "Fuel",
+    label: "Enough fuel to finish, oval",
+    description: `The enough-fuel confirmation on an oval: "No need to pit for fuel." in place of "No need to box for fuel." (Short callouts says the same line on both). A race line, like its road version. ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.raceCovered",
+    data: {},
+    requires: [...FUEL_RACE_COVERED_REQUIRES, "oval-track"],
   },
   FUEL_COUNTDOWN_RUN,
 
