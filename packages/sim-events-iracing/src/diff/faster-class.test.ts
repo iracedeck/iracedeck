@@ -228,6 +228,13 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(ids).toEqual([1, 2]);
     });
 
+    it("is not called twice for a first call from further off than a figure can name", () => {
+      const { run, calls } = driver(30);
+
+      run(0, 40, (t) => [{ carIdx: 1, eta: 50 - t * 0.9 }]);
+      expect(calls.filter((call) => call.includes("first"))).toHaveLength(1);
+    });
+
     it("does not get one for a moment further off", () => {
       const { run, calls } = driver();
 
@@ -239,11 +246,18 @@ describe("diffFasterClass (issue #1119)", () => {
   });
 
   describe("the last call", () => {
-    it("comes with the car right behind whatever its pace, once", () => {
+    it("comes with a car that has come right behind, whatever its pace since, once", () => {
       const { run, calls } = driver();
 
-      run(0, 60, () => [{ carIdx: 1, eta: 6.9, trend: "steady" }]);
+      run(0, 60, (t) => [{ carIdx: 1, eta: Math.max(6.9, 9 - t), trend: "steady" }]);
       expect(calls).toEqual(["1 last 7 between 0"]);
+    });
+
+    it.each([null, "opening"] as const)("is not made about a car the player has just passed, its trend %s", (trend) => {
+      const { run, calls } = driver();
+
+      run(0, 20, (t) => [{ carIdx: 1, eta: 0.5 + t, trend }]);
+      expect(calls).toEqual([]);
     });
 
     it("is not made about a car that is dropping back, unless it is right behind", () => {
@@ -378,6 +392,63 @@ describe("diffFasterClass (issue #1119)", () => {
         "3 last 7 between 0",
       ]);
       expect(ids).toEqual([1, 1, 1, 1]);
+    });
+
+    it("does not call a follower again that was long in view before the group was called", () => {
+      const { run, calls } = driver();
+
+      run(0, 124, (t) =>
+        [
+          { carIdx: 1, eta: 95 - t },
+          { carIdx: 2, eta: 124 - t },
+        ].filter(({ eta }) => eta > 0),
+      );
+      expect(calls.filter((call) => call.includes("first"))).toEqual(["1 first 20 between 0 +2"]);
+    });
+
+    it("goes on about the group when another of its cars takes the lead", () => {
+      const { run, calls } = driver(25);
+
+      run(0, 5, (t) => [
+        { carIdx: 1, eta: 30 - t, between: 2 },
+        { carIdx: 2, eta: 32 - t, between: 3 },
+      ]);
+      run(5, 12, (t) => [
+        { carIdx: 2, eta: 29 - t, between: 1 },
+        { carIdx: 1, eta: 31 - t, between: 2 },
+      ]);
+      expect(calls).toEqual(["1 first 30 between 2 +2", "2 update 23 between 1 +1"]);
+    });
+
+    it("goes on about the car it called while one that had its last call sits behind the player", () => {
+      const { run, calls } = driver(25);
+
+      run(0, 32, (t) => [
+        { carIdx: 1, eta: Math.max(5, 9 - t), trend: "steady" },
+        { carIdx: 2, eta: Math.max(20, 60 - t * 2) + 15.5 - Math.max(0, t - 20), between: t < 30 ? 2 : 1 },
+      ]);
+      expect(calls.map((call) => call.slice(0, 8))).toContain("2 update");
+    });
+
+    it("takes over from the car the driver was told about, not from a follower", () => {
+      const { run, calls } = driver(25);
+
+      // Car 5 leads car 3; car 9 joins behind them, held back, and passes both.
+      run(0, 1, (t) => [
+        { carIdx: 5, eta: 30 - t, between: 2 },
+        { carIdx: 3, eta: 32 - t, between: 3 },
+      ]);
+      run(1, 5, (t) => [
+        { carIdx: 5, eta: 30 - t, between: 2 },
+        { carIdx: 3, eta: 32 - t, between: 3 },
+        { carIdx: 9, eta: 34 - t, between: 4 },
+      ]);
+      run(5, 12, (t) => [
+        { carIdx: 9, eta: 28 - t, between: 1 },
+        { carIdx: 5, eta: 30 - t, between: 2 },
+        { carIdx: 3, eta: 32 - t, between: 3 },
+      ]);
+      expect(calls).toEqual(["5 first 30 between 2 +3", "9 update 22 between 1 +5 +3"]);
     });
 
     it("leaves a car that is not closing out of the group, and ends it at a longer gap", () => {

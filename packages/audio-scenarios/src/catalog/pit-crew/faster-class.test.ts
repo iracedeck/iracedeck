@@ -81,9 +81,16 @@ describe("the faster-class contracts (issue #1119)", () => {
         queueable: true,
         dropWhenCut: true,
         maxQueueWaitMs: 4000,
-        supersedeGroup: "faster-class",
       });
     }
+
+    // A first call about the next car must not take a waiting last call's place.
+    expect(FASTER_CLASS_CONTRACTS.map((c) => c.supersedeGroup)).toEqual([
+      "faster-class",
+      "faster-class",
+      "faster-class",
+      "faster-class-last",
+    ]);
   });
 
   it("say when a car arrives only with ten seconds to go as the line starts", () => {
@@ -129,7 +136,7 @@ describe("the faster-class contracts (issue #1119)", () => {
       getSessionClass: () => null,
       getStandingStart: () => false,
     }).contracts.find((c) => c.id === "pit-crew.flag-blue")!;
-    const last = { call: "last", arrivalSeconds: 6, firstCallId: null } as const;
+    const last = { call: "last", arrivalSeconds: 10, firstCallId: null } as const;
 
     expect(admits(LAST, last)).toBe(true);
     expect(blue.speakGate!.admit(contextOf(null, 1000))).toBe(true);
@@ -138,6 +145,15 @@ describe("the faster-class contracts (issue #1119)", () => {
     expect(admits(LAST, last, 6000)).toBe(true);
     // The first call says more than the flag does.
     expect(admits(FIRST, {}, 1000)).toBe(true);
+  });
+});
+
+describe("the last call (issue #1119)", () => {
+  it("is dropped once the car would be beside the driver as it is said", () => {
+    const last = { call: "last", arrivalSeconds: 3 } as const;
+
+    expect(admits(LAST, last, 2000)).toBe(true);
+    expect(admits(LAST, last, 2001)).toBe(false);
   });
 });
 

@@ -15,8 +15,8 @@
  * **Never stale.** The seconds are worked out when the line starts, for the
  * moment they are heard, and a line that would start with less than
  * {@link FASTER_CLASS_MIN_ARRIVAL_MS} to go is dropped. A call waits
- * {@link FASTER_CLASS_MAX_QUEUE_WAIT_MS} at most, a newer one replaces it, and
- * one an interrupt cuts is gone.
+ * {@link FASTER_CLASS_MAX_QUEUE_WAIT_MS} at most, a newer one replaces it unless
+ * it is a last call, and one an interrupt cuts is gone.
  *
  * **Nothing out of the blue.** "Two cars." means something only to a driver who
  * heard the first call, so an update and a held-up line are dropped unless the
@@ -50,6 +50,9 @@ export const FASTER_CLASS_MAX_QUEUE_WAIT_MS = 4000;
 
 /** A line that names the arrival is dropped with less than this to go when it would start. */
 export const FASTER_CLASS_MIN_ARRIVAL_MS = TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS * 1000;
+
+/** The last call is dropped with less than this to go: the car would be alongside as it is said. */
+export const FASTER_CLASS_LAST_MIN_ARRIVAL_MS = 1000;
 
 /** How long after a spoken blue-flag call the last call would only repeat it. */
 export const FASTER_CLASS_BLUE_FLAG_MS = 5000;
@@ -203,7 +206,8 @@ function fasterClassContract(
     queueable: true,
     dropWhenCut: true,
     maxQueueWaitMs: FASTER_CLASS_MAX_QUEUE_WAIT_MS,
-    supersedeGroup: "faster-class",
+    // A first call about the next car never takes the place of a waiting last call.
+    supersedeGroup: call === "last" ? "faster-class-last" : "faster-class",
     description,
     when: {
       event: "traffic.fasterClassClosing",
@@ -267,8 +271,11 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
     "last",
     "The faster car will be with you in about six seconds, or is within seven tenths of a second, with or without a first call; not while a car is beside you or within five seconds of the last such call.",
     {
-      description: "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you.",
-      admit: (ctx) => !wasBlueFlagSpokenWithin(FASTER_CLASS_BLUE_FLAG_MS, ctx.now),
+      description:
+        "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you, or if the car would be beside you by the time the line starts.",
+      admit: (ctx) =>
+        !wasBlueFlagSpokenWithin(FASTER_CLASS_BLUE_FLAG_MS, ctx.now) &&
+        (arrivalMs(ctx) ?? 0) >= FASTER_CLASS_LAST_MIN_ARRIVAL_MS,
     },
   ),
 ];
