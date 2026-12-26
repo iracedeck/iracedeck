@@ -107,6 +107,21 @@ describe("diffFlags — first-tick seeding", () => {
   });
 });
 
+describe("diffFlags — iRacing's own laps-to-go bits (issue #1975)", () => {
+  it.each([
+    ["TenToGo", Flags.TenToGo],
+    ["FiveToGo", Flags.FiveToGo],
+  ])("publishes nothing for %s: the laps to go are race.lapsRemaining.crossed's", (_name, bit) => {
+    const state = createFlagsState();
+    state.initialized = true;
+
+    const { events, emit } = collect();
+    diffFlags(state, tick(bit), T0, emit);
+
+    expect(events).toEqual([]);
+  });
+});
+
 describe("diffFlags — new rising-edge bits (issue #480)", () => {
   // NOTE: "furled" is absent — its rising edge is debounced and gets its own
   // describe block below (issue #669).
@@ -114,8 +129,6 @@ describe("diffFlags — new rising-edge bits (issue #480)", () => {
     ["dq-scoring-invalid", Flags.DqScoringInvalid, "flag.dq-scoring-invalid.raised"],
     ["crossed", Flags.Crossed, "flag.crossed.raised"],
     ["green-held", Flags.GreenHeld, "flag.green-held.raised"],
-    ["ten-to-go", Flags.TenToGo, "flag.ten-to-go.raised"],
-    ["five-to-go", Flags.FiveToGo, "flag.five-to-go.raised"],
   ];
 
   for (const [, bit, event] of cases) {

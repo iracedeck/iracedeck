@@ -28,6 +28,8 @@ import {
 } from "@iracedeck/audio-scenarios/pit-crew";
 import {
   OpponentPenaltyFlag,
+  RACE_LAPS_REMAINING_MARKS,
+  RACE_TIME_REMAINING_MARKS,
   type RaceStartSnapshot,
   type SimEventName,
   type StartCountdownSeconds,
@@ -4302,8 +4304,6 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // speaks only while the translator holds a formation.
   ONE_LAP_TO_GREEN_SHORTCUT,
   flag("Green Held", "flag.green-held.raised"),
-  flag("Ten to Go", "flag.ten-to-go.raised"),
-  flag("Five to Go", "flag.five-to-go.raised"),
   flag("Disqualify", "flag.disqualify.raised"),
   // The furled pair is gated at SPEAK time on the live `SessionFlags` Furled
   // bit (issue #669): the raise speaks only while the bit is still up, and the
@@ -6339,6 +6339,77 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "gap.thresholdCrossed",
     data: { side: "behind", gapSeconds: 0.8, thresholdSeconds: 1.0, carIdx: 5 },
   }),
+
+  // ── Race Distance (epic #939) ──
+  // One button per laps-to-go mark (issue #1975), published past the
+  // translator. Like the race flags, each line needs a race and a live car, so
+  // apply the race session preset and the hot-lap telemetry preset first. Fire
+  // two in a row to hear the newer mark replace the older one.
+  // A mark is dropped when the lap count has moved off it, so each button takes a
+  // count typed into the mock away first.
+  ...RACE_LAPS_REMAINING_MARKS.map((count): BusEventShortcut => ({
+    id: `race-laps-left-${count}`,
+    category: "Race Distance",
+    label: `${count} laps to go`,
+    description: `The leader starts a lap with ${count} laps to go. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${count === 10 || count === 5 ? "" : `, and switch "${count} laps to go" on (it ships off)`}. Clears the lap count (SessionLapsRemainEx).`,
+    event: "race.lapsRemaining.crossed",
+    data: { count, atHalfway: false },
+    telemetryPatch: { SessionLapsRemainEx: null },
+  })),
+  // The time marks (issue #1976), every full hour with a button of its own so
+  // each hour's line can be heard. The call is dropped when the clock is past
+  // its mark, so each button takes the mock's own clock away first.
+  ...RACE_TIME_REMAINING_MARKS.map((minutes): BusEventShortcut => {
+    const hours = minutes / 60;
+    const hourly = Number.isInteger(hours);
+    const left = hourly ? `${hours} hour${hours === 1 ? "" : "s"}` : `${minutes} minutes`;
+    const shipsOn = hourly || [30, 10, 5].includes(minutes);
+
+    return {
+      id: `race-time-left-${minutes}`,
+      category: "Race Distance",
+      label: `${left} to go`,
+      description: `The race clock reaches ${left}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${shipsOn ? "" : `, and switch "${left} to go" on (it ships off)`}. Clears the session clock (SessionTimeRemain).`,
+      event: "race.timeRemaining.crossed",
+      data: { minutes, atHalfway: false },
+      telemetryPatch: { SessionTimeRemain: null },
+    };
+  }),
+  // Halfway (issue #1977): one button per kind of amount, one with no amount
+  // to say, and one mark on the midpoint, which the halfway call silences.
+  ...(
+    [
+      ["laps-15", "Halfway, 15 laps left", "laps", 15, "Both sentences play"],
+      ["laps-37", "Halfway, 37 laps left", "laps", 37, "The nearest amount is said, about thirty five"],
+      ["minutes-15", "Halfway, 15 minutes left", "minutes", 15, "Both sentences play"],
+      ["minutes-90", "Halfway, an hour and a half left", "minutes", 90, "Both sentences play"],
+      [
+        "minutes-3",
+        "Halfway, 3 minutes left",
+        "minutes",
+        3,
+        "Too little for an amount, so only the opening line plays",
+      ],
+    ] as const
+  ).map(([id, label, unit, remaining, heard]): BusEventShortcut => ({
+    id: `race-halfway-${id}`,
+    category: "Race Distance",
+    label,
+    description: `The race is half done with ${remaining} ${unit} left. ${heard}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the lap count and the session clock (SessionLapsRemainEx, SessionTimeRemain).`,
+    event: "race.halfway.crossed",
+    data: { unit, remaining },
+    telemetryPatch: { SessionLapsRemainEx: null, SessionTimeRemain: null },
+  })),
+  {
+    id: "race-time-left-30-at-halfway",
+    category: "Race Distance",
+    label: "30 minutes to go, at halfway",
+    description:
+      'The 30-minute mark on the middle of an hour\'s race. Silent while "Halfway through the race" is on, since that call says the number, and heard when it is off. Apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).',
+    event: "race.timeRemaining.crossed",
+    data: { minutes: 30, atHalfway: true },
+    telemetryPatch: { SessionTimeRemain: null },
+  },
 
   // ── Fuel (issue #838) ──
   // Fire each laps-of-fuel-left count directly so you hear the clip without

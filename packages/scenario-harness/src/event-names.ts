@@ -240,8 +240,6 @@ export const EVENT_TEMPLATES = [
     data: {},
   },
   { name: "flag.green-held.raised", description: "Green held (green imminent; pace car may still be out)", data: {} },
-  { name: "flag.ten-to-go.raised", description: "Ten laps to go", data: {} },
-  { name: "flag.five-to-go.raised", description: "Five laps to go", data: {} },
   { name: "flag.disqualify.raised", description: "Disqualified", data: {} },
   { name: "flag.furled.raised", description: "Furled black flag (warning)", data: {} },
   { name: "flag.furled.cleared", description: "Furled black flag cleared", data: {} },
