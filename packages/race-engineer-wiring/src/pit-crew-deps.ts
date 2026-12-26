@@ -160,6 +160,9 @@ export function buildPitCrewDeps(
     getLiveCarPosition: resolveLiveCarPosition,
     getGapCooldownMs: () => resolveGapCooldownMs(getGlobalSettings().gapCalloutCooldownSeconds),
     getLiveGaps: () => sim.getLiveGaps(),
+    // One car's number as the session spells it (#1172), which the gap
+    // callouts ask at speak time for the car their event names.
+    getCarNumber: (carIdx) => sim.getCarNumber(carIdx),
     getRaceEngineerMasterEnabled: () => getGlobalSettings().pitCrewRaceEngineerEnabled === true,
     getRadarMasterEnabled: () => getGlobalSettings().pitCrewRadarEnabled === true,
     // The four reads the catalog used to take from the translator module

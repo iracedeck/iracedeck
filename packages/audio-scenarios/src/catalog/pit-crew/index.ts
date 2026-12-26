@@ -158,6 +158,7 @@ import {
 import {
   buildGapThresholdContract,
   buildGapTrendContract,
+  type CarNumberResolver,
   GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   type LiveGapsResolver,
   registerGapVocabulary,
@@ -1043,6 +1044,12 @@ export type PitCrewDeps = {
   // live-at-speak-time pattern). Default `() => null` skips the readout
   // clause — a safe stub for tests.
   getLiveGaps?: LiveGapsResolver;
+  // One car's number as the session spells it (issue #1172). Plugins wire
+  // `getCarNumber()` from the translator, through the SDK's own session-info
+  // reader; the gap callouts ask it at speak time for the car their event
+  // names. Default `() => null` keeps every gap line numberless — a safe stub
+  // for tests.
+  getCarNumber?: CarNumberResolver;
   // Caution lineup resolver (issue #1127). Plugins wire `getPaceLineup()`
   // from `@iracedeck/sim-events-iracing`. Read at SPEAK time inside every
   // `caution.*` var, condition and case, so a call that waited behind a busier
@@ -1216,6 +1223,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getLiveCarPosition: () => null,
   getGapCooldownMs: () => GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   getLiveGaps: () => null,
+  getCarNumber: () => null,
   getPaceLineup: () => null,
   getUnderFullCourseCaution: () => false,
   getCautionPhase: () => "none",
@@ -2183,12 +2191,12 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
 
   // Gap callouts (issue #933; scripted since #1065): sustained trend flips +
   // threshold crossings against the class-standings neighbors. The decision
-  // reads the event payload; the spoken line and the live gap number are the
-  // voice script's `gap.*` vars, read LIVE at speak time. Both contracts
+  // reads the event payload; the spoken line, the car number (#1172) and the
+  // live gap are the voice script's `gap.*` vars, read LIVE at speak time. Both contracts
   // share one cooldown: the `where:` runs its pure check, the contract's
   // `speakGate` claims it (#1137). Both ask the caution resolver in each of
   // the two, and stay silent while a full-course caution is out (#1171).
-  registerGapVocabulary(engine, d.getLiveGaps);
+  registerGapVocabulary(engine, d.getLiveGaps, d.getCarNumber);
 
   for (const c of [
     buildGapTrendContract(d.getRaceFinishedFired, d.getOvertakeGate, d.getGapCooldownMs, d.getUnderFullCourseCaution),

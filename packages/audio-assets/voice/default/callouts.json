@@ -1395,18 +1395,36 @@
       ]
     },
     "pit-crew.gap-trend": {
-      "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The line is chosen by side and direction; the live gap readout follows through the gap-readout fragment. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
-      "test": "Harness → Gaps → Trend: closing on car ahead, Trend: car ahead pulling away, Trend: car behind gaining or Trend: dropping the car behind — the seconds clause needs a live gap, so drive the harness session with cars around you. In-sim: race with a car a few seconds ahead and close on it lap after lap.",
+      "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The line is chosen by side and direction, and names the car by number: a lead-in that stops before the number, then the number. A car whose number the session cannot spell gets the line that says the car ahead or the car behind instead. The live gap readout follows through the gap-readout fragment. The branch with the number is not optional, because a readout must never play without its line. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
+      "test": "Harness → Gaps → Trend: closing on car ahead, Trend: car ahead pulling away, Trend: car behind gaining or Trend: dropping the car behind — the seconds clause needs a live gap, so drive the harness session with cars around you. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). With the practice preset no car can be named, so the numberless line plays. In-sim: race with a car a few seconds ahead and close on it lap after lap.",
       "sequence": [
-        "{{gap.line}}",
+        {
+          "if": "gap.hasCarNumber",
+          "then": [
+            "{{gap.lineIntro}}",
+            "{{gap.carNumber}}"
+          ],
+          "else": [
+            "{{gap.line}}"
+          ]
+        },
         "@gap-readout"
       ]
     },
     "pit-crew.gap-threshold": {
-      "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold — we have caught the car ahead, or the car behind is right with us — then the live gap through the same gap-readout fragment. Shares the trend line's cooldown.",
-      "test": "Harness → Gaps → Caught the car ahead (threshold) or Car behind within threshold, with a live gap for the seconds clause. In-sim: close to within the configured gap threshold of the car ahead.",
+      "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold — we have caught the car ahead, or the car behind is right with us — then the live gap through the same gap-readout fragment. It names the car by number, as the trend line does, with the same numberless line to fall back on. Shares the trend line's cooldown.",
+      "test": "Harness → Gaps → Caught the car ahead (threshold) or Car behind within threshold, with a live gap for the seconds clause. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). With the practice preset no car can be named, so the numberless line plays. In-sim: close to within the configured gap threshold of the car ahead.",
       "sequence": [
-        "{{gap.thresholdLine}}",
+        {
+          "if": "gap.hasCarNumber",
+          "then": [
+            "{{gap.thresholdIntro}}",
+            "{{gap.carNumber}}"
+          ],
+          "else": [
+            "{{gap.thresholdLine}}"
+          ]
+        },
         "@gap-readout"
       ]
     },

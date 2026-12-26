@@ -9,6 +9,7 @@ import { createIracingSimRuntime, type SimRuntime } from "./sim-runtime.js";
  * whose signature moves from drifting away from the declaration unnoticed.
  */
 const IMPLEMENTED_BY: { readonly [K in keyof SimRuntime]: keyof typeof translator } = {
+  getCarNumber: "getCarNumber",
   getCautionEpisode: "getCautionEpisode",
   getCautionGap: "getCautionGap",
   getCautionPhase: "getCautionPhase",
@@ -48,13 +49,14 @@ describe("createIracingSimRuntime", () => {
       expect(sim[name as keyof SimRuntime], name).toBe(translator[implementedBy]);
     }
 
-    expect(Object.keys(sim)).toHaveLength(27);
+    expect(Object.keys(sim)).toHaveLength(28);
   });
 
   it("pins each iRacing getter to the declared signature of the member it implements (type test)", () => {
     // `toEqualTypeOf` in both directions: a getter returning a narrower type
     // than the declaration, or the declaration drifting wider than the
     // getter, both fail `pnpm typecheck` here.
+    expectTypeOf(translator.getCarNumber).toEqualTypeOf<SimRuntime["getCarNumber"]>();
     expectTypeOf(translator.getCautionEpisode).toEqualTypeOf<SimRuntime["getCautionEpisode"]>();
     expectTypeOf(translator.getCautionGap).toEqualTypeOf<SimRuntime["getCautionGap"]>();
     expectTypeOf(translator.getCautionPhase).toEqualTypeOf<SimRuntime["getCautionPhase"]>();
@@ -86,7 +88,7 @@ describe("createIracingSimRuntime", () => {
     expectTypeOf(translator.isUnderFullCourseCaution).toEqualTypeOf<SimRuntime["isUnderFullCourseCaution"]>();
   });
 
-  it("answers the no-translator values for the reads added in #1378, #1702 and #1926 before the translator is initialised", () => {
+  it("answers the no-translator values for the reads added in #1378, #1702, #1926 and #1172 before the translator is initialised", () => {
     translator._resetSimEventsIracing();
     const sim = createIracingSimRuntime();
 
@@ -97,5 +99,6 @@ describe("createIracingSimRuntime", () => {
     expect(sim.isPlayerFinalLapStarted()).toBeNull();
     expect(sim.isPlayerInPitLane()).toBeNull();
     expect(sim.isPlayerInPitStall()).toBeNull();
+    expect(sim.getCarNumber(3)).toBeNull();
   });
 });

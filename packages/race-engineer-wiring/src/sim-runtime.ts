@@ -24,6 +24,7 @@ import {
   type CautionEpisode,
   type CautionGap,
   type CautionPhase,
+  getCarNumber,
   getCautionEpisode,
   getCautionGap,
   getCautionPhase,
@@ -68,6 +69,8 @@ import {
  * nothing for a caller that wires no reader.
  */
 export interface SimRuntime {
+  /** One car's number exactly as the session spells it (#1172); `null` when the session cannot name the car, for the pace car, and with no translator. */
+  getCarNumber(carIdx: number): string | null;
   /** WHICH caution is out (#1286): an id that never repeats plus its first readable follow car; `null` outside one. */
   getCautionEpisode(): CautionEpisode | null;
   /** The gap to the car you line up behind under caution, and whether closing it is warranted (#1168); `null` while the player holds no pace row. */
@@ -134,6 +137,7 @@ export interface SimRuntime {
  */
 export function createIracingSimRuntime(): SimRuntime {
   return {
+    getCarNumber,
     getCautionEpisode,
     getCautionGap,
     getCautionPhase,

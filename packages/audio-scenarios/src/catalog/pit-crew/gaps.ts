@@ -13,14 +13,23 @@
  *
  * The code below decides WHETHER and WHEN each line fires and how it is
  * scheduled; WHAT is said lives in the active voice's `callouts.json` under
- * the same ids, paired at `setScripts` time. The bundled script speaks the
- * line through a var (`gap.line` / `gap.thresholdLine`, selected by the
- * firing event's side and direction) and follows it with the `gap-readout`
- * fragment both entries share: an `optional` clause of `gap.readoutIntro`,
+ * the same ids, paired at `setScripts` time. The bundled script names the car
+ * where the session can spell its number (issue #1172): a lead-in that stops
+ * where the number begins (`gap.lineIntro` / `gap.thresholdIntro`), then
+ * `gap.carNumber` — "We're gaining on" + "car forty-two". Where it cannot,
+ * `gap.hasCarNumber` sends it to the numberless line (`gap.line` /
+ * `gap.thresholdLine`). All four are selected by the firing event's side and
+ * direction. Either way the `gap-readout` fragment both entries share
+ * follows: an `optional` clause of `gap.readoutIntro`,
  * `gap.second`, `gap.decimal`. The readout is a WHOLE clause ("Gap is one
  * point five seconds.") after a line that is complete on its own, which is
  * why it may be optional — and why all three vars resolve from ONE
  * speakable-gap check, so the clause plays whole or not at all.
+ *
+ * The car named is the EVENT'S car, never the live neighbour at speak time: a
+ * queued fire can play after the two cars have swapped, and the line is about
+ * the car the gap was measured against. Only its number is read at speak
+ * time, from the session info, where it does not change during a session.
  *
  * Every var reads the FIRE'S OWN event (`ctx.data`, the `gap.trendChanged`
  * or `gap.thresholdCrossed` payload), never a module-scope stash written by
@@ -86,7 +95,8 @@ import type { LiveGaps } from "@iracedeck/sim-events-iracing";
 
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js";
-import type { IScenarioEngine } from "../../interpreter.js";
+import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
+import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
 
@@ -96,6 +106,14 @@ const LAP_TIME_GROUP_DECIMAL = "lap-time-decimal";
 
 /** Resolver the plugin wires to `getLiveGaps()`; `null` = no live gap data. */
 export type LiveGapsResolver = () => LiveGaps | null;
+
+/**
+ * One car's number exactly as the session spells it ("09" stays "09"), or
+ * `null` when the session cannot name the car (issue #1172). The wiring
+ * answers it from the translator's `getCarNumber`, which never names the pace
+ * car.
+ */
+export type CarNumberResolver = (carIdx: number) => string | null;
 
 /** Default shared cooldown between gap callouts (ms). */
 export const GAP_CALLOUT_DEFAULT_COOLDOWN_MS = 30_000;
@@ -227,12 +245,44 @@ function resolveSpeakableGap(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver
   return speakableGap(getLiveGaps(), fire.side, fire.carIdx);
 }
 
+/** The lead-ins `gap.lineIntro` selects by side and direction (issue #1172). */
+const LINE_INTRO_BASES = [
+  "ahead-closing-intro",
+  "ahead-opening-intro",
+  "behind-closing-intro",
+  "behind-opening-intro",
+] as const;
+
+/** The lead-ins `gap.thresholdIntro` selects by side (issue #1172). */
+const THRESHOLD_INTRO_BASES = ["threshold-ahead-intro", "threshold-behind-intro"] as const;
+
+function gapDraws(bases: readonly string[]): readonly VarDraw[] {
+  return bases.map((base) => ({ group: GAP_GROUP, base }));
+}
+
 /**
  * Register the vocabulary the gap scripts reference (issue #1065): the two
- * line vars and the three readout vars. Must run before the contracts are
- * defined so the first `setScripts` compile sees them.
+ * numberless lines, the two lead-ins with the car number and the condition
+ * that chooses between them (issue #1172), and the three readout vars. Must
+ * run before the contracts are defined so the first `setScripts` compile sees
+ * them.
  */
-export function registerGapVocabulary(engine: Pick<IScenarioEngine, "defineVar">, getLiveGaps: LiveGapsResolver): void {
+export function registerGapVocabulary(
+  engine: Pick<IScenarioEngine, "defineVar" | "defineCond">,
+  getLiveGaps: LiveGapsResolver,
+  getCarNumber: CarNumberResolver,
+): void {
+  /**
+   * The number of the car the fire is about. One function behind both
+   * `gap.carNumber` and `gap.hasCarNumber`, so the branch and the number can
+   * never disagree about a fire.
+   */
+  const gapCarNumberRef = (ctx: ScenarioContext): string | null => {
+    const fire = gapFireOf(ctx);
+
+    return fire ? carNumberRef(getCarNumber(fire.carIdx)) : null;
+  };
+
   // Trend-flip line, selected by the firing event's side + direction.
   engine.defineVar(
     "gap.line",
@@ -241,7 +291,19 @@ export function registerGapVocabulary(engine: Pick<IScenarioEngine, "defineVar">
 
       return fire ? poolRef(GAP_GROUP, `${fire.side}-${fire.direction}`) : null;
     },
-    "The trend line for the gap that just changed, drawn from the gap group by side and direction: gap/ahead-closing, gap/ahead-opening, gap/behind-closing, gap/behind-opening. A complete sentence on its own.",
+    "The trend line for the gap that just changed, drawn from the gap group by side and direction: gap/ahead-closing, gap/ahead-opening, gap/behind-closing, gap/behind-opening. A complete sentence on its own that names no car number: the wording for a car gap.hasCarNumber cannot name.",
+  );
+
+  // The same line as a lead-in, for the car number to finish (issue #1172).
+  engine.defineVar(
+    "gap.lineIntro",
+    (ctx) => {
+      const fire = gapFireOf(ctx);
+
+      return fire ? poolRef(GAP_GROUP, `${fire.side}-${fire.direction}-intro`) : null;
+    },
+    'The lead-in of the trend line that names the car, which stops where the car number begins ("We\'re gaining on"), drawn from the gap group by side and direction: gap/ahead-closing-intro, gap/ahead-opening-intro, gap/behind-closing-intro, gap/behind-opening-intro. Never a sentence on its own: speak gap.carNumber straight after it, and only where gap.hasCarNumber holds. Otherwise gap.line is the whole sentence.',
+    { draws: gapDraws(LINE_INTRO_BASES) },
   );
 
   // Threshold line, selected by the firing event's side.
@@ -252,7 +314,30 @@ export function registerGapVocabulary(engine: Pick<IScenarioEngine, "defineVar">
 
       return fire ? poolRef(GAP_GROUP, `threshold-${fire.side}`) : null;
     },
-    "The line for a gap that just dropped under the driver's alert threshold, drawn from the gap group by side: gap/threshold-ahead (we have caught the car ahead) or gap/threshold-behind (the car behind is right with us). A complete sentence on its own.",
+    "The line for a gap that just dropped under the driver's alert threshold, drawn from the gap group by side: gap/threshold-ahead (we have caught the car ahead) or gap/threshold-behind (the car behind is right with us). A complete sentence on its own that names no car number: the wording for a car gap.hasCarNumber cannot name.",
+  );
+
+  engine.defineVar(
+    "gap.thresholdIntro",
+    (ctx) => {
+      const fire = gapFireOf(ctx);
+
+      return fire ? poolRef(GAP_GROUP, `threshold-${fire.side}-intro`) : null;
+    },
+    'The lead-in of the alert-threshold line that names the car, which stops where the car number begins ("We\'ve caught up to"), drawn from the gap group by side: gap/threshold-ahead-intro or gap/threshold-behind-intro. Never a sentence on its own: speak gap.carNumber straight after it, and only where gap.hasCarNumber holds. Otherwise gap.thresholdLine is the whole sentence.',
+    { draws: gapDraws(THRESHOLD_INTRO_BASES) },
+  );
+
+  engine.defineVar(
+    "gap.carNumber",
+    gapCarNumberRef,
+    'The number of the car the gap line is about: the neighbour in the class standings the gap was measured against, as the firing event names it. Spoken from the car-number group exactly as the sim spells it, so "09" and "9" are different clips, and each clip already says "car". Nothing when the session cannot spell that car\'s number, so branch on gap.hasCarNumber and give the other branch the numberless line. A voice that names it needs the whole car-number group, every spelling from 0 to 999, because a number with no clip skips the callout.',
+  );
+
+  engine.defineCond(
+    "gap.hasCarNumber",
+    (ctx) => gapCarNumberRef(ctx) !== null,
+    "The car the gap line is about can be named: gap.carNumber would resolve. False when the session cannot spell the car's number. Put the lead-in and the number in one branch and the numberless gap.line or gap.thresholdLine in the other, so a car without a readable number still gets its sentence. It asks the session, not the voice: a number the voice has no clip for skips the callout.",
   );
 
   // "Gap is" + number + "point N seconds." — all three gate on the same
@@ -407,13 +492,14 @@ export const SCENARIO_ID_TO_GAP_ID: Record<(typeof GAP_SCENARIO_IDS)[number], Ga
 
 /**
  * The clip sources the gap vars draw from within the `gap` group — every
- * `(group, base)` `gap.line`, `gap.thresholdLine` and `gap.readoutIntro` can
- * resolve to, as a literal list. The bundled script addresses no `gap/…`
+ * `(group, base)` `gap.line`, `gap.thresholdLine`, their two lead-ins and
+ * `gap.readoutIntro` can resolve to, as a literal list. The bundled script addresses no `gap/…`
  * pool directly (every clip reaches it through a var), so the completeness
  * test pins this list against the bundled voice's manifest rather than
- * against the script's pool references. The seconds and tenths are not
- * sources: `gap.second` / `gap.decimal` draw from the lap-time value groups
- * at speak time.
+ * against the script's pool references. The car number, the seconds and the
+ * tenths are not sources: `gap.carNumber` draws from the `car-number` group
+ * and `gap.second` / `gap.decimal` from the lap-time value groups at speak
+ * time.
  */
 export const GAP_CLIP_SOURCES: readonly { group: "gap"; base: string }[] = [
   { group: "gap", base: "ahead-closing" },
@@ -422,5 +508,11 @@ export const GAP_CLIP_SOURCES: readonly { group: "gap"; base: string }[] = [
   { group: "gap", base: "behind-opening" },
   { group: "gap", base: "threshold-ahead" },
   { group: "gap", base: "threshold-behind" },
+  { group: "gap", base: "ahead-closing-intro" },
+  { group: "gap", base: "ahead-opening-intro" },
+  { group: "gap", base: "behind-closing-intro" },
+  { group: "gap", base: "behind-opening-intro" },
+  { group: "gap", base: "threshold-ahead-intro" },
+  { group: "gap", base: "threshold-behind-intro" },
   { group: "gap", base: "readout-intro" },
 ];
