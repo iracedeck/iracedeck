@@ -4976,7 +4976,16 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'A car of a faster class closes to 10 s behind you: "Faster car closing, ten seconds." Cuts a background line in flight, a gap call for example, and waits up to 4 s behind any other.',
     event: "traffic.fasterClassClosing",
-    data: { carIdx: 7, call: "notice", seconds: 10 },
+    data: { carIdx: 7, call: "notice", seconds: 10, followers: [] },
+  },
+  {
+    id: "traffic-faster-class-notice-group",
+    category: "Traffic",
+    label: "Faster class, a group",
+    description:
+      'Three cars of a faster class arrive together, the first 10 s behind you: "Faster cars closing, ten seconds." One call for them all.',
+    event: "traffic.fasterClassClosing",
+    data: { carIdx: 7, call: "notice", seconds: 10, followers: [8, 9] },
   },
   {
     id: "traffic-faster-class-notice-late",
@@ -4985,7 +4994,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The same first call for a car met late, 5 s behind you, as after a pit stop: "Faster car closing, five seconds."',
     event: "traffic.fasterClassClosing",
-    data: { carIdx: 7, call: "notice", seconds: 5 },
+    data: { carIdx: 7, call: "notice", seconds: 5, followers: [] },
   },
   {
     id: "traffic-faster-class-follow-up",
@@ -4994,7 +5003,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The car is still closing at about 3 s: "Faster car, three seconds." The last call before the blue flag. Silent for 5 s after the Blue callout was spoken.',
     event: "traffic.fasterClassClosing",
-    data: { carIdx: 7, call: "followUp", seconds: 3 },
+    data: { carIdx: 7, call: "followUp", seconds: 3, followers: [] },
   },
   // The rejoin detector itself (issue #1113): a field of three cars in two
   // classes driven through the translator, so the verdicts, the numbers and

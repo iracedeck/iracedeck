@@ -53,7 +53,8 @@ function driver(noticeSeconds = 10) {
         getNoticeSeconds: () => noticeSeconds,
         ...context,
       },
-      ({ data }) => void calls.push(`${data.carIdx} ${data.call} ${data.seconds}`),
+      ({ data: { carIdx, call, seconds, followers } }) =>
+        void calls.push([carIdx, call, seconds, ...followers.map((idx) => `+${idx}`)].join(" ")),
     );
   }
 
@@ -201,7 +202,7 @@ describe("diffFasterClass (issue #1119)", () => {
   });
 
   describe("several cars", () => {
-    it("calls the first of a group only", () => {
+    it("calls a group once, naming the cars behind the first", () => {
       const { tick, calls } = driver();
 
       for (let g = 12; g > 0.5; g -= 0.1) {
@@ -212,7 +213,49 @@ describe("diffFasterClass (issue #1119)", () => {
         ]);
       }
 
-      expect(calls).toEqual(["1 notice 10", "1 followUp 3"]);
+      expect(calls).toEqual(["1 notice 10 +2 +3", "1 followUp 3"]);
+    });
+
+    it("calls a long train once, until the last of it has passed", () => {
+      const { tick, calls } = driver();
+      const spacing = 2.4;
+
+      // Closing a second in two; a car that has passed is just ahead.
+      for (let lead = 12; lead > -11; lead -= 0.1) {
+        const gaps = [0, 1, 2, 3, 4].map((i) => lead + i * spacing);
+
+        tick(
+          (12 - lead) * 2,
+          gaps.flatMap((gap, i) => (gap > 0 ? [{ carIdx: i + 1, gap }] : [])),
+          { at: Object.fromEntries(gaps.flatMap((gap, i) => (gap > 0 ? [] : [[i + 1, -gap / LAP]]))) },
+        );
+      }
+
+      expect(calls).toEqual(["1 notice 10 +2 +3 +4 +5", "1 followUp 3"]);
+    });
+
+    it("leaves a car that is not closing out of the group, and ends it at a longer gap", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [
+        { carIdx: 1, gap: 10 },
+        { carIdx: 2, gap: 11, trend: "steady" },
+        { carIdx: 3, gap: 12.5 },
+        { carIdx: 4, gap: 16 },
+      ]);
+      expect(calls).toEqual(["1 notice 10 +3"]);
+    });
+
+    it("does not call the rest of an announced group when its first car is gone", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [
+        { carIdx: 1, gap: 10 },
+        { carIdx: 2, gap: 12 },
+      ]);
+      tick(5, [{ carIdx: 2, gap: 9 }]);
+      tick(17, [{ carIdx: 2, gap: 3 }]);
+      expect(calls).toEqual(["1 notice 10 +2", "2 followUp 3"]);
     });
 
     it("calls a car that follows further back", () => {
@@ -233,8 +276,13 @@ describe("diffFasterClass (issue #1119)", () => {
 
       tick(0, [
         { carIdx: 1, gap: 8 },
-        { carIdx: 2, gap: 9.5 },
+        { carIdx: 2, gap: 9.5, trend: "steady" },
       ]);
+      tick(2, [
+        { carIdx: 1, gap: 7 },
+        { carIdx: 2, gap: 8.5 },
+      ]);
+      expect(calls).toEqual(["1 notice 8"]);
       tick(5, [{ carIdx: 2, gap: 7 }]);
       expect(calls).toEqual(["1 notice 8", "2 notice 7"]);
     });
@@ -256,7 +304,10 @@ describe("diffFasterClass (issue #1119)", () => {
     it("does not call a group again when two of its cars swap places", () => {
       const { tick, calls } = driver();
 
-      for (let g = 12; g > 0.5; g -= 0.1) {
+      // The second joins once the first has been called.
+      tick(0, [{ carIdx: 1, gap: 10 }]);
+
+      for (let g = 9.9; g > 0.5; g -= 0.1) {
         const swapped = g < 7;
 
         tick((12 - g) * 4, [
@@ -272,7 +323,7 @@ describe("diffFasterClass (issue #1119)", () => {
       const { tick, calls } = driver();
       const behind = { carIdx: 2, gap: 8 };
 
-      tick(0, [{ carIdx: 1, gap: 6.5 }, behind]);
+      tick(0, [{ carIdx: 1, gap: 6.5 }]);
       tick(5, [{ carIdx: 1, gap: 6.5 }, behind]);
       tick(5.1, [behind]);
       tick(5.2, [{ carIdx: 1, gap: 6.5 }, behind]);

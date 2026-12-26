@@ -122,8 +122,8 @@ describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
 
     drive(0, 110);
     expect(calls).toEqual([
-      { carIdx: 1, call: "notice", seconds: 10 },
-      { carIdx: 1, call: "followUp", seconds: 3 },
+      { carIdx: 1, call: "notice", seconds: 10, followers: [] },
+      { carIdx: 1, call: "followUp", seconds: 3, followers: [] },
     ]);
   });
 
@@ -131,7 +131,7 @@ describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
     const { drive, calls } = start("Race", { getFasterClassNoticeSeconds: () => 15 });
 
     drive(0, 80);
-    expect(calls).toEqual([{ carIdx: 1, call: "notice", seconds: 15 }]);
+    expect(calls).toEqual([{ carIdx: 1, call: "notice", seconds: 15, followers: [] }]);
   });
 
   it("does not call a car again after a replay glance", () => {
@@ -175,7 +175,7 @@ describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
 
     drive(0, 40);
     drive(40, 65, { SessionState: SessionState.Checkered });
-    expect(calls).toEqual([{ carIdx: 1, call: "notice", seconds: 10 }]);
+    expect(calls).toEqual([{ carIdx: 1, call: "notice", seconds: 10, followers: [] }]);
   });
 
   it("is silent once the player has finished", () => {

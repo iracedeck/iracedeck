@@ -936,6 +936,12 @@ export type TrafficFasterClassClosing = {
    * {@link TRAFFIC_FASTER_CLASS_NOTICE_MAX_SECONDS} on a notice, 3 on a follow-up.
    */
   seconds: number;
+  /**
+   * The other faster-class cars arriving with this one, nearest first, which a
+   * notice announces too: they get none of their own. Empty when the car comes
+   * alone, and on every follow-up.
+   */
+  followers: number[];
 };
 
 /**
@@ -1034,8 +1040,9 @@ export type SimEventMap = {
    * A car of a faster class is closing on the player from behind on the road
    * (issue #1119): published once as it comes within the notice window, and at
    * most once more at about three seconds. Not again for the same car until it
-   * has passed, or has stayed outside the window for a full lap. A car close
-   * behind one already called is not announced. Never while the player is on
+   * has passed, or has stayed outside the window for a full lap. Cars
+   * arriving together get one notice, which names the rest as `followers`; one
+   * that joins them later is not announced. Never while the player is on
    * pit road or barely moving, before the green, under a full-course caution
    * or after the chequered flag. From live, in-car telemetry only.
    */

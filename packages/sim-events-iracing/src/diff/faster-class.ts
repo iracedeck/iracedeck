@@ -16,10 +16,13 @@
  * player, or loses time in a fight and catches up again, is the same car
  * coming.
  *
- * **Cars in a group.** A car within {@link FASTER_CLASS_GROUP_S} behind one
- * already called is not called: the driver has been told. It is judged again
- * each tick, so it is called after all if the car it follows drops out. When
- * it takes the lead of the group, the call already made counts as its own.
+ * **Cars in a group.** A notice covers the whole train behind its car: every
+ * closing car within {@link FASTER_CLASS_GROUP_S} of the one ahead of it. They
+ * travel on the event, the line names them as one group, and they count as
+ * called. A car that joins later, within the same distance behind one already
+ * called, is held back rather than called. It is judged again each tick, so it
+ * is called after all if the car it follows drops out. When it takes the lead
+ * of the group, the call already made counts as its own.
  *
  * **One call at a time.** Two calls are at least {@link FASTER_CLASS_CALL_SPACING_S}
  * apart, whichever cars they are about: the later would cut the earlier short.
@@ -65,7 +68,7 @@ export const FASTER_CLASS_FOLLOW_UP_NEAR_S = 4;
 /** The least time (s) between two calls (module header). */
 export const FASTER_CLASS_CALL_SPACING_S = 4;
 
-/** How close (s) behind a car already called another one is part of the same group. */
+/** How close (s) behind the car ahead of it a car is part of the same group. */
 export const FASTER_CLASS_GROUP_S = 3;
 
 /** How far round the lap (a fraction) a car still counts as just behind or just ahead of the player. */
@@ -126,12 +129,14 @@ export function diffFasterClass(
   if (context.finished || context.fasterBehind === null || !isUpToSpeed(slice, context, now)) return;
 
   let mayCall = slice.lastCallAt === null || now - slice.lastCallAt >= FASTER_CLASS_CALL_SPACING_S;
-  const mayNotice = !context.fasterBehind.some((car) => isFollowUpNear(car, slice.cars[car.carIdx]));
+  const mayNotice = !context.fasterBehind.some(
+    (car) => isFollowUpNear(car, slice.cars[car.carIdx]) && !isFollowUpSaidAhead(slice, car.gapSeconds, now),
+  );
 
-  const call = (carIdx: number, kind: TrafficFasterClassCall, seconds: number): void => {
+  const call = (carIdx: number, kind: TrafficFasterClassCall, seconds: number, followers: number[]): void => {
     mayCall = false;
     slice.lastCallAt = now;
-    emit({ event: "traffic.fasterClassClosing", data: { carIdx, call: kind, seconds } });
+    emit({ event: "traffic.fasterClassClosing", data: { carIdx, call: kind, seconds, followers } });
   };
 
   // Nearest first, so a group is judged from its leader.
@@ -145,18 +150,64 @@ export function diffFasterClass(
 
     if (!memory.noticed) {
       if (mayCall && mayNotice && !memory.held && isNoticeDue(car, gapSeconds, noticeSeconds)) {
+        const followers = trainBehind(context.fasterBehind, car);
+
         memory.noticed = true;
-        call(car.carIdx, "notice", Math.round(gapSeconds));
+
+        for (const { carIdx, gapSeconds: gap } of followers) {
+          slice.cars[carIdx] = {
+            ...(slice.cars[carIdx] ?? newCarMemory(now)),
+            noticed: true,
+            held: false,
+            lastWithinAt: now,
+            gap: gap === null ? null : { seconds: gap, at: now },
+          };
+        }
+
+        call(
+          car.carIdx,
+          "notice",
+          Math.round(gapSeconds),
+          followers.map(({ carIdx }) => carIdx),
+        );
       }
     } else if (isFollowUpDue(car, gapSeconds, memory)) {
-      if (calledWithin(slice, gapSeconds - FASTER_CLASS_GROUP_S, gapSeconds, now).some((ahead) => ahead.followedUp)) {
+      if (isFollowUpSaidAhead(slice, gapSeconds, now)) {
         memory.followedUp = true;
       } else if (mayCall) {
         memory.followedUp = true;
-        call(car.carIdx, "followUp", FASTER_CLASS_FOLLOW_UP_S);
+        call(car.carIdx, "followUp", FASTER_CLASS_FOLLOW_UP_S, []);
       }
     }
   }
+}
+
+/**
+ * The closing cars that arrive with `lead`, nearest first: each within
+ * {@link FASTER_CLASS_GROUP_S} of the one ahead of it.
+ */
+function trainBehind(fasterBehind: readonly RoadCar[], lead: RoadCar): RoadCar[] {
+  const train: RoadCar[] = [];
+  let last = lead.gapSeconds;
+
+  for (const car of fasterBehind.slice(fasterBehind.indexOf(lead) + 1)) {
+    if (last === null || car.gapSeconds === null || !isClosing(car)) continue;
+
+    if (car.gapSeconds - last > FASTER_CLASS_GROUP_S) break;
+
+    train.push(car);
+    last = car.gapSeconds;
+  }
+
+  return train;
+}
+
+/** Whether a car just ahead of this gap has had its follow-up, which then spoke for this one too. */
+function isFollowUpSaidAhead(slice: FasterClassState, gapSeconds: number | null, now: number): boolean {
+  return (
+    gapSeconds !== null &&
+    calledWithin(slice, gapSeconds - FASTER_CLASS_GROUP_S, gapSeconds, now).some((ahead) => ahead.followedUp)
+  );
 }
 
 /**
@@ -192,6 +243,11 @@ function calledWithin(slice: FasterClassState, from: number, to: number, now: nu
   );
 }
 
+/** What is kept of a car nothing has been said about yet. */
+function newCarMemory(now: number): FasterClassCarMemory {
+  return { noticed: false, followedUp: false, lastWithinAt: now, wasBehind: false, held: false, gap: null };
+}
+
 /** Keeps a car's gap, and arms a car that is new within the window. */
 function remember(
   slice: FasterClassState,
@@ -201,11 +257,7 @@ function remember(
   now: number,
 ): void {
   const isWithin = gapSeconds <= noticeSeconds;
-  const memory =
-    slice.cars[carIdx] ??
-    (isWithin
-      ? { noticed: false, followedUp: false, lastWithinAt: now, wasBehind: false, held: false, gap: null }
-      : undefined);
+  const memory = slice.cars[carIdx] ?? (isWithin ? newCarMemory(now) : undefined);
 
   if (memory === undefined) return;
 

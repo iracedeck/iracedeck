@@ -22,6 +22,8 @@
  * spoken in the last few seconds: it said the same. A blue flag that was shown
  * and not spoken, switched off or lost behind another line, drops nothing.
  *
+ * **A group** arriving together gets one notice, in the plural.
+ *
  * One take per spoken figure, each a whole sentence, as the driver hears it.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
@@ -61,15 +63,20 @@ function closingOf(ctx: Pick<ScenarioContext, "event">): TrafficFasterClassClosi
     : null;
 }
 
-/** The pool of a notice at `seconds`. */
-function noticeBase(seconds: number): string {
-  return `notice-${seconds}`;
+/** The pool of a notice at `seconds`, for one car or for a group. */
+function noticeBase(seconds: number, isGroup: boolean): string {
+  return `${isGroup ? "notice-group" : "notice"}-${seconds}`;
 }
 
-/** Every pool a notice can speak: one per whole second the event can carry. */
-export const FASTER_CLASS_NOTICE_DRAWS: readonly { group: typeof FASTER_CLASS_GROUP; base: string }[] = Array.from(
-  { length: TRAFFIC_FASTER_CLASS_NOTICE_MAX_SECONDS - TRAFFIC_FASTER_CLASS_NOTICE_MIN_SECONDS + 1 },
-  (_, i) => ({ group: FASTER_CLASS_GROUP, base: noticeBase(TRAFFIC_FASTER_CLASS_NOTICE_MIN_SECONDS + i) }),
+/** Every pool a notice can speak: one per whole second the event can carry, for one car and for a group. */
+export const FASTER_CLASS_NOTICE_DRAWS: readonly { group: typeof FASTER_CLASS_GROUP; base: string }[] = [
+  false,
+  true,
+].flatMap((isGroup) =>
+  Array.from(
+    { length: TRAFFIC_FASTER_CLASS_NOTICE_MAX_SECONDS - TRAFFIC_FASTER_CLASS_NOTICE_MIN_SECONDS + 1 },
+    (_, i) => ({ group: FASTER_CLASS_GROUP, base: noticeBase(TRAFFIC_FASTER_CLASS_NOTICE_MIN_SECONDS + i, isGroup) }),
+  ),
 );
 
 /** Registers what the faster-class script may name. Runs before the contracts are defined. */
@@ -79,9 +86,11 @@ export function registerFasterClassVocabulary(engine: Pick<IScenarioEngine, "def
     (ctx) => {
       const data = closingOf(ctx);
 
-      return data?.call === "notice" ? poolRef(FASTER_CLASS_GROUP, noticeBase(data.seconds)) : null;
+      return data?.call === "notice"
+        ? poolRef(FASTER_CLASS_GROUP, noticeBase(data.seconds, data.followers.length > 0))
+        : null;
     },
-    "The whole notice about a car of a faster class closing on you, with how far behind it is in whole seconds, 4 to 30, drawn from the faster-class group's notice pool for that number (faster-class/notice-10). Nothing on the second call.",
+    "The whole notice about a car of a faster class closing on you, or several arriving together, with how far behind the first is in whole seconds, 4 to 30, drawn from the faster-class group's pool for that number (faster-class/notice-10, or faster-class/notice-group-10 for several). Nothing on the second call.",
     { draws: FASTER_CLASS_NOTICE_DRAWS },
   );
 }
@@ -122,7 +131,7 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
     "notice",
     "notice",
     FASTER_CLASS_NOTICE_MAX_QUEUE_WAIT_MS,
-    "A car of a faster class, any number of laps up or down, closes to within your notice window behind you on the road; once per car until it has passed or stayed away for a lap.",
+    "A car of a faster class, or several together, any number of laps up or down, closes to within your notice window behind you on the road; once per car until it has passed or stayed away for a lap.",
   ),
   {
     ...fasterClassContract(

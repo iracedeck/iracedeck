@@ -30716,6 +30716,114 @@
         "text": "Faster car, thirty seconds."
       },
       {
+        "name": "notice-group-4-01",
+        "text": "Faster cars, four seconds."
+      },
+      {
+        "name": "notice-group-5-01",
+        "text": "Faster cars, five seconds."
+      },
+      {
+        "name": "notice-group-6-01",
+        "text": "Faster cars, six seconds."
+      },
+      {
+        "name": "notice-group-7-01",
+        "text": "Faster cars, seven seconds."
+      },
+      {
+        "name": "notice-group-8-01",
+        "text": "Faster cars, eight seconds."
+      },
+      {
+        "name": "notice-group-9-01",
+        "text": "Faster cars, nine seconds."
+      },
+      {
+        "name": "notice-group-10-01",
+        "text": "Faster cars, ten seconds."
+      },
+      {
+        "name": "notice-group-11-01",
+        "text": "Faster cars, eleven seconds."
+      },
+      {
+        "name": "notice-group-12-01",
+        "text": "Faster cars, twelve seconds."
+      },
+      {
+        "name": "notice-group-13-01",
+        "text": "Faster cars, thirteen seconds."
+      },
+      {
+        "name": "notice-group-14-01",
+        "text": "Faster cars, fourteen seconds."
+      },
+      {
+        "name": "notice-group-15-01",
+        "text": "Faster cars, fifteen seconds."
+      },
+      {
+        "name": "notice-group-16-01",
+        "text": "Faster cars, sixteen seconds."
+      },
+      {
+        "name": "notice-group-17-01",
+        "text": "Faster cars, seventeen seconds."
+      },
+      {
+        "name": "notice-group-18-01",
+        "text": "Faster cars, eighteen seconds."
+      },
+      {
+        "name": "notice-group-19-01",
+        "text": "Faster cars, nineteen seconds."
+      },
+      {
+        "name": "notice-group-20-01",
+        "text": "Faster cars, twenty seconds."
+      },
+      {
+        "name": "notice-group-21-01",
+        "text": "Faster cars, twenty one seconds."
+      },
+      {
+        "name": "notice-group-22-01",
+        "text": "Faster cars, twenty two seconds."
+      },
+      {
+        "name": "notice-group-23-01",
+        "text": "Faster cars, twenty three seconds."
+      },
+      {
+        "name": "notice-group-24-01",
+        "text": "Faster cars, twenty four seconds."
+      },
+      {
+        "name": "notice-group-25-01",
+        "text": "Faster cars, twenty five seconds."
+      },
+      {
+        "name": "notice-group-26-01",
+        "text": "Faster cars, twenty six seconds."
+      },
+      {
+        "name": "notice-group-27-01",
+        "text": "Faster cars, twenty seven seconds."
+      },
+      {
+        "name": "notice-group-28-01",
+        "text": "Faster cars, twenty eight seconds."
+      },
+      {
+        "name": "notice-group-29-01",
+        "text": "Faster cars, twenty nine seconds."
+      },
+      {
+        "name": "notice-group-30-01",
+        "text": "Faster cars, thirty seconds."
+      },
+      {
         "name": "follow-up-01",
         "text": "Faster car, three."
       }
@@ -32523,8 +32631,8 @@
       "sequence": ["{{spotterClip}}"]
     },
     "pit-crew.faster-class-notice": {
-      "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car, ten seconds.\", one take per number from 4 to 30. Said once per car until it has passed you or stayed away for a lap, and only for the first car of a group. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",
-      "test": "Harness → Traffic → Faster class, ten seconds. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
+      "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car, ten seconds.\", one take per number from 4 to 30. Several arriving together, each within about three seconds of the one ahead, get one call in the plural, \"Faster cars, ten seconds.\", with its own takes. Said once per car until it has passed you or stayed away for a lap. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",
+      "test": "Harness → Traffic → Faster class, ten seconds, and Faster class, a group. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
       "sequence": [
         "{{fasterClass.notice}}"
       ]

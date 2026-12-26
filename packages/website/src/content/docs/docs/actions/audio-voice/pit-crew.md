@@ -757,6 +757,7 @@ In a session with more than one class, the engineer tells you when a car of a fa
 | When | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
 | The car comes within your notice window | *"Faster car closing, ten seconds."* | *"Faster car, ten seconds."* |
+| Several cars arrive together | *"Faster cars closing, ten seconds."* | *"Faster cars, ten seconds."* |
 | Still closing at about three seconds | *"Faster car, three seconds."* | *"Faster car, three."* |
 
 The first call comes when the car is **Faster class notice** seconds behind you, 10 unless you change it. The number is the gap at that moment, so a car the engineer first sees closer, as after your pit stop, is called with a smaller one. The second call is always at about three seconds. After that the blue flag and its own callout take over: if the engineer has called the blue flag in the last five seconds when the second call is due, he leaves it out.
@@ -764,7 +765,7 @@ The first call comes when the car is **Faster class notice** seconds behind you,
 A faster class is one with a shorter reference lap in iRacing than yours. The gap is measured on the road, so a car counts whether it is lapping you or racing its own class for position, and it is called only while it is catching you.
 
 - **Once per car.** A car is not called again until it has passed you or has stayed outside the window for a full lap.
-- **Cars close together.** When several faster cars arrive together, the engineer calls the first one and leaves out the ones within about three seconds behind it.
+- **Cars close together.** When several faster cars arrive together, each within about three seconds of the one ahead, the engineer calls them once as a group. The number is the gap to the first car, and the second call is about that car too. A car that joins the group later gets no call of its own.
 - **When the calls are silent.** On pit road, when you are stopped or crawling, before the start of a race and in the first lap after it, under a full-course caution and in the lap after the restart, and once you have finished. In a single-class session nothing is ever called.
 - **Short tracks.** On a lap under a minute the engineer can only see half a lap back, so a window longer than half your lap time starts the calls there instead.
 

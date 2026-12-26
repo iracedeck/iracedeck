@@ -31,7 +31,7 @@ describe("the faster-class contracts (issue #1119)", () => {
   it("each match their own call", () => {
     const matching = (call: Closing["call"]) =>
       FASTER_CLASS_CONTRACTS.filter((c) =>
-        c.when!.where!(contextOf({ carIdx: 7, call, seconds: 3 }).event as never),
+        c.when!.where!(contextOf({ carIdx: 7, call, seconds: 3, followers: [] }).event as never),
       ).map((c) => c.id);
 
     expect(matching("notice")).toEqual(["pit-crew.faster-class-notice"]);
@@ -76,18 +76,21 @@ describe("the faster-class contracts (issue #1119)", () => {
 });
 
 describe("fasterClass.notice", () => {
-  it("draws one pool for every second the event can carry", () => {
-    expect(FASTER_CLASS_NOTICE_DRAWS).toHaveLength(27);
+  it("draws one pool for every second the event can carry, for one car and for a group", () => {
+    const seconds = Array.from({ length: 27 }, (_, i) => i + 4);
+    const drawn = (followers: number[]) =>
+      seconds.map((s) => noticeVar({ carIdx: 7, call: "notice", seconds: s, followers }));
 
-    for (const { group, base } of FASTER_CLASS_NOTICE_DRAWS) {
-      expect(noticeVar({ carIdx: 7, call: "notice", seconds: Number(base.split("-")[1]) })).toBe(
-        `pool:${group}/${base}`,
-      );
-    }
+    expect(drawn([])).toEqual(seconds.map((s) => `pool:faster-class/notice-${s}`));
+    expect(drawn([8, 9])).toEqual(seconds.map((s) => `pool:faster-class/notice-group-${s}`));
+    expect(FASTER_CLASS_NOTICE_DRAWS.map(({ group, base }) => `pool:${group}/${base}`)).toEqual([
+      ...drawn([]),
+      ...drawn([8]),
+    ]);
   });
 
   it("says nothing on the second call or an imperative fire", () => {
-    expect(noticeVar({ carIdx: 7, call: "followUp", seconds: 3 })).toBeNull();
+    expect(noticeVar({ carIdx: 7, call: "followUp", seconds: 3, followers: [] })).toBeNull();
     expect(noticeVar(null)).toBeNull();
   });
 });
