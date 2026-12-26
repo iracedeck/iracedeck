@@ -5268,8 +5268,11 @@ function resolvePlayerResultsSnapshot(
  * fabricate a default. Filters out the pace car and spectators — those
  * entries share `CarClassID: -1` (pace car) or aren't competing for
  * position. A single class with a pace car is still single-class.
+ *
+ * Exported for the scenario harness (issue #1874), whose shortcut
+ * preconditions ask this reader rather than restate its rule.
  */
-function resolveIsMultiClass(sessionInfo: Record<string, unknown> | null): boolean | null {
+export function resolveIsMultiClass(sessionInfo: Record<string, unknown> | null): boolean | null {
   if (!sessionInfo) return null;
 
   const driverInfo = sessionInfo.DriverInfo as Record<string, unknown> | undefined;
