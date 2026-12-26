@@ -498,14 +498,12 @@
       "skip": false,
       "references": {
         "pools": [
-          "driver-rating/irating",
-          "driver-rating/safety-rating"
+          "driver-rating/irating"
         ],
         "vars": [
           "closingCar.irating",
           "closingCar.license",
-          "closingCar.ratingTenth",
-          "closingCar.ratingWhole",
+          "closingCar.safetyRating",
           "closingCar.side"
         ],
         "conds": [],
@@ -537,14 +535,12 @@
         "pools": [
           "closing-car/careful",
           "closing-car/low",
-          "driver-rating/irating",
-          "driver-rating/safety-rating"
+          "driver-rating/irating"
         ],
         "vars": [
           "closingCar.irating",
           "closingCar.license",
-          "closingCar.ratingTenth",
-          "closingCar.ratingWhole",
+          "closingCar.safetyRating",
           "closingCar.side"
         ],
         "conds": [],
@@ -5678,16 +5674,8 @@
         ]
       },
       {
-        "name": "closingCar.ratingTenth",
-        "description": "The tenth of the driver's safety rating, drawn from the lap-time-tenths group (lap-time-tenths/1 is \"point one.\"). Cut, never rounded, so 2.49 is two point four and always sounds as low as closingCar.band judges it.",
-        "usedBy": [
-          "pit-crew.closing-car-readout",
-          "pit-crew.closing-car-warning"
-        ]
-      },
-      {
-        "name": "closingCar.ratingWhole",
-        "description": "The whole part of the driver's safety rating, drawn from the lap-time-second group (lap-time-second/3 is \"three\"). closingCar.ratingTenth follows it.",
+        "name": "closingCar.safetyRating",
+        "description": "The driver's safety rating as one whole phrase, drawn from the safety-rating group and named in tenths: safety-rating/31 is \"safety rating three point one.\", safety-rating/6 is \"safety rating zero point six.\" Cut, never rounded, so 2.49 is two point four and always sounds as low as closingCar.band judges it.",
         "usedBy": [
           "pit-crew.closing-car-readout",
           "pit-crew.closing-car-warning"
@@ -26016,6 +26004,35 @@
       ]
     },
     {
+      "group": "closing-car",
+      "lines": [
+        {
+          "base": "careful",
+          "texts": [
+            "Be careful with that car."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.closing-car-warning"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "low",
+          "texts": [
+            "Their safety rating is low. Watch out."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.closing-car-warning"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        }
+      ]
+    },
+    {
       "group": "corner-names",
       "lines": [
         {
@@ -31308,6 +31325,108 @@
       ]
     },
     {
+      "group": "driver-rating",
+      "lines": [
+        {
+          "base": "car-ahead",
+          "texts": [
+            "Car ahead,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.side"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "car-behind",
+          "texts": [
+            "Car behind,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.side"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "irating",
+          "texts": [
+            "iRating"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.closing-car-readout",
+            "pit-crew.closing-car-warning"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "license-a",
+          "texts": [
+            "A licence,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.license"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "license-b",
+          "texts": [
+            "B licence,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.license"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "license-c",
+          "texts": [
+            "C licence,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.license"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "license-d",
+          "texts": [
+            "D licence,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.license"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "license-r",
+          "texts": [
+            "Rookie licence,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.license"
+          ],
+          "playedBy": null
+        }
+      ]
+    },
+    {
       "group": "fastest-lap",
       "lines": [
         {
@@ -32168,6 +32287,1223 @@
           "usedBy": [],
           "viaVar": [
             "incident.points"
+          ],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "irating",
+      "lines": [
+        {
+          "base": "1",
+          "texts": [
+            "one hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "10",
+          "texts": [
+            "one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "100",
+          "texts": [
+            "ten K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "11",
+          "texts": [
+            "one point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "12",
+          "texts": [
+            "one point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "13",
+          "texts": [
+            "one point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "14",
+          "texts": [
+            "one point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "15",
+          "texts": [
+            "one point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "16",
+          "texts": [
+            "one point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "17",
+          "texts": [
+            "one point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "18",
+          "texts": [
+            "one point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "19",
+          "texts": [
+            "one point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "2",
+          "texts": [
+            "two hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "20",
+          "texts": [
+            "two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "21",
+          "texts": [
+            "two point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "22",
+          "texts": [
+            "two point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "23",
+          "texts": [
+            "two point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "24",
+          "texts": [
+            "two point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "25",
+          "texts": [
+            "two point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "26",
+          "texts": [
+            "two point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "27",
+          "texts": [
+            "two point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "28",
+          "texts": [
+            "two point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "29",
+          "texts": [
+            "two point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "3",
+          "texts": [
+            "three hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "30",
+          "texts": [
+            "three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "31",
+          "texts": [
+            "three point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "32",
+          "texts": [
+            "three point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "33",
+          "texts": [
+            "three point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "34",
+          "texts": [
+            "three point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "35",
+          "texts": [
+            "three point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "36",
+          "texts": [
+            "three point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "37",
+          "texts": [
+            "three point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "38",
+          "texts": [
+            "three point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "39",
+          "texts": [
+            "three point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "4",
+          "texts": [
+            "four hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "40",
+          "texts": [
+            "four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "41",
+          "texts": [
+            "four point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "42",
+          "texts": [
+            "four point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "43",
+          "texts": [
+            "four point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "44",
+          "texts": [
+            "four point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "45",
+          "texts": [
+            "four point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "46",
+          "texts": [
+            "four point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "47",
+          "texts": [
+            "four point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "48",
+          "texts": [
+            "four point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "49",
+          "texts": [
+            "four point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "5",
+          "texts": [
+            "five hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "50",
+          "texts": [
+            "five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "51",
+          "texts": [
+            "five point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "52",
+          "texts": [
+            "five point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "53",
+          "texts": [
+            "five point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "54",
+          "texts": [
+            "five point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "55",
+          "texts": [
+            "five point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "56",
+          "texts": [
+            "five point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "57",
+          "texts": [
+            "five point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "58",
+          "texts": [
+            "five point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "59",
+          "texts": [
+            "five point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "6",
+          "texts": [
+            "six hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "60",
+          "texts": [
+            "six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "61",
+          "texts": [
+            "six point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "62",
+          "texts": [
+            "six point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "63",
+          "texts": [
+            "six point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "64",
+          "texts": [
+            "six point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "65",
+          "texts": [
+            "six point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "66",
+          "texts": [
+            "six point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "67",
+          "texts": [
+            "six point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "68",
+          "texts": [
+            "six point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "69",
+          "texts": [
+            "six point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "7",
+          "texts": [
+            "seven hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "70",
+          "texts": [
+            "seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "71",
+          "texts": [
+            "seven point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "72",
+          "texts": [
+            "seven point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "73",
+          "texts": [
+            "seven point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "74",
+          "texts": [
+            "seven point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "75",
+          "texts": [
+            "seven point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "76",
+          "texts": [
+            "seven point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "77",
+          "texts": [
+            "seven point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "78",
+          "texts": [
+            "seven point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "79",
+          "texts": [
+            "seven point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "8",
+          "texts": [
+            "eight hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "80",
+          "texts": [
+            "eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "81",
+          "texts": [
+            "eight point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "82",
+          "texts": [
+            "eight point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "83",
+          "texts": [
+            "eight point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "84",
+          "texts": [
+            "eight point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "85",
+          "texts": [
+            "eight point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "86",
+          "texts": [
+            "eight point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "87",
+          "texts": [
+            "eight point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "88",
+          "texts": [
+            "eight point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "89",
+          "texts": [
+            "eight point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "9",
+          "texts": [
+            "nine hundred."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "90",
+          "texts": [
+            "nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "91",
+          "texts": [
+            "nine point one K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "92",
+          "texts": [
+            "nine point two K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "93",
+          "texts": [
+            "nine point three K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "94",
+          "texts": [
+            "nine point four K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "95",
+          "texts": [
+            "nine point five K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "96",
+          "texts": [
+            "nine point six K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "97",
+          "texts": [
+            "nine point seven K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "98",
+          "texts": [
+            "nine point eight K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "99",
+          "texts": [
+            "nine point nine K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "over-100",
+          "texts": [
+            "over ten K."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.irating"
           ],
           "playedBy": null
         }
@@ -40917,7 +42253,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40936,7 +42271,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40955,7 +42289,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40974,7 +42307,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40993,7 +42325,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41012,7 +42343,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41031,7 +42361,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41050,7 +42379,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41069,7 +42397,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41088,7 +42415,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41107,7 +42433,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41126,7 +42451,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41145,7 +42469,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41164,7 +42487,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41183,7 +42505,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41202,7 +42523,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41221,7 +42541,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41240,7 +42559,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41259,7 +42577,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41278,7 +42595,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41297,7 +42613,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41316,7 +42631,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41335,7 +42649,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41354,7 +42667,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41373,7 +42685,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41392,7 +42703,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41411,7 +42721,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41430,7 +42739,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41449,7 +42757,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41468,7 +42775,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41487,7 +42793,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41506,7 +42811,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41525,7 +42829,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41544,7 +42847,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41563,7 +42865,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41582,7 +42883,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41601,7 +42901,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41620,7 +42919,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41639,7 +42937,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41658,7 +42955,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41677,7 +42973,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41696,7 +42991,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41715,7 +43009,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41734,7 +43027,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41753,7 +43045,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41772,7 +43063,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41791,7 +43081,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41810,7 +43099,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41829,7 +43117,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41848,7 +43135,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41867,7 +43153,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41886,7 +43171,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41905,7 +43189,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41924,7 +43207,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41943,7 +43225,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41962,7 +43243,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41981,7 +43261,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -42000,7 +43279,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -42019,7 +43297,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -42038,7 +43315,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -42062,7 +43338,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42075,7 +43350,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42088,7 +43362,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42101,7 +43374,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42114,7 +43386,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42127,7 +43398,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42140,7 +43410,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42153,7 +43422,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42166,7 +43434,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -42179,7 +43446,6 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -71140,6 +72406,611 @@
             "pit-crew.rolling-start-pace-car"
           ],
           "viaVar": [],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "safety-rating",
+      "lines": [
+        {
+          "base": "0",
+          "texts": [
+            "safety rating zero point zero."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "1",
+          "texts": [
+            "safety rating zero point one."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "10",
+          "texts": [
+            "safety rating one point zero."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "11",
+          "texts": [
+            "safety rating one point one."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "12",
+          "texts": [
+            "safety rating one point two."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "13",
+          "texts": [
+            "safety rating one point three."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "14",
+          "texts": [
+            "safety rating one point four."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "15",
+          "texts": [
+            "safety rating one point five."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "16",
+          "texts": [
+            "safety rating one point six."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "17",
+          "texts": [
+            "safety rating one point seven."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "18",
+          "texts": [
+            "safety rating one point eight."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "19",
+          "texts": [
+            "safety rating one point nine."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "2",
+          "texts": [
+            "safety rating zero point two."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "20",
+          "texts": [
+            "safety rating two point zero."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "21",
+          "texts": [
+            "safety rating two point one."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "22",
+          "texts": [
+            "safety rating two point two."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "23",
+          "texts": [
+            "safety rating two point three."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "24",
+          "texts": [
+            "safety rating two point four."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "25",
+          "texts": [
+            "safety rating two point five."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "26",
+          "texts": [
+            "safety rating two point six."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "27",
+          "texts": [
+            "safety rating two point seven."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "28",
+          "texts": [
+            "safety rating two point eight."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "29",
+          "texts": [
+            "safety rating two point nine."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "3",
+          "texts": [
+            "safety rating zero point three."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "30",
+          "texts": [
+            "safety rating three point zero."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "31",
+          "texts": [
+            "safety rating three point one."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "32",
+          "texts": [
+            "safety rating three point two."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "33",
+          "texts": [
+            "safety rating three point three."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "34",
+          "texts": [
+            "safety rating three point four."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "35",
+          "texts": [
+            "safety rating three point five."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "36",
+          "texts": [
+            "safety rating three point six."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "37",
+          "texts": [
+            "safety rating three point seven."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "38",
+          "texts": [
+            "safety rating three point eight."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "39",
+          "texts": [
+            "safety rating three point nine."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "4",
+          "texts": [
+            "safety rating zero point four."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "40",
+          "texts": [
+            "safety rating four point zero."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "41",
+          "texts": [
+            "safety rating four point one."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "42",
+          "texts": [
+            "safety rating four point two."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "43",
+          "texts": [
+            "safety rating four point three."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "44",
+          "texts": [
+            "safety rating four point four."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "45",
+          "texts": [
+            "safety rating four point five."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "46",
+          "texts": [
+            "safety rating four point six."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "47",
+          "texts": [
+            "safety rating four point seven."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "48",
+          "texts": [
+            "safety rating four point eight."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "49",
+          "texts": [
+            "safety rating four point nine."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "5",
+          "texts": [
+            "safety rating zero point five."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "6",
+          "texts": [
+            "safety rating zero point six."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "7",
+          "texts": [
+            "safety rating zero point seven."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "8",
+          "texts": [
+            "safety rating zero point eight."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "9",
+          "texts": [
+            "safety rating zero point nine."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "closingCar.safetyRating"
+          ],
           "playedBy": null
         }
       ]

@@ -499,6 +499,7 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
     ).toEqual([
       "closingCar.irating",
       "closingCar.license",
+      "closingCar.safetyRating",
       "closingCar.side",
       "fasterClass.notice",
       "spotterClip",

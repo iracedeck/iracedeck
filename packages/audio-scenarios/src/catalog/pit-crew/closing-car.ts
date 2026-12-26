@@ -55,6 +55,7 @@ import { type OvertakeGateResolver, racingMomentAllows } from "./overtake-gate.j
 import { isRaceSession } from "./race-start.js";
 
 const RATING_GROUP = "driver-rating";
+const SAFETY_RATING_GROUP = "safety-rating";
 const IRATING_GROUP = "irating";
 
 /** Below this many hundredths the driver is warned about; below {@link LOW_RATING}, more strongly. Niklas's values. */
@@ -66,6 +67,9 @@ const WARNING_WEIGHT = WEIGHT.NORMAL - 1;
 
 /** How long a line may wait, or come back after a cut. The car being still there is what keeps it true. */
 export const CLOSING_CAR_MAX_QUEUE_WAIT_MS = 30_000;
+
+/** The highest safety rating there is a figure for, in tenths: iRacing's own ceiling is 4.99. */
+const SAFETY_RATING_MAX_TENTHS = 49;
 
 /** The highest iRating said as a figure, in hundreds; above it is "over ten K". */
 const IRATING_MAX_HUNDREDS = 100;
@@ -119,6 +123,13 @@ export function closingCarBand({ safetyRatingHundredths }: DriverRating): Closin
   return safetyRatingHundredths < CAREFUL_RATING ? "careful" : "plain";
 }
 
+/** The clip name of a safety rating: the rating in tenths, cut and not rounded; null above the scale. */
+export function safetyRatingClip({ safetyRatingHundredths }: DriverRating): string | null {
+  const tenths = Math.floor(safetyRatingHundredths / 10);
+
+  return tenths <= SAFETY_RATING_MAX_TENTHS ? String(tenths) : null;
+}
+
 /**
  * The clip name of an iRating: the figure rounded to the nearest hundred, in
  * hundreds, or null when it rounds to nothing.
@@ -164,6 +175,10 @@ const drawsOf = (group: string, bases: readonly string[]): readonly VarDraw[] =>
 
 const SIDE_DRAWS = drawsOf(RATING_GROUP, ["car-ahead", "car-behind"]);
 const LICENSE_DRAWS = drawsOf(RATING_GROUP, Object.values(LICENSE_CLIPS));
+const SAFETY_RATING_DRAWS = drawsOf(
+  SAFETY_RATING_GROUP,
+  Array.from({ length: SAFETY_RATING_MAX_TENTHS + 1 }, (_, i) => String(i)),
+);
 const IRATING_DRAWS = drawsOf(IRATING_GROUP, [
   ...Array.from({ length: IRATING_MAX_HUNDREDS }, (_, i) => String(i + 1)),
   `over-${IRATING_MAX_HUNDREDS}`,
@@ -200,23 +215,15 @@ export function registerClosingCarVocabulary(
   );
 
   engine.defineVar(
-    "closingCar.ratingWhole",
+    "closingCar.safetyRating",
     (ctx) => {
       const driver = driverOf(ctx);
+      const clip = driver && safetyRatingClip(driver);
 
-      return driver && poolRef("lap-time-second", String(Math.floor(driver.safetyRatingHundredths / 100)));
+      return clip && poolRef(SAFETY_RATING_GROUP, clip);
     },
-    'The whole part of the driver\'s safety rating, drawn from the lap-time-second group (lap-time-second/3 is "three"). closingCar.ratingTenth follows it.',
-  );
-
-  engine.defineVar(
-    "closingCar.ratingTenth",
-    (ctx) => {
-      const driver = driverOf(ctx);
-
-      return driver && poolRef("lap-time-tenths", String(Math.floor(driver.safetyRatingHundredths / 10) % 10));
-    },
-    'The tenth of the driver\'s safety rating, drawn from the lap-time-tenths group (lap-time-tenths/1 is "point one."). Cut, never rounded, so 2.49 is two point four and always sounds as low as closingCar.band judges it.',
+    'The driver\'s safety rating as one whole phrase, drawn from the safety-rating group and named in tenths: safety-rating/31 is "safety rating three point one.", safety-rating/6 is "safety rating zero point six." Cut, never rounded, so 2.49 is two point four and always sounds as low as closingCar.band judges it.',
+    { draws: SAFETY_RATING_DRAWS },
   );
 
   engine.defineVar(
@@ -345,11 +352,12 @@ export const SCENARIO_ID_TO_CLOSING_CAR_ID: Record<(typeof CLOSING_CAR_SCENARIO_
   "pit-crew.closing-car-warning": "warning",
 };
 
-/** Every clip of the family's own groups; the rating's figures are the lap time's. */
+/** Every clip of the family's own groups. */
 export const CLOSING_CAR_CLIP_SOURCES: readonly VarDraw[] = [
   ...SIDE_DRAWS,
   ...LICENSE_DRAWS,
-  ...drawsOf(RATING_GROUP, ["safety-rating", "irating"]),
+  ...drawsOf(RATING_GROUP, ["irating"]),
+  ...SAFETY_RATING_DRAWS,
   ...drawsOf("closing-car", ["careful", "low"]),
   ...IRATING_DRAWS,
 ];

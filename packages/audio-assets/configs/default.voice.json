@@ -31228,13 +31228,260 @@
         "previous_request_ids": ["driver-rating/car-behind-01"]
       },
       {
-        "name": "safety-rating-01",
-        "text": "safety rating",
+        "name": "irating-01",
+        "text": "iRating"
+      }
+    ],
+    "safety-rating": [
+      {
+        "name": "0",
+        "text": "safety rating zero point zero.",
         "previous_request_ids": ["driver-rating/license-b-01"]
       },
       {
-        "name": "irating-01",
-        "text": "iRating"
+        "name": "1",
+        "text": "safety rating zero point one.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "2",
+        "text": "safety rating zero point two.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "3",
+        "text": "safety rating zero point three.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "4",
+        "text": "safety rating zero point four.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "5",
+        "text": "safety rating zero point five.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "6",
+        "text": "safety rating zero point six.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "7",
+        "text": "safety rating zero point seven.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "8",
+        "text": "safety rating zero point eight.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "9",
+        "text": "safety rating zero point nine.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "10",
+        "text": "safety rating one point zero.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "11",
+        "text": "safety rating one point one.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "12",
+        "text": "safety rating one point two.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "13",
+        "text": "safety rating one point three.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "14",
+        "text": "safety rating one point four.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "15",
+        "text": "safety rating one point five.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "16",
+        "text": "safety rating one point six.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "17",
+        "text": "safety rating one point seven.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "18",
+        "text": "safety rating one point eight.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "19",
+        "text": "safety rating one point nine.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "20",
+        "text": "safety rating two point zero.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "21",
+        "text": "safety rating two point one.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "22",
+        "text": "safety rating two point two.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "23",
+        "text": "safety rating two point three.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "24",
+        "text": "safety rating two point four.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "25",
+        "text": "safety rating two point five.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "26",
+        "text": "safety rating two point six.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "27",
+        "text": "safety rating two point seven.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "28",
+        "text": "safety rating two point eight.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "29",
+        "text": "safety rating two point nine.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "30",
+        "text": "safety rating three point zero.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "31",
+        "text": "safety rating three point one.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "32",
+        "text": "safety rating three point two.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "33",
+        "text": "safety rating three point three.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "34",
+        "text": "safety rating three point four.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "35",
+        "text": "safety rating three point five.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "36",
+        "text": "safety rating three point six.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "37",
+        "text": "safety rating three point seven.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "38",
+        "text": "safety rating three point eight.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "39",
+        "text": "safety rating three point nine.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "40",
+        "text": "safety rating four point zero.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "41",
+        "text": "safety rating four point one.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "42",
+        "text": "safety rating four point two.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "43",
+        "text": "safety rating four point three.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "44",
+        "text": "safety rating four point four.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "45",
+        "text": "safety rating four point five.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "46",
+        "text": "safety rating four point six.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "47",
+        "text": "safety rating four point seven.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "48",
+        "text": "safety rating four point eight.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
+      },
+      {
+        "name": "49",
+        "text": "safety rating four point nine.",
+        "previous_request_ids": ["driver-rating/license-b-01"]
       }
     ],
     "closing-car": [
@@ -33819,7 +34066,7 @@
       ]
     },
     "closing-car-identity": {
-      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the license, \"safety rating\" and the figure. The side comes first because it aborts the whole line once the car has gone. The license is optional: a license iRacing prints as anything but R, D, C, B or A leaves it out.",
+      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the license and the safety rating, one take per figure. The side comes first because it aborts the whole line once the car has gone. The license is optional: a license iRacing prints as anything but R, D, C, B or A leaves it out.",
       "sequence": [
         "{{closingCar.side}}",
         {
@@ -33827,9 +34074,7 @@
             "{{closingCar.license}}"
           ]
         },
-        "pool:driver-rating/safety-rating",
-        "{{closingCar.ratingWhole}}",
-        "{{closingCar.ratingTenth}}"
+        "{{closingCar.safetyRating}}"
       ]
     },
     "closing-car-irating": {

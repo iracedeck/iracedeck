@@ -30,6 +30,7 @@ import {
   iratingClip,
   registerClosingCarVocabulary,
   type RoadNeighbors,
+  safetyRatingClip,
 } from "./closing-car.js";
 import { _resetFasterClassCalls, FASTER_CLASS_CONTRACTS } from "./faster-class.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
@@ -95,6 +96,21 @@ describe("closingCarBand", () => {
     [1, "low"],
   ])("judges %i hundredths as %s", (safetyRatingHundredths, band) => {
     expect(closingCarBand(rating({ safetyRatingHundredths }))).toBe(band);
+  });
+});
+
+describe("safetyRatingClip", () => {
+  it.each([
+    [1, "0"],
+    [60, "6"],
+    [199, "19"],
+    [249, "24"],
+    [295, "29"],
+    [300, "30"],
+    [499, "49"],
+    [500, null],
+  ])("cuts %i hundredths to %s tenths", (safetyRatingHundredths, clip) => {
+    expect(safetyRatingClip(rating({ safetyRatingHundredths }))).toBe(clip);
   });
 });
 
@@ -232,9 +248,7 @@ describe("the closing-car lines", () => {
     expect(say(offer())).toEqual([
       "driver-rating/car-behind",
       "driver-rating/license-b",
-      "driver-rating/safety-rating",
-      "lap-time-second/3",
-      "lap-time-tenths/1",
+      "safety-rating/31",
       "driver-rating/irating",
       "irating/44",
     ]);
@@ -244,9 +258,7 @@ describe("the closing-car lines", () => {
     expect(say(offer({ side: "ahead", driver: rating({ safetyRatingHundredths: 230, irating: 600 }) }))).toEqual([
       "driver-rating/car-ahead",
       "driver-rating/license-b",
-      "driver-rating/safety-rating",
-      "lap-time-second/2",
-      "lap-time-tenths/3",
+      "safety-rating/23",
       "closing-car/careful",
       "driver-rating/irating",
       "irating/6",
@@ -254,30 +266,18 @@ describe("the closing-car lines", () => {
     expect(say(offer({ approachId: 4, driver: rating({ safetyRatingHundredths: 199 }) }))).toContain("closing-car/low");
   });
 
-  it.each([
-    [249, "2", "4"],
-    [199, "1", "9"],
-    [295, "2", "9"],
-    [300, "3", "0"],
-  ])("cuts %i hundredths to one decimal", (safetyRatingHundredths, whole, tenth) => {
-    const said = say(offer({ driver: rating({ safetyRatingHundredths }) }));
-
-    expect(said).toContain(`lap-time-second/${whole}`);
-    expect(said).toContain(`lap-time-tenths/${tenth}`);
-  });
-
   it("leaves out an unknown license and keeps the rest", () => {
     expect(say(offer({ driver: rating({ licenseClass: null }) })).slice(0, 2)).toEqual([
       "driver-rating/car-behind",
-      "driver-rating/safety-rating",
+      "safety-rating/31",
     ]);
   });
 
   it("leaves out the whole iRating clause without a figure, or with it switched off", () => {
-    expect(say(offer({ driver: rating({ irating: null }) })).at(-1)).toBe("lap-time-tenths/1");
+    expect(say(offer({ driver: rating({ irating: null }) })).at(-1)).toBe("safety-rating/31");
 
     isIratingEnabled = false;
-    expect(say(offer({ approachId: 4 })).at(-1)).toBe("lap-time-tenths/1");
+    expect(say(offer({ approachId: 4 })).at(-1)).toBe("safety-rating/31");
   });
 
   it("says nothing about a car whose rating is unknown", () => {
@@ -355,9 +355,7 @@ describe("the closing-car lines", () => {
         "test/spotter",
         "driver-rating/car-behind",
         "driver-rating/license-b",
-        "driver-rating/safety-rating",
-        "lap-time-second/3",
-        "lap-time-tenths/1",
+        "safety-rating/31",
         "driver-rating/irating",
         "irating/44",
       ]);
@@ -387,7 +385,7 @@ describe("the closing-car lines", () => {
       expect(heard()).toEqual(["driver-rating/car-behind", "test/spotter"]);
 
       end();
-      expect(say(offer())).toHaveLength(7);
+      expect(say(offer())).toHaveLength(5);
     });
 
     it("introduces a cut car afresh after the Race Engineer was switched off and on", () => {
@@ -395,7 +393,7 @@ describe("the closing-car lines", () => {
       startSpeaking();
       stopAll();
       heard();
-      expect(say(offer())).toHaveLength(7);
+      expect(say(offer())).toHaveLength(5);
     });
 
     it("drops a line that waited past the player's finish or an incident", () => {
@@ -424,7 +422,7 @@ describe("the closing-car lines", () => {
       startSpeaking();
       fire("test.spotter");
       vi.advanceTimersByTime(20_000);
-      expect(heard()).toHaveLength(9);
+      expect(heard()).toHaveLength(7);
 
       publish(offer({ approachId: 4 }));
       startSpeaking();
@@ -441,7 +439,7 @@ describe("the closing-car lines", () => {
       startSpeaking();
       publish(other);
       fire("test.spotter");
-      expect(heard()).toHaveLength(9);
+      expect(heard()).toHaveLength(7);
       expect(say(offer())).toContain("driver-rating/car-behind");
 
       // And the other way round: it is offered while the cut line waits.
@@ -449,7 +447,7 @@ describe("the closing-car lines", () => {
       startSpeaking();
       fire("test.spotter");
       publish({ ...other, approachId: 7 });
-      expect(heard()).toHaveLength(9);
+      expect(heard()).toHaveLength(7);
       expect(say(offer({ approachId: 6 }))).toContain("driver-rating/car-behind");
       expect(say(offer({ approachId: 6 }))).toEqual([]);
     });

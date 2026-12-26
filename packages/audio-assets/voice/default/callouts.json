@@ -2426,7 +2426,7 @@
       ]
     },
     "closing-car-identity": {
-      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the license, \"safety rating\" and the figure. The side comes first because it aborts the whole line once the car has gone. The license is optional: a license iRacing prints as anything but R, D, C, B or A leaves it out.",
+      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the license and the safety rating, one take per figure. The side comes first because it aborts the whole line once the car has gone. The license is optional: a license iRacing prints as anything but R, D, C, B or A leaves it out.",
       "sequence": [
         "{{closingCar.side}}",
         {
@@ -2434,9 +2434,7 @@
             "{{closingCar.license}}"
           ]
         },
-        "pool:driver-rating/safety-rating",
-        "{{closingCar.ratingWhole}}",
-        "{{closingCar.ratingTenth}}"
+        "{{closingCar.safetyRating}}"
       ]
     },
     "closing-car-irating": {
