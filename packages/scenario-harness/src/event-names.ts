@@ -165,7 +165,7 @@ export const EVENT_TEMPLATES = [
       carCount: 2,
       distanceMeters: 640,
       cornersAhead: 1,
-      corner: { name: "Eau Rouge", slug: "eau-rouge" },
+      corner: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.15 },
       trigger: "crash",
     },
   },

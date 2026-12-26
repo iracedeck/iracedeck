@@ -137,6 +137,10 @@ export type SchedulerDeps = {
   playback: Pick<Playback, "takeBus" | "stepNext" | "cancelActiveFire">;
 };
 
+/** The group a contract's waiting fires replace each other in: its id by default, `null` when they stack (#1979). */
+const groupOf = (raw: ScenarioContract): string | null =>
+  raw.supersedeGroup === undefined ? raw.id : raw.supersedeGroup;
+
 /**
  * The scheduler's context state as `describeState` reports it (issue #1759):
  * whether fires are refused for a paused sim, the context generation, and
@@ -252,9 +256,10 @@ export class Scheduler implements PlaybackListener {
         this.deps.playback.cancelActiveFire(bus);
       }
 
-      const waiting = state.schedule.queue.remove(scenarioId);
+      const { queue } = state.schedule;
 
-      if (waiting !== null) {
+      // More than one only for a contract whose fires stack (`supersedeGroup: null`).
+      for (let waiting = queue.remove(scenarioId); waiting !== null; waiting = queue.remove(scenarioId)) {
         this.logger.debug(`Scenario "${scenarioId}" dropped — disabled`);
         this.releaseWaiting(waiting.fire);
       }
@@ -578,18 +583,21 @@ export class Scheduler implements PlaybackListener {
   // ── The line ends' two calls ──
 
   /**
-   * Remove a contract's waiting fire from a bus's queue and log the drop
+   * Remove a contract's waiting fires from a bus's queue and log each drop
    * with `reason` (an end, issue #1407). Returns whether one was waiting.
    * The queue is this module's; the line ends see no bus's schedule.
    */
   dropWaiting(bus: AudioBus, id: string, reason: QueueDropReason): boolean {
-    const waiting = this.buses.get(bus).schedule.queue.remove(id);
+    const { queue } = this.buses.get(bus).schedule;
+    let dropped = false;
 
-    if (waiting === null) return false;
+    // More than one only for a contract whose fires stack (`supersedeGroup: null`).
+    for (let waiting = queue.remove(id); waiting !== null; waiting = queue.remove(id)) {
+      this.logQueueDrops([{ entry: waiting, reason }]);
+      dropped = true;
+    }
 
-    this.logQueueDrops([{ entry: waiting, reason }]);
-
-    return true;
+    return dropped;
   }
 
   /** Drain a bus's queue now that a silent stop idled it (see `drainPending`). */
@@ -760,10 +768,11 @@ export class Scheduler implements PlaybackListener {
    * cleared it. Each is dropped, logged as superseded; their followers stay
    * as ordinary entries. Not called for an interrupt's stash coming back
    * (`admitted`): it is the older fire, and a newer one of its group would
-   * already have replaced it, or made it yield, in the queue.
+   * already have replaced it, or made it yield, in the queue. A contract
+   * whose fires stack (`supersedeGroup: null`) replaces none.
    */
   private supersedeWaitingOfGroup(state: BusView, entry: CompiledScenario): void {
-    this.logQueueDrops(state.schedule.queue.removeGroup(entry.raw.supersedeGroup ?? entry.raw.id, entry.raw.id));
+    this.logQueueDrops(state.schedule.queue.removeGroup(groupOf(entry.raw), entry.raw.id));
   }
 
   /**
@@ -837,7 +846,7 @@ export class Scheduler implements PlaybackListener {
       {
         id,
         weight,
-        group: raw?.supersedeGroup ?? id,
+        group: raw === undefined ? id : groupOf(raw),
         dueAt,
         maxWaitMs: raw?.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS,
         fire: { id, event, weight, resume, admitted, dueAt },
@@ -1356,6 +1365,7 @@ export class Scheduler implements PlaybackListener {
 
       if (entry === null) return;
 
+      const stillWaiting = new Set(state.schedule.queue.ordered());
       this.replayWaiting(entry.fire);
 
       // Deferred again: it is back in the queue with its original `dueAt`
@@ -1364,7 +1374,9 @@ export class Scheduler implements PlaybackListener {
       // re-deferral `attemptFire` knows today (the focus floor, a waiting
       // `queueBehind` leader), so this should not trigger; it is what keeps
       // a future disagreement between the two from looping.
-      if (state.schedule.queue.has(entry.id)) return;
+      // Only an entry the replay added counts: another fire of the same
+      // contract may wait behind a refused one (`supersedeGroup: null`, #1979).
+      if (state.schedule.queue.ordered().some((e) => e.id === entry.id && !stillWaiting.has(e))) return;
     }
   }
 

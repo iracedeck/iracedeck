@@ -473,9 +473,9 @@ function locateAhead(
 
 /** The corner whose section a place is in: the last one to start at or before it, across the line for the lap's first metres. */
 function cornerAt(pct: number, markers: readonly CornerMarker[]): IncidentAhead["corner"] {
-  const { name, slug } = markers.reduce((best, marker) =>
+  const { name, slug, startPct } = markers.reduce((best, marker) =>
     lapFractionAhead(marker.startPct, pct) < lapFractionAhead(best.startPct, pct) ? marker : best,
   );
 
-  return { name, slug };
+  return { name, slug, startPct };
 }

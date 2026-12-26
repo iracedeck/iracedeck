@@ -1769,6 +1769,40 @@
       }
     },
     {
+      "id": "pit-crew.incident-ahead",
+      "family": null,
+      "event": "incidentAhead.raised",
+      "description": "A car stands still or crawls on the circuit up to a kilometer or three corners ahead of you, once per incident, before any yellow flag is out; never in the pit lane.",
+      "frame": "radio",
+      "weight": 70,
+      "weightBand": "SAFETY",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "No yellow or caution flag is out, you are not in the pit lane and the race is not over, you have not passed the incident and its car has not been towed when the call comes to speak.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "A car has stopped or crashed on the road ahead and no yellow is out yet: \"Seems there's an incident in Eau Rouge.\", with \"Involving multiple cars.\" added when two or more cars are there. The line stays whole without the name: on a track without corner data, or for a corner the voice has no clip for, it is \"Seems there's an incident ahead.\" instead.",
+      "test": "Harness → Incident Ahead → Named corner (or No corner name, Several cars). In-sim: drive up to a car that has stopped on or beside the track, before the yellow shows.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "incident-ahead/ahead",
+          "incident-ahead/in-corner",
+          "incident-ahead/multiple-cars"
+        ],
+        "vars": [
+          "incidentAhead.corner"
+        ],
+        "conds": [
+          "incidentAhead.cornerNamed",
+          "incidentAhead.multipleCars"
+        ],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.incident-collision-car",
       "family": "incident",
       "event": "incident.occurred",
@@ -6367,6 +6401,13 @@
         ]
       },
       {
+        "name": "incidentAhead.corner",
+        "description": "The name of the corner the incident is in, drawn from the corner-names group (corner-names/eau-rouge). Part of the sentence, so a corner that is not known or not recorded skips the whole warning: name it only under incidentAhead.cornerNamed.",
+        "usedBy": [
+          "pit-crew.incident-ahead"
+        ]
+      },
+      {
         "name": "lapTime.clock",
         "description": "The minutes and seconds of the lap time read the way a timing screen does, rounded to the thousandth, as one clip: from a minute up a phrase from the lap-time-clock clip group, base <m>m<ss> (\"one forty five\", lap-time-clock/1m45 for 1:45.237; \"two oh five\", lap-time-clock/2m05 for 2:05.007); under a minute the seconds word from the lap-time-second clip group (lap-time-second/58 for 58.041). A minute the voice has no clip for, 11 and up, aborts the readout.",
         "usedBy": [
@@ -6860,6 +6901,20 @@
         "usedBy": [
           "pit-crew.gap-threshold",
           "pit-crew.gap-trend"
+        ]
+      },
+      {
+        "name": "incidentAhead.cornerNamed",
+        "description": "The incident is in a corner that is known, lies ahead of you and has a clip for its name in this voice. False on a track without corner data and for a car stopped before the next corner; give that branch a line that needs no name.",
+        "usedBy": [
+          "pit-crew.incident-ahead"
+        ]
+      },
+      {
+        "name": "incidentAhead.multipleCars",
+        "description": "Two or more cars are stopped or nearly stopped at the incident.",
+        "usedBy": [
+          "pit-crew.incident-ahead"
         ]
       },
       {
@@ -27735,7 +27790,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27747,7 +27803,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27759,7 +27816,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27771,7 +27829,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27783,7 +27842,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27795,7 +27855,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27807,7 +27868,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27819,7 +27881,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27831,7 +27894,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27843,7 +27907,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27855,7 +27920,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27867,7 +27933,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27879,7 +27946,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27891,7 +27959,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27903,7 +27972,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27915,7 +27985,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27927,7 +27998,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27939,7 +28011,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27951,7 +28024,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27963,7 +28037,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27975,7 +28050,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27987,7 +28063,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -27999,7 +28076,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28011,7 +28089,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28023,7 +28102,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28035,7 +28115,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28047,7 +28128,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28059,7 +28141,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28071,7 +28154,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28083,7 +28167,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28095,7 +28180,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28107,7 +28193,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28119,7 +28206,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28131,7 +28219,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28143,7 +28232,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28155,7 +28245,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28167,7 +28258,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28179,7 +28271,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28191,7 +28284,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28203,7 +28297,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28215,7 +28310,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28227,7 +28323,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28239,7 +28336,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28251,7 +28349,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28263,7 +28362,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28275,7 +28375,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28287,7 +28388,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28299,7 +28401,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28311,7 +28414,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28323,7 +28427,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28335,7 +28440,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28347,7 +28453,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28359,7 +28466,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28371,7 +28479,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28383,7 +28492,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28395,7 +28505,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28407,7 +28518,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28419,7 +28531,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28431,7 +28544,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28443,7 +28557,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28455,7 +28570,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28467,7 +28583,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28479,7 +28596,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28491,7 +28609,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28503,7 +28622,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28515,7 +28635,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28527,7 +28648,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28539,7 +28661,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28551,7 +28674,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28563,7 +28687,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28575,7 +28700,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28587,7 +28713,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28599,7 +28726,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28611,7 +28739,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28623,7 +28752,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28635,7 +28765,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28647,7 +28778,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28659,7 +28791,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28671,7 +28804,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28683,7 +28817,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28695,7 +28830,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28707,7 +28843,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28719,7 +28856,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28731,7 +28869,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28743,7 +28882,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28755,7 +28895,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28767,7 +28908,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28779,7 +28921,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28791,7 +28934,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28803,7 +28947,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28815,7 +28960,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28827,7 +28973,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28839,7 +28986,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28851,7 +28999,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28863,7 +29012,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28875,7 +29025,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28887,7 +29038,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28899,7 +29051,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28911,7 +29064,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28923,7 +29077,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28935,7 +29090,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28947,7 +29103,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28959,7 +29116,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28971,7 +29129,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28983,7 +29142,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -28995,7 +29155,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29007,7 +29168,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29019,7 +29181,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29031,7 +29194,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29043,7 +29207,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29055,7 +29220,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29067,7 +29233,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29079,7 +29246,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29091,7 +29259,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29103,7 +29272,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29115,7 +29285,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29127,7 +29298,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29139,7 +29311,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29151,7 +29324,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29163,7 +29337,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29175,7 +29350,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29187,7 +29363,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29199,7 +29376,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29211,7 +29389,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29223,7 +29402,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29235,7 +29415,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29247,7 +29428,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29259,7 +29441,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29271,7 +29454,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29283,7 +29467,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29295,7 +29480,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29307,7 +29493,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29319,7 +29506,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29331,7 +29519,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29343,7 +29532,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29355,7 +29545,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29367,7 +29558,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29379,7 +29571,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29391,7 +29584,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29403,7 +29597,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29415,7 +29610,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29427,7 +29623,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29439,7 +29636,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29451,7 +29649,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29463,7 +29662,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29475,7 +29675,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29487,7 +29688,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29499,7 +29701,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29511,7 +29714,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29523,7 +29727,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29535,7 +29740,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29547,7 +29753,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29559,7 +29766,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29571,7 +29779,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29583,7 +29792,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29595,7 +29805,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29607,7 +29818,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29619,7 +29831,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29631,7 +29844,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29643,7 +29857,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29655,7 +29870,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29667,7 +29883,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29679,7 +29896,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29691,7 +29909,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29703,7 +29922,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29715,7 +29935,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29727,7 +29948,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29739,7 +29961,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29751,7 +29974,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29763,7 +29987,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29775,7 +30000,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29787,7 +30013,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29799,7 +30026,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29811,7 +30039,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29823,7 +30052,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29835,7 +30065,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29847,7 +30078,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29859,7 +30091,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29871,7 +30104,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29883,7 +30117,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29895,7 +30130,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29907,7 +30143,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29919,7 +30156,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29931,7 +30169,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29943,7 +30182,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29955,7 +30195,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29967,7 +30208,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29979,7 +30221,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -29991,7 +30234,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30003,7 +30247,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30015,7 +30260,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30027,7 +30273,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30039,7 +30286,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30051,7 +30299,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30063,7 +30312,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30075,7 +30325,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30087,7 +30338,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30099,7 +30351,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30111,7 +30364,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30123,7 +30377,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30135,7 +30390,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30147,7 +30403,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30159,7 +30416,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30171,7 +30429,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30183,7 +30442,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30195,7 +30455,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30207,7 +30468,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30219,7 +30481,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30231,7 +30494,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30243,7 +30507,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30255,7 +30520,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30267,7 +30533,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30279,7 +30546,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30291,7 +30559,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30303,7 +30572,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30315,7 +30585,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30327,7 +30598,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30339,7 +30611,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30351,7 +30624,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30363,7 +30637,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30375,7 +30650,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30387,7 +30663,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30399,7 +30676,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30411,7 +30689,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30423,7 +30702,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30435,7 +30715,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30447,7 +30728,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30459,7 +30741,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30471,7 +30754,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30483,7 +30767,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30495,7 +30780,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30507,7 +30793,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30519,7 +30806,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30531,7 +30819,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30543,7 +30832,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30555,7 +30845,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30567,7 +30858,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30579,7 +30871,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30591,7 +30884,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30603,7 +30897,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30615,7 +30910,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30627,7 +30923,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30639,7 +30936,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30651,7 +30949,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30663,7 +30962,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30675,7 +30975,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30687,7 +30988,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30699,7 +31001,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30711,7 +31014,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30723,7 +31027,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30735,7 +31040,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30747,7 +31053,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30759,7 +31066,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30771,7 +31079,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30783,7 +31092,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30795,7 +31105,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30807,7 +31118,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30819,7 +31131,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30831,7 +31144,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30843,7 +31157,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30855,7 +31170,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30867,7 +31183,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30879,7 +31196,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30891,7 +31209,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30903,7 +31222,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30915,7 +31235,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30927,7 +31248,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30939,7 +31261,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30951,7 +31274,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30963,7 +31287,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30975,7 +31300,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30987,7 +31313,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -30999,7 +31326,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31011,7 +31339,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31023,7 +31352,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31035,7 +31365,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31047,7 +31378,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31059,7 +31391,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31071,7 +31404,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31083,7 +31417,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31095,7 +31430,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31107,7 +31443,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31119,7 +31456,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31131,7 +31469,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31143,7 +31482,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31155,7 +31495,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31167,7 +31508,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31179,7 +31521,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31191,7 +31534,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31203,7 +31547,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31215,7 +31560,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31227,7 +31573,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31239,7 +31586,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31251,7 +31599,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31263,7 +31612,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31275,7 +31625,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31287,7 +31638,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31299,7 +31651,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31311,7 +31664,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31323,7 +31677,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31335,7 +31690,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31347,7 +31703,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31359,7 +31716,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31371,7 +31729,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31383,7 +31742,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31395,7 +31755,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31407,7 +31768,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31419,7 +31781,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31431,7 +31794,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31443,7 +31807,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31455,7 +31820,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31467,7 +31833,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31479,7 +31846,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31491,7 +31859,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31503,7 +31872,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31515,7 +31885,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31527,7 +31898,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31539,7 +31911,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31551,7 +31924,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31563,7 +31937,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31575,7 +31950,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31587,7 +31963,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31599,7 +31976,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31611,7 +31989,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31623,7 +32002,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31635,7 +32015,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31647,7 +32028,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31659,7 +32041,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31671,7 +32054,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31683,7 +32067,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31695,7 +32080,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31707,7 +32093,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31719,7 +32106,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31731,7 +32119,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31743,7 +32132,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31755,7 +32145,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31767,7 +32158,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31779,7 +32171,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31791,7 +32184,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31803,7 +32197,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31815,7 +32210,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31827,7 +32223,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31839,7 +32236,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31851,7 +32249,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31863,7 +32262,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31875,7 +32275,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31887,7 +32288,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31899,7 +32301,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31911,7 +32314,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31923,7 +32327,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31935,7 +32340,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31947,7 +32353,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31959,7 +32366,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31971,7 +32379,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31983,7 +32392,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -31995,7 +32405,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32007,7 +32418,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32019,7 +32431,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32031,7 +32444,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32043,7 +32457,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32055,7 +32470,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32067,7 +32483,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32079,7 +32496,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32091,7 +32509,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32103,7 +32522,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32115,7 +32535,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32127,7 +32548,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32139,7 +32561,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32151,7 +32574,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32163,7 +32587,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32175,7 +32600,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32187,7 +32613,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32199,7 +32626,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32211,7 +32639,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32223,7 +32652,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32235,7 +32665,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32247,7 +32678,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32259,7 +32691,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32271,7 +32704,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32283,7 +32717,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32295,7 +32730,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32307,7 +32743,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32319,7 +32756,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32331,7 +32769,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32343,7 +32782,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32355,7 +32795,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32367,7 +32808,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32379,7 +32821,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32391,7 +32834,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32403,7 +32847,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32415,7 +32860,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32427,7 +32873,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32439,7 +32886,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32451,7 +32899,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32463,7 +32912,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32475,7 +32925,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32487,7 +32938,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32499,7 +32951,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32511,7 +32964,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32523,7 +32977,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32535,7 +32990,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32547,7 +33003,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32559,7 +33016,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32571,7 +33029,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32583,7 +33042,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32595,7 +33055,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32607,7 +33068,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32619,7 +33081,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32631,7 +33094,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32643,7 +33107,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32655,7 +33120,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32667,7 +33133,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32679,7 +33146,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32691,7 +33159,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32703,7 +33172,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32715,7 +33185,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32727,7 +33198,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32739,7 +33211,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32751,7 +33224,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32763,7 +33237,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32775,7 +33250,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32787,7 +33263,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32799,7 +33276,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32811,7 +33289,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32823,7 +33302,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32835,7 +33315,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32847,7 +33328,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32859,7 +33341,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32871,7 +33354,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32883,7 +33367,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32895,7 +33380,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32907,7 +33393,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32919,7 +33406,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32931,7 +33419,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32943,7 +33432,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32955,7 +33445,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32967,7 +33458,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32979,7 +33471,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         },
@@ -32991,7 +33484,8 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
-            "cornerName.clip"
+            "cornerName.clip",
+            "incidentAhead.corner"
           ],
           "playedBy": null
         }
@@ -34595,6 +35089,47 @@
             "gap.thresholdIntro",
             "gap.thresholdLine"
           ],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "incident-ahead",
+      "lines": [
+        {
+          "base": "ahead",
+          "texts": [
+            "Seems there's an incident ahead."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.incident-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "in-corner",
+          "texts": [
+            "Seems there's an incident in"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.incident-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "multiple-cars",
+          "texts": [
+            "Involving multiple cars."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.incident-ahead"
+          ],
+          "viaVar": [],
           "playedBy": null
         }
       ]

@@ -434,10 +434,13 @@ export type ScenarioContract = {
    * waits too or takes the bus at once (issue #1185). A line an interrupt
    * cut is the older fire: its stash yields to a waiting one of its group
    * and is dropped instead. Defaults
-   * to the contract id, so the same callout never stacks. Acts on WAITING
-   * fires only; `family` keeps acting on the playing one.
+   * to the contract id, so the same callout never stacks. `null` lets it
+   * stack (issue #1979): each fire is news of its own, two incidents on the
+   * road say, so none replaces another and all are heard, within the queue's
+   * cap and their own max wait. Acts on WAITING fires only; `family` keeps
+   * acting on the playing one.
    */
-  supersedeGroup?: string;
+  supersedeGroup?: string | null;
   /**
    * How long a deferred fire of this contract may wait before it is dropped
    * (issue #1185), counted from its due time. A cut fire keeps its due time

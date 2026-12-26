@@ -90,8 +90,12 @@ export function validateScenario(
   // The bounded queue (issue #1185): a group is matched by string equality,
   // so an empty one would be a group nobody means; a max wait that is not a
   // positive finite number would expire every waiting fire at once, or none.
-  if (s.supersedeGroup !== undefined && (typeof s.supersedeGroup !== "string" || s.supersedeGroup.length === 0)) {
-    errors.push(`supersedeGroup must be a non-empty string (got ${JSON.stringify(s.supersedeGroup)})`);
+  if (
+    s.supersedeGroup !== undefined &&
+    s.supersedeGroup !== null &&
+    (typeof s.supersedeGroup !== "string" || s.supersedeGroup.length === 0)
+  ) {
+    errors.push(`supersedeGroup must be a non-empty string or null (got ${JSON.stringify(s.supersedeGroup)})`);
   }
 
   if (s.maxQueueWaitMs !== undefined && (!Number.isFinite(s.maxQueueWaitMs) || s.maxQueueWaitMs <= 0)) {

@@ -37,8 +37,8 @@ export const PENDING_QUEUE_CAPACITY = 4;
 export type QueuedFire<F> = {
   readonly id: string;
   readonly weight: number;
-  /** The supersede group (spec §3); defaults to the contract id upstream. */
-  readonly group: string;
+  /** The supersede group (spec §3); defaults to the contract id upstream. `null`: replaces and yields to nothing (#1979). */
+  readonly group: string | null;
   /**
    * When the fire was due: first offered to its bus (issue #1681). A
    * re-deferral and an interrupt's stash both keep it. Play order, the cap's
@@ -57,7 +57,7 @@ export type QueuedFire<F> = {
 export type OfferInput<F> = {
   id: string;
   weight: number;
-  group: string;
+  group: string | null;
   dueAt: number;
   maxWaitMs: number;
   fire: F;
@@ -155,6 +155,9 @@ export class PendingQueue<F> {
   ordered(): readonly QueuedFire<F>[] {
     const out: QueuedFire<F>[] = [];
     const visit = (e: QueuedFire<F>): void => {
+      // A follower of two waiting fires of one contract (a `null` group) is listed once.
+      if (out.includes(e)) return;
+
       out.push(e);
 
       for (const f of this.entries.filter((x) => x.after === e.id).sort((a, b) => a.seq - b.seq)) visit(f);
@@ -183,7 +186,8 @@ export class PendingQueue<F> {
       return { drops, position: null, size: this.entries.length, behind: null };
     }
 
-    const newer = yieldsToGroup === true ? this.entries.find((e) => e.group === input.group) : undefined;
+    const newer =
+      yieldsToGroup === true && input.group !== null ? this.entries.find((e) => e.group === input.group) : undefined;
 
     if (newer !== undefined) {
       const entry: QueuedFire<F> = { ...fields, after: null, seq: this.seq++ };
@@ -263,9 +267,12 @@ export class PendingQueue<F> {
   /**
    * Remove every waiting entry of `group`, superseded by `by` — a fire of
    * that group that has just taken the bus. Their followers become roots.
+   * The `null` group has no members: its fires never replace each other.
    */
-  removeGroup(group: string, by: string): QueueDrop<F>[] {
+  removeGroup(group: string | null, by: string): QueueDrop<F>[] {
     const drops: QueueDrop<F>[] = [];
+
+    if (group === null) return drops;
 
     for (const old of this.entries.filter((e) => e.group === group)) {
       this.removeEntry(old);
