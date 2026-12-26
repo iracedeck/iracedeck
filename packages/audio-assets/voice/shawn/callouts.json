@@ -241,20 +241,6 @@
         "pool:flags/green-held"
       ]
     },
-    "pit-crew.flag-ten-to-go": {
-      "comment": "Ten laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Ten to Go, with the race session preset and the hot-lap telemetry preset. In-sim: ten laps remaining in an oval race.",
-      "sequence": [
-        "pool:flags/ten-to-go"
-      ]
-    },
-    "pit-crew.flag-five-to-go": {
-      "comment": "Five laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Five to Go, with the race session preset and the hot-lap telemetry preset. In-sim: five laps remaining in an oval race.",
-      "sequence": [
-        "pool:flags/five-to-go"
-      ]
-    },
     "pit-crew.flag-yellow-waving": {
       "comment": "A waving yellow — a fresh incident right ahead, more urgent than the standing yellow. Repeats at most once per 30 seconds while the incident persists.",
       "test": "Harness → Flags → Yellow Waving. In-sim: approach a sector where a car has just crashed or spun.",
@@ -940,10 +926,18 @@
       ]
     },
     "pit-crew.fuel-laps-left-box": {
-      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap.",
+      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap. The oval wording: Fuel → Pit this lap, oval.",
       "sequence": [
-        "pool:fuel/laps-left-box"
+        {
+          "if": "track.isOval",
+          "then": [
+            "pool:fuel/laps-left-box-oval"
+          ],
+          "else": [
+            "pool:fuel/laps-left-box"
+          ]
+        }
       ]
     },
     "pit-crew.fuel-laps-left-race-covered": {
@@ -1442,6 +1436,158 @@
             "{{raceStatus.number}}"
           ]
         }
+      ]
+    },
+    "pit-crew.race-halfway": {
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then how much is left, exact up to thirty laps and about for more laps or a time. The amount is optional because the opening line is a whole sentence of its own, and a race with no recorded amount close enough, such as one with under five minutes left at halfway, has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
+      "sequence": [
+        "pool:race-marks/halfway",
+        {
+          "optional": [
+            "{{raceMarks.halfwayLeft}}"
+          ]
+        }
+      ]
+    },
+    "pit-crew.race-laps-left-400": {
+      "comment": "Four hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 400 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 400 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-400"
+      ]
+    },
+    "pit-crew.race-laps-left-300": {
+      "comment": "Three hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 300 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 300 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-300"
+      ]
+    },
+    "pit-crew.race-laps-left-200": {
+      "comment": "Two hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 200 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 200 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-200"
+      ]
+    },
+    "pit-crew.race-laps-left-100": {
+      "comment": "One hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 100 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 100 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-100"
+      ]
+    },
+    "pit-crew.race-laps-left-50": {
+      "comment": "Fifty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 50 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 50 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-50"
+      ]
+    },
+    "pit-crew.race-laps-left-25": {
+      "comment": "Twenty five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 25 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 25 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-25"
+      ]
+    },
+    "pit-crew.race-laps-left-20": {
+      "comment": "Twenty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 20 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 20 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-20"
+      ]
+    },
+    "pit-crew.race-laps-left-15": {
+      "comment": "Fifteen laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 15 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 15 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-15"
+      ]
+    },
+    "pit-crew.race-laps-left-10": {
+      "comment": "Ten laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 10 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 10 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-10"
+      ]
+    },
+    "pit-crew.race-laps-left-5": {
+      "comment": "Five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 5 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 5 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-5"
+      ]
+    },
+    "pit-crew.race-laps-left-3": {
+      "comment": "Three laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 3 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 3 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-3"
+      ]
+    },
+    "pit-crew.race-laps-left-2": {
+      "comment": "Two laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 2 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 2 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-2"
+      ]
+    },
+    "pit-crew.race-time-left-hourly": {
+      "comment": "A full number of hours to go, from twenty three down to one, in a race that ends on time.",
+      "test": "Harness → Race Distance → 3 hours to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches a full hour in a timed race.",
+      "sequence": [
+        "{{raceMarks.hoursToGo}}"
+      ]
+    },
+    "pit-crew.race-time-left-50": {
+      "comment": "Fifty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 50 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 50 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-50"
+      ]
+    },
+    "pit-crew.race-time-left-40": {
+      "comment": "Forty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 40 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 40 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-40"
+      ]
+    },
+    "pit-crew.race-time-left-30": {
+      "comment": "Thirty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 30 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 30 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-30"
+      ]
+    },
+    "pit-crew.race-time-left-20": {
+      "comment": "Twenty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 20 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 20 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-20"
+      ]
+    },
+    "pit-crew.race-time-left-15": {
+      "comment": "Fifteen minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 15 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 15 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-15"
+      ]
+    },
+    "pit-crew.race-time-left-10": {
+      "comment": "Ten minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 10 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 10 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-10"
+      ]
+    },
+    "pit-crew.race-time-left-5": {
+      "comment": "Five minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 5 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 5 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-5"
       ]
     },
     "pit-crew.toggle-fuel-on": {

@@ -1246,8 +1246,6 @@ export type SimEventMap = {
   // the translator emits it from a start/finish-crossing heuristic instead.
   "flag.one-pace-lap-to-go.raised": SimEvent<"flag.one-pace-lap-to-go.raised", EmptySimEventPayload>;
   "flag.green-held.raised": SimEvent<"flag.green-held.raised", EmptySimEventPayload>;
-  "flag.ten-to-go.raised": SimEvent<"flag.ten-to-go.raised", EmptySimEventPayload>;
-  "flag.five-to-go.raised": SimEvent<"flag.five-to-go.raised", EmptySimEventPayload>;
   "flag.disqualify.raised": SimEvent<"flag.disqualify.raised", EmptySimEventPayload>;
   "flag.furled.raised": SimEvent<"flag.furled.raised", EmptySimEventPayload>;
   /**
