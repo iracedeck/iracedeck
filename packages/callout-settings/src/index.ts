@@ -34,6 +34,7 @@ export { RACE_ENGINEER_TOGGLE_CALLOUTS } from "./families/race-engineer-toggle.j
 export { RACE_LAPS_LEFT_CALLOUTS } from "./families/race-laps-left.js";
 export { RACE_START_CALLOUTS } from "./families/race-start.js";
 export { RACE_STATUS_CALLOUTS } from "./families/race-status.js";
+export { RACE_TIME_LEFT_CALLOUTS } from "./families/race-time-left.js";
 export { ROLLING_START_CALLOUTS } from "./families/rolling-start.js";
 export { SECTOR_COMPARISON_CALLOUTS } from "./families/sector-comparison.js";
 export { SECTOR_START_CALLOUTS } from "./families/sector-start.js";

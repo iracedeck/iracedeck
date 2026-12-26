@@ -1144,6 +1144,128 @@
       {
         "name": "laps-2-01",
         "text": "Two laps to go."
+      },
+      {
+        "name": "minutes-50-01",
+        "text": "Fifty minutes to go."
+      },
+      {
+        "name": "minutes-40-01",
+        "text": "Forty minutes to go."
+      },
+      {
+        "name": "minutes-30-01",
+        "text": "Thirty minutes to go."
+      },
+      {
+        "name": "minutes-20-01",
+        "text": "Twenty minutes to go."
+      },
+      {
+        "name": "minutes-15-01",
+        "text": "Fifteen minutes to go."
+      },
+      {
+        "name": "minutes-10-01",
+        "text": "Ten minutes to go."
+      },
+      {
+        "name": "minutes-5-01",
+        "text": "Five minutes to go."
+      }
+    ],
+    "race-hours": [
+      {
+        "name": "hours-23-01",
+        "text": "Twenty three hours to go."
+      },
+      {
+        "name": "hours-22-01",
+        "text": "Twenty two hours to go."
+      },
+      {
+        "name": "hours-21-01",
+        "text": "Twenty one hours to go."
+      },
+      {
+        "name": "hours-20-01",
+        "text": "Twenty hours to go."
+      },
+      {
+        "name": "hours-19-01",
+        "text": "Nineteen hours to go."
+      },
+      {
+        "name": "hours-18-01",
+        "text": "Eighteen hours to go."
+      },
+      {
+        "name": "hours-17-01",
+        "text": "Seventeen hours to go."
+      },
+      {
+        "name": "hours-16-01",
+        "text": "Sixteen hours to go."
+      },
+      {
+        "name": "hours-15-01",
+        "text": "Fifteen hours to go."
+      },
+      {
+        "name": "hours-14-01",
+        "text": "Fourteen hours to go."
+      },
+      {
+        "name": "hours-13-01",
+        "text": "Thirteen hours to go."
+      },
+      {
+        "name": "hours-12-01",
+        "text": "Twelve hours to go."
+      },
+      {
+        "name": "hours-11-01",
+        "text": "Eleven hours to go."
+      },
+      {
+        "name": "hours-10-01",
+        "text": "Ten hours to go."
+      },
+      {
+        "name": "hours-9-01",
+        "text": "Nine hours to go."
+      },
+      {
+        "name": "hours-8-01",
+        "text": "Eight hours to go."
+      },
+      {
+        "name": "hours-7-01",
+        "text": "Seven hours to go."
+      },
+      {
+        "name": "hours-6-01",
+        "text": "Six hours to go."
+      },
+      {
+        "name": "hours-5-01",
+        "text": "Five hours to go."
+      },
+      {
+        "name": "hours-4-01",
+        "text": "Four hours to go."
+      },
+      {
+        "name": "hours-3-01",
+        "text": "Three hours to go."
+      },
+      {
+        "name": "hours-2-01",
+        "text": "Two hours to go."
+      },
+      {
+        "name": "hours-1-01",
+        "text": "One hour to go."
       }
     ],
     "gap": [
@@ -32386,6 +32508,46 @@
       "comment": "Two laps to go in a race that ends on its lap count, counted from the leader.",
       "test": "Harness → Race Distance → 2 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 2 laps to go in a lap race.",
       "sequence": ["pool:race-marks/laps-2"]
+    },
+    "pit-crew.race-time-left-hourly": {
+      "comment": "A full number of hours to go, from twenty three down to one, in a race that ends on time.",
+      "test": "Harness → Race Distance → 3 hours to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches a full hour in a timed race.",
+      "sequence": ["{{raceMarks.hoursToGo}}"]
+    },
+    "pit-crew.race-time-left-50": {
+      "comment": "Fifty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 50 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 50 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-50"]
+    },
+    "pit-crew.race-time-left-40": {
+      "comment": "Forty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 40 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 40 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-40"]
+    },
+    "pit-crew.race-time-left-30": {
+      "comment": "Thirty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 30 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 30 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-30"]
+    },
+    "pit-crew.race-time-left-20": {
+      "comment": "Twenty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 20 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 20 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-20"]
+    },
+    "pit-crew.race-time-left-15": {
+      "comment": "Fifteen minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 15 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 15 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-15"]
+    },
+    "pit-crew.race-time-left-10": {
+      "comment": "Ten minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 10 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 10 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-10"]
+    },
+    "pit-crew.race-time-left-5": {
+      "comment": "Five minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 5 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 5 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-5"]
     },
     "pit-crew.toggle-fuel-on": {
       "comment": "The driver queued fuel for the next stop — a short acknowledgment (got it / roger that / copy that) then the confirmation, the shape every toggle confirmation in this family shares. The acknowledgment is the pit-actions/acknowledgment pool, a small set tuned for this register. Silent for a few seconds after leaving the pit lane, when the sim resets the queue on its own.",

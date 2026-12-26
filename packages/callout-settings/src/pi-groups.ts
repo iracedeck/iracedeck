@@ -30,6 +30,7 @@ import { RACE_ENGINEER_TOGGLE_CALLOUTS } from "./families/race-engineer-toggle.j
 import { RACE_LAPS_LEFT_CALLOUTS } from "./families/race-laps-left.js";
 import { RACE_START_CALLOUTS } from "./families/race-start.js";
 import { RACE_STATUS_CALLOUTS } from "./families/race-status.js";
+import { RACE_TIME_LEFT_CALLOUTS } from "./families/race-time-left.js";
 import { PIT_READBACK_CALLOUTS } from "./families/readback.js";
 import { ROLLING_START_CALLOUTS } from "./families/rolling-start.js";
 import { SECTOR_COMPARISON_CALLOUTS } from "./families/sector-comparison.js";
@@ -168,8 +169,8 @@ export const CALLOUT_PI_SECTIONS = [
         id: "race-distance",
         title: "Race Distance",
         description:
-          "In a race that ends after a set number of laps, the engineer tells you how many are left, once at each mark you switch on.",
-        families: [RACE_LAPS_LEFT_CALLOUTS],
+          "In a race, the engineer tells you how many laps or how much time is left, whichever ends the race, once at each mark you switch on.",
+        families: [RACE_LAPS_LEFT_CALLOUTS, RACE_TIME_LEFT_CALLOUTS],
       },
       {
         id: "position",

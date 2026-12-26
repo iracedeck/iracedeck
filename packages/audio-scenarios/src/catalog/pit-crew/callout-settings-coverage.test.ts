@@ -26,6 +26,7 @@ import {
   RACE_LAPS_LEFT_CALLOUTS,
   RACE_START_CALLOUTS,
   RACE_STATUS_CALLOUTS,
+  RACE_TIME_LEFT_CALLOUTS,
   ROLLING_START_CALLOUTS,
   SECTOR_COMPARISON_CALLOUTS,
   SECTOR_START_CALLOUTS,
@@ -64,7 +65,7 @@ import { SCENARIO_ID_TO_PIT_LIMITER_ID } from "./pit-limiter.js";
 import { SCENARIO_ID_TO_POSITION_ID } from "./position.js";
 import { SCENARIO_ID_TO_QUALIFYING_INVALIDATION_ID } from "./qualifying-invalidation.js";
 import { SCENARIO_ID_TO_RACE_END_ID } from "./race-end.js";
-import { SCENARIO_ID_TO_RACE_LAPS_LEFT_ID } from "./race-marks.js";
+import { SCENARIO_ID_TO_RACE_LAPS_LEFT_ID, SCENARIO_ID_TO_RACE_TIME_LEFT_ID } from "./race-marks.js";
 import { SCENARIO_ID_TO_RACE_START_ID } from "./race-start.js";
 import { SCENARIO_ID_TO_RACE_STATUS_ID } from "./race-status.js";
 import { SCENARIO_ID_TO_PIT_READBACK_ID } from "./readback.js";
@@ -210,6 +211,7 @@ const GATED: readonly GatedFamily[] = [
   },
   { name: "race-end", scenarios: SCENARIO_ID_TO_RACE_END_ID, family: RACE_END_CALLOUTS },
   { name: "race-laps-left", scenarios: SCENARIO_ID_TO_RACE_LAPS_LEFT_ID, family: RACE_LAPS_LEFT_CALLOUTS },
+  { name: "race-time-left", scenarios: SCENARIO_ID_TO_RACE_TIME_LEFT_ID, family: RACE_TIME_LEFT_CALLOUTS },
   { name: "race-start", scenarios: SCENARIO_ID_TO_RACE_START_ID, family: RACE_START_CALLOUTS },
   { name: "race-status", scenarios: SCENARIO_ID_TO_RACE_STATUS_ID, family: RACE_STATUS_CALLOUTS },
   { name: "rolling-start", scenarios: SCENARIO_ID_TO_ROLLING_START_ID, family: ROLLING_START_CALLOUTS },

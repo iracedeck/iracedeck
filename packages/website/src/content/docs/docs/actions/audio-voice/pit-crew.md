@@ -497,10 +497,18 @@ The count follows the leader, because the leader's race decides when yours ends,
 
 - **Joining late.** Marks that passed before you joined, or while you were out of the car or watching a replay, are not called afterwards.
 - **More laps added.** When a race is extended, a mark that comes round again is called again.
-- **Races with a time limit too.** The engineer counts laps only when the lap limit ends the race first. When the clock does, it says nothing about laps.
+- **Races with a time limit too.** The engineer counts laps only when the lap limit ends the race first. When the clock does, you hear the [time to go](#time-to-go-races) instead.
 - **Cautions.** The marks keep coming during a full-course caution, since those laps count.
 
 These calls replace the old **Ten to go** and **Five to go** flag calls, which came only when iRacing raised its own flag for them.
+
+## Time to go (races)
+
+In a race that ends on time, the Race Engineer tells you how much time is left: *"Three hours to go."*, *"Ten minutes to go."* You choose the marks: **every full hour** from 23 down to 1, with one switch for all of them, and **50**, **40**, **30**, **20**, **15**, **10** and **5** minutes, with one each. Every full hour, **30**, **10** and **5** minutes are on by default.
+
+Each mark is called once, as the race clock reaches it, and never late: when the radio is so busy that the call would come half a minute after the mark, it is skipped. Marks that passed before you joined, or while you were out of the car or watching a replay, are not called afterwards, and when time is added to the race, a mark that comes round again is called again. In a race that has a lap limit too, you hear time only when the clock ends the race, and [laps](#laps-to-go-races) otherwise.
+
+The race goes on after the clock runs out, until the leader has finished the lap. That part belongs to the [White flag calls](#race-engineer-voice-coverage).
 
 ## Race End (final result)
 
@@ -910,9 +918,11 @@ Under **Race**, four callouts are toggleable, all enabled by default:
 - **Position status (every 3 laps)** — the periodic *"We're currently pee five."* status (or *"We're still leading the race. Keep it up."* when you're P1) the engineer reads every 3 laps while your effective position holds. Race sessions only.
 - **Final result** — the *"Niklas, we won!"* / *"second place"* / *"podium"* / *"the race is over. The final result for us is pee seven."* line that fires once when you cross the line under the checkered. Race sessions only.
 
-Under **Race Distance**, each laps-to-go mark has its own checkbox (see [Laps to go](#laps-to-go-races) above for the full behavior). **10** and **5** are enabled by default, the others are off:
+Under **Race Distance**, each mark has its own checkbox (see [Laps to go](#laps-to-go-races) above for the full behavior). **10** and **5 laps**, **every full hour**, and **30**, **10** and **5 minutes** are enabled by default, the others are off:
 
-- **400 … 2 laps to go** (`calloutEnabledRaceLapsLeft400` … `calloutEnabledRaceLapsLeft2`) — the call at that many laps left. Lap-limited races only.
+- **400 … 2 laps to go** (`calloutEnabledRaceLapsLeft400` … `calloutEnabledRaceLapsLeft2`) — the call at that many laps left. Races that end on laps only.
+- **Every full hour to go** (`calloutEnabledRaceTimeLeftHourly`) — each full hour left, from 23 down to 1. Races that end on time only (see [Time to go](#time-to-go-races) above).
+- **50 … 5 minutes to go** (`calloutEnabledRaceTimeLeft50` … `calloutEnabledRaceTimeLeft5`) — the call at that many minutes left. Races that end on time only.
 
 Under **Overtakes**, three callouts are toggleable, all enabled by default:
 

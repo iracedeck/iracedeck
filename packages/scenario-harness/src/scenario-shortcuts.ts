@@ -29,6 +29,7 @@ import {
 import {
   OpponentPenaltyFlag,
   RACE_LAPS_REMAINING_MARKS,
+  RACE_TIME_REMAINING_MARKS,
   type RaceStartSnapshot,
   type SimEventName,
   type StartCountdownSeconds,
@@ -6354,6 +6355,25 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     data: { count, atHalfway: false },
     telemetryPatch: { SessionLapsRemainEx: null },
   })),
+  // The time marks (issue #1976), every full hour with a button of its own so
+  // each hour's line can be heard. The call is dropped when the clock is past
+  // its mark, so each button takes the mock's own clock away first.
+  ...RACE_TIME_REMAINING_MARKS.map((minutes): BusEventShortcut => {
+    const hours = minutes / 60;
+    const hourly = Number.isInteger(hours);
+    const left = hourly ? `${hours} hour${hours === 1 ? "" : "s"}` : `${minutes} minutes`;
+    const shipsOn = hourly || [30, 10, 5].includes(minutes);
+
+    return {
+      id: `race-time-left-${minutes}`,
+      category: "Race Distance",
+      label: `${left} to go`,
+      description: `The race clock reaches ${left}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${shipsOn ? "" : `, and switch "${left} to go" on (it ships off)`}. Clears the session clock (SessionTimeRemain).`,
+      event: "race.timeRemaining.crossed",
+      data: { minutes, atHalfway: false },
+      telemetryPatch: { SessionTimeRemain: null },
+    };
+  }),
 
   // ── Fuel (issue #838) ──
   // Fire each laps-of-fuel-left count directly so you hear the clip without

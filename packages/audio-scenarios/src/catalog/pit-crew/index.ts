@@ -114,6 +114,7 @@ import {
   RACE_LAPS_LEFT_CALLOUTS,
   RACE_START_CALLOUTS,
   RACE_STATUS_CALLOUTS,
+  RACE_TIME_LEFT_CALLOUTS,
   type RegisteredCalloutFamily,
   ROLLING_START_CALLOUTS,
   SECTOR_COMPARISON_CALLOUTS,
@@ -226,7 +227,13 @@ import {
   registerRaceEndVocabulary,
   SCENARIO_ID_TO_RACE_END_ID,
 } from "./race-end.js";
-import { buildRaceLapsLeftContracts, SCENARIO_ID_TO_RACE_LAPS_LEFT_ID } from "./race-marks.js";
+import {
+  buildRaceLapsLeftContracts,
+  buildRaceTimeLeftContracts,
+  registerRaceMarksVocabulary,
+  SCENARIO_ID_TO_RACE_LAPS_LEFT_ID,
+  SCENARIO_ID_TO_RACE_TIME_LEFT_ID,
+} from "./race-marks.js";
 import {
   buildRaceStartContract,
   buildRaceStartReviewContract,
@@ -536,7 +543,12 @@ export {
   raceStatusCadenceHits,
   registerRaceStatusVocabulary,
 } from "./race-status.js";
-export { RACE_LAPS_LEFT_SCENARIO_IDS, type RaceLapsLeftCalloutId } from "./race-marks.js";
+export {
+  RACE_LAPS_LEFT_SCENARIO_IDS,
+  RACE_TIME_LEFT_SCENARIO_IDS,
+  type RaceLapsLeftCalloutId,
+  type RaceTimeLeftCalloutId,
+} from "./race-marks.js";
 export {
   _resetGapCalloutCooldown,
   buildGapThresholdContract,
@@ -1305,6 +1317,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   const getQualifyingInvalidationCalloutEnabled = enabledIn(QUALIFYING_INVALIDATION_CALLOUTS);
   const getRaceStatusCalloutEnabled = enabledIn(RACE_STATUS_CALLOUTS);
   const getRaceLapsLeftCalloutEnabled = enabledIn(RACE_LAPS_LEFT_CALLOUTS);
+  const getRaceTimeLeftCalloutEnabled = enabledIn(RACE_TIME_LEFT_CALLOUTS);
   const getRaceEndCalloutEnabled = enabledIn(RACE_END_CALLOUTS);
   const getRaceStartCalloutEnabled = enabledIn(RACE_START_CALLOUTS);
   const getOvertakeCalloutEnabled = enabledIn(OVERTAKE_CALLOUTS);
@@ -2194,6 +2207,25 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           SCENARIO_ID_TO_RACE_LAPS_LEFT_ID,
           getRaceLapsLeftCalloutEnabled,
           "race laps-left callout",
+          logger,
+        ),
+      ),
+    );
+  }
+
+  // Time to go in a race its clock ends (issue #1976): one contract for every
+  // full hour, whose var must exist before the scripts compile, and one per
+  // minute mark, gated like the laps above.
+  registerRaceMarksVocabulary(engine);
+
+  for (const c of buildRaceTimeLeftContracts(d)) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(
+          c,
+          SCENARIO_ID_TO_RACE_TIME_LEFT_ID,
+          getRaceTimeLeftCalloutEnabled,
+          "race time-left callout",
           logger,
         ),
       ),

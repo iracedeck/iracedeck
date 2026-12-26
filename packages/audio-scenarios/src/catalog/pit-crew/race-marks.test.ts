@@ -1,5 +1,6 @@
 /**
- * Race-mark contract tests: the laps to go (issue #1975). A fake bus, a fake
+ * Race-mark contract tests: the laps to go (issue #1975) and the time to go
+ * (issue #1976). A fake bus, a fake
  * audio service and the bundled voice's REAL `callouts.json` narrowed to this
  * family, so every fire runs the compile and expansion production does.
  */
@@ -8,9 +9,19 @@ import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" 
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import { type CalloutScript } from "@iracedeck/callout-script";
-import { calloutDefault, calloutKey, RACE_LAPS_LEFT_CALLOUTS } from "@iracedeck/callout-settings";
+import {
+  calloutDefault,
+  calloutKey,
+  RACE_LAPS_LEFT_CALLOUTS,
+  RACE_TIME_LEFT_CALLOUTS,
+} from "@iracedeck/callout-settings";
 import type { IEventBus, SessionClass, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
-import { RACE_LAPS_REMAINING_MARKS, type RaceLapsRemainingMark } from "@iracedeck/event-bus";
+import {
+  RACE_LAPS_REMAINING_MARKS,
+  RACE_TIME_REMAINING_MARKS,
+  type RaceLapsRemainingMark,
+  type RaceTimeRemainingMark,
+} from "@iracedeck/event-bus";
 import { SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { classifySession } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,9 +37,15 @@ import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
 import {
   buildRaceLapsLeftContracts,
+  buildRaceTimeLeftContracts,
+  RACE_HOURS_CLIP_DRAWS,
   RACE_LAPS_LEFT_CLIP_SOURCES,
   RACE_LAPS_LEFT_SCENARIO_IDS,
+  RACE_TIME_LEFT_CLIP_SOURCES,
+  RACE_TIME_LEFT_SCENARIO_IDS,
   type RaceLapsLeftCalloutId,
+  type RaceTimeLeftCalloutId,
+  registerRaceMarksVocabulary,
 } from "./race-marks.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
@@ -104,6 +121,11 @@ const SCRIPT = defaultScript as CalloutScript;
 
 const clip = (count: number): string => `voice/${VOICE}/race-marks/laps-${count}-01.mp3`;
 
+const timeClip = (minutes: number): string =>
+  minutes % 60 === 0
+    ? `voice/${VOICE}/race-hours/hours-${minutes / 60}-01.mp3`
+    : `voice/${VOICE}/race-marks/minutes-${minutes}-01.mp3`;
+
 const manifest: AudioAssetsManifest = {
   clips: [
     "sfx/IRD-tick-open.mp3",
@@ -111,6 +133,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-ambient-pit.mp3",
     `voice/${VOICE}/test/chatter-01.mp3`,
     ...RACE_LAPS_REMAINING_MARKS.map(clip),
+    ...RACE_TIME_REMAINING_MARKS.map(timeClip),
   ],
   ambientLoop: "sfx/IRD-ambient-pit.mp3",
   ticks: { open: "sfx/IRD-tick-open.mp3", close: "sfx/IRD-tick-close.mp3" },
@@ -120,6 +143,13 @@ const manifest: AudioAssetsManifest = {
 const LAPS_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(RACE_LAPS_LEFT_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
+  fragments: {},
+};
+
+/** The bundled script narrowed to the time-to-go entries. */
+const TIME_SCRIPT: CalloutScript = {
+  ...SCRIPT,
+  scenarios: Object.fromEntries(RACE_TIME_LEFT_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
   fragments: {},
 };
 
@@ -357,6 +387,152 @@ describe("the bundled script's laps-to-go entries", () => {
 
   it.each(["default", "shawn"])("has a clip for every mark in the %s voice", (voice) => {
     for (const { group, base } of RACE_LAPS_LEFT_CLIP_SOURCES) {
+      const pattern = poolMemberPattern(group, base);
+
+      expect(
+        MANIFEST.clips.some((path) => pattern.exec(path)?.[1] === voice),
+        `no voice/${voice}/${group}/${base}(-NN).mp3 in manifest.json`,
+      ).toBe(true);
+    }
+  });
+});
+
+describe("time-to-go contracts (issue #1976)", () => {
+  function reachTime(minutes: RaceTimeRemainingMark, atHalfway = false): void {
+    bus.publishEvent("race.timeRemaining.crossed", { minutes, atHalfway });
+  }
+
+  const clock = (seconds: number): TelemetryData => ({ SessionTimeRemain: seconds }) as TelemetryData;
+
+  function defineTimeContracts(): void {
+    registerRaceMarksVocabulary(engine);
+
+    for (const c of buildRaceTimeLeftContracts({ getSessionClass, getLatestTelemetry: () => live })) {
+      engine.defineContract(c);
+    }
+
+    engine.setScripts(new Map([[VOICE, TIME_SCRIPT]]));
+  }
+
+  it("has one contract for the full hours and one per minute mark, scheduled with the laps", () => {
+    const deps = { getSessionClass, getLatestTelemetry: () => live };
+    const [lapMark] = buildRaceLapsLeftContracts(deps);
+    const contracts = buildRaceTimeLeftContracts(deps);
+
+    expect(contracts.map((c) => c.id)).toEqual([
+      "pit-crew.race-time-left-hourly",
+      ...[50, 40, 30, 20, 15, 10, 5].map((n) => `pit-crew.race-time-left-${n}`),
+    ]);
+
+    for (const { family, supersedeGroup, weight, queueable, dropWhenCut, maxQueueWaitMs } of contracts) {
+      expect(lapMark).toMatchObject({ family, supersedeGroup, weight, queueable, dropWhenCut, maxQueueWaitMs });
+    }
+  });
+
+  describe("spoken", () => {
+    beforeEach(defineTimeContracts);
+
+    it.each(RACE_TIME_REMAINING_MARKS)("says the %i-minute mark's own line and nothing else", (minutes) => {
+      live = clock(minutes * 60 - 1);
+      reachTime(minutes);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([timeClip(minutes)]);
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+    });
+
+    it("calls a mark on the race's midpoint too", () => {
+      reachTime(30, true);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([timeClip(30)]);
+    });
+
+    it("stays quiet outside a race and out of the car", () => {
+      sessionType = "Practice";
+      reachTime(30);
+      sessionType = "Race";
+      telemetry = { ...RACING, IsOnTrack: false };
+      reachTime(60);
+      flush(audio);
+
+      expect(audio._played).toEqual([]);
+    });
+
+    it.each([
+      ["is said on the mark", 1800, true],
+      ["is said 29 s past it", 1771, true],
+      ["is dropped 30 s past it", 1770, false],
+      ["is dropped when time was added", 2400, false],
+      ["is said when the clock can't be read", null, true],
+    ])("%s", (_label, seconds, said) => {
+      live = seconds === null ? null : clock(seconds);
+      reachTime(30);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual(said ? [timeClip(30)] : []);
+    });
+  });
+
+  it("switches every full hour with one setting and each minute mark with its own", () => {
+    let off: RaceTimeLeftCalloutId = "time-left-hourly";
+
+    registerPitCrew(bus, {
+      logger: mockLogger as never,
+      getSessionClass,
+      getStandingStart: () => false,
+      getLatestTelemetry: () => null,
+      isCalloutEnabled: familyGate(RACE_TIME_LEFT_CALLOUTS, (id) => id !== off),
+    });
+    engine.setScripts(new Map([[VOICE, TIME_SCRIPT]]));
+
+    for (const minutes of [180, 60, 30] as const) {
+      reachTime(minutes);
+      flush(audio);
+    }
+
+    expect(voiceClipsPlayed()).toEqual([timeClip(30)]);
+
+    off = "time-left-30";
+    reachTime(60);
+    flush(audio);
+    reachTime(30);
+    flush(audio);
+
+    expect(voiceClipsPlayed()).toEqual([timeClip(30), timeClip(60)]);
+
+    _resetRadarEngine();
+    _resetSpotterEngine();
+    _resetPitSpeedingEngine();
+    _resetPitExitCueEngine();
+    _resetLimiterCueEngine();
+  });
+
+  it("ships with every hour, 30, 10 and 5 minutes on", () => {
+    const ids = Object.keys(RACE_TIME_LEFT_CALLOUTS.callouts) as RaceTimeLeftCalloutId[];
+
+    expect(ids.filter((id) => calloutDefault(calloutKey(RACE_TIME_LEFT_CALLOUTS, id)))).toEqual([
+      "time-left-hourly",
+      "time-left-30",
+      "time-left-10",
+      "time-left-5",
+    ]);
+  });
+
+  it("scripts the minute marks' published clips, and the hours through their var", () => {
+    const refs = familyReferences(TIME_SCRIPT);
+
+    expect([...refs.pools].sort()).toEqual(
+      RACE_TIME_LEFT_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort(),
+    );
+    expect(refs.vars).toEqual(["raceMarks.hoursToGo"]);
+    expect(RACE_HOURS_CLIP_DRAWS.map(({ base }) => base)).toEqual(
+      Array.from({ length: 23 }, (_, i) => `hours-${23 - i}`),
+    );
+  });
+
+  it.each(["default", "shawn"])("has a clip for every time mark in the %s voice", (voice) => {
+    for (const { group, base } of [...RACE_TIME_LEFT_CLIP_SOURCES, ...RACE_HOURS_CLIP_DRAWS]) {
       const pattern = poolMemberPattern(group, base);
 
       expect(

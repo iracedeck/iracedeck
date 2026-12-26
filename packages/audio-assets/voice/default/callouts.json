@@ -1496,6 +1496,62 @@
         "pool:race-marks/laps-2"
       ]
     },
+    "pit-crew.race-time-left-hourly": {
+      "comment": "A full number of hours to go, from twenty three down to one, in a race that ends on time.",
+      "test": "Harness → Race Distance → 3 hours to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches a full hour in a timed race.",
+      "sequence": [
+        "{{raceMarks.hoursToGo}}"
+      ]
+    },
+    "pit-crew.race-time-left-50": {
+      "comment": "Fifty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 50 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 50 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-50"
+      ]
+    },
+    "pit-crew.race-time-left-40": {
+      "comment": "Forty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 40 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 40 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-40"
+      ]
+    },
+    "pit-crew.race-time-left-30": {
+      "comment": "Thirty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 30 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 30 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-30"
+      ]
+    },
+    "pit-crew.race-time-left-20": {
+      "comment": "Twenty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 20 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 20 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-20"
+      ]
+    },
+    "pit-crew.race-time-left-15": {
+      "comment": "Fifteen minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 15 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 15 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-15"
+      ]
+    },
+    "pit-crew.race-time-left-10": {
+      "comment": "Ten minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 10 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 10 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-10"
+      ]
+    },
+    "pit-crew.race-time-left-5": {
+      "comment": "Five minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 5 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 5 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-5"
+      ]
+    },
     "pit-crew.toggle-fuel-on": {
       "comment": "The driver queued fuel for the next stop — a short acknowledgment (got it / roger that / copy that) then the confirmation, the shape every toggle confirmation in this family shares. The acknowledgment is the pit-actions/acknowledgment pool, a small set tuned for this register. Silent for a few seconds after leaving the pit lane, when the sim resets the queue on its own.",
       "test": "Harness → Pit Service → Fuel ON, not within about 4.5 s of Exited Pit Lane (the pit-action cooldown). In-sim: press the fuel toggle in the pit black box, or on a Fuel Service key.",

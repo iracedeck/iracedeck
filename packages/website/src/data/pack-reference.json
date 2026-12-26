@@ -3986,6 +3986,222 @@
       }
     },
     {
+      "id": "pit-crew.race-time-left-10",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 10 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Ten minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 10 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 10 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-10"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-15",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 15 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Fifteen minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 15 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 15 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-15"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-20",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 20 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Twenty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 20 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 20 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-20"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-30",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 30 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Thirty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 30 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 30 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-30"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-40",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 40 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Forty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 40 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 40 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-40"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-5",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 5 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Five minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 5 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 5 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-5"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-50",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 50 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Fifty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 50 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 50 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-50"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-hourly",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches a full number of hours to go, from 23 down to 1, in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "A full number of hours to go, from twenty three down to one, in a race that ends on time.",
+      "test": "Harness → Race Distance → 3 hours to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches a full hour in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [],
+        "vars": [
+          "raceMarks.hoursToGo"
+        ],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.readout-air-temp",
       "family": null,
       "event": "telemetryReadout.requested",
@@ -6084,6 +6300,13 @@
         "description": "The whole winning line — we won, well done. Draws the we-won line from the race-end clip group.",
         "usedBy": [
           "pit-crew.race-end"
+        ]
+      },
+      {
+        "name": "raceMarks.hoursToGo",
+        "description": "The full hours to go in a race that ends on time, as one whole line from the race-hours group: \"Three hours to go.\" Null for a minute mark, which has a callout of its own.",
+        "usedBy": [
+          "pit-crew.race-time-left-hourly"
         ]
       },
       {
