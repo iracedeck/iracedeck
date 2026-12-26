@@ -31427,6 +31427,671 @@
       ]
     },
     {
+      "group": "faster-class",
+      "lines": [
+        {
+          "base": "follow-up",
+          "texts": [
+            "Faster car, three seconds."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.faster-class-follow-up"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "notice-10",
+          "texts": [
+            "Faster car closing, ten seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-11",
+          "texts": [
+            "Faster car closing, eleven seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-12",
+          "texts": [
+            "Faster car closing, twelve seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-13",
+          "texts": [
+            "Faster car closing, thirteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-14",
+          "texts": [
+            "Faster car closing, fourteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-15",
+          "texts": [
+            "Faster car closing, fifteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-16",
+          "texts": [
+            "Faster car closing, sixteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-17",
+          "texts": [
+            "Faster car closing, seventeen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-18",
+          "texts": [
+            "Faster car closing, eighteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-19",
+          "texts": [
+            "Faster car closing, nineteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-20",
+          "texts": [
+            "Faster car closing, twenty seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-21",
+          "texts": [
+            "Faster car closing, twenty one seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-22",
+          "texts": [
+            "Faster car closing, twenty two seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-23",
+          "texts": [
+            "Faster car closing, twenty three seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-24",
+          "texts": [
+            "Faster car closing, twenty four seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-25",
+          "texts": [
+            "Faster car closing, twenty five seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-26",
+          "texts": [
+            "Faster car closing, twenty six seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-27",
+          "texts": [
+            "Faster car closing, twenty seven seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-28",
+          "texts": [
+            "Faster car closing, twenty eight seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-29",
+          "texts": [
+            "Faster car closing, twenty nine seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-30",
+          "texts": [
+            "Faster car closing, thirty seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-4",
+          "texts": [
+            "Faster car closing, four seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-5",
+          "texts": [
+            "Faster car closing, five seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-6",
+          "texts": [
+            "Faster car closing, six seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-7",
+          "texts": [
+            "Faster car closing, seven seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-8",
+          "texts": [
+            "Faster car closing, eight seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-9",
+          "texts": [
+            "Faster car closing, nine seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-10",
+          "texts": [
+            "Faster cars closing, ten seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-11",
+          "texts": [
+            "Faster cars closing, eleven seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-12",
+          "texts": [
+            "Faster cars closing, twelve seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-13",
+          "texts": [
+            "Faster cars closing, thirteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-14",
+          "texts": [
+            "Faster cars closing, fourteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-15",
+          "texts": [
+            "Faster cars closing, fifteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-16",
+          "texts": [
+            "Faster cars closing, sixteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-17",
+          "texts": [
+            "Faster cars closing, seventeen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-18",
+          "texts": [
+            "Faster cars closing, eighteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-19",
+          "texts": [
+            "Faster cars closing, nineteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-20",
+          "texts": [
+            "Faster cars closing, twenty seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-21",
+          "texts": [
+            "Faster cars closing, twenty one seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-22",
+          "texts": [
+            "Faster cars closing, twenty two seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-23",
+          "texts": [
+            "Faster cars closing, twenty three seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-24",
+          "texts": [
+            "Faster cars closing, twenty four seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-25",
+          "texts": [
+            "Faster cars closing, twenty five seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-26",
+          "texts": [
+            "Faster cars closing, twenty six seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-27",
+          "texts": [
+            "Faster cars closing, twenty seven seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-28",
+          "texts": [
+            "Faster cars closing, twenty eight seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-29",
+          "texts": [
+            "Faster cars closing, twenty nine seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-30",
+          "texts": [
+            "Faster cars closing, thirty seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-4",
+          "texts": [
+            "Faster cars closing, four seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-5",
+          "texts": [
+            "Faster cars closing, five seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-6",
+          "texts": [
+            "Faster cars closing, six seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-7",
+          "texts": [
+            "Faster cars closing, seven seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-8",
+          "texts": [
+            "Faster cars closing, eight seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "notice-group-9",
+          "texts": [
+            "Faster cars closing, nine seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.notice"
+          ],
+          "playedBy": null
+        }
+      ]
+    },
+    {
       "group": "fastest-lap",
       "lines": [
         {
