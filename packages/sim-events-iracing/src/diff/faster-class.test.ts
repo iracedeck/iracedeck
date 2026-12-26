@@ -171,6 +171,17 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual(["1 notice 9", "1 notice 9"]);
     });
 
+    it("repeats for a car whose first tick after a full lap is inside the window again", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [{ carIdx: 1, gap: 9 }]);
+
+      for (let t = 1; t <= LAP; t++) tick(t, [{ carIdx: 1, gap: 25 }]);
+
+      tick(LAP + 1, [{ carIdx: 1, gap: 9 }]);
+      expect(calls).toEqual(["1 notice 9", "1 notice 9"]);
+    });
+
     it("repeats for a car that has passed, when it comes round again", () => {
       const { close, tick, calls } = driver();
       const t = close(0, 10, 0.1);

@@ -120,11 +120,14 @@ export function diffFasterClass(
 
   const noticeSeconds = context.getNoticeSeconds();
 
+  // Before this tick's gaps are kept: a car back inside the window after a lap away is new.
+  forgetGone(slice, context.playerLapTime, now);
+
   for (const { carIdx, gapSeconds } of context.fasterBehind ?? []) {
     if (gapSeconds !== null) remember(slice, carIdx, gapSeconds, noticeSeconds, now);
   }
 
-  forgetPassedAndGone(slice, telemetry, context, now);
+  forgetPassed(slice, telemetry, context.playerCarIdx);
 
   if (context.finished || context.fasterBehind === null || !isUpToSpeed(slice, context, now)) return;
 
@@ -270,22 +273,24 @@ function remember(
   if (isWithin) memory.lastWithinAt = now;
 }
 
-/** Forgets the cars that have passed the player or stayed away for a lap, which arms them again. */
-function forgetPassedAndGone(
-  slice: FasterClassState,
-  telemetry: TelemetryData,
-  { playerCarIdx, playerLapTime }: FasterClassContext,
-  now: number,
-): void {
+/** Forgets the cars that have stayed outside the window for a lap, which arms them again. */
+function forgetGone(slice: FasterClassState, playerLapTime: number | null, now: number): void {
+  if (playerLapTime === null) return;
+
+  slice.cars.forEach((memory, carIdx) => {
+    if (memory !== undefined && now - memory.lastWithinAt > playerLapTime) slice.cars[carIdx] = undefined;
+  });
+}
+
+/** Forgets the cars that have passed the player, which arms them again. */
+function forgetPassed(slice: FasterClassState, telemetry: TelemetryData, playerCarIdx: number): void {
   const dists = telemetry.CarIdxLapDistPct as number[] | undefined;
   const playerDist = readLapFraction(dists?.[playerCarIdx]);
 
   slice.cars.forEach((memory, carIdx) => {
-    if (memory === undefined) return;
-
-    const gone = playerLapTime !== null && now - memory.lastWithinAt > playerLapTime;
-
-    if (gone || hasPassed(memory, playerDist, readLapFraction(dists?.[carIdx]))) slice.cars[carIdx] = undefined;
+    if (memory !== undefined && hasPassed(memory, playerDist, readLapFraction(dists?.[carIdx]))) {
+      slice.cars[carIdx] = undefined;
+    }
   });
 }
 
