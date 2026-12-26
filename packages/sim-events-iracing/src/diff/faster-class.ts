@@ -34,9 +34,11 @@
  * A car that joins later, within the same distance behind one already called,
  * is held back rather than called. It is judged again each tick, so it is
  * called after all if the car it follows drops out. When it takes the lead of
- * the group, the first call already made counts as its own. The last call is
- * per car, except right after another one: a car that passes one already called
- * as right behind is news.
+ * the group, the first call already made counts as its own. If the car it
+ * passes has had its last call, there is nothing to take over: it is new.
+ * The last call is per car, but one that comes due within
+ * {@link FASTER_CLASS_LAST_CALL_REPEAT_S} of another is covered by that one, for
+ * good.
  *
  * **After slow running** the calls wait for a lap of the player's class, as the
  * gap calls do. The gap is a crossing time, so it shrinks for every car as the
