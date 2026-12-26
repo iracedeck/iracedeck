@@ -614,7 +614,7 @@ export class Scheduler implements PlaybackListener {
     entry: CompiledScenario,
     event: SimEventOf<SimEventName> | null,
     resume?: ResumeState,
-    admitted = false,
+    admitted: WaitingFire["admitted"] = false,
     replayDueAt?: number,
   ): void {
     // A paused sim (issue #1759): nothing the sim triggers starts and nothing
@@ -798,7 +798,7 @@ export class Scheduler implements PlaybackListener {
     state: BusView,
     reason: string,
     resume: ResumeState | undefined,
-    admitted: boolean,
+    admitted: WaitingFire["admitted"],
     dueAt: number,
   ): void {
     if (entry.raw.queueable === true) {
@@ -828,7 +828,7 @@ export class Scheduler implements PlaybackListener {
     state: BusView,
     reason: string,
     resume: ResumeState | undefined,
-    admitted: boolean,
+    admitted: WaitingFire["admitted"],
     dueAt: number,
     yieldsToGroup = false,
   ): void {
@@ -877,9 +877,12 @@ export class Scheduler implements PlaybackListener {
     }
   }
 
-  /** Gives up the claim of a waiting fire that will not play: only one that had been on the bus has one. */
-  private releaseWaiting(fire: WaitingFire): void {
-    if (fire.admitted) this.releaseClaim(fire);
+  /**
+   * Gives up the claim of a waiting fire that will not play: only one that
+   * had been on the bus has one, and one heard to its last clip keeps it.
+   */
+  private releaseWaiting(fire: Pick<WaitingFire, "id" | "event" | "admitted">): void {
+    if (fire.admitted === true) this.releaseClaim(fire);
   }
 
   /**
@@ -1121,7 +1124,7 @@ export class Scheduler implements PlaybackListener {
       state,
       "stashed (preempted)",
       resume,
-      true,
+      lineFinished(active) ? "heard" : true,
       active.dueAt,
       true,
     );
@@ -1166,12 +1169,12 @@ export class Scheduler implements PlaybackListener {
   private prepareOps(
     entry: CompiledScenario,
     event: SimEventOf<SimEventName> | null,
-    admitted = false,
+    admitted: WaitingFire["admitted"] = false,
   ): PreparedFire | null {
     const prepared = this.deps.expansion.prepare(entry, event);
 
     if (prepared === null) {
-      if (admitted) this.releaseClaim({ id: entry.raw.id, event });
+      this.releaseWaiting({ id: entry.raw.id, event, admitted });
 
       return null;
     }
@@ -1188,7 +1191,7 @@ export class Scheduler implements PlaybackListener {
     if (gate !== undefined && !this.admits(gate, entry.raw.id, prepared.ctx, admitted)) {
       this.logger.debug(`Scenario "${entry.raw.id}" skipped — speak-time gate: ${gate.description}`);
 
-      if (admitted) this.releaseClaim({ id: entry.raw.id, event });
+      this.releaseWaiting({ id: entry.raw.id, event, admitted });
 
       return null;
     }
@@ -1206,7 +1209,12 @@ export class Scheduler implements PlaybackListener {
    * that did not complete. A fire it `admitted` before is put to its
    * `readmit`, and passes without one (issue #1199).
    */
-  private admits(gate: SpeakGate, scenarioId: string, ctx: ScenarioContext, admitted: boolean): boolean {
+  private admits(
+    gate: SpeakGate,
+    scenarioId: string,
+    ctx: ScenarioContext,
+    admitted: WaitingFire["admitted"],
+  ): boolean {
     try {
       return admitted ? (gate.readmit?.(ctx) ?? true) : gate.admit(ctx);
     } catch (err) {
@@ -1225,7 +1233,7 @@ export class Scheduler implements PlaybackListener {
     resume: ResumeState | undefined,
     dueAt: number,
     /** `WaitingFire.admitted`: the fire was on the bus before, cut and stashed, so it has started already. */
-    admitted: boolean,
+    admitted: WaitingFire["admitted"],
   ): void {
     const expanded = prepared.ops;
 

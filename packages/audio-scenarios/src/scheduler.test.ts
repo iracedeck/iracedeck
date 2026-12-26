@@ -969,6 +969,26 @@ describe("the speak-time gate", () => {
     expect(released).toHaveBeenCalledTimes(1);
   });
 
+  it("is not told of a line cut in its close, which was heard, though it never comes back (#1199)", () => {
+    const h = harness();
+    const released = vi.fn();
+    h.define({ id: "a", weight: 10, queueable: true, speakGate: { ...gate(h, "a", true)!, release: released } });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+    h.opsFor.set("a", [play("one.mp3"), sfx("tick-close.mp3", "close")]);
+
+    for (const lose of [() => h.scheduler.stopAll(), () => (h.silent.add("a"), h.finish())]) {
+      h.silent.delete("a");
+      h.fire("a");
+      h.active()!.index = 2;
+      h.fire("cutter");
+      expect(h.waiting()).toEqual(["a"]);
+      lose();
+      expect(h.waiting()).toEqual([]);
+    }
+
+    expect(released).not.toHaveBeenCalled();
+  });
+
   it("asks readmit, not admit, of a cut line that comes back, and gives its claim up on a no (#1199)", () => {
     const h = harness();
     const released = vi.fn();

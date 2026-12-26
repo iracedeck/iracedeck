@@ -75,6 +75,20 @@ describe("the faster-class contracts (issue #1119)", () => {
       expect(FOLLOW_UP.speakGate!.admit(at(7000))).toBe(true);
     });
 
+    it("lets the second call through when the blue-flag line was cut, unless a newer one is speaking", () => {
+      const cut = { ...at(2000), event: { event: "flag.blue.raised" } } as unknown as ScenarioContext;
+      const newer = { ...at(2500), event: { event: "flag.blue.raised" } } as unknown as ScenarioContext;
+
+      blue.speakGate!.admit(cut);
+      blue.speakGate!.release!(cut.event);
+      expect(FOLLOW_UP.speakGate!.admit(at(2100))).toBe(true);
+
+      blue.speakGate!.admit(cut);
+      blue.speakGate!.admit(newer);
+      blue.speakGate!.release!(cut.event);
+      expect(FOLLOW_UP.speakGate!.admit(at(2600))).toBe(false);
+    });
+
     it("never drops the first call", () => {
       expect(blue.speakGate!.admit(at(2000))).toBe(true);
       expect(NOTICE.speakGate!.admit(at(2000))).toBe(true);
@@ -114,6 +128,16 @@ describe("the faster-class contracts (issue #1119)", () => {
       NOTICE.speakGate!.release!(group.event);
       expect(wasFasterClassCalled(7, 3)).toBe(false);
       expect(wasFasterClassCalled(8, 4)).toBe(true);
+    });
+
+    it("keeps a car whose notice was heard when the second call about it is cut", () => {
+      const car = { carIdx: 7, approachId: 3, followers: [] };
+      const second = contextOf({ ...car, call: "followUp", seconds: 3 });
+
+      NOTICE.speakGate!.admit(contextOf({ ...car, call: "notice", seconds: 10 }));
+      FOLLOW_UP.speakGate!.admit(second);
+      FOLLOW_UP.speakGate!.release!(second.event);
+      expect(wasFasterClassCalled(7, 3)).toBe(true);
     });
 
     it("does not remember a second call the blue flag dropped", () => {

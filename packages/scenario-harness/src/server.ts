@@ -181,7 +181,8 @@ function translatorSubSessionId(): number | null {
 
 export async function createServer(ctx: HarnessContext): Promise<FastifyInstance> {
   const app = fastify({ logger: false });
-  let nextApproachId = 1;
+  // Far above the numbers the harness's own translator counts from 1.
+  let nextApproachId = 1_000_000;
 
   await app.register(fastifyWebsocket);
   await app.register(fastifyStatic, {

@@ -318,7 +318,11 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
       readmit: (ctx) => {
         const offer = offerOf(ctx);
 
-        return offer === null || (sideOf(offer, deps.getRoadNeighbors()) !== null && momentAllows(deps));
+        if (offer === null) return true;
+
+        const side = sideOf(offer, deps.getRoadNeighbors());
+
+        return side !== null && momentAllows(deps) && !(isReadout && isAnnouncedAsFasterClass(offer, side));
       },
       release: (event) => {
         const offer = offerOf({ event });
@@ -352,12 +356,16 @@ export const SCENARIO_ID_TO_CLOSING_CAR_ID: Record<(typeof CLOSING_CAR_SCENARIO_
   "pit-crew.closing-car-warning": "warning",
 };
 
-/** Every clip of the family's own groups. */
+/** The pools the bundled script addresses by name; the rest are {@link CLOSING_CAR_DRAWS}. */
 export const CLOSING_CAR_CLIP_SOURCES: readonly VarDraw[] = [
+  ...drawsOf(RATING_GROUP, ["irating"]),
+  ...drawsOf("closing-car", ["careful", "low"]),
+];
+
+/** Every pool the family's vars draw from. */
+export const CLOSING_CAR_DRAWS: readonly VarDraw[] = [
   ...SIDE_DRAWS,
   ...LICENSE_DRAWS,
-  ...drawsOf(RATING_GROUP, ["irating"]),
   ...SAFETY_RATING_DRAWS,
-  ...drawsOf("closing-car", ["careful", "low"]),
   ...IRATING_DRAWS,
 ];

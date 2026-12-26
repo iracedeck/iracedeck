@@ -60,22 +60,22 @@ export const FASTER_CLASS_BLUE_FLAG_MS = 5000;
 /** The var that speaks the whole notice with its seconds. */
 export const FASTER_CLASS_NOTICE_VAR = "fasterClass.notice";
 
-/** The call each car was last announced with, on its own or in a group, by car index. */
-const lastCall = new Map<number, { approachId: number; call: TrafficFasterClassClosing }>();
+/** The calls each car was announced with in its latest approach, on its own or in a group, by car index. */
+const callsOf = new Map<number, { approachId: number; calls: TrafficFasterClassClosing[] }>();
 
 /** Whether one of the two calls was spoken about this car in this approach (#1199). */
 export function wasFasterClassCalled(carIdx: number, approachId: number): boolean {
-  return lastCall.get(carIdx)?.approachId === approachId;
+  return callsOf.get(carIdx)?.approachId === approachId;
 }
 
 /** @internal Exported for test isolation only. */
 export function _resetFasterClassCalls(): void {
-  lastCall.clear();
+  callsOf.clear();
 }
 
 /** This file's module state, for the Telemetry Snapshot (issue #1387). A pure read. */
 export function readFasterClassDebugState(): { calledApproach: [carIdx: number, approachId: number][] } {
-  return { calledApproach: [...lastCall].map(([carIdx, { approachId }]) => [carIdx, approachId]) };
+  return { calledApproach: [...callsOf].map(([carIdx, { approachId }]) => [carIdx, approachId]) };
 }
 
 /** Every car a call announces: its own and those arriving with it. */
@@ -88,7 +88,11 @@ function markCalled(ctx: ScenarioContext): boolean {
   const data = closingOf(ctx);
 
   if (data) {
-    for (const { carIdx, approachId } of announcedBy(data)) lastCall.set(carIdx, { approachId, call: data });
+    for (const { carIdx, approachId } of announcedBy(data)) {
+      const earlier = wasFasterClassCalled(carIdx, approachId) ? (callsOf.get(carIdx)?.calls ?? []) : [];
+
+      callsOf.set(carIdx, { approachId, calls: [...earlier, data] });
+    }
   }
 
   return true;
@@ -96,14 +100,21 @@ function markCalled(ctx: ScenarioContext): boolean {
 
 /**
  * Forgets a call that was cut short, so the rating of each of its cars may
- * still be read out. Not for a car a later call has announced since.
+ * still be read out. Not for a car another call of the same approach announced.
  */
 function forgetCall(event: ScenarioContext["event"]): void {
   const data = closingOf({ event });
 
   if (!data) return;
 
-  for (const { carIdx } of announcedBy(data)) if (lastCall.get(carIdx)?.call === data) lastCall.delete(carIdx);
+  for (const { carIdx, approachId } of announcedBy(data)) {
+    if (!wasFasterClassCalled(carIdx, approachId)) continue;
+
+    const calls = (callsOf.get(carIdx)?.calls ?? []).filter((call) => call !== data);
+
+    if (calls.length > 0) callsOf.set(carIdx, { approachId, calls });
+    else callsOf.delete(carIdx);
+  }
 }
 
 /** The payload of the fire's own event, or null for any other event (or an imperative fire). */

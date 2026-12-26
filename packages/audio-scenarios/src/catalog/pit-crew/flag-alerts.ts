@@ -79,7 +79,7 @@ import {
 } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
-import type { ScenarioContract } from "../../dsl.js";
+import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import { isRaceSession, sessionCategoryOf } from "./race-start.js";
@@ -228,6 +228,9 @@ export function flagContract(id: string): ScenarioContract {
 /** When the blue-flag line last took the radio, on the engine's clock; null = not yet (#1119). */
 let blueFlagSpokenAt: number | null = null;
 
+/** The event of that line, so that only its own cut takes the time back. */
+let blueFlagSpokenEvent: ScenarioContext["event"] = null;
+
 const YELLOW_LOCAL: ScenarioContract = {
   ...flagContract("yellow-local"),
   description:
@@ -286,8 +289,12 @@ const BLUE: ScenarioContract = {
     // The claim, not a check: only this moment knows that the line was heard.
     admit: (ctx) => {
       blueFlagSpokenAt = ctx.now;
+      blueFlagSpokenEvent = ctx.event;
 
       return true;
+    },
+    release: (event) => {
+      if (event === blueFlagSpokenEvent) blueFlagSpokenAt = null;
     },
   },
 };
@@ -478,6 +485,7 @@ export function wasBlueFlagSpokenWithin(ms: number, now: number): boolean {
 /** @internal Exported for test isolation only. */
 export function _resetBlueFlagSpoken(): void {
   blueFlagSpokenAt = null;
+  blueFlagSpokenEvent = null;
 }
 
 // Live `Furled`-bit read for the speak-time gates. `fallbackWhenUnknown`

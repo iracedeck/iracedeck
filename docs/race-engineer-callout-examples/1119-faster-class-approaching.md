@@ -10,7 +10,7 @@ issue #1119 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/
 
 **Hold back, don't mark as said.** A car that joins later, within three seconds behind one already called, is not called, and nothing is recorded about it: it is judged again each tick, so it gets its call if the car it was following pits.
 
-**Hand off to a flag at speak time.** The second call is dropped when the blue-flag line was spoken in the last five seconds. What counts is that it was heard, not that the flag is shown or its opt-in is on, so the blue flag's own `speakGate` always admits and records the moment (`wasBlueFlagSpokenWithin`), as the traffic family's one-off ends do. The translator publishes the event either way.
+**Hand off to a flag at speak time.** The second call is dropped when the blue-flag line was spoken in the last five seconds. What counts is that it was heard, not that the flag is shown or its opt-in is on, so the blue flag's own `speakGate` always admits and records the moment (`wasBlueFlagSpokenWithin`), as the traffic family's one-off ends do; a blue line cut before it was heard takes the moment back (#1199). The translator publishes the event either way.
 
 **Cut only what comes back.** Both calls have `WEIGHT.NORMAL` with `interrupt`: they cut the lighter background lines, which wait and return, and wait behind an ordinary line, which a cut would lose for good. The number counts down, so the wait is short (four seconds, two for the second call) and `dropWhenCut` is set.
 

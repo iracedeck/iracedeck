@@ -23,6 +23,7 @@ import {
   _resetClosingCarIntroductions,
   buildClosingCarContracts,
   CLOSING_CAR_CLIP_SOURCES,
+  CLOSING_CAR_DRAWS,
   CLOSING_CAR_MAX_QUEUE_WAIT_MS,
   CLOSING_CAR_SCENARIO_IDS,
   closingCarBand,
@@ -39,7 +40,7 @@ const VOICE = "luca";
 
 const manifest: AudioAssetsManifest = {
   clips: [
-    ...CLOSING_CAR_CLIP_SOURCES.map(
+    ...[...CLOSING_CAR_CLIP_SOURCES, ...CLOSING_CAR_DRAWS].map(
       ({ group, base }) => `voice/${VOICE}/${group}/${base}${group === "irating" ? "" : "-01"}.mp3`,
     ),
     ...Array.from({ length: 5 }, (_, i) => `voice/${VOICE}/lap-time-second/${i}.mp3`),
@@ -466,7 +467,11 @@ describe("the closing-car lines", () => {
   });
 
   describe("a car announced as a faster class (epic #1973)", () => {
-    beforeEach(() => announceAsFasterClass(7, 3));
+    let notice: ReturnType<typeof announceAsFasterClass>;
+
+    beforeEach(() => {
+      notice = announceAsFasterClass(7, 3);
+    });
 
     it("gets no readout while it is behind, and does once it has passed", () => {
       expect(say(offer())).toEqual([]);
@@ -479,19 +484,27 @@ describe("the closing-car lines", () => {
 
     it("gets the readout after all when the call was cut short, unless another call followed", () => {
       const release = FASTER_CLASS_CONTRACTS[0].speakGate!.release!;
-      const first = announceAsFasterClass(7, 3);
+      const second = announceAsFasterClass(7, 3);
 
-      announceAsFasterClass(7, 3);
-      release(first);
+      release(notice);
       expect(say(offer())).toEqual([]);
 
-      release(announceAsFasterClass(7, 3));
+      release(second);
       expect(say(offer())).not.toEqual([]);
     });
 
     it("gets the readout in its next approach", () => {
       expect(say(offer({ approachId: 4 }))).not.toEqual([]);
     });
+  });
+
+  it("does not bring a readout back that the faster-class call about its car cut", () => {
+    publish(offer());
+    startSpeaking();
+    announceAsFasterClass(7, 3);
+    fire("test.fasterClass");
+
+    expect(heard()).toEqual(["driver-rating/car-behind", "test/faster-class"]);
   });
 
   it("drops a readout that was waiting when the faster-class call was made", () => {
