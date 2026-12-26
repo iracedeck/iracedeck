@@ -98,7 +98,8 @@ type ScenarioShortcutBase = {
    * session naming the player's car at the index its field writes it into,
    * and a connected mock SDK) and the Fuel buttons (a session the Race
    * Engineer can classify, a race for "Enough fuel to finish", and a
-   * connected mock SDK, issue #1702).
+   * connected mock SDK, issue #1702; an oval too for the three oval ones,
+   * issue #934).
    */
   requires?: readonly ShortcutPrecondition[];
 };
@@ -444,6 +445,17 @@ export const AT_RACING_SPEED: TelemetryStep = {
   patch: { IsOnTrack: true, PlayerTrackSurface: TrkLoc.OnTrack, Speed: 40 },
   tick: true,
 };
+
+/**
+ * Which car a Gaps button names, by session preset (issue #1172). The number is
+ * read from the session info when the line is spoken, for the `carIdx` the
+ * button publishes: 3 ahead, 5 behind. `race-car-numbers.json` is `race.json`
+ * with those two cars renumbered, for the spellings `race.json` lacks.
+ */
+const GAP_AHEAD_NOTE =
+  "Names car nineteen with the race session preset and car oh nine with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
+const GAP_BEHIND_NOTE =
+  "Names car eight with the race session preset and car one oh five with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
 
 /**
  * An overtake or gap shortcut, put on track at racing speed before it
@@ -3708,6 +3720,10 @@ const FUEL_RACE_COVERED_REQUIRES: readonly ShortcutPrecondition[] = [
 const FUEL_SESSION_NOTE =
   'Heard in every session kind the "Speak in" toggles leave on (Race, Practice, Qualifying and Test, all on by default; here they are the "Fuel countdown: speak in …" checkboxes in Global Settings). Apply a session preset first ("practice", "testing", "qualifying", "lone-qualifying", "race" or "race-oval") and connect the mock SDK: with no session info the Race Engineer cannot tell which kind of session it is and speaks no fuel line.';
 
+/** What the three oval Fuel buttons' descriptions end on (issue #934). */
+const FUEL_OVAL_NOTE =
+  'Apply the "race-oval" session preset first and connect the mock SDK. To hear the road-course wording, apply "race" and press the button without "oval"; the wording follows the preset\'s track, so that button says "pit" too while "race-oval" is applied.';
+
 /**
  * Fuel burned per lap in {@link FUEL_COUNTDOWN_RUN}, in liters. Any positive
  * figure gives the same counts; this one is a plausible GT3 lap.
@@ -4968,6 +4984,102 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     telemetrySequence: LEAVING_THE_PITS,
     teardownSequence: backFromThePits("pit-exit-merge"),
   },
+  // `traffic.fasterClassClosing` directly (issue #1119): which car is called,
+  // and when, is the translator's and is tested there on a two-class field.
+  {
+    id: "traffic-faster-class-notice",
+    category: "Traffic",
+    label: "Faster class, ten seconds",
+    description:
+      'A car of a faster class closes to 10 s behind you: "Faster car closing, ten seconds." Cuts a background line in flight, a gap call for example, and waits up to 4 s behind any other.',
+    event: "traffic.fasterClassClosing",
+    data: { carIdx: 7, approachId: 1, call: "notice", seconds: 10, followers: [] },
+  },
+  {
+    id: "traffic-faster-class-notice-group",
+    category: "Traffic",
+    label: "Faster class, a group",
+    description:
+      'Three cars of a faster class arrive together, the first 10 s behind you: "Faster cars closing, ten seconds." One call for them all.',
+    event: "traffic.fasterClassClosing",
+    data: {
+      carIdx: 7,
+      approachId: 1,
+      call: "notice",
+      seconds: 10,
+      followers: [
+        { carIdx: 8, approachId: 1 },
+        { carIdx: 9, approachId: 1 },
+      ],
+    },
+  },
+  {
+    id: "traffic-faster-class-notice-late",
+    category: "Traffic",
+    label: "Faster class, five seconds",
+    description:
+      'The same first call for a car met late, 5 s behind you, as after a pit stop: "Faster car closing, five seconds."',
+    event: "traffic.fasterClassClosing",
+    data: { carIdx: 7, approachId: 1, call: "notice", seconds: 5, followers: [] },
+  },
+  {
+    id: "traffic-faster-class-follow-up",
+    category: "Traffic",
+    label: "Faster class, second call",
+    description:
+      'The car is still closing at about 3 s: "Faster car, three seconds." The last call before the blue flag. Silent for 5 s after the Blue callout was spoken.',
+    event: "traffic.fasterClassClosing",
+    data: { carIdx: 7, approachId: 1, call: "followUp", seconds: 3, followers: [] },
+  },
+  // `closingCar.entered` directly (issue #1199): when a car is offered is the
+  // translator's, tested there. The server stamps a fresh `approachId` on each
+  // publish, so every press is a new approach. The three are the issue's own
+  // examples, one per band.
+  atRacingSpeed({
+    id: "closing-car-readout",
+    category: "Closing Car",
+    label: "B license, 3.10, behind",
+    description:
+      '"Car behind, B license, safety rating three point one. iRating four point four K." The lowest-priority line there is: waits for the radio and cuts nothing. The iRating is left out while Add the driver\'s iRating is off.',
+    event: "closingCar.entered",
+    data: {
+      side: "behind",
+      carIdx: 12,
+      approachId: 1,
+      driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
+      gapSeconds: 1.8,
+    },
+  }),
+  atRacingSpeed({
+    id: "closing-car-careful",
+    category: "Closing Car",
+    label: "C license, 2.30, ahead",
+    description:
+      '"Car ahead, C license, safety rating two point three. Be careful with that car. iRating six hundred." The warning for a rating from 2.00 to 2.49. The iRating is left out while Add the driver\'s iRating is off.',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      driver: { licenseClass: "c", safetyRatingHundredths: 230, irating: 600 },
+      gapSeconds: 1.8,
+    },
+  }),
+  atRacingSpeed({
+    id: "closing-car-low",
+    category: "Closing Car",
+    label: "A license, 1.60, behind",
+    description:
+      '"Car behind, A license, safety rating one point six. Their safety rating is low. Watch out. iRating two K." The warning for a rating below 2.00. The iRating is left out while Add the driver\'s iRating is off.',
+    event: "closingCar.entered",
+    data: {
+      side: "behind",
+      carIdx: 12,
+      approachId: 1,
+      driver: { licenseClass: "a", safetyRatingHundredths: 160, irating: 1960 },
+      gapSeconds: 1.8,
+    },
+  }),
   // The rejoin detector itself (issue #1113): a field of three cars in two
   // classes driven through the translator, so the verdicts, the numbers and
   // when each is said are the detector's decisions, not a payload. The pit
@@ -6295,7 +6407,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-ahead-closing",
     category: "Gaps",
     label: "Trend: closing on car ahead",
-    description: "Contact projection entered the horizon — we're catching the car ahead.",
+    description: `Contact projection entered the horizon — we're catching the car ahead. ${GAP_AHEAD_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "ahead", direction: "closing", gapSeconds: 1.8, ratePerLap: -0.8, lapsToContact: 2.3, carIdx: 3 },
   }),
@@ -6303,7 +6415,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-ahead-opening",
     category: "Gaps",
     label: "Trend: car ahead pulling away",
-    description: "Breakaway — we're losing touch with the car ahead.",
+    description: `Breakaway — we're losing touch with the car ahead. ${GAP_AHEAD_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "ahead", direction: "opening", gapSeconds: 3.1, ratePerLap: 0.9, carIdx: 3 },
   }),
@@ -6311,7 +6423,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-behind-closing",
     category: "Gaps",
     label: "Trend: car behind gaining",
-    description: "Contact projection entered the horizon — the car behind is closing in.",
+    description: `Contact projection entered the horizon — the car behind is closing in. ${GAP_BEHIND_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "behind", direction: "closing", gapSeconds: 1.4, ratePerLap: -0.6, lapsToContact: 2.3, carIdx: 5 },
   }),
@@ -6319,7 +6431,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-behind-opening",
     category: "Gaps",
     label: "Trend: dropping the car behind",
-    description: "Breakaway — we're pulling away from the car behind.",
+    description: `Breakaway — we're pulling away from the car behind. ${GAP_BEHIND_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "behind", direction: "opening", gapSeconds: 2.8, ratePerLap: 0.8, carIdx: 5 },
   }),
@@ -6327,7 +6439,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-threshold-ahead",
     category: "Gaps",
     label: "Caught the car ahead (threshold)",
-    description: "Live gap ahead first dropped under the alert threshold.",
+    description: `Live gap ahead first dropped under the alert threshold. ${GAP_AHEAD_NOTE}`,
     event: "gap.thresholdCrossed",
     data: { side: "ahead", gapSeconds: 0.9, thresholdSeconds: 1.0, carIdx: 3 },
   }),
@@ -6335,7 +6447,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-threshold-behind",
     category: "Gaps",
     label: "Car behind within threshold",
-    description: "Live gap behind first dropped under the alert threshold.",
+    description: `Live gap behind first dropped under the alert threshold. ${GAP_BEHIND_NOTE}`,
     event: "gap.thresholdCrossed",
     data: { side: "behind", gapSeconds: 0.8, thresholdSeconds: 1.0, carIdx: 5 },
   }),
@@ -6446,6 +6558,36 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "fuel.lapsLeft.raceCovered",
     data: {},
     requires: FUEL_RACE_COVERED_REQUIRES,
+  },
+  // The oval wording of the three lines above that say "box" on a road course
+  // (issue #934). The same events: the track in the session preset is what the
+  // script branches on, so these differ only in requiring an oval.
+  {
+    id: "fuel-laps-left-1-oval",
+    category: "Fuel",
+    label: "1 lap of fuel left, oval",
+    description: `The one-lap warning on an oval: "Plan to pit." in place of "Plan to box." (Short callouts says the same line on both). ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.crossed",
+    data: { count: 1, lapsLeft: 1.4 },
+    requires: [...FUEL_COUNTDOWN_REQUIRES, "oval-track"],
+  },
+  {
+    id: "fuel-laps-left-box-oval",
+    category: "Fuel",
+    label: "Pit this lap, oval",
+    description: `The count-0 call on an oval: "Pit this lap for fuel. Pit this lap." in place of "Box this lap for fuel. Box this lap." ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.crossed",
+    data: { count: 0, lapsLeft: 0.4 },
+    requires: [...FUEL_COUNTDOWN_REQUIRES, "oval-track"],
+  },
+  {
+    id: "fuel-race-covered-oval",
+    category: "Fuel",
+    label: "Enough fuel to finish, oval",
+    description: `The enough-fuel confirmation on an oval: "No need to pit for fuel." in place of "No need to box for fuel." (Short callouts says the same line on both). A race line, like its road version. ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.raceCovered",
+    data: {},
+    requires: [...FUEL_RACE_COVERED_REQUIRES, "oval-track"],
   },
   FUEL_COUNTDOWN_RUN,
 

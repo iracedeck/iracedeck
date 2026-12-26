@@ -12,6 +12,8 @@
  *   - The full-course caution (issue #1171): refused in `where:` so a
  *     caution-time fire never enters the queue, and again in the speak-time
  *     gate — BEFORE the cooldown claim — for a fire queued under green
+ *   - The car's number (issue #1172): the event's own car through the injected
+ *     reader, and the numberless line where the session cannot spell it
  *   - The bundled script through the real engine: the line, then the
  *     `gap-readout` fragment both entries share, inlined at compile time
  */
@@ -28,12 +30,14 @@ import { NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
+import { descriptionNamesGroup } from "../../reference/pack-reference.js";
 import { familyReferences } from "./family-references.test-util.js";
 import {
   _resetGapCalloutCooldown,
   buildGapThresholdContract,
   buildGapTrendContract,
   canClaimGapCallout,
+  type CarNumberResolver,
   GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   GAP_CLIP_SOURCES,
   GAP_SCENARIO_IDS,
@@ -113,6 +117,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-tick-close.mp3",
     "sfx/IRD-ambient-pit.mp3",
     ...GAP_CLIP_SOURCES.map(({ group, base }) => `voice/${VOICE}/${group}/${base}-01.mp3`),
+    ...["19", "8", "09", "9"].map((n) => `voice/${VOICE}/car-number/${n}.mp3`),
     ...Array.from({ length: 60 }, (_, i) => `voice/${VOICE}/lap-time-second/${i}.mp3`),
     ...Array.from({ length: 10 }, (_, i) => `voice/${VOICE}/lap-time-decimal/${i}.mp3`),
     // A line that holds the Voice bus at NORMAL, for the pending-replay test.
@@ -144,16 +149,31 @@ afterEach(() => {
 
 type GapResolver = (ctx: ScenarioContext) => string | null;
 
-/** Capture var resolvers via a minimal engine stub. */
-function captureVars(getLiveGaps: () => LiveGaps | null): Map<string, GapResolver> {
+type CapturedVocabulary = { vars: Map<string, GapResolver>; hasCarNumber: (ctx: ScenarioContext) => boolean };
+
+/** Capture the family's resolvers and its one condition via a minimal engine stub. */
+function captureVocabulary(
+  getLiveGaps: () => LiveGaps | null,
+  getCarNumber: CarNumberResolver = () => null,
+): CapturedVocabulary {
   const vars = new Map<string, GapResolver>();
+  const conds = new Map<string, (ctx: ScenarioContext) => boolean>();
 
   registerGapVocabulary(
-    { defineVar: (name: string, resolver: GapResolver) => vars.set(name, resolver) } as never,
+    {
+      defineVar: (name: string, resolver: GapResolver) => vars.set(name, resolver),
+      defineCond: (name: string, predicate: (ctx: ScenarioContext) => boolean) => conds.set(name, predicate),
+    } as never,
     getLiveGaps,
+    getCarNumber,
   );
 
-  return vars;
+  return { vars, hasCarNumber: conds.get("gap.hasCarNumber")! };
+}
+
+/** The var resolvers alone, for a test that names no car. */
+function captureVars(getLiveGaps: () => LiveGaps | null): Map<string, GapResolver> {
+  return captureVocabulary(getLiveGaps).vars;
 }
 
 /** The fire context a gap event produces — what every gap var reads. */
@@ -266,9 +286,65 @@ describe("gap var resolvers", () => {
   it("resolves every var to null for a fire with no gap event behind it", () => {
     const vars = captureVars(() => liveGaps(1.55, null));
 
-    for (const name of ["gap.line", "gap.thresholdLine", "gap.readoutIntro", "gap.second", "gap.decimal"]) {
-      expect(vars.get(name)!(fireOf(null)), name).toBeNull();
+    expect(vars.size).toBe(8);
+
+    for (const [name, resolve] of vars) expect(resolve(fireOf(null)), name).toBeNull();
+  });
+
+  it("selects the lead-in with the car number by side + direction (issue #1172)", () => {
+    const vars = captureVars(() => null);
+
+    for (const side of ["ahead", "behind"] as const) {
+      for (const direction of ["closing", "opening"] as const) {
+        expect(vars.get("gap.lineIntro")!(fireOf(trendEvent(side, direction)))).toBe(
+          `pool:gap/${side}-${direction}-intro`,
+        );
+      }
+
+      expect(vars.get("gap.thresholdIntro")!(fireOf(thresholdEvent(side)))).toBe(`pool:gap/threshold-${side}-intro`);
     }
+  });
+
+  it("names the event's own car, spelled as the session spells it (issue #1172)", () => {
+    // Car 3 is the event's; the live neighbour ahead is by now another car.
+    const numbers: Record<number, string> = { 3: "09", 5: "9" };
+    const { vars, hasCarNumber } = captureVocabulary(
+      () => ({ ahead: { carIdx: 5, gapSeconds: 1.2, lapDelta: 0, trend: null }, behind: null }),
+      (carIdx) => numbers[carIdx] ?? null,
+    );
+    const carNumber = vars.get("gap.carNumber")!;
+    const about = (carIdx: number) => {
+      const ev = trendEvent("ahead", "closing");
+
+      return fireOf({ ...ev, data: { ...ev.data, carIdx } });
+    };
+
+    expect(carNumber(about(3))).toBe("pool:car-number/09");
+    expect(carNumber(about(5))).toBe("pool:car-number/9");
+    expect(carNumber(fireOf(thresholdEvent("ahead")))).toBe("pool:car-number/09");
+    expect(hasCarNumber(about(3))).toBe(true);
+    expect(hasCarNumber(fireOf(thresholdEvent("ahead")))).toBe(true);
+  });
+
+  it("has no number, and says so through gap.hasCarNumber, when the session cannot spell it or no gap event fired (issue #1172)", () => {
+    for (const number of [null, ""]) {
+      const { vars, hasCarNumber } = captureVocabulary(
+        () => null,
+        () => number,
+      );
+      const ctx = fireOf(trendEvent("behind", "closing"));
+
+      expect(vars.get("gap.carNumber")!(ctx)).toBeNull();
+      expect(hasCarNumber(ctx)).toBe(false);
+    }
+
+    const named = captureVocabulary(
+      () => null,
+      () => "42",
+    );
+
+    expect(named.vars.get("gap.carNumber")!(fireOf(null))).toBeNull();
+    expect(named.hasCarNumber(fireOf(null))).toBe(false);
   });
 
   it("resolves the readout trio from the live gap (1.55 s → 'one' + 'point six')", () => {
@@ -530,6 +606,8 @@ describe("the gap lines through the real script", () => {
   let currentGaps: LiveGaps | null;
   let cooldownMs: number;
   let underCaution: boolean;
+  /** What the session spells for each `carIdx`; empty = every line numberless. */
+  let carNumbers: Record<number, string>;
 
   function voicePaths(): string[] {
     return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
@@ -539,11 +617,16 @@ describe("the gap lines through the real script", () => {
     currentGaps = null;
     cooldownMs = 30_000;
     underCaution = false;
+    carNumbers = {};
     bus = createMockBus();
     audio = createFakeAudio();
     engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
     // The production order (`registerPitCrew`): vocabulary, contracts, script.
-    registerGapVocabulary(engine, () => currentGaps);
+    registerGapVocabulary(
+      engine,
+      () => currentGaps,
+      (carIdx) => carNumbers[carIdx] ?? null,
+    );
     engine.defineContract(
       buildGapTrendContract(
         () => false,
@@ -592,6 +675,75 @@ describe("the gap lines through the real script", () => {
       `voice/${VOICE}/lap-time-second/0.mp3`,
       `voice/${VOICE}/lap-time-decimal/9.mp3`,
     ]);
+  });
+
+  it("names the car where the session can spell it: the lead-in, the number, then the readout (issue #1172)", () => {
+    carNumbers = { 3: "19", 5: "09" };
+    cooldownMs = 0;
+    currentGaps = liveGaps(1.55, 0.9);
+    bus.publishEvent("gap.trendChanged", trendEvent("ahead", "closing").data);
+    flush(audio);
+    bus.publishEvent("gap.thresholdCrossed", { ...thresholdEvent("behind").data, carIdx: 5 });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([
+      `voice/${VOICE}/gap/ahead-closing-intro-01.mp3`,
+      `voice/${VOICE}/car-number/19.mp3`,
+      `voice/${VOICE}/gap/readout-intro-01.mp3`,
+      `voice/${VOICE}/lap-time-second/1.mp3`,
+      `voice/${VOICE}/lap-time-decimal/6.mp3`,
+      `voice/${VOICE}/gap/threshold-behind-intro-01.mp3`,
+      `voice/${VOICE}/car-number/09.mp3`,
+      `voice/${VOICE}/gap/readout-intro-01.mp3`,
+      `voice/${VOICE}/lap-time-second/0.mp3`,
+      `voice/${VOICE}/lap-time-decimal/9.mp3`,
+    ]);
+  });
+
+  it("names the car and drops only the readout when the gap is not readable (issue #1172)", () => {
+    carNumbers = { 3: "19" };
+    bus.publishEvent("gap.trendChanged", trendEvent("ahead", "opening").data);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([
+      `voice/${VOICE}/gap/ahead-opening-intro-01.mp3`,
+      `voice/${VOICE}/car-number/19.mp3`,
+    ]);
+  });
+
+  it("a queued call still names its own car after the neighbour changed (issue #1172)", () => {
+    carNumbers = { 3: "19", 5: "8" };
+    currentGaps = liveGaps(0.9, null);
+    engine.defineScenario({
+      id: "test.blocker",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      weight: WEIGHT.NORMAL,
+      frame: NO_FRAME,
+      sequence: ["test/blocker.mp3"],
+    });
+    engine.fire("test.blocker");
+    bus.publishEvent("gap.thresholdCrossed", thresholdEvent("ahead").data);
+
+    // Car 3 is passed while the line waits: car 5 is the one ahead now.
+    currentGaps = { ahead: { carIdx: 5, gapSeconds: 6.4, lapDelta: 0, trend: null }, behind: null };
+    flush(audio);
+
+    expect(voicePaths()).toEqual([
+      "test/blocker.mp3",
+      `voice/${VOICE}/gap/threshold-ahead-intro-01.mp3`,
+      `voice/${VOICE}/car-number/19.mp3`,
+    ]);
+  });
+
+  it("skips the whole call for a number the voice has no clip for, never a readout without its line (issue #1172)", () => {
+    carNumbers = { 3: "777" };
+    currentGaps = liveGaps(1.55, null);
+    bus.publishEvent("gap.trendChanged", trendEvent("ahead", "closing").data);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([]);
+    expect(canClaimGapCallout(Date.now(), cooldownMs)).toBe(true);
   });
 
   it("drops the whole readout clause and keeps the line when the gap is not readable — never 'Gap is' alone", () => {
@@ -813,23 +965,37 @@ describe("the gap lines through the real script", () => {
     expect(voicePaths()).toEqual([`voice/${VOICE}/gap/ahead-opening-01.mp3`]);
   });
 
-  it("publishes the five vars with descriptions naming their groups, and nothing else", () => {
+  it("publishes the eight vars and the one condition with descriptions naming their groups, and nothing else", () => {
     const { vars, conds, cases } = engine.vocabulary();
     const gapVars = vars.filter((v) => v.name.startsWith("gap."));
 
     expect(gapVars.map((v) => v.name)).toEqual([
+      "gap.carNumber",
       "gap.decimal",
       "gap.line",
+      "gap.lineIntro",
       "gap.readoutIntro",
       "gap.second",
+      "gap.thresholdIntro",
       "gap.thresholdLine",
     ]);
+    expect(descriptionNamesGroup(gapVars.find((v) => v.name === "gap.carNumber")!.description, "car-number")).toBe(
+      true,
+    );
+    // The lead-ins are a closed set, declared for `lint:pack` (#1718): exactly
+    // the published `-intro` sources, less the readout's own.
+    expect(gapVars.flatMap((v) => v.draws ?? [])).toEqual(
+      GAP_CLIP_SOURCES.filter(({ base }) => base.endsWith("-intro") && base !== "readout-intro"),
+    );
     expect(gapVars.find((v) => v.name === "gap.second")?.description).toContain("lap-time-second");
     expect(gapVars.find((v) => v.name === "gap.decimal")?.description).toContain("lap-time-decimal");
 
     for (const v of gapVars) expect(v.description.length, v.name).toBeGreaterThan(0);
 
-    expect(conds.filter((c) => c.name.startsWith("gap."))).toEqual([]);
+    const gapConds = conds.filter((c) => c.name.startsWith("gap."));
+
+    expect(gapConds.map((c) => c.name)).toEqual(["gap.hasCarNumber"]);
+    expect(gapConds[0].description).toContain("gap.carNumber");
     expect(cases.filter((c) => c.name.startsWith("gap."))).toEqual([]);
   });
 
@@ -846,6 +1012,7 @@ describe("the gap contracts through the catalog's registration (issue #1171)", (
   let bus: ReturnType<typeof createMockBus>;
   let audio: FakeAudio;
   let underCaution: boolean;
+  let carNumber: string | null;
 
   function voicePaths(): string[] {
     return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
@@ -853,6 +1020,7 @@ describe("the gap contracts through the catalog's registration (issue #1171)", (
 
   beforeEach(() => {
     underCaution = false;
+    carNumber = null;
     bus = createMockBus();
     audio = createFakeAudio();
 
@@ -863,6 +1031,7 @@ describe("the gap contracts through the catalog's registration (issue #1171)", (
       // Zeroed so the two contracts can be heard back to back.
       getGapCooldownMs: () => 0,
       getUnderFullCourseCaution: () => underCaution,
+      getCarNumber: () => carNumber,
     });
     engine.setScripts(new Map([[VOICE, GAP_SCRIPT]]));
   });
@@ -875,6 +1044,21 @@ describe("the gap contracts through the catalog's registration (issue #1171)", (
     _resetPitExitCueEngine();
     _resetLimiterCueEngine();
     vi.clearAllMocks();
+  });
+
+  it("both name the car the plugin's car-number reader spells (issue #1172)", () => {
+    carNumber = "8";
+    bus.publishEvent("gap.trendChanged", trendEvent("behind", "closing").data);
+    flush(audio);
+    bus.publishEvent("gap.thresholdCrossed", thresholdEvent("behind").data);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([
+      `voice/${VOICE}/gap/behind-closing-intro-01.mp3`,
+      `voice/${VOICE}/car-number/8.mp3`,
+      `voice/${VOICE}/gap/threshold-behind-intro-01.mp3`,
+      `voice/${VOICE}/car-number/8.mp3`,
+    ]);
   });
 
   it("both are silent while the plugin's caution resolver says one is out, and speak once it does not", () => {
@@ -912,9 +1096,19 @@ describe("the bundled script's gap entries (issue #1065)", () => {
     }
   });
 
-  it("both entries speak their line var then include the gap-readout fragment, defined once with a comment as ONE optional clause", () => {
-    expect(SCRIPT.scenarios["pit-crew.gap-trend"].sequence).toEqual(["{{gap.line}}", "@gap-readout"]);
-    expect(SCRIPT.scenarios["pit-crew.gap-threshold"].sequence).toEqual(["{{gap.thresholdLine}}", "@gap-readout"]);
+  it("both entries name the car or fall back to the numberless line, then include the gap-readout fragment, defined once with a comment as ONE optional clause", () => {
+    expect(SCRIPT.scenarios["pit-crew.gap-trend"].sequence).toEqual([
+      { if: "gap.hasCarNumber", then: ["{{gap.lineIntro}}", "{{gap.carNumber}}"], else: ["{{gap.line}}"] },
+      "@gap-readout",
+    ]);
+    expect(SCRIPT.scenarios["pit-crew.gap-threshold"].sequence).toEqual([
+      {
+        if: "gap.hasCarNumber",
+        then: ["{{gap.thresholdIntro}}", "{{gap.carNumber}}"],
+        else: ["{{gap.thresholdLine}}"],
+      },
+      "@gap-readout",
+    ]);
 
     const fragment = SCRIPT.fragments?.["gap-readout"];
 
@@ -924,27 +1118,42 @@ describe("the bundled script's gap entries (issue #1065)", () => {
     ]);
   });
 
-  it("references only the vars this family registers, the one fragment, and no pool by name — every clip reaches the script through a var", () => {
+  it("references only the vars and the condition this family registers, the one fragment, and no pool by name — every clip reaches the script through a var", () => {
     const refs = familyReferences(GAP_SCRIPT);
 
-    expect(refs.vars).toEqual(["gap.decimal", "gap.line", "gap.readoutIntro", "gap.second", "gap.thresholdLine"]);
+    expect(refs.vars).toEqual([
+      "gap.carNumber",
+      "gap.decimal",
+      "gap.line",
+      "gap.lineIntro",
+      "gap.readoutIntro",
+      "gap.second",
+      "gap.thresholdIntro",
+      "gap.thresholdLine",
+    ]);
     expect(refs.pools).toEqual([]);
-    expect(refs.conds).toEqual([]);
+    expect(refs.conds).toEqual(["gap.hasCarNumber"]);
     expect(refs.cases).toEqual([]);
     expect(refs.includes).toEqual(["gap-readout"]);
     expect(refs.fragments).toEqual(["gap-readout"]);
     expect(refs.frames).toEqual([]);
   });
 
-  it("the published clip sources are the gap group's seven bases, and every one has a clip in the bundled voice", () => {
+  it("the published clip sources are the gap group's thirteen bases, and every one has a clip in the bundled voice", () => {
     expect(GAP_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort()).toEqual([
       "gap/ahead-closing",
+      "gap/ahead-closing-intro",
       "gap/ahead-opening",
+      "gap/ahead-opening-intro",
       "gap/behind-closing",
+      "gap/behind-closing-intro",
       "gap/behind-opening",
+      "gap/behind-opening-intro",
       "gap/readout-intro",
       "gap/threshold-ahead",
+      "gap/threshold-ahead-intro",
       "gap/threshold-behind",
+      "gap/threshold-behind-intro",
     ]);
 
     for (const { group, base } of GAP_CLIP_SOURCES) {

@@ -72,13 +72,20 @@ function presetNames(kind: "session" | "telemetry"): string[] {
 const SESSION_PRESETS = presetNames("session");
 
 /** The race presets: the only sessions "Enough fuel to finish" is heard in. */
-const RACE_PRESETS = ["race", "race-oval", "race-multi-class"];
+const RACE_PRESETS = ["race", "race-oval", "race-multi-class", "race-car-numbers"];
 
 const RUN_ID = "fuel-countdown-run";
 const RACE_COVERED_ID = "fuel-race-covered";
 
 /** The per-count buttons: 10 down to 1, then "Box this lap" (count 0). */
 const COUNT_IDS = [...[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => `fuel-laps-left-${n}`), "fuel-laps-left-box"];
+
+/** The buttons that audition the oval wording (issue #934), each beside the button whose event it shares. */
+const OVAL_IDS = {
+  "fuel-laps-left-1-oval": "fuel-laps-left-1",
+  "fuel-laps-left-box-oval": "fuel-laps-left-box",
+  "fuel-race-covered-oval": RACE_COVERED_ID,
+};
 
 /** The mock SDK's boot telemetry: session 0. */
 const BOOT_TELEMETRY = new MockSDKController().getState().telemetry;
@@ -200,7 +207,7 @@ describe("the Fuel buttons' preconditions (issue #1702)", () => {
   it("covers every Fuel button: the counts and the translator run need a classified session, the reassurance a race", () => {
     const fuel = SCENARIO_SHORTCUTS.filter((s) => s.category === "Fuel").map((s) => s.id);
 
-    expect(fuel.sort()).toEqual([...COUNT_IDS, RACE_COVERED_ID, RUN_ID].sort());
+    expect(fuel.sort()).toEqual([...COUNT_IDS, ...Object.keys(OVAL_IDS), RACE_COVERED_ID, RUN_ID].sort());
 
     const countdown = ["session-classified", "sdk-connected", "translator-session-current", "before-final-lap"];
 
@@ -215,6 +222,23 @@ describe("the Fuel buttons' preconditions (issue #1702)", () => {
       "translator-session-current",
       "before-final-lap",
     ]);
+  });
+
+  it.each(Object.entries(OVAL_IDS))("%s is %s, refused off an oval (issue #934)", (id, roadId) => {
+    const oval = SCENARIO_SHORTCUTS.find((s) => s.id === id);
+    const road = SCENARIO_SHORTCUTS.find((s) => s.id === roadId);
+
+    expect([oval?.event, oval?.data]).toEqual([road?.event, road?.data]);
+    expect(oval?.requires).toEqual([...(road?.requires ?? []), "oval-track"]);
+
+    for (const preset of SESSION_PRESETS) {
+      const refusal = checkShortcutPreconditions(oval?.requires, stateWith(readPreset("session", preset)));
+
+      expect(refusal === null, `on ${preset}: ${refusal}`).toBe(preset === "race-oval");
+    }
+
+    expect(checkShortcutPreconditions(["oval-track"], stateWith(readPreset("session", "race")))).toContain("race-oval");
+    expect(checkShortcutPreconditions(["oval-track"], stateWith(null))).toContain("race-oval");
   });
 
   it("refuses every Fuel button on the final lap, the countdown run included", () => {

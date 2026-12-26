@@ -181,6 +181,8 @@ function translatorSubSessionId(): number | null {
 
 export async function createServer(ctx: HarnessContext): Promise<FastifyInstance> {
   const app = fastify({ logger: false });
+  // Far above the numbers the harness's own translator counts from 1.
+  let nextApproachId = 1_000_000;
 
   await app.register(fastifyWebsocket);
   await app.register(fastifyStatic, {
@@ -575,12 +577,17 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
     const telemetry = ctx.controller.getState().telemetry;
     const timestamp = Date.now();
 
+    // An approach is announced once and its number never reused (#1199), so a
+    // button pressed twice, whose data is fixed, needs a new one each time.
+    const dataOf = (entry: { event: SimEventName; data: Record<string, unknown> }): Record<string, unknown> =>
+      entry.event === "closingCar.entered" ? { ...entry.data, approachId: nextApproachId++ } : entry.data;
+
     for (const entry of entries as { event: SimEventName; data: Record<string, unknown> }[]) {
       ctx.bus.publish({
         event: entry.event,
         timestamp,
         telemetry,
-        data: entry.data,
+        data: dataOf(entry),
       } as SimEventOf<SimEventName>);
     }
 

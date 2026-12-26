@@ -4,7 +4,7 @@
  * same decision from opposite sides: the runtime is what the Race Engineer
  * reads of the translator, the options are what the translator reads of the
  * Race Engineer's settings. The plugins' sim phase and the scenario harness
- * both call it, so the ten settings apply in the harness as they do in the
+ * both call it, so the eleven settings apply in the harness as they do in the
  * plugin.
  */
 import { OPPONENT_PENALTY_FLAG_TO_CALLOUT_ID, type OpponentFlagCalloutId } from "@iracedeck/audio-scenarios/pit-crew";
@@ -13,6 +13,7 @@ import type { OpponentPenaltyFlag } from "@iracedeck/event-bus";
 import { getGlobalSettings, isCalloutEnabled } from "@iracedeck/settings";
 import {
   sanitizeCornerCalloutLeadSeconds,
+  sanitizeFasterClassNoticeSeconds,
   sanitizeFuelCalloutMarginLaps,
   sanitizeGapAlertThresholdSeconds,
   sanitizeGapMinChangeSeconds,
@@ -82,5 +83,7 @@ export function createIracingTranslatorOptions(): Required<SimEventsIracingSetti
     // of the player gets "Watch for cars." once. Read live at each evaluation.
     getTrafficPitExitMergeWarnSeconds: () =>
       sanitizeTrafficPitExitMergeWarnSeconds(getGlobalSettings().trafficPitExitMergeWarnSeconds),
+    // The faster-class notice window (issue #1119). Read live on every tick.
+    getFasterClassNoticeSeconds: () => sanitizeFasterClassNoticeSeconds(getGlobalSettings().fasterClassNoticeSeconds),
   };
 }

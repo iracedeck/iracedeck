@@ -75,9 +75,15 @@ export const PERMISSIVE_OVERTAKE_GATE: OvertakeGate = {
  * verify was a clean racing moment.
  */
 export function overtakeContextAllows(gate: OvertakeGate | null): boolean {
-  if (!gate) return false;
+  return racingMomentAllows(gate) && gate?.carsAlongside === false;
+}
 
-  if (gate.carsAlongside) return false;
+/**
+ * The same clean moment with a car alongside allowed (issue #1199): for a line
+ * the spotter holds back by itself while the car is there.
+ */
+export function racingMomentAllows(gate: OvertakeGate | null): boolean {
+  if (!gate) return false;
 
   if (!gate.onTrack) return false;
 

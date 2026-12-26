@@ -82186,6 +82186,5202 @@
       "textPreview": "Thirty laps left.",
       "generatedAt": "2026-12-26T07:51:33.553Z",
       "requestId": "aof1rhA89Ho3Mr5twtyH"
+    },
+    "voice/default/fuel/laps-left-1-oval-01.mp3": {
+      "hash": "a9cc6e5acd7d8181",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're estimating only 1 more lap of fuel after completing this one. Plan to pit.",
+      "generatedAt": "2026-12-25T20:33:42.145Z",
+      "requestId": "eXvQeXIoVX91TYhlXwrq"
+    },
+    "voice/default/fuel/laps-left-box-oval-01.mp3": {
+      "hash": "df98ac4006975e50",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Pit this lap for fuel. Pit this lap.",
+      "generatedAt": "2026-12-25T20:33:43.023Z",
+      "requestId": "Td6RuAWN7NlRas1Bofte"
+    },
+    "voice/default/fuel/race-covered-oval-01.mp3": {
+      "hash": "7cbc727693f36345",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have enough fuel to finish the race. No need to pit for fuel.",
+      "generatedAt": "2026-12-25T20:33:44.165Z",
+      "requestId": "tgq6UwAQxh71g3L6JjcV"
+    },
+    "voice/shawn/fuel/laps-left-box-oval-01.mp3": {
+      "hash": "a0b1069c2a97fd42",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "You'll run out of fuel, pit now.",
+      "generatedAt": "2026-12-25T20:33:45.187Z",
+      "requestId": "fh0IsvWD0MknZF9r7ImA"
+    },
+    "voice/default/gap/ahead-closing-intro-01.mp3": {
+      "hash": "c776b42290efc61c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're gaining on",
+      "generatedAt": "2026-12-26T08:14:37.379Z",
+      "requestId": "0cXTIz1lEPyaFkc0EBmh"
+    },
+    "voice/default/gap/ahead-closing-intro-02.mp3": {
+      "hash": "fc301ea06e6e6774",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Good pace. We're closing on",
+      "generatedAt": "2026-12-26T08:14:38.967Z",
+      "requestId": "1dlSbUTY5PIoeqWfcEke"
+    },
+    "voice/default/gap/ahead-opening-intro-01.mp3": {
+      "hash": "ef81300703cfee40",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're losing touch with",
+      "generatedAt": "2026-12-26T08:14:40.078Z",
+      "requestId": "EdmG2KYKXm5rr8pngOfl"
+    },
+    "voice/default/gap/ahead-opening-intro-02.mp3": {
+      "hash": "3a3e2bd15d56f89b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're losing time to",
+      "generatedAt": "2026-12-26T08:14:40.882Z",
+      "requestId": "OjjvEcHIgIP7xPzinbuZ"
+    },
+    "voice/default/gap/behind-closing-intro-01.mp3": {
+      "hash": "2b8c868348432479",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Closing in behind us is",
+      "generatedAt": "2026-12-26T08:14:41.876Z",
+      "requestId": "Z1cA0b8WT5cwBWHAb4vZ"
+    },
+    "voice/default/gap/behind-closing-intro-02.mp3": {
+      "hash": "ff151e78dcc1733d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Keep your head down. We're being caught by",
+      "generatedAt": "2026-12-26T08:14:42.944Z",
+      "requestId": "rYHpRxcGm5zkbWErNtj1"
+    },
+    "voice/default/gap/behind-opening-intro-01.mp3": {
+      "hash": "f96f585a8524afbe",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're pulling away from",
+      "generatedAt": "2026-12-26T08:14:44.050Z",
+      "requestId": "DFi9dNmERYLZa5CmVPKO"
+    },
+    "voice/default/gap/behind-opening-intro-02.mp3": {
+      "hash": "019ab75a59d46528",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Good. We're dropping",
+      "generatedAt": "2026-12-26T08:14:45.092Z",
+      "requestId": "wrLzUQa0N7TdeA8YIAJ1"
+    },
+    "voice/default/gap/threshold-ahead-intro-01.mp3": {
+      "hash": "d2b86179b66c39cc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We've caught up to",
+      "generatedAt": "2026-12-26T08:14:46.082Z",
+      "requestId": "m4vC4aUYLCLtYOJrZTKK"
+    },
+    "voice/default/gap/threshold-behind-intro-01.mp3": {
+      "hash": "6bec500f1f2cf5ac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right with us now is",
+      "generatedAt": "2026-12-26T08:14:47.574Z",
+      "requestId": "klHu2h7IX7dqMc5Wef2D"
+    },
+    "voice/shawn/gap/ahead-closing-intro-01.mp3": {
+      "hash": "931ce74607d96d1a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Catching up to",
+      "generatedAt": "2026-12-26T08:14:48.443Z",
+      "requestId": "caP4KH0yU5OhLmOeB3Rz"
+    },
+    "voice/shawn/gap/ahead-opening-intro-01.mp3": {
+      "hash": "a3d8deed4a3687e8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Losing touch with",
+      "generatedAt": "2026-12-26T08:14:49.219Z",
+      "requestId": "zDe3QtBR3V6Oz9NEhnnu"
+    },
+    "voice/shawn/gap/behind-closing-intro-01.mp3": {
+      "hash": "b08f215fc8cdf0ad",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Being caught by",
+      "generatedAt": "2026-12-26T08:14:50.124Z",
+      "requestId": "P2aoZ0Ag9f5E3kCERMRM"
+    },
+    "voice/shawn/gap/behind-opening-intro-01.mp3": {
+      "hash": "a8ca7736a44a5ebf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Pulling away from",
+      "generatedAt": "2026-12-26T08:14:51.354Z",
+      "requestId": "QBpfwEhT5CJ5P64vuU99"
+    },
+    "voice/shawn/gap/threshold-ahead-intro-01.mp3": {
+      "hash": "4984fdefe5e8f0cc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Caught up to",
+      "generatedAt": "2026-12-26T08:14:52.108Z",
+      "requestId": "7LcfGpMlyiEZiZU8o00o"
+    },
+    "voice/shawn/gap/threshold-behind-intro-01.mp3": {
+      "hash": "5b2a6182db097326",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right behind us is",
+      "generatedAt": "2026-12-26T08:14:52.977Z",
+      "requestId": "wi1jVkcbLtIybkNrGBIo"
+    },
+    "voice/default/faster-class/notice-4-01.mp3": {
+      "hash": "2a236548185bed0f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, four seconds.",
+      "generatedAt": "2026-12-26T08:14:04.021Z",
+      "requestId": "mvD426giany24zuY6pj8"
+    },
+    "voice/default/faster-class/notice-5-01.mp3": {
+      "hash": "c61d83ce9ec55c09",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, five seconds.",
+      "generatedAt": "2026-12-26T08:14:04.953Z",
+      "requestId": "ShXGH3vq7JiMphc3Dl8V"
+    },
+    "voice/default/faster-class/notice-6-01.mp3": {
+      "hash": "98c547ccb5de7484",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, six seconds.",
+      "generatedAt": "2026-12-26T08:14:06.247Z",
+      "requestId": "5wdYpsp3dXlm1ox03ol6"
+    },
+    "voice/default/faster-class/notice-7-01.mp3": {
+      "hash": "6f44ebd36ed3983f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, seven seconds.",
+      "generatedAt": "2026-12-26T08:14:07.274Z",
+      "requestId": "qkIK5zBUrJGECLE3G1hp"
+    },
+    "voice/default/faster-class/notice-8-01.mp3": {
+      "hash": "42115af8ffac5373",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, eight seconds.",
+      "generatedAt": "2026-12-26T08:14:08.339Z",
+      "requestId": "3inCkordct7Z0MxtyvJE"
+    },
+    "voice/default/faster-class/notice-9-01.mp3": {
+      "hash": "7318ed7e9aa62141",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, nine seconds.",
+      "generatedAt": "2026-12-26T08:14:09.523Z",
+      "requestId": "ZYmQEZDn8lhYj5P6oSJj"
+    },
+    "voice/default/faster-class/notice-10-01.mp3": {
+      "hash": "c300914e7140898c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, ten seconds.",
+      "generatedAt": "2026-12-26T08:14:10.422Z",
+      "requestId": "9jKkFlelrXG6WuQvIKUh"
+    },
+    "voice/default/faster-class/notice-11-01.mp3": {
+      "hash": "9010b71ec676e810",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, eleven seconds.",
+      "generatedAt": "2026-12-26T08:14:11.844Z",
+      "requestId": "SyvWkf9SnAEChRNvrvkP"
+    },
+    "voice/default/faster-class/notice-12-01.mp3": {
+      "hash": "4d8cc77ac325e8e6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twelve seconds.",
+      "generatedAt": "2026-12-26T08:14:12.867Z",
+      "requestId": "f0v8hAHw9iW52BeaUJCo"
+    },
+    "voice/default/faster-class/notice-13-01.mp3": {
+      "hash": "780d4ac3150af4db",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, thirteen seconds.",
+      "generatedAt": "2026-12-26T08:14:14.121Z",
+      "requestId": "ClJhXzZS6H8KRamdfq35"
+    },
+    "voice/default/faster-class/notice-14-01.mp3": {
+      "hash": "12f64104517625c3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, fourteen seconds.",
+      "generatedAt": "2026-12-26T08:14:15.392Z",
+      "requestId": "MQRFm0EB4psQYtZIZJmC"
+    },
+    "voice/default/faster-class/notice-15-01.mp3": {
+      "hash": "86bf74bd23f7e6a1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, fifteen seconds.",
+      "generatedAt": "2026-12-26T08:14:16.602Z",
+      "requestId": "flGY7NrhweybtlWk24Y9"
+    },
+    "voice/default/faster-class/notice-16-01.mp3": {
+      "hash": "b3278f987f589cc2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, sixteen seconds.",
+      "generatedAt": "2026-12-26T08:14:18.146Z",
+      "requestId": "yvL0UdDhGKcS0M5rs38V"
+    },
+    "voice/default/faster-class/notice-17-01.mp3": {
+      "hash": "adb834d9e88f1ff8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, seventeen seconds.",
+      "generatedAt": "2026-12-26T08:14:19.554Z",
+      "requestId": "qeOnzw0oceL6pSGUzvnW"
+    },
+    "voice/default/faster-class/notice-18-01.mp3": {
+      "hash": "82a7dafe506ea0fb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, eighteen seconds.",
+      "generatedAt": "2026-12-26T08:14:21.057Z",
+      "requestId": "HXyBhoKgIkcCMt5ESCka"
+    },
+    "voice/default/faster-class/notice-19-01.mp3": {
+      "hash": "b6a3217c84fcc9b9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, nineteen seconds.",
+      "generatedAt": "2026-12-26T08:14:22.268Z",
+      "requestId": "4GZffB7mtyQc85o8i8U4"
+    },
+    "voice/default/faster-class/notice-20-01.mp3": {
+      "hash": "6ca6c086e63672f0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty seconds.",
+      "generatedAt": "2026-12-26T08:14:23.785Z",
+      "requestId": "JXCp0uQ95Yrx65E74zPm"
+    },
+    "voice/default/faster-class/notice-21-01.mp3": {
+      "hash": "200bc1dfa8ea499a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty one seconds.",
+      "generatedAt": "2026-12-26T08:14:25.131Z",
+      "requestId": "khlbIqLXfYTNFnYOjjvC"
+    },
+    "voice/default/faster-class/notice-22-01.mp3": {
+      "hash": "ffa33dfd75ddb83e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty two seconds.",
+      "generatedAt": "2026-12-26T08:14:26.392Z",
+      "requestId": "Tibxis0fpXHnTyJzzFuv"
+    },
+    "voice/default/faster-class/notice-23-01.mp3": {
+      "hash": "ef0a0d69071db2b0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty three seconds.",
+      "generatedAt": "2026-12-26T08:14:27.547Z",
+      "requestId": "bkmTplCUeVWG8suW9HpJ"
+    },
+    "voice/default/faster-class/notice-24-01.mp3": {
+      "hash": "cf538b30387024d2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty four seconds.",
+      "generatedAt": "2026-12-26T08:14:28.813Z",
+      "requestId": "VRg5Tg3NbKRDDix8WfPO"
+    },
+    "voice/default/faster-class/notice-25-01.mp3": {
+      "hash": "5a1f7f5b3ce22d09",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty five seconds.",
+      "generatedAt": "2026-12-26T08:14:29.992Z",
+      "requestId": "y4VBOf2DgMXN5oHxZHKB"
+    },
+    "voice/default/faster-class/notice-26-01.mp3": {
+      "hash": "143ebc51c59f95d4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty six seconds.",
+      "generatedAt": "2026-12-26T08:14:31.304Z",
+      "requestId": "vtkGEbbPmiZFTvhPaCTD"
+    },
+    "voice/default/faster-class/notice-27-01.mp3": {
+      "hash": "683267ead374d832",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty seven seconds.",
+      "generatedAt": "2026-12-26T08:14:32.781Z",
+      "requestId": "xuSVHXgvNG93wIvnP1uu"
+    },
+    "voice/default/faster-class/notice-28-01.mp3": {
+      "hash": "f58ba01e34cbe2a0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty eight seconds.",
+      "generatedAt": "2026-12-26T08:14:34.058Z",
+      "requestId": "j6fGtg3WfVPxJEHMDc2f"
+    },
+    "voice/default/faster-class/notice-29-01.mp3": {
+      "hash": "736c7885c186f2ab",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, twenty nine seconds.",
+      "generatedAt": "2026-12-26T08:14:35.446Z",
+      "requestId": "0XZN3sRvKgDAsGxulYBJ"
+    },
+    "voice/default/faster-class/notice-30-01.mp3": {
+      "hash": "883f1e6d0caa8f45",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car closing, thirty seconds.",
+      "generatedAt": "2026-12-26T08:14:36.614Z",
+      "requestId": "OFHou1KLgNzt4R61edZ9"
+    },
+    "voice/default/faster-class/notice-group-4-01.mp3": {
+      "hash": "72a24d0297f52e58",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, four seconds.",
+      "generatedAt": "2026-12-26T08:14:37.789Z",
+      "requestId": "Z8ydekMObgsY653ndCOL"
+    },
+    "voice/default/faster-class/notice-group-5-01.mp3": {
+      "hash": "48319a21df05afc6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, five seconds.",
+      "generatedAt": "2026-12-26T08:14:39.203Z",
+      "requestId": "CeCAncCZPSAARn6VrKhe"
+    },
+    "voice/default/faster-class/notice-group-6-01.mp3": {
+      "hash": "93d5124c5c4a73e2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, six seconds.",
+      "generatedAt": "2026-12-26T08:14:40.371Z",
+      "requestId": "Db4NWPZQmsABFPxBPVSj"
+    },
+    "voice/default/faster-class/notice-group-7-01.mp3": {
+      "hash": "701f6f0cd6b6afc8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, seven seconds.",
+      "generatedAt": "2026-12-26T08:14:41.557Z",
+      "requestId": "4O6WS1Ip3KSG8nMVPBCf"
+    },
+    "voice/default/faster-class/notice-group-8-01.mp3": {
+      "hash": "8e455ac967c9a8e9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, eight seconds.",
+      "generatedAt": "2026-12-26T08:14:42.723Z",
+      "requestId": "RaOofwF7AGkiP2K01hts"
+    },
+    "voice/default/faster-class/notice-group-9-01.mp3": {
+      "hash": "e136261c81b4f37a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, nine seconds.",
+      "generatedAt": "2026-12-26T08:14:44.052Z",
+      "requestId": "HM2cwNyJbeRUBSWsXX7U"
+    },
+    "voice/default/faster-class/notice-group-10-01.mp3": {
+      "hash": "2af3b7a8438c5128",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, ten seconds.",
+      "generatedAt": "2026-12-26T08:14:45.020Z",
+      "requestId": "cZI4ouxZqNA0oQpg7r9r"
+    },
+    "voice/default/faster-class/notice-group-11-01.mp3": {
+      "hash": "d00ed1f241c31e0e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, eleven seconds.",
+      "generatedAt": "2026-12-26T08:14:46.315Z",
+      "requestId": "lfxxWV5XCtCAcSsUwjI2"
+    },
+    "voice/default/faster-class/notice-group-12-01.mp3": {
+      "hash": "4dc8202a6dfbaba5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twelve seconds.",
+      "generatedAt": "2026-12-26T08:14:47.394Z",
+      "requestId": "R8LzlwHHdS5PJ2DaSTUz"
+    },
+    "voice/default/faster-class/notice-group-13-01.mp3": {
+      "hash": "157a82e8a06bab85",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, thirteen seconds.",
+      "generatedAt": "2026-12-26T08:14:48.813Z",
+      "requestId": "dyxL9yD8MlO8BFy71x0l"
+    },
+    "voice/default/faster-class/notice-group-14-01.mp3": {
+      "hash": "70e87ce053f7a016",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, fourteen seconds.",
+      "generatedAt": "2026-12-26T08:14:49.921Z",
+      "requestId": "1B5ELXmYBczJrrkU3Qob"
+    },
+    "voice/default/faster-class/notice-group-15-01.mp3": {
+      "hash": "977e2e30ab7a63a5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, fifteen seconds.",
+      "generatedAt": "2026-12-26T08:14:50.954Z",
+      "requestId": "CQOiwlrcpTtpr5RWslyq"
+    },
+    "voice/default/faster-class/notice-group-16-01.mp3": {
+      "hash": "ef59a81af6f407c7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, sixteen seconds.",
+      "generatedAt": "2026-12-26T08:14:52.088Z",
+      "requestId": "frx9nhHeKBZlSehXB7mm"
+    },
+    "voice/default/faster-class/notice-group-17-01.mp3": {
+      "hash": "db5bbb1f198abf6e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, seventeen seconds.",
+      "generatedAt": "2026-12-26T08:14:53.317Z",
+      "requestId": "sLzbTxoZn0e4V3RmiYQF"
+    },
+    "voice/default/faster-class/notice-group-18-01.mp3": {
+      "hash": "8b4d454ac17ecd6c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, eighteen seconds.",
+      "generatedAt": "2026-12-26T08:14:54.447Z",
+      "requestId": "KJL6cdPdw2Rw5j6Dsnmq"
+    },
+    "voice/default/faster-class/notice-group-19-01.mp3": {
+      "hash": "8d036a193348f169",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, nineteen seconds.",
+      "generatedAt": "2026-12-26T08:14:56.386Z",
+      "requestId": "5KpLWtd3JmVlK82shBXK"
+    },
+    "voice/default/faster-class/notice-group-20-01.mp3": {
+      "hash": "448c68799069ab5e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty seconds.",
+      "generatedAt": "2026-12-26T08:14:57.508Z",
+      "requestId": "BYzsLqs0sWgFJWq0zfH2"
+    },
+    "voice/default/faster-class/notice-group-21-01.mp3": {
+      "hash": "068740534a8c1286",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty one seconds.",
+      "generatedAt": "2026-12-26T08:14:58.645Z",
+      "requestId": "5jpTRBK2XAQ5a4adKumI"
+    },
+    "voice/default/faster-class/notice-group-22-01.mp3": {
+      "hash": "79a165c329cb9f6a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty two seconds.",
+      "generatedAt": "2026-12-26T08:14:59.754Z",
+      "requestId": "23BgTebRgSQ1cQW4EgVj"
+    },
+    "voice/default/faster-class/notice-group-23-01.mp3": {
+      "hash": "efb9ff103e8c0e65",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty three seconds.",
+      "generatedAt": "2026-12-26T08:15:00.955Z",
+      "requestId": "5YTc3FpC9SX0an1p5syv"
+    },
+    "voice/default/faster-class/notice-group-24-01.mp3": {
+      "hash": "f6eff1d24273e464",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty four seconds.",
+      "generatedAt": "2026-12-26T08:15:02.258Z",
+      "requestId": "AigL0FuEMKCglj3dgHgW"
+    },
+    "voice/default/faster-class/notice-group-25-01.mp3": {
+      "hash": "48393acd34e3a7e8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty five seconds.",
+      "generatedAt": "2026-12-26T08:15:04.090Z",
+      "requestId": "1MAVi0ZMN4wsJdwLdYe7"
+    },
+    "voice/default/faster-class/notice-group-26-01.mp3": {
+      "hash": "e5854ed7a39470da",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty six seconds.",
+      "generatedAt": "2026-12-26T08:15:05.451Z",
+      "requestId": "wpWeHwkrfGNHG4x61AXp"
+    },
+    "voice/default/faster-class/notice-group-27-01.mp3": {
+      "hash": "07d03412135974ca",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty seven seconds.",
+      "generatedAt": "2026-12-26T08:15:06.555Z",
+      "requestId": "FHZnZ8YR9wUQ9AukJrhX"
+    },
+    "voice/default/faster-class/notice-group-28-01.mp3": {
+      "hash": "b2dceae53ef2c25d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty eight seconds.",
+      "generatedAt": "2026-12-26T08:15:07.660Z",
+      "requestId": "U6MZjLaLdqQzY2jp7IRl"
+    },
+    "voice/default/faster-class/notice-group-29-01.mp3": {
+      "hash": "29aa8f0b3bcdc435",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, twenty nine seconds.",
+      "generatedAt": "2026-12-26T08:15:08.723Z",
+      "requestId": "oZJG1i6111bsWL3BQmX3"
+    },
+    "voice/default/faster-class/notice-group-30-01.mp3": {
+      "hash": "ca23999b05d27320",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars closing, thirty seconds.",
+      "generatedAt": "2026-12-26T08:15:09.667Z",
+      "requestId": "BAZctvMBiiwXNM6xH6Ok"
+    },
+    "voice/default/faster-class/follow-up-01.mp3": {
+      "hash": "d687e86c9021ae3c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, three seconds.",
+      "generatedAt": "2026-12-26T08:15:10.709Z",
+      "requestId": "dCsKEDgYldJJT1gQj8mQ"
+    },
+    "voice/shawn/faster-class/notice-4-01.mp3": {
+      "hash": "7f13f893c09665f2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, four seconds.",
+      "generatedAt": "2026-12-26T08:15:11.750Z",
+      "requestId": "s8zDEn0T3IH5V1KwX1SR"
+    },
+    "voice/shawn/faster-class/notice-5-01.mp3": {
+      "hash": "b99f2aa88cac801f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, five seconds.",
+      "generatedAt": "2026-12-26T08:15:12.739Z",
+      "requestId": "Rix37Nqmh4ed0ieKe7VD"
+    },
+    "voice/shawn/faster-class/notice-6-01.mp3": {
+      "hash": "641b3309f443e8c2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, six seconds.",
+      "generatedAt": "2026-12-26T08:15:13.717Z",
+      "requestId": "rsFIQ1privuV3eH5E7ib"
+    },
+    "voice/shawn/faster-class/notice-7-01.mp3": {
+      "hash": "fa5e8d548314156a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, seven seconds.",
+      "generatedAt": "2026-12-26T08:15:14.782Z",
+      "requestId": "OtjkoVWCrLfCySW1Y1xP"
+    },
+    "voice/shawn/faster-class/notice-8-01.mp3": {
+      "hash": "d5f0ce7d36935440",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, eight seconds.",
+      "generatedAt": "2026-12-26T08:15:15.725Z",
+      "requestId": "OigDqLOdW7Ly7ok3z9g1"
+    },
+    "voice/shawn/faster-class/notice-9-01.mp3": {
+      "hash": "9ebf04787c348b33",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, nine seconds.",
+      "generatedAt": "2026-12-26T08:15:16.686Z",
+      "requestId": "dlcqrp8z0KCBn6i13XVs"
+    },
+    "voice/shawn/faster-class/notice-10-01.mp3": {
+      "hash": "2e93db7db9914589",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, ten seconds.",
+      "generatedAt": "2026-12-26T08:15:17.726Z",
+      "requestId": "SoYZsX1YwKqgEFKsV6Ul"
+    },
+    "voice/shawn/faster-class/notice-11-01.mp3": {
+      "hash": "ead770fc511ce552",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, eleven seconds.",
+      "generatedAt": "2026-12-26T08:15:18.827Z",
+      "requestId": "HLqhhRwudd5vlDtL6kND"
+    },
+    "voice/shawn/faster-class/notice-12-01.mp3": {
+      "hash": "3aa5d25e8ba75919",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twelve seconds.",
+      "generatedAt": "2026-12-26T08:15:19.920Z",
+      "requestId": "uCLEKro6rL6jSx0VC5dr"
+    },
+    "voice/shawn/faster-class/notice-13-01.mp3": {
+      "hash": "59a123d7d8eb279a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, thirteen seconds.",
+      "generatedAt": "2026-12-26T08:15:20.999Z",
+      "requestId": "dnqwsz7SqQNlWTqVsUmt"
+    },
+    "voice/shawn/faster-class/notice-14-01.mp3": {
+      "hash": "9ed4c9bce40c4f24",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, fourteen seconds.",
+      "generatedAt": "2026-12-26T08:15:22.178Z",
+      "requestId": "zRevynzJdHYXjm1c111g"
+    },
+    "voice/shawn/faster-class/notice-15-01.mp3": {
+      "hash": "42eac98b642316dc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, fifteen seconds.",
+      "generatedAt": "2026-12-26T08:15:23.235Z",
+      "requestId": "6frqxfyaXjCid6ELBF6m"
+    },
+    "voice/shawn/faster-class/notice-16-01.mp3": {
+      "hash": "ec49f1cd414f2f5a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, sixteen seconds.",
+      "generatedAt": "2026-12-26T08:15:24.231Z",
+      "requestId": "rLuQlgxNdGyuxiWZG0g9"
+    },
+    "voice/shawn/faster-class/notice-17-01.mp3": {
+      "hash": "e8ad41270b084812",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, seventeen seconds.",
+      "generatedAt": "2026-12-26T08:15:25.404Z",
+      "requestId": "JNSfK2zkwYVwJraYdTrq"
+    },
+    "voice/shawn/faster-class/notice-18-01.mp3": {
+      "hash": "3dc86e5f0a41c46a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, eighteen seconds.",
+      "generatedAt": "2026-12-26T08:15:26.460Z",
+      "requestId": "6WokiVo87VsSCO0df8xC"
+    },
+    "voice/shawn/faster-class/notice-19-01.mp3": {
+      "hash": "02f11604012d5a79",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, nineteen seconds.",
+      "generatedAt": "2026-12-26T08:15:27.511Z",
+      "requestId": "PNdYTSu8XX3GkxaEZDRl"
+    },
+    "voice/shawn/faster-class/notice-20-01.mp3": {
+      "hash": "c4d444d87f5af0ee",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty seconds.",
+      "generatedAt": "2026-12-26T08:15:28.446Z",
+      "requestId": "MgOSSSD7Ny5FDjjejWti"
+    },
+    "voice/shawn/faster-class/notice-21-01.mp3": {
+      "hash": "47afbba765192199",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty one seconds.",
+      "generatedAt": "2026-12-26T08:15:29.382Z",
+      "requestId": "opVmGAJPrKw5XDtxPKsn"
+    },
+    "voice/shawn/faster-class/notice-22-01.mp3": {
+      "hash": "93d78028e1e6c752",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty two seconds.",
+      "generatedAt": "2026-12-26T08:15:30.589Z",
+      "requestId": "OTNBNlKoExlYc8JHmTBC"
+    },
+    "voice/shawn/faster-class/notice-23-01.mp3": {
+      "hash": "9efd319346799cf2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty three seconds.",
+      "generatedAt": "2026-12-26T08:15:31.602Z",
+      "requestId": "p9hZdWsGv6iK3pD7d2Nd"
+    },
+    "voice/shawn/faster-class/notice-24-01.mp3": {
+      "hash": "97e83d90f0eb8dc3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty four seconds.",
+      "generatedAt": "2026-12-26T08:15:32.704Z",
+      "requestId": "2W0zaFAIMt9LQXvODRkD"
+    },
+    "voice/shawn/faster-class/notice-25-01.mp3": {
+      "hash": "d5f7b9d2f084cf16",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty five seconds.",
+      "generatedAt": "2026-12-26T08:15:33.932Z",
+      "requestId": "P4HovBzEkPTucJK6R8LI"
+    },
+    "voice/shawn/faster-class/notice-26-01.mp3": {
+      "hash": "1ef95464c75ddf18",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty six seconds.",
+      "generatedAt": "2026-12-26T08:15:35.165Z",
+      "requestId": "eEANJje1rxF9tHaN2wbA"
+    },
+    "voice/shawn/faster-class/notice-27-01.mp3": {
+      "hash": "b59d10fa08000a14",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty seven seconds.",
+      "generatedAt": "2026-12-26T08:15:36.725Z",
+      "requestId": "3F72NgeKV2ffB25Y5fgn"
+    },
+    "voice/shawn/faster-class/notice-28-01.mp3": {
+      "hash": "f71e70f1d3735373",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty eight seconds.",
+      "generatedAt": "2026-12-26T08:15:38.053Z",
+      "requestId": "GfvNjginVJwlrcLqShdl"
+    },
+    "voice/shawn/faster-class/notice-29-01.mp3": {
+      "hash": "e6363788ea1e4aca",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, twenty nine seconds.",
+      "generatedAt": "2026-12-26T08:15:39.286Z",
+      "requestId": "NvA6EzdGV75QGtz27x9y"
+    },
+    "voice/shawn/faster-class/notice-30-01.mp3": {
+      "hash": "7dbb8dc453092373",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, thirty seconds.",
+      "generatedAt": "2026-12-26T08:15:40.326Z",
+      "requestId": "nHCR5nolCTQebe24H8On"
+    },
+    "voice/shawn/faster-class/notice-group-4-01.mp3": {
+      "hash": "868aba82b46556bf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, four seconds.",
+      "generatedAt": "2026-12-26T08:15:41.566Z",
+      "requestId": "siWoSrlbkguGXbvgmsg5"
+    },
+    "voice/shawn/faster-class/notice-group-5-01.mp3": {
+      "hash": "665584c98ab12c1d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, five seconds.",
+      "generatedAt": "2026-12-26T08:15:42.714Z",
+      "requestId": "H0AW6P6KFtkKp4AOpuqC"
+    },
+    "voice/shawn/faster-class/notice-group-6-01.mp3": {
+      "hash": "e6b615d9022eec0a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, six seconds.",
+      "generatedAt": "2026-12-26T08:15:44.064Z",
+      "requestId": "dz1NnETgKhIq08HeV8Z6"
+    },
+    "voice/shawn/faster-class/notice-group-7-01.mp3": {
+      "hash": "bdd40de64b18ad94",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, seven seconds.",
+      "generatedAt": "2026-12-26T08:15:45.235Z",
+      "requestId": "26KzEaZ7rd5LHwmOHJfC"
+    },
+    "voice/shawn/faster-class/notice-group-8-01.mp3": {
+      "hash": "13d389115c8365f7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, eight seconds.",
+      "generatedAt": "2026-12-26T08:15:46.393Z",
+      "requestId": "4qgi7n8YUcXOAho8T39p"
+    },
+    "voice/shawn/faster-class/notice-group-9-01.mp3": {
+      "hash": "31500af5ab546351",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, nine seconds.",
+      "generatedAt": "2026-12-26T08:15:47.567Z",
+      "requestId": "eOGGnw5VqxVJH5ZDalIP"
+    },
+    "voice/shawn/faster-class/notice-group-10-01.mp3": {
+      "hash": "2f11d477a01f2029",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, ten seconds.",
+      "generatedAt": "2026-12-26T08:15:48.803Z",
+      "requestId": "SrB1FmN5PyMMXJ1t1g1b"
+    },
+    "voice/shawn/faster-class/notice-group-11-01.mp3": {
+      "hash": "5b136c4eb557deac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, eleven seconds.",
+      "generatedAt": "2026-12-26T08:15:50.214Z",
+      "requestId": "jQq9QWqvjroKKhcIRBeW"
+    },
+    "voice/shawn/faster-class/notice-group-12-01.mp3": {
+      "hash": "6f22ec83896192f3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twelve seconds.",
+      "generatedAt": "2026-12-26T08:15:51.448Z",
+      "requestId": "13uUfN762BtYiGxTwvEz"
+    },
+    "voice/shawn/faster-class/notice-group-13-01.mp3": {
+      "hash": "a0e64acd6af1ab43",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, thirteen seconds.",
+      "generatedAt": "2026-12-26T08:15:52.586Z",
+      "requestId": "UJYMnKLKtSWB1reTYFgV"
+    },
+    "voice/shawn/faster-class/notice-group-14-01.mp3": {
+      "hash": "54698d92be3c0c6c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, fourteen seconds.",
+      "generatedAt": "2026-12-26T08:15:53.742Z",
+      "requestId": "vHvWXCgGkJtH8H0E8l2T"
+    },
+    "voice/shawn/faster-class/notice-group-15-01.mp3": {
+      "hash": "a685749585e2aeb5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, fifteen seconds.",
+      "generatedAt": "2026-12-26T08:15:54.924Z",
+      "requestId": "lMYWr1bHXkNtrQEMTDNe"
+    },
+    "voice/shawn/faster-class/notice-group-16-01.mp3": {
+      "hash": "04431bcb467f9541",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, sixteen seconds.",
+      "generatedAt": "2026-12-26T08:15:56.651Z",
+      "requestId": "OS7zaLkyL9qTqbiJ6pVE"
+    },
+    "voice/shawn/faster-class/notice-group-17-01.mp3": {
+      "hash": "589431ad2da69a91",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, seventeen seconds.",
+      "generatedAt": "2026-12-26T08:15:57.879Z",
+      "requestId": "Pq4ce9ZCfej3UWlqtZTC"
+    },
+    "voice/shawn/faster-class/notice-group-18-01.mp3": {
+      "hash": "5f3f25721baf614f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, eighteen seconds.",
+      "generatedAt": "2026-12-26T08:15:58.956Z",
+      "requestId": "UQCGU3Km5WfsZK5tOgtL"
+    },
+    "voice/shawn/faster-class/notice-group-19-01.mp3": {
+      "hash": "9111f4406a35ca57",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, nineteen seconds.",
+      "generatedAt": "2026-12-26T08:16:00.210Z",
+      "requestId": "5wrQH6PJg3S4TyhusAkb"
+    },
+    "voice/shawn/faster-class/notice-group-20-01.mp3": {
+      "hash": "e0c11687c6703abe",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty seconds.",
+      "generatedAt": "2026-12-26T08:16:01.258Z",
+      "requestId": "fFUeSpRZsYwXMJnPApVX"
+    },
+    "voice/shawn/faster-class/notice-group-21-01.mp3": {
+      "hash": "b32b67dfa21df1a4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty one seconds.",
+      "generatedAt": "2026-12-26T08:16:02.635Z",
+      "requestId": "jvWIxEMSevknm596oiip"
+    },
+    "voice/shawn/faster-class/notice-group-22-01.mp3": {
+      "hash": "c5ade6becac0e1b5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty two seconds.",
+      "generatedAt": "2026-12-26T08:16:03.652Z",
+      "requestId": "Nn39zaEZYtkFtrfLNQdv"
+    },
+    "voice/shawn/faster-class/notice-group-23-01.mp3": {
+      "hash": "5bccc9dfe254549f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty three seconds.",
+      "generatedAt": "2026-12-26T08:16:04.751Z",
+      "requestId": "Pz7oEhLUFqls8w4RhgJr"
+    },
+    "voice/shawn/faster-class/notice-group-24-01.mp3": {
+      "hash": "185c4b047cd3e404",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty four seconds.",
+      "generatedAt": "2026-12-26T08:16:05.948Z",
+      "requestId": "bqLowvg9R2oPXQECSIfV"
+    },
+    "voice/shawn/faster-class/notice-group-25-01.mp3": {
+      "hash": "bb2ee04b570d5d39",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty five seconds.",
+      "generatedAt": "2026-12-26T08:16:07.400Z",
+      "requestId": "UKVkFH518voDToDiEA48"
+    },
+    "voice/shawn/faster-class/notice-group-26-01.mp3": {
+      "hash": "ce2260b32561a197",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty six seconds.",
+      "generatedAt": "2026-12-26T08:16:08.699Z",
+      "requestId": "GiL5RAW7RebUfOxPzmUF"
+    },
+    "voice/shawn/faster-class/notice-group-27-01.mp3": {
+      "hash": "edabd116f4e3e5ff",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty seven seconds.",
+      "generatedAt": "2026-12-26T08:16:09.927Z",
+      "requestId": "DMYvsxD0cihe87SPAUQF"
+    },
+    "voice/shawn/faster-class/notice-group-28-01.mp3": {
+      "hash": "f321299ef9e36d7c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty eight seconds.",
+      "generatedAt": "2026-12-26T08:16:11.144Z",
+      "requestId": "0FsJjr0Nc2Ajw3QUpEOD"
+    },
+    "voice/shawn/faster-class/notice-group-29-01.mp3": {
+      "hash": "10e924146bd79c1a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, twenty nine seconds.",
+      "generatedAt": "2026-12-26T08:16:12.308Z",
+      "requestId": "8q0pIQ4eLxMJWvlVyD03"
+    },
+    "voice/shawn/faster-class/notice-group-30-01.mp3": {
+      "hash": "1139353fae522578",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, thirty seconds.",
+      "generatedAt": "2026-12-26T08:16:13.388Z",
+      "requestId": "M1hVFdQIlMgxSO7Cf2lX"
+    },
+    "voice/shawn/faster-class/follow-up-01.mp3": {
+      "hash": "35db502e1b02dc07",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, three.",
+      "generatedAt": "2026-12-26T08:16:14.323Z",
+      "requestId": "wJziaADjX6C0FiMFf4E5"
+    },
+    "voice/default/driver-rating/car-ahead-01.mp3": {
+      "hash": "3e0b6de413e2a562",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Car ahead,",
+      "generatedAt": "2026-12-26T08:14:03.743Z",
+      "requestId": "K3VGFQJx7vbMdVd6GtG9"
+    },
+    "voice/default/driver-rating/car-behind-01.mp3": {
+      "hash": "c0efde96742e9e13",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Car behind,",
+      "generatedAt": "2026-12-26T08:14:04.534Z",
+      "requestId": "otHfm10CB4qN9lMIfVWI"
+    },
+    "voice/default/driver-rating/license-r-01.mp3": {
+      "hash": "cc43a2625b238c07",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Rookie licence,",
+      "generatedAt": "2026-12-26T08:14:05.228Z",
+      "requestId": "npGIYkI68VaPBh3SLyKH",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/default/driver-rating/license-d-01.mp3": {
+      "hash": "f09f705425fc9b11",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "D licence,",
+      "generatedAt": "2026-12-26T08:14:06.072Z",
+      "requestId": "qCRZbFnheFjSxEnmpnSk",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/default/driver-rating/license-c-01.mp3": {
+      "hash": "d4d7691b250a2f28",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "C licence,",
+      "generatedAt": "2026-12-26T08:14:06.942Z",
+      "requestId": "okYqPbe7Y44g4oPcAQ0X",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/default/driver-rating/license-b-01.mp3": {
+      "hash": "efc06853d88825cc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "B licence,",
+      "generatedAt": "2026-12-26T08:14:07.803Z",
+      "requestId": "X5jGXKdJIbiaBondRyop",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/default/driver-rating/license-a-01.mp3": {
+      "hash": "c61cd4b0f5e40bd6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "A licence,",
+      "generatedAt": "2026-12-26T08:14:08.560Z",
+      "requestId": "9wTET4OHpQtR8D2GTQXo",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/default/driver-rating/irating-01.mp3": {
+      "hash": "c4a00923a0a122f7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "iRating",
+      "generatedAt": "2026-12-26T08:14:10.253Z",
+      "requestId": "oYnZAT7sPvomSV9UdGgB"
+    },
+    "voice/shawn/driver-rating/car-ahead-01.mp3": {
+      "hash": "3e0b6de413e2a562",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Car ahead,",
+      "generatedAt": "2026-12-26T08:14:10.381Z",
+      "requestId": "K3VGFQJx7vbMdVd6GtG9"
+    },
+    "voice/shawn/driver-rating/car-behind-01.mp3": {
+      "hash": "c0efde96742e9e13",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Car behind,",
+      "generatedAt": "2026-12-26T08:14:10.404Z",
+      "requestId": "otHfm10CB4qN9lMIfVWI"
+    },
+    "voice/shawn/driver-rating/license-r-01.mp3": {
+      "hash": "cc43a2625b238c07",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Rookie licence,",
+      "generatedAt": "2026-12-26T08:14:10.425Z",
+      "requestId": "npGIYkI68VaPBh3SLyKH",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/shawn/driver-rating/license-d-01.mp3": {
+      "hash": "f09f705425fc9b11",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "D licence,",
+      "generatedAt": "2026-12-26T08:14:10.448Z",
+      "requestId": "qCRZbFnheFjSxEnmpnSk",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/shawn/driver-rating/license-c-01.mp3": {
+      "hash": "d4d7691b250a2f28",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "C licence,",
+      "generatedAt": "2026-12-26T08:14:10.468Z",
+      "requestId": "okYqPbe7Y44g4oPcAQ0X",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/shawn/driver-rating/license-b-01.mp3": {
+      "hash": "efc06853d88825cc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "B licence,",
+      "generatedAt": "2026-12-26T08:14:10.488Z",
+      "requestId": "X5jGXKdJIbiaBondRyop",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/shawn/driver-rating/license-a-01.mp3": {
+      "hash": "c61cd4b0f5e40bd6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "A licence,",
+      "generatedAt": "2026-12-26T08:14:10.507Z",
+      "requestId": "9wTET4OHpQtR8D2GTQXo",
+      "conditionedOn": {
+        "previous": [
+          "otHfm10CB4qN9lMIfVWI"
+        ]
+      }
+    },
+    "voice/shawn/driver-rating/irating-01.mp3": {
+      "hash": "c4a00923a0a122f7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "iRating",
+      "generatedAt": "2026-12-26T08:14:10.544Z",
+      "requestId": "oYnZAT7sPvomSV9UdGgB"
+    },
+    "voice/default/closing-car/careful-01.mp3": {
+      "hash": "f661a79ad4fb55c5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Be careful with that car.",
+      "generatedAt": "2026-12-26T08:14:12.218Z",
+      "requestId": "bGyWuLikRx3fUEf1DjQR",
+      "conditionedOn": {
+        "previous": [
+          "azMwS3vNSdxefrmK8mRD"
+        ]
+      }
+    },
+    "voice/default/closing-car/low-01.mp3": {
+      "hash": "bd3fd64bfb3bee77",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Their safety rating is low. Watch out.",
+      "generatedAt": "2026-12-26T08:14:13.323Z",
+      "requestId": "eJ6ULfqYBLb4e2SHA5bf",
+      "conditionedOn": {
+        "previous": [
+          "azMwS3vNSdxefrmK8mRD"
+        ]
+      }
+    },
+    "voice/shawn/closing-car/careful-01.mp3": {
+      "hash": "19ee1392a1bd571e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Careful with that one.",
+      "generatedAt": "2026-12-26T08:14:14.245Z",
+      "requestId": "b4PG6yIqoAgHsOi6XRTo",
+      "conditionedOn": {
+        "previous": [
+          "azMwS3vNSdxefrmK8mRD"
+        ]
+      }
+    },
+    "voice/shawn/closing-car/low-01.mp3": {
+      "hash": "faefc754c6f1df85",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Low safety rating. Watch out.",
+      "generatedAt": "2026-12-26T08:14:15.430Z",
+      "requestId": "USG9bKKGmXl85QN2yO5S",
+      "conditionedOn": {
+        "previous": [
+          "azMwS3vNSdxefrmK8mRD"
+        ]
+      }
+    },
+    "voice/default/irating/1.mp3": {
+      "hash": "12d7577c7a4a9fef",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one hundred.",
+      "generatedAt": "2026-12-26T08:14:16.834Z",
+      "requestId": "CtOIg7QEXylplQlTDDZ4",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/2.mp3": {
+      "hash": "cb4655deb1a17f80",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two hundred.",
+      "generatedAt": "2026-12-26T08:14:17.523Z",
+      "requestId": "WkjfoSWszzk3DnYoyzma",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/3.mp3": {
+      "hash": "7a84d3264c27e2d6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three hundred.",
+      "generatedAt": "2026-12-26T08:14:18.285Z",
+      "requestId": "ZvFhnL5oMtaV8hvMal2s",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/4.mp3": {
+      "hash": "9244a35ed864b7f1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four hundred.",
+      "generatedAt": "2026-12-26T08:14:19.101Z",
+      "requestId": "VgU3jMoT99poH3uves7C",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/5.mp3": {
+      "hash": "0f322af35a780489",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five hundred.",
+      "generatedAt": "2026-12-26T08:14:19.782Z",
+      "requestId": "nj72UjbnSMqHwmlfNmBX",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/6.mp3": {
+      "hash": "e5182b5a1d79fa91",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six hundred.",
+      "generatedAt": "2026-12-26T08:14:20.613Z",
+      "requestId": "FJs96KMsDp1e7DmxC2a6",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/7.mp3": {
+      "hash": "21f2d684c8ff300a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven hundred.",
+      "generatedAt": "2026-12-26T08:14:21.474Z",
+      "requestId": "dzFS26umyKkHBRyp99Fa",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/8.mp3": {
+      "hash": "b701360a114f2d5e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight hundred.",
+      "generatedAt": "2026-12-26T08:14:22.448Z",
+      "requestId": "fiBO9YDdj7ECgRmN45PL",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/9.mp3": {
+      "hash": "fc42f310c2de8718",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine hundred.",
+      "generatedAt": "2026-12-26T08:14:23.349Z",
+      "requestId": "vEzXMnPXwb5m9ou9PEf1",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/10.mp3": {
+      "hash": "c508bdc6254cd1a0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one K.",
+      "generatedAt": "2026-12-26T08:14:24.219Z",
+      "requestId": "kitqVosd5G6KzKFqdcB7",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/11.mp3": {
+      "hash": "4244b6b27e514632",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point one K.",
+      "generatedAt": "2026-12-26T08:14:25.126Z",
+      "requestId": "3uQOvcVf3Wy6imYUfgCI",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/12.mp3": {
+      "hash": "00f6277c87801835",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point two K.",
+      "generatedAt": "2026-12-26T08:14:26.320Z",
+      "requestId": "HndgM9Lgfhko57sw6Zmh",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/13.mp3": {
+      "hash": "5559bab7edfca845",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point three K.",
+      "generatedAt": "2026-12-26T08:14:27.484Z",
+      "requestId": "oHZSCMEJ7fWuCEYDnD8e",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/14.mp3": {
+      "hash": "bb9307b77bf33243",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point four K.",
+      "generatedAt": "2026-12-26T08:14:28.332Z",
+      "requestId": "77wYSxmtsDuO8N5zt448",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/15.mp3": {
+      "hash": "e125f88f896648b8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point five K.",
+      "generatedAt": "2026-12-26T08:14:29.202Z",
+      "requestId": "iBYlqC3dwvTvNnePgfqt",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/16.mp3": {
+      "hash": "9934073fc0e3b7ee",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point six K.",
+      "generatedAt": "2026-12-26T08:14:30.235Z",
+      "requestId": "tug8SogJy2v9SjGUgnQI",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/17.mp3": {
+      "hash": "31bc942e84a52889",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point seven K.",
+      "generatedAt": "2026-12-26T08:14:31.169Z",
+      "requestId": "swX0VkqWe7SdSMLU1uDW",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/18.mp3": {
+      "hash": "2285d9921303c914",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point eight K.",
+      "generatedAt": "2026-12-26T08:14:32.056Z",
+      "requestId": "zE0zvOuxRFm9kVJoqnIT",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/19.mp3": {
+      "hash": "0cf089d5258f9504",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point nine K.",
+      "generatedAt": "2026-12-26T08:14:33.016Z",
+      "requestId": "fY6UeoQ1c9EpBHjyY38a",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/20.mp3": {
+      "hash": "005165ba61f8ed1c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two K.",
+      "generatedAt": "2026-12-26T08:14:33.821Z",
+      "requestId": "Z0hjtN7dBLDsCyz06nmG",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/21.mp3": {
+      "hash": "51e8434cdf7e4adb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point one K.",
+      "generatedAt": "2026-12-26T08:14:34.625Z",
+      "requestId": "4rfaeOz8nNuE1NiaMG8b",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/22.mp3": {
+      "hash": "d9b05e45104a41b7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point two K.",
+      "generatedAt": "2026-12-26T08:14:35.777Z",
+      "requestId": "q1CPuxKLVqxUaAsdp1WJ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/23.mp3": {
+      "hash": "ef8191e959bfc14d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point three K.",
+      "generatedAt": "2026-12-26T08:14:36.765Z",
+      "requestId": "IcdpJDNCpnHgy9TqQsOY",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/24.mp3": {
+      "hash": "4607099bd62f1e67",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point four K.",
+      "generatedAt": "2026-12-26T08:14:37.600Z",
+      "requestId": "0mI4UHgGZ8mPlNrOaseU",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/25.mp3": {
+      "hash": "c2d1a70ad8174dac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point five K.",
+      "generatedAt": "2026-12-26T08:14:38.411Z",
+      "requestId": "KHxfYcwOUKIOFVCwegIW",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/26.mp3": {
+      "hash": "d85d9c4c996d7142",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point six K.",
+      "generatedAt": "2026-12-26T08:14:39.182Z",
+      "requestId": "Eyxnr4vgXJ0O0rpFrEv0",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/27.mp3": {
+      "hash": "3f1235841fb29734",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point seven K.",
+      "generatedAt": "2026-12-26T08:14:40.126Z",
+      "requestId": "wA7wFTAMK5a5igRQzLu9",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/28.mp3": {
+      "hash": "77fc06bd706a8a2c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point eight K.",
+      "generatedAt": "2026-12-26T08:14:40.952Z",
+      "requestId": "dFTjux0RSXR8PWkyy0FB",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/29.mp3": {
+      "hash": "49b6e1f60037e13a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point nine K.",
+      "generatedAt": "2026-12-26T08:14:41.866Z",
+      "requestId": "TEZkwRMraVgwahjzYjUV",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/30.mp3": {
+      "hash": "7a2875b8dd343ac2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three K.",
+      "generatedAt": "2026-12-26T08:14:42.621Z",
+      "requestId": "sFkRki2zpFr3VLlQXNek",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/31.mp3": {
+      "hash": "82a47885f4beb7d0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point one K.",
+      "generatedAt": "2026-12-26T08:14:43.487Z",
+      "requestId": "s9iV3bxk8fQzaHrp6PKn",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/32.mp3": {
+      "hash": "846a0c83e83df900",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point two K.",
+      "generatedAt": "2026-12-26T08:14:44.345Z",
+      "requestId": "du9x15WoiJZD7VuRBVYk",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/33.mp3": {
+      "hash": "4913380be0db3f65",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point three K.",
+      "generatedAt": "2026-12-26T08:14:45.070Z",
+      "requestId": "s4KxktvB9RFEMXtKqt1R",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/34.mp3": {
+      "hash": "0476cd9a455caf54",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point four K.",
+      "generatedAt": "2026-12-26T08:14:46.290Z",
+      "requestId": "rtAgUiEYRlaUm3IX7buB",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/35.mp3": {
+      "hash": "7b2134c789de6f6a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point five K.",
+      "generatedAt": "2026-12-26T08:14:47.231Z",
+      "requestId": "VjzYWQS91RsYHCs3uliT",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/36.mp3": {
+      "hash": "6a272fd43bdc1c30",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point six K.",
+      "generatedAt": "2026-12-26T08:14:48.057Z",
+      "requestId": "Ln3yenJuPQsRoUsTYqOZ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/37.mp3": {
+      "hash": "9f0e0e8b527d1e29",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point seven K.",
+      "generatedAt": "2026-12-26T08:14:49.038Z",
+      "requestId": "phiGoDzhrSvMKXjMXhZp",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/38.mp3": {
+      "hash": "b63c785728a443c9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point eight K.",
+      "generatedAt": "2026-12-26T08:14:49.905Z",
+      "requestId": "SXho23OktIizXD1FpJo8",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/39.mp3": {
+      "hash": "01db50e0bc47a24c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point nine K.",
+      "generatedAt": "2026-12-26T08:14:50.833Z",
+      "requestId": "Gk637JDvcYvdCQdDHYuL",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/40.mp3": {
+      "hash": "d5ac4ec3ee1e28aa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four K.",
+      "generatedAt": "2026-12-26T08:14:51.566Z",
+      "requestId": "qsKSFZK4WznGgZrymeUM",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/41.mp3": {
+      "hash": "3a6f501f7515876a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point one K.",
+      "generatedAt": "2026-12-26T08:14:52.401Z",
+      "requestId": "DbLH5oxq8LXvrLNFbqif",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/42.mp3": {
+      "hash": "06970b2a5a104d13",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point two K.",
+      "generatedAt": "2026-12-26T08:14:53.316Z",
+      "requestId": "1DorerNZShZRkFvqHKh6",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/43.mp3": {
+      "hash": "682923cd65ed600a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point three K.",
+      "generatedAt": "2026-12-26T08:14:54.219Z",
+      "requestId": "egUHHxJEvOJj54zQDMIb",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/44.mp3": {
+      "hash": "31bc07aba666304a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point four K.",
+      "generatedAt": "2026-12-26T08:14:55.526Z",
+      "requestId": "R6EafixcSPZvdUeewbBG",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/45.mp3": {
+      "hash": "0de5243b9c0dfd33",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point five K.",
+      "generatedAt": "2026-12-26T08:14:56.300Z",
+      "requestId": "Xb7ppPQXtuLX9pApvqLP",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/46.mp3": {
+      "hash": "3df2b3427b6a30d7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point six K.",
+      "generatedAt": "2026-12-26T08:14:57.096Z",
+      "requestId": "P41LshKTzwfKmvzgHYTu",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/47.mp3": {
+      "hash": "b52ff35e1fef7c75",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point seven K.",
+      "generatedAt": "2026-12-26T08:14:58.074Z",
+      "requestId": "f56b2kUZmlYnhFYLBx6K",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/48.mp3": {
+      "hash": "8c4f7e734649a61e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point eight K.",
+      "generatedAt": "2026-12-26T08:14:58.879Z",
+      "requestId": "fGg0vMmU7v6ffSc46d5k",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/49.mp3": {
+      "hash": "07f4ace53f05b995",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point nine K.",
+      "generatedAt": "2026-12-26T08:14:59.743Z",
+      "requestId": "u0MPoDvPZcARwb7tL463",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/50.mp3": {
+      "hash": "6e9411eb9d67a970",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five K.",
+      "generatedAt": "2026-12-26T08:15:00.356Z",
+      "requestId": "M31uwc67e9dKzFBYFnKD",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/51.mp3": {
+      "hash": "bcea1ca8deea1882",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point one K.",
+      "generatedAt": "2026-12-26T08:15:01.189Z",
+      "requestId": "yJzOJp0Zu7UyYQ0cYyOp",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/52.mp3": {
+      "hash": "e7fee30f9a9305e9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point two K.",
+      "generatedAt": "2026-12-26T08:15:02.043Z",
+      "requestId": "v4Bm8sfX0AAigf1rPrb1",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/53.mp3": {
+      "hash": "2ae073eef0fcfff6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point three K.",
+      "generatedAt": "2026-12-26T08:15:02.958Z",
+      "requestId": "cEmRfogLZVolPnZZ5llC",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/54.mp3": {
+      "hash": "898059d5ce77f4c8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point four K.",
+      "generatedAt": "2026-12-26T08:15:03.752Z",
+      "requestId": "8gNn4FN5HEUN4idYjBmf",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/55.mp3": {
+      "hash": "8cdd7ab41a6e3c9b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point five K.",
+      "generatedAt": "2026-12-26T08:15:04.577Z",
+      "requestId": "JmvgnfP9lJw2S36liF6m",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/56.mp3": {
+      "hash": "b32f595e9b4f8491",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point six K.",
+      "generatedAt": "2026-12-26T08:15:05.358Z",
+      "requestId": "OpfvCyrPHu20VGhop2Az",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/57.mp3": {
+      "hash": "caad97cc9286c2f7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point seven K.",
+      "generatedAt": "2026-12-26T08:15:06.148Z",
+      "requestId": "ca9KOyzP9LklkBt9r1nM",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/58.mp3": {
+      "hash": "d7a9ec10ae299b67",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point eight K.",
+      "generatedAt": "2026-12-26T08:15:06.870Z",
+      "requestId": "VNGYDLLfFtv395My1Ujy",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/59.mp3": {
+      "hash": "42967f5099f84296",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point nine K.",
+      "generatedAt": "2026-12-26T08:15:07.579Z",
+      "requestId": "T4kAvnI9XDu89Cli5t8b",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/60.mp3": {
+      "hash": "3f55c463f5debf5c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six K.",
+      "generatedAt": "2026-12-26T08:15:08.257Z",
+      "requestId": "xpUtDNXntngFGMacfz4H",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/61.mp3": {
+      "hash": "55ebb89954ba9463",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point one K.",
+      "generatedAt": "2026-12-26T08:15:09.079Z",
+      "requestId": "7q7MJIrXGNR9b30vzwLf",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/62.mp3": {
+      "hash": "80d9086c2624dc63",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point two K.",
+      "generatedAt": "2026-12-26T08:15:09.952Z",
+      "requestId": "B9ZL1HyExRPD9gfupTsB",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/63.mp3": {
+      "hash": "39394ee210525b1a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point three K.",
+      "generatedAt": "2026-12-26T08:15:10.771Z",
+      "requestId": "UgC0X4WvxnpqInMutwrj",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/64.mp3": {
+      "hash": "14e9080a8c4a6907",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point four K.",
+      "generatedAt": "2026-12-26T08:15:11.798Z",
+      "requestId": "an5BZvLhkLro1Niri8C6",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/65.mp3": {
+      "hash": "38b45aa077bea31d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point five K.",
+      "generatedAt": "2026-12-26T08:15:12.663Z",
+      "requestId": "W93nEyCGuusYxvq1kV54",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/66.mp3": {
+      "hash": "bfabe8d95d78580e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point six K.",
+      "generatedAt": "2026-12-26T08:15:13.733Z",
+      "requestId": "4lWIws5naCqcX5jOnLvy",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/67.mp3": {
+      "hash": "15ec0b028ba0cc61",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point seven K.",
+      "generatedAt": "2026-12-26T08:15:14.519Z",
+      "requestId": "z800GiBXQX6xtp7LNnL8",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/68.mp3": {
+      "hash": "1865fc358a8edd45",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point eight K.",
+      "generatedAt": "2026-12-26T08:15:15.286Z",
+      "requestId": "tA4LWqrrVQnydNYXi1ju",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/69.mp3": {
+      "hash": "99b7841d14218590",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point nine K.",
+      "generatedAt": "2026-12-26T08:15:16.201Z",
+      "requestId": "k14WCotZL3c5NqYTLtfn",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/70.mp3": {
+      "hash": "507047d6fd687916",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven K.",
+      "generatedAt": "2026-12-26T08:15:17.094Z",
+      "requestId": "U4PBDNTFpoTVouu6org7",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/71.mp3": {
+      "hash": "ca1d2aa5d91c0c1f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point one K.",
+      "generatedAt": "2026-12-26T08:15:17.878Z",
+      "requestId": "LCFjIMZhsGkoKyMdvwY8",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/72.mp3": {
+      "hash": "4e9aa042ccef2252",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point two K.",
+      "generatedAt": "2026-12-26T08:15:19.107Z",
+      "requestId": "6cQ8jkvNvYP3vUDQf6Mt",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/73.mp3": {
+      "hash": "23daed17d53c79ff",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point three K.",
+      "generatedAt": "2026-12-26T08:15:19.926Z",
+      "requestId": "s3qhASlWvq19eVxv6BzB",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/74.mp3": {
+      "hash": "12fc974e2aa2ee42",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point four K.",
+      "generatedAt": "2026-12-26T08:15:20.875Z",
+      "requestId": "85dNmR2vuvE4B2E03OvP",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/75.mp3": {
+      "hash": "f67e4efe6864bee2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point five K.",
+      "generatedAt": "2026-12-26T08:15:21.712Z",
+      "requestId": "kslYaYScr3KhM8NYrR6R",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/76.mp3": {
+      "hash": "00f9ec057743bfde",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point six K.",
+      "generatedAt": "2026-12-26T08:15:22.617Z",
+      "requestId": "adWFoXBD7GsNybicCliN",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/77.mp3": {
+      "hash": "9f9715f69816f95a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point seven K.",
+      "generatedAt": "2026-12-26T08:15:23.555Z",
+      "requestId": "XwXxS0AodQ5chOBmi13a",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/78.mp3": {
+      "hash": "220f158408aac570",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point eight K.",
+      "generatedAt": "2026-12-26T08:15:24.320Z",
+      "requestId": "wcO8OJHZ5FCL1sd14Fbf",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/79.mp3": {
+      "hash": "38566cac8a0bf070",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point nine K.",
+      "generatedAt": "2026-12-26T08:15:25.257Z",
+      "requestId": "vDopcfgikbc0xW6ZdWMk",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/80.mp3": {
+      "hash": "8645763ffb1ea890",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight K.",
+      "generatedAt": "2026-12-26T08:15:25.972Z",
+      "requestId": "8gzaHpyzniLrUEjLOClk",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/81.mp3": {
+      "hash": "5b421623750ed301",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point one K.",
+      "generatedAt": "2026-12-26T08:15:26.678Z",
+      "requestId": "ad12c37w079qSMDgcEvI",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/82.mp3": {
+      "hash": "0cabe5b114f378dd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point two K.",
+      "generatedAt": "2026-12-26T08:15:27.655Z",
+      "requestId": "PhsHExVTRWS1CBNcYpkp",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/83.mp3": {
+      "hash": "e270e77f2cc4bf45",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point three K.",
+      "generatedAt": "2026-12-26T08:15:28.503Z",
+      "requestId": "HYIVmT4LziD8hmFvxuUo",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/84.mp3": {
+      "hash": "cdd001ba50c8f07d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point four K.",
+      "generatedAt": "2026-12-26T08:15:29.396Z",
+      "requestId": "lECAHzS4aHcLv132ZCEV",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/85.mp3": {
+      "hash": "409ed040ad0d37ed",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point five K.",
+      "generatedAt": "2026-12-26T08:15:30.356Z",
+      "requestId": "2qAwi6Ck4yo5N9OqSqzj",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/86.mp3": {
+      "hash": "532926cfca0d5e6f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point six K.",
+      "generatedAt": "2026-12-26T08:15:31.206Z",
+      "requestId": "4qbaMyRqX88jrlFyc98h",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/87.mp3": {
+      "hash": "84569ddef399f2b8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point seven K.",
+      "generatedAt": "2026-12-26T08:15:32.135Z",
+      "requestId": "OwVpPbdM7HjAi3SkcGUq",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/88.mp3": {
+      "hash": "5a8e9dd813617c23",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point eight K.",
+      "generatedAt": "2026-12-26T08:15:33.062Z",
+      "requestId": "EkuRJqbndzkUjb4UhSj7",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/89.mp3": {
+      "hash": "26bb76f2af7649a0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point nine K.",
+      "generatedAt": "2026-12-26T08:15:34.033Z",
+      "requestId": "DOf1k7Nc91VdCd3VBxAD",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/90.mp3": {
+      "hash": "0965e231533b9cd8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine K.",
+      "generatedAt": "2026-12-26T08:15:34.875Z",
+      "requestId": "zSxB1rJ1MOUmJdBMbcJQ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/91.mp3": {
+      "hash": "40832b9910ed4b41",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point one K.",
+      "generatedAt": "2026-12-26T08:15:35.948Z",
+      "requestId": "NXLBXq7HcH4DPlWvoaPG",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/92.mp3": {
+      "hash": "9c336a6abb91d401",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point two K.",
+      "generatedAt": "2026-12-26T08:15:36.796Z",
+      "requestId": "fhOSV9CZpGELng5EvacV",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/93.mp3": {
+      "hash": "cf26c893fc42ea60",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point three K.",
+      "generatedAt": "2026-12-26T08:15:37.657Z",
+      "requestId": "w6RNcsKBUF3wrHiyxM5r",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/94.mp3": {
+      "hash": "c5ce414d9d646f81",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point four K.",
+      "generatedAt": "2026-12-26T08:15:38.430Z",
+      "requestId": "FL4Bp3IR0z6cNEsOMHQJ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/95.mp3": {
+      "hash": "64e172fd4846ae5b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point five K.",
+      "generatedAt": "2026-12-26T08:15:39.512Z",
+      "requestId": "9uqyg7je2dUvOSnuRNKk",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/96.mp3": {
+      "hash": "1072c724bf62d1c8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point six K.",
+      "generatedAt": "2026-12-26T08:15:40.520Z",
+      "requestId": "YAOZp4iRK3V9t3brI00D",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/97.mp3": {
+      "hash": "615d102365d5cafa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point seven K.",
+      "generatedAt": "2026-12-26T08:15:41.658Z",
+      "requestId": "vsYzBOyFSWVOMeXWRVTd",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/98.mp3": {
+      "hash": "2b3c9c5f028798ed",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point eight K.",
+      "generatedAt": "2026-12-26T08:15:42.658Z",
+      "requestId": "Xm1wpMsmv7tyi9QSzOXf",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/99.mp3": {
+      "hash": "5c8afc2c91ae2a19",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point nine K.",
+      "generatedAt": "2026-12-26T08:15:43.498Z",
+      "requestId": "GQsUX1UsoL6LFwR4KFtx",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/100.mp3": {
+      "hash": "3daf1b26f4bfe2af",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ten K.",
+      "generatedAt": "2026-12-26T08:15:44.405Z",
+      "requestId": "0V7EDY2ygnMSDi1WFUUu",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/irating/over-100.mp3": {
+      "hash": "08758adb2c3f4b6b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "over ten K.",
+      "generatedAt": "2026-12-26T08:15:45.453Z",
+      "requestId": "U77X5KCwewfDFXNtewUQ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/1.mp3": {
+      "hash": "12d7577c7a4a9fef",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one hundred.",
+      "generatedAt": "2026-12-26T08:15:45.584Z",
+      "requestId": "CtOIg7QEXylplQlTDDZ4",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/2.mp3": {
+      "hash": "cb4655deb1a17f80",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two hundred.",
+      "generatedAt": "2026-12-26T08:15:45.607Z",
+      "requestId": "WkjfoSWszzk3DnYoyzma",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/3.mp3": {
+      "hash": "7a84d3264c27e2d6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three hundred.",
+      "generatedAt": "2026-12-26T08:15:45.628Z",
+      "requestId": "ZvFhnL5oMtaV8hvMal2s",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/4.mp3": {
+      "hash": "9244a35ed864b7f1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four hundred.",
+      "generatedAt": "2026-12-26T08:15:45.651Z",
+      "requestId": "VgU3jMoT99poH3uves7C",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/5.mp3": {
+      "hash": "0f322af35a780489",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five hundred.",
+      "generatedAt": "2026-12-26T08:15:45.671Z",
+      "requestId": "nj72UjbnSMqHwmlfNmBX",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/6.mp3": {
+      "hash": "e5182b5a1d79fa91",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six hundred.",
+      "generatedAt": "2026-12-26T08:15:45.690Z",
+      "requestId": "FJs96KMsDp1e7DmxC2a6",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/7.mp3": {
+      "hash": "21f2d684c8ff300a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven hundred.",
+      "generatedAt": "2026-12-26T08:15:45.710Z",
+      "requestId": "dzFS26umyKkHBRyp99Fa",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/8.mp3": {
+      "hash": "b701360a114f2d5e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight hundred.",
+      "generatedAt": "2026-12-26T08:15:45.731Z",
+      "requestId": "fiBO9YDdj7ECgRmN45PL",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/9.mp3": {
+      "hash": "fc42f310c2de8718",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine hundred.",
+      "generatedAt": "2026-12-26T08:15:45.749Z",
+      "requestId": "vEzXMnPXwb5m9ou9PEf1",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/10.mp3": {
+      "hash": "c508bdc6254cd1a0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one K.",
+      "generatedAt": "2026-12-26T08:15:45.771Z",
+      "requestId": "kitqVosd5G6KzKFqdcB7",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/11.mp3": {
+      "hash": "4244b6b27e514632",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point one K.",
+      "generatedAt": "2026-12-26T08:15:45.790Z",
+      "requestId": "3uQOvcVf3Wy6imYUfgCI",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/12.mp3": {
+      "hash": "00f6277c87801835",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point two K.",
+      "generatedAt": "2026-12-26T08:15:45.810Z",
+      "requestId": "HndgM9Lgfhko57sw6Zmh",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/13.mp3": {
+      "hash": "5559bab7edfca845",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point three K.",
+      "generatedAt": "2026-12-26T08:15:45.829Z",
+      "requestId": "oHZSCMEJ7fWuCEYDnD8e",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/14.mp3": {
+      "hash": "bb9307b77bf33243",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point four K.",
+      "generatedAt": "2026-12-26T08:15:45.848Z",
+      "requestId": "77wYSxmtsDuO8N5zt448",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/15.mp3": {
+      "hash": "e125f88f896648b8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point five K.",
+      "generatedAt": "2026-12-26T08:15:45.868Z",
+      "requestId": "iBYlqC3dwvTvNnePgfqt",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/16.mp3": {
+      "hash": "9934073fc0e3b7ee",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point six K.",
+      "generatedAt": "2026-12-26T08:15:45.888Z",
+      "requestId": "tug8SogJy2v9SjGUgnQI",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/17.mp3": {
+      "hash": "31bc942e84a52889",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point seven K.",
+      "generatedAt": "2026-12-26T08:15:45.910Z",
+      "requestId": "swX0VkqWe7SdSMLU1uDW",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/18.mp3": {
+      "hash": "2285d9921303c914",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point eight K.",
+      "generatedAt": "2026-12-26T08:15:45.929Z",
+      "requestId": "zE0zvOuxRFm9kVJoqnIT",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/19.mp3": {
+      "hash": "0cf089d5258f9504",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "one point nine K.",
+      "generatedAt": "2026-12-26T08:15:45.948Z",
+      "requestId": "fY6UeoQ1c9EpBHjyY38a",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/20.mp3": {
+      "hash": "005165ba61f8ed1c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two K.",
+      "generatedAt": "2026-12-26T08:15:45.969Z",
+      "requestId": "Z0hjtN7dBLDsCyz06nmG",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/21.mp3": {
+      "hash": "51e8434cdf7e4adb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point one K.",
+      "generatedAt": "2026-12-26T08:15:45.988Z",
+      "requestId": "4rfaeOz8nNuE1NiaMG8b",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/22.mp3": {
+      "hash": "d9b05e45104a41b7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point two K.",
+      "generatedAt": "2026-12-26T08:15:46.008Z",
+      "requestId": "q1CPuxKLVqxUaAsdp1WJ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/23.mp3": {
+      "hash": "ef8191e959bfc14d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point three K.",
+      "generatedAt": "2026-12-26T08:15:46.030Z",
+      "requestId": "IcdpJDNCpnHgy9TqQsOY",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/24.mp3": {
+      "hash": "4607099bd62f1e67",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point four K.",
+      "generatedAt": "2026-12-26T08:15:46.051Z",
+      "requestId": "0mI4UHgGZ8mPlNrOaseU",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/25.mp3": {
+      "hash": "c2d1a70ad8174dac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point five K.",
+      "generatedAt": "2026-12-26T08:15:46.072Z",
+      "requestId": "KHxfYcwOUKIOFVCwegIW",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/26.mp3": {
+      "hash": "d85d9c4c996d7142",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point six K.",
+      "generatedAt": "2026-12-26T08:15:46.092Z",
+      "requestId": "Eyxnr4vgXJ0O0rpFrEv0",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/27.mp3": {
+      "hash": "3f1235841fb29734",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point seven K.",
+      "generatedAt": "2026-12-26T08:15:46.113Z",
+      "requestId": "wA7wFTAMK5a5igRQzLu9",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/28.mp3": {
+      "hash": "77fc06bd706a8a2c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point eight K.",
+      "generatedAt": "2026-12-26T08:15:46.133Z",
+      "requestId": "dFTjux0RSXR8PWkyy0FB",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/29.mp3": {
+      "hash": "49b6e1f60037e13a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "two point nine K.",
+      "generatedAt": "2026-12-26T08:15:46.153Z",
+      "requestId": "TEZkwRMraVgwahjzYjUV",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/30.mp3": {
+      "hash": "7a2875b8dd343ac2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three K.",
+      "generatedAt": "2026-12-26T08:15:46.174Z",
+      "requestId": "sFkRki2zpFr3VLlQXNek",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/31.mp3": {
+      "hash": "82a47885f4beb7d0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point one K.",
+      "generatedAt": "2026-12-26T08:15:46.193Z",
+      "requestId": "s9iV3bxk8fQzaHrp6PKn",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/32.mp3": {
+      "hash": "846a0c83e83df900",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point two K.",
+      "generatedAt": "2026-12-26T08:15:46.216Z",
+      "requestId": "du9x15WoiJZD7VuRBVYk",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/33.mp3": {
+      "hash": "4913380be0db3f65",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point three K.",
+      "generatedAt": "2026-12-26T08:15:46.235Z",
+      "requestId": "s4KxktvB9RFEMXtKqt1R",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/34.mp3": {
+      "hash": "0476cd9a455caf54",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point four K.",
+      "generatedAt": "2026-12-26T08:15:46.255Z",
+      "requestId": "rtAgUiEYRlaUm3IX7buB",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/35.mp3": {
+      "hash": "7b2134c789de6f6a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point five K.",
+      "generatedAt": "2026-12-26T08:15:46.274Z",
+      "requestId": "VjzYWQS91RsYHCs3uliT",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/36.mp3": {
+      "hash": "6a272fd43bdc1c30",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point six K.",
+      "generatedAt": "2026-12-26T08:15:46.294Z",
+      "requestId": "Ln3yenJuPQsRoUsTYqOZ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/37.mp3": {
+      "hash": "9f0e0e8b527d1e29",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point seven K.",
+      "generatedAt": "2026-12-26T08:15:46.313Z",
+      "requestId": "phiGoDzhrSvMKXjMXhZp",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/38.mp3": {
+      "hash": "b63c785728a443c9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point eight K.",
+      "generatedAt": "2026-12-26T08:15:46.335Z",
+      "requestId": "SXho23OktIizXD1FpJo8",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/39.mp3": {
+      "hash": "01db50e0bc47a24c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "three point nine K.",
+      "generatedAt": "2026-12-26T08:15:46.363Z",
+      "requestId": "Gk637JDvcYvdCQdDHYuL",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/40.mp3": {
+      "hash": "d5ac4ec3ee1e28aa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four K.",
+      "generatedAt": "2026-12-26T08:15:46.384Z",
+      "requestId": "qsKSFZK4WznGgZrymeUM",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/41.mp3": {
+      "hash": "3a6f501f7515876a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point one K.",
+      "generatedAt": "2026-12-26T08:15:46.404Z",
+      "requestId": "DbLH5oxq8LXvrLNFbqif",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/42.mp3": {
+      "hash": "06970b2a5a104d13",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point two K.",
+      "generatedAt": "2026-12-26T08:15:46.425Z",
+      "requestId": "1DorerNZShZRkFvqHKh6",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/43.mp3": {
+      "hash": "682923cd65ed600a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point three K.",
+      "generatedAt": "2026-12-26T08:15:46.448Z",
+      "requestId": "egUHHxJEvOJj54zQDMIb",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/44.mp3": {
+      "hash": "31bc07aba666304a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point four K.",
+      "generatedAt": "2026-12-26T08:15:46.468Z",
+      "requestId": "R6EafixcSPZvdUeewbBG",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/45.mp3": {
+      "hash": "0de5243b9c0dfd33",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point five K.",
+      "generatedAt": "2026-12-26T08:15:46.495Z",
+      "requestId": "Xb7ppPQXtuLX9pApvqLP",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/46.mp3": {
+      "hash": "3df2b3427b6a30d7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point six K.",
+      "generatedAt": "2026-12-26T08:15:46.515Z",
+      "requestId": "P41LshKTzwfKmvzgHYTu",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/47.mp3": {
+      "hash": "b52ff35e1fef7c75",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point seven K.",
+      "generatedAt": "2026-12-26T08:15:46.535Z",
+      "requestId": "f56b2kUZmlYnhFYLBx6K",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/48.mp3": {
+      "hash": "8c4f7e734649a61e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point eight K.",
+      "generatedAt": "2026-12-26T08:15:46.555Z",
+      "requestId": "fGg0vMmU7v6ffSc46d5k",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/49.mp3": {
+      "hash": "07f4ace53f05b995",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "four point nine K.",
+      "generatedAt": "2026-12-26T08:15:46.579Z",
+      "requestId": "u0MPoDvPZcARwb7tL463",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/50.mp3": {
+      "hash": "6e9411eb9d67a970",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five K.",
+      "generatedAt": "2026-12-26T08:15:46.600Z",
+      "requestId": "M31uwc67e9dKzFBYFnKD",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/51.mp3": {
+      "hash": "bcea1ca8deea1882",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point one K.",
+      "generatedAt": "2026-12-26T08:15:46.621Z",
+      "requestId": "yJzOJp0Zu7UyYQ0cYyOp",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/52.mp3": {
+      "hash": "e7fee30f9a9305e9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point two K.",
+      "generatedAt": "2026-12-26T08:15:46.641Z",
+      "requestId": "v4Bm8sfX0AAigf1rPrb1",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/53.mp3": {
+      "hash": "2ae073eef0fcfff6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point three K.",
+      "generatedAt": "2026-12-26T08:15:46.662Z",
+      "requestId": "cEmRfogLZVolPnZZ5llC",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/54.mp3": {
+      "hash": "898059d5ce77f4c8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point four K.",
+      "generatedAt": "2026-12-26T08:15:46.683Z",
+      "requestId": "8gNn4FN5HEUN4idYjBmf",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/55.mp3": {
+      "hash": "8cdd7ab41a6e3c9b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point five K.",
+      "generatedAt": "2026-12-26T08:15:46.703Z",
+      "requestId": "JmvgnfP9lJw2S36liF6m",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/56.mp3": {
+      "hash": "b32f595e9b4f8491",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point six K.",
+      "generatedAt": "2026-12-26T08:15:46.723Z",
+      "requestId": "OpfvCyrPHu20VGhop2Az",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/57.mp3": {
+      "hash": "caad97cc9286c2f7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point seven K.",
+      "generatedAt": "2026-12-26T08:15:46.744Z",
+      "requestId": "ca9KOyzP9LklkBt9r1nM",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/58.mp3": {
+      "hash": "d7a9ec10ae299b67",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point eight K.",
+      "generatedAt": "2026-12-26T08:15:46.763Z",
+      "requestId": "VNGYDLLfFtv395My1Ujy",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/59.mp3": {
+      "hash": "42967f5099f84296",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "five point nine K.",
+      "generatedAt": "2026-12-26T08:15:46.783Z",
+      "requestId": "T4kAvnI9XDu89Cli5t8b",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/60.mp3": {
+      "hash": "3f55c463f5debf5c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six K.",
+      "generatedAt": "2026-12-26T08:15:46.804Z",
+      "requestId": "xpUtDNXntngFGMacfz4H",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/61.mp3": {
+      "hash": "55ebb89954ba9463",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point one K.",
+      "generatedAt": "2026-12-26T08:15:46.824Z",
+      "requestId": "7q7MJIrXGNR9b30vzwLf",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/62.mp3": {
+      "hash": "80d9086c2624dc63",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point two K.",
+      "generatedAt": "2026-12-26T08:15:46.844Z",
+      "requestId": "B9ZL1HyExRPD9gfupTsB",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/63.mp3": {
+      "hash": "39394ee210525b1a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point three K.",
+      "generatedAt": "2026-12-26T08:15:46.864Z",
+      "requestId": "UgC0X4WvxnpqInMutwrj",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/64.mp3": {
+      "hash": "14e9080a8c4a6907",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point four K.",
+      "generatedAt": "2026-12-26T08:15:46.884Z",
+      "requestId": "an5BZvLhkLro1Niri8C6",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/65.mp3": {
+      "hash": "38b45aa077bea31d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point five K.",
+      "generatedAt": "2026-12-26T08:15:46.905Z",
+      "requestId": "W93nEyCGuusYxvq1kV54",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/66.mp3": {
+      "hash": "bfabe8d95d78580e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point six K.",
+      "generatedAt": "2026-12-26T08:15:46.924Z",
+      "requestId": "4lWIws5naCqcX5jOnLvy",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/67.mp3": {
+      "hash": "15ec0b028ba0cc61",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point seven K.",
+      "generatedAt": "2026-12-26T08:15:46.944Z",
+      "requestId": "z800GiBXQX6xtp7LNnL8",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/68.mp3": {
+      "hash": "1865fc358a8edd45",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point eight K.",
+      "generatedAt": "2026-12-26T08:15:46.965Z",
+      "requestId": "tA4LWqrrVQnydNYXi1ju",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/69.mp3": {
+      "hash": "99b7841d14218590",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "six point nine K.",
+      "generatedAt": "2026-12-26T08:15:46.985Z",
+      "requestId": "k14WCotZL3c5NqYTLtfn",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/70.mp3": {
+      "hash": "507047d6fd687916",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven K.",
+      "generatedAt": "2026-12-26T08:15:47.007Z",
+      "requestId": "U4PBDNTFpoTVouu6org7",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/71.mp3": {
+      "hash": "ca1d2aa5d91c0c1f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point one K.",
+      "generatedAt": "2026-12-26T08:15:47.029Z",
+      "requestId": "LCFjIMZhsGkoKyMdvwY8",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/72.mp3": {
+      "hash": "4e9aa042ccef2252",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point two K.",
+      "generatedAt": "2026-12-26T08:15:47.050Z",
+      "requestId": "6cQ8jkvNvYP3vUDQf6Mt",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/73.mp3": {
+      "hash": "23daed17d53c79ff",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point three K.",
+      "generatedAt": "2026-12-26T08:15:47.070Z",
+      "requestId": "s3qhASlWvq19eVxv6BzB",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/74.mp3": {
+      "hash": "12fc974e2aa2ee42",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point four K.",
+      "generatedAt": "2026-12-26T08:15:47.090Z",
+      "requestId": "85dNmR2vuvE4B2E03OvP",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/75.mp3": {
+      "hash": "f67e4efe6864bee2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point five K.",
+      "generatedAt": "2026-12-26T08:15:47.109Z",
+      "requestId": "kslYaYScr3KhM8NYrR6R",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/76.mp3": {
+      "hash": "00f9ec057743bfde",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point six K.",
+      "generatedAt": "2026-12-26T08:15:47.130Z",
+      "requestId": "adWFoXBD7GsNybicCliN",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/77.mp3": {
+      "hash": "9f9715f69816f95a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point seven K.",
+      "generatedAt": "2026-12-26T08:15:47.149Z",
+      "requestId": "XwXxS0AodQ5chOBmi13a",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/78.mp3": {
+      "hash": "220f158408aac570",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point eight K.",
+      "generatedAt": "2026-12-26T08:15:47.170Z",
+      "requestId": "wcO8OJHZ5FCL1sd14Fbf",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/79.mp3": {
+      "hash": "38566cac8a0bf070",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "seven point nine K.",
+      "generatedAt": "2026-12-26T08:15:47.189Z",
+      "requestId": "vDopcfgikbc0xW6ZdWMk",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/80.mp3": {
+      "hash": "8645763ffb1ea890",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight K.",
+      "generatedAt": "2026-12-26T08:15:47.208Z",
+      "requestId": "8gzaHpyzniLrUEjLOClk",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/81.mp3": {
+      "hash": "5b421623750ed301",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point one K.",
+      "generatedAt": "2026-12-26T08:15:47.227Z",
+      "requestId": "ad12c37w079qSMDgcEvI",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/82.mp3": {
+      "hash": "0cabe5b114f378dd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point two K.",
+      "generatedAt": "2026-12-26T08:15:47.248Z",
+      "requestId": "PhsHExVTRWS1CBNcYpkp",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/83.mp3": {
+      "hash": "e270e77f2cc4bf45",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point three K.",
+      "generatedAt": "2026-12-26T08:15:47.269Z",
+      "requestId": "HYIVmT4LziD8hmFvxuUo",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/84.mp3": {
+      "hash": "cdd001ba50c8f07d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point four K.",
+      "generatedAt": "2026-12-26T08:15:47.290Z",
+      "requestId": "lECAHzS4aHcLv132ZCEV",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/85.mp3": {
+      "hash": "409ed040ad0d37ed",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point five K.",
+      "generatedAt": "2026-12-26T08:15:47.309Z",
+      "requestId": "2qAwi6Ck4yo5N9OqSqzj",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/86.mp3": {
+      "hash": "532926cfca0d5e6f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point six K.",
+      "generatedAt": "2026-12-26T08:15:47.329Z",
+      "requestId": "4qbaMyRqX88jrlFyc98h",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/87.mp3": {
+      "hash": "84569ddef399f2b8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point seven K.",
+      "generatedAt": "2026-12-26T08:15:47.352Z",
+      "requestId": "OwVpPbdM7HjAi3SkcGUq",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/88.mp3": {
+      "hash": "5a8e9dd813617c23",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point eight K.",
+      "generatedAt": "2026-12-26T08:15:47.372Z",
+      "requestId": "EkuRJqbndzkUjb4UhSj7",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/89.mp3": {
+      "hash": "26bb76f2af7649a0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "eight point nine K.",
+      "generatedAt": "2026-12-26T08:15:47.392Z",
+      "requestId": "DOf1k7Nc91VdCd3VBxAD",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/90.mp3": {
+      "hash": "0965e231533b9cd8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine K.",
+      "generatedAt": "2026-12-26T08:15:47.411Z",
+      "requestId": "zSxB1rJ1MOUmJdBMbcJQ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/91.mp3": {
+      "hash": "40832b9910ed4b41",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point one K.",
+      "generatedAt": "2026-12-26T08:15:47.431Z",
+      "requestId": "NXLBXq7HcH4DPlWvoaPG",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/92.mp3": {
+      "hash": "9c336a6abb91d401",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point two K.",
+      "generatedAt": "2026-12-26T08:15:47.451Z",
+      "requestId": "fhOSV9CZpGELng5EvacV",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/93.mp3": {
+      "hash": "cf26c893fc42ea60",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point three K.",
+      "generatedAt": "2026-12-26T08:15:47.472Z",
+      "requestId": "w6RNcsKBUF3wrHiyxM5r",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/94.mp3": {
+      "hash": "c5ce414d9d646f81",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point four K.",
+      "generatedAt": "2026-12-26T08:15:47.491Z",
+      "requestId": "FL4Bp3IR0z6cNEsOMHQJ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/95.mp3": {
+      "hash": "64e172fd4846ae5b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point five K.",
+      "generatedAt": "2026-12-26T08:15:47.510Z",
+      "requestId": "9uqyg7je2dUvOSnuRNKk",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/96.mp3": {
+      "hash": "1072c724bf62d1c8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point six K.",
+      "generatedAt": "2026-12-26T08:15:47.530Z",
+      "requestId": "YAOZp4iRK3V9t3brI00D",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/97.mp3": {
+      "hash": "615d102365d5cafa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point seven K.",
+      "generatedAt": "2026-12-26T08:15:47.548Z",
+      "requestId": "vsYzBOyFSWVOMeXWRVTd",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/98.mp3": {
+      "hash": "2b3c9c5f028798ed",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point eight K.",
+      "generatedAt": "2026-12-26T08:15:47.570Z",
+      "requestId": "Xm1wpMsmv7tyi9QSzOXf",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/99.mp3": {
+      "hash": "5c8afc2c91ae2a19",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "nine point nine K.",
+      "generatedAt": "2026-12-26T08:15:47.591Z",
+      "requestId": "GQsUX1UsoL6LFwR4KFtx",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/100.mp3": {
+      "hash": "3daf1b26f4bfe2af",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ten K.",
+      "generatedAt": "2026-12-26T08:15:47.611Z",
+      "requestId": "0V7EDY2ygnMSDi1WFUUu",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/shawn/irating/over-100.mp3": {
+      "hash": "08758adb2c3f4b6b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "over ten K.",
+      "generatedAt": "2026-12-26T08:15:47.630Z",
+      "requestId": "U77X5KCwewfDFXNtewUQ",
+      "conditionedOn": {
+        "previous": [
+          "oYnZAT7sPvomSV9UdGgB"
+        ]
+      }
+    },
+    "voice/default/safety-rating/0.mp3": {
+      "hash": "2cf25b2373932833",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point zero.",
+      "generatedAt": "2026-12-26T08:55:34.117Z",
+      "requestId": "TTjc7jWP3i3AnmZtmmJm",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/1.mp3": {
+      "hash": "f3d789a4580fe177",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point one.",
+      "generatedAt": "2026-12-26T08:55:35.196Z",
+      "requestId": "4PAZagBvGjuRdZT2Qok5",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/2.mp3": {
+      "hash": "84ab0583f57ce470",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point two.",
+      "generatedAt": "2026-12-26T08:55:36.221Z",
+      "requestId": "0zHRXKTqDLhHHNknzWuk",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/3.mp3": {
+      "hash": "d405e810313a433a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point three.",
+      "generatedAt": "2026-12-26T08:55:37.150Z",
+      "requestId": "fFg71IT2jQ734Lk6xSJ9",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/4.mp3": {
+      "hash": "c4596ebca58d5df9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point four.",
+      "generatedAt": "2026-12-26T08:55:38.158Z",
+      "requestId": "yBrQv9hMPoRABSoBUXjZ",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/5.mp3": {
+      "hash": "1136ae4b6a8aeff7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point five.",
+      "generatedAt": "2026-12-26T08:55:39.286Z",
+      "requestId": "lKwfoDlKWJkmiNgMahy9",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/6.mp3": {
+      "hash": "1b421ab2859f4c5b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point six.",
+      "generatedAt": "2026-12-26T08:55:40.594Z",
+      "requestId": "E4TRcBzkO0iN3MlzLILm",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/7.mp3": {
+      "hash": "b876c27be9f3bcdd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point seven.",
+      "generatedAt": "2026-12-26T08:55:41.662Z",
+      "requestId": "z8AGWkwT5AsegXh4vOrl",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/8.mp3": {
+      "hash": "d35a48fa032ff5a9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point eight.",
+      "generatedAt": "2026-12-26T08:55:43.763Z",
+      "requestId": "KBwByDx7hkVNxjBOYXXO",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/9.mp3": {
+      "hash": "2e84cbec5fee2aae",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point nine.",
+      "generatedAt": "2026-12-26T08:55:44.885Z",
+      "requestId": "AkDHVUFiWyTeB9Cvr6Ow",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/10.mp3": {
+      "hash": "edcf9075faaec9e4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point zero.",
+      "generatedAt": "2026-12-26T08:55:46.192Z",
+      "requestId": "TCA2n4lRIUeovyERjVQU",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/11.mp3": {
+      "hash": "b1b954204061044f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point one.",
+      "generatedAt": "2026-12-26T08:55:47.202Z",
+      "requestId": "z0zBvmZHgtarJ7C7d4iV",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/12.mp3": {
+      "hash": "a2c914634cc7c201",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point two.",
+      "generatedAt": "2026-12-26T08:55:48.351Z",
+      "requestId": "JcRUQmR00q85tEKkoXH1",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/13.mp3": {
+      "hash": "d4419203aabb8d96",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point three.",
+      "generatedAt": "2026-12-26T08:55:49.338Z",
+      "requestId": "avJXNWARaawKUkwQb4fk",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/14.mp3": {
+      "hash": "11c0f94d20058aa3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point four.",
+      "generatedAt": "2026-12-26T08:55:50.444Z",
+      "requestId": "IzQrQ0hP3TUj91f1Flsq",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/15.mp3": {
+      "hash": "d5f268561b8528a0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point five.",
+      "generatedAt": "2026-12-26T08:55:51.545Z",
+      "requestId": "eLTXLHcQdKKKFRhmfMun",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/16.mp3": {
+      "hash": "4e9c7de3b1a2e9ac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point six.",
+      "generatedAt": "2026-12-26T08:55:52.836Z",
+      "requestId": "CBluue4SiPW1GooDTLOd",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/17.mp3": {
+      "hash": "58f357ecacf50a75",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point seven.",
+      "generatedAt": "2026-12-26T08:55:53.933Z",
+      "requestId": "DQD6pcNwjZo2M3R6b4R1",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/18.mp3": {
+      "hash": "97f24066dd9e3077",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point eight.",
+      "generatedAt": "2026-12-26T08:55:55.544Z",
+      "requestId": "HnMQ6QVh3JHwzJgYddvt",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/19.mp3": {
+      "hash": "0ee907cff3da7fd0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point nine.",
+      "generatedAt": "2026-12-26T08:55:56.437Z",
+      "requestId": "HgchcI31fJl1W8zQKA6E",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/20.mp3": {
+      "hash": "c831cfd66e7dcedf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point zero.",
+      "generatedAt": "2026-12-26T08:55:57.355Z",
+      "requestId": "23Vi7pBkvS9vcDSXB2ke",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/21.mp3": {
+      "hash": "38c56e62d5ce7ea9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point one.",
+      "generatedAt": "2026-12-26T08:55:58.277Z",
+      "requestId": "GF6rDjz7MMEAhYZqR9W8",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/22.mp3": {
+      "hash": "bd2fe5e54b3db5d4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point two.",
+      "generatedAt": "2026-12-26T08:55:59.419Z",
+      "requestId": "41fv2E72rmVwHV7UueS2",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/23.mp3": {
+      "hash": "72a623bedbb01b9d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point three.",
+      "generatedAt": "2026-12-26T08:56:00.495Z",
+      "requestId": "Z8BIfi0NhrgBEKIOmwrn",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/24.mp3": {
+      "hash": "2cd354d990fa5c2a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point four.",
+      "generatedAt": "2026-12-26T08:56:01.440Z",
+      "requestId": "t9Ji2Oyzw8FDRtGkHpGP",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/25.mp3": {
+      "hash": "7678610a53d61c02",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point five.",
+      "generatedAt": "2026-12-26T08:56:02.255Z",
+      "requestId": "gbI8qsJw3y3pK3exc4va",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/26.mp3": {
+      "hash": "0287ba10c878eced",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point six.",
+      "generatedAt": "2026-12-26T08:56:03.138Z",
+      "requestId": "UbyAqJmm2auPpqRlz1o6",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/27.mp3": {
+      "hash": "b34ac6e98d72c3e6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point seven.",
+      "generatedAt": "2026-12-26T08:56:04.300Z",
+      "requestId": "MKqTc7kvbmoCruvk1qxu",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/28.mp3": {
+      "hash": "608c38a064acb10c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point eight.",
+      "generatedAt": "2026-12-26T08:56:05.154Z",
+      "requestId": "pZfaldfZQREPFRaGae6x",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/29.mp3": {
+      "hash": "65cebffc3861b993",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point nine.",
+      "generatedAt": "2026-12-26T08:56:06.162Z",
+      "requestId": "jbpLsZ8iyAl5znBvNIww",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/30.mp3": {
+      "hash": "e65e6aa7db8ba392",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point zero.",
+      "generatedAt": "2026-12-26T08:56:07.025Z",
+      "requestId": "lf07rGyy2cyTOWQ7J2Ll",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/31.mp3": {
+      "hash": "2954ae107977c1ea",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point one.",
+      "generatedAt": "2026-12-26T08:56:07.889Z",
+      "requestId": "B3nZ1cbXu7Mu6C9lXlTz",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/32.mp3": {
+      "hash": "650760a07bee257e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point two.",
+      "generatedAt": "2026-12-26T08:56:08.756Z",
+      "requestId": "i9YfFA0U7LeKDBWEpgeT",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/33.mp3": {
+      "hash": "8cb1281f9e4f3b13",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point three.",
+      "generatedAt": "2026-12-26T08:56:09.753Z",
+      "requestId": "Ow7VB5V6GSAfhwqMq3OO",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/34.mp3": {
+      "hash": "b03128af781f8ab7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point four.",
+      "generatedAt": "2026-12-26T08:56:10.696Z",
+      "requestId": "w9LSnUTwqSF2ybwXiqfT",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/35.mp3": {
+      "hash": "0fc76690f301597d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point five.",
+      "generatedAt": "2026-12-26T08:56:11.595Z",
+      "requestId": "X0TncFjBnbViCFp87ahO",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/36.mp3": {
+      "hash": "f5419202041a5774",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point six.",
+      "generatedAt": "2026-12-26T08:56:12.400Z",
+      "requestId": "BVEHFNPMgIekGEcSZJMI",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/37.mp3": {
+      "hash": "b9ed8f661dd0e867",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point seven.",
+      "generatedAt": "2026-12-26T08:56:13.564Z",
+      "requestId": "dSJ9gB9A9msEYfaAr7Z2",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/38.mp3": {
+      "hash": "987c34fdf0024d69",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point eight.",
+      "generatedAt": "2026-12-26T08:56:14.492Z",
+      "requestId": "GP3QhEgYHg6EvHmymUVJ",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/39.mp3": {
+      "hash": "ad2f038daf13edeb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point nine.",
+      "generatedAt": "2026-12-26T08:56:15.354Z",
+      "requestId": "Mtos7G1Crsj1KNmNlbxF",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/40.mp3": {
+      "hash": "c1724620a00610d7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point zero.",
+      "generatedAt": "2026-12-26T08:56:16.320Z",
+      "requestId": "C7UuBcSynHQvnQIwyZJA",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/41.mp3": {
+      "hash": "eefeed1f50f2a7db",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point one.",
+      "generatedAt": "2026-12-26T08:56:17.179Z",
+      "requestId": "ZHZEiSZ400UwKIi6w8w0",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/42.mp3": {
+      "hash": "f05306ccbf26dc10",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point two.",
+      "generatedAt": "2026-12-26T08:56:17.981Z",
+      "requestId": "PEuQsS5snVVVSd38HUBu",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/43.mp3": {
+      "hash": "8a4591759baefa2a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point three.",
+      "generatedAt": "2026-12-26T08:56:18.889Z",
+      "requestId": "QH3wUGYI3XNFhmkKsK4O",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/44.mp3": {
+      "hash": "2089c2b35090a98c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point four.",
+      "generatedAt": "2026-12-26T08:56:19.956Z",
+      "requestId": "Lwxk4NeH1adD1RftWSdi",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/45.mp3": {
+      "hash": "d9ec4fca11b50a02",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point five.",
+      "generatedAt": "2026-12-26T08:56:20.891Z",
+      "requestId": "6KU0O3YZ0dcJjOlTYZNW",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/46.mp3": {
+      "hash": "791583ed4fa8f3c3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point six.",
+      "generatedAt": "2026-12-26T08:56:21.777Z",
+      "requestId": "qvjV7CIZibAAoXWzv9R0",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/47.mp3": {
+      "hash": "c354bca5e20a819a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point seven.",
+      "generatedAt": "2026-12-26T08:56:22.792Z",
+      "requestId": "AeYqjdHxDE6yFrWTKA8o",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/48.mp3": {
+      "hash": "cf875881a3543f9d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point eight.",
+      "generatedAt": "2026-12-26T08:56:23.769Z",
+      "requestId": "ACEnpC0mL4jjlY5AvTLS",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/default/safety-rating/49.mp3": {
+      "hash": "c301479415c58256",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point nine.",
+      "generatedAt": "2026-12-26T08:56:24.685Z",
+      "requestId": "gmlvidRJtwT2ME9FiXYL",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/0.mp3": {
+      "hash": "2cf25b2373932833",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point zero.",
+      "generatedAt": "2026-12-26T08:56:24.872Z",
+      "requestId": "TTjc7jWP3i3AnmZtmmJm",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/1.mp3": {
+      "hash": "f3d789a4580fe177",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point one.",
+      "generatedAt": "2026-12-26T08:56:24.906Z",
+      "requestId": "4PAZagBvGjuRdZT2Qok5",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/2.mp3": {
+      "hash": "84ab0583f57ce470",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point two.",
+      "generatedAt": "2026-12-26T08:56:24.938Z",
+      "requestId": "0zHRXKTqDLhHHNknzWuk",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/3.mp3": {
+      "hash": "d405e810313a433a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point three.",
+      "generatedAt": "2026-12-26T08:56:24.971Z",
+      "requestId": "fFg71IT2jQ734Lk6xSJ9",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/4.mp3": {
+      "hash": "c4596ebca58d5df9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point four.",
+      "generatedAt": "2026-12-26T08:56:24.993Z",
+      "requestId": "yBrQv9hMPoRABSoBUXjZ",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/5.mp3": {
+      "hash": "1136ae4b6a8aeff7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point five.",
+      "generatedAt": "2026-12-26T08:56:25.015Z",
+      "requestId": "lKwfoDlKWJkmiNgMahy9",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/6.mp3": {
+      "hash": "1b421ab2859f4c5b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point six.",
+      "generatedAt": "2026-12-26T08:56:25.035Z",
+      "requestId": "E4TRcBzkO0iN3MlzLILm",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/7.mp3": {
+      "hash": "b876c27be9f3bcdd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point seven.",
+      "generatedAt": "2026-12-26T08:56:25.055Z",
+      "requestId": "z8AGWkwT5AsegXh4vOrl",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/8.mp3": {
+      "hash": "d35a48fa032ff5a9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point eight.",
+      "generatedAt": "2026-12-26T08:56:25.077Z",
+      "requestId": "KBwByDx7hkVNxjBOYXXO",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/9.mp3": {
+      "hash": "2e84cbec5fee2aae",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating zero point nine.",
+      "generatedAt": "2026-12-26T08:56:25.099Z",
+      "requestId": "AkDHVUFiWyTeB9Cvr6Ow",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/10.mp3": {
+      "hash": "edcf9075faaec9e4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point zero.",
+      "generatedAt": "2026-12-26T08:56:25.120Z",
+      "requestId": "TCA2n4lRIUeovyERjVQU",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/11.mp3": {
+      "hash": "b1b954204061044f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point one.",
+      "generatedAt": "2026-12-26T08:56:25.141Z",
+      "requestId": "z0zBvmZHgtarJ7C7d4iV",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/12.mp3": {
+      "hash": "a2c914634cc7c201",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point two.",
+      "generatedAt": "2026-12-26T08:56:25.161Z",
+      "requestId": "JcRUQmR00q85tEKkoXH1",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/13.mp3": {
+      "hash": "d4419203aabb8d96",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point three.",
+      "generatedAt": "2026-12-26T08:56:25.181Z",
+      "requestId": "avJXNWARaawKUkwQb4fk",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/14.mp3": {
+      "hash": "11c0f94d20058aa3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point four.",
+      "generatedAt": "2026-12-26T08:56:25.204Z",
+      "requestId": "IzQrQ0hP3TUj91f1Flsq",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/15.mp3": {
+      "hash": "d5f268561b8528a0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point five.",
+      "generatedAt": "2026-12-26T08:56:25.227Z",
+      "requestId": "eLTXLHcQdKKKFRhmfMun",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/16.mp3": {
+      "hash": "4e9c7de3b1a2e9ac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point six.",
+      "generatedAt": "2026-12-26T08:56:25.249Z",
+      "requestId": "CBluue4SiPW1GooDTLOd",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/17.mp3": {
+      "hash": "58f357ecacf50a75",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point seven.",
+      "generatedAt": "2026-12-26T08:56:25.271Z",
+      "requestId": "DQD6pcNwjZo2M3R6b4R1",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/18.mp3": {
+      "hash": "97f24066dd9e3077",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point eight.",
+      "generatedAt": "2026-12-26T08:56:25.291Z",
+      "requestId": "HnMQ6QVh3JHwzJgYddvt",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/19.mp3": {
+      "hash": "0ee907cff3da7fd0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating one point nine.",
+      "generatedAt": "2026-12-26T08:56:25.312Z",
+      "requestId": "HgchcI31fJl1W8zQKA6E",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/20.mp3": {
+      "hash": "c831cfd66e7dcedf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point zero.",
+      "generatedAt": "2026-12-26T08:56:25.333Z",
+      "requestId": "23Vi7pBkvS9vcDSXB2ke",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/21.mp3": {
+      "hash": "38c56e62d5ce7ea9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point one.",
+      "generatedAt": "2026-12-26T08:56:25.353Z",
+      "requestId": "GF6rDjz7MMEAhYZqR9W8",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/22.mp3": {
+      "hash": "bd2fe5e54b3db5d4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point two.",
+      "generatedAt": "2026-12-26T08:56:25.372Z",
+      "requestId": "41fv2E72rmVwHV7UueS2",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/23.mp3": {
+      "hash": "72a623bedbb01b9d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point three.",
+      "generatedAt": "2026-12-26T08:56:25.391Z",
+      "requestId": "Z8BIfi0NhrgBEKIOmwrn",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/24.mp3": {
+      "hash": "2cd354d990fa5c2a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point four.",
+      "generatedAt": "2026-12-26T08:56:25.411Z",
+      "requestId": "t9Ji2Oyzw8FDRtGkHpGP",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/25.mp3": {
+      "hash": "7678610a53d61c02",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point five.",
+      "generatedAt": "2026-12-26T08:56:25.433Z",
+      "requestId": "gbI8qsJw3y3pK3exc4va",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/26.mp3": {
+      "hash": "0287ba10c878eced",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point six.",
+      "generatedAt": "2026-12-26T08:56:25.454Z",
+      "requestId": "UbyAqJmm2auPpqRlz1o6",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/27.mp3": {
+      "hash": "b34ac6e98d72c3e6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point seven.",
+      "generatedAt": "2026-12-26T08:56:25.474Z",
+      "requestId": "MKqTc7kvbmoCruvk1qxu",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/28.mp3": {
+      "hash": "608c38a064acb10c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point eight.",
+      "generatedAt": "2026-12-26T08:56:25.494Z",
+      "requestId": "pZfaldfZQREPFRaGae6x",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/29.mp3": {
+      "hash": "65cebffc3861b993",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating two point nine.",
+      "generatedAt": "2026-12-26T08:56:25.514Z",
+      "requestId": "jbpLsZ8iyAl5znBvNIww",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/30.mp3": {
+      "hash": "e65e6aa7db8ba392",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point zero.",
+      "generatedAt": "2026-12-26T08:56:25.534Z",
+      "requestId": "lf07rGyy2cyTOWQ7J2Ll",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/31.mp3": {
+      "hash": "2954ae107977c1ea",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point one.",
+      "generatedAt": "2026-12-26T08:56:25.556Z",
+      "requestId": "B3nZ1cbXu7Mu6C9lXlTz",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/32.mp3": {
+      "hash": "650760a07bee257e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point two.",
+      "generatedAt": "2026-12-26T08:56:25.589Z",
+      "requestId": "i9YfFA0U7LeKDBWEpgeT",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/33.mp3": {
+      "hash": "8cb1281f9e4f3b13",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point three.",
+      "generatedAt": "2026-12-26T08:56:25.623Z",
+      "requestId": "Ow7VB5V6GSAfhwqMq3OO",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/34.mp3": {
+      "hash": "b03128af781f8ab7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point four.",
+      "generatedAt": "2026-12-26T08:56:25.657Z",
+      "requestId": "w9LSnUTwqSF2ybwXiqfT",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/35.mp3": {
+      "hash": "0fc76690f301597d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point five.",
+      "generatedAt": "2026-12-26T08:56:25.691Z",
+      "requestId": "X0TncFjBnbViCFp87ahO",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/36.mp3": {
+      "hash": "f5419202041a5774",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point six.",
+      "generatedAt": "2026-12-26T08:56:25.726Z",
+      "requestId": "BVEHFNPMgIekGEcSZJMI",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/37.mp3": {
+      "hash": "b9ed8f661dd0e867",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point seven.",
+      "generatedAt": "2026-12-26T08:56:25.750Z",
+      "requestId": "dSJ9gB9A9msEYfaAr7Z2",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/38.mp3": {
+      "hash": "987c34fdf0024d69",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point eight.",
+      "generatedAt": "2026-12-26T08:56:25.771Z",
+      "requestId": "GP3QhEgYHg6EvHmymUVJ",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/39.mp3": {
+      "hash": "ad2f038daf13edeb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating three point nine.",
+      "generatedAt": "2026-12-26T08:56:25.793Z",
+      "requestId": "Mtos7G1Crsj1KNmNlbxF",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/40.mp3": {
+      "hash": "c1724620a00610d7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point zero.",
+      "generatedAt": "2026-12-26T08:56:25.816Z",
+      "requestId": "C7UuBcSynHQvnQIwyZJA",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/41.mp3": {
+      "hash": "eefeed1f50f2a7db",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point one.",
+      "generatedAt": "2026-12-26T08:56:25.838Z",
+      "requestId": "ZHZEiSZ400UwKIi6w8w0",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/42.mp3": {
+      "hash": "f05306ccbf26dc10",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point two.",
+      "generatedAt": "2026-12-26T08:56:25.860Z",
+      "requestId": "PEuQsS5snVVVSd38HUBu",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/43.mp3": {
+      "hash": "8a4591759baefa2a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point three.",
+      "generatedAt": "2026-12-26T08:56:25.888Z",
+      "requestId": "QH3wUGYI3XNFhmkKsK4O",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/44.mp3": {
+      "hash": "2089c2b35090a98c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point four.",
+      "generatedAt": "2026-12-26T08:56:25.922Z",
+      "requestId": "Lwxk4NeH1adD1RftWSdi",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/45.mp3": {
+      "hash": "d9ec4fca11b50a02",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point five.",
+      "generatedAt": "2026-12-26T08:56:25.955Z",
+      "requestId": "6KU0O3YZ0dcJjOlTYZNW",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/46.mp3": {
+      "hash": "791583ed4fa8f3c3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point six.",
+      "generatedAt": "2026-12-26T08:56:25.978Z",
+      "requestId": "qvjV7CIZibAAoXWzv9R0",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/47.mp3": {
+      "hash": "c354bca5e20a819a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point seven.",
+      "generatedAt": "2026-12-26T08:56:26.000Z",
+      "requestId": "AeYqjdHxDE6yFrWTKA8o",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/48.mp3": {
+      "hash": "cf875881a3543f9d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point eight.",
+      "generatedAt": "2026-12-26T08:56:26.022Z",
+      "requestId": "ACEnpC0mL4jjlY5AvTLS",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
+    },
+    "voice/shawn/safety-rating/49.mp3": {
+      "hash": "c301479415c58256",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "safety rating four point nine.",
+      "generatedAt": "2026-12-26T08:56:26.044Z",
+      "requestId": "gmlvidRJtwT2ME9FiXYL",
+      "conditionedOn": {
+        "previous": [
+          "X5jGXKdJIbiaBondRyop"
+        ]
+      }
     }
   }
 }

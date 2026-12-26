@@ -943,6 +943,20 @@ describe("radio frame comes from the engine, not the catalog (issue #1064)", () 
     return [...defineScenarioSpy.mock.calls.map(([s]) => s), ...defineContractSpy.mock.calls.map(([c]) => c)];
   }
 
+  // The faster-class calls cut whatever is lighter than they are (issue #1119).
+  // A line that cannot wait would be lost to them. The pit-box lines are spoken
+  // in the pits, where those calls are silent.
+  it("has no contract below WEIGHT.NORMAL that a cut on track would lose", () => {
+    const light = defineContractSpy.mock.calls
+      .map(([c]) => c)
+      .filter((c) => (c.weight ?? WEIGHT.NORMAL) < WEIGHT.NORMAL);
+
+    expect(light.length).toBeGreaterThan(0);
+    expect(
+      light.filter((c) => c.queueable !== true && !/^pit-crew\.pit-(box|status)-/.test(c.id)).map((c) => c.id),
+    ).toEqual([]);
+  });
+
   it("registers neither radio-frame fragment", () => {
     const ids = registered().map((s) => s.id);
 
@@ -3192,6 +3206,7 @@ describe("resolvePitCrewDeps (issue #1378)", () => {
     expect(resolved.getPlayerFinalLapStarted()).toBeNull();
     expect(resolved.getPlayerInPitLane()).toBeNull();
     expect(resolved.getPlayerInPitStall()).toBeNull();
+    expect(resolved.getOvalTrack()).toBeNull();
     expect(resolved.getSpotterTrackDirection()).toBe("neutral");
     // The rejoin warnings are a development flag (#1113): off unless wired on.
     expect(resolved.getTrafficRejoinAvailable()).toBe(false);

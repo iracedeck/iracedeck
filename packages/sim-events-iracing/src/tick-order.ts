@@ -33,8 +33,10 @@
 import type { SimEventName } from "@iracedeck/event-bus";
 
 import { CAUTION_EVENTS } from "./diff/caution.js";
+import { CLOSING_CAR_EVENTS } from "./diff/closing-car.js";
 import { CORNER_NAME_EVENTS } from "./diff/corner-name.js";
 import { DAMAGE_EVENTS } from "./diff/damage.js";
+import { FASTER_CLASS_EVENTS } from "./diff/faster-class.js";
 import { FASTEST_LAP_EVENTS } from "./diff/fastest-lap.js";
 import { FLAGS_EVENTS } from "./diff/flags.js";
 import { FUEL_LAPS_LEFT_EVENTS } from "./diff/fuel-laps-left.js";
@@ -212,6 +214,8 @@ export const TICK_ORDER: readonly TickStage[] = [
     via: "pending",
     events: PIT_LANE_LANDMARKS_EVENTS,
   },
+  { stage: "diffFasterClass", source: "diff/faster-class.ts", via: "pending", events: FASTER_CLASS_EVENTS },
+  { stage: "diffClosingCar", source: "diff/closing-car.ts", via: "pending", events: CLOSING_CAR_EVENTS },
   { stage: "diffTrafficRejoin", source: "diff/traffic-rejoin.ts", via: "pending", events: TRAFFIC_REJOIN_EVENTS },
   {
     stage: "diffTrafficPitExit",

@@ -625,7 +625,7 @@ export function diffGaps(
   // would be handed a 0.7 s trough, and its first drift would pass the
   // pulling-away gate for free.
   const raceStartLap = isFirstLap(telemetry);
-  const startOrRestartLap = raceStartLap || (state.gapRestartMark !== null && playerProgress < state.gapRestartMark);
+  const startOrRestartLap = isStartOrRestartLap(state, telemetry, playerProgress);
 
   // The lap history records only laps a later lap can fairly be compared
   // with (issue #1285). Not lap 1: the start queue and the field sorting
@@ -963,6 +963,19 @@ function setEtaReading(state: TranslatorState, side: Side, eta: boolean): void {
  */
 function isFirstLap(telemetry: TelemetryData): boolean {
   return typeof telemetry.LapCompleted === "number" && telemetry.LapCompleted < 1;
+}
+
+/**
+ * Whether the player is on the race's first lap, or under a full-course
+ * caution or in the lap after one, as `diffGaps` marked it this tick. The
+ * closing-car step asks the same (#1199).
+ */
+export function isStartOrRestartLap(
+  state: Pick<TranslatorState, "gapRestartMark">,
+  telemetry: TelemetryData,
+  playerProgress: number,
+): boolean {
+  return isFirstLap(telemetry) || (state.gapRestartMark !== null && playerProgress < state.gapRestartMark);
 }
 
 /** Whether the neighbor's own state suppresses trend/threshold processing. */

@@ -86,8 +86,10 @@ import {
   calloutKey,
   type CalloutSettingKey,
   CAUTION_CALLOUTS,
+  CLOSING_CAR_CALLOUTS,
   CORNER_NAME_CALLOUTS,
   DAMAGE_CALLOUTS,
+  FASTER_CLASS_CALLOUTS,
   FASTEST_LAP_CALLOUTS,
   FLAG_CALLOUTS,
   FUEL_CALLOUTS,
@@ -145,12 +147,23 @@ import {
   type UnderCautionResolver,
 } from "./caution.js";
 import {
+  buildClosingCarContracts,
+  registerClosingCarVocabulary,
+  type RoadNeighborsResolver,
+  SCENARIO_ID_TO_CLOSING_CAR_ID,
+} from "./closing-car.js";
+import {
   buildCornerNameContract,
   type CornerNameSnapshotResolver,
   registerCornerNameVocabulary,
   SCENARIO_ID_TO_CORNER_NAME_ID,
 } from "./corner-name.js";
 import { buildDamageContracts } from "./damage-alerts.js";
+import {
+  FASTER_CLASS_CONTRACTS,
+  registerFasterClassVocabulary,
+  SCENARIO_ID_TO_FASTER_CLASS_ID,
+} from "./faster-class.js";
 import { buildFastestLap, SCENARIO_ID_TO_FASTEST_LAP_ID } from "./fastest-lap.js";
 import { buildFlagAlerts } from "./flag-alerts.js";
 import {
@@ -161,6 +174,7 @@ import {
 import {
   buildGapThresholdContract,
   buildGapTrendContract,
+  type CarNumberResolver,
   GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   type LiveGapsResolver,
   registerGapVocabulary,
@@ -274,6 +288,7 @@ import { registerTelemetryReadoutVocabulary, TELEMETRY_READOUT_CONTRACTS } from 
 import { registerTireWearVocabulary, TIRE_WEAR_CONTRACTS } from "./tire-wear.js";
 import { buildAutoFuelContracts, TOGGLE_CONFIRMATION_CONTRACTS } from "./toggle-confirmations.js";
 import { TRACK_CONDITIONS_CONTRACTS } from "./track-conditions.js";
+import { type OvalTrackResolver, registerTrackVocabulary } from "./track.js";
 import {
   buildTrafficContracts,
   registerTrafficApproachTracking,
@@ -341,6 +356,25 @@ export {
 export { LIMITER_ON_CLIP, readLimiterCueDebugState } from "./limiter-cue-engine.js";
 export { PIT_EXIT_CLIP, readPitExitCueDebugState } from "./pit-exit-cue-engine.js";
 export { LIMITER_MISSING_DELAY_MS, type PitLimiterCalloutId, PIT_LIMITER_SCENARIO_IDS } from "./pit-limiter.js";
+export {
+  FASTER_CLASS_CLIP_SOURCES,
+  FASTER_CLASS_CONTRACTS,
+  FASTER_CLASS_NOTICE_DRAWS,
+  FASTER_CLASS_SCENARIO_IDS,
+  type FasterClassCalloutId,
+  registerFasterClassVocabulary,
+  SCENARIO_ID_TO_FASTER_CLASS_ID,
+} from "./faster-class.js";
+export {
+  buildClosingCarContracts,
+  CLOSING_CAR_CLIP_SOURCES,
+  CLOSING_CAR_SCENARIO_IDS,
+  type ClosingCarCalloutId,
+  registerClosingCarVocabulary,
+  type RoadNeighbors,
+  type RoadNeighborsResolver,
+  SCENARIO_ID_TO_CLOSING_CAR_ID,
+} from "./closing-car.js";
 export {
   readTrafficDebugState,
   registerTrafficVocabulary,
@@ -1062,6 +1096,17 @@ export type PitCrewDeps = {
   // live-at-speak-time pattern). Default `() => null` skips the readout
   // clause — a safe stub for tests.
   getLiveGaps?: LiveGapsResolver;
+  // The nearest car on each side on the road (issue #1199). Plugins wire
+  // `getRoadCars()` from the translator; the closing-car lines ask it at speak
+  // time where the car is now. Default `() => undefined`: nobody can say, so
+  // the event is taken at its word, as in the harness.
+  getRoadNeighbors?: RoadNeighborsResolver;
+  // One car's number as the session spells it (issue #1172). Plugins wire
+  // `getCarNumber()` from the translator, through the SDK's own session-info
+  // reader; the gap callouts ask it at speak time for the car their event
+  // names. Default `() => null` keeps every gap line numberless — a safe stub
+  // for tests.
+  getCarNumber?: CarNumberResolver;
   // Caution lineup resolver (issue #1127). Plugins wire `getPaceLineup()`
   // from `@iracedeck/sim-events-iracing`. Read at SPEAK time inside every
   // `caution.*` var, condition and case, so a call that waited behind a busier
@@ -1181,6 +1226,11 @@ export type PitCrewDeps = {
   // field. Default `() => null`, the translator's own answer before its first
   // tick or with no translator, which the gate reads as not in the stall.
   getPlayerInPitStall?: () => boolean | null;
+  // Whether the track is an oval (#934), the test the caution lanes use. The
+  // `track.isOval` condition any script may name reads it as a line is
+  // spoken. Default `() => null`, the translator's own answer with no session
+  // info, which the condition reads as a road course.
+  getOvalTrack?: OvalTrackResolver;
   // The sector comparison (#1572): the track's sector count and, for the
   // player and the class leader, the car ahead and the car behind, each car's
   // recorded laps with their sector times, its number and its live gap.
@@ -1235,6 +1285,8 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getLiveCarPosition: () => null,
   getGapCooldownMs: () => GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   getLiveGaps: () => null,
+  getRoadNeighbors: () => undefined,
+  getCarNumber: () => null,
   getPaceLineup: () => null,
   getUnderFullCourseCaution: () => false,
   getCautionPhase: () => "none",
@@ -1250,6 +1302,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getPlayerFinalLapStarted: () => null,
   getPlayerInPitLane: () => null,
   getPlayerInPitStall: () => null,
+  getOvalTrack: () => null,
   getSectorComparison: () => null,
   getTrafficRejoinAvailable: () => false,
 };
@@ -1370,6 +1423,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // `rejoin` gates the four rejoin lines, `pit-exit` the two pit-exit ones and
   // the merge warning (issue #1113). A build without the `trafficRejoin`
   // development flag keeps every rejoin line silent, its opt-in unread.
+  const getFasterClassCalloutEnabled = enabledIn(FASTER_CLASS_CALLOUTS);
+  const getClosingCarCalloutEnabled = enabledIn(CLOSING_CAR_CALLOUTS);
   const getTrafficOptIn = enabledIn(TRAFFIC_CALLOUTS);
   const getTrafficCalloutEnabled = (id: TrafficCalloutId): boolean =>
     (id !== "rejoin" || d.getTrafficRejoinAvailable()) && getTrafficOptIn(id);
@@ -1449,6 +1504,10 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // Registered before any contract so the first `setScripts` compile sees it;
   // a later registration would only mark the compiled scripts dirty.
   flagAlerts.registerVocabulary(engine);
+
+  // The vocabulary about the track itself (issue #934), `track.isOval`, which
+  // belongs to no family: any line may word itself for an oval.
+  registerTrackVocabulary(engine, d.getOvalTrack);
 
   // The vocabulary the readback scripts name (issue #1065) — the seven
   // `readback.*` slot conditions and the `readback.tirePattern` case, every
@@ -1712,6 +1771,53 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(c, SCENARIO_ID_TO_TRAFFIC_ID, getTrafficCalloutEnabled, "traffic callout", logger),
+      ),
+    );
+  }
+
+  // Faster class approaching (issue #1119): the notice at the driver's window
+  // and the follow-up at about three seconds, one opt-in for both. The
+  // follow-up's gate drops it when the blue-flag callout has just been spoken.
+  registerFasterClassVocabulary(engine);
+
+  for (const c of FASTER_CLASS_CONTRACTS) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(
+          c,
+          SCENARIO_ID_TO_FASTER_CLASS_ID,
+          getFasterClassCalloutEnabled,
+          "faster-class callout",
+          logger,
+        ),
+      ),
+    );
+  }
+
+  // The driver of a car closing on you (issue #1199): the readout and the
+  // warning, one opt-in each; the third opt-in is the iRating clause's, read
+  // by its var. No `family`: the lines are about different cars.
+  const closingCarDeps = {
+    getRoadNeighbors: d.getRoadNeighbors,
+    getSessionClass: d.getSessionClass,
+    getRaceFinishedFired: d.getRaceFinishedFired,
+    getUnderFullCourseCaution: d.getUnderFullCourseCaution,
+    getOvertakeGate: d.getOvertakeGate,
+    getIratingEnabled: () => getClosingCarCalloutEnabled("irating"),
+  };
+
+  registerClosingCarVocabulary(engine, closingCarDeps);
+
+  for (const c of buildClosingCarContracts(closingCarDeps)) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(
+          c,
+          SCENARIO_ID_TO_CLOSING_CAR_ID,
+          getClosingCarCalloutEnabled,
+          "closing-car callout",
+          logger,
+        ),
       ),
     );
   }
@@ -2258,12 +2364,12 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
 
   // Gap callouts (issue #933; scripted since #1065): sustained trend flips +
   // threshold crossings against the class-standings neighbors. The decision
-  // reads the event payload; the spoken line and the live gap number are the
-  // voice script's `gap.*` vars, read LIVE at speak time. Both contracts
+  // reads the event payload; the spoken line, the car number (#1172) and the
+  // live gap are the voice script's `gap.*` vars, read LIVE at speak time. Both contracts
   // share one cooldown: the `where:` runs its pure check, the contract's
   // `speakGate` claims it (#1137). Both ask the caution resolver in each of
   // the two, and stay silent while a full-course caution is out (#1171).
-  registerGapVocabulary(engine, d.getLiveGaps);
+  registerGapVocabulary(engine, d.getLiveGaps, d.getCarNumber);
 
   for (const c of [
     buildGapTrendContract(d.getRaceFinishedFired, d.getOvertakeGate, d.getGapCooldownMs, d.getUnderFullCourseCaution),

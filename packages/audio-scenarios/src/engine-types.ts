@@ -67,8 +67,10 @@ export type WaitingFire = {
    * whole, is not asked again, and a claiming gate is never asked to refuse
    * its own claim. An explicit flag rather than `resume !== undefined`:
    * a non-`resumable` fire is stashed without a resume and replays whole.
+   * `"heard"` when it was cut in its frame's close, after its last clip
+   * (issue #1199): its gate's claim then stands even if it never comes back.
    */
-  admitted: boolean;
+  admitted: boolean | "heard";
   /**
    * When the fire was due: the moment it was first offered to its bus
    * (issue #1681), whether it was deferred then or took the bus. The max wait
