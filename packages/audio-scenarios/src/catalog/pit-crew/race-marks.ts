@@ -8,6 +8,8 @@
  *   for each minute mark of `RACE_TIME_REMAINING_MARKS`, and one for all its
  *   full hours, which share an opt-in. Which hour it is comes from the
  *   `raceMarks.hoursToGo` var.
+ * - Halfway (issue #1977): one contract on `race.halfway.crossed`, whose script
+ *   adds what is left through the `raceMarks.halfwayLeft` var.
  *
  * The translator (`diff/race-distance.ts`) decides everything about the count:
  * which limit ends the race, the silent first reading, and that a mark is
@@ -29,12 +31,19 @@
  * unchecked: `dropWhenCut` ends it instead (a re-gated replay is #1774). A
  * full-course caution silences nothing here (the epic spec's decision 6).
  *
- * **Halfway.** A mark that falls on the race's midpoint arrives flagged
- * `atHalfway` and is called like any other, because nothing else says that
- * number yet. The halfway call (#1977) brings the setting that silences it.
+ * **Halfway and a mark.** A mark that falls on the race's midpoint arrives
+ * flagged `atHalfway`, right after the halfway event. It stays quiet while the
+ * halfway call is going to be made, which says the same number, and is called
+ * like any other when that call is switched off or the voice has no line for it
+ * (`isHalfwayCalled`).
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
-import type { CalloutIdOf, RACE_LAPS_LEFT_CALLOUTS, RACE_TIME_LEFT_CALLOUTS } from "@iracedeck/callout-settings";
+import type {
+  CalloutIdOf,
+  RACE_HALFWAY_CALLOUTS,
+  RACE_LAPS_LEFT_CALLOUTS,
+  RACE_TIME_LEFT_CALLOUTS,
+} from "@iracedeck/callout-settings";
 import {
   RACE_LAPS_REMAINING_MARKS,
   RACE_TIME_REMAINING_MARKS,
@@ -57,6 +66,19 @@ export type RaceMarkContractDeps = {
   getSessionClass: () => SessionClass | null;
   /** The live reading, for the speak-time gate; `null` while there is none. */
   getLatestTelemetry: () => TelemetryData | null;
+};
+
+/** What the marks read besides: whether the halfway call speaks for a mark on the midpoint. */
+export type RaceCountdownContractDeps = RaceMarkContractDeps & {
+  /** True while the halfway call is switched on and the voice has a line for it. */
+  isHalfwayCalled: () => boolean;
+};
+
+/** Deps that read nothing, for the id lists below: a contract's id never depends on them. */
+const NO_READS: RaceCountdownContractDeps = {
+  getSessionClass: () => null,
+  getLatestTelemetry: () => null,
+  isHalfwayCalled: () => false,
 };
 
 /**
@@ -107,7 +129,7 @@ function stillAtLaps(count: RaceLapsRemainingMark, deps: RaceMarkContractDeps): 
 }
 
 /** The laps-to-go contracts, highest mark first. `registerPitCrew` builds them with the sim's session read. */
-export function buildRaceLapsLeftContracts(deps: RaceMarkContractDeps): readonly ScenarioContract[] {
+export function buildRaceLapsLeftContracts(deps: RaceCountdownContractDeps): readonly ScenarioContract[] {
   const liveRaceCar = createLiveRaceCar(deps.getSessionClass);
 
   return RACE_LAPS_REMAINING_MARKS.map((count) =>
@@ -115,7 +137,11 @@ export function buildRaceLapsLeftContracts(deps: RaceMarkContractDeps): readonly
       `laps-left-${count}`,
       {
         event: "race.lapsRemaining.crossed",
-        where: (e) => (e as SimEventOf<"race.lapsRemaining.crossed">).data.count === count && liveRaceCar(e),
+        where: (e) => {
+          const mark = (e as SimEventOf<"race.lapsRemaining.crossed">).data;
+
+          return mark.count === count && !(mark.atHalfway && deps.isHalfwayCalled()) && liveRaceCar(e);
+        },
       },
       `The leader starts a lap with ${count} laps to go in a race that ends on its lap count, while you are live in the car.`,
       stillAtLaps(count, deps),
@@ -124,10 +150,7 @@ export function buildRaceLapsLeftContracts(deps: RaceMarkContractDeps): readonly
 }
 
 /** Contract ids in registration order; a build with no session read has the same ids. */
-export const RACE_LAPS_LEFT_SCENARIO_IDS: readonly string[] = buildRaceLapsLeftContracts({
-  getSessionClass: () => null,
-  getLatestTelemetry: () => null,
-}).map((c) => c.id);
+export const RACE_LAPS_LEFT_SCENARIO_IDS: readonly string[] = buildRaceLapsLeftContracts(NO_READS).map((c) => c.id);
 
 /** Scenario id → opt-in id, one per mark. */
 export const SCENARIO_ID_TO_RACE_LAPS_LEFT_ID: Readonly<Record<string, RaceLapsLeftCalloutId>> = Object.fromEntries(
@@ -184,13 +207,20 @@ function stillAtTime(deps: RaceMarkContractDeps): SpeakGate {
 }
 
 /** The time-to-go contracts: every full hour first, then the minute marks from the highest. */
-export function buildRaceTimeLeftContracts(deps: RaceMarkContractDeps): readonly ScenarioContract[] {
+export function buildRaceTimeLeftContracts(deps: RaceCountdownContractDeps): readonly ScenarioContract[] {
   const liveRaceCar = createLiveRaceCar(deps.getSessionClass);
   const speakGate = stillAtTime(deps);
   const timeMark = (subject: string, matches: (minutes: number) => boolean, moment: string): ScenarioContract =>
     raceMarkContract(
       `time-left-${subject}`,
-      { event: "race.timeRemaining.crossed", where: (e) => matches(minutesOf(e)) && liveRaceCar(e) },
+      {
+        event: "race.timeRemaining.crossed",
+        where: (e) => {
+          const mark = (e as SimEventOf<"race.timeRemaining.crossed">).data;
+
+          return matches(mark.minutes) && !(mark.atHalfway && deps.isHalfwayCalled()) && liveRaceCar(e);
+        },
+      },
       `The race clock reaches ${moment} in a race that ends on time, while you are live in the car.`,
       speakGate,
     );
@@ -202,10 +232,7 @@ export function buildRaceTimeLeftContracts(deps: RaceMarkContractDeps): readonly
 }
 
 /** Contract ids in registration order; a build with no session read has the same ids. */
-export const RACE_TIME_LEFT_SCENARIO_IDS: readonly string[] = buildRaceTimeLeftContracts({
-  getSessionClass: () => null,
-  getLatestTelemetry: () => null,
-}).map((c) => c.id);
+export const RACE_TIME_LEFT_SCENARIO_IDS: readonly string[] = buildRaceTimeLeftContracts(NO_READS).map((c) => c.id);
 
 /** Scenario id → opt-in id: the two differ only in their prefix. */
 export const SCENARIO_ID_TO_RACE_TIME_LEFT_ID: Readonly<Record<string, RaceTimeLeftCalloutId>> = Object.fromEntries(
@@ -227,6 +254,101 @@ export const RACE_HOURS_CLIP_DRAWS: readonly VarDraw[] = HOURS.map((hours) => ({
   contracts: [RACE_TIME_LEFT_HOURLY_SCENARIO_ID],
 }));
 
+// ─── Halfway (issue #1977) ───────────────────────────────────────────────────
+
+/** Stable identifier for the halfway call's opt-in (issue #1977). */
+export type RaceHalfwayCalloutId = CalloutIdOf<typeof RACE_HALFWAY_CALLOUTS>;
+
+export const RACE_HALFWAY_SCENARIO_ID = "pit-crew.race-halfway";
+
+/** Scenario id → opt-in id. */
+export const SCENARIO_ID_TO_RACE_HALFWAY_ID: Readonly<Record<string, RaceHalfwayCalloutId>> = {
+  [RACE_HALFWAY_SCENARIO_ID]: "race-halfway",
+};
+
+type HalfwayData = SimEventOf<"race.halfway.crossed">["data"];
+
+const halfwayOf = (e: SimEventOf<SimEventName>): HalfwayData => (e as SimEventOf<"race.halfway.crossed">).data;
+
+/**
+ * How far the count may have moved while the call waited: a tenth of the laps,
+ * or a minute. "About fifteen laps" still holds with fourteen left, and a
+ * larger jump means the race was extended or cut short.
+ */
+const HALFWAY_LAPS_TOLERANCE = 0.1;
+const HALFWAY_TIME_TOLERANCE_S = 60;
+
+function stillAboutHalfway(deps: RaceMarkContractDeps): SpeakGate {
+  return {
+    description: "Dropped if what is left has moved well off the amount said while it waited for the radio.",
+    admit: ({ event }) => {
+      if (event === null) return true;
+
+      const { unit, remaining } = halfwayOf(event);
+      const telemetry = deps.getLatestTelemetry();
+
+      if (unit === "laps") {
+        const left = resolveLapsRemaining(telemetry);
+
+        return left === null || Math.abs(remaining - left) <= remaining * HALFWAY_LAPS_TOLERANCE;
+      }
+
+      const left = resolveTimeRemainingS(telemetry);
+
+      return left === null || Math.abs(remaining * 60 - left) <= HALFWAY_TIME_TOLERANCE_S;
+    },
+  };
+}
+
+/** The halfway contract, scheduled like the marks. */
+export function buildRaceHalfwayContract(deps: RaceMarkContractDeps): ScenarioContract {
+  return raceMarkContract(
+    "halfway",
+    { event: "race.halfway.crossed", where: createLiveRaceCar(deps.getSessionClass) },
+    "The race is half done, by its laps or its clock, whichever ends it, while you are live in the car. Once per race.",
+    stillAboutHalfway(deps),
+  );
+}
+
+/** The opening line the bundled scripts address directly. */
+export const RACE_HALFWAY_CLIP_SOURCE = { group: "race-marks", base: "halfway" } as const;
+
+const RACE_HALFWAY_GROUP = "race-halfway";
+
+const oneByOne = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/** The amounts with a line of their own, ascending; "about" covers the ones between. */
+export const HALFWAY_AMOUNTS: Readonly<Record<HalfwayData["unit"], readonly number[]>> = {
+  laps: [...oneByOne(2, 30), 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 200],
+  minutes: [...oneByOne(5, 30), 35, 40, 45, 50, 55, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480, 600, 720],
+};
+
+/** Under this many minutes, or over this many laps, the nearest line is too far off to be "about". */
+export const HALFWAY_AMOUNT_MIN_MINUTES = 5;
+export const HALFWAY_AMOUNT_MAX_LAPS = 210;
+
+const amountBase = (unit: HalfwayData["unit"], amount: number): string => `${unit}-${amount}`;
+
+/** The base of the line for what is left, the nearest recorded amount (the lower of two as near), or `null` for none. */
+export function halfwayAmountBase({ unit, remaining }: HalfwayData): string | null {
+  if (unit === "laps" ? remaining > HALFWAY_AMOUNT_MAX_LAPS : remaining < HALFWAY_AMOUNT_MIN_MINUTES) return null;
+
+  const nearest = HALFWAY_AMOUNTS[unit].reduce((best, amount) =>
+    Math.abs(amount - remaining) < Math.abs(best - remaining) ? amount : best,
+  );
+
+  return amountBase(unit, nearest);
+}
+
+/** Every pool `raceMarks.halfwayLeft` can name. */
+export const RACE_HALFWAY_CLIP_DRAWS: readonly VarDraw[] = (["laps", "minutes"] as const).flatMap((unit) =>
+  HALFWAY_AMOUNTS[unit].map((amount) => ({
+    group: RACE_HALFWAY_GROUP,
+    base: amountBase(unit, amount),
+    contracts: [RACE_HALFWAY_SCENARIO_ID],
+  })),
+);
+
 /** Registers what the race-mark scripts may name; call before the first `setScripts`. */
 export function registerRaceMarksVocabulary(engine: IScenarioEngine): void {
   engine.defineVar(
@@ -240,5 +362,18 @@ export function registerRaceMarksVocabulary(engine: IScenarioEngine): void {
     },
     'The full hours to go in a race that ends on time, as one whole line from the race-hours group: "Three hours to go." Null for a minute mark, which has a callout of its own.',
     { draws: RACE_HOURS_CLIP_DRAWS },
+  );
+
+  engine.defineVar(
+    "raceMarks.halfwayLeft",
+    ({ event }) => {
+      if (event?.event !== "race.halfway.crossed") return null;
+
+      const base = halfwayAmountBase(halfwayOf(event));
+
+      return base === null ? null : poolRef(RACE_HALFWAY_GROUP, base);
+    },
+    `What is left at halfway, as one whole line from the race-halfway group: "We have about fifteen laps left." The number is the nearest one recorded. Null under ${HALFWAY_AMOUNT_MIN_MINUTES} minutes or over ${HALFWAY_AMOUNT_MAX_LAPS} laps, so keep it in an optional clause.`,
+    { draws: RACE_HALFWAY_CLIP_DRAWS },
   );
 }

@@ -489,6 +489,14 @@ The status is suppressed on the final lap; the race-end callout speaks the resul
 
 The status is also silent while a [full-course caution](#full-course-caution) is out, and for the lap that ends one, which you complete a few seconds after the green. The order is frozen behind the pace car, and the caution's own position call, on the last lap before the green, gives you your race position. A caution does not restart the three-lap count: a status that would have fallen on a caution lap is skipped, and the next one comes three laps later.
 
+## Halfway (races)
+
+Once per race, at the middle of it, the Race Engineer says so and adds about how much is left: *"We're about halfway through the race. We have about fifteen laps left."* Whether that is laps or time follows the limit that ends the race, and the amount is rounded to a number the voice has. With less than five minutes or more than 210 laps left, you hear only the first sentence.
+
+You don't hear it in a race whose length isn't known, or when you join after the middle.
+
+When a [laps to go](#laps-to-go-races) or [time to go](#time-to-go-races) mark falls on the middle of the race, only the halfway call plays. Turn the halfway call off and the mark is called instead.
+
 ## Laps to go (races)
 
 In a race that ends after a set number of laps, the Race Engineer tells you how many are left: *"Ten laps to go."* You choose the marks: **400**, **300**, **200**, **100**, **50**, **25**, **20**, **15**, **10**, **5**, **3** and **2** laps. **10** and **5** are on by default.
@@ -918,8 +926,9 @@ Under **Race**, four callouts are toggleable, all enabled by default:
 - **Position status (every 3 laps)** — the periodic *"We're currently pee five."* status (or *"We're still leading the race. Keep it up."* when you're P1) the engineer reads every 3 laps while your effective position holds. Race sessions only.
 - **Final result** — the *"Niklas, we won!"* / *"second place"* / *"podium"* / *"the race is over. The final result for us is pee seven."* line that fires once when you cross the line under the checkered. Race sessions only.
 
-Under **Race Distance**, each mark has its own checkbox (see [Laps to go](#laps-to-go-races) above for the full behavior). **10** and **5 laps**, **every full hour**, and **30**, **10** and **5 minutes** are enabled by default, the others are off:
+Under **Race Distance**, the [halfway](#halfway-races) call and each mark have their own checkbox (see [Laps to go](#laps-to-go-races) above for the full behavior). **Halfway through the race**, **10** and **5 laps**, **every full hour**, and **30**, **10** and **5 minutes** are enabled by default, the others are off:
 
+- **Halfway through the race** (`calloutEnabledRaceHalfway`) — the middle of the race, with about how much is left (see [Halfway](#halfway-races) above).
 - **400 … 2 laps to go** (`calloutEnabledRaceLapsLeft400` … `calloutEnabledRaceLapsLeft2`) — the call at that many laps left. Races that end on laps only.
 - **Every full hour to go** (`calloutEnabledRaceTimeLeftHourly`) — each full hour left, from 23 down to 1. Races that end on time only (see [Time to go](#time-to-go-races) above).
 - **50 … 5 minutes to go** (`calloutEnabledRaceTimeLeft50` … `calloutEnabledRaceTimeLeft5`) — the call at that many minutes left. Races that end on time only.

@@ -888,6 +888,348 @@
       {
         "name": "minutes-5-01",
         "text": "Five minutes to go."
+      },
+      {
+        "name": "halfway-01",
+        "text": "That's halfway."
+      }
+    ],
+    "race-halfway": [
+      {
+        "name": "laps-2-01",
+        "text": "About two laps left."
+      },
+      {
+        "name": "laps-3-01",
+        "text": "About three laps left."
+      },
+      {
+        "name": "laps-4-01",
+        "text": "About four laps left."
+      },
+      {
+        "name": "laps-5-01",
+        "text": "About five laps left."
+      },
+      {
+        "name": "laps-6-01",
+        "text": "About six laps left."
+      },
+      {
+        "name": "laps-7-01",
+        "text": "About seven laps left."
+      },
+      {
+        "name": "laps-8-01",
+        "text": "About eight laps left."
+      },
+      {
+        "name": "laps-9-01",
+        "text": "About nine laps left."
+      },
+      {
+        "name": "laps-10-01",
+        "text": "About ten laps left."
+      },
+      {
+        "name": "laps-11-01",
+        "text": "About eleven laps left."
+      },
+      {
+        "name": "laps-12-01",
+        "text": "About twelve laps left."
+      },
+      {
+        "name": "laps-13-01",
+        "text": "About thirteen laps left."
+      },
+      {
+        "name": "laps-14-01",
+        "text": "About fourteen laps left."
+      },
+      {
+        "name": "laps-15-01",
+        "text": "About fifteen laps left."
+      },
+      {
+        "name": "laps-16-01",
+        "text": "About sixteen laps left."
+      },
+      {
+        "name": "laps-17-01",
+        "text": "About seventeen laps left."
+      },
+      {
+        "name": "laps-18-01",
+        "text": "About eighteen laps left."
+      },
+      {
+        "name": "laps-19-01",
+        "text": "About nineteen laps left."
+      },
+      {
+        "name": "laps-20-01",
+        "text": "About twenty laps left."
+      },
+      {
+        "name": "laps-21-01",
+        "text": "About twenty one laps left."
+      },
+      {
+        "name": "laps-22-01",
+        "text": "About twenty two laps left."
+      },
+      {
+        "name": "laps-23-01",
+        "text": "About twenty three laps left."
+      },
+      {
+        "name": "laps-24-01",
+        "text": "About twenty four laps left."
+      },
+      {
+        "name": "laps-25-01",
+        "text": "About twenty five laps left."
+      },
+      {
+        "name": "laps-26-01",
+        "text": "About twenty six laps left."
+      },
+      {
+        "name": "laps-27-01",
+        "text": "About twenty seven laps left."
+      },
+      {
+        "name": "laps-28-01",
+        "text": "About twenty eight laps left."
+      },
+      {
+        "name": "laps-29-01",
+        "text": "About twenty nine laps left."
+      },
+      {
+        "name": "laps-30-01",
+        "text": "About thirty laps left."
+      },
+      {
+        "name": "laps-35-01",
+        "text": "About thirty five laps left."
+      },
+      {
+        "name": "laps-40-01",
+        "text": "About forty laps left."
+      },
+      {
+        "name": "laps-45-01",
+        "text": "About forty five laps left."
+      },
+      {
+        "name": "laps-50-01",
+        "text": "About fifty laps left."
+      },
+      {
+        "name": "laps-60-01",
+        "text": "About sixty laps left."
+      },
+      {
+        "name": "laps-70-01",
+        "text": "About seventy laps left."
+      },
+      {
+        "name": "laps-80-01",
+        "text": "About eighty laps left."
+      },
+      {
+        "name": "laps-90-01",
+        "text": "About ninety laps left."
+      },
+      {
+        "name": "laps-100-01",
+        "text": "About a hundred laps left."
+      },
+      {
+        "name": "laps-125-01",
+        "text": "About a hundred and twenty five laps left."
+      },
+      {
+        "name": "laps-150-01",
+        "text": "About a hundred and fifty laps left."
+      },
+      {
+        "name": "laps-200-01",
+        "text": "About two hundred laps left."
+      },
+      {
+        "name": "minutes-5-01",
+        "text": "About five minutes left."
+      },
+      {
+        "name": "minutes-6-01",
+        "text": "About six minutes left."
+      },
+      {
+        "name": "minutes-7-01",
+        "text": "About seven minutes left."
+      },
+      {
+        "name": "minutes-8-01",
+        "text": "About eight minutes left."
+      },
+      {
+        "name": "minutes-9-01",
+        "text": "About nine minutes left."
+      },
+      {
+        "name": "minutes-10-01",
+        "text": "About ten minutes left."
+      },
+      {
+        "name": "minutes-11-01",
+        "text": "About eleven minutes left."
+      },
+      {
+        "name": "minutes-12-01",
+        "text": "About twelve minutes left."
+      },
+      {
+        "name": "minutes-13-01",
+        "text": "About thirteen minutes left."
+      },
+      {
+        "name": "minutes-14-01",
+        "text": "About fourteen minutes left."
+      },
+      {
+        "name": "minutes-15-01",
+        "text": "About fifteen minutes left."
+      },
+      {
+        "name": "minutes-16-01",
+        "text": "About sixteen minutes left."
+      },
+      {
+        "name": "minutes-17-01",
+        "text": "About seventeen minutes left."
+      },
+      {
+        "name": "minutes-18-01",
+        "text": "About eighteen minutes left."
+      },
+      {
+        "name": "minutes-19-01",
+        "text": "About nineteen minutes left."
+      },
+      {
+        "name": "minutes-20-01",
+        "text": "About twenty minutes left."
+      },
+      {
+        "name": "minutes-21-01",
+        "text": "About twenty one minutes left."
+      },
+      {
+        "name": "minutes-22-01",
+        "text": "About twenty two minutes left."
+      },
+      {
+        "name": "minutes-23-01",
+        "text": "About twenty three minutes left."
+      },
+      {
+        "name": "minutes-24-01",
+        "text": "About twenty four minutes left."
+      },
+      {
+        "name": "minutes-25-01",
+        "text": "About twenty five minutes left."
+      },
+      {
+        "name": "minutes-26-01",
+        "text": "About twenty six minutes left."
+      },
+      {
+        "name": "minutes-27-01",
+        "text": "About twenty seven minutes left."
+      },
+      {
+        "name": "minutes-28-01",
+        "text": "About twenty eight minutes left."
+      },
+      {
+        "name": "minutes-29-01",
+        "text": "About twenty nine minutes left."
+      },
+      {
+        "name": "minutes-30-01",
+        "text": "About thirty minutes left."
+      },
+      {
+        "name": "minutes-35-01",
+        "text": "About thirty five minutes left."
+      },
+      {
+        "name": "minutes-40-01",
+        "text": "About forty minutes left."
+      },
+      {
+        "name": "minutes-45-01",
+        "text": "About forty five minutes left."
+      },
+      {
+        "name": "minutes-50-01",
+        "text": "About fifty minutes left."
+      },
+      {
+        "name": "minutes-55-01",
+        "text": "About fifty five minutes left."
+      },
+      {
+        "name": "minutes-60-01",
+        "text": "About an hour left."
+      },
+      {
+        "name": "minutes-75-01",
+        "text": "About an hour and a quarter left."
+      },
+      {
+        "name": "minutes-90-01",
+        "text": "About an hour and a half left."
+      },
+      {
+        "name": "minutes-120-01",
+        "text": "About two hours left."
+      },
+      {
+        "name": "minutes-150-01",
+        "text": "About two and a half hours left."
+      },
+      {
+        "name": "minutes-180-01",
+        "text": "About three hours left."
+      },
+      {
+        "name": "minutes-240-01",
+        "text": "About four hours left."
+      },
+      {
+        "name": "minutes-300-01",
+        "text": "About five hours left."
+      },
+      {
+        "name": "minutes-360-01",
+        "text": "About six hours left."
+      },
+      {
+        "name": "minutes-480-01",
+        "text": "About eight hours left."
+      },
+      {
+        "name": "minutes-600-01",
+        "text": "About ten hours left."
+      },
+      {
+        "name": "minutes-720-01",
+        "text": "About twelve hours left."
       }
     ],
     "race-hours": [
@@ -32083,6 +32425,11 @@
           "else": ["{{raceStatus.intro}}", "{{raceStatus.number}}"]
         }
       ]
+    },
+    "pit-crew.race-halfway": {
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then about how much is left. The amount is optional because the opening line is a whole sentence of its own, and a race with under five minutes or more than 210 laps left at halfway has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
+      "sequence": ["pool:race-marks/halfway", { "optional": ["{{raceMarks.halfwayLeft}}"] }]
     },
     "pit-crew.race-laps-left-400": {
       "comment": "Four hundred laps to go in a race that ends on its lap count, counted from the leader.",

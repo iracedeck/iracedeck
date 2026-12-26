@@ -3521,6 +3521,35 @@
       }
     },
     {
+      "id": "pit-crew.race-halfway",
+      "family": "race-marks",
+      "event": "race.halfway.crossed",
+      "description": "The race is half done, by its laps or its clock, whichever ends it, while you are live in the car. Once per race.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if what is left has moved well off the amount said while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then about how much is left. The amount is optional because the opening line is a whole sentence of its own, and a race with under five minutes or more than 210 laps left at halfway has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/halfway"
+        ],
+        "vars": [
+          "raceMarks.halfwayLeft"
+        ],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.race-laps-left-10",
       "family": "race-marks",
       "event": "race.lapsRemaining.crossed",
@@ -6300,6 +6329,13 @@
         "description": "The whole winning line — we won, well done. Draws the we-won line from the race-end clip group.",
         "usedBy": [
           "pit-crew.race-end"
+        ]
+      },
+      {
+        "name": "raceMarks.halfwayLeft",
+        "description": "What is left at halfway, as one whole line from the race-halfway group: \"We have about fifteen laps left.\" The number is the nearest one recorded. Null under 5 minutes or over 210 laps, so keep it in an optional clause.",
+        "usedBy": [
+          "pit-crew.race-halfway"
         ]
       },
       {

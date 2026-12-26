@@ -27,6 +27,7 @@ import { POSITION_CALLOUTS } from "./families/position.js";
 import { QUALIFYING_INVALIDATION_CALLOUTS } from "./families/qualifying-invalidation.js";
 import { RACE_END_CALLOUTS } from "./families/race-end.js";
 import { RACE_ENGINEER_TOGGLE_CALLOUTS } from "./families/race-engineer-toggle.js";
+import { RACE_HALFWAY_CALLOUTS } from "./families/race-halfway.js";
 import { RACE_LAPS_LEFT_CALLOUTS } from "./families/race-laps-left.js";
 import { RACE_START_CALLOUTS } from "./families/race-start.js";
 import { RACE_STATUS_CALLOUTS } from "./families/race-status.js";
@@ -169,8 +170,8 @@ export const CALLOUT_PI_SECTIONS = [
         id: "race-distance",
         title: "Race Distance",
         description:
-          "In a race, the engineer tells you how many laps or how much time is left, whichever ends the race, once at each mark you switch on.",
-        families: [RACE_LAPS_LEFT_CALLOUTS, RACE_TIME_LEFT_CALLOUTS],
+          "In a race, the engineer tells you how many laps or how much time is left, whichever ends the race, once at halfway and at each mark you switch on.",
+        families: [RACE_HALFWAY_CALLOUTS, RACE_LAPS_LEFT_CALLOUTS, RACE_TIME_LEFT_CALLOUTS],
       },
       {
         id: "position",

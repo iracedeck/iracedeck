@@ -31,6 +31,7 @@ export { POSITION_CALLOUTS } from "./families/position.js";
 export { QUALIFYING_INVALIDATION_CALLOUTS } from "./families/qualifying-invalidation.js";
 export { RACE_END_CALLOUTS } from "./families/race-end.js";
 export { RACE_ENGINEER_TOGGLE_CALLOUTS } from "./families/race-engineer-toggle.js";
+export { RACE_HALFWAY_CALLOUTS } from "./families/race-halfway.js";
 export { RACE_LAPS_LEFT_CALLOUTS } from "./families/race-laps-left.js";
 export { RACE_START_CALLOUTS } from "./families/race-start.js";
 export { RACE_STATUS_CALLOUTS } from "./families/race-status.js";

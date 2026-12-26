@@ -1,6 +1,6 @@
 /**
- * Race-mark contract tests: the laps to go (issue #1975) and the time to go
- * (issue #1976). A fake bus, a fake
+ * Race-mark contract tests: the laps to go (issue #1975), the time to go
+ * (issue #1976) and halfway (issue #1977). A fake bus, a fake
  * audio service and the bundled voice's REAL `callouts.json` narrowed to this
  * family, so every fire runs the compile and expansion production does.
  */
@@ -12,6 +12,7 @@ import { type CalloutScript } from "@iracedeck/callout-script";
 import {
   calloutDefault,
   calloutKey,
+  RACE_HALFWAY_CALLOUTS,
   RACE_LAPS_LEFT_CALLOUTS,
   RACE_TIME_LEFT_CALLOUTS,
 } from "@iracedeck/callout-settings";
@@ -36,8 +37,14 @@ import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
 import {
+  buildRaceHalfwayContract,
   buildRaceLapsLeftContracts,
   buildRaceTimeLeftContracts,
+  HALFWAY_AMOUNTS,
+  halfwayAmountBase,
+  RACE_HALFWAY_CLIP_DRAWS,
+  RACE_HALFWAY_CLIP_SOURCE,
+  RACE_HALFWAY_SCENARIO_ID,
   RACE_HOURS_CLIP_DRAWS,
   RACE_LAPS_LEFT_CLIP_SOURCES,
   RACE_LAPS_LEFT_SCENARIO_IDS,
@@ -62,7 +69,10 @@ let telemetry: Record<string, unknown> = RACING;
 let sessionType = "Race";
 /** The reading the speak-time gate asks; `null` as with no sim. */
 let live: TelemetryData | null = null;
+/** Whether the halfway call speaks for a mark on the midpoint. */
+let halfwayCalled = false;
 const getSessionClass = (): SessionClass | null => classifySession(sessionType);
+const deps = { getSessionClass, getLatestTelemetry: () => live, isHalfwayCalled: () => halfwayCalled };
 
 const mockLogger = {
   trace: vi.fn(),
@@ -121,6 +131,9 @@ const SCRIPT = defaultScript as CalloutScript;
 
 const clip = (count: number): string => `voice/${VOICE}/race-marks/laps-${count}-01.mp3`;
 
+const OPENING = `voice/${VOICE}/race-marks/halfway-01.mp3`;
+const amountClip = (base: string): string => `voice/${VOICE}/race-halfway/${base}-01.mp3`;
+
 const timeClip = (minutes: number): string =>
   minutes % 60 === 0
     ? `voice/${VOICE}/race-hours/hours-${minutes / 60}-01.mp3`
@@ -134,6 +147,8 @@ const manifest: AudioAssetsManifest = {
     `voice/${VOICE}/test/chatter-01.mp3`,
     ...RACE_LAPS_REMAINING_MARKS.map(clip),
     ...RACE_TIME_REMAINING_MARKS.map(timeClip),
+    OPENING,
+    ...RACE_HALFWAY_CLIP_DRAWS.map(({ base }) => amountClip(base)),
   ],
   ambientLoop: "sfx/IRD-ambient-pit.mp3",
   ticks: { open: "sfx/IRD-tick-open.mp3", close: "sfx/IRD-tick-close.mp3" },
@@ -153,6 +168,17 @@ const TIME_SCRIPT: CalloutScript = {
   fragments: {},
 };
 
+/** The bundled script narrowed to every race-distance entry. */
+const ALL_SCRIPT: CalloutScript = {
+  ...SCRIPT,
+  scenarios: {
+    ...LAPS_SCRIPT.scenarios,
+    ...TIME_SCRIPT.scenarios,
+    [RACE_HALFWAY_SCENARIO_ID]: SCRIPT.scenarios[RACE_HALFWAY_SCENARIO_ID],
+  },
+  fragments: {},
+};
+
 function flush(audio: FakeAudio, iterations = 30): void {
   for (let i = 0; i < iterations; i++) {
     audio._triggerChannelEnd(AudioChannel.Voice);
@@ -168,6 +194,7 @@ beforeEach(() => {
   telemetry = RACING;
   sessionType = "Race";
   live = null;
+  halfwayCalled = false;
   bus = createMockBus();
   audio = createFakeAudio();
   engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
@@ -189,8 +216,7 @@ function reach(count: RaceLapsRemainingMark, atHalfway = false): void {
 
 /** The contracts and the script, without the opt-ins `registerPitCrew` adds. */
 function defineContracts(): void {
-  for (const c of buildRaceLapsLeftContracts({ getSessionClass, getLatestTelemetry: () => live }))
-    engine.defineContract(c);
+  for (const c of buildRaceLapsLeftContracts(deps)) engine.defineContract(c);
 
   engine.setScripts(new Map([[VOICE, LAPS_SCRIPT]]));
 }
@@ -199,7 +225,7 @@ describe("laps-to-go contracts (issue #1975)", () => {
   beforeEach(defineContracts);
 
   it("has one contract per mark, all scheduled alike: ordinary weight, waiting its turn, one family and group", () => {
-    const contracts = buildRaceLapsLeftContracts({ getSessionClass, getLatestTelemetry: () => live });
+    const contracts = buildRaceLapsLeftContracts(deps);
 
     expect(contracts.map((c) => c.id)).toEqual(RACE_LAPS_REMAINING_MARKS.map((n) => `pit-crew.race-laps-left-${n}`));
 
@@ -226,7 +252,18 @@ describe("laps-to-go contracts (issue #1975)", () => {
     expect(mockLogger.warn).not.toHaveBeenCalled();
   });
 
-  it("calls a mark that falls on the race's midpoint too", () => {
+  it("leaves a mark on the race's midpoint to the halfway call, and still says the others", () => {
+    halfwayCalled = true;
+    reach(10, true);
+    flush(audio);
+    expect(voiceClipsPlayed()).toEqual([]);
+
+    reach(5);
+    flush(audio);
+    expect(voiceClipsPlayed()).toEqual([clip(5)]);
+  });
+
+  it("calls a mark on the race's midpoint when the halfway call is not made", () => {
     reach(10, true);
     flush(audio);
 
@@ -407,7 +444,7 @@ describe("time-to-go contracts (issue #1976)", () => {
   function defineTimeContracts(): void {
     registerRaceMarksVocabulary(engine);
 
-    for (const c of buildRaceTimeLeftContracts({ getSessionClass, getLatestTelemetry: () => live })) {
+    for (const c of buildRaceTimeLeftContracts(deps)) {
       engine.defineContract(c);
     }
 
@@ -415,7 +452,6 @@ describe("time-to-go contracts (issue #1976)", () => {
   }
 
   it("has one contract for the full hours and one per minute mark, scheduled with the laps", () => {
-    const deps = { getSessionClass, getLatestTelemetry: () => live };
     const [lapMark] = buildRaceLapsLeftContracts(deps);
     const contracts = buildRaceTimeLeftContracts(deps);
 
@@ -441,7 +477,18 @@ describe("time-to-go contracts (issue #1976)", () => {
       expect(mockLogger.warn).not.toHaveBeenCalled();
     });
 
-    it("calls a mark on the race's midpoint too", () => {
+    it("leaves a mark on the race's midpoint to the halfway call", () => {
+      halfwayCalled = true;
+      reachTime(30, true);
+      flush(audio);
+      expect(voiceClipsPlayed()).toEqual([]);
+
+      reachTime(20);
+      flush(audio);
+      expect(voiceClipsPlayed()).toEqual([timeClip(20)]);
+    });
+
+    it("calls a mark on the race's midpoint when the halfway call is not made", () => {
       reachTime(30, true);
       flush(audio);
 
@@ -540,5 +587,177 @@ describe("time-to-go contracts (issue #1976)", () => {
         `no voice/${voice}/${group}/${base}(-NN).mp3 in manifest.json`,
       ).toBe(true);
     }
+  });
+});
+
+describe("halfway contract (issue #1977)", () => {
+  type Halfway = SimEventMap["race.halfway.crossed"]["data"];
+
+  const halfway = (unit: Halfway["unit"], remaining: number): void =>
+    bus.publishEvent("race.halfway.crossed", { unit, remaining });
+
+  const lapsLeft = (laps: number): TelemetryData => ({ SessionLapsRemainEx: laps }) as TelemetryData;
+  const timeLeft = (seconds: number): TelemetryData => ({ SessionTimeRemain: seconds }) as TelemetryData;
+
+  it("is scheduled like the marks it shares the radio with", () => {
+    const [lapMark] = buildRaceLapsLeftContracts(deps);
+    const { id, family, supersedeGroup, weight, queueable, dropWhenCut, maxQueueWaitMs } =
+      buildRaceHalfwayContract(deps);
+
+    expect(id).toBe(RACE_HALFWAY_SCENARIO_ID);
+    expect(lapMark).toMatchObject({ family, supersedeGroup, weight, queueable, dropWhenCut, maxQueueWaitMs });
+  });
+
+  describe("spoken", () => {
+    beforeEach(() => {
+      registerRaceMarksVocabulary(engine);
+      engine.defineContract(buildRaceHalfwayContract(deps));
+      engine.setScripts(
+        new Map([
+          [
+            VOICE,
+            {
+              ...ALL_SCRIPT,
+              scenarios: { [RACE_HALFWAY_SCENARIO_ID]: ALL_SCRIPT.scenarios[RACE_HALFWAY_SCENARIO_ID] },
+            },
+          ],
+        ]),
+      );
+    });
+
+    it.each([
+      ["laps", 15, "laps-15"],
+      ["minutes", 15, "minutes-15"],
+      ["minutes", 720, "minutes-720"],
+    ] as const)("says halfway, then what is left: %s, %i", (unit, remaining, base) => {
+      halfway(unit, remaining);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([OPENING, amountClip(base)]);
+    });
+
+    it("says the opening line alone when there is no line for the amount", () => {
+      halfway("minutes", 3);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([OPENING]);
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+    });
+
+    it("stays quiet outside a race and out of the car", () => {
+      sessionType = "Practice";
+      halfway("laps", 15);
+      sessionType = "Race";
+      telemetry = { ...RACING, IsOnTrack: false };
+      halfway("laps", 15);
+      flush(audio);
+
+      expect(audio._played).toEqual([]);
+    });
+
+    it.each([
+      ["is said a lap later in a longer race", "laps", 15, lapsLeft(14), true],
+      ["is dropped a lap later in a short race", "laps", 5, lapsLeft(4), false],
+      ["is dropped when laps were added", "laps", 15, lapsLeft(25), false],
+      ["is said half a minute later", "minutes", 15, timeLeft(870), true],
+      ["is dropped when time was added", "minutes", 15, timeLeft(1500), false],
+      ["is dropped when time was taken off", "minutes", 15, timeLeft(300), false],
+      ["is said when what is left can't be read", "minutes", 15, null, true],
+    ] as const)("%s", (_label, unit, remaining, reading, said) => {
+      live = reading;
+      halfway(unit, remaining);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toHaveLength(said ? 2 : 0);
+    });
+  });
+
+  describe("with a mark on the same number, through registerPitCrew", () => {
+    function register(halfwayOn: boolean, script: CalloutScript): void {
+      registerPitCrew(bus, {
+        logger: mockLogger as never,
+        getSessionClass,
+        getStandingStart: () => false,
+        getLatestTelemetry: () => null,
+        isCalloutEnabled: familyGate(RACE_HALFWAY_CALLOUTS, () => halfwayOn),
+      });
+      engine.setScripts(new Map([[VOICE, script]]));
+    }
+
+    /** The order the translator publishes the two in. */
+    function reachMidpoint(): void {
+      halfway("minutes", 30);
+      bus.publishEvent("race.timeRemaining.crossed", { minutes: 30, atHalfway: true });
+      flush(audio);
+    }
+
+    afterEach(() => {
+      _resetRadarEngine();
+      _resetSpotterEngine();
+      _resetPitSpeedingEngine();
+      _resetPitExitCueEngine();
+      _resetLimiterCueEngine();
+    });
+
+    it("plays only the halfway line while its switch is on, which it ships as", () => {
+      expect(calloutDefault(calloutKey(RACE_HALFWAY_CALLOUTS, "race-halfway"))).toBe(true);
+
+      register(true, ALL_SCRIPT);
+      reachMidpoint();
+
+      expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("minutes-30")]);
+    });
+
+    it("plays only the mark while its switch is off", () => {
+      register(false, ALL_SCRIPT);
+      reachMidpoint();
+
+      expect(voiceClipsPlayed()).toEqual([timeClip(30)]);
+    });
+
+    it("plays the mark for a voice that skips the halfway call", () => {
+      register(true, {
+        ...ALL_SCRIPT,
+        scenarios: {
+          ...ALL_SCRIPT.scenarios,
+          [RACE_HALFWAY_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
+        },
+      });
+      reachMidpoint();
+
+      expect(voiceClipsPlayed()).toEqual([timeClip(30)]);
+    });
+  });
+
+  it.each([
+    ["laps", 2, "laps-2"],
+    ["laps", 32, "laps-30"],
+    ["laps", 33, "laps-35"],
+    ["laps", 55, "laps-50"],
+    ["laps", 210, "laps-200"],
+    ["laps", 211, null],
+    ["minutes", 4, null],
+    ["minutes", 5, "minutes-5"],
+    ["minutes", 58, "minutes-60"],
+    ["minutes", 105, "minutes-90"],
+    ["minutes", 719, "minutes-720"],
+  ] as const)("picks the nearest recorded amount: %s, %i", (unit, remaining, base) => {
+    expect(halfwayAmountBase({ unit, remaining })).toBe(base);
+  });
+
+  it("lists its amounts in ascending order, which the nearest pick's tie rests on", () => {
+    for (const amounts of Object.values(HALFWAY_AMOUNTS)) {
+      expect(amounts).toEqual([...amounts].sort((a, b) => a - b));
+    }
+  });
+
+  it.each(["default", "shawn"])("has a clip for the opening line and every amount in the %s voice", (voice) => {
+    const missing = [RACE_HALFWAY_CLIP_SOURCE, ...RACE_HALFWAY_CLIP_DRAWS].filter(({ group, base }) => {
+      const pattern = poolMemberPattern(group, base);
+
+      return !MANIFEST.clips.some((path) => pattern.exec(path)?.[1] === voice);
+    });
+
+    expect(missing).toEqual([]);
   });
 });

@@ -78,7 +78,7 @@ import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
-import { RACE_TIME_LEFT_HOURLY_SCENARIO_ID } from "./race-marks.js";
+import { RACE_HALFWAY_SCENARIO_ID, RACE_TIME_LEFT_HOURLY_SCENARIO_ID } from "./race-marks.js";
 import { RACE_START_REVIEW_SCENARIO_ID } from "./race-start.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import {
@@ -141,7 +141,7 @@ function skippedIds(script: CalloutScript): string[] {
  * dropped from the registration and from every script together — which an
  * up-to-date floor catches as well.
  */
-const CATALOG_FLOOR = 202;
+const CATALOG_FLOOR = 203;
 
 /**
  * How many distinct clip sources each voice's script addresses — `pool:<group>/<base>`
@@ -479,16 +479,17 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
 
     // The vars that declare draws, and the callouts that name them: the
     // spotter's two (`spotterClip`), the start review, whose poor-start tail
-    // fragment names `startReview.lapsToFix` (#1925), and the full hours to go
-    // (`raceMarks.hoursToGo`, #1976). Another declaring var fails here until
-    // its callouts are left out below too.
+    // fragment names `startReview.lapsToFix` (#1925), the full hours to go
+    // (`raceMarks.hoursToGo`, #1976) and halfway (`raceMarks.halfwayLeft`,
+    // #1977). Another declaring var fails here until its callouts are left
+    // out below too.
     expect(
       engine
         .vocabulary()
         .vars.filter((v) => (v.draws?.length ?? 0) > 0)
         .map((v) => v.name)
         .sort(),
-    ).toEqual(["raceMarks.hoursToGo", "spotterClip", "startReview.lapsToFix"]);
+    ).toEqual(["raceMarks.halfwayLeft", "raceMarks.hoursToGo", "spotterClip", "startReview.lapsToFix"]);
 
     const withoutDeclaring: CalloutScript = {
       ...script,
@@ -497,6 +498,7 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
           ([id, entry]) =>
             !(entry.sequence ?? []).includes("{{spotterClip}}") &&
             id !== RACE_START_REVIEW_SCENARIO_ID &&
+            id !== RACE_HALFWAY_SCENARIO_ID &&
             id !== RACE_TIME_LEFT_HOURLY_SCENARIO_ID,
         ),
       ),
@@ -512,8 +514,8 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
 
   it("asks a voice only for the lines of the spotter callouts it scripts — each draw is scoped to the contract that fires it", () => {
     const script = FIRST_PARTY_SCRIPTS.find((entry) => entry.voice === REFERENCE_VOICE)?.script as CalloutScript;
-    // The start review's laps tail (#1925) and the full hours to go (#1976)
-    // declare draws of their own; both are skipped throughout, so only the
+    // The start review's laps tail (#1925), the full hours to go (#1976) and
+    // halfway (#1977) declare draws of their own; all are skipped throughout, so only the
     // spotter's lines are asked for.
     const skipping = (id: string): CalloutScript => ({
       ...script,
@@ -521,6 +523,7 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
         ...script.scenarios,
         [id]: { skip: true, comment: "Not in this voice." },
         [RACE_START_REVIEW_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
+        [RACE_HALFWAY_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
         [RACE_TIME_LEFT_HOURLY_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
       },
     });

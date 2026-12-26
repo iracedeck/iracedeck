@@ -1412,6 +1412,18 @@
         }
       ]
     },
+    "pit-crew.race-halfway": {
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then about how much is left. The amount is optional because the opening line is a whole sentence of its own, and a race with under five minutes or more than 210 laps left at halfway has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
+      "sequence": [
+        "pool:race-marks/halfway",
+        {
+          "optional": [
+            "{{raceMarks.halfwayLeft}}"
+          ]
+        }
+      ]
+    },
     "pit-crew.race-laps-left-400": {
       "comment": "Four hundred laps to go in a race that ends on its lap count, counted from the leader.",
       "test": "Harness → Race Distance → 400 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 400 laps to go in a lap race.",

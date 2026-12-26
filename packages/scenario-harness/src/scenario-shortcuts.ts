@@ -6374,6 +6374,41 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       telemetryPatch: { SessionTimeRemain: null },
     };
   }),
+  // Halfway (issue #1977): one button per kind of amount, one with no amount
+  // to say, and one mark on the midpoint, which the halfway call silences.
+  ...(
+    [
+      ["laps-15", "Halfway, 15 laps left", "laps", 15, "Both sentences play"],
+      ["laps-37", "Halfway, 37 laps left", "laps", 37, "The nearest amount is said, thirty five"],
+      ["minutes-15", "Halfway, 15 minutes left", "minutes", 15, "Both sentences play"],
+      ["minutes-90", "Halfway, an hour and a half left", "minutes", 90, "Both sentences play"],
+      [
+        "minutes-3",
+        "Halfway, 3 minutes left",
+        "minutes",
+        3,
+        "Too little for an amount, so only the opening line plays",
+      ],
+    ] as const
+  ).map(([id, label, unit, remaining, heard]): BusEventShortcut => ({
+    id: `race-halfway-${id}`,
+    category: "Race Distance",
+    label,
+    description: `The race is half done with ${remaining} ${unit} left. ${heard}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).`,
+    event: "race.halfway.crossed",
+    data: { unit, remaining },
+    telemetryPatch: { SessionTimeRemain: null },
+  })),
+  {
+    id: "race-time-left-30-at-halfway",
+    category: "Race Distance",
+    label: "30 minutes to go, at halfway",
+    description:
+      'The 30-minute mark on the middle of an hour\'s race. Silent while "Halfway through the race" is on, since that call says the number, and heard when it is off. Apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).',
+    event: "race.timeRemaining.crossed",
+    data: { minutes: 30, atHalfway: true },
+    telemetryPatch: { SessionTimeRemain: null },
+  },
 
   // ── Fuel (issue #838) ──
   // Fire each laps-of-fuel-left count directly so you hear the clip without
