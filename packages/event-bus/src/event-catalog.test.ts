@@ -1,6 +1,8 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
+  RACE_LAPS_REMAINING_MARKS,
+  RACE_TIME_REMAINING_MARKS,
   TRAFFIC_REJOIN_NEAR_MAX_SECONDS,
   TRAFFIC_REJOIN_NEAR_MIN_SECONDS,
   TRAFFIC_REJOIN_OVER_TEN_S,
@@ -273,5 +275,46 @@ describe("sim.pauseChanged and sim.liveViewChanged", () => {
     const names: SimEventName[] = ["sim.pauseChanged", "sim.liveViewChanged"];
 
     expect(names).toEqual(["sim.pauseChanged", "sim.liveViewChanged"]);
+  });
+});
+
+/** The race distance events (#1974) and the marks their publisher and the callouts share. */
+describe("race distance", () => {
+  it("has #939's lap marks, none at one lap to go", () => {
+    expect(RACE_LAPS_REMAINING_MARKS).toEqual([400, 300, 200, 100, 50, 25, 20, 15, 10, 5, 3, 2]);
+  });
+
+  it("has every full hour from 23 to 1 and #939's minute marks, in minutes", () => {
+    const hours = Array.from({ length: 23 }, (_, i) => (23 - i) * 60);
+
+    expect(RACE_TIME_REMAINING_MARKS).toEqual([...hours, 50, 40, 30, 20, 15, 10, 5]);
+  });
+
+  it("carries these payloads", () => {
+    expectTypeOf<SimEventMap["race.lapsRemaining.crossed"]["data"]>().toEqualTypeOf<{
+      count: (typeof RACE_LAPS_REMAINING_MARKS)[number];
+      atHalfway: boolean;
+    }>();
+    expectTypeOf<SimEventMap["race.timeRemaining.crossed"]["data"]>().toEqualTypeOf<{
+      minutes: (typeof RACE_TIME_REMAINING_MARKS)[number];
+      atHalfway: boolean;
+    }>();
+    expectTypeOf<SimEventMap["race.halfway.crossed"]["data"]>().toEqualTypeOf<{
+      unit: "laps" | "minutes";
+      remaining: number;
+    }>();
+  });
+});
+
+describe("incident ahead (#1978)", () => {
+  it("carries the first car, the size, the place and what set it off", () => {
+    expectTypeOf<SimEventMap["incidentAhead.raised"]["data"]>().toEqualTypeOf<{
+      carIdx: number;
+      carCount: number;
+      distanceMeters: number;
+      cornersAhead: number | null;
+      corner: { name: string; slug: string } | null;
+      trigger: "crash" | "entered-range";
+    }>();
   });
 });

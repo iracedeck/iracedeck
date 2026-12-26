@@ -14,9 +14,8 @@
  * passed the player's spot (its trace); behind, how long ago the player
  * passed the spot the car behind is at (the player's trace) — with the
  * race's ETA switch for a crawling leader, through the shared
- * {@link readGapAt}. The traces are keyed on a per-car odometer rather than
- * the lap count, so the caller translates the lookup point onto the leading
- * car's trace by the forward lap fraction between the two. `lapDelta` is
+ * {@link readRoadGap}. The traces are keyed on a per-car odometer rather than
+ * the lap count, which `readRoadGap` allows for. `lapDelta` is
  * always 0: a track neighbour is less than a lap away by construction. The
  * display trend is the race's chain ({@link updateTrendChain}), sampled at
  * the player's odometer.
@@ -28,8 +27,11 @@
 import { appendProgressSample, findNearestCarOnTrack, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
 import { classifySessionKind } from "../session-kind.js";
+import { isLoneSession } from "../session-type.js";
 import { createTrackGapsState, type GapNeighborState, type TrackGapSideState, type TrackGapsState } from "../state.js";
-import { classifyTrendChain, GAP_CHECKPOINT_STEP, readGapAt, resetTrendChain, updateTrendChain } from "./gaps.js";
+import { classifyTrendChain, GAP_CHECKPOINT_STEP, readRoadGap, resetTrendChain, updateTrendChain } from "./gaps.js";
+import type { RoadTraces } from "./road-cars.js";
+import { resolveRoadRoster } from "./road-roster.js";
 import { isPitLaneSurface } from "./track-surface.js";
 
 /**
@@ -57,13 +59,12 @@ export const TRACK_GAP_ABSENCE_GRACE_S = 0.5;
 /**
  * Whether a session gets track-order gaps (issue #1515, spec Decision 1):
  * practice, warmup, testing and open qualifying, by `classifySessionKind`'s
- * table — and not the lone sessions, whose other cars are each on their own
- * run and not on the player's road (a Lone Qualify capture shows seven of
- * them `OnTrack` in telemetry). An allow-list on purpose: a race, a
+ * table — and not the lone sessions, whose other cars are not on the player's
+ * road (`isLoneSession`). An allow-list on purpose: a race, a
  * `"Heat Race"`, an empty or unknown session type all answer false.
  */
 export function isTrackGapSession(sessionType: string): boolean {
-  if (sessionType === "Lone Qualify" || sessionType === "Lone Practice") return false;
+  if (isLoneSession(sessionType)) return false;
 
   // Called after the replay guard, where no saved replay reaches, so the
   // `SimMode` half of the classifier has nothing to say.
@@ -75,38 +76,6 @@ export function isTrackGapSession(sessionType: string): boolean {
 /** A usable lap-distance fraction: finite and non-negative (`-1` = not in the world). */
 function isValidDist(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
-}
-
-/** No session info, no spectators. */
-const NO_SPECTATORS: ReadonlySet<number> = new Set();
-
-/**
- * Spectator sets by session-info object. The controller hands out one parsed
- * object until the YAML changes, so the set is built once per update rather
- * than every tick; a WeakMap lets a replaced object go.
- */
-const spectatorsBySessionInfo = new WeakMap<object, ReadonlySet<number>>();
-
-/** Car indices `DriverInfo.Drivers` marks as spectators (`IsSpectator === 1`). */
-function resolveSpectatorIdxs(sessionInfo: Record<string, unknown> | null): ReadonlySet<number> {
-  if (!sessionInfo) return NO_SPECTATORS;
-
-  const cached = spectatorsBySessionInfo.get(sessionInfo);
-
-  if (cached) return cached;
-
-  const spectators = new Set<number>();
-  const drivers = (sessionInfo.DriverInfo as Record<string, unknown> | undefined)?.Drivers;
-
-  if (Array.isArray(drivers)) {
-    for (const driver of drivers as Array<Record<string, unknown> | null>) {
-      if (driver?.IsSpectator === 1 && typeof driver.CarIdx === "number") spectators.add(driver.CarIdx);
-    }
-  }
-
-  spectatorsBySessionInfo.set(sessionInfo, spectators);
-
-  return spectators;
 }
 
 /** Forget a car: its odometer, last distance, trace and absence clock. */
@@ -160,7 +129,7 @@ export function diffTrackGaps(
 
   const surface = telemetry.CarIdxTrackSurface as number[] | undefined;
   const surfaces = Array.isArray(surface) ? surface : null;
-  const spectators = resolveSpectatorIdxs(sessionInfo);
+  const { spectators } = resolveRoadRoster(sessionInfo);
   const playerSurface = surfaces
     ? surfaces[playerCarIdx]
     : typeof telemetry.PlayerTrackSurface === "number"
@@ -301,6 +270,20 @@ export function diffTrackGaps(
   if (checkpointDue) store.lastCheckpoint = playerOdometer;
 }
 
+/**
+ * The store as the cars-around-you step reads it (`road-cars.ts`, issue
+ * #1981): every car's odometer and trace at this tick's `SessionTime`. `null`
+ * when the store holds no car or the tick has no session time. The arrays are
+ * the store's own, so the view is valid only for the tick it was made on.
+ */
+export function readTrackGapTraces(store: Readonly<TrackGapsState>, telemetry: TelemetryData): RoadTraces | null {
+  const sessionTime = telemetry.SessionTime;
+
+  if (typeof sessionTime !== "number" || !Number.isFinite(sessionTime) || store.odometers.length === 0) return null;
+
+  return { sessionTime, progress: store.odometers, traces: store.traces };
+}
+
 /** What one side's computation reads. */
 type SideContext = {
   store: TrackGapsState;
@@ -335,32 +318,15 @@ function computeSide(ctx: SideContext, side: "ahead" | "behind"): GapNeighborSta
 
   // The forward lap fraction from the chaser to the leader, across the line
   // when it lies between them. Ahead the leader is the neighbour; behind it
-  // is the player. The lookup is where the chaser stands, translated onto
-  // the leader's own odometer: the leader's odometer minus that fraction.
+  // is the player.
   const separation = side === "ahead" ? (neighborDist - playerDist + 1) % 1 : (playerDist - neighborDist + 1) % 1;
+  const player = { trace: ctx.store.traces[ctx.playerCarIdx], progress: ctx.playerOdometer };
+  const neighbor = { trace: ctx.store.traces[idx], progress: neighborOdometer };
   const reading =
     side === "ahead"
-      ? readGapAt({
-          leaderTrace: ctx.store.traces[idx],
-          leaderProgress: neighborOdometer,
-          chaserTrace: ctx.store.traces[ctx.playerCarIdx],
-          chaserProgress: ctx.playerOdometer,
-          lookupProgress: neighborOdometer - separation,
-          separationLaps: separation,
-          sessionTime: ctx.sessionTime,
-          trackLengthMeters: ctx.trackLengthMeters,
-        })
-      : readGapAt({
-          leaderTrace: ctx.store.traces[ctx.playerCarIdx],
-          leaderProgress: ctx.playerOdometer,
-          chaserTrace: ctx.store.traces[idx],
-          chaserProgress: neighborOdometer,
-          lookupProgress: ctx.playerOdometer - separation,
-          separationLaps: separation,
-          sessionTime: ctx.sessionTime,
-          trackLengthMeters: ctx.trackLengthMeters,
-        });
-  const gapSeconds = reading.gapSeconds !== null && Number.isFinite(reading.gapSeconds) ? reading.gapSeconds : null;
+      ? readRoadGap(neighbor, player, separation, ctx.sessionTime, ctx.trackLengthMeters)
+      : readRoadGap(player, neighbor, separation, ctx.sessionTime, ctx.trackLengthMeters);
+  const gapSeconds = reading.gapSeconds;
   let trend: GapNeighborState["trend"] = null;
 
   if (reading.etaReading && gapSeconds !== null) {

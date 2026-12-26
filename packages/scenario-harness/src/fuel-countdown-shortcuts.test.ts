@@ -71,8 +71,8 @@ function presetNames(kind: "session" | "telemetry"): string[] {
 /** Every session preset the harness ships, read from the folder, so a new one is judged too. */
 const SESSION_PRESETS = presetNames("session");
 
-/** The two race presets: the only sessions "Enough fuel to finish" is heard in. */
-const RACE_PRESETS = ["race", "race-oval"];
+/** The race presets: the only sessions "Enough fuel to finish" is heard in. */
+const RACE_PRESETS = ["race", "race-oval", "race-multi-class"];
 
 const RUN_ID = "fuel-countdown-run";
 const RACE_COVERED_ID = "fuel-race-covered";
@@ -112,6 +112,7 @@ function stateWith(
         : ({ ...BOOT_TELEMETRY, SessionNum: translatorSessionNum } as TelemetryData),
     playerFinalLapStarted: options.playerFinalLapStarted ?? (isConnected ? false : null),
     translatorSubSessionId: null,
+    positionReadoutFree: true,
   };
 }
 
@@ -436,6 +437,7 @@ describe("the final-lap precondition against the running translator (issue #1702
       translatorTelemetry: getLatestTelemetry(),
       playerFinalLapStarted: isPlayerFinalLapStarted(),
       translatorSubSessionId: subSessionIdOf(readSimState()),
+      positionReadoutFree: true,
     };
   }
 

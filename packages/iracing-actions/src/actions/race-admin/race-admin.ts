@@ -69,6 +69,7 @@ import { requestCameraSwitch } from "@iracedeck/replay-engine";
 import { getGlobalColors, getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import z from "zod";
 
+import { sendCarNumber } from "../../shared/car-picks.js";
 import { confirmSelectIntent, getSelectIntent } from "../../shared/car-select-intent.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
@@ -820,7 +821,7 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
     // The waiter logs a send that fails and never rejects for one.
     void requestCameraSwitch(
       async () => {
-        const success = getCommands().camera.switchNum(carNumberRaw, 0, 0);
+        const success = sendCarNumber(carNumberRaw);
 
         if (!success) {
           this.logger.warn("Focus select: camera switch failed");

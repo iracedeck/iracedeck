@@ -130,6 +130,21 @@ export const EVENT_TEMPLATES = [
     data: {} satisfies SimEventMap["traffic.rejoinTowed"]["data"],
   },
   {
+    name: "incidentAhead.raised",
+    description:
+      "A car has stopped or crashed on the road ahead (issue #1978): the first car you reach, how many are there, " +
+      "how far ahead, the corners in between and the corner it is in (null without corner data); " +
+      "trigger: crash (within your range) / entered-range (you came up to it)",
+    data: {
+      carIdx: 12,
+      carCount: 2,
+      distanceMeters: 640,
+      cornersAhead: 1,
+      corner: { name: "Eau Rouge", slug: "eau-rouge" },
+      trigger: "crash",
+    },
+  },
+  {
     name: "traffic.pitExit",
     description:
       'Leaving the pits, whether a car reaches the exit blend when you do (issue #1113) — first 3 s short of the end of pit road, or as you leave a stall nearer the end than that (or past it already when the landmarks arrive late); again only when a different verdict holds for two evaluations in a row before the end of the blend, and never after the merge warning ("Watch for cars.", traffic.pitExitMerge) — verdict: clear / traffic; seconds: the nearest car\'s arrival relative to yours (negative before), not spoken',
@@ -432,6 +447,25 @@ export const EVENT_TEMPLATES = [
     description:
       "Effective position changed at a lap boundary (issue #569) — plumbing for future per-change race callouts",
     data: { lap: 5, position: 4, previousPosition: 5 },
+  },
+  {
+    name: "race.lapsRemaining.crossed",
+    description:
+      "The laps to go in a race the lap limit ends came down to a mark (issue #939): 400, 300, 200, 100, 50, 25, " +
+      "20, 15, 10, 5, 3 or 2. atHalfway marks the one the halfway event says too",
+    data: { count: 10, atHalfway: false },
+  },
+  {
+    name: "race.timeRemaining.crossed",
+    description:
+      "The time left in a race the clock ends came down to a mark (issue #939), in minutes: every full hour from " +
+      "1380 to 60, then 50, 40, 30, 20, 15, 10 and 5. atHalfway marks the one the halfway event says too",
+    data: { minutes: 30, atHalfway: false },
+  },
+  {
+    name: "race.halfway.crossed",
+    description: "The race is half done, by the limit that ends it (issue #939), with what is left in laps or minutes",
+    data: { unit: "minutes", remaining: 15 },
   },
   {
     name: "position.startSettled",

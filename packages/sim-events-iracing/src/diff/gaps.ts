@@ -163,7 +163,7 @@ export function sanitizeGapMinChangeSeconds(value: unknown): number {
 }
 
 /** Window (s) for measuring a car's recent progress rate. */
-const GAP_RATE_WINDOW_S = 3;
+export const GAP_RATE_WINDOW_S = 3;
 /**
  * ETA-regime switch (issue #933 follow-up: a stopped player's behind gap
  * froze while the pursuers physically closed): when the LEADING car of a
@@ -296,6 +296,47 @@ export function readGapAt(input: GapReadingInput): PairGapReading {
   return { gapSeconds: crossingGap, etaReading: false };
 }
 
+/** One car of a pair on the road, as {@link readRoadGap} reads it. */
+export type RoadGapCar = {
+  /** The car's progress→time trace, on its own scale (undefined = none recorded). */
+  trace: ReadonlyProgressTrace | undefined;
+  /** The car's progress now, on that same scale. */
+  progress: number;
+};
+
+/**
+ * The gap between two cars in road order, however many laps apart they are:
+ * the road form of {@link readGapAt}. Each car's progress may be on a scale of
+ * its own (a lap count a lap up or down, or an odometer), so the place where
+ * the chaser stands is found on the leader's trace as the leader's own
+ * progress less the stretch of road between the two.
+ *
+ * Shared by the track-order gaps outside a race (`track-gaps.ts`, issue
+ * #1515) and the cars around the player (`road-cars.ts`, issue #1981).
+ *
+ * @param separationLaps - The forward lap fraction from the chaser to the leader, across the line when it lies between them
+ */
+export function readRoadGap(
+  leader: RoadGapCar,
+  chaser: RoadGapCar,
+  separationLaps: number,
+  sessionTime: number,
+  trackLengthMeters: number | null,
+): PairGapReading {
+  const { gapSeconds, etaReading } = readGapAt({
+    leaderTrace: leader.trace,
+    leaderProgress: leader.progress,
+    chaserTrace: chaser.trace,
+    chaserProgress: chaser.progress,
+    lookupProgress: leader.progress - separationLaps,
+    separationLaps,
+    sessionTime,
+    trackLengthMeters,
+  });
+
+  return { gapSeconds: gapSeconds !== null && Number.isFinite(gapSeconds) ? gapSeconds : null, etaReading };
+}
+
 /** EMA smoothing factor for the display gap rate (~0.13 lap of memory). Display only. */
 const GAP_TREND_EMA_ALPHA = 0.15;
 /** Rate samples required before the display trend classifies. ~0.1 lap. */
@@ -326,8 +367,17 @@ export function resetTrendChain(chain: TrendChain): void {
  * goes backwards (tow, teleport) or is wider than
  * {@link GAP_TREND_MAX_STEP_LAPS} restarts the chain anchored on this
  * checkpoint; a single absurd rate is skipped as a glitch.
+ *
+ * @param maxRatePerLap - The fastest plausible rate, s/lap. The default suits
+ * cars of one class; a pair of different classes on a long lap closes faster
+ * than that all lap long, so its caller passes a bound of its own (#1981)
  */
-export function updateTrendChain(chain: TrendChain, progress: number, gapSeconds: number): void {
+export function updateTrendChain(
+  chain: TrendChain,
+  progress: number,
+  gapSeconds: number,
+  maxRatePerLap: number = GAP_TREND_MAX_RATE_S_PER_LAP,
+): void {
   const last = chain.lastCheckpoint;
   const checkpoint = { progress, gapSeconds };
 
@@ -350,9 +400,13 @@ export function updateTrendChain(chain: TrendChain, progress: number, gapSeconds
 
   // A single absurd sample is a data glitch (e.g. a trace discontinuity
   // after a blink) — skip it rather than poisoning the average.
-  if (!Number.isFinite(ratePerLap) || Math.abs(ratePerLap) > GAP_TREND_MAX_RATE_S_PER_LAP) return;
+  if (!Number.isFinite(ratePerLap) || Math.abs(ratePerLap) > maxRatePerLap) return;
 
-  chain.ema = chain.ema === null ? ratePerLap : chain.ema + GAP_TREND_EMA_ALPHA * (ratePerLap - chain.ema);
+  // A true rate past the ordinary bound counts as the bound: its direction is
+  // what matters, and a huge sample would outweigh the next half lap.
+  const sample = Math.max(-GAP_TREND_MAX_RATE_S_PER_LAP, Math.min(GAP_TREND_MAX_RATE_S_PER_LAP, ratePerLap));
+
+  chain.ema = chain.ema === null ? sample : chain.ema + GAP_TREND_EMA_ALPHA * (sample - chain.ema);
   chain.samples++;
 }
 

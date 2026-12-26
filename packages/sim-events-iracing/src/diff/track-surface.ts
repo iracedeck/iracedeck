@@ -55,6 +55,17 @@ export function isPitLaneSurface(surface: unknown): boolean {
 }
 
 /**
+ * Whether a car is on the circuit, the approach zone before pit road included:
+ * at some tracks the racing line runs through that zone (#1728), so a car there
+ * may be racing. `CarIdxOnPitRoad` must say it is not on pit road; without the
+ * flag the zone counts as the pits. Asked by the traffic speed measurement and
+ * the incident-ahead diff (#1978).
+ */
+export function isOnCircuitOrApproach(surface: unknown, onPitRoad: unknown): boolean {
+  return isRacingSurface(surface) || (surface === TrkLoc.AproachingPits && onPitRoad === false);
+}
+
+/**
  * Whether the player's car is in the pit lane: `OnPitRoad` is true, or
  * `PlayerTrackSurface` is a pit-lane surface ({@link isPitLaneSurface}).
  * Either read alone is enough, because the approach lane reads
