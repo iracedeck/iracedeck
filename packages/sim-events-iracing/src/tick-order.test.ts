@@ -137,6 +137,7 @@ vi.mock("./diff/damage.js", async (io) => harness.spy(await io(), { diffDamage: 
 vi.mock("./diff/caution.js", async (io) => harness.spy(await io(), { diffCaution: 4 }));
 vi.mock("./diff/opponent-pit.js", async (io) => harness.spy(await io(), { diffOpponentPit: 11 }));
 vi.mock("./diff/faster-class.js", async (io) => harness.spy(await io(), { diffFasterClass: 3 }));
+vi.mock("./diff/closing-car.js", async (io) => harness.spy(await io(), { diffClosingCar: 3 }));
 vi.mock("./diff/fastest-lap.js", async (io) => harness.spy(await io(), { diffFastestLap: 8 }));
 vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diffOpponentFlags: 12 }));
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));

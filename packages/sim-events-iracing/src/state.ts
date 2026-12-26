@@ -446,6 +446,28 @@ export function createFasterClassState(): FasterClassState {
   };
 }
 
+/** One side of the closing-car step: the nearest car there and what has been offered about it (issue #1199). */
+export type ClosingCarSide = {
+  /** The nearest car's approach; null = none. */
+  approachId: number | null;
+  /** Its gap (s) on the last tick; null = unknown. */
+  gapSeconds: number | null;
+  /** Consecutive ticks it has been close, without a jump in the gap. */
+  closeTicks: number;
+  /** `SessionTime` when it was last published; null = not yet. */
+  offeredAt: number | null;
+};
+
+/** The nearest car on each side, as `diff/closing-car.ts` follows it (issue #1199). */
+export type ClosingCarState = { ahead: ClosingCarSide; behind: ClosingCarSide };
+
+/** No car near yet (issue #1199). */
+export function createClosingCarState(): ClosingCarState {
+  const side = (): ClosingCarSide => ({ approachId: null, gapSeconds: null, closeTicks: 0, offeredAt: null });
+
+  return { ahead: side(), behind: side() };
+}
+
 /**
  * Every car's crossing-time trace (issue #1572, `diff/car-progress.ts`): the
  * traces the gap model reads (issue #933), written by `stepCarProgress` alone,
@@ -3388,6 +3410,8 @@ export type TranslatorState = {
   roadCars: RoadCarsState;
   /** See {@link FasterClassState}. Reset per session and at a disconnect; kept over a replay glance. */
   fasterClass: FasterClassState;
+  /** See {@link ClosingCarState}. Wiped with the rest of the state on a replay glance. */
+  closingCar: ClosingCarState;
 
   // ── Pit-lane landmarks (issue #1112) ───────────────────────────────────
   /** See {@link PitLaneLandmarksState}. Wiped with the rest of the state on a replay glance. */
@@ -3990,6 +4014,7 @@ export function createInitialState(): TranslatorState {
     trackGaps: createTrackGapsState(),
     roadCars: createRoadCarsState(),
     fasterClass: createFasterClassState(),
+    closingCar: createClosingCarState(),
 
     pitLaneLandmarks: createPitLaneLandmarksState(),
     trafficArrival: createTrafficArrivalState(),

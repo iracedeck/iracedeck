@@ -133,10 +133,13 @@ export function diffFasterClass(
     (car) => isFollowUpNear(car, slice.cars[car.carIdx]) && !isFollowUpSaidAhead(slice, car.gapSeconds, now),
   );
 
-  const call = (carIdx: number, kind: TrafficFasterClassCall, seconds: number, followers: number[]): void => {
+  const call = (car: RoadCar, kind: TrafficFasterClassCall, seconds: number, followers: RoadCar[]): void => {
     mayCall = false;
     slice.lastCallAt = now;
-    emit({ event: "traffic.fasterClassClosing", data: { carIdx, call: kind, seconds, followers } });
+    emit({
+      event: "traffic.fasterClassClosing",
+      data: { ...idsOf(car), call: kind, seconds, followers: followers.map(idsOf) },
+    });
   };
 
   // Nearest first, so a group is judged from its leader.
@@ -164,22 +167,22 @@ export function diffFasterClass(
           };
         }
 
-        call(
-          car.carIdx,
-          "notice",
-          Math.round(gapSeconds),
-          followers.map(({ carIdx }) => carIdx),
-        );
+        call(car, "notice", Math.round(gapSeconds), followers);
       }
     } else if (isFollowUpDue(car, gapSeconds, memory)) {
       if (isFollowUpSaidAhead(slice, gapSeconds, now)) {
         memory.followedUp = true;
       } else if (mayCall) {
         memory.followedUp = true;
-        call(car.carIdx, "followUp", FASTER_CLASS_FOLLOW_UP_S, []);
+        call(car, "followUp", FASTER_CLASS_FOLLOW_UP_S, []);
       }
     }
   }
+}
+
+/** Which car, and in which of its approaches. */
+function idsOf({ carIdx, approachId }: RoadCar): { carIdx: number; approachId: number } {
+  return { carIdx, approachId };
 }
 
 /**

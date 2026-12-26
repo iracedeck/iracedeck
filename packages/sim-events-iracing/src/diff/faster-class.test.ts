@@ -54,7 +54,7 @@ function driver(noticeSeconds = 10) {
         ...context,
       },
       ({ data: { carIdx, call, seconds, followers } }) =>
-        void calls.push([carIdx, call, seconds, ...followers.map((idx) => `+${idx}`)].join(" ")),
+        void calls.push([carIdx, call, seconds, ...followers.map((car) => `+${car.carIdx}`)].join(" ")),
     );
   }
 
