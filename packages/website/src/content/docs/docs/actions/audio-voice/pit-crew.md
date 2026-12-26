@@ -491,7 +491,7 @@ The status is also silent while a [full-course caution](#full-course-caution) is
 
 ## Halfway (races)
 
-Once per race, at the middle of it, the Race Engineer says so and adds about how much is left: *"We're about halfway through the race. We have about fifteen laps left."* Whether that is laps or time follows the limit that ends the race, and the amount is rounded to a number the voice has. With less than five minutes or more than 210 laps left, you hear only the first sentence.
+Once per race, at the middle of it, the Race Engineer says so and adds about how much is left: *"We're about halfway through the race. We have about fifteen laps left."* Whether that is laps or time follows the limit that ends the race, and the amount is rounded to a number the voice has. When none is close enough, as with less than five minutes left, you hear only the first sentence.
 
 You don't hear it in a race whose length isn't known, or when you join after the middle.
 

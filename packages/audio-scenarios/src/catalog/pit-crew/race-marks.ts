@@ -270,12 +270,10 @@ type HalfwayData = SimEventOf<"race.halfway.crossed">["data"];
 
 const halfwayOf = (e: SimEventOf<SimEventName>): HalfwayData => (e as SimEventOf<"race.halfway.crossed">).data;
 
-/**
- * How far the count may have moved while the call waited: a tenth of the laps,
- * or a minute. "About fifteen laps" still holds with fourteen left, and a
- * larger jump means the race was extended or cut short.
- */
-const HALFWAY_LAPS_TOLERANCE = 0.1;
+/** How far off "about" may be, as a share of the number: "about fifteen laps" holds with fourteen left. */
+const ABOUT = 0.1;
+
+/** How far the clock may have moved off the amount: its rounding, and the wait for the radio. */
 const HALFWAY_TIME_TOLERANCE_S = 60;
 
 function stillAboutHalfway(deps: RaceMarkContractDeps): SpeakGate {
@@ -290,7 +288,7 @@ function stillAboutHalfway(deps: RaceMarkContractDeps): SpeakGate {
       if (unit === "laps") {
         const left = resolveLapsRemaining(telemetry);
 
-        return left === null || Math.abs(remaining - left) <= remaining * HALFWAY_LAPS_TOLERANCE;
+        return left === null || Math.abs(remaining - left) <= remaining * ABOUT;
       }
 
       const left = resolveTimeRemainingS(telemetry);
@@ -300,14 +298,21 @@ function stillAboutHalfway(deps: RaceMarkContractDeps): SpeakGate {
   };
 }
 
-/** The halfway contract, scheduled like the marks. */
+/**
+ * The halfway contract, scheduled like the marks but for a cut: it is called
+ * once per race and a mark may have been left to it, so a cut line comes back.
+ * An approximate amount stands the wait a mark's exact number does not.
+ */
 export function buildRaceHalfwayContract(deps: RaceMarkContractDeps): ScenarioContract {
-  return raceMarkContract(
-    "halfway",
-    { event: "race.halfway.crossed", where: createLiveRaceCar(deps.getSessionClass) },
-    "The race is half done, by its laps or its clock, whichever ends it, while you are live in the car. Once per race.",
-    stillAboutHalfway(deps),
-  );
+  return {
+    ...raceMarkContract(
+      "halfway",
+      { event: "race.halfway.crossed", where: createLiveRaceCar(deps.getSessionClass) },
+      "The race is half done, by its laps or its clock, whichever ends it, while you are live in the car. Once per race.",
+      stillAboutHalfway(deps),
+    ),
+    dropWhenCut: false,
+  };
 }
 
 /** The opening line the bundled scripts address directly. */
@@ -317,27 +322,31 @@ const RACE_HALFWAY_GROUP = "race-halfway";
 
 const oneByOne = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-/** The amounts with a line of their own, ascending; "about" covers the ones between. */
+/**
+ * The amounts with a line of their own, ascending. Every mark that can fall on
+ * the middle of a race (up to 12 hours, half of the longest one) is among them,
+ * since the mark stays quiet for this call and its number must still be said.
+ */
 export const HALFWAY_AMOUNTS: Readonly<Record<HalfwayData["unit"], readonly number[]>> = {
-  laps: [...oneByOne(2, 30), 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 200],
-  minutes: [...oneByOne(5, 30), 35, 40, 45, 50, 55, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480, 600, 720],
+  laps: [...oneByOne(2, 30), 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 300, 400],
+  minutes: [
+    ...oneByOne(5, 30),
+    ...[35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480, 540, 600, 660, 720],
+  ],
 };
-
-/** Under this many minutes, or over this many laps, the nearest line is too far off to be "about". */
-export const HALFWAY_AMOUNT_MIN_MINUTES = 5;
-export const HALFWAY_AMOUNT_MAX_LAPS = 210;
 
 const amountBase = (unit: HalfwayData["unit"], amount: number): string => `${unit}-${amount}`;
 
-/** The base of the line for what is left, the nearest recorded amount (the lower of two as near), or `null` for none. */
+/**
+ * The base of the line for what is left: the nearest recorded amount (the lower
+ * of two as near), or `null` when even that is too far off to be {@link ABOUT}.
+ */
 export function halfwayAmountBase({ unit, remaining }: HalfwayData): string | null {
-  if (unit === "laps" ? remaining > HALFWAY_AMOUNT_MAX_LAPS : remaining < HALFWAY_AMOUNT_MIN_MINUTES) return null;
-
   const nearest = HALFWAY_AMOUNTS[unit].reduce((best, amount) =>
     Math.abs(amount - remaining) < Math.abs(best - remaining) ? amount : best,
   );
 
-  return amountBase(unit, nearest);
+  return Math.abs(nearest - remaining) <= remaining * ABOUT ? amountBase(unit, nearest) : null;
 }
 
 /** Every pool `raceMarks.halfwayLeft` can name. */
@@ -373,7 +382,7 @@ export function registerRaceMarksVocabulary(engine: IScenarioEngine): void {
 
       return base === null ? null : poolRef(RACE_HALFWAY_GROUP, base);
     },
-    `What is left at halfway, as one whole line from the race-halfway group: "We have about fifteen laps left." The number is the nearest one recorded. Null under ${HALFWAY_AMOUNT_MIN_MINUTES} minutes or over ${HALFWAY_AMOUNT_MAX_LAPS} laps, so keep it in an optional clause.`,
+    `What is left at halfway, as one whole line from the race-halfway group: "We have about fifteen laps left." The number is the nearest one recorded. Null when none is within ${ABOUT * 100} percent of it, such as under five minutes, so keep it in an optional clause.`,
     { draws: RACE_HALFWAY_CLIP_DRAWS },
   );
 }

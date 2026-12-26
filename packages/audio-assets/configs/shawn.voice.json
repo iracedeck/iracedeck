@@ -1056,8 +1056,20 @@
         "text": "About a hundred and fifty laps left."
       },
       {
+        "name": "laps-175-01",
+        "text": "About a hundred and seventy five laps left."
+      },
+      {
         "name": "laps-200-01",
         "text": "About two hundred laps left."
+      },
+      {
+        "name": "laps-300-01",
+        "text": "About three hundred laps left."
+      },
+      {
+        "name": "laps-400-01",
+        "text": "About four hundred laps left."
       },
       {
         "name": "minutes-5-01",
@@ -1196,6 +1208,10 @@
         "text": "About an hour and a half left."
       },
       {
+        "name": "minutes-105-01",
+        "text": "About an hour and three quarters left."
+      },
+      {
         "name": "minutes-120-01",
         "text": "About two hours left."
       },
@@ -1206,6 +1222,10 @@
       {
         "name": "minutes-180-01",
         "text": "About three hours left."
+      },
+      {
+        "name": "minutes-210-01",
+        "text": "About three and a half hours left."
       },
       {
         "name": "minutes-240-01",
@@ -1220,12 +1240,24 @@
         "text": "About six hours left."
       },
       {
+        "name": "minutes-420-01",
+        "text": "About seven hours left."
+      },
+      {
         "name": "minutes-480-01",
         "text": "About eight hours left."
       },
       {
+        "name": "minutes-540-01",
+        "text": "About nine hours left."
+      },
+      {
         "name": "minutes-600-01",
         "text": "About ten hours left."
+      },
+      {
+        "name": "minutes-660-01",
+        "text": "About eleven hours left."
       },
       {
         "name": "minutes-720-01",
@@ -32427,7 +32459,7 @@
       ]
     },
     "pit-crew.race-halfway": {
-      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then about how much is left. The amount is optional because the opening line is a whole sentence of its own, and a race with under five minutes or more than 210 laps left at halfway has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then about how much is left. The amount is optional because the opening line is a whole sentence of its own, and a race with no recorded amount close enough, such as one with under five minutes left at halfway, has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
       "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
       "sequence": ["pool:race-marks/halfway", { "optional": ["{{raceMarks.halfwayLeft}}"] }]
     },

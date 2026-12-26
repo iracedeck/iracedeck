@@ -599,13 +599,14 @@ describe("halfway contract (issue #1977)", () => {
   const lapsLeft = (laps: number): TelemetryData => ({ SessionLapsRemainEx: laps }) as TelemetryData;
   const timeLeft = (seconds: number): TelemetryData => ({ SessionTimeRemain: seconds }) as TelemetryData;
 
-  it("is scheduled like the marks it shares the radio with", () => {
+  it("is scheduled like the marks it shares the radio with, but comes back after a cut", () => {
     const [lapMark] = buildRaceLapsLeftContracts(deps);
     const { id, family, supersedeGroup, weight, queueable, dropWhenCut, maxQueueWaitMs } =
       buildRaceHalfwayContract(deps);
 
     expect(id).toBe(RACE_HALFWAY_SCENARIO_ID);
-    expect(lapMark).toMatchObject({ family, supersedeGroup, weight, queueable, dropWhenCut, maxQueueWaitMs });
+    expect(dropWhenCut).toBe(false);
+    expect(lapMark).toMatchObject({ family, supersedeGroup, weight, queueable, maxQueueWaitMs });
   });
 
   describe("spoken", () => {
@@ -634,6 +635,29 @@ describe("halfway contract (issue #1977)", () => {
       flush(audio);
 
       expect(voiceClipsPlayed()).toEqual([OPENING, amountClip(base)]);
+    });
+
+    it("is said again after an interrupt cut it, since a mark may have been left to it", () => {
+      engine.defineScenario({
+        id: "test.alongside",
+        channel: AudioChannel.Voice,
+        bus: AudioBus.Voice,
+        base: "voice/{voice}",
+        weight: WEIGHT.PROXIMITY,
+        interrupt: true,
+        sequence: [{ clip: "test/chatter-01.mp3" }],
+      });
+      halfway("laps", 15);
+      audio._triggerChannelEnd(AudioChannel.SFX); // the open tick; the opening line is now playing
+      engine.fire("test.alongside");
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([
+        OPENING,
+        `voice/${VOICE}/test/chatter-01.mp3`,
+        OPENING,
+        amountClip("laps-15"),
+      ]);
     });
 
     it("says the opening line alone when there is no line for the amount", () => {
@@ -734,15 +758,30 @@ describe("halfway contract (issue #1977)", () => {
     ["laps", 32, "laps-30"],
     ["laps", 33, "laps-35"],
     ["laps", 55, "laps-50"],
-    ["laps", 210, "laps-200"],
-    ["laps", 211, null],
+    ["laps", 220, "laps-200"],
+    ["laps", 240, null],
+    ["laps", 440, "laps-400"],
+    ["laps", 450, null],
     ["minutes", 4, null],
     ["minutes", 5, "minutes-5"],
     ["minutes", 58, "minutes-60"],
-    ["minutes", 105, "minutes-90"],
+    ["minutes", 105, "minutes-105"],
+    ["minutes", 135, null],
     ["minutes", 719, "minutes-720"],
   ] as const)("picks the nearest recorded amount: %s, %i", (unit, remaining, base) => {
     expect(halfwayAmountBase({ unit, remaining })).toBe(base);
+  });
+
+  it("has a line for the very number of every mark that can fall on the middle of a race", () => {
+    const longestHalf = 12 * 60;
+
+    for (const count of RACE_LAPS_REMAINING_MARKS) {
+      expect(halfwayAmountBase({ unit: "laps", remaining: count })).toBe(`laps-${count}`);
+    }
+
+    for (const minutes of RACE_TIME_REMAINING_MARKS.filter((mark) => mark <= longestHalf)) {
+      expect(halfwayAmountBase({ unit: "minutes", remaining: minutes })).toBe(`minutes-${minutes}`);
+    }
   });
 
   it("lists its amounts in ascending order, which the nearest pick's tie rests on", () => {

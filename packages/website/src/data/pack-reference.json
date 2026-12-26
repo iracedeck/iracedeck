@@ -3533,7 +3533,7 @@
       "speakGate": "Dropped if what is left has moved well off the amount said while it waited for the radio.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then about how much is left. The amount is optional because the opening line is a whole sentence of its own, and a race with under five minutes or more than 210 laps left at halfway has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then about how much is left. The amount is optional because the opening line is a whole sentence of its own, and a race with no recorded amount close enough, such as one with under five minutes left at halfway, has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
       "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
       "skip": false,
       "references": {
@@ -6333,7 +6333,7 @@
       },
       {
         "name": "raceMarks.halfwayLeft",
-        "description": "What is left at halfway, as one whole line from the race-halfway group: \"We have about fifteen laps left.\" The number is the nearest one recorded. Null under 5 minutes or over 210 laps, so keep it in an optional clause.",
+        "description": "What is left at halfway, as one whole line from the race-halfway group: \"We have about fifteen laps left.\" The number is the nearest one recorded. Null when none is within 10 percent of it, such as under five minutes, so keep it in an optional clause.",
         "usedBy": [
           "pit-crew.race-halfway"
         ]
