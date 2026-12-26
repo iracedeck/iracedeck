@@ -342,6 +342,7 @@ const SLICE_READS_ALLOWED: SliceReadAllowList = {
 const SLICE_KEYS = [
   "flags",
   "trackGaps",
+  "roadCars",
   "pitLaneLandmarks",
   "trafficArrival",
   "trafficRejoin",

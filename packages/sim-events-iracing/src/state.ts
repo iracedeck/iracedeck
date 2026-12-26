@@ -292,6 +292,111 @@ export function createTrackGapsState(): TrackGapsState {
   };
 }
 
+/** A car near the player on the road, as the cars-around-you step reads it (issue #1981). */
+export type RoadCar = {
+  carIdx: number;
+  /** Which way round the lap the car is nearer to the player. */
+  side: "ahead" | "behind";
+  /** The road gap in seconds, however many laps apart the two are; null while the traces can't say. */
+  gapSeconds: number | null;
+  /** Whether the gap is shrinking, growing or holding; null until about a tenth of a lap has been measured. */
+  trend: GapTrendDirection | null;
+  /**
+   * The car's approach, for a call made once in it. It changes when the car has
+   * gone away again, possibly several times while it does, when either car has
+   * been out of the world, or when the car has another driver. A pit stop ends
+   * it only through the gap it costs; `diff/road-cars.ts` has the player's
+   * exceptions. Never reused while the translator lives.
+   */
+  approachId: number;
+  /**
+   * The front car of the two is stopped or crawling, so `gapSeconds` is the
+   * time the one behind needs to reach it at its pace now.
+   */
+  leaderCrawling: boolean;
+};
+
+/** The cars around the player on the road (issue #1981). */
+export type RoadCars = {
+  /** The nearest car ahead on the racing surface; null = none within half a lap. */
+  ahead: RoadCar | null;
+  /** The nearest car behind on the racing surface; null = none within half a lap. */
+  behind: RoadCar | null;
+  /** Every faster-class car up to `ROAD_FASTER_WINDOW_S` behind, or half a lap where that is less, nearest first. */
+  fasterBehind: readonly RoadCar[];
+};
+
+/** What the cars-around-you step remembers about one car (issue #1981). */
+export type RoadCarMemory = {
+  approachId: number;
+  /** The smallest gap (s) that has held in this approach; null = none has yet. */
+  closest: number | null;
+  /** The run of readings nearer than `closest`: how many ticks, and the widest of them (s). */
+  nearer: { ticks: number; widest: number };
+  /** The car's `UserID` when last read; null = not read yet. */
+  userId: number | null;
+  /** Consecutive ticks the gap has read far enough to end the approach. */
+  farTicks: number;
+  /** `SessionTime` since which one of the pair has been off the road; null = both are on it. */
+  absentSince: number | null;
+  /** The car's progress when last on pit road, standing or crawling: its trace gives no gap from before it. */
+  roadFrom: number | null;
+  /** The side the trend was measured on; null = no trend. */
+  side: "ahead" | "behind" | null;
+  trend: TrendChain;
+};
+
+/** A car seen for the first time, or kept through a replay glance (issue #1981). */
+export function createRoadCarMemory(
+  approachId: number,
+  closest: number | null = null,
+  userId: number | null = null,
+): RoadCarMemory {
+  return {
+    approachId,
+    closest,
+    nearer: { ticks: 0, widest: 0 },
+    userId,
+    farTicks: 0,
+    absentSince: null,
+    roadFrom: null,
+    side: null,
+    trend: { lastCheckpoint: null, ema: null, samples: 0 },
+  };
+}
+
+/** The cars around the player on the road (issue #1981, `diff/road-cars.ts`). Holds no trace of its own. */
+export type RoadCarsState = {
+  /** Per car, sparse-indexed by carIdx. */
+  cars: (RoadCarMemory | undefined)[];
+  /** The player's progress and the `SessionTime` at the last trend checkpoint; null = none since the last break. */
+  lastCheckpoint: { progress: number; time: number } | null;
+  /** This tick's answer; null = the player is not on the road, or nothing could be measured. */
+  live: RoadCars | null;
+  /** Set by a replay glance until the player is next placed: on pit road then, they had left the car. */
+  backFromReplay: boolean;
+};
+
+/** An empty cars-around-you slice (issue #1981). */
+export function createRoadCarsState(): RoadCarsState {
+  return { cars: [], lastCheckpoint: null, live: null, backFromReplay: false };
+}
+
+/**
+ * The part of a {@link RoadCarsState} a replay glance keeps (issue #1981):
+ * each car's approach, so looking at a replay does not make the car beside the
+ * player new. A garage visit wipes the state too, and ends every approach when
+ * the player is back on pit road (`backFromReplay`). The measurements go,
+ * because the wipe empties the traces they were read from.
+ */
+export function resetRoadCarsForReplay(slice: RoadCarsState): RoadCarsState {
+  return {
+    ...createRoadCarsState(),
+    backFromReplay: true,
+    cars: slice.cars.map((car) => car && createRoadCarMemory(car.approachId, car.closest, car.userId)),
+  };
+}
+
 /**
  * Every car's crossing-time trace (issue #1572, `diff/car-progress.ts`): the
  * traces the gap model reads (issue #933), written by `stepCarProgress` alone,
@@ -3194,6 +3299,10 @@ export type TranslatorState = {
   /** See {@link TrackGapsState}. Wiped with the rest of the state on a replay glance. */
   trackGaps: TrackGapsState;
 
+  // ── The cars around the player on the road (issue #1981) ───────────────
+  /** See {@link RoadCarsState}. A replay glance keeps the approaches ({@link resetRoadCarsForReplay}). */
+  roadCars: RoadCarsState;
+
   // ── Pit-lane landmarks (issue #1112) ───────────────────────────────────
   /** See {@link PitLaneLandmarksState}. Wiped with the rest of the state on a replay glance. */
   pitLaneLandmarks: PitLaneLandmarksState;
@@ -3789,6 +3898,7 @@ export function createInitialState(): TranslatorState {
     gapThresholdArmedBehind: false,
 
     trackGaps: createTrackGapsState(),
+    roadCars: createRoadCarsState(),
 
     pitLaneLandmarks: createPitLaneLandmarksState(),
     trafficArrival: createTrafficArrivalState(),

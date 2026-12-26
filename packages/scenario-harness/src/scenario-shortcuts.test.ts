@@ -1844,7 +1844,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     // is taken out inside one too (#1925), the four approach-zone buttons
     // (#1728), and since #1952 the three race-lap position buttons and the
     // three older caution buttons, for their race order, and "Limiter off on
-    // pit road", which takes its car off it, and no other.
+    // pit road", which takes its car off it, and the two retirement buttons, for
+    // their race order (#1874), and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-off-no-refuel",
       "auto-fuel-off-refuel",
@@ -1871,6 +1872,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "live-view-exit-keeps-race-result",
       "opponent-pit-leader-clip",
       "opponent-pit-leader-entry",
+      "overtake-gained-class-retirement",
+      "overtake-gained-retirement",
       "overtake-pitted-car",
       "overtake-pitted-cars",
       "pit-approach-clip",

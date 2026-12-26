@@ -198,8 +198,12 @@ describe("which shortcuts reach a position readout", () => {
   });
 
   it("refuses inside the shared position window exactly the shortcuts whose only line is dropped there (#1952)", () => {
-    // The overtake buttons are left out: their reaction is heard in the window too.
-    const expected = refusedInWindow.filter((id) => !AT_SPEED_WRAPPED.has(id));
+    // The overtake buttons are left out: their reaction is heard in the window too, but for a
+    // place gained on a retirement, which has no reaction (#1874).
+    const readoutOnly = (id: string): boolean =>
+      (SCENARIO_SHORTCUTS.find((s) => s.id === id)?.data as { fromRetirement?: boolean } | undefined)
+        ?.fromRetirement === true;
+    const expected = refusedInWindow.filter((id) => !AT_SPEED_WRAPPED.has(id) || readoutOnly(id));
 
     expect(expected.length).toBeGreaterThan(0);
     expect(
@@ -275,6 +279,7 @@ describe("what a shortcut leaves the next one (issue #1952)", () => {
 
       expect(left.OnPitRoad).not.toBe(true);
       expect(left).not.toHaveProperty("CarIdxLapCompleted");
+      expect(left).not.toHaveProperty("CarIdxClass");
     },
   );
 });
