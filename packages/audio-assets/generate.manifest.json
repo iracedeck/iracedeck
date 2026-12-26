@@ -80042,6 +80042,134 @@
       "textPreview": "Gained places on pitted cars.",
       "generatedAt": "2026-12-07T18:35:16.931Z",
       "requestId": "VXFtARQQO4SF6oKN0Mw3"
+    },
+    "voice/default/gap/ahead-closing-intro-01.mp3": {
+      "hash": "c776b42290efc61c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're gaining on",
+      "generatedAt": "2026-12-26T08:14:37.379Z",
+      "requestId": "0cXTIz1lEPyaFkc0EBmh"
+    },
+    "voice/default/gap/ahead-closing-intro-02.mp3": {
+      "hash": "fc301ea06e6e6774",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Good pace. We're closing on",
+      "generatedAt": "2026-12-26T08:14:38.967Z",
+      "requestId": "1dlSbUTY5PIoeqWfcEke"
+    },
+    "voice/default/gap/ahead-opening-intro-01.mp3": {
+      "hash": "ef81300703cfee40",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're losing touch with",
+      "generatedAt": "2026-12-26T08:14:40.078Z",
+      "requestId": "EdmG2KYKXm5rr8pngOfl"
+    },
+    "voice/default/gap/ahead-opening-intro-02.mp3": {
+      "hash": "3a3e2bd15d56f89b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're losing time to",
+      "generatedAt": "2026-12-26T08:14:40.882Z",
+      "requestId": "OjjvEcHIgIP7xPzinbuZ"
+    },
+    "voice/default/gap/behind-closing-intro-01.mp3": {
+      "hash": "2b8c868348432479",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Closing in behind us is",
+      "generatedAt": "2026-12-26T08:14:41.876Z",
+      "requestId": "Z1cA0b8WT5cwBWHAb4vZ"
+    },
+    "voice/default/gap/behind-closing-intro-02.mp3": {
+      "hash": "ff151e78dcc1733d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Keep your head down. We're being caught by",
+      "generatedAt": "2026-12-26T08:14:42.944Z",
+      "requestId": "rYHpRxcGm5zkbWErNtj1"
+    },
+    "voice/default/gap/behind-opening-intro-01.mp3": {
+      "hash": "f96f585a8524afbe",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're pulling away from",
+      "generatedAt": "2026-12-26T08:14:44.050Z",
+      "requestId": "DFi9dNmERYLZa5CmVPKO"
+    },
+    "voice/default/gap/behind-opening-intro-02.mp3": {
+      "hash": "019ab75a59d46528",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Good. We're dropping",
+      "generatedAt": "2026-12-26T08:14:45.092Z",
+      "requestId": "wrLzUQa0N7TdeA8YIAJ1"
+    },
+    "voice/default/gap/threshold-ahead-intro-01.mp3": {
+      "hash": "d2b86179b66c39cc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We've caught up to",
+      "generatedAt": "2026-12-26T08:14:46.082Z",
+      "requestId": "m4vC4aUYLCLtYOJrZTKK"
+    },
+    "voice/default/gap/threshold-behind-intro-01.mp3": {
+      "hash": "6bec500f1f2cf5ac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right with us now is",
+      "generatedAt": "2026-12-26T08:14:47.574Z",
+      "requestId": "klHu2h7IX7dqMc5Wef2D"
+    },
+    "voice/shawn/gap/ahead-closing-intro-01.mp3": {
+      "hash": "931ce74607d96d1a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Catching up to",
+      "generatedAt": "2026-12-26T08:14:48.443Z",
+      "requestId": "caP4KH0yU5OhLmOeB3Rz"
+    },
+    "voice/shawn/gap/ahead-opening-intro-01.mp3": {
+      "hash": "a3d8deed4a3687e8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Losing touch with",
+      "generatedAt": "2026-12-26T08:14:49.219Z",
+      "requestId": "zDe3QtBR3V6Oz9NEhnnu"
+    },
+    "voice/shawn/gap/behind-closing-intro-01.mp3": {
+      "hash": "b08f215fc8cdf0ad",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Being caught by",
+      "generatedAt": "2026-12-26T08:14:50.124Z",
+      "requestId": "P2aoZ0Ag9f5E3kCERMRM"
+    },
+    "voice/shawn/gap/behind-opening-intro-01.mp3": {
+      "hash": "a8ca7736a44a5ebf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Pulling away from",
+      "generatedAt": "2026-12-26T08:14:51.354Z",
+      "requestId": "QBpfwEhT5CJ5P64vuU99"
+    },
+    "voice/shawn/gap/threshold-ahead-intro-01.mp3": {
+      "hash": "4984fdefe5e8f0cc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Caught up to",
+      "generatedAt": "2026-12-26T08:14:52.108Z",
+      "requestId": "7LcfGpMlyiEZiZU8o00o"
+    },
+    "voice/shawn/gap/threshold-behind-intro-01.mp3": {
+      "hash": "5b2a6182db097326",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right behind us is",
+      "generatedAt": "2026-12-26T08:14:52.977Z",
+      "requestId": "wi1jVkcbLtIybkNrGBIo"
     }
   }
 }

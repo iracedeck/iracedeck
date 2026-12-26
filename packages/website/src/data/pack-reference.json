@@ -32881,6 +32881,23 @@
           "playedBy": null
         },
         {
+          "base": "ahead-closing-intro",
+          "texts": [
+            "We're gaining on",
+            "Good pace. We're closing on"
+          ],
+          "takes": 2,
+          "usedBy": [],
+          "viaVar": [
+            "fastestLap.gapIntro",
+            "gap.line",
+            "gap.lineIntro",
+            "gap.readoutIntro",
+            "gap.thresholdLine"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "ahead-opening",
           "texts": [
             "The car ahead is pulling away from us.",
@@ -32891,6 +32908,23 @@
           "viaVar": [
             "fastestLap.gapIntro",
             "gap.line",
+            "gap.readoutIntro",
+            "gap.thresholdLine"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "ahead-opening-intro",
+          "texts": [
+            "We're losing touch with",
+            "We're losing time to"
+          ],
+          "takes": 2,
+          "usedBy": [],
+          "viaVar": [
+            "fastestLap.gapIntro",
+            "gap.line",
+            "gap.lineIntro",
             "gap.readoutIntro",
             "gap.thresholdLine"
           ],
@@ -32913,6 +32947,23 @@
           "playedBy": null
         },
         {
+          "base": "behind-closing-intro",
+          "texts": [
+            "Closing in behind us is",
+            "Keep your head down. We're being caught by"
+          ],
+          "takes": 2,
+          "usedBy": [],
+          "viaVar": [
+            "fastestLap.gapIntro",
+            "gap.line",
+            "gap.lineIntro",
+            "gap.readoutIntro",
+            "gap.thresholdLine"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "behind-opening",
           "texts": [
             "We're pulling away from the car behind.",
@@ -32923,6 +32974,23 @@
           "viaVar": [
             "fastestLap.gapIntro",
             "gap.line",
+            "gap.readoutIntro",
+            "gap.thresholdLine"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "behind-opening-intro",
+          "texts": [
+            "We're pulling away from",
+            "Good. We're dropping"
+          ],
+          "takes": 2,
+          "usedBy": [],
+          "viaVar": [
+            "fastestLap.gapIntro",
+            "gap.line",
+            "gap.lineIntro",
             "gap.readoutIntro",
             "gap.thresholdLine"
           ],
@@ -32959,6 +33027,22 @@
           "playedBy": null
         },
         {
+          "base": "threshold-ahead-intro",
+          "texts": [
+            "We've caught up to"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fastestLap.gapIntro",
+            "gap.line",
+            "gap.readoutIntro",
+            "gap.thresholdIntro",
+            "gap.thresholdLine"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "threshold-behind",
           "texts": [
             "The car behind is right with us."
@@ -32969,6 +33053,22 @@
             "fastestLap.gapIntro",
             "gap.line",
             "gap.readoutIntro",
+            "gap.thresholdLine"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "threshold-behind-intro",
+          "texts": [
+            "Right with us now is"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fastestLap.gapIntro",
+            "gap.line",
+            "gap.readoutIntro",
+            "gap.thresholdIntro",
             "gap.thresholdLine"
           ],
           "playedBy": null
