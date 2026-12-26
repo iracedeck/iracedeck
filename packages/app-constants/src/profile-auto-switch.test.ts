@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   PROFILE_AUTO_SWITCH_ENABLED_KEY,
+  PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY,
   PROFILE_FOR_SESSION_KIND_KEYS,
   PROFILE_SWITCH_SESSION_KIND_LABELS,
   PROFILE_SWITCH_SESSION_KINDS,
@@ -14,6 +15,10 @@ describe("profile auto-switch constants (issue #1111)", () => {
 
   it("keeps the toggle's setting key", () => {
     expect(PROFILE_AUTO_SWITCH_ENABLED_KEY).toBe("profileAutoSwitchEnabled");
+  });
+
+  it("keeps the left-out decks' setting key (issue #1969)", () => {
+    expect(PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY).toBe("profileAutoSwitchExcludedDecks");
   });
 
   it("keeps each session kind's setting key", () => {

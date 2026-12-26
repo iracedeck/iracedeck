@@ -151,7 +151,9 @@ describe("createElgatoExtension", () => {
     const { sd, adapter } = fakes([]);
     const { sim, tick } = fakeSim();
 
-    const enabled = { profileAutoSwitchEnabled: true } as ReturnType<typeof getGlobalSettings>;
+    const enabled = { profileAutoSwitchEnabled: true, profileAutoSwitchExcludedDecks: [] } as unknown as ReturnType<
+      typeof getGlobalSettings
+    >;
 
     // Two ticks read the settings twice; the Once forms leave nothing behind for later tests.
     vi.mocked(getGlobalSettings).mockReturnValueOnce(enabled).mockReturnValueOnce(enabled);
@@ -180,24 +182,26 @@ describe("createElgatoExtension", () => {
     expect(sim.onSimTerminated).not.toHaveBeenCalled();
   });
 
-  it("switches each connected deck to its variant of the mapped profile, on page 0, through the switcher's history", () => {
+  it("switches each connected deck to its variant of the mapped profile, on page 0, through the switcher's history, a left-out deck aside (#1969)", () => {
     const { sd, adapter } = fakes([
       { id: "xl", name: "XL", type: 2, isConnected: true },
+      { id: "out", name: "Left out", type: 0, isConnected: true },
       { id: "gone", name: "Gone", type: 0, isConnected: false },
     ]);
 
     const { sim, tick } = fakeSim();
 
-    // The fake sim is this test's own; the settings mock is shared, so it is a
-    // Once form and leaves nothing behind for later tests.
     sim.getSessionKind.mockReturnValue("race");
-    vi.mocked(getGlobalSettings).mockReturnValueOnce({
+    // More than one read per tick, so not a Once form; restored below.
+    vi.mocked(getGlobalSettings).mockReturnValue({
       profileAutoSwitchEnabled: true,
+      profileAutoSwitchExcludedDecks: [{ id: "out", name: "Left out" }],
       profileForSessionKindRace: "iRaceDeck Race",
-    } as ReturnType<typeof getGlobalSettings>);
+    } as unknown as ReturnType<typeof getGlobalSettings>);
 
     createElgatoExtension(sd, adapter).start({ sim });
     tick();
+    vi.mocked(getGlobalSettings).mockReset();
 
     expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("xl", "iRaceDeck Race XL", 0);
   });
