@@ -30,6 +30,7 @@ const TRANSLATOR_CLAMPED = [
   "gapAlertThresholdSeconds",
   "gapCalloutMinChangeSeconds",
   "opponentFlagRangeSeconds",
+  "fasterClassNoticeSeconds",
   "trafficPitExitBeforeSeconds",
   "trafficPitExitAfterSeconds",
   "trafficPitExitMergeWarnSeconds",

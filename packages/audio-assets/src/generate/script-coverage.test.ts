@@ -81,6 +81,7 @@ const VAR_DRIVEN_BASES: readonly { pattern: RegExp; resolver: string }[] = [
   { pattern: /^session-start\/speed-unit-(kmh|mph)$/, resolver: "sessionStart.speedUnit" },
   { pattern: /^session-start\/wetness-[a-z-]+$/, resolver: "sessionStart.wetness, raceStart.wetness" },
   { pattern: /^start-review\/laps-to-fix-\d+$/, resolver: "startReview.lapsToFix" },
+  { pattern: /^faster-class\/notice-\d+$/, resolver: "fasterClass.notice" },
   { pattern: /^traffic\/rejoin-mid-\d+$/, resolver: "traffic.rejoinSeconds" },
 ];
 

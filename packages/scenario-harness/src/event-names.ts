@@ -130,6 +130,12 @@ export const EVENT_TEMPLATES = [
     data: {} satisfies SimEventMap["traffic.rejoinTowed"]["data"],
   },
   {
+    name: "traffic.fasterClassClosing",
+    description:
+      "A car of a faster class is closing on you from behind (issue #1119): once within the notice window, once more at about three seconds. call: notice / followUp; seconds: how far behind it is, spoken on the notice",
+    data: { carIdx: 7, call: "notice", seconds: 10 } satisfies SimEventMap["traffic.fasterClassClosing"]["data"],
+  },
+  {
     name: "traffic.pitExit",
     description:
       'Leaving the pits, whether a car reaches the exit blend when you do (issue #1113) — first 3 s short of the end of pit road, or as you leave a stall nearer the end than that (or past it already when the landmarks arrive late); again only when a different verdict holds for two evaluations in a row before the end of the blend, and never after the merge warning ("Watch for cars.", traffic.pitExitMerge) — verdict: clear / traffic; seconds: the nearest car\'s arrival relative to yours (negative before), not spoken',

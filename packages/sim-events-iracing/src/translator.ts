@@ -88,6 +88,7 @@ import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-ga
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
 import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corner-name.js";
 import { diffDamage } from "./diff/damage.js";
+import { diffFasterClass } from "./diff/faster-class.js";
 import { createFastestLapJudge, diffFastestLap } from "./diff/fastest-lap.js";
 import { diffFlags } from "./diff/flags.js";
 import {
@@ -163,6 +164,7 @@ import { diffTrackGaps, readTrackGapTraces } from "./diff/track-gaps.js";
 import { playerInPitLane } from "./diff/track-surface.js";
 import { diffTrackWetness, resolveReportedTrackWetness } from "./diff/track-wetness.js";
 import {
+  resolveCarClassId,
   resolveTrafficClassInfo,
   type TrafficClassInfo,
   updateTrafficReferenceCurves,
@@ -170,6 +172,7 @@ import {
 import { diffTrafficPitExit } from "./diff/traffic-pit-exit.js";
 import { diffTrafficRejoin } from "./diff/traffic-rejoin.js";
 import {
+  FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
   TRAFFIC_DEFAULT_PIT_EXIT_AFTER_SECONDS,
   TRAFFIC_DEFAULT_PIT_EXIT_BEFORE_SECONDS,
   TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS,
@@ -248,7 +251,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 77 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 78 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -555,6 +558,12 @@ type TranslatorInstance = {
    */
   getTrafficPitExitMergeWarnSeconds: () => number;
   /**
+   * Live-read notice window of the faster-class call (issue #1119). Plugins
+   * wire it to `fasterClassNoticeSeconds` through
+   * `sanitizeFasterClassNoticeSeconds`.
+   */
+  getFasterClassNoticeSeconds: () => number;
+  /**
    * The live-read resolvers `diffOpponentFlags` consumes, bound once at init:
    * the per-flag opt-in (issue #936 — enforced in the diff, not only at the
    * audio layer, so a disabled subject never consumes the burst-aggregation
@@ -664,6 +673,14 @@ export type SimEventsIracingSettingsOptions = {
    * {@link TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS}.
    */
   getTrafficPitExitMergeWarnSeconds?: () => number;
+  /**
+   * Live-read notice window (seconds) of the faster-class call (issue #1119):
+   * how far behind a closing car of a faster class is first called. Plugins
+   * compose it from the `fasterClassNoticeSeconds` global setting via
+   * `sanitizeFasterClassNoticeSeconds`. Default: a constant
+   * {@link FASTER_CLASS_DEFAULT_NOTICE_SECONDS}.
+   */
+  getFasterClassNoticeSeconds?: () => number;
 };
 
 /**
@@ -829,6 +846,7 @@ export function initializeSimEventsIracing(
       options.getTrafficPitExitAfterSeconds ?? (() => TRAFFIC_DEFAULT_PIT_EXIT_AFTER_SECONDS),
     getTrafficPitExitMergeWarnSeconds:
       options.getTrafficPitExitMergeWarnSeconds ?? (() => TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS),
+    getFasterClassNoticeSeconds: options.getFasterClassNoticeSeconds ?? (() => FASTER_CLASS_DEFAULT_NOTICE_SECONDS),
     opponentFlagResolvers: {
       getCalloutEnabled: options.getOpponentFlagCalloutEnabled ?? (() => true),
       getRaceGap: (aheadCarIdx, behindCarIdx) => liveGapBetween(self, aheadCarIdx, behindCarIdx),
@@ -3526,6 +3544,8 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // The cars around the player (issue #1981): each car's approach is kept,
     // the measurements are not (`resetRoadCarsForReplay`).
     roadCars: resetRoadCarsForReplay(self.state.roadCars),
+    // The faster-class cars already called (issue #1119).
+    fasterClass: self.state.fasterClass,
     // The detectors' slices (`trafficRejoin`, `trafficPitExit`) are
     // deliberately not here: each episode is wiped whole and re-seeds from the
     // first tick back, for the reasons on `TrafficRejoinState` and
@@ -4489,6 +4509,26 @@ function handleLiveSteps(
       steps.runUnit,
     ),
   );
+
+  // A faster class coming up behind (issue #1119): judged on the step above,
+  // so it takes this tick's answer. The caution phase is the one `diffCaution`
+  // settled earlier this tick.
+  steps.live("diffFasterClass", pending, () => {
+    const playerClass = resolveCarClassId(telemetry, trafficClasses, playerCarIdx);
+
+    diffFasterClass(
+      self.state.fasterClass,
+      telemetry,
+      {
+        playerCarIdx,
+        fasterBehind: self.state.roadCars.live?.fasterBehind ?? null,
+        playerLapTime: playerClass === null ? null : (trafficClasses?.lapTimeByClass[playerClass] ?? null),
+        quiet: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)) || isPostRace(telemetry),
+        getNoticeSeconds: self.getFasterClassNoticeSeconds,
+      },
+      emit,
+    );
+  });
 
   // The approaching-traffic detectors (issue #1113): stopped on the circuit,
   // and driving out of the pits. Both after the curve update, so they time

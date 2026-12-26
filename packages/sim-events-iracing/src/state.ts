@@ -397,6 +397,33 @@ export function resetRoadCarsForReplay(slice: RoadCarsState): RoadCarsState {
   };
 }
 
+/** What the faster-class call remembers about one car (issue #1119). */
+export type FasterClassCarMemory = {
+  /** `SessionTime` of its notice; null = not called yet. */
+  noticedAt: number | null;
+  /** Whether its follow-up was said. */
+  followedUp: boolean;
+  /** `SessionTime` when it was last within the notice window. */
+  lastWithinAt: number;
+  /** Whether it was just behind the player when last placed, so that being just ahead next is a pass. */
+  wasBehind: boolean;
+};
+
+/**
+ * The faster-class cars met on this approach (issue #1119,
+ * `diff/faster-class.ts`). Kept over a replay glance, so a car already called
+ * is not called again after it.
+ */
+export type FasterClassState = {
+  /** Per car, sparse-indexed by carIdx; undefined = armed. */
+  cars: (FasterClassCarMemory | undefined)[];
+};
+
+/** No faster-class car met (issue #1119). */
+export function createFasterClassState(): FasterClassState {
+  return { cars: [] };
+}
+
 /**
  * Every car's crossing-time trace (issue #1572, `diff/car-progress.ts`): the
  * traces the gap model reads (issue #933), written by `stepCarProgress` alone,
@@ -3302,6 +3329,8 @@ export type TranslatorState = {
   // ── The cars around the player on the road (issue #1981) ───────────────
   /** See {@link RoadCarsState}. A replay glance keeps the approaches ({@link resetRoadCarsForReplay}). */
   roadCars: RoadCarsState;
+  /** See {@link FasterClassState}. Reset per session and at a disconnect; kept over a replay glance. */
+  fasterClass: FasterClassState;
 
   // ── Pit-lane landmarks (issue #1112) ───────────────────────────────────
   /** See {@link PitLaneLandmarksState}. Wiped with the rest of the state on a replay glance. */
@@ -3899,6 +3928,7 @@ export function createInitialState(): TranslatorState {
 
     trackGaps: createTrackGapsState(),
     roadCars: createRoadCarsState(),
+    fasterClass: createFasterClassState(),
 
     pitLaneLandmarks: createPitLaneLandmarksState(),
     trafficArrival: createTrafficArrivalState(),

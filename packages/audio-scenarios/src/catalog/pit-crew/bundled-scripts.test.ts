@@ -73,6 +73,7 @@ import {
   poolMemberPattern,
 } from "../../interpreter.js";
 import { declaredDrawReferences } from "../../reference/declared-draws.js";
+import { FASTER_CLASS_NOTICE_SCENARIO_ID } from "./faster-class.js";
 import { FLAG_CLIP_SOURCES, FLAG_SCENARIO_IDS } from "./flag-alerts.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
@@ -476,23 +477,26 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
   it("ignores a var the script does not name — its pools are nothing the voice plays", () => {
     const script = FIRST_PARTY_SCRIPTS.find((entry) => entry.voice === REFERENCE_VOICE)?.script as CalloutScript;
 
-    // The two vars that declare draws, and the callouts that name them: the
-    // spotter's two (`spotterClip`) and the start review, whose poor-start
-    // tail fragment names `startReview.lapsToFix` (#1925). A third declaring
-    // var fails here until its callouts are left out below too.
+    // The vars that declare draws, and the callouts that name them: the
+    // spotter's two (`spotterClip`), the start review, whose poor-start tail
+    // fragment names `startReview.lapsToFix` (#1925), and the faster-class
+    // notice (`fasterClass.notice`, #1119). Another declaring var fails here until its callouts are left out below too.
     expect(
       engine
         .vocabulary()
         .vars.filter((v) => (v.draws?.length ?? 0) > 0)
         .map((v) => v.name)
         .sort(),
-    ).toEqual(["spotterClip", "startReview.lapsToFix"]);
+    ).toEqual(["fasterClass.notice", "spotterClip", "startReview.lapsToFix"]);
 
     const withoutDeclaring: CalloutScript = {
       ...script,
       scenarios: Object.fromEntries(
         Object.entries(script.scenarios).filter(
-          ([id, entry]) => !(entry.sequence ?? []).includes("{{spotterClip}}") && id !== RACE_START_REVIEW_SCENARIO_ID,
+          ([id, entry]) =>
+            !(entry.sequence ?? []).includes("{{spotterClip}}") &&
+            id !== RACE_START_REVIEW_SCENARIO_ID &&
+            id !== FASTER_CLASS_NOTICE_SCENARIO_ID,
         ),
       ),
     };
@@ -515,6 +519,7 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
         ...script.scenarios,
         [id]: { skip: true, comment: "Not in this voice." },
         [RACE_START_REVIEW_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
+        [FASTER_CLASS_NOTICE_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
       },
     });
     const missingOf = (only: CalloutScript) =>

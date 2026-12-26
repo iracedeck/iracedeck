@@ -1,0 +1,152 @@
+/**
+ * The faster-class calls through the real tick (issue #1119): the detection
+ * reads the measurement of the same tick, in a race and in practice, and stays
+ * quiet under a full-course caution and over a replay glance.
+ */
+import { _resetEventBus, getEventBus, initializeEventBus, type TrafficFasterClassClosing } from "@iracedeck/event-bus";
+import {
+  CarLeftRight,
+  Flags,
+  ReplayStateTracker,
+  type SDKController,
+  SessionState,
+  type TelemetryCallback,
+  type TelemetryData,
+  TrkLoc,
+} from "@iracedeck/iracing-sdk";
+import { silentLogger } from "@iracedeck/logger";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { _resetSimEventsIracing, initializeSimEventsIracing, type SimEventsIracingOptions } from "./translator.js";
+
+/** The player's class laps in 100 s, the faster one in 80 s: a second gained in four driven. */
+const SLOW = 1 / 100;
+const FAST = 1 / 80;
+
+function start(sessionType: string, options: Partial<SimEventsIracingOptions> = {}) {
+  const subscribers = new Map<string, TelemetryCallback>();
+  const sessionInfo = {
+    SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: sessionType }] },
+    WeekendInfo: { TrackLength: "5.00 km" },
+    DriverInfo: {
+      DriverCarIdx: 0,
+      Drivers: [0, 1, 2].map((CarIdx) => ({
+        CarIdx,
+        UserID: 10 + CarIdx,
+        CarClassID: CarIdx === 1 ? 7 : 8,
+        CarClassEstLapTime: CarIdx === 1 ? 80 : 100,
+      })),
+    },
+  };
+  const replayState = new ReplayStateTracker();
+  const controller = {
+    subscribe: (id: string, cb: TelemetryCallback) => {
+      subscribers.set(id, cb);
+      cb(null, false);
+    },
+    unsubscribe: (id: string) => subscribers.delete(id),
+    getSessionInfo: () => sessionInfo,
+    getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
+    onPauseChange: () => () => undefined,
+    getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+  } as unknown as SDKController;
+  const calls: TrafficFasterClassClosing[] = [];
+
+  initializeSimEventsIracing(getEventBus(), controller, silentLogger, { onStepError: "rethrow", ...options });
+  getEventBus().subscribe("traffic.fasterClassClosing", (e) => calls.push(e.data));
+
+  /** Ticks from `from` to `to`; the faster car starts 25 s of the player's pace behind and catches them. */
+  function drive(from: number, to: number, extra: Partial<TelemetryData> = {}): void {
+    for (let t = from; t < to; t += 0.25) {
+      vi.advanceTimersByTime(250);
+
+      const pos = [0.5 + SLOW * t, 0.25 + FAST * t, 0.45 + SLOW * t];
+      const telemetry = {
+        SessionTime: t,
+        SessionNum: 0,
+        SessionState: SessionState.Racing,
+        SessionFlags: 0,
+        SessionLapsRemainEx: 20,
+        SessionTimeRemain: 1800,
+        IsOnTrack: true,
+        OnPitRoad: false,
+        PlayerCarInPitStall: false,
+        PlayerTrackSurface: TrkLoc.OnTrack,
+        Speed: 50,
+        CarLeftRight: CarLeftRight.Off,
+        Lap: 6,
+        LapCompleted: 5,
+        LapDistPct: pos[0]! % 1,
+        CarIdxLapCompleted: pos.map((p) => 5 + Math.floor(p)),
+        CarIdxLapDistPct: pos.map((p) => p % 1),
+        CarIdxTrackSurface: pos.map(() => TrkLoc.OnTrack),
+        CarIdxOnPitRoad: pos.map(() => false),
+        CarIdxClass: [8, 7, 8],
+        CarIdxLastLapTime: [100, 80, 100],
+        ...extra,
+      } as TelemetryData;
+
+      replayState.step(telemetry, sessionInfo as never, Date.now());
+
+      for (const cb of [...subscribers.values()]) cb(telemetry, true);
+    }
+  }
+
+  return { drive, calls };
+}
+
+describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    initializeEventBus(silentLogger);
+  });
+
+  afterEach(() => {
+    _resetSimEventsIracing();
+    _resetEventBus();
+    vi.useRealTimers();
+  });
+
+  it.each(["Race", "Practice"])("calls the faster car twice as it catches the player in a %s", (sessionType) => {
+    const { drive, calls } = start(sessionType);
+
+    drive(0, 110);
+    expect(calls).toEqual([
+      { carIdx: 1, call: "notice", seconds: 10 },
+      { carIdx: 1, call: "followUp", seconds: 3 },
+    ]);
+  });
+
+  it("calls at the wired window", () => {
+    const { drive, calls } = start("Race", { getFasterClassNoticeSeconds: () => 15 });
+
+    drive(0, 80);
+    expect(calls).toEqual([{ carIdx: 1, call: "notice", seconds: 15 }]);
+  });
+
+  it("does not call a car again after a replay glance", () => {
+    const { drive, calls } = start("Race");
+
+    drive(0, 65);
+    expect(calls).toHaveLength(1);
+    drive(65, 67, { IsReplayPlaying: true, IsOnTrack: false });
+    drive(67, 84);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("is silent under a full-course caution", () => {
+    const { drive, calls } = start("Race");
+
+    drive(0, 40);
+    drive(40, 110, { SessionFlags: Flags.Caution });
+    expect(calls).toEqual([]);
+  });
+
+  it("is silent after the chequered flag", () => {
+    const { drive, calls } = start("Race");
+
+    drive(0, 40);
+    drive(40, 110, { SessionState: SessionState.Checkered });
+    expect(calls).toEqual([]);
+  });
+});

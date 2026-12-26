@@ -5,6 +5,7 @@ import {
   CAUTION_CALLOUTS,
   CORNER_NAME_CALLOUTS,
   DAMAGE_CALLOUTS,
+  FASTER_CLASS_CALLOUTS,
   FASTEST_LAP_CALLOUTS,
   FLAG_CALLOUTS,
   FUEL_CALLOUTS,
@@ -37,6 +38,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { SCENARIO_ID_TO_CORNER_NAME_ID } from "./corner-name.js";
+import { SCENARIO_ID_TO_FASTER_CLASS_ID } from "./faster-class.js";
 import { SCENARIO_ID_TO_FASTEST_LAP_ID } from "./fastest-lap.js";
 import { SCENARIO_ID_TO_GAP_ID } from "./gaps.js";
 import {
@@ -220,6 +222,7 @@ const GATED: readonly GatedFamily[] = [
   { name: "start-light", scenarios: SCENARIO_ID_TO_START_LIGHT_ID, family: START_LIGHT_CALLOUTS },
   { name: "tire-wear", scenarios: SCENARIO_ID_TO_TIRE_WEAR_ID, family: TIRE_WEAR_CALLOUTS },
   { name: "track-conditions", scenarios: SCENARIO_ID_TO_TRACK_CONDITIONS_ID, family: TRACK_CONDITIONS_CALLOUTS },
+  { name: "faster-class", scenarios: SCENARIO_ID_TO_FASTER_CLASS_ID, family: FASTER_CLASS_CALLOUTS },
   { name: "traffic", scenarios: SCENARIO_ID_TO_TRAFFIC_ID, family: TRAFFIC_CALLOUTS },
 ];
 

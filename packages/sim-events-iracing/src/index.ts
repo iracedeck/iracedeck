@@ -191,6 +191,10 @@ export { TRAFFIC_PIT_EXIT_CALL_LEAD_S } from "./diff/traffic-pit-exit.js";
 // plugins wire the translator's three traffic settings through them, the
 // `sanitizeGapAlertThresholdSeconds` precedent.
 export {
+  FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
+  FASTER_CLASS_NOTICE_MAX_SECONDS,
+  FASTER_CLASS_NOTICE_MIN_SECONDS,
+  sanitizeFasterClassNoticeSeconds,
   sanitizeTrafficPitExitAfterSeconds,
   sanitizeTrafficPitExitBeforeSeconds,
   sanitizeTrafficPitExitMergeWarnSeconds,

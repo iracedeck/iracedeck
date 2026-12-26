@@ -915,6 +915,30 @@ export type TrafficPitExit = {
 };
 
 /**
+ * Which of a faster-class car's two calls this is (issue #1119): the notice at
+ * the driver's own window, or the one follow-up at about three seconds.
+ */
+export type TrafficFasterClassCall = "notice" | "followUp";
+
+/** The smallest `seconds` a faster-class notice carries: the whole second above the follow-up's three. */
+export const TRAFFIC_FASTER_CLASS_NOTICE_MIN_SECONDS = 4;
+
+/** The largest: the widest notice window the driver can set. */
+export const TRAFFIC_FASTER_CLASS_NOTICE_MAX_SECONDS = 30;
+
+/** Payload of `traffic.fasterClassClosing` (issue #1119). */
+export type TrafficFasterClassClosing = {
+  carIdx: number;
+  call: TrafficFasterClassCall;
+  /**
+   * How far behind the car is, in whole seconds, as it is spoken:
+   * {@link TRAFFIC_FASTER_CLASS_NOTICE_MIN_SECONDS} to
+   * {@link TRAFFIC_FASTER_CLASS_NOTICE_MAX_SECONDS} on a notice, 3 on a follow-up.
+   */
+  seconds: number;
+};
+
+/**
  * Payload of `traffic.pitExitMerge` (issue #1113, amended 2026-11-20): the
  * merge warning in the pit exit lane.
  */
@@ -1006,6 +1030,16 @@ export type SimEventMap = {
    * are not learned. From live, in-car telemetry only.
    */
   "traffic.pitExit": SimEvent<"traffic.pitExit", TrafficPitExit>;
+  /**
+   * A car of a faster class is closing on the player from behind on the road
+   * (issue #1119): published once as it comes within the notice window, and at
+   * most once more at about three seconds. Not again for the same car until it
+   * has passed, or has stayed outside the window for a full lap. A car close
+   * behind one already called is not announced. Never while the player is on
+   * pit road or barely moving, before the green, under a full-course caution
+   * or after the chequered flag. From live, in-car telemetry only.
+   */
+  "traffic.fasterClassClosing": SimEvent<"traffic.fasterClassClosing", TrafficFasterClassClosing>;
   /**
    * The merge warning (issue #1113, amended 2026-11-20): the player is past
    * the end of pit road, in the exit lane short of the end of the blend, and a

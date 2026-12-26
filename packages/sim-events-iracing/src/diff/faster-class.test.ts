@@ -1,0 +1,264 @@
+import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { describe, expect, it } from "vitest";
+
+import { createFasterClassState, type RoadCar } from "../state.js";
+import { diffFasterClass, type FasterClassContext } from "./faster-class.js";
+
+const LAP = 90;
+const PLAYER = 0;
+
+type CarInput = { carIdx: number; gap: number | null; trend?: RoadCar["trend"]; leaderCrawling?: boolean };
+
+/** Drives the diff on scripted gaps and collects what it publishes. */
+function driver(noticeSeconds = 10) {
+  const slice = createFasterClassState();
+  const calls: string[] = [];
+
+  /**
+   * One tick. `cars` is the reader's answer; a car's place on the lap follows
+   * from its gap, or from `at` (laps ahead of the player) when it is not behind.
+   */
+  function tick(
+    t: number,
+    cars: CarInput[] | null,
+    { at = {}, ...context }: Partial<FasterClassContext> & { at?: Record<number, number> } = {},
+  ): void {
+    const player = 0.5;
+    const dists = [player];
+
+    for (const { carIdx, gap } of cars ?? []) dists[carIdx] = player - (gap ?? 0) / LAP;
+
+    for (const [carIdx, ahead] of Object.entries(at)) dists[Number(carIdx)] = (player + ahead + 1) % 1;
+
+    for (let i = 0; i < dists.length; i++) dists[i] ??= -1;
+
+    diffFasterClass(
+      slice,
+      { SessionTime: t, CarIdxLapDistPct: dists } as unknown as TelemetryData,
+      {
+        playerCarIdx: PLAYER,
+        fasterBehind:
+          cars?.map(({ carIdx, gap, trend = "closing", leaderCrawling = false }) => ({
+            carIdx,
+            side: "behind",
+            gapSeconds: gap,
+            trend,
+            approachId: carIdx,
+            leaderCrawling,
+          })) ?? null,
+        playerLapTime: LAP,
+        quiet: false,
+        getNoticeSeconds: () => noticeSeconds,
+        ...context,
+      },
+      ({ data }) => void calls.push(`${data.carIdx} ${data.call} ${data.seconds}`),
+    );
+  }
+
+  /** One car closing from `from` to `to` seconds at `rate` s/s, from time `t`; returns the time it ended. */
+  function close(t: number, from: number, to: number, rate = 0.5, carIdx = 1): number {
+    let time = t;
+
+    for (let gap = from; gap >= to; gap -= rate * 0.1, time += 0.1) tick(time, [{ carIdx, gap }]);
+
+    return time;
+  }
+
+  return { tick, close, calls };
+}
+
+describe("diffFasterClass (issue #1119)", () => {
+  it("calls a closing car once at the window and once at three seconds", () => {
+    const { close, calls } = driver();
+
+    close(0, 20, 0.2);
+    expect(calls).toEqual(["1 notice 10", "1 followUp 3"]);
+  });
+
+  it("calls at the driver's own window", () => {
+    const { close, calls } = driver(25);
+
+    close(0, 29, 20);
+    expect(calls).toEqual(["1 notice 25"]);
+  });
+
+  it.each(["steady", "opening", null] as const)("says nothing about a car whose trend is %s", (trend) => {
+    const { tick, calls } = driver();
+
+    for (let t = 0; t < 60; t++) tick(t, [{ carIdx: 1, gap: 8, trend: trend as RoadCar["trend"] }]);
+
+    expect(calls).toEqual([]);
+  });
+
+  it("names the gap a car has when it is first met inside the window", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 6.4, trend: null }]);
+    tick(1, [{ carIdx: 1, gap: 5.6 }]);
+    expect(calls).toEqual(["1 notice 6"]);
+  });
+
+  it("announces no car first met nearer than the smallest number", () => {
+    const { close, tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 3.4 }]);
+    close(0, 3.4, 0.2);
+    expect(calls).toEqual([]);
+    tick(100, [{ carIdx: 2, gap: 3.5 }]);
+    expect(calls).toEqual(["2 notice 4"]);
+  });
+
+  it("does not follow up a car that stopped closing, nor one that is past three seconds when it closes again", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 10 }]);
+    tick(20, [{ carIdx: 1, gap: 2.9, trend: "steady" }]);
+    tick(30, [{ carIdx: 1, gap: 2.3 }]);
+    expect(calls).toEqual(["1 notice 10"]);
+  });
+
+  it("skips the follow-up right after the notice", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 4.2 }]);
+    tick(1, [{ carIdx: 1, gap: 3 }]);
+    tick(1.5, [{ carIdx: 1, gap: 2.4 }]);
+    tick(9, [{ carIdx: 1, gap: 2 }]);
+    expect(calls).toEqual(["1 notice 4"]);
+  });
+
+  describe("arming again", () => {
+    it("does not repeat for a car hovering around the window", () => {
+      const { tick, calls } = driver();
+
+      for (let t = 0; t < 600; t++) tick(t, [{ carIdx: 1, gap: 10 + 3 * Math.sin(t / 10) }]);
+
+      expect(calls).toEqual(["1 notice 10"]);
+    });
+
+    it("does not repeat for a car that dropped far back for less than a lap", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [{ carIdx: 1, gap: 9 }]);
+
+      for (let t = 1; t < LAP; t++) tick(t, [{ carIdx: 1, gap: 25 }]);
+
+      tick(LAP, [{ carIdx: 1, gap: 9 }]);
+      expect(calls).toEqual(["1 notice 9"]);
+    });
+
+    it("repeats for a car that stayed outside the window for a full lap", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [{ carIdx: 1, gap: 9 }]);
+
+      for (let t = 1; t <= LAP + 1; t++) tick(t, []);
+
+      tick(LAP + 2, [{ carIdx: 1, gap: 9 }]);
+      expect(calls).toEqual(["1 notice 9", "1 notice 9"]);
+    });
+
+    it("repeats for a car that has passed, when it comes round again", () => {
+      const { close, tick, calls } = driver();
+      const t = close(0, 10, 0.1);
+
+      tick(t, [], { at: { 1: 0.001 } });
+      tick(t + 5, [], { at: { 1: 0.05 } });
+      close(t + 40, 12, 9);
+      expect(calls).toEqual(["1 notice 10", "1 followUp 3", "1 notice 10"]);
+    });
+
+    it("counts a pass while the player is in the pits, and one on the very same spot", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [{ carIdx: 1, gap: 8 }]);
+      tick(1, null, { at: { 1: 0 } });
+      tick(30, [{ carIdx: 1, gap: 7 }]);
+      expect(calls).toEqual(["1 notice 8", "1 notice 7"]);
+    });
+
+    it("does not take a car that dropped back round the lap for one that passed", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [{ carIdx: 1, gap: 8 }]);
+      tick(20, [], { at: { 1: 0.5 } });
+      tick(40, [], { at: { 1: 0.2 } });
+      tick(60, [{ carIdx: 1, gap: 8 }]);
+      expect(calls).toEqual(["1 notice 8"]);
+    });
+  });
+
+  describe("several cars", () => {
+    it("calls the first of a group only", () => {
+      const { tick, calls } = driver();
+
+      for (let g = 12; g > 0.5; g -= 0.1) {
+        tick((12 - g) * 2, [
+          { carIdx: 1, gap: g },
+          { carIdx: 2, gap: g + 1.5 },
+          { carIdx: 3, gap: g + 2.9 },
+        ]);
+      }
+
+      expect(calls).toEqual(["1 notice 10", "1 followUp 3"]);
+    });
+
+    it("calls a car that follows further back", () => {
+      const { tick, calls } = driver();
+
+      for (let g = 12; g > 4; g -= 0.1) {
+        tick((12 - g) * 2, [
+          { carIdx: 1, gap: g },
+          { carIdx: 2, gap: g + 4 },
+        ]);
+      }
+
+      expect(calls).toEqual(["1 notice 10", "2 notice 10"]);
+    });
+
+    it("calls a car it held back once the one ahead of it is gone", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [
+        { carIdx: 1, gap: 8 },
+        { carIdx: 2, gap: 9.5 },
+      ]);
+      tick(5, [{ carIdx: 2, gap: 7 }]);
+      expect(calls).toEqual(["1 notice 8", "2 notice 7"]);
+    });
+
+    it("does not hold a car back for one that was never called", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [
+        { carIdx: 1, gap: 7, trend: "steady" },
+        { carIdx: 2, gap: 8 },
+      ]);
+      expect(calls).toEqual(["2 notice 8"]);
+    });
+  });
+
+  it("is silent while the field is not racing, and calls a car still coming after it", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 8 }], { quiet: true });
+    expect(calls).toEqual([]);
+    tick(1, [{ carIdx: 1, gap: 7 }]);
+    expect(calls).toEqual(["1 notice 7"]);
+  });
+
+  it("says nothing to a player standing still or crawling", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 8, leaderCrawling: true }]);
+    expect(calls).toEqual([]);
+  });
+
+  it("does nothing on a tick without a usable session time or lap positions", () => {
+    const { tick, calls } = driver();
+
+    tick(Number.NaN, [{ carIdx: 1, gap: 8 }]);
+    expect(calls).toEqual([]);
+    expect(() => tick(1, [{ carIdx: 1, gap: 8 }], { at: { 1: Number.NaN } })).not.toThrow();
+  });
+});

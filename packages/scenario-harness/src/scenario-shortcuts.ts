@@ -4967,6 +4967,35 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     telemetrySequence: LEAVING_THE_PITS,
     teardownSequence: backFromThePits("pit-exit-merge"),
   },
+  // `traffic.fasterClassClosing` directly (issue #1119): which car is called,
+  // and when, is the translator's and is tested there on a two-class field.
+  {
+    id: "traffic-faster-class-notice",
+    category: "Traffic",
+    label: "Faster class, ten seconds",
+    description:
+      'A car of a faster class closes to 10 s behind you: "Faster car closing, ten seconds." Cuts an ordinary line in flight, a gap call for example, and waits up to 2 s behind a flag, a caution or the spotter.',
+    event: "traffic.fasterClassClosing",
+    data: { carIdx: 7, call: "notice", seconds: 10 },
+  },
+  {
+    id: "traffic-faster-class-notice-late",
+    category: "Traffic",
+    label: "Faster class, five seconds",
+    description:
+      'The same first call for a car met late, 5 s behind you, as after a pit stop: "Faster car closing, five seconds."',
+    event: "traffic.fasterClassClosing",
+    data: { carIdx: 7, call: "notice", seconds: 5 },
+  },
+  {
+    id: "traffic-faster-class-follow-up",
+    category: "Traffic",
+    label: "Faster class, second call",
+    description:
+      'The car is still closing at about 3 s: "Faster car, three seconds." The last call before the blue flag. Silent while the telemetry shows you the blue flag and the Blue callout is on.',
+    event: "traffic.fasterClassClosing",
+    data: { carIdx: 7, call: "followUp", seconds: 3 },
+  },
   // The rejoin detector itself (issue #1113): a field of three cars in two
   // classes driven through the translator, so the verdicts, the numbers and
   // when each is said are the detector's decisions, not a payload. The pit

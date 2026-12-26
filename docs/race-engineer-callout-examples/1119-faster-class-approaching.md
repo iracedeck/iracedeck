@@ -1,0 +1,11 @@
+# Faster class approaching: a call that re-arms on its own rule
+
+A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+
+issue #1119 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/specs/2026-09-04-issue-1119-faster-class-approaching.md` and `2026-12-22-issue-1973-cars-closing-on-you.md`. A car of a faster class catching the player is called at the driver's notice window and once more at about three seconds. Three patterns are worth copying.
+
+**Judge on the shared measurement, remember on your own.** `diffFasterClass` measures nothing: which cars are faster, how far behind and whether they are closing come from `stepRoadCars` in the same tick. What it keeps is only what it has said about each car, and when that is forgotten: once the car has passed, or has stayed outside the window for a full lap. The measurement's approach id changes sooner, when a car has dropped ten seconds back, which would repeat the call for a car that lost time in a fight. A consumer with a stricter rule than the shared one keeps its own memory rather than bending the shared rule. The pass is read from the two lap positions, not from the measurement, so it also counts while the player is in the pits and nothing is measured.
+
+**Hold back, don't mark as said.** A car within three seconds behind one already called is not called, and nothing is recorded about it: it is judged again each tick, so it gets its call if the car it was following pits.
+
+**Hand off to a flag at speak time.** The second call is dropped once the blue-flag callout has told the driver. The translator still publishes the event, because whether the driver heard about the flag depends on that callout's opt-in; the contract's `speakGate` reads the opt-in and the live flag. The weight sits between `NORMAL` and `SAFETY` with `interrupt`, so a call whose number counts down cuts a gap line and never a flag, with a two-second queue wait and `dropWhenCut`.

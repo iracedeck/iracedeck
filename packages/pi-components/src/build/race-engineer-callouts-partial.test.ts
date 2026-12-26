@@ -280,7 +280,15 @@ describe("race-engineer-callouts.ejs: the non-callout items (#1700)", () => {
     ["opponent-flags", ["opponentFlagRangeSeconds"]],
     ["gaps", ["gapAlertThresholdSeconds", "gapCalloutCooldownSeconds", "gapCalloutMinChangeSeconds"]],
     ["spotter", ["spotterStillThereSeconds"]],
-    ["traffic", ["trafficPitExitBeforeSeconds", "trafficPitExitAfterSeconds", "trafficPitExitMergeWarnSeconds"]],
+    [
+      "traffic",
+      [
+        "fasterClassNoticeSeconds",
+        "trafficPitExitBeforeSeconds",
+        "trafficPitExitAfterSeconds",
+        "trafficPitExitMergeWarnSeconds",
+      ],
+    ],
     ["fuel", ["fuelCalloutMarginLaps"]],
     ["corner-names", ["cornerCalloutLeadSeconds"]],
   ])("renders %s's sliders and supporting text inside its heading block, after its rows", (id, settings) => {
