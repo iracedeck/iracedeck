@@ -497,9 +497,7 @@
       "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
       "skip": false,
       "references": {
-        "pools": [
-          "driver-rating/irating"
-        ],
+        "pools": [],
         "vars": [
           "closingCar.irating",
           "closingCar.license",
@@ -534,8 +532,7 @@
       "references": {
         "pools": [
           "closing-car/careful",
-          "closing-car/low",
-          "driver-rating/irating"
+          "closing-car/low"
         ],
         "vars": [
           "closingCar.irating",
@@ -6191,7 +6188,7 @@
       },
       {
         "name": "closingCar.irating",
-        "description": "The driver's iRating to the nearest hundred as one whole figure, drawn from the irating group and named in hundreds: irating/6 is \"six hundred.\", irating/44 is \"four point four K.\", irating/100 is \"ten K.\" and irating/over-100 anything above. Nothing when the driver list has none or you have switched the iRating off, so keep it in an optional clause with the word that introduces it.",
+        "description": "The driver's iRating to the nearest hundred as one whole phrase, drawn from the irating group and named in hundreds: irating/6 is \"iRating six hundred.\", irating/44 is \"iRating four point four K.\", irating/100 is \"iRating ten K.\" and irating/over-100 anything above. Nothing when the driver list has none or you have switched the iRating off, so keep it in an optional clause.",
         "usedBy": [
           "pit-crew.closing-car-readout",
           "pit-crew.closing-car-warning"
@@ -33047,19 +33044,6 @@
           "playedBy": null
         },
         {
-          "base": "irating",
-          "texts": [
-            "iRating"
-          ],
-          "takes": 1,
-          "usedBy": [
-            "pit-crew.closing-car-readout",
-            "pit-crew.closing-car-warning"
-          ],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
           "base": "license-a",
           "texts": [
             "A licence,"
@@ -34770,7 +34754,7 @@
         {
           "base": "1",
           "texts": [
-            "one hundred."
+            "iRating one hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34782,7 +34766,7 @@
         {
           "base": "10",
           "texts": [
-            "one K."
+            "iRating one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34794,7 +34778,7 @@
         {
           "base": "100",
           "texts": [
-            "ten K."
+            "iRating ten K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34806,7 +34790,7 @@
         {
           "base": "11",
           "texts": [
-            "one point one K."
+            "iRating one point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34818,7 +34802,7 @@
         {
           "base": "12",
           "texts": [
-            "one point two K."
+            "iRating one point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34830,7 +34814,7 @@
         {
           "base": "13",
           "texts": [
-            "one point three K."
+            "iRating one point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34842,7 +34826,7 @@
         {
           "base": "14",
           "texts": [
-            "one point four K."
+            "iRating one point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34854,7 +34838,7 @@
         {
           "base": "15",
           "texts": [
-            "one point five K."
+            "iRating one point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34866,7 +34850,7 @@
         {
           "base": "16",
           "texts": [
-            "one point six K."
+            "iRating one point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34878,7 +34862,7 @@
         {
           "base": "17",
           "texts": [
-            "one point seven K."
+            "iRating one point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34890,7 +34874,7 @@
         {
           "base": "18",
           "texts": [
-            "one point eight K."
+            "iRating one point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34902,7 +34886,7 @@
         {
           "base": "19",
           "texts": [
-            "one point nine K."
+            "iRating one point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34914,7 +34898,7 @@
         {
           "base": "2",
           "texts": [
-            "two hundred."
+            "iRating two hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34926,7 +34910,7 @@
         {
           "base": "20",
           "texts": [
-            "two K."
+            "iRating two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34938,7 +34922,7 @@
         {
           "base": "21",
           "texts": [
-            "two point one K."
+            "iRating two point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34950,7 +34934,7 @@
         {
           "base": "22",
           "texts": [
-            "two point two K."
+            "iRating two point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34962,7 +34946,7 @@
         {
           "base": "23",
           "texts": [
-            "two point three K."
+            "iRating two point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34974,7 +34958,7 @@
         {
           "base": "24",
           "texts": [
-            "two point four K."
+            "iRating two point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34986,7 +34970,7 @@
         {
           "base": "25",
           "texts": [
-            "two point five K."
+            "iRating two point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -34998,7 +34982,7 @@
         {
           "base": "26",
           "texts": [
-            "two point six K."
+            "iRating two point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35010,7 +34994,7 @@
         {
           "base": "27",
           "texts": [
-            "two point seven K."
+            "iRating two point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35022,7 +35006,7 @@
         {
           "base": "28",
           "texts": [
-            "two point eight K."
+            "iRating two point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35034,7 +35018,7 @@
         {
           "base": "29",
           "texts": [
-            "two point nine K."
+            "iRating two point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35046,7 +35030,7 @@
         {
           "base": "3",
           "texts": [
-            "three hundred."
+            "iRating three hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35058,7 +35042,7 @@
         {
           "base": "30",
           "texts": [
-            "three K."
+            "iRating three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35070,7 +35054,7 @@
         {
           "base": "31",
           "texts": [
-            "three point one K."
+            "iRating three point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35082,7 +35066,7 @@
         {
           "base": "32",
           "texts": [
-            "three point two K."
+            "iRating three point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35094,7 +35078,7 @@
         {
           "base": "33",
           "texts": [
-            "three point three K."
+            "iRating three point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35106,7 +35090,7 @@
         {
           "base": "34",
           "texts": [
-            "three point four K."
+            "iRating three point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35118,7 +35102,7 @@
         {
           "base": "35",
           "texts": [
-            "three point five K."
+            "iRating three point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35130,7 +35114,7 @@
         {
           "base": "36",
           "texts": [
-            "three point six K."
+            "iRating three point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35142,7 +35126,7 @@
         {
           "base": "37",
           "texts": [
-            "three point seven K."
+            "iRating three point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35154,7 +35138,7 @@
         {
           "base": "38",
           "texts": [
-            "three point eight K."
+            "iRating three point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35166,7 +35150,7 @@
         {
           "base": "39",
           "texts": [
-            "three point nine K."
+            "iRating three point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35178,7 +35162,7 @@
         {
           "base": "4",
           "texts": [
-            "four hundred."
+            "iRating four hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35190,7 +35174,7 @@
         {
           "base": "40",
           "texts": [
-            "four K."
+            "iRating four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35202,7 +35186,7 @@
         {
           "base": "41",
           "texts": [
-            "four point one K."
+            "iRating four point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35214,7 +35198,7 @@
         {
           "base": "42",
           "texts": [
-            "four point two K."
+            "iRating four point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35226,7 +35210,7 @@
         {
           "base": "43",
           "texts": [
-            "four point three K."
+            "iRating four point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35238,7 +35222,7 @@
         {
           "base": "44",
           "texts": [
-            "four point four K."
+            "iRating four point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35250,7 +35234,7 @@
         {
           "base": "45",
           "texts": [
-            "four point five K."
+            "iRating four point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35262,7 +35246,7 @@
         {
           "base": "46",
           "texts": [
-            "four point six K."
+            "iRating four point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35274,7 +35258,7 @@
         {
           "base": "47",
           "texts": [
-            "four point seven K."
+            "iRating four point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35286,7 +35270,7 @@
         {
           "base": "48",
           "texts": [
-            "four point eight K."
+            "iRating four point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35298,7 +35282,7 @@
         {
           "base": "49",
           "texts": [
-            "four point nine K."
+            "iRating four point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35310,7 +35294,7 @@
         {
           "base": "5",
           "texts": [
-            "five hundred."
+            "iRating five hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35322,7 +35306,7 @@
         {
           "base": "50",
           "texts": [
-            "five K."
+            "iRating five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35334,7 +35318,7 @@
         {
           "base": "51",
           "texts": [
-            "five point one K."
+            "iRating five point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35346,7 +35330,7 @@
         {
           "base": "52",
           "texts": [
-            "five point two K."
+            "iRating five point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35358,7 +35342,7 @@
         {
           "base": "53",
           "texts": [
-            "five point three K."
+            "iRating five point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35370,7 +35354,7 @@
         {
           "base": "54",
           "texts": [
-            "five point four K."
+            "iRating five point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35382,7 +35366,7 @@
         {
           "base": "55",
           "texts": [
-            "five point five K."
+            "iRating five point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35394,7 +35378,7 @@
         {
           "base": "56",
           "texts": [
-            "five point six K."
+            "iRating five point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35406,7 +35390,7 @@
         {
           "base": "57",
           "texts": [
-            "five point seven K."
+            "iRating five point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35418,7 +35402,7 @@
         {
           "base": "58",
           "texts": [
-            "five point eight K."
+            "iRating five point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35430,7 +35414,7 @@
         {
           "base": "59",
           "texts": [
-            "five point nine K."
+            "iRating five point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35442,7 +35426,7 @@
         {
           "base": "6",
           "texts": [
-            "six hundred."
+            "iRating six hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35454,7 +35438,7 @@
         {
           "base": "60",
           "texts": [
-            "six K."
+            "iRating six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35466,7 +35450,7 @@
         {
           "base": "61",
           "texts": [
-            "six point one K."
+            "iRating six point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35478,7 +35462,7 @@
         {
           "base": "62",
           "texts": [
-            "six point two K."
+            "iRating six point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35490,7 +35474,7 @@
         {
           "base": "63",
           "texts": [
-            "six point three K."
+            "iRating six point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35502,7 +35486,7 @@
         {
           "base": "64",
           "texts": [
-            "six point four K."
+            "iRating six point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35514,7 +35498,7 @@
         {
           "base": "65",
           "texts": [
-            "six point five K."
+            "iRating six point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35526,7 +35510,7 @@
         {
           "base": "66",
           "texts": [
-            "six point six K."
+            "iRating six point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35538,7 +35522,7 @@
         {
           "base": "67",
           "texts": [
-            "six point seven K."
+            "iRating six point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35550,7 +35534,7 @@
         {
           "base": "68",
           "texts": [
-            "six point eight K."
+            "iRating six point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35562,7 +35546,7 @@
         {
           "base": "69",
           "texts": [
-            "six point nine K."
+            "iRating six point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35574,7 +35558,7 @@
         {
           "base": "7",
           "texts": [
-            "seven hundred."
+            "iRating seven hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35586,7 +35570,7 @@
         {
           "base": "70",
           "texts": [
-            "seven K."
+            "iRating seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35598,7 +35582,7 @@
         {
           "base": "71",
           "texts": [
-            "seven point one K."
+            "iRating seven point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35610,7 +35594,7 @@
         {
           "base": "72",
           "texts": [
-            "seven point two K."
+            "iRating seven point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35622,7 +35606,7 @@
         {
           "base": "73",
           "texts": [
-            "seven point three K."
+            "iRating seven point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35634,7 +35618,7 @@
         {
           "base": "74",
           "texts": [
-            "seven point four K."
+            "iRating seven point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35646,7 +35630,7 @@
         {
           "base": "75",
           "texts": [
-            "seven point five K."
+            "iRating seven point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35658,7 +35642,7 @@
         {
           "base": "76",
           "texts": [
-            "seven point six K."
+            "iRating seven point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35670,7 +35654,7 @@
         {
           "base": "77",
           "texts": [
-            "seven point seven K."
+            "iRating seven point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35682,7 +35666,7 @@
         {
           "base": "78",
           "texts": [
-            "seven point eight K."
+            "iRating seven point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35694,7 +35678,7 @@
         {
           "base": "79",
           "texts": [
-            "seven point nine K."
+            "iRating seven point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35706,7 +35690,7 @@
         {
           "base": "8",
           "texts": [
-            "eight hundred."
+            "iRating eight hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35718,7 +35702,7 @@
         {
           "base": "80",
           "texts": [
-            "eight K."
+            "iRating eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35730,7 +35714,7 @@
         {
           "base": "81",
           "texts": [
-            "eight point one K."
+            "iRating eight point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35742,7 +35726,7 @@
         {
           "base": "82",
           "texts": [
-            "eight point two K."
+            "iRating eight point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35754,7 +35738,7 @@
         {
           "base": "83",
           "texts": [
-            "eight point three K."
+            "iRating eight point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35766,7 +35750,7 @@
         {
           "base": "84",
           "texts": [
-            "eight point four K."
+            "iRating eight point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35778,7 +35762,7 @@
         {
           "base": "85",
           "texts": [
-            "eight point five K."
+            "iRating eight point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35790,7 +35774,7 @@
         {
           "base": "86",
           "texts": [
-            "eight point six K."
+            "iRating eight point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35802,7 +35786,7 @@
         {
           "base": "87",
           "texts": [
-            "eight point seven K."
+            "iRating eight point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35814,7 +35798,7 @@
         {
           "base": "88",
           "texts": [
-            "eight point eight K."
+            "iRating eight point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35826,7 +35810,7 @@
         {
           "base": "89",
           "texts": [
-            "eight point nine K."
+            "iRating eight point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35838,7 +35822,7 @@
         {
           "base": "9",
           "texts": [
-            "nine hundred."
+            "iRating nine hundred."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35850,7 +35834,7 @@
         {
           "base": "90",
           "texts": [
-            "nine K."
+            "iRating nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35862,7 +35846,7 @@
         {
           "base": "91",
           "texts": [
-            "nine point one K."
+            "iRating nine point one K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35874,7 +35858,7 @@
         {
           "base": "92",
           "texts": [
-            "nine point two K."
+            "iRating nine point two K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35886,7 +35870,7 @@
         {
           "base": "93",
           "texts": [
-            "nine point three K."
+            "iRating nine point three K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35898,7 +35882,7 @@
         {
           "base": "94",
           "texts": [
-            "nine point four K."
+            "iRating nine point four K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35910,7 +35894,7 @@
         {
           "base": "95",
           "texts": [
-            "nine point five K."
+            "iRating nine point five K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35922,7 +35906,7 @@
         {
           "base": "96",
           "texts": [
-            "nine point six K."
+            "iRating nine point six K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35934,7 +35918,7 @@
         {
           "base": "97",
           "texts": [
-            "nine point seven K."
+            "iRating nine point seven K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35946,7 +35930,7 @@
         {
           "base": "98",
           "texts": [
-            "nine point eight K."
+            "iRating nine point eight K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35958,7 +35942,7 @@
         {
           "base": "99",
           "texts": [
-            "nine point nine K."
+            "iRating nine point nine K."
           ],
           "takes": 1,
           "usedBy": [],
@@ -35970,7 +35954,7 @@
         {
           "base": "over-100",
           "texts": [
-            "over ten K."
+            "iRating over ten K."
           ],
           "takes": 1,
           "usedBy": [],
