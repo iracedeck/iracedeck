@@ -31,6 +31,9 @@ const DEVICES_SETTING = "_deckDevices";
 const VALUE_CHANGE_EVENT = "valuechange";
 const EMPTY_TEXT = "No connected Stream Deck has a ready-made iRaceDeck profile.";
 
+/** How long a settings push may still be older than a change made here: far more than the loopback needs. */
+const CROSSING_MS = 2000;
+
 let styleInjected = false;
 
 type Deck = ProfileAutoSwitchExcludedDeck;
@@ -100,7 +103,7 @@ export class AutoSwitchDecks extends HTMLElement {
   /** Unplugged decks turned back on in this window. */
   private readonly kept = new Map<string, Deck>();
   /** The user's changes no push has shown yet. */
-  private readonly unconfirmed = new Map<string, { deck: Deck; on: boolean; missed: boolean }>();
+  private readonly unconfirmed = new Map<string, { deck: Deck; on: boolean; at: number }>();
   private readonly boxes = new Map<string, DeckCheckbox>();
   private rendered: string | undefined;
   private save: ((value: Deck[]) => void) | undefined;
@@ -137,23 +140,20 @@ export class AutoSwitchDecks extends HTMLElement {
   }
 
   /**
-   * A pushed list with the user's own changes kept. A push that lacks one may
-   * have crossed its save, and the next save would then drop it. The page reads
-   * the settings again after such a push (`settings-channel/rebase.ts`), so a
-   * change the push after it lacks too was undone elsewhere.
+   * A pushed list with the user's latest changes kept. A push that lacks one
+   * made a moment ago crossed its save, and the next save would then drop it;
+   * the page reads the settings again after such a push
+   * (`settings-channel/rebase.ts`). A push that lacks an older one shows a
+   * change made elsewhere.
    */
   private withUnconfirmed(pushed: Deck[]): Deck[] {
     let decks = pushed;
 
-    for (const [id, change] of this.unconfirmed) {
-      const shown = pushed.some((deck) => deck.id === id) === !change.on;
+    for (const [id, { deck, on, at }] of this.unconfirmed) {
+      const shown = pushed.some((entry) => entry.id === id) === !on;
 
-      if (shown || change.missed) {
-        this.unconfirmed.delete(id);
-      } else {
-        change.missed = true;
-        decks = withDeck(decks, change.deck, change.on);
-      }
+      if (shown || Date.now() - at >= CROSSING_MS) this.unconfirmed.delete(id);
+      else decks = withDeck(decks, deck, on);
     }
 
     return decks;
@@ -211,7 +211,7 @@ export class AutoSwitchDecks extends HTMLElement {
 
     if (!connected) this.kept.set(id, { id, name });
 
-    this.unconfirmed.set(id, { deck: { id, name }, on, missed: false });
+    this.unconfirmed.set(id, { deck: { id, name }, on, at: Date.now() });
     this.excluded = withDeck(this.excluded, { id, name }, on);
     this.save?.(this.excluded);
   }

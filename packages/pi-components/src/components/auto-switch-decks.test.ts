@@ -46,6 +46,7 @@ describe("ird-auto-switch-decks", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     (window as unknown as Record<string, unknown>).SDPIComponents = undefined;
   });
 
@@ -138,11 +139,12 @@ describe("ird-auto-switch-decks", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("keeps a change that a push of the old list crossed, also in the next save", () => {
+  it("keeps a change that pushes of the old list crossed, also in the next save", () => {
     const el = mount();
 
     push([XL, PLUS], []);
     press(boxes(el)[0]!, false);
+    push([XL, PLUS], []);
     push([XL, PLUS], []);
     expect(boxes(el)[0]!.value).toBe(false);
 
@@ -150,12 +152,14 @@ describe("ird-auto-switch-decks", () => {
     expect(save).toHaveBeenLastCalledWith([out(XL), out(PLUS)]);
   });
 
-  it("gives a change up once the read after that push lacks it too", () => {
+  it("follows a push that lacks a change made here a while ago", () => {
+    vi.useFakeTimers();
+
     const el = mount();
 
     push([XL], []);
     press(boxes(el)[0]!, false);
-    push([XL], []);
+    vi.advanceTimersByTime(2000);
     push([XL], []);
 
     expect(boxes(el)[0]!.value).toBe(true);
