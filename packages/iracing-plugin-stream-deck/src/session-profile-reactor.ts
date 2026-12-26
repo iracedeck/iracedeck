@@ -4,21 +4,30 @@
  * When the sim enters a session, every connected deck with a variant of the
  * profile the user mapped to that session's kind is switched to it; when
  * iRacing exits, each deck the reactor switched goes back to the profile it was
- * on before its first automatic switch. Design: Decision 4 of
- * `docs/superpowers/specs/2026-09-04-issue-1111-profile-by-session-kind.md`.
+ * on before its first automatic switch. A deck the user left out (#1969) is
+ * neither switched nor returned. Design: Decision 4 of
+ * `docs/superpowers/specs/2026-09-04-issue-1111-profile-by-session-kind.md` and
+ * `docs/superpowers/specs/2026-12-22-issue-1969-profile-switch-per-deck.md`.
  *
  * Sim-neutral (spec Decision 5): the kind, the tick, the exit edge, the
  * settings, the decks and the switch are all injected, so nothing here imports
  * an iRacing package. `elgato-extension.ts` wires the real ones.
  */
-import { PROFILE_FOR_SESSION_KIND_KEYS, type ProfileSwitchSessionKind } from "@iracedeck/app-constants";
+import {
+  PROFILE_FOR_SESSION_KIND_KEYS,
+  type ProfileAutoSwitchExcludedDeck,
+  type ProfileSwitchSessionKind,
+} from "@iracedeck/app-constants";
 import { PROFILE_NAMES, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 
 type ProfileForSessionKindKey = (typeof PROFILE_FOR_SESSION_KIND_KEYS)[ProfileSwitchSessionKind];
 
-/** The global settings the reactor reads: the master toggle and one mapped display name per kind. */
-export type ProfileAutoSwitchSettings = { readonly profileAutoSwitchEnabled: boolean } & {
+/** The global settings the reactor reads: the master toggle, the left-out decks and one mapped display name per kind. */
+export type ProfileAutoSwitchSettings = {
+  readonly profileAutoSwitchEnabled: boolean;
+  readonly profileAutoSwitchExcludedDecks: readonly ProfileAutoSwitchExcludedDeck[];
+} & {
   readonly [K in ProfileForSessionKindKey]: string;
 };
 
@@ -44,7 +53,10 @@ export interface SessionProfileReactorDeps {
   availableProfiles(deviceType: number): readonly string[];
   /** The profile the plugin last knew the deck to be on (the profile history's top), if any. */
   getCurrentProfile(deviceId: string): string | undefined;
-  /** Switch a deck to a bundled profile by manifest name. */
+  /**
+   * Switch a deck to a bundled profile by manifest name. `getCurrentProfile`
+   * names that profile as soon as this is called, not when the promise settles.
+   */
   switchProfile(deviceId: string, profile: string, page?: number): Promise<void>;
   logger: ILogger;
 }
@@ -73,21 +85,34 @@ export function resolveProfileForKind(
 /** What the reactor remembers about a deck it switched. */
 interface SwitchedDeck {
   readonly type: number;
-  /** The deck's profile before its first automatic switch; `undefined` when the plugin did not know it. */
-  readonly previous: string | undefined;
+  /**
+   * The profile the deck returns to: the one before its first automatic switch,
+   * `undefined` when the plugin did not know it, or a later choice of the user's
+   * (`followWhileLeftOut`).
+   */
+  previous: string | undefined;
+  /** Whether a switch of the deck has succeeded. */
+  moved: boolean;
+  /** Its switches still in flight: more than one when it was turned off and on meanwhile. */
+  pending: number;
+}
+
+/** The decks one pass gives a pair to. A deck belongs to the pass that marked it last. */
+interface Pass {
+  readonly pair: string;
 }
 
 export function createSessionProfileReactor(deps: SessionProfileReactorDeps): SessionProfileReactor {
   const { logger } = deps;
 
   // The (kind, mapped profile) pair the mapping currently names, as one key;
-  // "" = nothing acted on yet. Each deck records the key it was last given, so
+  // "" = nothing acted on yet. Each deck records the pass that last gave it one, so
   // a deck is acted on once per pair: a manual switch mid-session is never
   // fought, while a deck that connects after the pair was first seen (the
   // plugin started mid-session, before the app reported its decks) still gets
   // it.
   let currentPair = "";
-  const appliedPair = new Map<string, string>();
+  const appliedPass = new Map<string, Pass>();
   // The raw session type last named in the "classified as nothing" debug line,
   // so an unknown session logs once rather than at every tick.
   let lastUnclassifiedType = "";
@@ -96,13 +121,54 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
   // since been superseded, stops before it touches another deck or newer state.
   let epoch = 0;
   const switched = new Map<string, SwitchedDeck>();
+  // The profile last seen on each switched deck the user has left out.
+  const profileWhileLeftOut = new Map<string, string | undefined>();
   let unsubscribers: Array<() => void> = [];
 
   const resetSession = (): void => {
     currentPair = "";
-    appliedPair.clear();
+    appliedPass.clear();
     lastUnclassifiedType = "";
     switched.clear();
+    profileWhileLeftOut.clear();
+  };
+
+  const isLeftOut = (deckId: string): boolean =>
+    deps.getSettings().profileAutoSwitchExcludedDecks.some((deck) => deck.id === deckId);
+
+  /**
+   * The profile recorded at a deck's first switch is the one it returns to for
+   * the whole session, unless the user moves the deck while it is left out:
+   * then it is the profile they chose last.
+   */
+  const followWhileLeftOut = (deckId: string): void => {
+    const record = switched.get(deckId);
+
+    if (!record) return;
+
+    const current = deps.getCurrentProfile(deckId);
+
+    if (profileWhileLeftOut.has(deckId) && current !== undefined && current !== profileWhileLeftOut.get(deckId)) {
+      record.previous = current;
+    }
+
+    profileWhileLeftOut.set(deckId, current);
+  };
+
+  const noteLeftOut = (deckId: string): void => {
+    // Turning the deck back on then switches it at once.
+    appliedPass.delete(deckId);
+    followWhileLeftOut(deckId);
+  };
+
+  /** Look a last time at each deck that was left out and is on again. */
+  const noteTurnedOn = (): void => {
+    for (const deckId of [...profileWhileLeftOut.keys()]) {
+      if (isLeftOut(deckId)) continue;
+
+      followWhileLeftOut(deckId);
+      profileWhileLeftOut.delete(deckId);
+    }
   };
 
   const noteUnclassified = (): void => {
@@ -114,13 +180,22 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     logger.debug(`Session type "${raw}" has no session kind; the profile is left as it is`);
   };
 
-  const switchDecks = async (decks: readonly SessionProfileDeck[], profile: string): Promise<void> => {
+  const switchDecks = async (decks: readonly SessionProfileDeck[], profile: string, pass: Pass): Promise<void> => {
     const startedIn = epoch;
 
     logger.info("Switching decks to the session's profile");
 
     for (const deck of decks) {
       if (epoch !== startedIn) return;
+
+      // Left out while an earlier deck's switch was in flight, and perhaps
+      // turned on again since: then a later pass has it.
+      if (appliedPass.get(deck.id) !== pass) continue;
+
+      if (isLeftOut(deck.id)) {
+        noteLeftOut(deck.id);
+        continue;
+      }
 
       const manifestName = resolveProfileNameForDevice(profile, deck.type, deps.availableProfiles(deck.type));
 
@@ -129,22 +204,30 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         continue;
       }
 
-      const first = !switched.has(deck.id);
+      const record: SwitchedDeck = switched.get(deck.id) ?? {
+        type: deck.type,
+        previous: deps.getCurrentProfile(deck.id),
+        moved: false,
+        pending: 0,
+      };
 
-      if (first) {
-        switched.set(deck.id, { type: deck.type, previous: deps.getCurrentProfile(deck.id) });
-      }
+      switched.set(deck.id, record);
+      record.pending += 1;
 
       try {
         await deps.switchProfile(deck.id, manifestName, 0);
+        record.moved = true;
         logger.info("Deck switched to the session's profile");
         logger.debug(`Deck ${deck.id} switched to "${manifestName}"`);
       } catch (error) {
-        // A deck whose first switch failed was never moved: forget it, so the
-        // exit does not "return" it to a Default it never left.
-        if (first && epoch === startedIn) switched.delete(deck.id);
-
         logger.error(`Automatic profile switch failed: ${String(error)}`);
+      } finally {
+        record.pending -= 1;
+
+        // A deck whose every switch failed was never moved: forget it, so the
+        // exit does not "return" it to a Default it never left. After a reset
+        // the deck may have a newer session's record, which stays.
+        if (!record.moved && record.pending === 0 && switched.get(deck.id) === record) switched.delete(deck.id);
       }
     }
   };
@@ -165,6 +248,10 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
 
         return;
       }
+
+      for (const { id } of settings.profileAutoSwitchExcludedDecks) noteLeftOut(id);
+
+      noteTurnedOn();
 
       const kind = deps.getSessionKind();
 
@@ -187,15 +274,17 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         );
       }
 
-      const pending = deps.listDecks().filter((deck) => appliedPair.get(deck.id) !== pair);
+      const pending = deps.listDecks().filter((deck) => !isLeftOut(deck.id) && appliedPass.get(deck.id)?.pair !== pair);
 
       if (pending.length === 0) return;
 
-      for (const deck of pending) appliedPair.set(deck.id, pair);
+      const pass: Pass = { pair };
+
+      for (const deck of pending) appliedPass.set(deck.id, pass);
 
       if (profile === "") return;
 
-      void switchDecks(pending, profile).catch((error: unknown) => {
+      void switchDecks(pending, profile, pass).catch((error: unknown) => {
         logger.error(`Automatic profile switch failed: ${String(error)}`);
       });
     } catch (error) {
@@ -207,6 +296,9 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     const connected = new Set(deps.listDecks().map((deck) => deck.id));
 
     for (const [deckId, { type, previous }] of decks) {
+      // A left-out deck stays where it is, also one the reactor switched before.
+      if (isLeftOut(deckId)) continue;
+
       if (!connected.has(deckId)) {
         logger.debug(`Deck ${deckId} is no longer connected; not returned`);
         continue;
@@ -232,6 +324,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
 
   const onTerminated = (): void => {
     epoch += 1;
+    noteTurnedOn();
 
     const decks = [...switched];
 
