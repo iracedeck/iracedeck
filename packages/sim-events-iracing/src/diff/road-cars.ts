@@ -338,15 +338,14 @@ function measureCar(
     if (place !== null && playerPlace !== null && !isOnPitRoad(telemetry, context.playerCarIdx)) return undefined;
 
     car.absentSince ??= traces.sessionTime;
-
-    if (traces.sessionTime - car.absentSince > ROAD_ABSENCE_GRACE_S) {
-      endApproach(car, context);
-      resetTrendChain(car.trend);
-    }
+    settleAbsence(car, traces, context);
 
     return undefined;
   }
 
+  // Asked again as it returns: the last tick it was missing on may have been
+  // inside the grace and this one past it.
+  settleAbsence(car, traces, context);
   car.absentSince = null;
 
   const forward = (((place.dist - player.dist) % 1) + 1) % 1;
@@ -383,6 +382,14 @@ function measureCar(
     approachId: car.approachId,
     leaderCrawling: reading.etaReading,
   };
+}
+
+/** Ends the approach and its trend once the pair has been unplaced for longer than the grace. */
+function settleAbsence(car: RoadCarMemory, traces: RoadTraces, context: RoadCarsContext): void {
+  if (car.absentSince === null || traces.sessionTime - car.absentSince <= ROAD_ABSENCE_GRACE_S) return;
+
+  endApproach(car, context);
+  resetTrendChain(car.trend);
 }
 
 /** Ends the approach, unless no gap has held in it: then nothing can have been called in it. */

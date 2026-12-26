@@ -420,7 +420,7 @@ describe("stepRoadCars: approaches", () => {
       expect(live?.behind?.gapSeconds ?? 0).toBeLessThan(15);
       expect(road.approach(1)).toBe(id);
     });
-    expect(road.live?.behind?.gapSeconds).not.toBeNull();
+    expect(road.live?.behind?.gapSeconds).toEqual(expect.any(Number));
   });
 
   it("does not end on a bad reading or two", () => {
@@ -467,11 +467,11 @@ describe("stepRoadCars: approaches", () => {
 
   it("is a new one after a tow or a disconnect, and not after a blink", () => {
     const gone =
-      (from: number, to: number): CarFn =>
+      (from: number, to: number, pos0 = 0.45): CarFn =>
       (t) =>
-        t > from && t < to ? null : { pos: 0.45 + V * t };
-    const after = (car: CarFn): boolean => {
-      const road = new Road({ cars: [steady(0.5), car] }).to(30);
+        t > from && t < to ? null : { pos: pos0 + V * t };
+    const after = (car: CarFn, player: CarFn = steady(0.5)): boolean => {
+      const road = new Road({ cars: [player, car] }).to(30);
       const id = road.approach(1);
 
       return road.to(60).approach(1) !== id;
@@ -479,6 +479,11 @@ describe("stepRoadCars: approaches", () => {
 
     expect(after(gone(30, 30.4))).toBe(false);
     expect(after(gone(30, 45))).toBe(true);
+
+    // Last missing at half a second, back at six tenths: only the return shows it was too long.
+    expect(after(gone(30, 30.65))).toBe(true);
+    expect(after(steady(0.45), gone(30, 30.4, 0.5))).toBe(false);
+    expect(after(steady(0.45), gone(30, 30.65, 0.5))).toBe(true);
   });
 
   /** A stop on pit road: in the lane from 30 s to 60 s at the clock, standing for all but ten of them. */
