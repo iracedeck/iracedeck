@@ -15,9 +15,11 @@
  * **Scheduling.** Ordinary `WEIGHT.NORMAL` news that cuts nothing and waits
  * its turn (`queueable`), since a mark is published once and a dropped one is
  * lost. All marks share one `family` and one `supersedeGroup`: a newer mark
- * makes the older one untrue, playing or waiting. The default queue wait keeps
- * a mark from being heard long after its lap. A full-course caution silences
- * nothing here (the epic spec's decision 6).
+ * makes the older one untrue, playing or waiting. A mark may wait longer than
+ * the engine's default ({@link RACE_MARK_MAX_QUEUE_WAIT_MS}), because a car
+ * alongside holds the radio for the spotter, and its speak-time gate drops it
+ * once the count has moved on, which on a short oval is within the wait. A
+ * full-course caution silences nothing here (the epic spec's decision 6).
  *
  * **Halfway.** A mark that falls on the race's midpoint arrives flagged
  * `atHalfway` and is called like any other, because nothing else says that
@@ -31,21 +33,38 @@ import {
   type SessionClass,
   type SimEventOf,
 } from "@iracedeck/event-bus";
+import { resolveLapsRemaining, type TelemetryData } from "@iracedeck/iracing-sdk";
 
-import type { ScenarioContract } from "../../dsl.js";
+import type { ScenarioContract, SpeakGate } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import { createLiveRaceCar } from "./flag-alerts.js";
 
-/** What the race-mark contracts read beyond their event: the classified session, for the race gate. */
+/** What the race-mark contracts read beyond their event. */
 export type RaceMarkContractDeps = {
+  /** The classified session, for the race gate. */
   getSessionClass: () => SessionClass | null;
+  /** The live reading, for the speak-time gate; `null` while there is none. */
+  getLatestTelemetry: () => TelemetryData | null;
 };
+
+/**
+ * How long a mark may wait for the radio. A car alongside keeps every line
+ * below the spotter's floor waiting, often for longer than the default 8 s,
+ * and a mark is never published again. The speak-time gate is what keeps a
+ * mark heard this late true.
+ */
+export const RACE_MARK_MAX_QUEUE_WAIT_MS = 30_000;
 
 /** Stable identifier for each laps-to-go mark's opt-in (issue #1975). */
 export type RaceLapsLeftCalloutId = CalloutIdOf<typeof RACE_LAPS_LEFT_CALLOUTS>;
 
 /** The scheduling every race mark shares, whatever it counts, so the marks cannot drift apart. */
-function raceMarkContract(subject: string, when: ScenarioContract["when"], description: string): ScenarioContract {
+function raceMarkContract(
+  subject: string,
+  when: ScenarioContract["when"],
+  description: string,
+  speakGate: SpeakGate,
+): ScenarioContract {
   return {
     id: `pit-crew.race-${subject}`,
     channel: AudioChannel.Voice,
@@ -55,8 +74,22 @@ function raceMarkContract(subject: string, when: ScenarioContract["when"], descr
     queueable: true,
     family: "race-marks",
     supersedeGroup: "race-marks",
+    maxQueueWaitMs: RACE_MARK_MAX_QUEUE_WAIT_MS,
+    speakGate,
     when,
     description,
+  };
+}
+
+/** A mark is dropped once the lap count has moved off it; an unreadable count (no sim, the harness) admits. */
+function stillAtLaps(count: RaceLapsRemainingMark, deps: RaceMarkContractDeps): SpeakGate {
+  return {
+    description: "Dropped if the laps to go have changed while it waited for the radio.",
+    admit: () => {
+      const left = resolveLapsRemaining(deps.getLatestTelemetry());
+
+      return left === null || left === count;
+    },
   };
 }
 
@@ -72,6 +105,7 @@ export function buildRaceLapsLeftContracts(deps: RaceMarkContractDeps): readonly
         where: (e) => (e as SimEventOf<"race.lapsRemaining.crossed">).data.count === count && liveRaceCar(e),
       },
       `The leader starts a lap with ${count} laps to go in a race that ends on its lap count, while you are live in the car.`,
+      stillAtLaps(count, deps),
     ),
   );
 }
@@ -79,6 +113,7 @@ export function buildRaceLapsLeftContracts(deps: RaceMarkContractDeps): readonly
 /** Contract ids in registration order; a build with no session read has the same ids. */
 export const RACE_LAPS_LEFT_SCENARIO_IDS: readonly string[] = buildRaceLapsLeftContracts({
   getSessionClass: () => null,
+  getLatestTelemetry: () => null,
 }).map((c) => c.id);
 
 /** Scenario id → opt-in id, one per mark. */

@@ -11,7 +11,7 @@ import { type CalloutScript } from "@iracedeck/callout-script";
 import { calloutDefault, calloutKey, RACE_LAPS_LEFT_CALLOUTS } from "@iracedeck/callout-settings";
 import type { IEventBus, SessionClass, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import { RACE_LAPS_REMAINING_MARKS, type RaceLapsRemainingMark } from "@iracedeck/event-bus";
-import { SessionState, TrkLoc } from "@iracedeck/iracing-sdk";
+import { SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { classifySession } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +43,8 @@ const RACING = {
 
 let telemetry: Record<string, unknown> = RACING;
 let sessionType = "Race";
+/** The reading the speak-time gate asks; `null` as with no sim. */
+let live: TelemetryData | null = null;
 const getSessionClass = (): SessionClass | null => classifySession(sessionType);
 
 const mockLogger = {
@@ -135,6 +137,7 @@ let engine: IScenarioEngine;
 beforeEach(() => {
   telemetry = RACING;
   sessionType = "Race";
+  live = null;
   bus = createMockBus();
   audio = createFakeAudio();
   engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
@@ -156,7 +159,8 @@ function reach(count: RaceLapsRemainingMark, atHalfway = false): void {
 
 /** The contracts and the script, without the opt-ins `registerPitCrew` adds. */
 function defineContracts(): void {
-  for (const c of buildRaceLapsLeftContracts({ getSessionClass })) engine.defineContract(c);
+  for (const c of buildRaceLapsLeftContracts({ getSessionClass, getLatestTelemetry: () => live }))
+    engine.defineContract(c);
 
   engine.setScripts(new Map([[VOICE, LAPS_SCRIPT]]));
 }
@@ -165,7 +169,7 @@ describe("laps-to-go contracts (issue #1975)", () => {
   beforeEach(defineContracts);
 
   it("has one contract per mark, all scheduled alike: ordinary weight, waiting its turn, one family and group", () => {
-    const contracts = buildRaceLapsLeftContracts({ getSessionClass });
+    const contracts = buildRaceLapsLeftContracts({ getSessionClass, getLatestTelemetry: () => live });
 
     expect(contracts.map((c) => c.id)).toEqual(RACE_LAPS_REMAINING_MARKS.map((n) => `pit-crew.race-laps-left-${n}`));
 
@@ -227,7 +231,8 @@ describe("laps-to-go contracts (issue #1975)", () => {
     expect(voiceClipsPlayed()).not.toContain(clip(3));
   });
 
-  it("waits for a heavier line, and only the newest waiting mark is said", () => {
+  /** A line above the marks holds the radio, as the spotter does with a car alongside. */
+  function holdTheRadio(): void {
     engine.defineScenario({
       id: "test.chatter",
       channel: AudioChannel.Voice,
@@ -237,6 +242,33 @@ describe("laps-to-go contracts (issue #1975)", () => {
       sequence: [{ clip: "test/chatter-01.mp3" }],
     });
     engine.fire("test.chatter");
+  }
+
+  it.each([
+    ["says a mark that waited 29 s", 29_000, [clip(10)]],
+    ["drops a mark that waited 31 s", 31_000, []],
+  ])("%s", (_label, waited, said) => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    live = { SessionLapsRemainEx: 10 } as TelemetryData;
+    holdTheRadio();
+    reach(10);
+    now.mockReturnValue(1_000_000 + waited);
+    flush(audio);
+
+    expect(voiceClipsPlayed().slice(1)).toEqual(said);
+  });
+
+  it("drops a waiting mark once the lap count has moved on", () => {
+    holdTheRadio();
+    reach(3);
+    live = { SessionLapsRemainEx: 2 } as TelemetryData;
+    flush(audio);
+
+    expect(voiceClipsPlayed()).toEqual([`voice/${VOICE}/test/chatter-01.mp3`]);
+  });
+
+  it("waits for a heavier line, and only the newest waiting mark is said", () => {
+    holdTheRadio();
     reach(3);
     reach(2);
     flush(audio);

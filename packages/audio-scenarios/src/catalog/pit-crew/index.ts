@@ -2186,7 +2186,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // Laps to go in a race its lap count ends (issue #1975), one contract and
   // one opt-in per mark. The translator decides when a mark is reached; the
   // contracts gate on a race and a live car (`race-marks.ts`).
-  for (const c of buildRaceLapsLeftContracts({ getSessionClass: d.getSessionClass })) {
+  for (const c of buildRaceLapsLeftContracts(d)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(
