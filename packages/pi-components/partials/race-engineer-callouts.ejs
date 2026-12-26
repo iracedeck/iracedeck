@@ -71,9 +71,9 @@ var HEADING_EXTRAS = {
 		'<div class="ird-supporting-text">How often the still-there reminder repeats while a car is alongside.</div>',
 	'traffic':
 		'<sdpi-item label="Faster class notice (s)">' +
-			'<ird-range-input setting="fasterClassNoticeSeconds" min="5" max="30" step="1" default="10" global showlabels></ird-range-input>' +
+			'<ird-range-input setting="fasterClassNoticeSeconds" min="10" max="30" step="5" default="15" global showlabels></ird-range-input>' +
 		'</sdpi-item>' +
-		'<div class="ird-supporting-text">How far behind you a car of a faster class is when the engineer first calls it. A second call follows at about three seconds.</div>' +
+		'<div class="ird-supporting-text">How long before a car of a faster class reaches you the engineer first calls it. The arrival is an estimate.</div>' +
 		'<sdpi-item label="Pit exit window before you (s)">' +
 			'<ird-range-input setting="trafficPitExitBeforeSeconds" min="0" max="10" step="1" default="2" global showlabels></ird-range-input>' +
 		'</sdpi-item>' +

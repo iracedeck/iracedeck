@@ -127,7 +127,7 @@ describe("getRoadCars through handleTick (issue #1981)", () => {
 
     expect(live?.ahead).toMatchObject({ carIdx: 1, gapSeconds: expect.closeTo(4.5, 3) });
     expect(live?.behind).toMatchObject({ carIdx: 2, gapSeconds: expect.closeTo(7.2, 3) });
-    expect(live?.fasterBehind).toEqual([live?.behind]);
+    expect(live?.fasterBehind).toMatchObject([live!.behind!]);
   });
 
   it("answers nothing in a Lone Qualify, before the translator starts and after a disconnect", () => {

@@ -612,26 +612,78 @@
       }
     },
     {
-      "id": "pit-crew.faster-class-follow-up",
-      "family": "faster-class",
+      "id": "pit-crew.faster-class-first",
+      "family": null,
       "event": "traffic.fasterClassClosing",
-      "description": "The car of a faster class the notice was about is still closing at about three seconds behind you: the last call before the blue flag.",
+      "description": "A car of a faster class, or several together, is catching you on the road and will be with you in about the seconds you set as notice; once per car until it has passed, stayed away for a lap or fallen far back.",
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
       "queueable": true,
       "interrupt": true,
-      "speakGate": "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you; speaking it means the car's rating is not read out as well.",
+      "speakGate": "Dropped if less than about ten seconds would be left when you hear the time.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "The same car, still closing at about three seconds behind you: \"Faster car, three seconds.\" It is the last call before the blue flag, and is dropped when the Blue callout was spoken in the last five seconds. It cuts a background line in flight and waits up to two seconds behind any other line.",
-      "test": "Harness → Traffic → Faster class, second call. In-sim: after the first call, keep a steady pace until the faster car is about three seconds behind you.",
+      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car approaching. Two cars in between. With us in about fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
       "skip": false,
       "references": {
         "pools": [
-          "faster-class/follow-up"
+          "faster-class/between-one",
+          "faster-class/between-several",
+          "faster-class/between-three",
+          "faster-class/between-two",
+          "faster-class/first",
+          "faster-class/first-group"
         ],
-        "vars": [],
+        "vars": [
+          "fasterClass.arrival"
+        ],
+        "conds": [],
+        "cases": [
+          {
+            "name": "fasterClass.cars",
+            "keys": [
+              "several"
+            ]
+          },
+          {
+            "name": "fasterClass.carsBetween",
+            "keys": [
+              "one",
+              "several",
+              "three",
+              "two"
+            ]
+          }
+        ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.faster-class-held-up",
+      "family": null,
+      "event": "traffic.fasterClassClosing",
+      "description": "The faster car will be with you at least eight seconds later than you were told; twice per car at most.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "Dropped if you did not hear the first call about the car to its end, or if less than about ten seconds would be left when you hear the time.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "The car will be with you later than you were told, by eight seconds or more: \"They've lost time. With us in about twenty seconds.\" It names no number of cars.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "faster-class/lost-time"
+        ],
+        "vars": [
+          "fasterClass.arrival"
+        ],
         "conds": [],
         "cases": [],
         "includes": [],
@@ -639,28 +691,76 @@
       }
     },
     {
-      "id": "pit-crew.faster-class-notice",
-      "family": "faster-class",
+      "id": "pit-crew.faster-class-last",
+      "family": null,
       "event": "traffic.fasterClassClosing",
-      "description": "A car of a faster class, or several together, any number of laps up or down, closes to within your notice window behind you on the road; once per car until it has passed or stayed away for a lap.",
+      "description": "The faster car will be with you in about six seconds, or is within seven tenths of a second, with or without a first call; not while a car is beside you or within five seconds of the last such call.",
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
       "queueable": true,
       "interrupt": true,
-      "speakGate": "Always spoken once it reaches the radio; speaking it means the ratings of its cars are not read out as well.",
+      "speakGate": "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you, or if the car would be beside you by the time the line starts.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car closing, ten seconds.\", one take per number from 4 to 30. Several arriving together, each within about three seconds of the one ahead, get one call in the plural, \"Faster cars closing, ten seconds.\", with its own takes. Said once per car until it has passed you or stayed away for a lap. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",
-      "test": "Harness → Traffic → Faster class, ten seconds, and Faster class, a group. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
+      "comment": "The faster car is about to be with you: \"Faster car right behind us.\" It comes also when there was no first call, and is dropped when the Blue callout was spoken in the last five seconds.",
+      "test": "Harness → Traffic → Faster class, right behind. In-sim: keep a steady pace until the faster car is right behind you.",
       "skip": false,
       "references": {
-        "pools": [],
-        "vars": [
-          "fasterClass.notice"
+        "pools": [
+          "faster-class/last",
+          "faster-class/last-group"
         ],
+        "vars": [],
         "conds": [],
-        "cases": [],
+        "cases": [
+          {
+            "name": "fasterClass.cars",
+            "keys": [
+              "several"
+            ]
+          }
+        ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.faster-class-update",
+      "family": null,
+      "event": "traffic.fasterClassClosing",
+      "description": "Fewer cars are in between you and the faster car than you were last told, for at least a second and a half; nobody in between is called only while the car is ten seconds or more away.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "Dropped if you did not hear the first call about the car to its end, or if nobody is in between any more and it would be with you in less than ten seconds.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "A car in between has been passed: only the new number, \"One car in between.\" Four or more are all \"several\", so a change among them is not called.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, one car in between. In-sim: after a first call that named cars in between, let the faster car pass one of them.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "faster-class/between-none",
+          "faster-class/between-one",
+          "faster-class/between-three",
+          "faster-class/between-two"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [
+          {
+            "name": "fasterClass.carsBetween",
+            "keys": [
+              "none",
+              "one",
+              "three",
+              "two"
+            ]
+          }
+        ],
         "includes": [],
         "frames": []
       }
@@ -6226,10 +6326,11 @@
         ]
       },
       {
-        "name": "fasterClass.notice",
-        "description": "The whole notice about a car of a faster class closing on you, or several arriving together, with how far behind the first is in whole seconds, 4 to 30, drawn from the faster-class group's pool for that number (faster-class/notice-10, or faster-class/notice-group-10 for several). Nothing on the second call.",
+        "name": "fasterClass.arrival",
+        "description": "In how many seconds the faster car is with you, as estimated for the moment you hear it: ten to thirty, in steps of five, drawn from the faster-class group's pool for that number (faster-class/arrival-15). Nothing on an update and on the last call, which name no time.",
         "usedBy": [
-          "pit-crew.faster-class-notice"
+          "pit-crew.faster-class-first",
+          "pit-crew.faster-class-held-up"
         ]
       },
       {
@@ -6845,6 +6946,11 @@
         ]
       },
       {
+        "name": "fasterClass.firstCallHeard",
+        "description": "You have heard the first call about this car. Always true on an update and on a held-up line. On the last call it is false for a car that was close when the engineer first saw it, so that line can name what is coming.",
+        "usedBy": []
+      },
+      {
         "name": "flag.furledStillShown",
         "description": "The furled black flag is still being shown (a pure read — the engine already asks this at speak time and marks the raise as announced when the call plays).",
         "usedBy": []
@@ -7119,6 +7225,33 @@
         },
         "usedBy": [
           "pit-crew.closing-car-warning"
+        ]
+      },
+      {
+        "name": "fasterClass.cars",
+        "description": "How many cars of a faster class the call is about.",
+        "keys": {
+          "one": "One faster car is coming.",
+          "several": "Several are coming together, each within three seconds of the next."
+        },
+        "usedBy": [
+          "pit-crew.faster-class-first",
+          "pit-crew.faster-class-last"
+        ]
+      },
+      {
+        "name": "fasterClass.carsBetween",
+        "description": "How many cars are on the track between you and the faster car, whatever their class. Cars in the pit lane do not count.",
+        "keys": {
+          "none": "Nobody is in between.",
+          "one": "One car is in between.",
+          "two": "Two cars are in between.",
+          "three": "Three cars are in between.",
+          "several": "Four or more cars are in between."
+        },
+        "usedBy": [
+          "pit-crew.faster-class-first",
+          "pit-crew.faster-class-update"
         ]
       },
       {
@@ -33109,663 +33242,194 @@
       "group": "faster-class",
       "lines": [
         {
-          "base": "follow-up",
+          "base": "arrival-10",
           "texts": [
-            "Faster car, three seconds."
+            "With us in about ten seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "arrival-15",
+          "texts": [
+            "With us in about fifteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "arrival-20",
+          "texts": [
+            "With us in about twenty seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "arrival-25",
+          "texts": [
+            "With us in about twenty five seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "arrival-30",
+          "texts": [
+            "With us in about thirty seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "between-none",
+          "texts": [
+            "No cars in between now."
           ],
           "takes": 1,
           "usedBy": [
-            "pit-crew.faster-class-follow-up"
+            "pit-crew.faster-class-update"
           ],
           "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-10",
+          "base": "between-one",
           "texts": [
-            "Faster car closing, ten seconds."
+            "One car in between."
           ],
           "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "usedBy": [
+            "pit-crew.faster-class-first",
+            "pit-crew.faster-class-update"
           ],
+          "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-11",
+          "base": "between-several",
           "texts": [
-            "Faster car closing, eleven seconds."
+            "Several cars in between."
           ],
           "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "usedBy": [
+            "pit-crew.faster-class-first"
           ],
+          "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-12",
+          "base": "between-three",
           "texts": [
-            "Faster car closing, twelve seconds."
+            "Three cars in between."
           ],
           "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "usedBy": [
+            "pit-crew.faster-class-first",
+            "pit-crew.faster-class-update"
           ],
+          "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-13",
+          "base": "between-two",
           "texts": [
-            "Faster car closing, thirteen seconds."
+            "Two cars in between."
           ],
           "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "usedBy": [
+            "pit-crew.faster-class-first",
+            "pit-crew.faster-class-update"
           ],
+          "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-14",
+          "base": "first",
           "texts": [
-            "Faster car closing, fourteen seconds."
+            "Faster car approaching.",
+            "Faster car approaching.",
+            "Faster car approaching."
           ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.faster-class-first"
           ],
+          "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-15",
+          "base": "first-group",
           "texts": [
-            "Faster car closing, fifteen seconds."
+            "Faster cars approaching.",
+            "Faster cars approaching.",
+            "Faster cars approaching."
           ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.faster-class-first"
           ],
+          "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-16",
+          "base": "last",
           "texts": [
-            "Faster car closing, sixteen seconds."
+            "Faster car right behind us.",
+            "Faster car right behind us.",
+            "Faster car right behind us."
           ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.faster-class-last"
           ],
+          "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-17",
+          "base": "last-group",
           "texts": [
-            "Faster car closing, seventeen seconds."
+            "Faster cars right behind us.",
+            "Faster cars right behind us.",
+            "Faster cars right behind us."
           ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.faster-class-last"
           ],
+          "viaVar": [],
           "playedBy": null
         },
         {
-          "base": "notice-18",
+          "base": "lost-time",
           "texts": [
-            "Faster car closing, eighteen seconds."
+            "They've lost time."
           ],
           "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
+          "usedBy": [
+            "pit-crew.faster-class-held-up"
           ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-19",
-          "texts": [
-            "Faster car closing, nineteen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-20",
-          "texts": [
-            "Faster car closing, twenty seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-21",
-          "texts": [
-            "Faster car closing, twenty one seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-22",
-          "texts": [
-            "Faster car closing, twenty two seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-23",
-          "texts": [
-            "Faster car closing, twenty three seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-24",
-          "texts": [
-            "Faster car closing, twenty four seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-25",
-          "texts": [
-            "Faster car closing, twenty five seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-26",
-          "texts": [
-            "Faster car closing, twenty six seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-27",
-          "texts": [
-            "Faster car closing, twenty seven seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-28",
-          "texts": [
-            "Faster car closing, twenty eight seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-29",
-          "texts": [
-            "Faster car closing, twenty nine seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-30",
-          "texts": [
-            "Faster car closing, thirty seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-4",
-          "texts": [
-            "Faster car closing, four seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-5",
-          "texts": [
-            "Faster car closing, five seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-6",
-          "texts": [
-            "Faster car closing, six seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-7",
-          "texts": [
-            "Faster car closing, seven seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-8",
-          "texts": [
-            "Faster car closing, eight seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-9",
-          "texts": [
-            "Faster car closing, nine seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-10",
-          "texts": [
-            "Faster cars closing, ten seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-11",
-          "texts": [
-            "Faster cars closing, eleven seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-12",
-          "texts": [
-            "Faster cars closing, twelve seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-13",
-          "texts": [
-            "Faster cars closing, thirteen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-14",
-          "texts": [
-            "Faster cars closing, fourteen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-15",
-          "texts": [
-            "Faster cars closing, fifteen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-16",
-          "texts": [
-            "Faster cars closing, sixteen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-17",
-          "texts": [
-            "Faster cars closing, seventeen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-18",
-          "texts": [
-            "Faster cars closing, eighteen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-19",
-          "texts": [
-            "Faster cars closing, nineteen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-20",
-          "texts": [
-            "Faster cars closing, twenty seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-21",
-          "texts": [
-            "Faster cars closing, twenty one seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-22",
-          "texts": [
-            "Faster cars closing, twenty two seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-23",
-          "texts": [
-            "Faster cars closing, twenty three seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-24",
-          "texts": [
-            "Faster cars closing, twenty four seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-25",
-          "texts": [
-            "Faster cars closing, twenty five seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-26",
-          "texts": [
-            "Faster cars closing, twenty six seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-27",
-          "texts": [
-            "Faster cars closing, twenty seven seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-28",
-          "texts": [
-            "Faster cars closing, twenty eight seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-29",
-          "texts": [
-            "Faster cars closing, twenty nine seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-30",
-          "texts": [
-            "Faster cars closing, thirty seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-4",
-          "texts": [
-            "Faster cars closing, four seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-5",
-          "texts": [
-            "Faster cars closing, five seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-6",
-          "texts": [
-            "Faster cars closing, six seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-7",
-          "texts": [
-            "Faster cars closing, seven seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-8",
-          "texts": [
-            "Faster cars closing, eight seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "notice-group-9",
-          "texts": [
-            "Faster cars closing, nine seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.notice"
-          ],
+          "viaVar": [],
           "playedBy": null
         }
       ]

@@ -1,5 +1,5 @@
 /**
- * The faster-class notice window (issue #1119, below) and the pit-exit traffic
+ * The faster-class notice (issue #1119, below) and the pit-exit traffic
  * sliders (issue #1113, spec decisions 4 and 5, amended
  * 2026-11-20): the window's two sides and the merge warning's threshold, their
  * defaults, slider bounds and sanitizers, in one place for the translator and
@@ -13,7 +13,10 @@
  * lines name them (`diff/traffic-rejoin.ts`). Nor has the pit-exit call's
  * lead, a constant of the detector (`TRAFFIC_PIT_EXIT_CALL_LEAD_S`).
  */
-import { TRAFFIC_FASTER_CLASS_NOTICE_MAX_SECONDS } from "@iracedeck/event-bus";
+import {
+  TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS,
+  TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS,
+} from "@iracedeck/event-bus";
 
 import { coerceSettingNumber } from "./setting-number.js";
 
@@ -37,14 +40,12 @@ export const TRAFFIC_PIT_EXIT_MERGE_WARN_MIN_SECONDS = 0;
 export const TRAFFIC_PIT_EXIT_MERGE_WARN_MAX_SECONDS = 5;
 
 /**
- * Faster class approaching (issue #1119): how far behind (s) a closing car of
- * a faster class is first called. The minimum is above the follow-up's fixed
- * three seconds by enough for the two calls to stay apart; the maximum is how
- * far back the cars around the player are measured (`ROAD_FASTER_WINDOW_S`).
+ * Faster class approaching (issue #1119): how long (s) before it arrives a car
+ * of a faster class is first called. The range is what the calls can name.
  */
-export const FASTER_CLASS_DEFAULT_NOTICE_SECONDS = 10;
-export const FASTER_CLASS_NOTICE_MIN_SECONDS = 5;
-export const FASTER_CLASS_NOTICE_MAX_SECONDS = TRAFFIC_FASTER_CLASS_NOTICE_MAX_SECONDS;
+export const FASTER_CLASS_DEFAULT_NOTICE_SECONDS = 15;
+export const FASTER_CLASS_NOTICE_MIN_SECONDS = TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS;
+export const FASTER_CLASS_NOTICE_MAX_SECONDS = TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS;
 
 /**
  * Clamp a raw setting to `[min, max]`; a missing or unparseable one is

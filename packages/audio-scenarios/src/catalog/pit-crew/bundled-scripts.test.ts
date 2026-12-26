@@ -74,7 +74,7 @@ import {
 } from "../../interpreter.js";
 import { declaredDrawReferences } from "../../reference/declared-draws.js";
 import { CLOSING_CAR_SCENARIO_IDS } from "./closing-car.js";
-import { FASTER_CLASS_NOTICE_SCENARIO_ID } from "./faster-class.js";
+import { FASTER_CLASS_FIRST_SCENARIO_ID, FASTER_CLASS_HELD_UP_SCENARIO_ID } from "./faster-class.js";
 import { FLAG_CLIP_SOURCES, FLAG_SCENARIO_IDS } from "./flag-alerts.js";
 import { GAP_SCENARIO_IDS } from "./gaps.js";
 import { registerPitCrew } from "./index.js";
@@ -440,7 +440,8 @@ const NON_SPOTTER_DECLARING_SCENARIO_IDS: readonly string[] = [
   RACE_HALFWAY_SCENARIO_ID,
   RACE_TIME_LEFT_HOURLY_SCENARIO_ID,
   ...GAP_SCENARIO_IDS,
-  FASTER_CLASS_NOTICE_SCENARIO_ID,
+  FASTER_CLASS_FIRST_SCENARIO_ID,
+  FASTER_CLASS_HELD_UP_SCENARIO_ID,
   ...CLOSING_CAR_SCENARIO_IDS,
 ];
 
@@ -505,7 +506,7 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
       "closingCar.license",
       "closingCar.safetyRating",
       "closingCar.side",
-      "fasterClass.notice",
+      "fasterClass.arrival",
       "gap.lineIntro",
       "gap.thresholdIntro",
       "raceMarks.halfwayLeft",

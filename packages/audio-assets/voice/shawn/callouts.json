@@ -2273,18 +2273,97 @@
         }
       ]
     },
-    "pit-crew.faster-class-notice": {
-      "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car, ten seconds.\", one take per number from 4 to 30. Several arriving together, each within about three seconds of the one ahead, get one call in the plural, \"Faster cars, ten seconds.\", with its own takes. Said once per car until it has passed you or stayed away for a lap. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",
-      "test": "Harness → Traffic → Faster class, ten seconds, and Faster class, a group. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
+    "pit-crew.faster-class-first": {
+      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car. Two cars between. Fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
       "sequence": [
-        "{{fasterClass.notice}}"
+        {
+          "case": "fasterClass.cars",
+          "of": {
+            "several": [
+              "pool:faster-class/first-group"
+            ],
+            "default": [
+              "pool:faster-class/first"
+            ]
+          }
+        },
+        {
+          "case": "fasterClass.carsBetween",
+          "of": {
+            "one": [
+              "pool:faster-class/between-one"
+            ],
+            "two": [
+              "pool:faster-class/between-two"
+            ],
+            "three": [
+              "pool:faster-class/between-three"
+            ],
+            "several": [
+              "pool:faster-class/between-several"
+            ],
+            "default": []
+          }
+        },
+        "{{fasterClass.arrival}}"
       ]
     },
-    "pit-crew.faster-class-follow-up": {
-      "comment": "The same car, still closing at about three seconds behind you: \"Faster car, three.\" It is the last call before the blue flag, and is dropped when the Blue callout was spoken in the last five seconds. It cuts a background line in flight and waits up to two seconds behind any other line.",
-      "test": "Harness → Traffic → Faster class, second call. In-sim: after the first call, keep a steady pace until the faster car is about three seconds behind you.",
+    "pit-crew.faster-class-update": {
+      "comment": "A car in between has been passed: only the new number, \"One car.\" Four or more are all \"several\", so a change among them is not called.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, one car in between. In-sim: after a first call that named cars in between, let the faster car pass one of them.",
       "sequence": [
-        "pool:faster-class/follow-up"
+        {
+          "case": "fasterClass.carsBetween",
+          "of": {
+            "none": [
+              "pool:faster-class/now-none"
+            ],
+            "one": [
+              "pool:faster-class/now-one"
+            ],
+            "two": [
+              "pool:faster-class/now-two"
+            ],
+            "three": [
+              "pool:faster-class/now-three"
+            ],
+            "default": []
+          }
+        }
+      ]
+    },
+    "pit-crew.faster-class-held-up": {
+      "comment": "The car will be with you later than you were told, by eight seconds or more: \"Lost time. Twenty seconds.\" It names no number of cars.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
+      "sequence": [
+        "pool:faster-class/lost-time",
+        "{{fasterClass.arrival}}"
+      ]
+    },
+    "pit-crew.faster-class-last": {
+      "comment": "The faster car is about to be with you: \"Right with us.\" Without a first call before it, the line says what is coming: \"Faster car, right with us.\" It comes also when there was no first call, and is dropped when the Blue callout was spoken in the last five seconds.",
+      "test": "Harness → Traffic → Faster class, right behind. In-sim: keep a steady pace until the faster car is right behind you.",
+      "sequence": [
+        {
+          "if": "fasterClass.firstCallHeard",
+          "then": [
+            "pool:faster-class/last"
+          ],
+          "else": [
+            {
+              "case": "fasterClass.cars",
+              "of": {
+                "several": [
+                  "pool:faster-class/last-group"
+                ],
+                "default": [
+                  "pool:faster-class/last-unannounced"
+                ]
+              }
+            }
+          ]
+        }
       ]
     },
     "pit-crew.traffic-rejoin-right-behind": {

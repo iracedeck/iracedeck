@@ -93,7 +93,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
 - `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): #1127's pattern; the numbered branch is required.
 - `1113-approaching-traffic-on-a-rejoin-and.md` — **Traffic on a rejoin and at pit exit** (#1113): a class-consistent arrival model, bands that alert rather than instruct, sentence pools; the rejoin half is behind a dev flag.
-- `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): own memory on a shared measurement; hand off to a flag in the `speakGate`.
+- `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): a number worked out when it is heard; a follow-up tied to its first call by id.
 - `1199-closing-car-safety-rating.md` — **Closing car's rating** (#1199): offered until heard, remembered by approach id; the side read live.
 
 ## Lap times, sectors and corner names
