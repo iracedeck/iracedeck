@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { ScenarioContext, VocabularyResolver } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
-import { FASTER_CLASS_CONTRACTS, FASTER_CLASS_NOTICE_DRAWS, registerFasterClassVocabulary } from "./faster-class.js";
+import {
+  _resetFasterClassCalls,
+  FASTER_CLASS_CONTRACTS,
+  FASTER_CLASS_NOTICE_DRAWS,
+  registerFasterClassVocabulary,
+  wasFasterClassCalled,
+} from "./faster-class.js";
 import { _resetBlueFlagSpoken, buildFlagAlerts } from "./flag-alerts.js";
 
 type Closing = SimEventMap["traffic.fasterClassClosing"]["data"];
@@ -31,7 +37,7 @@ describe("the faster-class contracts (issue #1119)", () => {
   it("each match their own call", () => {
     const matching = (call: Closing["call"]) =>
       FASTER_CLASS_CONTRACTS.filter((c) =>
-        c.when!.where!(contextOf({ carIdx: 7, call, seconds: 3, followers: [] }).event as never),
+        c.when!.where!(contextOf({ carIdx: 7, approachId: 3, call, seconds: 3, followers: [] }).event as never),
       ).map((c) => c.id);
 
     expect(matching("notice")).toEqual(["pit-crew.faster-class-notice"]);
@@ -70,7 +76,43 @@ describe("the faster-class contracts (issue #1119)", () => {
     });
 
     it("never drops the first call", () => {
-      expect(NOTICE.speakGate).toBeUndefined();
+      expect(blue.speakGate!.admit(at(2000))).toBe(true);
+      expect(NOTICE.speakGate!.admit(at(2000))).toBe(true);
+    });
+  });
+
+  describe("what the rating readout asks (issue #1199)", () => {
+    afterEach(() => {
+      _resetBlueFlagSpoken();
+      _resetFasterClassCalls();
+    });
+
+    it.each([
+      ["notice", NOTICE],
+      ["followUp", FOLLOW_UP],
+    ] as const)("remembers the car once the %s is spoken, for that approach only", (call, contract) => {
+      const ctx = contextOf({ carIdx: 7, approachId: 3, call, seconds: 3, followers: [] });
+
+      contract.when!.where!(ctx.event as never);
+      expect(wasFasterClassCalled(7, 3)).toBe(false);
+
+      expect(contract.speakGate!.admit(ctx)).toBe(true);
+      expect(wasFasterClassCalled(7, 3)).toBe(true);
+      expect(wasFasterClassCalled(7, 4)).toBe(false);
+      expect(wasFasterClassCalled(8, 3)).toBe(false);
+    });
+
+    it("does not remember a second call the blue flag dropped", () => {
+      const ctx = contextOf({ carIdx: 7, approachId: 3, call: "followUp", seconds: 3, followers: [] });
+      const blue = buildFlagAlerts({
+        getLatestTelemetry: () => null,
+        getSessionClass: () => null,
+        getStandingStart: () => false,
+      }).contracts.find((c) => c.id === "pit-crew.flag-blue")!;
+
+      blue.speakGate!.admit(contextOf(null));
+      expect(FOLLOW_UP.speakGate!.admit(ctx)).toBe(false);
+      expect(wasFasterClassCalled(7, 3)).toBe(false);
     });
   });
 });
@@ -78,19 +120,24 @@ describe("the faster-class contracts (issue #1119)", () => {
 describe("fasterClass.notice", () => {
   it("draws one pool for every second the event can carry, for one car and for a group", () => {
     const seconds = Array.from({ length: 27 }, (_, i) => i + 4);
-    const drawn = (followers: number[]) =>
-      seconds.map((s) => noticeVar({ carIdx: 7, call: "notice", seconds: s, followers }));
+    const drawn = (followers: Closing["followers"]) =>
+      seconds.map((s) => noticeVar({ carIdx: 7, approachId: 3, call: "notice", seconds: s, followers }));
 
     expect(drawn([])).toEqual(seconds.map((s) => `pool:faster-class/notice-${s}`));
-    expect(drawn([8, 9])).toEqual(seconds.map((s) => `pool:faster-class/notice-group-${s}`));
+    expect(
+      drawn([
+        { carIdx: 8, approachId: 4 },
+        { carIdx: 9, approachId: 5 },
+      ]),
+    ).toEqual(seconds.map((s) => `pool:faster-class/notice-group-${s}`));
     expect(FASTER_CLASS_NOTICE_DRAWS.map(({ group, base }) => `pool:${group}/${base}`)).toEqual([
       ...drawn([]),
-      ...drawn([8]),
+      ...drawn([{ carIdx: 8, approachId: 4 }]),
     ]);
   });
 
   it("says nothing on the second call or an imperative fire", () => {
-    expect(noticeVar({ carIdx: 7, call: "followUp", seconds: 3, followers: [] })).toBeNull();
+    expect(noticeVar({ carIdx: 7, approachId: 3, call: "followUp", seconds: 3, followers: [] })).toBeNull();
     expect(noticeVar(null)).toBeNull();
   });
 });

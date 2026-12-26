@@ -42,7 +42,7 @@ Issue #1514 split the engine, as a pure move, from one class into the modules be
 - **Track knowledge:** `corner-name.ts` (#888) and `sector-start.ts` (#1573), both `NO_FRAME` with `maxQueueWaitMs: MARKER_CALL_MAX_LAG_MS` (#1676).
 - **Car & conditions:** `damage-alerts.ts`, `fuel-laps-left.ts`, `incidents.ts`, `track-conditions.ts`, `telemetry-readout.ts` (#466, published by a Session Info key press, not the translator).
 - **Traffic:** `traffic.ts` (#1113; see its module header). **The rejoin lines do not ship**: the `trafficRejoin` development flag (`getTrafficRejoinAvailable`, default off; the harness passes `true`) keeps them silent, while the contracts stay registered so every voice's entries compile, and `TRAFFIC_REJOIN_DEVELOPMENT_FEATURE` withholds them from the pack reference.
-- **Faster class approaching:** `faster-class.ts` (#1119).
+- **Cars closing on you:** `faster-class.ts` (#1119) and `closing-car.ts` (#1199), which stays silent about a car the first has called.
 - **Imperative engines (not families):** `radar-engine.ts`, `spotter-engine.ts`, `pit-speeding-engine.ts`, `pit-exit-cue-engine.ts`, `limiter-cue-engine.ts` — see below.
 - `background-test.ts` — the PI Background-volume Test preview (#1124): the active voice's `radio` frame around a pause, played through `playFramePreview` as its own Voice-bus fire that **yields to every callout**; it falls back to the built-in ticks on `"no-frame"` and plays nothing on `"bus-busy"`.
 

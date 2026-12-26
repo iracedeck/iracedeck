@@ -160,6 +160,7 @@ export function buildPitCrewDeps(
     getLiveCarPosition: resolveLiveCarPosition,
     getGapCooldownMs: () => resolveGapCooldownMs(getGlobalSettings().gapCalloutCooldownSeconds),
     getLiveGaps: () => sim.getLiveGaps(),
+    getRoadNeighbors: () => sim.getRoadCars(),
     getRaceEngineerMasterEnabled: () => getGlobalSettings().pitCrewRaceEngineerEnabled === true,
     getRadarMasterEnabled: () => getGlobalSettings().pitCrewRadarEnabled === true,
     // The four reads the catalog used to take from the translator module

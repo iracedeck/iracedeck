@@ -31193,6 +31193,460 @@
         "text": "Faster car, three seconds."
       }
     ],
+    "driver-rating": [
+      {
+        "name": "car-ahead-01",
+        "text": "Car ahead,"
+      },
+      {
+        "name": "car-behind-01",
+        "text": "Car behind,"
+      },
+      {
+        "name": "license-r-01",
+        "text": "Rookie licence,"
+      },
+      {
+        "name": "license-d-01",
+        "text": "D licence,"
+      },
+      {
+        "name": "license-c-01",
+        "text": "C licence,"
+      },
+      {
+        "name": "license-b-01",
+        "text": "B licence,"
+      },
+      {
+        "name": "license-a-01",
+        "text": "A licence,"
+      },
+      {
+        "name": "safety-rating-01",
+        "text": "safety rating"
+      },
+      {
+        "name": "irating-01",
+        "text": "iRating"
+      }
+    ],
+    "closing-car": [
+      {
+        "name": "careful-01",
+        "text": "Be careful with that car."
+      },
+      {
+        "name": "low-01",
+        "text": "Their safety rating is low. Watch out."
+      }
+    ],
+    "irating": [
+      {
+        "name": "1",
+        "text": "one hundred."
+      },
+      {
+        "name": "2",
+        "text": "two hundred."
+      },
+      {
+        "name": "3",
+        "text": "three hundred."
+      },
+      {
+        "name": "4",
+        "text": "four hundred."
+      },
+      {
+        "name": "5",
+        "text": "five hundred."
+      },
+      {
+        "name": "6",
+        "text": "six hundred."
+      },
+      {
+        "name": "7",
+        "text": "seven hundred."
+      },
+      {
+        "name": "8",
+        "text": "eight hundred."
+      },
+      {
+        "name": "9",
+        "text": "nine hundred."
+      },
+      {
+        "name": "10",
+        "text": "one K."
+      },
+      {
+        "name": "11",
+        "text": "one point one K."
+      },
+      {
+        "name": "12",
+        "text": "one point two K."
+      },
+      {
+        "name": "13",
+        "text": "one point three K."
+      },
+      {
+        "name": "14",
+        "text": "one point four K."
+      },
+      {
+        "name": "15",
+        "text": "one point five K."
+      },
+      {
+        "name": "16",
+        "text": "one point six K."
+      },
+      {
+        "name": "17",
+        "text": "one point seven K."
+      },
+      {
+        "name": "18",
+        "text": "one point eight K."
+      },
+      {
+        "name": "19",
+        "text": "one point nine K."
+      },
+      {
+        "name": "20",
+        "text": "two K."
+      },
+      {
+        "name": "21",
+        "text": "two point one K."
+      },
+      {
+        "name": "22",
+        "text": "two point two K."
+      },
+      {
+        "name": "23",
+        "text": "two point three K."
+      },
+      {
+        "name": "24",
+        "text": "two point four K."
+      },
+      {
+        "name": "25",
+        "text": "two point five K."
+      },
+      {
+        "name": "26",
+        "text": "two point six K."
+      },
+      {
+        "name": "27",
+        "text": "two point seven K."
+      },
+      {
+        "name": "28",
+        "text": "two point eight K."
+      },
+      {
+        "name": "29",
+        "text": "two point nine K."
+      },
+      {
+        "name": "30",
+        "text": "three K."
+      },
+      {
+        "name": "31",
+        "text": "three point one K."
+      },
+      {
+        "name": "32",
+        "text": "three point two K."
+      },
+      {
+        "name": "33",
+        "text": "three point three K."
+      },
+      {
+        "name": "34",
+        "text": "three point four K."
+      },
+      {
+        "name": "35",
+        "text": "three point five K."
+      },
+      {
+        "name": "36",
+        "text": "three point six K."
+      },
+      {
+        "name": "37",
+        "text": "three point seven K."
+      },
+      {
+        "name": "38",
+        "text": "three point eight K."
+      },
+      {
+        "name": "39",
+        "text": "three point nine K."
+      },
+      {
+        "name": "40",
+        "text": "four K."
+      },
+      {
+        "name": "41",
+        "text": "four point one K."
+      },
+      {
+        "name": "42",
+        "text": "four point two K."
+      },
+      {
+        "name": "43",
+        "text": "four point three K."
+      },
+      {
+        "name": "44",
+        "text": "four point four K."
+      },
+      {
+        "name": "45",
+        "text": "four point five K."
+      },
+      {
+        "name": "46",
+        "text": "four point six K."
+      },
+      {
+        "name": "47",
+        "text": "four point seven K."
+      },
+      {
+        "name": "48",
+        "text": "four point eight K."
+      },
+      {
+        "name": "49",
+        "text": "four point nine K."
+      },
+      {
+        "name": "50",
+        "text": "five K."
+      },
+      {
+        "name": "51",
+        "text": "five point one K."
+      },
+      {
+        "name": "52",
+        "text": "five point two K."
+      },
+      {
+        "name": "53",
+        "text": "five point three K."
+      },
+      {
+        "name": "54",
+        "text": "five point four K."
+      },
+      {
+        "name": "55",
+        "text": "five point five K."
+      },
+      {
+        "name": "56",
+        "text": "five point six K."
+      },
+      {
+        "name": "57",
+        "text": "five point seven K."
+      },
+      {
+        "name": "58",
+        "text": "five point eight K."
+      },
+      {
+        "name": "59",
+        "text": "five point nine K."
+      },
+      {
+        "name": "60",
+        "text": "six K."
+      },
+      {
+        "name": "61",
+        "text": "six point one K."
+      },
+      {
+        "name": "62",
+        "text": "six point two K."
+      },
+      {
+        "name": "63",
+        "text": "six point three K."
+      },
+      {
+        "name": "64",
+        "text": "six point four K."
+      },
+      {
+        "name": "65",
+        "text": "six point five K."
+      },
+      {
+        "name": "66",
+        "text": "six point six K."
+      },
+      {
+        "name": "67",
+        "text": "six point seven K."
+      },
+      {
+        "name": "68",
+        "text": "six point eight K."
+      },
+      {
+        "name": "69",
+        "text": "six point nine K."
+      },
+      {
+        "name": "70",
+        "text": "seven K."
+      },
+      {
+        "name": "71",
+        "text": "seven point one K."
+      },
+      {
+        "name": "72",
+        "text": "seven point two K."
+      },
+      {
+        "name": "73",
+        "text": "seven point three K."
+      },
+      {
+        "name": "74",
+        "text": "seven point four K."
+      },
+      {
+        "name": "75",
+        "text": "seven point five K."
+      },
+      {
+        "name": "76",
+        "text": "seven point six K."
+      },
+      {
+        "name": "77",
+        "text": "seven point seven K."
+      },
+      {
+        "name": "78",
+        "text": "seven point eight K."
+      },
+      {
+        "name": "79",
+        "text": "seven point nine K."
+      },
+      {
+        "name": "80",
+        "text": "eight K."
+      },
+      {
+        "name": "81",
+        "text": "eight point one K."
+      },
+      {
+        "name": "82",
+        "text": "eight point two K."
+      },
+      {
+        "name": "83",
+        "text": "eight point three K."
+      },
+      {
+        "name": "84",
+        "text": "eight point four K."
+      },
+      {
+        "name": "85",
+        "text": "eight point five K."
+      },
+      {
+        "name": "86",
+        "text": "eight point six K."
+      },
+      {
+        "name": "87",
+        "text": "eight point seven K."
+      },
+      {
+        "name": "88",
+        "text": "eight point eight K."
+      },
+      {
+        "name": "89",
+        "text": "eight point nine K."
+      },
+      {
+        "name": "90",
+        "text": "nine K."
+      },
+      {
+        "name": "91",
+        "text": "nine point one K."
+      },
+      {
+        "name": "92",
+        "text": "nine point two K."
+      },
+      {
+        "name": "93",
+        "text": "nine point three K."
+      },
+      {
+        "name": "94",
+        "text": "nine point four K."
+      },
+      {
+        "name": "95",
+        "text": "nine point five K."
+      },
+      {
+        "name": "96",
+        "text": "nine point six K."
+      },
+      {
+        "name": "97",
+        "text": "nine point seven K."
+      },
+      {
+        "name": "98",
+        "text": "nine point eight K."
+      },
+      {
+        "name": "99",
+        "text": "nine point nine K."
+      },
+      {
+        "name": "100",
+        "text": "ten K."
+      },
+      {
+        "name": "over-100",
+        "text": "over ten K."
+      }
+    ],
     "traffic": [
       {
         "name": "rejoin-intro-01",
@@ -32995,6 +33449,41 @@
       "test": "Harness → Radar → Clear (after Left or Right); the still-there reminder repeats on its own while a side stays occupied. In-sim: hold a car alongside for a few seconds, then let it go.",
       "sequence": ["{{spotterClip}}"]
     },
+    "pit-crew.closing-car-readout": {
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, any class and any lap, and its driver's safety rating is 2.50 or more: which car, the licence, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B licence, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away, and not for a car just announced as a faster class. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The licence and the iRating are optional, the rating is not.",
+      "test": "Harness → Closing Car → B licence, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
+      "sequence": [
+        "@closing-car-identity",
+        {
+          "optional": [
+            "@closing-car-irating"
+          ]
+        }
+      ]
+    },
+    "pit-crew.closing-car-warning": {
+      "comment": "The same for a driver whose safety rating is below 2.50, with a warning before the iRating: \"Be careful with that car.\" from 2.00 to 2.49 and \"Their safety rating is low. Watch out.\" below that. It is said for a car already announced as a faster class too, since the rating is news. It waits for the radio and for the spotter like the readout, ahead of it.",
+      "test": "Harness → Closing Car → C licence, 2.30, ahead, and A licence, 1.60, behind. In-sim: as the readout, with a driver rated below 2.50.",
+      "sequence": [
+        "@closing-car-identity",
+        {
+          "case": "closingCar.band",
+          "of": {
+            "careful": [
+              "pool:closing-car/careful"
+            ],
+            "low": [
+              "pool:closing-car/low"
+            ]
+          }
+        },
+        {
+          "optional": [
+            "@closing-car-irating"
+          ]
+        }
+      ]
+    },
     "pit-crew.faster-class-notice": {
       "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car closing, ten seconds.\", one take per number from 4 to 30. Several arriving together, each within about three seconds of the one ahead, get one call in the plural, \"Faster cars closing, ten seconds.\", with its own takes. Said once per car until it has passed you or stayed away for a lap. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",
       "test": "Harness → Traffic → Faster class, ten seconds, and Faster class, a group. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
@@ -33218,6 +33707,28 @@
           "if": "readback.windshieldQueued",
           "then": ["pool:pit-readback/windshield-on"]
         }
+      ]
+    },
+    "closing-car-identity": {
+      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the licence, \"safety rating\" and the figure. The side comes first because it aborts the whole line once the car has gone. The licence is optional: a licence iRacing prints as anything but R, D, C, B or A leaves it out.",
+      "sequence": [
+        "{{closingCar.side}}",
+        {
+          "optional": [
+            "{{closingCar.license}}"
+          ]
+        },
+        "pool:driver-rating/safety-rating",
+        "{{closingCar.ratingWhole}}",
+        "{{closingCar.ratingTenth}}"
+      ]
+    },
+    "closing-car-irating": {
+      "comment": "The driver's iRating at the end of either closing-car line, \"iRating four point four K.\" One optional clause wherever it is used, so the word never plays without its figure: closingCar.irating resolves to nothing when Add the driver's iRating is off or the driver has none.",
+      "sequence": [
+        "pause:150",
+        "pool:driver-rating/irating",
+        "{{closingCar.irating}}"
       ]
     },
     "gap-readout": {

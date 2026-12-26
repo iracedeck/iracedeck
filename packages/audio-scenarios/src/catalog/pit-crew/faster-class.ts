@@ -9,9 +9,9 @@
  *
  * **Weight.** `WEIGHT.NORMAL` with `interrupt`, so it cuts only the background
  * lines below it, such as a gap call or a readback, which wait and come back
- * unless their own contract drops them when cut. An ordinary callout is often neither, so cutting one would lose
- * it: the call waits for it instead, as it does for a flag, a caution and the
- * spotter.
+ * unless their own contract drops them when cut. An ordinary callout often
+ * does neither, so cutting one would lose it: the call waits for it instead,
+ * as it does for a flag, a caution and the spotter.
  *
  * **Never stale.** The words name seconds that count down, so a line waits
  * only briefly ({@link FASTER_CLASS_NOTICE_MAX_QUEUE_WAIT_MS},
@@ -23,6 +23,9 @@
  * and not spoken, switched off or lost behind another line, drops nothing.
  *
  * **A group** arriving together gets one notice, in the plural.
+ *
+ * **One introduction.** Speaking either call remembers the car's approach, so
+ * the rating readout (`closing-car.ts`, #1199) does not introduce it again.
  *
  * One take per spoken figure, each a whole sentence, as the driver hears it.
  */
@@ -55,6 +58,33 @@ export const FASTER_CLASS_BLUE_FLAG_MS = 5000;
 
 /** The var that speaks the whole notice with its seconds. */
 export const FASTER_CLASS_NOTICE_VAR = "fasterClass.notice";
+
+/** The approach each car was last called in, by car index. */
+const calledApproach = new Map<number, number>();
+
+/** Whether one of the two calls was spoken about this car in this approach (#1199). */
+export function wasFasterClassCalled(carIdx: number, approachId: number): boolean {
+  return calledApproach.get(carIdx) === approachId;
+}
+
+/** @internal Exported for test isolation only. */
+export function _resetFasterClassCalls(): void {
+  calledApproach.clear();
+}
+
+/** This file's module state, for the Telemetry Snapshot (issue #1387). A pure read. */
+export function readFasterClassDebugState(): { calledApproach: [carIdx: number, approachId: number][] } {
+  return { calledApproach: [...calledApproach] };
+}
+
+/** Remembers the fire's car as called. Always admits. */
+function markCalled(ctx: ScenarioContext): boolean {
+  const data = closingOf(ctx);
+
+  if (data) calledApproach.set(data.carIdx, data.approachId);
+
+  return true;
+}
 
 /** The payload of the fire's own event, or null for any other event (or an imperative fire). */
 function closingOf(ctx: Pick<ScenarioContext, "event">): TrafficFasterClassClosing | null {
@@ -127,12 +157,19 @@ function fasterClassContract(
 
 /** The two contracts. */
 export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
-  fasterClassContract(
-    "notice",
-    "notice",
-    FASTER_CLASS_NOTICE_MAX_QUEUE_WAIT_MS,
-    "A car of a faster class, or several together, any number of laps up or down, closes to within your notice window behind you on the road; once per car until it has passed or stayed away for a lap.",
-  ),
+  {
+    ...fasterClassContract(
+      "notice",
+      "notice",
+      FASTER_CLASS_NOTICE_MAX_QUEUE_WAIT_MS,
+      "A car of a faster class, or several together, any number of laps up or down, closes to within your notice window behind you on the road; once per car until it has passed or stayed away for a lap.",
+    ),
+    speakGate: {
+      description:
+        "Always spoken once it reaches the radio; speaking it means the car's rating is not read out as well.",
+      admit: markCalled,
+    },
+  },
   {
     ...fasterClassContract(
       "follow-up",
@@ -141,8 +178,9 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
       "The car of a faster class the notice was about is still closing at about three seconds behind you: the last call before the blue flag.",
     ),
     speakGate: {
-      description: "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you.",
-      admit: (ctx) => !wasBlueFlagSpokenWithin(FASTER_CLASS_BLUE_FLAG_MS, ctx.now),
+      description:
+        "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you; speaking it means the car's rating is not read out as well.",
+      admit: (ctx) => !wasBlueFlagSpokenWithin(FASTER_CLASS_BLUE_FLAG_MS, ctx.now) && markCalled(ctx),
     },
   },
 ];

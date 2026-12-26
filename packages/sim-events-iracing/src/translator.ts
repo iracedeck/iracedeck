@@ -1993,8 +1993,6 @@ function liveProgressFor(self: TranslatorInstance, telemetry: TelemetryData): Pr
  * side and every faster-class car coming up behind, any class and any lap, in
  * a race past the green and in the sessions {@link getTrackGaps} answers in.
  * Road order, never a race position. `null` when the player is not on the road.
- *
- * @internal Exported for testing. A call that reads it outside the translator adds a `SimRuntime` member (`CLAUDE.md`).
  */
 export function getRoadCars(): RoadCars | null {
   return instance && instance.latestTelemetry ? instance.state.roadCars.live : null;

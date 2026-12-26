@@ -73,6 +73,7 @@ import {
   poolMemberPattern,
 } from "../../interpreter.js";
 import { declaredDrawReferences } from "../../reference/declared-draws.js";
+import { CLOSING_CAR_SCENARIO_IDS } from "./closing-car.js";
 import { FASTER_CLASS_NOTICE_SCENARIO_ID } from "./faster-class.js";
 import { FLAG_CLIP_SOURCES, FLAG_SCENARIO_IDS } from "./flag-alerts.js";
 import { registerPitCrew } from "./index.js";
@@ -141,7 +142,7 @@ function skippedIds(script: CalloutScript): string[] {
  * dropped from the registration and from every script together — which an
  * up-to-date floor catches as well.
  */
-const CATALOG_FLOOR = 184;
+const CATALOG_FLOOR = 186;
 
 /**
  * How many distinct clip sources each voice's script addresses — `pool:<group>/<base>`
@@ -431,6 +432,17 @@ function missingDeclaredDraws(
   return { missing, checked };
 }
 
+/**
+ * The callouts besides the spotter's two that name a var declaring its draws:
+ * the start review (`startReview.lapsToFix`, #1925), the faster-class notice
+ * (#1119) and the closing-car lines (#1199).
+ */
+const OTHER_DECLARING_SCENARIO_IDS: readonly string[] = [
+  RACE_START_REVIEW_SCENARIO_ID,
+  FASTER_CLASS_NOTICE_SCENARIO_ID,
+  ...CLOSING_CAR_SCENARIO_IDS,
+];
+
 describe("declared var draws are held against a voice's clips (issue #1718)", () => {
   beforeEach(() => {
     registerCatalog(REFERENCE_VOICE);
@@ -477,26 +489,28 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
   it("ignores a var the script does not name — its pools are nothing the voice plays", () => {
     const script = FIRST_PARTY_SCRIPTS.find((entry) => entry.voice === REFERENCE_VOICE)?.script as CalloutScript;
 
-    // The vars that declare draws, and the callouts that name them: the
-    // spotter's two (`spotterClip`), the start review, whose poor-start tail
-    // fragment names `startReview.lapsToFix` (#1925), and the faster-class
-    // notice (`fasterClass.notice`, #1119). Another declaring var fails here until its callouts are left out below too.
+    // Another declaring var fails here until its callouts join `OTHER_DECLARING_SCENARIO_IDS`.
     expect(
       engine
         .vocabulary()
         .vars.filter((v) => (v.draws?.length ?? 0) > 0)
         .map((v) => v.name)
         .sort(),
-    ).toEqual(["fasterClass.notice", "spotterClip", "startReview.lapsToFix"]);
+    ).toEqual([
+      "closingCar.irating",
+      "closingCar.license",
+      "closingCar.side",
+      "fasterClass.notice",
+      "spotterClip",
+      "startReview.lapsToFix",
+    ]);
 
     const withoutDeclaring: CalloutScript = {
       ...script,
       scenarios: Object.fromEntries(
         Object.entries(script.scenarios).filter(
           ([id, entry]) =>
-            !(entry.sequence ?? []).includes("{{spotterClip}}") &&
-            id !== RACE_START_REVIEW_SCENARIO_ID &&
-            id !== FASTER_CLASS_NOTICE_SCENARIO_ID,
+            !(entry.sequence ?? []).includes("{{spotterClip}}") && !OTHER_DECLARING_SCENARIO_IDS.includes(id),
         ),
       ),
     };
@@ -511,15 +525,16 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
 
   it("asks a voice only for the lines of the spotter callouts it scripts — each draw is scoped to the contract that fires it", () => {
     const script = FIRST_PARTY_SCRIPTS.find((entry) => entry.voice === REFERENCE_VOICE)?.script as CalloutScript;
-    // The start review's laps tail declares draws of its own (#1925); it is
-    // skipped throughout, so only the spotter's lines are asked for.
+    // The other callouts whose vars declare draws are skipped throughout, so
+    // only the spotter's lines are asked for.
     const skipping = (id: string): CalloutScript => ({
       ...script,
       scenarios: {
         ...script.scenarios,
         [id]: { skip: true, comment: "Not in this voice." },
-        [RACE_START_REVIEW_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
-        [FASTER_CLASS_NOTICE_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
+        ...Object.fromEntries(
+          OTHER_DECLARING_SCENARIO_IDS.map((other) => [other, { skip: true, comment: "Not in this voice." }]),
+        ),
       },
     });
     const missingOf = (only: CalloutScript) =>

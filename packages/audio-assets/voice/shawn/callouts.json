@@ -2074,6 +2074,41 @@
         "{{spotterClip}}"
       ]
     },
+    "pit-crew.closing-car-readout": {
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, any class and any lap, and its driver's safety rating is 2.50 or more: which car, the licence, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B licence, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away, and not for a car just announced as a faster class. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The licence and the iRating are optional, the rating is not.",
+      "test": "Harness → Closing Car → B licence, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
+      "sequence": [
+        "@closing-car-identity",
+        {
+          "optional": [
+            "@closing-car-irating"
+          ]
+        }
+      ]
+    },
+    "pit-crew.closing-car-warning": {
+      "comment": "The same for a driver whose safety rating is below 2.50, with a warning before the iRating: \"Careful with that one.\" from 2.00 to 2.49 and \"Low safety rating. Watch out.\" below that. It is said for a car already announced as a faster class too, since the rating is news. It waits for the radio and for the spotter like the readout, ahead of it.",
+      "test": "Harness → Closing Car → C licence, 2.30, ahead, and A licence, 1.60, behind. In-sim: as the readout, with a driver rated below 2.50.",
+      "sequence": [
+        "@closing-car-identity",
+        {
+          "case": "closingCar.band",
+          "of": {
+            "careful": [
+              "pool:closing-car/careful"
+            ],
+            "low": [
+              "pool:closing-car/low"
+            ]
+          }
+        },
+        {
+          "optional": [
+            "@closing-car-irating"
+          ]
+        }
+      ]
+    },
     "pit-crew.faster-class-notice": {
       "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car, ten seconds.\", one take per number from 4 to 30. Several arriving together, each within about three seconds of the one ahead, get one call in the plural, \"Faster cars, ten seconds.\", with its own takes. Said once per car until it has passed you or stayed away for a lap. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",
       "test": "Harness → Traffic → Faster class, ten seconds, and Faster class, a group. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
@@ -2385,6 +2420,28 @@
             "pool:pit-readback/windshield-on"
           ]
         }
+      ]
+    },
+    "closing-car-identity": {
+      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the licence, \"safety rating\" and the figure. The side comes first because it aborts the whole line once the car has gone. The licence is optional: a licence iRacing prints as anything but R, D, C, B or A leaves it out.",
+      "sequence": [
+        "{{closingCar.side}}",
+        {
+          "optional": [
+            "{{closingCar.license}}"
+          ]
+        },
+        "pool:driver-rating/safety-rating",
+        "{{closingCar.ratingWhole}}",
+        "{{closingCar.ratingTenth}}"
+      ]
+    },
+    "closing-car-irating": {
+      "comment": "The driver's iRating at the end of either closing-car line, \"iRating four point four K.\" One optional clause wherever it is used, so the word never plays without its figure: closingCar.irating resolves to nothing when Add the driver's iRating is off or the driver has none.",
+      "sequence": [
+        "pause:150",
+        "pool:driver-rating/irating",
+        "{{closingCar.irating}}"
       ]
     },
     "gap-readout": {

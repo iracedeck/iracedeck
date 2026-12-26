@@ -481,6 +481,90 @@
       }
     },
     {
+      "id": "pit-crew.closing-car-readout",
+      "family": null,
+      "event": "closingCar.entered",
+      "description": "In a race, the nearest car ahead or behind on the road, unless announced as a faster class, comes within two seconds and its driver's safety rating is 2.50 or more; once until it has been away.",
+      "frame": "radio",
+      "weight": 10,
+      "weightBand": "CHATTER",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "The car is still the nearest one ahead of or behind you, in the same approach, and no full-course caution is out; speaking it marks the car as introduced for this approach.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, any class and any lap, and its driver's safety rating is 2.50 or more: which car, the licence, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B licence, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away, and not for a car just announced as a faster class. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The licence and the iRating are optional, the rating is not.",
+      "test": "Harness → Closing Car → B licence, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "driver-rating/irating",
+          "driver-rating/safety-rating"
+        ],
+        "vars": [
+          "closingCar.irating",
+          "closingCar.license",
+          "closingCar.ratingTenth",
+          "closingCar.ratingWhole",
+          "closingCar.side"
+        ],
+        "conds": [],
+        "cases": [],
+        "includes": [
+          "closing-car-identity",
+          "closing-car-irating"
+        ],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.closing-car-warning",
+      "family": null,
+      "event": "closingCar.entered",
+      "description": "In a race, the nearest car ahead or behind on the road comes within two seconds and its driver's safety rating is below 2.50; once until it has been away.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "The car is still the nearest one ahead of or behind you, in the same approach, and no full-course caution is out; speaking it marks the car as introduced for this approach.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "The same for a driver whose safety rating is below 2.50, with a warning before the iRating: \"Be careful with that car.\" from 2.00 to 2.49 and \"Their safety rating is low. Watch out.\" below that. It is said for a car already announced as a faster class too, since the rating is news. It waits for the radio and for the spotter like the readout, ahead of it.",
+      "test": "Harness → Closing Car → C licence, 2.30, ahead, and A licence, 1.60, behind. In-sim: as the readout, with a driver rated below 2.50.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "closing-car/careful",
+          "closing-car/low",
+          "driver-rating/irating",
+          "driver-rating/safety-rating"
+        ],
+        "vars": [
+          "closingCar.irating",
+          "closingCar.license",
+          "closingCar.ratingTenth",
+          "closingCar.ratingWhole",
+          "closingCar.side"
+        ],
+        "conds": [],
+        "cases": [
+          {
+            "name": "closingCar.band",
+            "keys": [
+              "careful",
+              "low"
+            ]
+          }
+        ],
+        "includes": [
+          "closing-car-identity",
+          "closing-car-irating"
+        ],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.corner-name-approaching",
       "family": "corner-name",
       "event": "cornerName.approaching",
@@ -544,7 +628,7 @@
       "weightBand": "NORMAL",
       "queueable": true,
       "interrupt": true,
-      "speakGate": "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you.",
+      "speakGate": "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you; speaking it means the car's rating is not read out as well.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "The same car, still closing at about three seconds behind you: \"Faster car, three seconds.\" It is the last call before the blue flag, and is dropped when the Blue callout was spoken in the last five seconds. It cuts a background line in flight and waits up to two seconds behind any other line.",
@@ -571,7 +655,7 @@
       "weightBand": "NORMAL",
       "queueable": true,
       "interrupt": true,
-      "speakGate": null,
+      "speakGate": "Always spoken once it reaches the radio; speaking it means the car's rating is not read out as well.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car closing, ten seconds.\", one take per number from 4 to 30. Several arriving together, each within about three seconds of the one ahead, get one call in the plural, \"Faster cars closing, ten seconds.\", with its own takes. Said once per car until it has passed you or stayed away for a lap. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",
@@ -5578,6 +5662,46 @@
         "usedBy": []
       },
       {
+        "name": "closingCar.irating",
+        "description": "The driver's iRating to the nearest hundred as one whole figure, drawn from the irating group and named in hundreds: irating/6 is \"six hundred.\", irating/44 is \"four point four K.\", irating/100 is \"ten K.\" and irating/over-100 anything above. Nothing when the driver list has none or you have switched the iRating off, so keep it in an optional clause with the word that introduces it.",
+        "usedBy": [
+          "pit-crew.closing-car-readout",
+          "pit-crew.closing-car-warning"
+        ]
+      },
+      {
+        "name": "closingCar.license",
+        "description": "The driver's licence, drawn from the driver-rating group: driver-rating/license-r (\"Rookie licence,\"), license-d, license-c, license-b or license-a. Nothing for a licence that is none of those, so keep it in an optional clause: the rating is still known.",
+        "usedBy": [
+          "pit-crew.closing-car-readout",
+          "pit-crew.closing-car-warning"
+        ]
+      },
+      {
+        "name": "closingCar.ratingTenth",
+        "description": "The tenth of the driver's safety rating, drawn from the lap-time-tenths group (lap-time-tenths/1 is \"point one.\"). Cut, never rounded, so 2.49 is two point four and always sounds as low as closingCar.band judges it.",
+        "usedBy": [
+          "pit-crew.closing-car-readout",
+          "pit-crew.closing-car-warning"
+        ]
+      },
+      {
+        "name": "closingCar.ratingWhole",
+        "description": "The whole part of the driver's safety rating, drawn from the lap-time-second group (lap-time-second/3 is \"three\"). closingCar.ratingTenth follows it.",
+        "usedBy": [
+          "pit-crew.closing-car-readout",
+          "pit-crew.closing-car-warning"
+        ]
+      },
+      {
+        "name": "closingCar.side",
+        "description": "Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead (\"Car ahead,\") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, which skips the whole line.",
+        "usedBy": [
+          "pit-crew.closing-car-readout",
+          "pit-crew.closing-car-warning"
+        ]
+      },
+      {
         "name": "cornerName.clip",
         "description": "The name of the corner the driver is approaching, drawn from the corner-names group (one clip per corner, named by its slug — corner-names/eau-rouge, corner-names/turn-5). Nothing when the voice has no clip for that corner, which skips the callout rather than half-saying it.",
         "usedBy": [
@@ -6413,6 +6537,18 @@
         "usedBy": [
           "pit-crew.caution-lineup-changed",
           "pit-crew.caution-one-to-go"
+        ]
+      },
+      {
+        "name": "closingCar.band",
+        "description": "How the driver's safety rating is judged, by its exact value.",
+        "keys": {
+          "plain": "The safety rating is 2.50 or more.",
+          "careful": "The safety rating is from 2.00 to 2.49.",
+          "low": "The safety rating is below 2.00."
+        },
+        "usedBy": [
+          "pit-crew.closing-car-warning"
         ]
       },
       {
@@ -40781,6 +40917,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40799,6 +40936,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40817,6 +40955,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40835,6 +40974,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40853,6 +40993,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40871,6 +41012,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40889,6 +41031,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40907,6 +41050,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40925,6 +41069,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40943,6 +41088,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40961,6 +41107,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40979,6 +41126,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -40997,6 +41145,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41015,6 +41164,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41033,6 +41183,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41051,6 +41202,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41069,6 +41221,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41087,6 +41240,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41105,6 +41259,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41123,6 +41278,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41141,6 +41297,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41159,6 +41316,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41177,6 +41335,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41195,6 +41354,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41213,6 +41373,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41231,6 +41392,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41249,6 +41411,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41267,6 +41430,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41285,6 +41449,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41303,6 +41468,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41321,6 +41487,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41339,6 +41506,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41357,6 +41525,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41375,6 +41544,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41393,6 +41563,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41411,6 +41582,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41429,6 +41601,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41447,6 +41620,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41465,6 +41639,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41483,6 +41658,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41501,6 +41677,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41519,6 +41696,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41537,6 +41715,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41555,6 +41734,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41573,6 +41753,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41591,6 +41772,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41609,6 +41791,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41627,6 +41810,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41645,6 +41829,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41663,6 +41848,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41681,6 +41867,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41699,6 +41886,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41717,6 +41905,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41735,6 +41924,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41753,6 +41943,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41771,6 +41962,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41789,6 +41981,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41807,6 +42000,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41825,6 +42019,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41843,6 +42038,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingWhole",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -41866,6 +42062,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41878,6 +42075,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41890,6 +42088,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41902,6 +42101,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41914,6 +42114,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41926,6 +42127,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41938,6 +42140,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41950,6 +42153,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41962,6 +42166,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
@@ -41974,6 +42179,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "closingCar.ratingTenth",
             "fastestLap.decimal"
           ],
           "playedBy": null
