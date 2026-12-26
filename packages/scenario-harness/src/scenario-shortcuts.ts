@@ -6353,7 +6353,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description: `The leader starts a lap with ${count} laps to go. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${count === 10 || count === 5 ? "" : `, and switch "${count} laps to go" on (it ships off)`}. Clears the lap count (SessionLapsRemainEx).`,
     event: "race.lapsRemaining.crossed",
     data: { count, atHalfway: false },
-    telemetryPatch: { SessionLapsRemainEx: null },
+    telemetrySequence: [{ patch: { SessionLapsRemainEx: null }, tick: true }],
   })),
   // The time marks (issue #1976), every full hour with a button of its own so
   // each hour's line can be heard. The call is dropped when the clock is past
@@ -6371,11 +6371,11 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       description: `The race clock reaches ${left}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${shipsOn ? "" : `, and switch "${left} to go" on (it ships off)`}. Clears the session clock (SessionTimeRemain).`,
       event: "race.timeRemaining.crossed",
       data: { minutes, atHalfway: false },
-      telemetryPatch: { SessionTimeRemain: null },
+      telemetrySequence: [{ patch: { SessionTimeRemain: null }, tick: true }],
     };
   }),
   // Halfway (issue #1977): one button per kind of amount, one with no amount
-  // to say, and one mark on the midpoint, which the halfway call silences.
+  // to say, and one with a mark on the midpoint, of which only one is heard.
   ...(
     [
       ["laps-15", "Halfway, 15 laps left", "laps", 15, "Both sentences play"],
@@ -6397,17 +6397,18 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description: `The race is half done with ${remaining} ${unit} left. ${heard}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the lap count and the session clock (SessionLapsRemainEx, SessionTimeRemain).`,
     event: "race.halfway.crossed",
     data: { unit, remaining },
-    telemetryPatch: { SessionLapsRemainEx: null, SessionTimeRemain: null },
+    telemetrySequence: [{ patch: { SessionLapsRemainEx: null, SessionTimeRemain: null }, tick: true }],
   })),
   {
     id: "race-time-left-30-at-halfway",
     category: "Race Distance",
     label: "30 minutes to go, at halfway",
     description:
-      'The 30-minute mark on the middle of an hour\'s race. Press a Halfway button first: silent when that one was called, since it says the number, and heard when it was not ("Halfway through the race" off). Apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).',
+      'The middle of an hour\'s race: the halfway event, then the 30-minute mark on the same number. Only the halfway call plays while "Halfway through the race" is on, and only the mark when it is off. Apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).',
+    precedingEvents: [{ event: "race.halfway.crossed", data: { unit: "minutes", remaining: 30 } }],
     event: "race.timeRemaining.crossed",
     data: { minutes: 30, atHalfway: true },
-    telemetryPatch: { SessionTimeRemain: null },
+    telemetrySequence: [{ patch: { SessionTimeRemain: null }, tick: true }],
   },
 
   // ── Fuel (issue #838) ──

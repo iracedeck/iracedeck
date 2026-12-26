@@ -268,6 +268,24 @@ export const SCENARIO_ID_TO_RACE_HALFWAY_ID: Readonly<Record<string, RaceHalfway
   [RACE_HALFWAY_SCENARIO_ID]: "race-halfway",
 };
 
+/** Whether the latest halfway event was called; what a mark flagged `atHalfway` goes by. */
+let halfwayCalled = false;
+
+/** Remember whether the halfway event that just arrived is called; `registerPitCrew` starts it at `false`. */
+export function noteHalfwayCalled(called: boolean): void {
+  halfwayCalled = called;
+}
+
+/** Whether the latest halfway event was called. */
+export function wasHalfwayCalled(): boolean {
+  return halfwayCalled;
+}
+
+/** What the family remembers, for the Telemetry Snapshot (#1387): why a mark at halfway stayed quiet. A pure read. */
+export function readRaceMarksDebugState(): { halfwayCalled: boolean } {
+  return { halfwayCalled };
+}
+
 type HalfwayData = SimEventOf<"race.halfway.crossed">["data"];
 
 const halfwayOf = (e: SimEventOf<SimEventName>): HalfwayData => (e as SimEventOf<"race.halfway.crossed">).data;

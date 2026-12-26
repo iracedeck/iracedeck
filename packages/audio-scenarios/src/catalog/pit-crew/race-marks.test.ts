@@ -54,6 +54,7 @@ import {
   RACE_TIME_LEFT_SCENARIO_IDS,
   type RaceLapsLeftCalloutId,
   type RaceTimeLeftCalloutId,
+  readRaceMarksDebugState,
   registerRaceMarksVocabulary,
 } from "./race-marks.js";
 import { _resetRadarEngine } from "./radar-engine.js";
@@ -821,10 +822,12 @@ describe("halfway contract (issue #1977)", () => {
     it("goes by the latest halfway event, not one from an earlier race", () => {
       register(true, ALL_SCRIPT);
       reachMidpoint();
+      expect(readRaceMarksDebugState()).toEqual({ halfwayCalled: true });
       halfwayOn = false;
       reachMidpoint();
 
       expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("about-minutes-30"), timeClip(30)]);
+      expect(readRaceMarksDebugState()).toEqual({ halfwayCalled: false });
     });
 
     it("plays the mark for a voice that skips the halfway call", () => {

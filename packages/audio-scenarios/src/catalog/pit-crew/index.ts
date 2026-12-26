@@ -232,11 +232,13 @@ import {
   buildRaceHalfwayContract,
   buildRaceLapsLeftContracts,
   buildRaceTimeLeftContracts,
+  noteHalfwayCalled,
   RACE_HALFWAY_SCENARIO_ID,
   registerRaceMarksVocabulary,
   SCENARIO_ID_TO_RACE_HALFWAY_ID,
   SCENARIO_ID_TO_RACE_LAPS_LEFT_ID,
   SCENARIO_ID_TO_RACE_TIME_LEFT_ID,
+  wasHalfwayCalled,
 } from "./race-marks.js";
 import {
   buildRaceStartContract,
@@ -2177,7 +2179,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // Halfway (issue #1977), and what lets a mark on the midpoint leave the
   // number to it: whether the call was made when its event arrived. The mark
   // can come half a minute later, when a switch or the car may say otherwise.
-  // Nothing resets it: a flagged mark always follows a halfway event of its race.
+  // No session change resets it: a flagged mark always follows its own race's event.
   const halfwayContract = wrapWithMaster(
     wrapCalloutScenario(
       buildRaceHalfwayContract(d),
@@ -2187,13 +2189,13 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
       logger,
     ),
   );
-  let halfwayCalled = false;
 
+  noteHalfwayCalled(false);
   bus.subscribe("race.halfway.crossed", (e) => {
-    halfwayCalled = engine.isScripted(RACE_HALFWAY_SCENARIO_ID) && (halfwayContract.when?.where?.(e) ?? true);
+    noteHalfwayCalled(engine.isScripted(RACE_HALFWAY_SCENARIO_ID) && (halfwayContract.when?.where?.(e) ?? true));
   });
 
-  const countdownDeps = { ...d, isHalfwayCalled: () => halfwayCalled };
+  const countdownDeps = { ...d, isHalfwayCalled: wasHalfwayCalled };
 
   registerRaceMarksVocabulary(engine, d.getLatestTelemetry);
   engine.defineContract(halfwayContract);
