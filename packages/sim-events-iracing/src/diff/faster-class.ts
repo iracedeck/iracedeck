@@ -511,7 +511,10 @@ function remember(slice: FasterClassState, car: FasterCarBehind, firstCallFrom: 
   const memory = (slice.cars[car.carIdx] ??= newCarMemory(now));
   const { gapSeconds } = car;
 
-  if (memory.gap !== null && now - memory.gap.at > TRACE_HOLE_S) memory.trace = [];
+  // What happened in a hole is unknown, so nothing is measured or held across it.
+  if (memory.gap !== null && now - memory.gap.at > TRACE_HOLE_S) {
+    amend(memory, { trace: [], due: null, fewer: null, awaySince: null });
+  }
 
   memory.gap = { seconds: gapSeconds, at: now };
   memory.trace = memory.trace.filter(({ at }) => now - at <= FASTER_CLASS_MEASURE_S);

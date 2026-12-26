@@ -311,6 +311,17 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual(["2 first 20 between 0"]);
     });
 
+    it("must be due afresh after a hole in the gaps", () => {
+      const { tickOnce, calls } = driver();
+      const close = [{ carIdx: 1, eta: 5 }];
+
+      tickOnce(0, close);
+      tickOnce(3, close);
+      expect(calls).toEqual([]);
+      tickOnce(3.2, close);
+      expect(calls).toEqual(["1 last 5 between 0"]);
+    });
+
     it("is not made on one bad reading of the gap, near or far", () => {
       const { run, tickOnce, calls } = driver();
 

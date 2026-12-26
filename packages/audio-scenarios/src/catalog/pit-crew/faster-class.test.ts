@@ -189,6 +189,18 @@ describe("the last call (issue #1119)", () => {
     expect(admits(LAST, last, 6000)).toBe(true);
   });
 
+  it("still counts it when two more are cut, the later one admitted before the earlier is released", () => {
+    const [second, third] = [raised(1500), raised(2000)];
+
+    blue.speakGate!.admit(raised(1000));
+    blue.speakGate!.admit(second);
+    blue.speakGate!.admit(third);
+    blue.speakGate!.release!(second.event);
+    blue.speakGate!.release!(third.event);
+    expect(admits(LAST, last, 5999)).toBe(false);
+    expect(admits(LAST, last, 6000)).toBe(true);
+  });
+
   it("still counts it when both were fired without an event", () => {
     blue.speakGate!.admit(contextOf(null, 0));
     blue.speakGate!.admit(contextOf(null, 500));
