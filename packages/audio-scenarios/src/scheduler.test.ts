@@ -969,6 +969,28 @@ describe("the speak-time gate", () => {
     expect(released).toHaveBeenCalledTimes(1);
   });
 
+  it("asks readmit, not admit, of a cut line that comes back, and gives its claim up on a no (#1199)", () => {
+    const h = harness();
+    const released = vi.fn();
+    let isStillTrue = true;
+    const speakGate = { ...gate(h, "a", true)!, readmit: () => isStillTrue, release: released };
+    h.define({ id: "a", weight: 10, queueable: true, speakGate });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+
+    h.fire("a");
+    h.fire("cutter");
+    h.finish();
+    expect(h.only("gate")).toEqual([["gate", "a"]]);
+    expect(h.only("takeBus")).toHaveLength(3);
+    expect(released).not.toHaveBeenCalled();
+
+    isStillTrue = false;
+    h.fire("cutter");
+    h.finish();
+    expect(h.only("takeBus")).toHaveLength(4);
+    expect(released).toHaveBeenCalledTimes(1);
+  });
+
   it("survives a release that throws, logging it", () => {
     const h = harness();
     const release = (): void => {

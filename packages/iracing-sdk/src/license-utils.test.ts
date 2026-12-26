@@ -19,15 +19,19 @@ describe("parseLicenseString (issue #1199)", () => {
     expect(parseLicenseString(text)).toEqual({ licenseClass, safetyRatingHundredths });
   });
 
-  it.each(["P 3.45", "WC 4.99", "Pro/WC 4.99"])("keeps the rating of an unknown licence: %s", (text) => {
+  it.each(["P 3.45", "WC 4.99", "Pro/WC 4.99"])("keeps the rating of an unknown license: %s", (text) => {
     expect(parseLicenseString(text)).toMatchObject({ licenseClass: null, safetyRatingHundredths: expect.any(Number) });
   });
 
-  it("reads a bare figure the YAML parser made a number of", () => {
-    expect(parseLicenseString(2.91)).toEqual({ licenseClass: null, safetyRatingHundredths: 291 });
+  it.each([
+    [2.91, 291],
+    [2.9, 290],
+    [3, 300],
+  ])("reads a bare figure the YAML parser made a number of: %s", (figure, safetyRatingHundredths) => {
+    expect(parseLicenseString(figure)).toEqual({ licenseClass: null, safetyRatingHundredths });
   });
 
-  it.each([null, undefined, "", " ", "B", "B 2", "B 2.9", "R 0.00", "B -1.00", {}])(
+  it.each([null, undefined, "", " ", "B", "B 2", "B 2.9", "R 0.00", "B -1.00", 0, -1, NaN, 123.45, {}])(
     "reads nothing from %j",
     (value) => {
       expect(parseLicenseString(value).safetyRatingHundredths).toBeNull();
@@ -36,7 +40,7 @@ describe("parseLicenseString (issue #1199)", () => {
 });
 
 describe("resolveDriverRatings (issue #1199)", () => {
-  it("reads the licence, the safety rating and the iRating", () => {
+  it("reads the license, the safety rating and the iRating", () => {
     expect(rated({ LicString: "B 2.91", LicSubLevel: 291, IRating: 1853 })).toEqual({
       licenseClass: "b",
       safetyRatingHundredths: 291,

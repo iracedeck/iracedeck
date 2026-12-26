@@ -962,12 +962,12 @@ export type TrafficFasterClassClosing = {
   followers: { carIdx: number; approachId: number }[];
 };
 
-/** A driver's licence class; the translator's reading, sim-neutral here. */
+/** A driver's license class; the translator's reading, sim-neutral here. */
 export type LicenseClass = "rookie" | "d" | "c" | "b" | "a";
 
-/** What a driver's licence says about them (issue #1199). */
+/** What a driver's license says about them (issue #1199). */
 export type DriverRating = {
-  /** Null when the licence is not one of the known classes: the rating still stands. */
+  /** Null when the license is not one of the known classes: the rating still stands. */
   licenseClass: LicenseClass | null;
   /** The safety rating in hundredths: 291 is 2.91. Always positive. */
   safetyRatingHundredths: number;

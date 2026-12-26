@@ -4,7 +4,7 @@ export const CLOSING_CAR_CALLOUTS = defineCalloutFamily({
   id: "closing-car",
   callouts: {
     /**
-     * The licence and safety rating of a car coming within two seconds in a
+     * The license and safety rating of a car coming within two seconds in a
      * race (issue #1199), one opt-in per band: 2.50 and above, and below.
      */
     readout: { key: "calloutEnabledClosingCarReadout", label: "Safety rating readout" },

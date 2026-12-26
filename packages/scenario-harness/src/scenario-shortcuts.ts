@@ -5021,9 +5021,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   atRacingSpeed({
     id: "closing-car-readout",
     category: "Closing Car",
-    label: "B licence, 3.10, behind",
+    label: "B license, 3.10, behind",
     description:
-      '"Car behind, B licence, safety rating three point one. iRating four point four K." The lowest-priority line there is: waits for the radio and cuts nothing. The iRating is left out while Add the driver\'s iRating is off.',
+      '"Car behind, B license, safety rating three point one. iRating four point four K." The lowest-priority line there is: waits for the radio and cuts nothing. The iRating is left out while Add the driver\'s iRating is off.',
     event: "closingCar.entered",
     data: {
       side: "behind",
@@ -5036,9 +5036,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   atRacingSpeed({
     id: "closing-car-careful",
     category: "Closing Car",
-    label: "C licence, 2.30, ahead",
+    label: "C license, 2.30, ahead",
     description:
-      '"Car ahead, C licence, safety rating two point three. Be careful with that car. iRating six hundred." The warning for a rating from 2.00 to 2.49. The iRating is left out while Add the driver\'s iRating is off.',
+      '"Car ahead, C license, safety rating two point three. Be careful with that car. iRating six hundred." The warning for a rating from 2.00 to 2.49. The iRating is left out while Add the driver\'s iRating is off.',
     event: "closingCar.entered",
     data: {
       side: "ahead",
@@ -5051,9 +5051,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   atRacingSpeed({
     id: "closing-car-low",
     category: "Closing Car",
-    label: "A licence, 1.60, behind",
+    label: "A license, 1.60, behind",
     description:
-      '"Car behind, A licence, safety rating one point six. Their safety rating is low. Watch out. iRating two K." The warning for a rating below 2.00. The iRating is left out while Add the driver\'s iRating is off.',
+      '"Car behind, A license, safety rating one point six. Their safety rating is low. Watch out. iRating two K." The warning for a rating below 2.00. The iRating is left out while Add the driver\'s iRating is off.',
     event: "closingCar.entered",
     data: {
       side: "behind",

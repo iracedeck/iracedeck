@@ -132,7 +132,7 @@ export const EVENT_TEMPLATES = [
   {
     name: "closingCar.entered",
     description:
-      "The nearest car ahead or behind on the road is within two seconds in a race (issue #1199), repeated every five seconds while it stays. driver: its licence, safety rating in hundredths and iRating, or null when unknown; approachId: the harness stamps a new one on every publish, so each press is a new approach. " +
+      "The nearest car ahead or behind on the road is within two seconds in a race (issue #1199), repeated every five seconds while it stays. driver: its license, safety rating in hundredths and iRating, or null when unknown; approachId: the harness stamps a new one on every publish, so each press is a new approach. " +
       OVERTAKE_GATE_NOTE,
     data: {
       side: "behind",

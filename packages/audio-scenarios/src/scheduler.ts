@@ -1158,7 +1158,10 @@ export class Scheduler implements PlaybackListener {
    * freshness fallback), and a non-`resumable` fire the cut stashed replays
    * whole with no resume at all — every one of those is the same fire, which
    * passed the gate once, so none is asked again. A contract that is both
-   * `queueable` and gated must be able to tolerate that.
+   * `queueable` and gated must be able to tolerate that, or give the gate a
+   * `readmit` (issue #1199), which is asked of those instead. A fire lost
+   * here on its way back is off the queue already, so its claim is given up
+   * here (`SpeakGate.release`).
    */
   private prepareOps(
     entry: CompiledScenario,
@@ -1168,8 +1171,6 @@ export class Scheduler implements PlaybackListener {
     const prepared = this.deps.expansion.prepare(entry, event);
 
     if (prepared === null) {
-      // A cut line on its way back that has nothing to say now: it is lost
-      // here, off the queue already, so nobody else gives its claim up.
       if (admitted) this.releaseClaim({ id: entry.raw.id, event });
 
       return null;
@@ -1180,11 +1181,14 @@ export class Scheduler implements PlaybackListener {
     // for every voice, whatever its script says. A fire that already passed
     // the gate — cut and stashed, resumed, or replayed whole — is the same
     // fire (and may have committed its claim there), so it is not asked
-    // again; a fire deferred before it expanded re-enters here and is.
+    // again, unless the gate has a `readmit` for that; a fire deferred before
+    // it expanded re-enters here and is.
     const gate = entry.raw.speakGate;
 
-    if (gate !== undefined && !admitted && !this.admits(gate, entry.raw.id, prepared.ctx)) {
+    if (gate !== undefined && !this.admits(gate, entry.raw.id, prepared.ctx, admitted)) {
       this.logger.debug(`Scenario "${entry.raw.id}" skipped — speak-time gate: ${gate.description}`);
+
+      if (admitted) this.releaseClaim({ id: entry.raw.id, event });
 
       return null;
     }
@@ -1199,11 +1203,12 @@ export class Scheduler implements PlaybackListener {
    * Ask a speak-time gate (issue #1138). A gate that throws is logged at
    * error and treated as a refusal: the fire it was asked about is dropped
    * like any other refused one, never played on the strength of a check
-   * that did not complete.
+   * that did not complete. A fire it `admitted` before is put to its
+   * `readmit`, and passes without one (issue #1199).
    */
-  private admits(gate: SpeakGate, scenarioId: string, ctx: ScenarioContext): boolean {
+  private admits(gate: SpeakGate, scenarioId: string, ctx: ScenarioContext, admitted: boolean): boolean {
     try {
-      return gate.admit(ctx);
+      return admitted ? (gate.readmit?.(ctx) ?? true) : gate.admit(ctx);
     } catch (err) {
       this.logger.error(
         `Scenario "${scenarioId}" speak-time gate failed: ${err instanceof Error ? err.message : String(err)}`,

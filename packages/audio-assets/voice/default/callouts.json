@@ -2075,8 +2075,8 @@
       ]
     },
     "pit-crew.closing-car-readout": {
-      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, any class and any lap, and its driver's safety rating is 2.50 or more: which car, the licence, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B licence, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away, and not for a car just announced as a faster class. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The licence and the iRating are optional, the rating is not.",
-      "test": "Harness → Closing Car → B licence, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, any class and any lap, and its driver's safety rating is 2.50 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away, and not for a car just announced as a faster class. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
+      "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
       "sequence": [
         "@closing-car-identity",
         {
@@ -2088,7 +2088,7 @@
     },
     "pit-crew.closing-car-warning": {
       "comment": "The same for a driver whose safety rating is below 2.50, with a warning before the iRating: \"Be careful with that car.\" from 2.00 to 2.49 and \"Their safety rating is low. Watch out.\" below that. It is said for a car already announced as a faster class too, since the rating is news. It waits for the radio and for the spotter like the readout, ahead of it.",
-      "test": "Harness → Closing Car → C licence, 2.30, ahead, and A licence, 1.60, behind. In-sim: as the readout, with a driver rated below 2.50.",
+      "test": "Harness → Closing Car → C license, 2.30, ahead, and A license, 1.60, behind. In-sim: as the readout, with a driver rated below 2.50.",
       "sequence": [
         "@closing-car-identity",
         {
@@ -2426,7 +2426,7 @@
       ]
     },
     "closing-car-identity": {
-      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the licence, \"safety rating\" and the figure. The side comes first because it aborts the whole line once the car has gone. The licence is optional: a licence iRacing prints as anything but R, D, C, B or A leaves it out.",
+      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the license, \"safety rating\" and the figure. The side comes first because it aborts the whole line once the car has gone. The license is optional: a license iRacing prints as anything but R, D, C, B or A leaves it out.",
       "sequence": [
         "{{closingCar.side}}",
         {

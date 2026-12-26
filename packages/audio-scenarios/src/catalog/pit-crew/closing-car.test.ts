@@ -228,7 +228,7 @@ describe("the closing-car lines", () => {
     _resetFasterClassCalls();
   });
 
-  it("reads out the side, the licence, the rating and the iRating", () => {
+  it("reads out the side, the license, the rating and the iRating", () => {
     expect(say(offer())).toEqual([
       "driver-rating/car-behind",
       "driver-rating/license-b",
@@ -266,7 +266,7 @@ describe("the closing-car lines", () => {
     expect(said).toContain(`lap-time-tenths/${tenth}`);
   });
 
-  it("leaves out an unknown licence and keeps the rest", () => {
+  it("leaves out an unknown license and keeps the rest", () => {
     expect(say(offer({ driver: rating({ licenseClass: null }) })).slice(0, 2)).toEqual([
       "driver-rating/car-behind",
       "driver-rating/safety-rating",

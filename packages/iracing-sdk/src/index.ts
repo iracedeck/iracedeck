@@ -197,7 +197,7 @@ export {
   resolveIRatingEstimateOrder,
 } from "./irating-utils.js";
 
-// Licence and rating utilities
+// License and rating utilities
 export { type DriverRating, type LicenseClass, parseLicenseString, resolveDriverRatings } from "./license-utils.js";
 
 // Flag utilities

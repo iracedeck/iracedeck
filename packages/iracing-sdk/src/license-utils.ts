@@ -1,17 +1,17 @@
 /**
- * Each driver's licence, safety rating and iRating, read from the session's
+ * Each driver's license, safety rating and iRating, read from the session's
  * driver list (issue #1199). The one reading of these fields: a call about a
  * car near you, a briefing or a display must not parse them differently.
  * `DriverInfo.Drivers[]` is the only sign of how cleanly an opponent drives
  * that an official race exposes; their incident counts are hidden there.
  */
 
-/** The licence classes a driver list has been seen to carry. */
+/** The license classes a driver list has been seen to carry. */
 export type LicenseClass = "rookie" | "d" | "c" | "b" | "a";
 
 /** A driver's ratings. The event bus carries a structurally identical type. */
 export type DriverRating = {
-  /** Null when the licence is not one of the known letters: the rating still stands. */
+  /** Null when the license is not one of the known letters: the rating still stands. */
   licenseClass: LicenseClass | null;
   /** The safety rating in hundredths: 291 is 2.91. Always positive. */
   safetyRatingHundredths: number;
@@ -20,7 +20,7 @@ export type DriverRating = {
 };
 
 /**
- * The licence's first token in `LicString`. What a Pro or Pro/WC licence
+ * The license's first token in `LicString`. What a Pro or Pro/WC license
  * prints there is unverified: no capture holds one.
  */
 const LICENSE_CLASSES: ReadonlyMap<string, LicenseClass> = new Map([
@@ -41,8 +41,10 @@ export function parseLicenseString(value: unknown): {
   licenseClass: LicenseClass | null;
   safetyRatingHundredths: number | null;
 } {
-  // The YAML parser hands out a blank as null and a bare figure as a number.
-  const match = /^(?:(\S+)\s+)?(\d{1,2})\.(\d{2})$/.exec(String(value ?? "").trim());
+  // The YAML parser hands out a blank as null and a bare figure as a number,
+  // which has lost its trailing zeros: 2.90 arrives as 2.9.
+  const text = typeof value === "number" ? value.toFixed(2) : String(value ?? "").trim();
+  const match = /^(?:(\S+)\s+)?(\d{1,2})\.(\d{2})$/.exec(text);
 
   if (!match) return { licenseClass: null, safetyRatingHundredths: null };
 

@@ -1,5 +1,5 @@
 /**
- * The driver of a car closing on you (issue #1199, epic #1973): their licence
+ * The driver of a car closing on you (issue #1199, epic #1973): their license
  * and safety rating, said once as the car comes within two seconds on the
  * road in a race, with a warning below 2.5 and the iRating at the end. The
  * translator offers the car (`diff/closing-car.ts`) and goes on offering it
@@ -28,9 +28,10 @@
  *
  * **The side is read as it is spoken**, because the car may have passed while
  * the line waited; a car that is no longer the nearest on either side is not
- * introduced at all. So is the racing moment ({@link momentAllows}): the engine
- * asks a line's gate only once, and one that was cut may come back under a
- * caution, after the finish or after a spin.
+ * introduced at all. The gate asks for that and for the racing moment
+ * ({@link momentAllows}), and asks both again of a line that comes back after a
+ * cut (`readmit`), which may be under a caution, after the finish or after a
+ * spin.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, CLOSING_CAR_CALLOUTS } from "@iracedeck/callout-settings";
@@ -171,7 +172,7 @@ const IRATING_DRAWS = drawsOf(IRATING_GROUP, [
 /** Registers what the closing-car script may name. Runs before the contracts are defined. */
 export function registerClosingCarVocabulary(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCase">,
-  deps: Pick<ClosingCarDeps, "getRoadNeighbors" | "getIratingEnabled"> & MomentDeps,
+  deps: Pick<ClosingCarDeps, "getRoadNeighbors" | "getIratingEnabled">,
 ): void {
   const driverOf = (ctx: ScenarioContext): DriverRating | null => offerOf(ctx)?.driver ?? null;
 
@@ -179,11 +180,11 @@ export function registerClosingCarVocabulary(
     "closingCar.side",
     (ctx) => {
       const offer = offerOf(ctx);
-      const side = offer && momentAllows(deps) ? sideOf(offer, deps.getRoadNeighbors()) : null;
+      const side = offer && sideOf(offer, deps.getRoadNeighbors());
 
       return side && poolRef(RATING_GROUP, `car-${side}`);
     },
-    'Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead ("Car ahead,") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, under a full-course caution, after your finish or right after an incident, which skips the whole line.',
+    'Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead ("Car ahead,") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, which skips the whole line.',
     { draws: SIDE_DRAWS },
   );
 
@@ -194,7 +195,7 @@ export function registerClosingCarVocabulary(
 
       return licenseClass ? poolRef(RATING_GROUP, LICENSE_CLIPS[licenseClass]) : null;
     },
-    'The driver\'s licence, drawn from the driver-rating group: driver-rating/license-r ("Rookie licence,"), license-d, license-c, license-b or license-a. Nothing for a licence that is none of those, so keep it in an optional clause: the rating is still known.',
+    'The driver\'s license, drawn from the driver-rating group: driver-rating/license-r ("Rookie license,"), license-d, license-c, license-b or license-a. Nothing for a license that is none of those, so keep it in an optional clause: the rating is still known.',
     { draws: LICENSE_DRAWS },
   );
 
@@ -306,6 +307,11 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         introducedApproach.set(offer.carIdx, offer.approachId);
 
         return true;
+      },
+      readmit: (ctx) => {
+        const offer = offerOf(ctx);
+
+        return offer === null || (sideOf(offer, deps.getRoadNeighbors()) !== null && momentAllows(deps));
       },
       release: (event) => {
         const offer = offerOf({ event });
