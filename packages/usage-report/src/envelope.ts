@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import { InstallIdSchema, uniqueArray } from "./fields.js";
 import { InstallReportV1Schema } from "./install-report.js";
-import { SessionReportV1Schema } from "./session-report.js";
+import { SessionReportV1Schema, SessionReportV2Schema } from "./session-report.js";
 
 /** The most install reports one envelope carries (a week's backlog and a day). */
 export const MAX_INSTALL_REPORTS = 8;
@@ -78,10 +78,21 @@ export const UsageEnvelopeV1Schema = z
   .strict()
   .superRefine(oneInstallPerEnvelope);
 
+/** The report envelope, schema 2 (#1883): the session reports are version 2, the install reports unchanged. */
+export const UsageEnvelopeV2Schema = z
+  .object({
+    schema: z.literal(2),
+    installReports: z.array(InstallReportV1Schema).max(MAX_INSTALL_REPORTS),
+    sessionReports: z.array(SessionReportV2Schema).max(MAX_SESSION_REPORTS),
+  })
+  .strict()
+  .superRefine(oneInstallPerEnvelope);
+
 /** Every envelope version the endpoint accepts. */
-export const UsageEnvelopeSchema = z.discriminatedUnion("schema", [UsageEnvelopeV1Schema]);
+export const UsageEnvelopeSchema = z.discriminatedUnion("schema", [UsageEnvelopeV1Schema, UsageEnvelopeV2Schema]);
 
 export type UsageEnvelopeV1 = z.output<typeof UsageEnvelopeV1Schema>;
+export type UsageEnvelopeV2 = z.output<typeof UsageEnvelopeV2Schema>;
 export type UsageEnvelope = z.output<typeof UsageEnvelopeSchema>;
 
 /** The erase request, schema 1: every install id this install still remembers. */

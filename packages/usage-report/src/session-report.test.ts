@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { SessionReportV1Schema, SessionTrackSchema } from "./session-report.js";
-import { leafKeys, plainObjectsIn, schemaKeyPaths, validSessionReport } from "./test-fixtures.js";
+import { SessionReportV1Schema, SessionReportV2Schema, SessionTrackSchema } from "./session-report.js";
+import { leafKeys, plainObjectsIn, schemaKeyPaths, validSessionReport, validSessionReportV2 } from "./test-fixtures.js";
 
 const parses = (report: unknown): boolean => SessionReportV1Schema.safeParse(report).success;
 
@@ -270,5 +270,80 @@ describe("SessionReportV1Schema", () => {
     it.each(["iRacing", "r factor", "-acc", "a".repeat(33), "none!", ""])("refuses the sim %j", (sim) => {
       expect(parses(withField("sim", sim))).toBe(false);
     });
+  });
+});
+
+describe("SessionReportV2Schema (#1883)", () => {
+  const accepts = (report: unknown): boolean => SessionReportV2Schema.safeParse(report).success;
+  const withEvents = (events: Record<string, unknown>): Record<string, unknown> => ({
+    ...validSessionReportV2(),
+    raceEvents: { ...(validSessionReportV2().raceEvents as object), ...events },
+  });
+
+  it("accepts the valid fixture and returns it unchanged", () => {
+    expect(SessionReportV2Schema.parse(validSessionReportV2())).toEqual(validSessionReportV2());
+  });
+
+  it("adds exactly the race events to version 1's paths", () => {
+    const added = schemaKeyPaths(SessionReportV2Schema).filter(
+      (path) => !schemaKeyPaths(SessionReportV1Schema).includes(path),
+    );
+
+    expect(added.sort()).toEqual([
+      "raceEvents",
+      "raceEvents.incidents1x",
+      "raceEvents.incidents2x",
+      "raceEvents.incidents4x",
+      "raceEvents.refuelStops",
+      "raceEvents.tireStops",
+    ]);
+    expect(schemaKeyPaths(SessionReportV2Schema)).toEqual(
+      expect.arrayContaining(schemaKeyPaths(SessionReportV1Schema)),
+    );
+  });
+
+  it("leaves version 1 as it was released: it refuses the race events", () => {
+    expect(parses(validSessionReportV2())).toBe(false);
+    expect(parses({ ...validSessionReport(), raceEvents: null })).toBe(false);
+  });
+
+  it("refuses a report without the field: none is written as null", () => {
+    expect(accepts(validSessionReport())).toBe(false);
+    expect(accepts({ ...validSessionReport(), raceEvents: null })).toBe(true);
+  });
+
+  it.each([
+    ["refuelStops", ["none", "1", "2", "3+", null]],
+    ["tireStops", ["none", "1", "2", "3+", null]],
+    ["incidents1x", ["none", "1-2", "3+", null]],
+    ["incidents2x", ["none", "1-2", "3+", null]],
+    ["incidents4x", ["none", "1-2", "3+", null]],
+  ])("%s takes its ranges and null", (field, values) => {
+    for (const value of values) expect(accepts(withEvents({ [field]: value })), String(value)).toBe(true);
+  });
+
+  it.each([
+    ["refuelStops", [2, 0, "3", "4+", "1-2", "", undefined]],
+    ["tireStops", [2, 0, "3", "4+", "1-2", "", undefined]],
+    ["incidents1x", [2, 0, "1", "2", "17", "", undefined]],
+    ["incidents2x", [2, 0, "1", "2", "17", "", undefined]],
+    ["incidents4x", [2, 0, "1", "2", "17", "", undefined]],
+  ])("%s refuses a number and any other value", (field, values) => {
+    for (const value of values) expect(accepts(withEvents({ [field]: value })), String(value)).toBe(false);
+  });
+
+  it("refuses an unknown key on the race events and on the report", () => {
+    expect(accepts(withEvents({ incidentsTotal: "none" }))).toBe(false);
+    expect(accepts({ ...validSessionReportV2(), refuelStops: "1" })).toBe(false);
+  });
+
+  it.each(["practice", "qualifying"])("refuses race events on a %s session, and takes it with null", (kind) => {
+    expect(accepts({ ...validSessionReportV2(), kind })).toBe(false);
+    expect(accepts({ ...validSessionReportV2(), kind, raceEvents: null })).toBe(true);
+  });
+
+  it("keeps version 1's rule on a lap-only session without a lap limit", () => {
+    expect(accepts({ ...validSessionReportV2(), scheduled: "laps-only", scheduledLaps: null })).toBe(false);
+    expect(accepts({ ...validSessionReportV2(), scheduled: "laps-only", scheduledLaps: 30 })).toBe(true);
   });
 });

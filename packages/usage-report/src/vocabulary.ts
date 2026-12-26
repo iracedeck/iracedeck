@@ -11,8 +11,15 @@
  * host's name), which are capped and refused with a control character.
  */
 
-/** The schema version every report of this shape carries. */
-export const USAGE_SCHEMA_VERSION = 1;
+/** The schema version of the report envelope the client sends (2 since #1883). */
+export const USAGE_REPORT_SCHEMA_VERSION = 2;
+
+/**
+ * The schema version of the erase request the client sends. Apart from
+ * {@link USAGE_REPORT_SCHEMA_VERSION}, since the two bodies change on their own:
+ * an endpoint that knows no erase of version 2 would refuse Delete my data.
+ */
+export const USAGE_ERASE_SCHEMA_VERSION = 1;
 
 // ---------------------------------------------------------------------------
 // Grammars
@@ -179,6 +186,14 @@ export type DrivenMinutes = number | typeof DRIVEN_NONE;
 
 /** The largest lap limit the session report carries (#1933); a longer limit is held to it. */
 export const MAX_SCHEDULED_LAPS = 10_000;
+
+/** How many stops of a race did something (#1883): exact up to two, then `3+` (`stopRangeOf`). */
+export const STOP_RANGES = ["none", "1", "2", "3+"] as const;
+export type StopRange = (typeof STOP_RANGES)[number];
+
+/** Roughly how many incidents of one value the player had in a race (#1883, `incidentRangeOf`). */
+export const INCIDENT_RANGES = ["none", "1-2", "3+"] as const;
+export type IncidentRange = (typeof INCIDENT_RANGES)[number];
 
 /** What splits the install report's counts: the open session's scheduled length, or `no-session`. */
 export const SESSION_LENGTH_KEYS = [...SCHEDULED_LENGTHS, NO_SESSION] as const;
