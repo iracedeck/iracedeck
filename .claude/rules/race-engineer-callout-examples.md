@@ -85,6 +85,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload.
 - `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572.
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
+- `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): #1127's pattern; the numbered branch is required.
 - `1113-approaching-traffic-on-a-rejoin-and.md` — **Traffic on a rejoin and at pit exit** (#1113): a class-consistent arrival model, bands that alert rather than instruct, sentence pools; the rejoin half is behind a dev flag.
 
 ## Lap times, sectors and corner names
