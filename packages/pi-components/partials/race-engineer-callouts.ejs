@@ -70,6 +70,10 @@ var HEADING_EXTRAS = {
 		'</sdpi-item>' +
 		'<div class="ird-supporting-text">How often the still-there reminder repeats while a car is alongside.</div>',
 	'traffic':
+		'<sdpi-item label="Faster class notice (s)">' +
+			'<ird-range-input setting="fasterClassNoticeSeconds" min="5" max="30" step="1" default="10" global showlabels></ird-range-input>' +
+		'</sdpi-item>' +
+		'<div class="ird-supporting-text">How far behind you a car of a faster class is when the engineer first calls it. A second call follows at about three seconds.</div>' +
 		'<sdpi-item label="Pit exit window before you (s)">' +
 			'<ird-range-input setting="trafficPitExitBeforeSeconds" min="0" max="10" step="1" default="2" global showlabels></ird-range-input>' +
 		'</sdpi-item>' +
@@ -84,7 +88,7 @@ var HEADING_EXTRAS = {
 		'<div class="ird-supporting-text">In the pit exit lane, the engineer says "Watch for cars." once when a car will reach the point where the pit exit joins the track within this long of you; 0 turns it off.</div>',
 	// The old first sentence of this text is the Fuel heading's description now (#1700).
 	'fuel':
-		'<div class="ird-supporting-text">"Box this lap" fires when the tank won\'t cover another full lap. Warnings stay silent when the fuel covers what\'s left of the race — lap-limited and timed races both — and "Enough fuel to finish" confirms it once, inside the last 10 laps.</div>' +
+		'<div class="ird-supporting-text">"Pit this lap (box)" fires when the tank won\'t cover another full lap. Warnings stay silent when the fuel covers what\'s left of the race — lap-limited and timed races both — and "Enough fuel to finish" confirms it once, inside the last 10 laps.</div>' +
 		'<sdpi-item label="Fuel margin (laps)">' +
 			'<ird-range-input setting="fuelCalloutMarginLaps" min="0" max="3" step="0.1" default="0" global showlabels></ird-range-input>' +
 		'</sdpi-item>' +

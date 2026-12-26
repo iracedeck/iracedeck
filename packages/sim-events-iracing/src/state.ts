@@ -397,6 +397,77 @@ export function resetRoadCarsForReplay(slice: RoadCarsState): RoadCarsState {
   };
 }
 
+/** What the faster-class call remembers about one car (issue #1119). */
+export type FasterClassCarMemory = {
+  /** Whether its notice was said. */
+  noticed: boolean;
+  /** Whether its follow-up was said. */
+  followedUp: boolean;
+  /** `SessionTime` when it was last within the notice window. */
+  lastWithinAt: number;
+  /** Whether it was just behind the player when last placed, so that being just ahead next is a pass. */
+  wasBehind: boolean;
+  /** Whether its notice was left out because a car just ahead of it had been called: it belongs to that group. */
+  held: boolean;
+  /** Its last measured gap (s) behind the player and the `SessionTime` of it, which bridge a tick without one. */
+  gap: { seconds: number; at: number } | null;
+};
+
+/**
+ * The faster-class cars met on this approach (issue #1119,
+ * `diff/faster-class.ts`). Kept over a replay glance, so a car already called
+ * is not called again after it. A garage visit looks the same until the player
+ * is back on pit road, which forgets the cars (`backFromReplay`).
+ */
+export type FasterClassState = {
+  /** Per car, sparse-indexed by carIdx; undefined = armed. */
+  cars: (FasterClassCarMemory | undefined)[];
+  /** `SessionTime` of the last tick judged, which tells a restarted session's clock; null = none yet. */
+  lastTickAt: number | null;
+  /** `SessionTime` of the last call about any car; null = none yet. */
+  lastCallAt: number | null;
+  /** `SessionTime` when the field last ran at pace speed; null = not seen to. */
+  slowRunningAt: number | null;
+  /** Whether it did on the last tick judged: when it stopped unseen, the first tick back counts as slow too. */
+  slowOnLastTick: boolean;
+  /** Set by the wipe a replay glance and a garage visit make, until the first tick back. */
+  backFromReplay: boolean;
+};
+
+/** No faster-class car met (issue #1119). */
+export function createFasterClassState(): FasterClassState {
+  return {
+    cars: [],
+    lastTickAt: null,
+    lastCallAt: null,
+    slowRunningAt: null,
+    slowOnLastTick: false,
+    backFromReplay: false,
+  };
+}
+
+/** One side of the closing-car step: the nearest car there and what has been offered about it (issue #1199). */
+export type ClosingCarSide = {
+  /** The nearest car's approach; null = none. */
+  approachId: number | null;
+  /** Its gap (s) on the last tick; null = unknown. */
+  gapSeconds: number | null;
+  /** Consecutive ticks it has been close, without a jump in the gap. */
+  closeTicks: number;
+  /** `SessionTime` when it was last published; null = not yet. */
+  offeredAt: number | null;
+};
+
+/** The nearest car on each side, as `diff/closing-car.ts` follows it (issue #1199). */
+export type ClosingCarState = { ahead: ClosingCarSide; behind: ClosingCarSide };
+
+/** No car near yet (issue #1199). */
+export function createClosingCarState(): ClosingCarState {
+  const side = (): ClosingCarSide => ({ approachId: null, gapSeconds: null, closeTicks: 0, offeredAt: null });
+
+  return { ahead: side(), behind: side() };
+}
+
 /**
  * Every car's crossing-time trace (issue #1572, `diff/car-progress.ts`): the
  * traces the gap model reads (issue #933), written by `stepCarProgress` alone,
@@ -3337,6 +3408,10 @@ export type TranslatorState = {
   // ── The cars around the player on the road (issue #1981) ───────────────
   /** See {@link RoadCarsState}. A replay glance keeps the approaches ({@link resetRoadCarsForReplay}). */
   roadCars: RoadCarsState;
+  /** See {@link FasterClassState}. Reset per session and at a disconnect; kept over a replay glance. */
+  fasterClass: FasterClassState;
+  /** See {@link ClosingCarState}. Wiped with the rest of the state on a replay glance. */
+  closingCar: ClosingCarState;
 
   // ── Pit-lane landmarks (issue #1112) ───────────────────────────────────
   /** See {@link PitLaneLandmarksState}. Wiped with the rest of the state on a replay glance. */
@@ -3938,6 +4013,8 @@ export function createInitialState(): TranslatorState {
 
     trackGaps: createTrackGapsState(),
     roadCars: createRoadCarsState(),
+    fasterClass: createFasterClassState(),
+    closingCar: createClosingCarState(),
 
     pitLaneLandmarks: createPitLaneLandmarksState(),
     trafficArrival: createTrafficArrivalState(),

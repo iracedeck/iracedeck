@@ -171,8 +171,9 @@ export function buildIncidentAheadContract(deps: IncidentAheadDeps): ScenarioCon
     speakGate: {
       description:
         "No yellow or caution flag is out, you are not in the pit lane and the race is not over, you have not passed the incident and its car has not been towed when the call comes to speak.",
-      askAgainAfterCut: true,
       admit: (ctx) => incidentStillAhead(ctx, deps),
+      // A warning the spotter cut is replayed only while it is still true.
+      readmit: (ctx) => incidentStillAhead(ctx, deps),
     },
   };
 }

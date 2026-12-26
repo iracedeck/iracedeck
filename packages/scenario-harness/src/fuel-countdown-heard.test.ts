@@ -139,6 +139,25 @@ describe("what the Fuel buttons are heard to do in each kind of session (issue #
     expect(heard()).toEqual(["fuel/race-covered"]);
   });
 
+  it.each([
+    ["fuel-laps-left-1", "fuel-laps-left-1-oval", "fuel/laps-left-1"],
+    ["fuel-laps-left-box", "fuel-laps-left-box-oval", "fuel/laps-left-box"],
+    ["fuel-race-covered", "fuel-race-covered-oval", "fuel/race-covered"],
+  ])("%s and %s follow the track: box on a road course, pit on an oval (issue #934)", (road, oval, clip) => {
+    boot("race-oval");
+    press(road);
+    press(oval);
+
+    expect(fuelOnly(heard())).toEqual([`${clip}-oval`, `${clip}-oval`]);
+  });
+
+  it("control: on a road course the box call says box (issue #934)", () => {
+    boot("race");
+    press("fuel-laps-left-box");
+
+    expect(fuelOnly(heard())).toEqual(["fuel/laps-left-box"]);
+  });
+
   it("Enough fuel to finish is silent outside a race, every kind switched on", () => {
     // The `race-session` precondition refuses the button here; published
     // anyway, the line is refused by the gate it gets ahead of.

@@ -1,6 +1,7 @@
 /**
  * The harness's Race Engineer overrides (#1349 slice 2, #1572): exactly the four
- * snapshot stubs, each answering what its harness store holds.
+ * snapshot stubs, each answering what its harness store holds, and the road
+ * neighbours nobody can say (#1199).
  */
 import type { QualifyingInvalidationSnapshot } from "@iracedeck/audio-scenarios/pit-crew";
 import { type RaceStartSnapshot, type SessionStartSnapshot, TrackWetness } from "@iracedeck/event-bus";
@@ -50,10 +51,11 @@ describe("harnessRaceEngineerOverrides", () => {
     setHarnessSectorComparison(null);
   });
 
-  it("replaces exactly the four snapshot getters and nothing the wiring builds", () => {
+  it("replaces exactly the four snapshot getters and the road neighbours", () => {
     expect(Object.keys(harnessRaceEngineerOverrides()).sort()).toEqual([
       "getQualifyingInvalidationSnapshot",
       "getRaceStartSnapshot",
+      "getRoadNeighbors",
       "getSectorComparison",
       "getSessionStartSnapshot",
     ]);

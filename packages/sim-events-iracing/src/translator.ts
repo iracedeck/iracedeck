@@ -57,6 +57,7 @@ import {
   readSubSessionId,
   type ReplayState,
   resolveBindingLimit,
+  resolveDriverRatings,
   resolveLapsRemaining,
   resolveTimeRemainingS,
   SessionState,
@@ -86,8 +87,10 @@ import {
 } from "./diff/car-progress.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-gap.js";
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
+import { diffClosingCar } from "./diff/closing-car.js";
 import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corner-name.js";
 import { diffDamage } from "./diff/damage.js";
+import { diffFasterClass } from "./diff/faster-class.js";
 import { createFastestLapJudge, diffFastestLap } from "./diff/fastest-lap.js";
 import { diffFlags } from "./diff/flags.js";
 import {
@@ -106,7 +109,13 @@ import {
   type FuelLapTracker,
   type FuelStats,
 } from "./diff/fuel-laps.js";
-import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, readPairGap } from "./diff/gaps.js";
+import {
+  diffGaps,
+  GAP_DEFAULT_ALERT_THRESHOLD_S,
+  GAP_DEFAULT_MIN_CHANGE_S,
+  isStartOrRestartLap,
+  readPairGap,
+} from "./diff/gaps.js";
 import { diffIncidentAhead } from "./diff/incident-ahead.js";
 import { COLLISION_CAR_VALUE_PAVEMENT, diffIncidents, resolveCollisionCarValue } from "./diff/incidents.js";
 import { diffLaps, tookChequeredAt } from "./diff/laps.js";
@@ -164,6 +173,7 @@ import { diffTrackGaps, readTrackGapTraces } from "./diff/track-gaps.js";
 import { playerInPitLane } from "./diff/track-surface.js";
 import { diffTrackWetness, resolveReportedTrackWetness } from "./diff/track-wetness.js";
 import {
+  resolveCarClassId,
   resolveTrafficClassInfo,
   type TrafficClassInfo,
   updateTrafficReferenceCurves,
@@ -171,6 +181,7 @@ import {
 import { diffTrafficPitExit } from "./diff/traffic-pit-exit.js";
 import { diffTrafficRejoin } from "./diff/traffic-rejoin.js";
 import {
+  FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
   TRAFFIC_DEFAULT_PIT_EXIT_AFTER_SECONDS,
   TRAFFIC_DEFAULT_PIT_EXIT_BEFORE_SECONDS,
   TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS,
@@ -249,7 +260,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 78 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 80 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -556,6 +567,12 @@ type TranslatorInstance = {
    */
   getTrafficPitExitMergeWarnSeconds: () => number;
   /**
+   * Live-read notice window of the faster-class call (issue #1119). Plugins
+   * wire it to `fasterClassNoticeSeconds` through
+   * `sanitizeFasterClassNoticeSeconds`.
+   */
+  getFasterClassNoticeSeconds: () => number;
+  /**
    * The live-read resolvers `diffOpponentFlags` consumes, bound once at init:
    * the per-flag opt-in (issue #936 — enforced in the diff, not only at the
    * audio layer, so a disabled subject never consumes the burst-aggregation
@@ -667,6 +684,14 @@ export type SimEventsIracingSettingsOptions = {
    * {@link TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS}.
    */
   getTrafficPitExitMergeWarnSeconds?: () => number;
+  /**
+   * Live-read notice window (seconds) of the faster-class call (issue #1119):
+   * how far behind a closing car of a faster class is first called. Plugins
+   * compose it from the `fasterClassNoticeSeconds` global setting via
+   * `sanitizeFasterClassNoticeSeconds`. Default: a constant
+   * {@link FASTER_CLASS_DEFAULT_NOTICE_SECONDS}.
+   */
+  getFasterClassNoticeSeconds?: () => number;
 };
 
 /**
@@ -832,6 +857,7 @@ export function initializeSimEventsIracing(
       options.getTrafficPitExitAfterSeconds ?? (() => TRAFFIC_DEFAULT_PIT_EXIT_AFTER_SECONDS),
     getTrafficPitExitMergeWarnSeconds:
       options.getTrafficPitExitMergeWarnSeconds ?? (() => TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS),
+    getFasterClassNoticeSeconds: options.getFasterClassNoticeSeconds ?? (() => FASTER_CLASS_DEFAULT_NOTICE_SECONDS),
     opponentFlagResolvers: {
       getCalloutEnabled: options.getOpponentFlagCalloutEnabled ?? (() => true),
       getRaceGap: (aheadCarIdx, behindCarIdx) => liveGapBetween(self, aheadCarIdx, behindCarIdx),
@@ -1116,6 +1142,19 @@ export function getTrackDirection(): TrackDirection {
 }
 
 /**
+ * Whether the player's session is on an oval, dirt ovals included (issue
+ * #934): {@link isOvalTrack} over the live session info, the same test the
+ * caution lines name their lanes by, so two wordings can never disagree about
+ * one track. `null` when the translator isn't initialized or there is no
+ * session info, which is not an answer of "road course".
+ */
+export function getPlayerOnOvalTrack(): boolean | null {
+  const sessionInfo = (instance?.controller.getSessionInfo() ?? null) as Record<string, unknown> | null;
+
+  return sessionInfo === null ? null : isOvalTrack(sessionInfo);
+}
+
+/**
  * Rolling fuel consumption statistics over the validated per-lap fuel history
  * (issue #465): the most recent valid lap's usage, the mean over the last
  * `windowLaps` valid laps, and how many laps actually contributed. Values are
@@ -1345,6 +1384,22 @@ function isFinishRecordedFor(
   sessionNum: number | undefined,
 ): finish is NonNullable<TranslatorState["raceFinish"]> {
   return finish !== null && finish.sessionNum === (sessionNum ?? null);
+}
+
+/**
+ * Whether the player has taken the chequered flag, from the crossing itself
+ * on: the finish is recorded only when its lap is emitted, up to seconds
+ * later. `diffFlags` and `diffLaps` must have run this tick.
+ */
+function hasPlayerFinished(state: TranslatorState, telemetry: TelemetryData): boolean {
+  return (
+    isFinishRecordedFor(state.raceFinish, telemetry.SessionNum) ||
+    tookChequeredAt(
+      state,
+      typeof telemetry.LapCompleted === "number" ? telemetry.LapCompleted : -1,
+      state.flags.checkeredTakenLap,
+    )
+  );
 }
 
 /**
@@ -1782,6 +1837,24 @@ export function getLiveCarPosition(carIdx: number): LivePosition | null {
 }
 
 /**
+ * One car's number exactly as the session spells it ("09" stays "09"), for a
+ * callout that names the car its event is about (issue #1172). Read through
+ * the SDK's own session-info reader, which knows the quoted, unquoted (#869)
+ * and blank shapes. `null` when the translator is not running, the session
+ * holds no such car or no number for it, and for the pace car, which no
+ * callout names by number.
+ */
+export function getCarNumber(carIdx: number): string | null {
+  if (!instance) return null;
+
+  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  if (carIdx === resolvePaceCarIdx(sessionInfo)) return null;
+
+  return getCarNumberFromSessionInfo(sessionInfo, carIdx);
+}
+
+/**
  * One car's slot in the canonical `order`, the shared body of
  * {@link getLivePosition} and {@link getLiveCarPosition}: `null` when the car
  * has no rank, the class position derived from the order with no official
@@ -1951,8 +2024,6 @@ function liveProgressFor(self: TranslatorInstance, telemetry: TelemetryData): Pr
  * side and every faster-class car coming up behind, any class and any lap, in
  * a race past the green and in the sessions {@link getTrackGaps} answers in.
  * Road order, never a race position. `null` when the player is not on the road.
- *
- * @internal Exported for testing. A call that reads it outside the translator adds a `SimRuntime` member (`CLAUDE.md`).
  */
 export function getRoadCars(): RoadCars | null {
   return instance && instance.latestTelemetry ? instance.state.roadCars.live : null;
@@ -3530,6 +3601,8 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // The cars around the player (issue #1981): each car's approach is kept,
     // the measurements are not (`resetRoadCarsForReplay`).
     roadCars: resetRoadCarsForReplay(self.state.roadCars),
+    // The faster-class cars already called (issue #1119).
+    fasterClass: { ...self.state.fasterClass, backFromReplay: true },
     // The incidents on the road (issue #1978): kept whole, so one already
     // published stays published. The diff sees the gap in its ticks itself.
     incidentAhead: self.state.incidentAhead,
@@ -4497,6 +4570,57 @@ function handleLiveSteps(
     ),
   );
 
+  // A faster class coming up behind (issue #1119): judged on the step above,
+  // so it takes this tick's answer. The caution phase is the one `diffCaution`
+  // settled earlier this tick.
+  steps.live("diffFasterClass", pending, () => {
+    const playerClass = resolveCarClassId(telemetry, trafficClasses, playerCarIdx);
+
+    diffFasterClass(
+      self.state.fasterClass,
+      telemetry,
+      {
+        playerCarIdx,
+        fasterBehind: self.state.roadCars.live?.fasterBehind ?? null,
+        playerLapTime: playerClass === null ? null : (trafficClasses?.lapTimeByClass[playerClass] ?? null),
+        slowRunning: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)),
+        playerOnPitRoad: telemetry.OnPitRoad === true || telemetry.PlayerCarInPitStall === true,
+        // The chequered state covers the field from the leader's finish; the
+        // player races on to their own.
+        finished: isRaceSession
+          ? hasPlayerFinished(self.state, telemetry) || telemetry.SessionState === SessionState.CoolDown
+          : isPostRace(telemetry),
+        getNoticeSeconds: self.getFasterClassNoticeSeconds,
+      },
+      emit,
+    );
+  });
+
+  // The car about to be beside the player (issue #1199): the same measurement,
+  // after the faster class, whose call for one car comes before this one's.
+  steps.live("diffClosingCar", pending, () => {
+    const playerProgress = carProgressTick?.progress[playerCarIdx] ?? null;
+
+    diffClosingCar(
+      self.state.closingCar,
+      telemetry,
+      {
+        roadCars: self.state.roadCars.live,
+        racing:
+          isRaceSession &&
+          !isPreGreen(telemetry) &&
+          telemetry.SessionState !== SessionState.CoolDown &&
+          !hasPlayerFinished(self.state, telemetry) &&
+          self.state.cautionPhase === "none" &&
+          telemetry.PlayerTrackSurface === TrkLoc.OnTrack &&
+          playerProgress !== null &&
+          !isStartOrRestartLap(self.state, telemetry, playerProgress),
+        ratings: resolveDriverRatings(sessionInfo),
+      },
+      emit,
+    );
+  });
+
   // The approaching-traffic detectors (issue #1113): stopped on the circuit,
   // and driving out of the pits. Both after the curve update, so they time
   // the cars against curves that include this tick's samples, and both read
@@ -5097,13 +5221,7 @@ function handleOrderSteps(
         ? resolveGapLapsRemaining(telemetry, canonicalPositions, self.state.leaderWhitePostExpiryCrossed, {
             carIdx: playerCarIdx,
             avgLapTimeS: fuelLapsLeftStats(self).avgLapTime,
-            finished:
-              isFinishRecordedFor(self.state.raceFinish, telemetry.SessionNum) ||
-              tookChequeredAt(
-                self.state,
-                typeof telemetry.LapCompleted === "number" ? telemetry.LapCompleted : -1,
-                self.state.flags.checkeredTakenLap,
-              ),
+            finished: hasPlayerFinished(self.state, telemetry),
           })
         : null,
       self.getGapMinChangeSeconds,

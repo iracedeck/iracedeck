@@ -298,9 +298,13 @@ export class PendingQueue<F> {
     return drops;
   }
 
-  /** Empty the queue without reporting anything: the caller's reset is the reason (`stopAll`). */
-  discardAll(): void {
+  /** Empty the queue with no reason to log: the caller's reset is the reason (`stopAll`). Returns what waited. */
+  discardAll(): readonly QueuedFire<F>[] {
+    const discarded = this.entries;
+
     this.entries = [];
+
+    return discarded;
   }
 
   private expire(now: number): QueueDrop<F>[] {

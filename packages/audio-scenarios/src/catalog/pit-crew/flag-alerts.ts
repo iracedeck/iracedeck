@@ -79,7 +79,7 @@ import {
 } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
-import type { ScenarioContract } from "../../dsl.js";
+import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import { isRaceSession, sessionCategoryOf } from "./race-start.js";
@@ -115,8 +115,8 @@ export type FlagAlertsFamily = {
 // (issue #480 follow-up). And gate OFF after the race finishes (`isPostRace` —
 // Checkered / CoolDown): iRacing re-asserts the grid bits during cool-down /
 // next-session grid formation, which would otherwise re-fire the bit-driven
-// progression callouts (crossed / green-held / ten- / five-to-go) after the
-// checkered — the #657 post-race misfire.
+// progression callouts (crossed / green-held) after the checkered — the #657
+// post-race misfire.
 // Read from the event's telemetry at fire time.
 // Exported since #1127: the caution family's contracts carry the same gate,
 // and it is the same question there — a caution sequence is race-only, means
@@ -156,10 +156,10 @@ function createFlagGates(deps: FlagAlertsDeps): FlagGates {
   const liveRaceCar = createLiveRaceCar(deps.getSessionClass);
 
   return {
-    // Race-progression / formation flags (green-held, ten-to-go, five-to-go,
-    // crossed) are race-only concepts. iRacing raises the grid bits
-    // while forming the race grid at the END of a qualifying session, so without
-    // this gate they fired at the qualifying checkered (issue #480 follow-up).
+    // Race-progression / formation flags (green-held, crossed) are race-only
+    // concepts. iRacing raises the grid bits while forming the race grid at the
+    // END of a qualifying session, so without this gate they fired at the
+    // qualifying checkered (issue #480 follow-up).
     // Live-read at fire time, mirroring the session branching the
     // green/white/checkered scripts do through `session.type`.
     raceOnly: () => isRaceSession(deps.getSessionClass()),
@@ -225,6 +225,18 @@ export function flagContract(id: string): ScenarioContract {
   };
 }
 
+/**
+ * When the last blue-flag line took the radio, on the engine's clock, and the
+ * one before it (#1119): a line cut before it was heard takes only its own
+ * time back (#1199).
+ */
+let blueFlagLines: readonly { at: number; event: ScenarioContext["event"] }[] = [];
+
+/** When the blue-flag line last took the radio, or null. */
+function blueFlagSpokenAt(): number | null {
+  return blueFlagLines.at(-1)?.at ?? null;
+}
+
 const YELLOW_LOCAL: ScenarioContract = {
   ...flagContract("yellow-local"),
   description:
@@ -278,6 +290,18 @@ const BLUE: ScenarioContract = {
   description:
     "A faster car is closing to lap you and iRacing shows you the blue flag, in any session; a blue shown together with the green at a start is ignored.",
   when: { event: "flag.blue.raised" },
+  speakGate: {
+    description: "Always spoken once it reaches the radio; speaking it silences a faster class call due just after it.",
+    // The claim, not a check: only this moment knows that the line was heard.
+    admit: (ctx) => {
+      blueFlagLines = [...blueFlagLines.slice(-1), { at: ctx.now, event: ctx.event }];
+
+      return true;
+    },
+    release: (event) => {
+      blueFlagLines = blueFlagLines.filter((line) => line.event !== event);
+    },
+  },
 };
 
 const WHITE: ScenarioContract = {
@@ -452,10 +476,22 @@ export function _getFurledRaisedSpoken(): boolean {
 /**
  * This file's module state, for the Telemetry Snapshot (issue #1387): whether
  * the furled-flag line reached the speaker and its cleared line is still
- * owed. A pure read.
+ * owed, and when the blue-flag line last did. A pure read.
  */
-export function readFlagAlertsDebugState(): { furledRaisedSpoken: boolean } {
-  return { furledRaisedSpoken };
+export function readFlagAlertsDebugState(): { furledRaisedSpoken: boolean; blueFlagSpokenAt: number | null } {
+  return { furledRaisedSpoken, blueFlagSpokenAt: blueFlagSpokenAt() };
+}
+
+/** Whether the blue-flag line took the radio in the last `ms` (#1119): the faster-class follow-up would repeat it. */
+export function wasBlueFlagSpokenWithin(ms: number, now: number): boolean {
+  const at = blueFlagSpokenAt();
+
+  return at !== null && now >= at && now - at < ms;
+}
+
+/** @internal Exported for test isolation only. */
+export function _resetBlueFlagSpoken(): void {
+  blueFlagLines = [];
 }
 
 // Live `Furled`-bit read for the speak-time gates. `fallbackWhenUnknown`
@@ -621,8 +657,9 @@ const DQ_SCORING_INVALID: ScenarioContract = {
   when: { event: "flag.dq-scoring-invalid.raised" },
 };
 
-// Race-progression flags (issue #480) — crossed, green-held, ten-to-go,
-// five-to-go.
+// Race-progression flags (issue #480) — crossed and green-held. iRacing's own
+// ten- and five-to-go bits speak nothing since #1975: the laps to go are
+// counted by the translator and called by `race-marks.ts`.
 const crossed = (g: FlagGates): ScenarioContract => ({
   ...flagContract("crossed"),
   description:
@@ -641,20 +678,6 @@ const greenHeld = (g: FlagGates): ScenarioContract => ({
   description:
     "iRacing holds the green seconds before a rolling start or restart goes green, often while the pace car is still on track, with you live in the car; never on a standing-start grid.",
   when: { event: "flag.green-held.raised", where: g.rollingFormationOnly },
-});
-
-const tenToGo = (g: FlagGates): ScenarioContract => ({
-  ...flagContract("ten-to-go"),
-  description:
-    "Ten laps remain in a race and iRacing raises the ten-to-go flag while you are live in the car; never after the checkered or outside a race.",
-  when: { event: "flag.ten-to-go.raised", where: g.liveRaceCar },
-});
-
-const fiveToGo = (g: FlagGates): ScenarioContract => ({
-  ...flagContract("five-to-go"),
-  description:
-    "Five laps remain in a race and iRacing raises the five-to-go flag while you are live in the car; never after the checkered or outside a race.",
-  when: { event: "flag.five-to-go.raised", where: g.liveRaceCar },
 });
 
 /**
@@ -744,8 +767,6 @@ export function buildFlagAlerts(deps: FlagAlertsDeps): FlagAlertsFamily {
       DQ_SCORING_INVALID,
       crossed(g),
       greenHeld(g),
-      tenToGo(g),
-      fiveToGo(g),
       YELLOW_WAVING,
       CAUTION_WAVING,
     ],
@@ -798,8 +819,6 @@ export const FLAG_CLIP_SOURCES: readonly { group: "flags"; base: string }[] = [
   { group: "flags", base: "dq-scoring-invalid" },
   { group: "flags", base: "crossed" },
   { group: "flags", base: "green-held" },
-  { group: "flags", base: "ten-to-go" },
-  { group: "flags", base: "five-to-go" },
   { group: "flags", base: "yellow-waving" },
   { group: "flags", base: "caution-waving" },
 ];

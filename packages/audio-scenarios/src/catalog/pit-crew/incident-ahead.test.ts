@@ -94,7 +94,7 @@ describe("the incident-ahead contract", () => {
     expect(c.queueable).toBe(true);
     expect(c.family).toBeUndefined();
     expect(c.supersedeGroup).toBeNull();
-    expect(c.speakGate?.askAgainAfterCut).toBe(true);
+    expect(c.speakGate?.readmit).toBeDefined();
     expect("sequence" in c).toBe(false);
   });
 });

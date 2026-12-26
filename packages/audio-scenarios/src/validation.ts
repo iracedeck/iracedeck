@@ -83,18 +83,6 @@ export function validateScenario(
     }
   }
 
-  // Issue #1979: a resumed fire goes on from its middle, so a gate asked
-  // again would drop the rest of a line the driver has begun to hear.
-  if (s.speakGate?.askAgainAfterCut === true) {
-    if (s.queueable !== true) {
-      errors.push("speakGate.askAgainAfterCut requires queueable: true (only a queueable fire replays after a cut)");
-    }
-
-    if (s.resumable === true) {
-      errors.push("speakGate.askAgainAfterCut and resumable are mutually exclusive (a resumed line keeps its tail)");
-    }
-  }
-
   if (s.pendingHoldMs !== undefined && (!Number.isFinite(s.pendingHoldMs) || s.pendingHoldMs < 0)) {
     errors.push(`pendingHoldMs must be a non-negative number (got ${String(s.pendingHoldMs)})`);
   }

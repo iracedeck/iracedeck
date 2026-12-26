@@ -70,6 +70,25 @@ describe("POST /api/bus/publish", () => {
     expect(seen[1].timestamp).toBe(seen[0].timestamp);
   });
 
+  it("gives every closing car a new approach, so a second press is not taken for one already announced (issue #1199)", async () => {
+    const seen: number[] = [];
+    getEventBus().subscribe("closingCar.entered", (e) => seen.push(e.data.approachId));
+
+    const payload = SCENARIO_SHORTCUTS.find((s) => s.id === "closing-car-readout")!;
+
+    for (let press = 0; press < 2; press++) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/bus/publish",
+        payload: { event: payload.event, data: payload.data },
+      });
+
+      expect(res.statusCode).toBe(204);
+    }
+
+    expect(new Set(seen).size).toBe(2);
+  });
+
   it("publishes nothing when any entry of the batch is invalid", async () => {
     const seen: string[] = [];
     getEventBus().subscribe("incident.scored", (e) => seen.push(e.event));

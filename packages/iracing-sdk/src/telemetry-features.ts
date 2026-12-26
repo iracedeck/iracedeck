@@ -800,7 +800,7 @@ export function nextPauseState(
  * it), and only the genuinely-finished states match.
  *
  * Race-progression / formation callouts (the rolling-start "one pace lap to go",
- * "green's coming", crossed flags, ten/five-to-go) gate on `!isPostRace` so they
+ * "green's coming", crossed flags, laps to go) gate on `!isPostRace` so they
  * stay silent once the race is over — iRacing re-asserts some of the grid bits
  * (e.g. `OneLapToGreen`) during cool-down / next-session grid formation, which
  * otherwise re-fired "one pace lap to go" after the checkered (issue #657).

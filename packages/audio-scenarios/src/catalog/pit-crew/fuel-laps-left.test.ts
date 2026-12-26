@@ -19,6 +19,7 @@
  */
 import manifestJson from "@iracedeck/audio-assets/manifest.json" with { type: "json" };
 import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" with { type: "json" };
+import shortCalloutsScript from "@iracedeck/audio-assets/voice/shawn/callouts.json" with { type: "json" };
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import { type CalloutScript } from "@iracedeck/callout-script";
@@ -57,6 +58,7 @@ import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
+import { registerTrackVocabulary } from "./track.js";
 
 // The sim reads the registration is handed (#1378): a race with no tick yet.
 const SIM_READS = {
@@ -142,11 +144,18 @@ const SCRIPT = defaultScript as CalloutScript;
  * the engine under test does not hold is a `no contract` warn, and a foreign
  * fragment would widen `collectScriptReferences` under the assertions below.
  */
-const FUEL_SCRIPT: CalloutScript = {
-  ...SCRIPT,
-  scenarios: Object.fromEntries(FUEL_LAPS_LEFT_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
-};
+function fuelEntriesOf(script: CalloutScript): CalloutScript {
+  return {
+    ...script,
+    scenarios: Object.fromEntries(FUEL_LAPS_LEFT_SCENARIO_IDS.map((id) => [id, script.scenarios[id]])),
+    fragments: {},
+  };
+}
+
+const FUEL_SCRIPT = fuelEntriesOf(SCRIPT);
+
+/** The Short callouts voice's fuel entries, which branch for the box call alone (issue #934). */
+const SHORT_FUEL_SCRIPT = fuelEntriesOf(shortCalloutsScript as CalloutScript);
 
 function flush(audio: FakeAudio, iterations = 30): void {
   for (let i = 0; i < iterations; i++) {
@@ -158,11 +167,15 @@ function flush(audio: FakeAudio, iterations = 30): void {
 let bus: ReturnType<typeof createMockBus>;
 let audio: FakeAudio;
 let engine: IScenarioEngine;
+/** What the sim answers about the track (issue #934); `null` is a track it cannot place. */
+let ovalTrack: boolean | null = null;
 
 beforeEach(() => {
+  ovalTrack = null;
   bus = createMockBus();
   audio = createFakeAudio();
   engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
+  registerTrackVocabulary(engine, () => ovalTrack);
 
   // The production order (`registerPitCrew`): contracts, then the scripts.
   // No pools are registered in code for this family any more, and the script
@@ -789,21 +802,29 @@ describe("the bundled script's fuel entries (issue #1065)", () => {
     }
   });
 
-  it("names no vocabulary, no frame, no fragment and no pool alias — every line is one direct pool step", () => {
+  it("names only track.isOval, no frame, no fragment and no pool alias — every line is one direct pool step or a branch between two", () => {
     const refs = familyReferences(FUEL_SCRIPT);
 
     expect(refs.vars).toEqual([]);
-    expect(refs.conds).toEqual([]);
+    expect(refs.conds).toEqual(["track.isOval"]);
     expect(refs.cases).toEqual([]);
     expect(refs.frames).toEqual([]);
     expect(refs.includes).toEqual([]);
     expect(Object.keys(FUEL_SCRIPT.pools ?? {})).toEqual([]);
 
-    for (const n of [...COUNTS, "box"]) {
+    for (const n of COUNTS.filter((count) => count !== 1)) {
       expect(SCRIPT.scenarios[`pit-crew.fuel-laps-left-${n}`].sequence).toEqual([`pool:fuel/laps-left-${n}`]);
     }
 
-    expect(SCRIPT.scenarios["pit-crew.fuel-laps-left-race-covered"].sequence).toEqual(["pool:fuel/race-covered"]);
+    for (const [subject, base] of [
+      ["1", "laps-left-1"],
+      ["box", "laps-left-box"],
+      ["race-covered", "race-covered"],
+    ]) {
+      expect(SCRIPT.scenarios[`pit-crew.fuel-laps-left-${subject}`].sequence).toEqual([
+        { if: "track.isOval", then: [`pool:fuel/${base}-oval`], else: [`pool:fuel/${base}`] },
+      ]);
+    }
   });
 
   it("addresses exactly the published clip sources — the slashed form throughout — and every one has a clip in the bundled voice", () => {
@@ -811,6 +832,7 @@ describe("the bundled script's fuel entries (issue #1065)", () => {
     // addresses is a rename in every pack's script and clip folder.
     const sources = [
       "fuel/laps-left-1",
+      "fuel/laps-left-1-oval",
       "fuel/laps-left-10",
       "fuel/laps-left-2",
       "fuel/laps-left-3",
@@ -821,7 +843,9 @@ describe("the bundled script's fuel entries (issue #1065)", () => {
       "fuel/laps-left-8",
       "fuel/laps-left-9",
       "fuel/laps-left-box",
+      "fuel/laps-left-box-oval",
       "fuel/race-covered",
+      "fuel/race-covered-oval",
     ];
 
     expect([...familyReferences(FUEL_SCRIPT).pools].sort()).toEqual(sources);
@@ -835,6 +859,20 @@ describe("the bundled script's fuel entries (issue #1065)", () => {
         `no voice/${BUNDLED_VOICE}/${group}/${base}(-NN).mp3 in manifest.json`,
       ).toBe(true);
     }
+  });
+
+  it("the Short callouts script addresses exactly its own fuel lines, with an oval one for the box call alone (issue #934)", () => {
+    const refs = familyReferences(SHORT_FUEL_SCRIPT);
+
+    expect([...refs.pools].sort()).toEqual(
+      [
+        ...COUNTS.map((n) => `fuel/laps-left-${n}`),
+        "fuel/laps-left-box",
+        "fuel/laps-left-box-oval",
+        "fuel/race-covered",
+      ].sort(),
+    );
+    expect(refs.conds).toEqual(["track.isOval"]);
   });
 
   it("the fixture manifest carries every source for the test voice — the fires above are not vacuous", () => {
@@ -851,5 +889,45 @@ describe("the bundled script's fuel entries (issue #1065)", () => {
   it("compiles for the test voice with nothing skipped — no unknown pool, condition, case key or fragment", () => {
     expect(mockLogger.warn).not.toHaveBeenCalled();
     expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("the oval wording (issue #934)", () => {
+  /** Fire one line on a track the sim answers this way; the bases heard. */
+  function heardOn(track: boolean | null, subject: 1 | "box" | "race-covered"): string[] {
+    ovalTrack = track;
+
+    if (subject === "race-covered") {
+      bus.publishEvent("fuel.lapsLeft.raceCovered", {});
+      flush(audio);
+    } else {
+      crossed(subject === "box" ? 0 : subject);
+    }
+
+    return voiceClipsPlayed().map((clip) => clip.replace(`voice/${VOICE}/fuel/`, "").replace("-01.mp3", ""));
+  }
+
+  const SUBJECTS = [
+    [1, "laps-left-1"],
+    ["box", "laps-left-box"],
+    ["race-covered", "race-covered"],
+  ] as const;
+
+  it.each(SUBJECTS)("Default: %s says pit on an oval, box on a road course", (subject, base) => {
+    expect(heardOn(true, subject)).toEqual([`${base}-oval`]);
+    audio._played.length = 0;
+    expect(heardOn(false, subject)).toEqual([base]);
+  });
+
+  it.each(SUBJECTS)("Default: %s keeps box on a track the sim cannot place", (subject, base) => {
+    expect(heardOn(null, subject)).toEqual([base]);
+  });
+
+  it.each(SUBJECTS)("Short callouts: %s changes on an oval only for the box call", (subject, base) => {
+    engine.setScripts(new Map([[VOICE, SHORT_FUEL_SCRIPT]]));
+
+    expect(heardOn(true, subject)).toEqual([subject === "box" ? `${base}-oval` : base]);
+    audio._played.length = 0;
+    expect(heardOn(false, subject)).toEqual([base]);
   });
 });

@@ -9,6 +9,7 @@ import { createIracingSimRuntime, type SimRuntime } from "./sim-runtime.js";
  * whose signature moves from drifting away from the declaration unnoticed.
  */
 const IMPLEMENTED_BY: { readonly [K in keyof SimRuntime]: keyof typeof translator } = {
+  getCarNumber: "getCarNumber",
   getCautionEpisode: "getCautionEpisode",
   getCautionGap: "getCautionGap",
   getCautionPhase: "getCautionPhase",
@@ -23,12 +24,14 @@ const IMPLEMENTED_BY: { readonly [K in keyof SimRuntime]: keyof typeof translato
   getQualifyingInvalidationSnapshot: "getQualifyingInvalidationSnapshot",
   getRaceStartConditions: "getRaceStartConditions",
   getReadbackSnapshot: "getReadbackSnapshot",
+  getRoadCars: "getRoadCars",
   getRollingStartFormation: "getRollingStartFormation",
   getSectorComparison: "getSectorComparison",
   getSessionClass: "getSessionClass",
   getSessionStartConditions: "getSessionStartConditions",
   getTrackDirection: "getTrackDirection",
   isDamageRepairNeeded: "isDamageRepairNeeded",
+  isOvalTrack: "getPlayerOnOvalTrack",
   isPitActionsAllowed: "isPitActionsAllowed",
   isPlayerFinalLapStarted: "isPlayerFinalLapStarted",
   isPlayerInPitLane: "getPlayerInPitLane",
@@ -48,13 +51,14 @@ describe("createIracingSimRuntime", () => {
       expect(sim[name as keyof SimRuntime], name).toBe(translator[implementedBy]);
     }
 
-    expect(Object.keys(sim)).toHaveLength(27);
+    expect(Object.keys(sim)).toHaveLength(30);
   });
 
   it("pins each iRacing getter to the declared signature of the member it implements (type test)", () => {
     // `toEqualTypeOf` in both directions: a getter returning a narrower type
     // than the declaration, or the declaration drifting wider than the
     // getter, both fail `pnpm typecheck` here.
+    expectTypeOf(translator.getCarNumber).toEqualTypeOf<SimRuntime["getCarNumber"]>();
     expectTypeOf(translator.getCautionEpisode).toEqualTypeOf<SimRuntime["getCautionEpisode"]>();
     expectTypeOf(translator.getCautionGap).toEqualTypeOf<SimRuntime["getCautionGap"]>();
     expectTypeOf(translator.getCautionPhase).toEqualTypeOf<SimRuntime["getCautionPhase"]>();
@@ -71,12 +75,14 @@ describe("createIracingSimRuntime", () => {
     >();
     expectTypeOf(translator.getRaceStartConditions).toEqualTypeOf<SimRuntime["getRaceStartConditions"]>();
     expectTypeOf(translator.getReadbackSnapshot).toEqualTypeOf<SimRuntime["getReadbackSnapshot"]>();
+    expectTypeOf(translator.getRoadCars).toEqualTypeOf<SimRuntime["getRoadCars"]>();
     expectTypeOf(translator.getRollingStartFormation).toEqualTypeOf<SimRuntime["getRollingStartFormation"]>();
     expectTypeOf(translator.getSectorComparison).toEqualTypeOf<SimRuntime["getSectorComparison"]>();
     expectTypeOf(translator.getSessionStartConditions).toEqualTypeOf<SimRuntime["getSessionStartConditions"]>();
     expectTypeOf(translator.getSessionClass).toEqualTypeOf<SimRuntime["getSessionClass"]>();
     expectTypeOf(translator.getTrackDirection).toEqualTypeOf<SimRuntime["getTrackDirection"]>();
     expectTypeOf(translator.isDamageRepairNeeded).toEqualTypeOf<SimRuntime["isDamageRepairNeeded"]>();
+    expectTypeOf(translator.getPlayerOnOvalTrack).toEqualTypeOf<SimRuntime["isOvalTrack"]>();
     expectTypeOf(translator.isPitActionsAllowed).toEqualTypeOf<SimRuntime["isPitActionsAllowed"]>();
     expectTypeOf(translator.isPlayerFinalLapStarted).toEqualTypeOf<SimRuntime["isPlayerFinalLapStarted"]>();
     expectTypeOf(translator.getPlayerInPitLane).toEqualTypeOf<SimRuntime["isPlayerInPitLane"]>();
@@ -86,7 +92,7 @@ describe("createIracingSimRuntime", () => {
     expectTypeOf(translator.isUnderFullCourseCaution).toEqualTypeOf<SimRuntime["isUnderFullCourseCaution"]>();
   });
 
-  it("answers the no-translator values for the reads added in #1378, #1702 and #1926 before the translator is initialised", () => {
+  it("answers the no-translator values for the reads added in #934, #1172, #1378, #1702 and #1926 before the translator is initialised", () => {
     translator._resetSimEventsIracing();
     const sim = createIracingSimRuntime();
 
@@ -97,5 +103,7 @@ describe("createIracingSimRuntime", () => {
     expect(sim.isPlayerFinalLapStarted()).toBeNull();
     expect(sim.isPlayerInPitLane()).toBeNull();
     expect(sim.isPlayerInPitStall()).toBeNull();
+    expect(sim.getCarNumber(3)).toBeNull();
+    expect(sim.isOvalTrack()).toBeNull();
   });
 });

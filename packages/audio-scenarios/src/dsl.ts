@@ -157,11 +157,7 @@ export type Step =
  * would otherwise refuse its own claim and drop a line the driver had
  * already begun to hear. So a contract that is both `queueable` and gated
  * must tolerate its whole body being replayed on the strength of that one
- * answer. A gate that claims nothing can ask for the opposite with
- * `askAgainAfterCut` (issue #1979): a warning a spotter call cut off is
- * replayed only while it is still true. It requires `queueable`. Such a gate must be PURE; it is for a
- * line replayed from the top, so it excludes `resumable`, whose tail would be
- * dropped after the driver has heard its beginning.
+ * answer.
  *
  * Code-owned on purpose: pacing is withheld from voice packs (#1064), and a
  * gate written as a script `if` holds only for a pack that keeps the `if`.
@@ -176,12 +172,28 @@ export type Step =
  * `description` is one sentence for the pack reference ("Re-checked at
  * speak time: …"), in the sim's terms, held to the same rules as
  * `ScenarioContract.description`.
+ *
+ * `readmit` is asked instead of `admit` when a fire it admitted was cut and
+ * comes back (issue #1199). By default nothing is asked, so that a line the
+ * driver began to hear is finished. Give one to a line that may have stopped
+ * being true while it waited, whatever the script says; it claims nothing, and
+ * `false` drops the fire.
+ *
+ * `release` takes back what `admit` committed (issue #1199): called with the
+ * fire's event when a fire it admitted was cut and will not come back, so the
+ * line is never heard whole: it lost its place in the queue, had nothing to
+ * say when its turn came, or was not kept at all (`dropWhenCut`, a
+ * same-family replacement, a disable, `stopAll`, a pause). A playing line
+ * that an `endsOn` stops keeps its claim, and so does one heard to its last
+ * clip. The fire that cuts it is admitted first, so a gate whose claims
+ * can overlap must check that the claim is still this event's.
+ * Leave it out for a claim a line the driver began to hear should keep.
  */
 export type SpeakGate = {
   description: string;
   admit: VocabularyResolver<boolean>;
-  /** Ask `admit` again of a fire an interrupt cut, before it replays (`false`, the default: it is not). */
-  askAgainAfterCut?: boolean;
+  readmit?: VocabularyResolver<boolean>;
+  release?: (event: SimEventOf<SimEventName> | null) => void;
 };
 
 /**

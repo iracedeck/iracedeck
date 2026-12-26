@@ -116,6 +116,7 @@ import {
 } from "./engine-types.js";
 import type { Expansion } from "./expansion.js";
 import type { FramePreviewResult, PlayClipsOptions, PlayClipsResult } from "./interpreter.js";
+import { lineFinished } from "./line-ends.js";
 import type { ContextChangeReason, QueuedFire, QueueDrop, QueueDropReason } from "./pending-queue.js";
 import { opLabel, type Playback, type PlaybackListener } from "./playback.js";
 import type { PoolStore } from "./pool-store.js";
@@ -250,10 +251,18 @@ export class Scheduler implements PlaybackListener {
     for (const [bus, state] of this.buses.entries()) {
       const wasActive = state.transport.active?.id === scenarioId;
 
-      if (wasActive) this.deps.playback.cancelActiveFire(bus);
+      if (wasActive) {
+        this.releaseUnheard(state);
+        this.deps.playback.cancelActiveFire(bus);
+      }
 
-      while (state.schedule.queue.remove(scenarioId) !== null)
+      const { queue } = state.schedule;
+
+      // More than one only for a contract whose fires stack (`supersedeGroup: null`).
+      for (let waiting = queue.remove(scenarioId); waiting !== null; waiting = queue.remove(scenarioId)) {
         this.logger.debug(`Scenario "${scenarioId}" dropped — disabled`);
+        this.releaseWaiting(waiting.fire);
+      }
 
       // Disabling the in-flight scenario idled the bus — play whatever was
       // waiting behind it rather than stranding it (issue #652 review).
@@ -483,7 +492,7 @@ export class Scheduler implements PlaybackListener {
     if (active === null || active.id === FRAME_PREVIEW_ID) return;
 
     this.logger.debug(`Clips "${id}" cut "${active.id}" (weight ${active.weight})`);
-    this.stashRunningIfQueueable(state, this.deps.contracts.get(active.id));
+    this.stashOrRelease(state, this.deps.contracts.get(active.id));
     this.deps.playback.cancelActiveFire(AudioBus.Voice);
   }
 
@@ -536,8 +545,11 @@ export class Scheduler implements PlaybackListener {
    */
   stopAll(): void {
     for (const [bus, state] of this.buses.entries()) {
+      this.releaseUnheard(state);
       this.deps.playback.cancelActiveFire(bus);
-      state.schedule.queue.discardAll();
+
+      for (const { fire } of state.schedule.queue.discardAll()) this.releaseWaiting(fire);
+
       this.clearPendingHold(state);
       // Release any held focus floor too, so it can't outlive the reset and
       // block every later callout on re-enable (issue #652 review).
@@ -610,7 +622,7 @@ export class Scheduler implements PlaybackListener {
     entry: CompiledScenario,
     event: SimEventOf<SimEventName> | null,
     resume?: ResumeState,
-    admitted = false,
+    admitted: WaitingFire["admitted"] = false,
     replayDueAt?: number,
   ): void {
     // A paused sim (issue #1759): nothing the sim triggers starts and nothing
@@ -694,7 +706,8 @@ export class Scheduler implements PlaybackListener {
         // that fire is queueable, stash it so it replays once we're done.
         // (A same-family replacement never stashes — the new fire is fresher
         // info about the same subject.)
-        if (!sameFamily) this.stashRunningIfQueueable(state, running);
+        if (sameFamily) this.releaseUnheard(state);
+        else this.stashOrRelease(state, running);
 
         this.deps.playback.cancelActiveFire(bus);
 
@@ -794,7 +807,7 @@ export class Scheduler implements PlaybackListener {
     state: BusView,
     reason: string,
     resume: ResumeState | undefined,
-    admitted: boolean,
+    admitted: WaitingFire["admitted"],
     dueAt: number,
   ): void {
     if (entry.raw.queueable === true) {
@@ -824,7 +837,7 @@ export class Scheduler implements PlaybackListener {
     state: BusView,
     reason: string,
     resume: ResumeState | undefined,
-    admitted: boolean,
+    admitted: WaitingFire["admitted"],
     dueAt: number,
     yieldsToGroup = false,
   ): void {
@@ -850,7 +863,11 @@ export class Scheduler implements PlaybackListener {
     }
   }
 
-  /** One debug line per fire that left a queue without playing, naming why (issue #1185). */
+  /**
+   * One debug line per fire that left a queue without playing, naming why
+   * (issue #1185). One that had passed its gate — a cut line that will not
+   * come back — gives its claim up (`SpeakGate.release`, issue #1199).
+   */
   private logQueueDrops(drops: readonly QueueDrop<WaitingFire>[]): void {
     for (const { entry, reason } of drops) {
       const why =
@@ -864,6 +881,42 @@ export class Scheduler implements PlaybackListener {
                 ? "ended"
                 : reason.reason;
       this.logger.debug(`Scenario "${entry.id}" dropped — ${why}`);
+
+      this.releaseWaiting(entry.fire);
+    }
+  }
+
+  /**
+   * Gives up the claim of a waiting fire that will not play: only one that
+   * had been on the bus has one, and one heard to its last clip keeps it.
+   */
+  private releaseWaiting(fire: Pick<WaitingFire, "id" | "event" | "admitted">): void {
+    if (fire.admitted === true) this.releaseClaim(fire);
+  }
+
+  /**
+   * Gives up the claim of the bus's playing fire, which is about to be cut
+   * for good. One heard in full, in its frame's close, keeps it.
+   */
+  private releaseUnheard(state: BusView): void {
+    const active = state.transport.active;
+
+    if (active !== null && !active.ended && !lineFinished(active)) this.releaseClaim(active);
+  }
+
+  /** An interrupt is about to cut the playing fire: keep it for later, or else give its claim up. */
+  private stashOrRelease(state: BusView, running: CompiledScenario | undefined): void {
+    if (!this.stashRunningIfQueueable(state, running)) this.releaseUnheard(state);
+  }
+
+  /** Tells the fire's gate its line will not be heard whole. A release that throws is logged and costs only itself. */
+  private releaseClaim({ id, event }: Pick<WaitingFire, "id" | "event">): void {
+    try {
+      this.deps.contracts.get(id)?.raw.speakGate?.release?.(event);
+    } catch (err) {
+      this.logger.error(
+        `Scenario "${id}" speak-time gate release failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -943,6 +996,7 @@ export class Scheduler implements PlaybackListener {
       if (state.transport.active !== fire) continue;
 
       this.logger.debug(`Scenario "${fire.id}" cut — sim paused`);
+      this.releaseUnheard(state);
       this.deps.playback.cancelActiveFire(bus);
     }
   }
@@ -1037,15 +1091,18 @@ export class Scheduler implements PlaybackListener {
    * stashed as before. Neither is the cut tail of an ended fire (issue
    * #1407), which is never re-queued, nor a fire whose contract declares
    * `dropWhenCut` (issue #1681): the cut ends it, logged as `cut`.
+   *
+   * Returns whether the queue was offered the fire. If so, a drop is the
+   * queue's to report; if not, the fire ends with the cut.
    */
-  private stashRunningIfQueueable(state: BusView, running: CompiledScenario | undefined): void {
+  private stashRunningIfQueueable(state: BusView, running: CompiledScenario | undefined): boolean {
     const active = state.transport.active;
 
-    if (!active || !running || running.raw.queueable !== true) return;
+    if (!active || !running || running.raw.queueable !== true) return false;
 
     // An ended fire's cut tail (issue #1407) is never re-queued: the line it
     // abandons stopped being true, whatever `queueable` says.
-    if (active.ended) return;
+    if (active.ended) return false;
 
     if (active.contextGeneration !== this.contextGeneration) {
       const stale = this.staleReason(active.contextGeneration, running.raw.keepOnLiveViewExit === true);
@@ -1053,7 +1110,7 @@ export class Scheduler implements PlaybackListener {
       if (stale !== null) {
         this.logger.debug(`Scenario "${active.id}" dropped — ${stale}`);
 
-        return;
+        return false;
       }
     }
 
@@ -1062,7 +1119,7 @@ export class Scheduler implements PlaybackListener {
     if (running.raw.dropWhenCut === true) {
       this.logger.debug(`Scenario "${active.id}" dropped — cut`);
 
-      return;
+      return false;
     }
 
     const resume =
@@ -1076,10 +1133,12 @@ export class Scheduler implements PlaybackListener {
       state,
       "stashed (preempted)",
       resume,
-      true,
+      lineFinished(active) ? "heard" : true,
       active.dueAt,
       true,
     );
+
+    return true;
   }
 
   /**
@@ -1111,32 +1170,37 @@ export class Scheduler implements PlaybackListener {
    * freshness fallback), and a non-`resumable` fire the cut stashed replays
    * whole with no resume at all — every one of those is the same fire, which
    * passed the gate once, so none is asked again. A contract that is both
-   * `queueable` and gated must be able to tolerate that, unless its gate
-   * sets `askAgainAfterCut` (issue #1979): that one claims nothing and is
-   * asked again.
+   * `queueable` and gated must be able to tolerate that, or give the gate a
+   * `readmit` (issue #1199), which is asked of those instead. A fire lost
+   * here on its way back is off the queue already, so its claim is given up
+   * here (`SpeakGate.release`).
    */
   private prepareOps(
     entry: CompiledScenario,
     event: SimEventOf<SimEventName> | null,
-    admitted = false,
+    admitted: WaitingFire["admitted"] = false,
   ): PreparedFire | null {
     const prepared = this.deps.expansion.prepare(entry, event);
 
-    if (prepared === null) return null;
+    if (prepared === null) {
+      this.releaseWaiting({ id: entry.raw.id, event, admitted });
+
+      return null;
+    }
 
     // The speak-time gate (issue #1138): the contract's second look, in code,
     // after the body expanded and before the ops take the bus — so it holds
     // for every voice, whatever its script says. A fire that already passed
     // the gate — cut and stashed, resumed, or replayed whole — is the same
     // fire (and may have committed its claim there), so it is not asked
-    // again unless the gate wants to be (`askAgainAfterCut`, issue #1979); a
-    // fire deferred before it expanded re-enters here and is.
+    // again, unless the gate has a `readmit` for that; a fire deferred before
+    // it expanded re-enters here and is.
     const gate = entry.raw.speakGate;
 
-    const asked = !admitted || gate?.askAgainAfterCut === true;
-
-    if (gate !== undefined && asked && !this.admits(gate, entry.raw.id, prepared.ctx)) {
+    if (gate !== undefined && !this.admits(gate, entry.raw.id, prepared.ctx, admitted)) {
       this.logger.debug(`Scenario "${entry.raw.id}" skipped — speak-time gate: ${gate.description}`);
+
+      this.releaseWaiting({ id: entry.raw.id, event, admitted });
 
       return null;
     }
@@ -1151,11 +1215,17 @@ export class Scheduler implements PlaybackListener {
    * Ask a speak-time gate (issue #1138). A gate that throws is logged at
    * error and treated as a refusal: the fire it was asked about is dropped
    * like any other refused one, never played on the strength of a check
-   * that did not complete.
+   * that did not complete. A fire it `admitted` before is put to its
+   * `readmit`, and passes without one (issue #1199).
    */
-  private admits(gate: SpeakGate, scenarioId: string, ctx: ScenarioContext): boolean {
+  private admits(
+    gate: SpeakGate,
+    scenarioId: string,
+    ctx: ScenarioContext,
+    admitted: WaitingFire["admitted"],
+  ): boolean {
     try {
-      return gate.admit(ctx);
+      return admitted ? (gate.readmit?.(ctx) ?? true) : gate.admit(ctx);
     } catch (err) {
       this.logger.error(
         `Scenario "${scenarioId}" speak-time gate failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -1172,7 +1242,7 @@ export class Scheduler implements PlaybackListener {
     resume: ResumeState | undefined,
     dueAt: number,
     /** `WaitingFire.admitted`: the fire was on the bus before, cut and stashed, so it has started already. */
-    admitted: boolean,
+    admitted: WaitingFire["admitted"],
   ): void {
     const expanded = prepared.ops;
 
@@ -1325,6 +1395,7 @@ export class Scheduler implements PlaybackListener {
 
     if (!entry?.enabled) {
       this.logger.debug(`Scenario "${waiting.id}" dropped — disabled`);
+      this.releaseWaiting(waiting);
 
       return;
     }

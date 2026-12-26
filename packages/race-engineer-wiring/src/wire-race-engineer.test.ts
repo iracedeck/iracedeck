@@ -58,7 +58,7 @@ describe("wireRaceEngineer", () => {
 
     expect(vi.mocked(registerPitCrew)).toHaveBeenCalledExactlyOnceWith(bus, passed);
     expect(passed.getQualifyingInvalidationSnapshot).toBe(getQualifyingInvalidationSnapshot);
-    expect(Object.keys(passed)).toHaveLength(38);
+    expect(Object.keys(passed)).toHaveLength(41);
   });
 
   it("drops an override whose value is undefined rather than erasing the built dependency", () => {
