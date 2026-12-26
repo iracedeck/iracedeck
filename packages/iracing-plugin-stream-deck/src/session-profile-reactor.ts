@@ -85,8 +85,13 @@ export function resolveProfileForKind(
 /** What the reactor remembers about a deck it switched. */
 interface SwitchedDeck {
   readonly type: number;
-  /** The deck's profile before its first automatic switch; `undefined` when the plugin did not know it. */
-  readonly previous: string | undefined;
+  /**
+   * The profile the deck returns to: the one before its first automatic switch,
+   * `undefined` when the plugin did not know it, or a later choice of the user's
+   * (`followWhileLeftOut`). Changed in place, so a record stays the one its
+   * switch wrote.
+   */
+  previous: string | undefined;
 }
 
 /** The decks one pass gives a pair to. A deck belongs to the pass that marked it last. */
@@ -141,7 +146,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     const current = deps.getCurrentProfile(deckId);
 
     if (profileWhileLeftOut.has(deckId) && current !== undefined && current !== profileWhileLeftOut.get(deckId)) {
-      switched.set(deckId, { ...record, previous: current });
+      record.previous = current;
     }
 
     profileWhileLeftOut.set(deckId, current);

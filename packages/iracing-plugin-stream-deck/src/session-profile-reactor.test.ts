@@ -612,6 +612,26 @@ describe("createSessionProfileReactor", () => {
       expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Car Selector SD"]]);
     });
 
+    it("does not return a deck whose only switch failed after the user moved it while it was off", async () => {
+      const h = harness({ kind: "race" });
+      let fail: ((error: Error) => void) | undefined;
+
+      h.switchProfile.mockImplementationOnce(() => new Promise<void>((_, reject) => (fail = reject)));
+      await h.tick();
+      h.state.settings = leaveOut(SD);
+      await h.tick();
+      h.state.current.set("sd-1", "iRaceDeck Practice SD");
+      await h.tick();
+      fail?.(new Error("SDK refused"));
+      await settle();
+      h.state.settings = settingsWith({ profileForSessionKindRace: "" });
+      await h.tick();
+      h.switchProfile.mockClear();
+      await h.exit();
+
+      expect(h.switchProfile).not.toHaveBeenCalled();
+    });
+
     it("switches a deck once when it is turned off and on again while an earlier deck's switch is in flight", async () => {
       const h = harness({ kind: "race", decks: [SD, XL] });
       let release: (() => void) | undefined;
