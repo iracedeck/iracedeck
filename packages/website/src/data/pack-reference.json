@@ -615,7 +615,7 @@
       "id": "pit-crew.faster-class-first",
       "family": null,
       "event": "traffic.fasterClassClosing",
-      "description": "A car of a faster class, or several together, is catching you on the road and will be with you in about the seconds you set as notice; once per car until it has passed, stayed away for a lap or fallen far back.",
+      "description": "A car of a faster class, or several together, will reach you in about the seconds you set as notice; once per car until it has passed, stayed away for a lap or fallen far back.",
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
