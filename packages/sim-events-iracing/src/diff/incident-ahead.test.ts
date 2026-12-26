@@ -491,6 +491,16 @@ describe("diffIncidentAhead: when it stays silent", () => {
     expect(run(10)).toEqual([]);
   });
 
+  it("leaves an incident to the local yellow while the player stands still too", () => {
+    cars[PLAYER]!.speed = 0;
+    car(1, 1700, 0);
+    telemetry = { SessionFlags: Flags.Yellow };
+    run(4);
+    telemetry = {};
+    cars[PLAYER]!.speed = 10;
+    expect(run(10)).toEqual([]);
+  });
+
   it("does not let a yellow use up an incident that is out of range", () => {
     car(1, 2600, 0);
     telemetry = { SessionFlags: Flags.Yellow };

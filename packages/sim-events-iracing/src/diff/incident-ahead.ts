@@ -402,23 +402,24 @@ function publishInRange(
 
     if (!fresh.some(({ since }) => now - since >= INCIDENT_CONFIRM_S)) continue;
 
+    const ahead = locate(fresh);
+
+    // Before the player's own standing still: the yellow is theirs whether or not they drive.
+    if (ahead !== null && localYellow) {
+      useUp(slice, fresh, now);
+      logger.debug(`Left to the local yellow: car ${ahead.carIdx}, ${ahead.distanceMeters} m ahead`);
+      continue;
+    }
+
     if (playerSlow && !context.playerInPits) {
       if (cars.some((car) => near(car.pct, playerPct))) useUp(slice, fresh, now);
 
       continue;
     }
 
-    const ahead = locate(fresh);
-
     if (ahead === null) continue;
 
     useUp(slice, fresh, now);
-
-    if (localYellow) {
-      logger.debug(`Left to the local yellow: car ${ahead.carIdx}, ${ahead.distanceMeters} m ahead`);
-      continue;
-    }
-
     raised.push({
       ...ahead,
       carCount: cars.length,
