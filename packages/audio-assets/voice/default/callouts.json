@@ -2074,6 +2074,20 @@
         "{{spotterClip}}"
       ]
     },
+    "pit-crew.faster-class-notice": {
+      "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car closing, ten seconds.\", one take per number from 4 to 30. Said once per car until it has passed you or stayed away for a lap, and only for the first car of a group. It cuts an ordinary line in flight, such as a gap call; a flag, a caution, the pit speeding warnings and the spotter keep the radio, and it is dropped after waiting two seconds for them.",
+      "test": "Harness → Traffic → Faster class, ten seconds. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
+      "sequence": [
+        "{{fasterClass.notice}}"
+      ]
+    },
+    "pit-crew.faster-class-follow-up": {
+      "comment": "The same car, still closing at about three seconds behind you: \"Faster car, three seconds.\" It is the last call before the blue flag, and is dropped while you are shown the blue flag with the Blue callout on. It cuts an ordinary line in flight; a flag, a caution, the pit speeding warnings and the spotter keep the radio.",
+      "test": "Harness → Traffic → Faster class, second call. In-sim: after the first call, keep a steady pace until the faster car is about three seconds behind you.",
+      "sequence": [
+        "pool:faster-class/follow-up"
+      ]
+    },
     "pit-crew.traffic-rejoin-right-behind": {
       "comment": "Stopped or crawling on track with the nearest car under two seconds away: a whole line from a pool of four, such as \"Car right behind you. Watch out.\" or \"Right on top of you. Careful.\" It cuts a lower-weight line in flight, a caution or flag call included; the meatball, the start lights, the restart green, a fuel-critical warning and the spotter's car-alongside calls keep the radio. No radio frame: the rejoin lines repeat while you stay stopped.",
       "test": "Harness → Traffic → Rejoin right behind. In-sim: tick Traffic when rejoining (experimental) in the Settings window first, then stop on track in practice just as a car is about to reach you.",
