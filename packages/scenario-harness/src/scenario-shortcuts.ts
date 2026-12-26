@@ -13,6 +13,7 @@
  */
 import { DEFAULT_MAX_QUEUE_WAIT_MS } from "@iracedeck/audio-scenarios";
 import {
+  buildOvertakeGainedPositionContract,
   buildOvertakePittedCarsContract,
   buildPositionContract,
   buildPositionPitVisitContract,
@@ -27,6 +28,8 @@ import {
 } from "@iracedeck/audio-scenarios/pit-crew";
 import {
   OpponentPenaltyFlag,
+  RACE_LAPS_REMAINING_MARKS,
+  RACE_TIME_REMAINING_MARKS,
   type RaceStartSnapshot,
   type SimEventName,
   type StartCountdownSeconds,
@@ -560,12 +563,43 @@ export function pitStopRaceOrder(playerPosition: number): Record<string, number[
 }
 
 /**
- * Undoes a seeded race order, {@link pitStopRaceOrder}'s or
- * {@link CAUTION_RACE_ORDER_PATCH}'s — `null` deletes a key from the mock's
- * telemetry. Applied inside a replay-mode bracket, never live: see
- * {@link raceOrderTeardown}.
+ * Each car's class in the "race-multi-class" session preset (issue #1874), by
+ * car index: `CarIdxClass` as the sim writes it, agreeing with the preset's
+ * own `DriverInfo.Drivers[].CarClassID`. Nine cars of the faster class, then
+ * the player's class of eight (the player at index 7, and 11 to 17), so a
+ * place in class and a place overall are different numbers; the pace car
+ * reads -1, as in the sim.
+ *
+ * @internal Exported for testing
  */
-const RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
+export const MULTI_CLASS_CAR_CLASSES: readonly number[] = [
+  -1,
+  101,
+  101,
+  101,
+  101,
+  101,
+  101,
+  102,
+  101,
+  101,
+  101,
+  102,
+  102,
+  102,
+  102,
+  102,
+  102,
+  102,
+];
+
+/**
+ * Undoes a seeded race order, {@link pitStopRaceOrder}'s (with the car classes
+ * a multi-class button adds) or {@link CAUTION_RACE_ORDER_PATCH}'s — `null`
+ * deletes a key from the mock's telemetry. Applied inside a replay-mode
+ * bracket, never live: see {@link raceOrderTeardown}.
+ */
+const RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null, CarIdxClass: null };
 
 /**
  * A seeded-order button's setup step after the in-car one: the race order
@@ -629,6 +663,18 @@ export function pitStopListenMs(): number {
 export function pittedCarsListenMs(): number {
   // Only the scheduling is read here; the builder's resolvers default to stand-ins that never refuse.
   return listenPastQueueWait(buildOvertakePittedCarsContract());
+}
+
+/**
+ * How long a "readout only" overtake button keeps its race order after the
+ * publish (issue #1874): {@link listenPastQueueWait} for the gained position
+ * readout, the one line it plays.
+ *
+ * @internal Exported for testing
+ */
+export function gainedReadoutListenMs(): number {
+  // Only the scheduling is read here, so the live read is a stand-in.
+  return listenPastQueueWait(buildOvertakeGainedPositionContract(() => null));
 }
 
 /**
@@ -1085,6 +1131,15 @@ const CAUTION_RACE_LAP_DIST_PCT = [
   0.58,
 ];
 
+/**
+ * What the three caution buttons that carry the position call need: the lineup's
+ * own rule first, whose reason speaks of the caution, then the single-class
+ * roster their race order is indexed for (issue #1874). In a multi-class race
+ * the call says the place in class, which this order does not carry, so the
+ * caution would play with the position missing.
+ */
+const CAUTION_POSITION_REQUIRES: readonly ShortcutPrecondition[] = ["player-car-index", "race-preset-roster"];
+
 /** The one-to-go step's patch beyond its flags: the race order the position line reads. */
 const CAUTION_RACE_ORDER_PATCH = {
   CarIdxLapCompleted: CAUTION_RACE_LAP_COMPLETED,
@@ -1240,7 +1295,7 @@ const CAUTION_RESTART_SHORTCUT: TelemetrySequenceShortcut = {
   id: "flag-caution-restart",
   category: "Flags",
   label: "Caution → restart",
-  requires: ["player-car-index"],
+  requires: CAUTION_POSITION_REQUIRES,
   description:
     'Drives the TRANSLATOR through a full-course caution and its restart, replaying the flag states of one captured at an oval, about 30 s end to end, plus a double-file pace lineup (car "42" restarting 7th, behind car number 8) so the follow-car lines have something to say. Apply a session preset and the hot-lap telemetry preset first — the run is refused without a session preset, since the caution lines read the driver list to know which car is yours. The LANE wording is oval-only: on "race-oval" the follow line names the line you form up in ("take the inside line, behind... car eight"), and on "race" — the same 18-car roster, on a road course — that clause is silent while everything else is identical. Expect the caution-waving line, the follow line, the two-to-green line with the car to follow, the one-lap-to-green line, the position line ("We\'re currently seven" — the player\'s lap distance is driven through 35% of the last lap), the green-held line — then SILENCE: no green-flag line (the start signal suppresses it), no "Go, go, go!" (the restart\'s own line owns this moment — issue #1127), and no "Yellow cleared." (hearing one is issue #1127 back). Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
@@ -1331,7 +1386,7 @@ const CAUTION_LINEUP_CHANGE_SHORTCUT: TelemetrySequenceShortcut = {
   id: "flag-caution-lineup-change",
   category: "Flags",
   label: "Caution → lineup change",
-  requires: ["player-car-index"],
+  requires: CAUTION_POSITION_REQUIRES,
   description:
     'Drives the TRANSLATOR through a full-course caution where the car ahead changes mid-caution — a car pitted and the field re-formed, single file. Apply the race session preset (its 18-car roster supplies the pace car and every car number) and the hot-lap telemetry preset first; the run is refused without a session preset, since the caution lines read the driver list to know which car is yours. Single file throughout, so NO lane is named here on any preset — the oval preset changes nothing about this button. Expect, in order: the caution-waving line, the follow line ("...behind car eleven"), the two-to-green line ("...follow car eleven") — then, about two seconds after the pace rows swap, the lineup-changed line ("Change — you\'re behind car seven"), followed by the one-lap-to-green line, the position line ("We\'re currently seven") and the restart (silent, same as "Caution → restart"). The change is spoken only because car eleven was named first: since issue #1286 a change must differ from the car last named in this caution, and with the follow callout on it stays silent until a call has named one. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
@@ -1405,7 +1460,7 @@ const CAUTION_EXTRA_LAP_SHORTCUT: TelemetrySequenceShortcut = {
   id: "flag-caution-extra-lap",
   category: "Flags",
   label: "Caution → extra lap",
-  requires: ["player-car-index"],
+  requires: CAUTION_POSITION_REQUIRES,
   description:
     'Drives the TRANSLATOR through a full-course caution that runs past its default two laps — the leader crosses the line under caution a second time with the one-to-go flag still down. Apply the race session preset (its 18-car roster supplies the pace car and every car number) and the hot-lap telemetry preset first. Expect the caution-waving line, the follow line, the two-to-green line, then — after the leader\'s extra crossing — the extra-lap line, followed by the one-lap-to-green line, the position line ("We\'re currently seven") and the restart (silent, same as "Caution → restart"). Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
@@ -1469,6 +1524,31 @@ function inRaceOrder(listenMs: number, shortcut: BusEventShortcut): BusEventShor
     requires: RACE_LAP_READOUT_REQUIRES,
     telemetrySequence: [pitStopRaceOrderStep(position)],
     teardownSequence: raceOrderTeardown(listenMs),
+  });
+}
+
+/**
+ * A place gained on a retirement (issue #1874): no reaction, only the position
+ * readout, which says the LIVE position. So the button puts the car on track
+ * at racing speed, as every overtake button does, and seeds a race order with
+ * the player at the payload's overall position ({@link pitStopRaceOrder}),
+ * taken away again past the readout's queue wait. A multi-class payload seeds
+ * every car's class too ({@link MULTI_CLASS_CAR_CLASSES}), from which the live
+ * class position is counted, and asks for the multi-class preset, since the
+ * translator reads whether the race has classes from the driver list. Refused
+ * within the shared position window, where its only line would be dropped.
+ */
+function gainedOnRetirement(shortcut: BusEventShortcut): BusEventShortcut {
+  const { position, isMultiClass } = shortcut.data as { position: number; isMultiClass?: boolean };
+  const { patch, ...step } = pitStopRaceOrderStep(position);
+
+  return atRacingSpeed({
+    ...shortcut,
+    requires: [isMultiClass === true ? "multi-class-roster" : "race-preset-roster", "position-readout-free"],
+    telemetrySequence: [
+      { ...step, patch: isMultiClass === true ? { ...patch, CarIdxClass: [...MULTI_CLASS_CAR_CLASSES] } : patch },
+    ],
+    teardownSequence: raceOrderTeardown(gainedReadoutListenMs()),
   });
 }
 
@@ -4228,8 +4308,6 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // speaks only while the translator holds a formation.
   ONE_LAP_TO_GREEN_SHORTCUT,
   flag("Green Held", "flag.green-held.raised"),
-  flag("Ten to Go", "flag.ten-to-go.raised"),
-  flag("Five to Go", "flag.five-to-go.raised"),
   flag("Disqualify", "flag.disqualify.raised"),
   // The furled pair is gated at SPEAK time on the live `SessionFlags` Furled
   // bit (issue #669): the raise speaks only while the bit is still up, and the
@@ -6008,12 +6086,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       isLeader: false,
     },
   }),
-  atRacingSpeed({
+  gainedOnRetirement({
     id: "overtake-gained-retirement",
     category: "Overtakes",
     label: "Gained — retirement (readout only)",
     description:
-      'A non-finished car ahead left the world (DNF / disconnect), promoting the player P14 → P13. `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout fires: "We\'re currently pee thirteen." (issue #603)',
+      'A non-finished car ahead left the world (DNF / disconnect), promoting the player P14 → P13. `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout plays: "We\'re currently pee thirteen.", the live position, which the button seeds. Needs the "race" or "race-oval" session preset.',
     event: "overtake.completed",
     data: {
       carIdx: 0,
@@ -6024,12 +6102,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       fromRetirement: true,
     },
   }),
-  atRacingSpeed({
+  gainedOnRetirement({
     id: "overtake-gained-class-retirement",
     category: "Overtakes",
     label: "Gained in class — retirement (readout only)",
     description:
-      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). Check the event log for the class fields and `fromRetirement: true`, and that no "Nice pass" plays. The position readout that follows in a race stays silent here, as for the single-class retirement button: it speaks the live position, which the harness has none of. Reachable in a multi-class race since #1758.',
+      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout plays, and in a multi-class race it says the place in CLASS: "We\'re currently pee five." Needs the "race-multi-class" session preset.',
     event: "overtake.completed",
     data: {
       carIdx: 0,
@@ -6265,6 +6343,77 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "gap.thresholdCrossed",
     data: { side: "behind", gapSeconds: 0.8, thresholdSeconds: 1.0, carIdx: 5 },
   }),
+
+  // ── Race Distance (epic #939) ──
+  // One button per laps-to-go mark (issue #1975), published past the
+  // translator. Like the race flags, each line needs a race and a live car, so
+  // apply the race session preset and the hot-lap telemetry preset first. Fire
+  // two in a row to hear the newer mark replace the older one.
+  // A mark is dropped when the lap count has moved off it, so each button takes a
+  // count typed into the mock away first.
+  ...RACE_LAPS_REMAINING_MARKS.map((count): BusEventShortcut => ({
+    id: `race-laps-left-${count}`,
+    category: "Race Distance",
+    label: `${count} laps to go`,
+    description: `The leader starts a lap with ${count} laps to go. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${count === 10 || count === 5 ? "" : `, and switch "${count} laps to go" on (it ships off)`}. Clears the lap count (SessionLapsRemainEx).`,
+    event: "race.lapsRemaining.crossed",
+    data: { count, atHalfway: false },
+    telemetryPatch: { SessionLapsRemainEx: null },
+  })),
+  // The time marks (issue #1976), every full hour with a button of its own so
+  // each hour's line can be heard. The call is dropped when the clock is past
+  // its mark, so each button takes the mock's own clock away first.
+  ...RACE_TIME_REMAINING_MARKS.map((minutes): BusEventShortcut => {
+    const hours = minutes / 60;
+    const hourly = Number.isInteger(hours);
+    const left = hourly ? `${hours} hour${hours === 1 ? "" : "s"}` : `${minutes} minutes`;
+    const shipsOn = hourly || [30, 10, 5].includes(minutes);
+
+    return {
+      id: `race-time-left-${minutes}`,
+      category: "Race Distance",
+      label: `${left} to go`,
+      description: `The race clock reaches ${left}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${shipsOn ? "" : `, and switch "${left} to go" on (it ships off)`}. Clears the session clock (SessionTimeRemain).`,
+      event: "race.timeRemaining.crossed",
+      data: { minutes, atHalfway: false },
+      telemetryPatch: { SessionTimeRemain: null },
+    };
+  }),
+  // Halfway (issue #1977): one button per kind of amount, one with no amount
+  // to say, and one mark on the midpoint, which the halfway call silences.
+  ...(
+    [
+      ["laps-15", "Halfway, 15 laps left", "laps", 15, "Both sentences play"],
+      ["laps-37", "Halfway, 37 laps left", "laps", 37, "The nearest amount is said, about thirty five"],
+      ["minutes-15", "Halfway, 15 minutes left", "minutes", 15, "Both sentences play"],
+      ["minutes-90", "Halfway, an hour and a half left", "minutes", 90, "Both sentences play"],
+      [
+        "minutes-3",
+        "Halfway, 3 minutes left",
+        "minutes",
+        3,
+        "Too little for an amount, so only the opening line plays",
+      ],
+    ] as const
+  ).map(([id, label, unit, remaining, heard]): BusEventShortcut => ({
+    id: `race-halfway-${id}`,
+    category: "Race Distance",
+    label,
+    description: `The race is half done with ${remaining} ${unit} left. ${heard}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the lap count and the session clock (SessionLapsRemainEx, SessionTimeRemain).`,
+    event: "race.halfway.crossed",
+    data: { unit, remaining },
+    telemetryPatch: { SessionLapsRemainEx: null, SessionTimeRemain: null },
+  })),
+  {
+    id: "race-time-left-30-at-halfway",
+    category: "Race Distance",
+    label: "30 minutes to go, at halfway",
+    description:
+      'The 30-minute mark on the middle of an hour\'s race. Silent while "Halfway through the race" is on, since that call says the number, and heard when it is off. Apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).',
+    event: "race.timeRemaining.crossed",
+    data: { minutes: 30, atHalfway: true },
+    telemetryPatch: { SessionTimeRemain: null },
+  },
 
   // ── Fuel (issue #838) ──
   // Fire each laps-of-fuel-left count directly so you hear the clip without

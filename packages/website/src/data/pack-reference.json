@@ -815,33 +815,6 @@
       }
     },
     {
-      "id": "pit-crew.flag-five-to-go",
-      "family": "flag",
-      "event": "flag.five-to-go.raised",
-      "description": "Five laps remain in a race and iRacing raises the five-to-go flag while you are live in the car; never after the checkered or outside a race.",
-      "frame": "radio",
-      "weight": 70,
-      "weightBand": "SAFETY",
-      "queueable": false,
-      "interrupt": false,
-      "speakGate": null,
-      "endsOn": null,
-      "base": "voice/{voice}",
-      "comment": "Five laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Five to Go, with the race session preset and the hot-lap telemetry preset. In-sim: five laps remaining in an oval race.",
-      "skip": false,
-      "references": {
-        "pools": [
-          "flags/five-to-go"
-        ],
-        "vars": [],
-        "conds": [],
-        "cases": [],
-        "includes": [],
-        "frames": []
-      }
-    },
-    {
       "id": "pit-crew.flag-furled",
       "family": "flag",
       "event": "flag.furled.raised",
@@ -1051,33 +1024,6 @@
       "references": {
         "pools": [
           "flags/red"
-        ],
-        "vars": [],
-        "conds": [],
-        "cases": [],
-        "includes": [],
-        "frames": []
-      }
-    },
-    {
-      "id": "pit-crew.flag-ten-to-go",
-      "family": "flag",
-      "event": "flag.ten-to-go.raised",
-      "description": "Ten laps remain in a race and iRacing raises the ten-to-go flag while you are live in the car; never after the checkered or outside a race.",
-      "frame": "radio",
-      "weight": 70,
-      "weightBand": "SAFETY",
-      "queueable": false,
-      "interrupt": false,
-      "speakGate": null,
-      "endsOn": null,
-      "base": "voice/{voice}",
-      "comment": "Ten laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Ten to Go, with the race session preset and the hot-lap telemetry preset. In-sim: ten laps remaining in an oval race.",
-      "skip": false,
-      "references": {
-        "pools": [
-          "flags/ten-to-go"
         ],
         "vars": [],
         "conds": [],
@@ -2535,7 +2481,7 @@
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
       "comment": "The position readout after a gained overtake — \"We're currently\", then the live position — played once the reaction line has finished. It is skipped for a podium gain, whose reaction line already states the place, and never doubles a position announced by another line in the last 20 seconds. The lead-in is an optional clause: a second readout within 30 seconds that moved at most one place says the bare number (\"P four\"), which is a complete, true statement on its own; a script that always wants the lead-in drops the optional.",
-      "test": "Harness: mute — the Overtakes buttons fire the reaction but the harness has no live position, so this readout has nothing to say there. In-sim: pass a car in a race outside the top three; the reaction (when it rolls) is followed by the current position, and a second pass within half a minute reads the bare number.",
+      "test": "Harness → Overtakes → Gained — retirement (readout only), with the race session preset applied, says P13; Gained in class — retirement (readout only), with the race-multi-class preset, says the place in class, P5. The other Overtakes buttons seed no race order, so only their reaction is heard. In-sim: pass a car in a race outside the top three; the reaction (when it rolls) is followed by the current position, and a second pass within half a minute reads the bare number.",
       "skip": false,
       "references": {
         "pools": [],
@@ -2592,7 +2538,7 @@
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
       "comment": "The position readout after a lost place — the same lead-in and live number as the gained readout, under the same 20-second no-double rule and the same optional lead-in.",
-      "test": "Harness: mute — the Overtakes → Lost — now P5 button fires the reaction but the harness has no live position for this readout. In-sim: get passed in a race; the come-on line (when it rolls) is followed by the current position.",
+      "test": "Harness: mute — the Overtakes → Lost — now P5 button fires the reaction but seeds no race order, so this readout has no live position to say. In-sim: get passed in a race; the come-on line (when it rolls) is followed by the current position.",
       "skip": false,
       "references": {
         "pools": [],
@@ -3584,6 +3530,359 @@
       }
     },
     {
+      "id": "pit-crew.race-halfway",
+      "family": "race-halfway",
+      "event": "race.halfway.crossed",
+      "description": "The race is half done, by its laps or its clock, whichever ends it, while you are live in the car. Once per race.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if what is left has moved well off the amount said while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then how much is left, exact up to thirty laps and about for more laps or a time. The amount is optional because the opening line is a whole sentence of its own, and a race with no recorded amount close enough, such as one with under five minutes left at halfway, has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/halfway"
+        ],
+        "vars": [
+          "raceMarks.halfwayLeft"
+        ],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-10",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 10 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Ten laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 10 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 10 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-10"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-100",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 100 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "One hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 100 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 100 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-100"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-15",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 15 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Fifteen laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 15 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 15 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-15"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-2",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 2 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Two laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 2 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 2 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-2"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-20",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 20 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Twenty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 20 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 20 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-20"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-200",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 200 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Two hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 200 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 200 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-200"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-25",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 25 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Twenty five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 25 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 25 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-25"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-3",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 3 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Three laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 3 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 3 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-3"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-300",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 300 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Three hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 300 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 300 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-300"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-400",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 400 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Four hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 400 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 400 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-400"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-5",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 5 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 5 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 5 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-5"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-laps-left-50",
+      "family": "race-marks",
+      "event": "race.lapsRemaining.crossed",
+      "description": "The leader starts a lap with 50 laps to go in a race that ends on its lap count, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the laps to go have changed while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Fifty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 50 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 50 laps to go in a lap race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/laps-50"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.race-start",
       "family": "race-start",
       "event": "session.changed",
@@ -3719,6 +4018,222 @@
         "conds": [
           "raceStatus.isLeading"
         ],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-10",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 10 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Ten minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 10 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 10 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-10"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-15",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 15 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Fifteen minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 15 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 15 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-15"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-20",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 20 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Twenty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 20 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 20 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-20"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-30",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 30 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Thirty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 30 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 30 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-30"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-40",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 40 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Forty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 40 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 40 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-40"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-5",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 5 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Five minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 5 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 5 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-5"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-50",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches 50 minutes to go in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "Fifty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 50 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 50 minutes in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "race-marks/minutes-50"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.race-time-left-hourly",
+      "family": "race-marks",
+      "event": "race.timeRemaining.crossed",
+      "description": "The race clock reaches a full number of hours to go, from 23 down to 1, in a race that ends on time, while you are live in the car.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Dropped if the race clock is 30 seconds or more past the mark, or time was added, while it waited for the radio.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "A full number of hours to go, from twenty three down to one, in a race that ends on time.",
+      "test": "Harness → Race Distance → 3 hours to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches a full hour in a timed race.",
+      "skip": false,
+      "references": {
+        "pools": [],
+        "vars": [
+          "raceMarks.hoursToGo"
+        ],
+        "conds": [],
         "cases": [],
         "includes": [],
         "frames": []
@@ -5823,6 +6338,20 @@
         "description": "The whole winning line — we won, well done. Draws the we-won line from the race-end clip group.",
         "usedBy": [
           "pit-crew.race-end"
+        ]
+      },
+      {
+        "name": "raceMarks.halfwayLeft",
+        "description": "What is left at halfway, as one whole line from the race-halfway group: \"We have eight laps left.\" for 2 to 30 laps, and \"We have about fifteen minutes left.\" for a time or more laps, the nearest amount recorded. What is left is read as the line is spoken. Null when none is within 10 percent of it, such as under five minutes, so keep it in an optional clause.",
+        "usedBy": [
+          "pit-crew.race-halfway"
+        ]
+      },
+      {
+        "name": "raceMarks.hoursToGo",
+        "description": "The full hours to go in a race that ends on time, as one whole line from the race-hours group: \"Three hours to go.\" Null for a minute mark, which has a callout of its own.",
+        "usedBy": [
+          "pit-crew.race-time-left-hourly"
         ]
       },
       {
@@ -31346,18 +31875,6 @@
           "playedBy": null
         },
         {
-          "base": "five-to-go",
-          "texts": [
-            "Five to go."
-          ],
-          "takes": 1,
-          "usedBy": [
-            "pit-crew.flag-five-to-go"
-          ],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
           "base": "furled",
           "texts": [
             "We got the furled black flag. We're going to need to give that time back."
@@ -31454,18 +31971,6 @@
           "takes": 1,
           "usedBy": [
             "pit-crew.flag-red"
-          ],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "ten-to-go",
-          "texts": [
-            "Ten to go!"
-          ],
-          "takes": 1,
-          "usedBy": [
-            "pit-crew.flag-ten-to-go"
           ],
           "viaVar": [],
           "playedBy": null
@@ -68973,6 +69478,1653 @@
           "viaVar": [
             "raceEnd.greeting"
           ],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "race-halfway",
+      "lines": [
+        {
+          "base": "about-laps-100",
+          "texts": [
+            "We have about a hundred laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-125",
+          "texts": [
+            "We have about a hundred and twenty five laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-150",
+          "texts": [
+            "We have about a hundred and fifty laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-175",
+          "texts": [
+            "We have about a hundred and seventy five laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-200",
+          "texts": [
+            "We have about two hundred laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-30",
+          "texts": [
+            "We have about thirty laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-300",
+          "texts": [
+            "We have about three hundred laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-35",
+          "texts": [
+            "We have about thirty five laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-40",
+          "texts": [
+            "We have about forty laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-400",
+          "texts": [
+            "We have about four hundred laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-45",
+          "texts": [
+            "We have about forty five laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-50",
+          "texts": [
+            "We have about fifty laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-60",
+          "texts": [
+            "We have about sixty laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-70",
+          "texts": [
+            "We have about seventy laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-80",
+          "texts": [
+            "We have about eighty laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-laps-90",
+          "texts": [
+            "We have about ninety laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-10",
+          "texts": [
+            "We have about ten minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-105",
+          "texts": [
+            "We have about an hour and three quarters left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-11",
+          "texts": [
+            "We have about eleven minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-12",
+          "texts": [
+            "We have about twelve minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-120",
+          "texts": [
+            "We have about two hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-13",
+          "texts": [
+            "We have about thirteen minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-14",
+          "texts": [
+            "We have about fourteen minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-15",
+          "texts": [
+            "We have about fifteen minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-150",
+          "texts": [
+            "We have about two and a half hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-16",
+          "texts": [
+            "We have about sixteen minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-17",
+          "texts": [
+            "We have about seventeen minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-18",
+          "texts": [
+            "We have about eighteen minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-180",
+          "texts": [
+            "We have about three hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-19",
+          "texts": [
+            "We have about nineteen minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-20",
+          "texts": [
+            "We have about twenty minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-21",
+          "texts": [
+            "We have about twenty one minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-210",
+          "texts": [
+            "We have about three and a half hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-22",
+          "texts": [
+            "We have about twenty two minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-23",
+          "texts": [
+            "We have about twenty three minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-24",
+          "texts": [
+            "We have about twenty four minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-240",
+          "texts": [
+            "We have about four hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-25",
+          "texts": [
+            "We have about twenty five minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-26",
+          "texts": [
+            "We have about twenty six minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-27",
+          "texts": [
+            "We have about twenty seven minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-28",
+          "texts": [
+            "We have about twenty eight minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-29",
+          "texts": [
+            "We have about twenty nine minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-30",
+          "texts": [
+            "We have about thirty minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-300",
+          "texts": [
+            "We have about five hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-35",
+          "texts": [
+            "We have about thirty five minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-360",
+          "texts": [
+            "We have about six hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-40",
+          "texts": [
+            "We have about forty minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-420",
+          "texts": [
+            "We have about seven hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-45",
+          "texts": [
+            "We have about forty five minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-480",
+          "texts": [
+            "We have about eight hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-5",
+          "texts": [
+            "We have about five minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-50",
+          "texts": [
+            "We have about fifty minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-540",
+          "texts": [
+            "We have about nine hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-55",
+          "texts": [
+            "We have about fifty five minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-6",
+          "texts": [
+            "We have about six minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-60",
+          "texts": [
+            "We have about an hour left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-600",
+          "texts": [
+            "We have about ten hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-660",
+          "texts": [
+            "We have about eleven hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-7",
+          "texts": [
+            "We have about seven minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-720",
+          "texts": [
+            "We have about twelve hours left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-75",
+          "texts": [
+            "We have about an hour and a quarter left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-8",
+          "texts": [
+            "We have about eight minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-9",
+          "texts": [
+            "We have about nine minutes left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "about-minutes-90",
+          "texts": [
+            "We have about an hour and a half left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-10",
+          "texts": [
+            "We have ten laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-11",
+          "texts": [
+            "We have eleven laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-12",
+          "texts": [
+            "We have twelve laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-13",
+          "texts": [
+            "We have thirteen laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-14",
+          "texts": [
+            "We have fourteen laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-15",
+          "texts": [
+            "We have fifteen laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-16",
+          "texts": [
+            "We have sixteen laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-17",
+          "texts": [
+            "We have seventeen laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-18",
+          "texts": [
+            "We have eighteen laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-19",
+          "texts": [
+            "We have nineteen laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-2",
+          "texts": [
+            "We have two laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-20",
+          "texts": [
+            "We have twenty laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-21",
+          "texts": [
+            "We have twenty one laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-22",
+          "texts": [
+            "We have twenty two laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-23",
+          "texts": [
+            "We have twenty three laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-24",
+          "texts": [
+            "We have twenty four laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-25",
+          "texts": [
+            "We have twenty five laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-26",
+          "texts": [
+            "We have twenty six laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-27",
+          "texts": [
+            "We have twenty seven laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-28",
+          "texts": [
+            "We have twenty eight laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-29",
+          "texts": [
+            "We have twenty nine laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-3",
+          "texts": [
+            "We have three laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-30",
+          "texts": [
+            "We have thirty laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-4",
+          "texts": [
+            "We have four laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-5",
+          "texts": [
+            "We have five laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-6",
+          "texts": [
+            "We have six laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-7",
+          "texts": [
+            "We have seven laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-8",
+          "texts": [
+            "We have eight laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-9",
+          "texts": [
+            "We have nine laps left."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.halfwayLeft"
+          ],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "race-hours",
+      "lines": [
+        {
+          "base": "hours-1",
+          "texts": [
+            "One hour to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-10",
+          "texts": [
+            "Ten hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-11",
+          "texts": [
+            "Eleven hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-12",
+          "texts": [
+            "Twelve hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-13",
+          "texts": [
+            "Thirteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-14",
+          "texts": [
+            "Fourteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-15",
+          "texts": [
+            "Fifteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-16",
+          "texts": [
+            "Sixteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-17",
+          "texts": [
+            "Seventeen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-18",
+          "texts": [
+            "Eighteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-19",
+          "texts": [
+            "Nineteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-2",
+          "texts": [
+            "Two hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-20",
+          "texts": [
+            "Twenty hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-21",
+          "texts": [
+            "Twenty one hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-22",
+          "texts": [
+            "Twenty two hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-23",
+          "texts": [
+            "Twenty three hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-3",
+          "texts": [
+            "Three hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-4",
+          "texts": [
+            "Four hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-5",
+          "texts": [
+            "Five hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-6",
+          "texts": [
+            "Six hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-7",
+          "texts": [
+            "Seven hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-8",
+          "texts": [
+            "Eight hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-9",
+          "texts": [
+            "Nine hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "race-marks",
+      "lines": [
+        {
+          "base": "halfway",
+          "texts": [
+            "We're about halfway through the race."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-halfway"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-10",
+          "texts": [
+            "Ten laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-10"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-100",
+          "texts": [
+            "One hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-100"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-15",
+          "texts": [
+            "Fifteen laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-15"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-2",
+          "texts": [
+            "Two laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-2"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-20",
+          "texts": [
+            "Twenty laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-20"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-200",
+          "texts": [
+            "Two hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-200"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-25",
+          "texts": [
+            "Twenty five laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-25"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-3",
+          "texts": [
+            "Three laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-3"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-300",
+          "texts": [
+            "Three hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-300"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-400",
+          "texts": [
+            "Four hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-400"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-5",
+          "texts": [
+            "Five laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-5"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-50",
+          "texts": [
+            "Fifty laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-50"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-10",
+          "texts": [
+            "Ten minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-10"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-15",
+          "texts": [
+            "Fifteen minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-15"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-20",
+          "texts": [
+            "Twenty minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-20"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-30",
+          "texts": [
+            "Thirty minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-30"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-40",
+          "texts": [
+            "Forty minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-40"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-5",
+          "texts": [
+            "Five minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-5"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-50",
+          "texts": [
+            "Fifty minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-50"
+          ],
+          "viaVar": [],
           "playedBy": null
         }
       ]

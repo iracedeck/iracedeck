@@ -115,8 +115,8 @@ export type FlagAlertsFamily = {
 // (issue #480 follow-up). And gate OFF after the race finishes (`isPostRace` —
 // Checkered / CoolDown): iRacing re-asserts the grid bits during cool-down /
 // next-session grid formation, which would otherwise re-fire the bit-driven
-// progression callouts (crossed / green-held / ten- / five-to-go) after the
-// checkered — the #657 post-race misfire.
+// progression callouts (crossed / green-held) after the checkered — the #657
+// post-race misfire.
 // Read from the event's telemetry at fire time.
 // Exported since #1127: the caution family's contracts carry the same gate,
 // and it is the same question there — a caution sequence is race-only, means
@@ -156,10 +156,10 @@ function createFlagGates(deps: FlagAlertsDeps): FlagGates {
   const liveRaceCar = createLiveRaceCar(deps.getSessionClass);
 
   return {
-    // Race-progression / formation flags (green-held, ten-to-go, five-to-go,
-    // crossed) are race-only concepts. iRacing raises the grid bits
-    // while forming the race grid at the END of a qualifying session, so without
-    // this gate they fired at the qualifying checkered (issue #480 follow-up).
+    // Race-progression / formation flags (green-held, crossed) are race-only
+    // concepts. iRacing raises the grid bits while forming the race grid at the
+    // END of a qualifying session, so without this gate they fired at the
+    // qualifying checkered (issue #480 follow-up).
     // Live-read at fire time, mirroring the session branching the
     // green/white/checkered scripts do through `session.type`.
     raceOnly: () => isRaceSession(deps.getSessionClass()),
@@ -621,8 +621,9 @@ const DQ_SCORING_INVALID: ScenarioContract = {
   when: { event: "flag.dq-scoring-invalid.raised" },
 };
 
-// Race-progression flags (issue #480) — crossed, green-held, ten-to-go,
-// five-to-go.
+// Race-progression flags (issue #480) — crossed and green-held. iRacing's own
+// ten- and five-to-go bits speak nothing since #1975: the laps to go are
+// counted by the translator and called by `race-marks.ts`.
 const crossed = (g: FlagGates): ScenarioContract => ({
   ...flagContract("crossed"),
   description:
@@ -641,20 +642,6 @@ const greenHeld = (g: FlagGates): ScenarioContract => ({
   description:
     "iRacing holds the green seconds before a rolling start or restart goes green, often while the pace car is still on track, with you live in the car; never on a standing-start grid.",
   when: { event: "flag.green-held.raised", where: g.rollingFormationOnly },
-});
-
-const tenToGo = (g: FlagGates): ScenarioContract => ({
-  ...flagContract("ten-to-go"),
-  description:
-    "Ten laps remain in a race and iRacing raises the ten-to-go flag while you are live in the car; never after the checkered or outside a race.",
-  when: { event: "flag.ten-to-go.raised", where: g.liveRaceCar },
-});
-
-const fiveToGo = (g: FlagGates): ScenarioContract => ({
-  ...flagContract("five-to-go"),
-  description:
-    "Five laps remain in a race and iRacing raises the five-to-go flag while you are live in the car; never after the checkered or outside a race.",
-  when: { event: "flag.five-to-go.raised", where: g.liveRaceCar },
 });
 
 /**
@@ -744,8 +731,6 @@ export function buildFlagAlerts(deps: FlagAlertsDeps): FlagAlertsFamily {
       DQ_SCORING_INVALID,
       crossed(g),
       greenHeld(g),
-      tenToGo(g),
-      fiveToGo(g),
       YELLOW_WAVING,
       CAUTION_WAVING,
     ],
@@ -798,8 +783,6 @@ export const FLAG_CLIP_SOURCES: readonly { group: "flags"; base: string }[] = [
   { group: "flags", base: "dq-scoring-invalid" },
   { group: "flags", base: "crossed" },
   { group: "flags", base: "green-held" },
-  { group: "flags", base: "ten-to-go" },
-  { group: "flags", base: "five-to-go" },
   { group: "flags", base: "yellow-waving" },
   { group: "flags", base: "caution-waving" },
 ];

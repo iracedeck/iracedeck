@@ -1,16 +1,16 @@
 {
   "id": "default",
   "version": "2.0.2",
-  "sha256": "bed737c1c1f7946737cb4cfdffa7a1713cee062c804b37b54950da27f154c7a9",
+  "sha256": "4db894db0133db51e1424faec84bd05be171f00807cf6916019763f72339091f",
   "inputs": {
     "pipeline": "ba964e9eb7218fb1969db4ef74b08ae4c7bca6dd5fcb4da1aed87b5dde18a09f",
     "archiveFormat": "dff24c496d1c311953f8cd6b9a8aeee12dc6eaca81e3bc3ad645794093cc71ca",
     "manifest": "2c8cf489912b2ae04d6221c88067cea3277fa2f16f1e4560923a07c6e258f884",
     "voices": {
       "default": {
-        "clips": 4980,
-        "clipsSha256": "a42d738657f469f85f363481fb54b5f84b8676c2fddcb0cae3f2d3f19c683067",
-        "script": "f9f0f84dae61eeb7ae52abc927d1bff0b7a1c0b7078ebbce0789c5ce84f8ac16"
+        "clips": 5114,
+        "clipsSha256": "aa2f5ab83f746d2831f6b38b1dc962b90348cc6a830cf404f718628ecd397699",
+        "script": "9902fe464ef14fe984fb2ffc32a6913c55fcd3c93e3555469d50bb3ad6ada508"
       }
     }
   },

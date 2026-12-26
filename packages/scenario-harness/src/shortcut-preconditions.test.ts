@@ -6,6 +6,7 @@ import {
   isOvalTrack,
   type PaceLineup,
   parseTrackLengthMeters,
+  resolveIsMultiClass,
   resolvePaceLineup,
   resolvePlayerCarIdx,
 } from "@iracedeck/sim-events-iracing";
@@ -34,6 +35,7 @@ vi.mock("@iracedeck/sim-events-iracing", async (importOriginal) => {
   return {
     ...actual,
     resolvePlayerCarIdx: vi.fn(actual.resolvePlayerCarIdx),
+    resolveIsMultiClass: vi.fn(actual.resolveIsMultiClass),
     resolvePaceLineup: vi.fn(actual.resolvePaceLineup),
     isOvalTrack: vi.fn(actual.isOvalTrack),
     parseTrackLengthMeters: vi.fn(actual.parseTrackLengthMeters),
@@ -70,6 +72,9 @@ const FORMATION_CALL_SHORTCUT_IDS = [
 const SESSION_PRESETS = readdirSync(join(PACKAGE_ROOT, "presets", "session"))
   .filter((file) => file.endsWith(".json"))
   .map((file) => file.slice(0, -".json".length));
+
+/** The session presets that are a race on the 18-car roster with car 7 as yours. */
+const RACE_PRESETS = ["race", "race-multi-class", "race-oval"];
 
 /** The mock SDK's boot telemetry: session 0, and nothing a precondition reads beyond that. */
 const BOOT_TELEMETRY = new MockSDKController().getState().telemetry;
@@ -118,6 +123,11 @@ function requiresOf(id: string): readonly ShortcutPrecondition[] | undefined {
   return SCENARIO_SHORTCUTS.find((s) => s.id === id)?.requires;
 }
 
+/** The session preset `id`'s own preconditions ask for: a retirement button seeds an order for a roster (#1874), the rest take any. */
+function presetFor(id: string): string {
+  return requiresOf(id)?.includes("multi-class-roster") ? "race-multi-class" : "race";
+}
+
 describe("checkShortcutPreconditions", () => {
   it("refuses a caution shortcut when no session info is applied", () => {
     // The failure this exists to replace: the sequence runs, the flag lines
@@ -140,6 +150,18 @@ describe("checkShortcutPreconditions", () => {
         checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset("race-oval"))),
         `"${id}" on race-oval`,
       ).toBeNull();
+    }
+  });
+
+  it("refuses a caution button that seeds a race order where the position call would go missing (#1874)", () => {
+    const seeding = CAUTION_SHORTCUT_IDS.filter((id) => id !== CATCH_UP_SHORTCUT_ID);
+
+    for (const id of seeding) {
+      for (const preset of ["race-multi-class", "practice"]) {
+        const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset(preset)));
+
+        expect(refusal, `"${id}" on ${preset}`).toContain('"race" or "race-oval" session preset');
+      }
     }
   });
 
@@ -198,7 +220,7 @@ describe("checkShortcutPreconditions", () => {
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), {
-        sessionInfo: readSessionPreset("race"),
+        sessionInfo: readSessionPreset(presetFor(id)),
         isConnected: false,
         telemetry: BOOT_TELEMETRY,
         translatorTelemetry: null,
@@ -212,9 +234,13 @@ describe("checkShortcutPreconditions", () => {
     }
   });
 
-  it("permits an overtake or gap shortcut once the mock SDK is connected, with no session preset", () => {
+  it("permits an overtake or gap shortcut once the mock SDK is connected, with no session preset but for the two retirement ones (#1874)", () => {
+    const retirement = ["overtake-gained-retirement", "overtake-gained-class-retirement"];
+
     for (const id of GATED_SHORTCUT_IDS) {
-      expect(checkShortcutPreconditions(requiresOf(id), connectedWith(null)), `"${id}"`).toBeNull();
+      const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(null));
+
+      expect(refusal === null, `"${id}": ${refusal}`).toBe(!retirement.includes(id));
     }
   });
 
@@ -262,12 +288,12 @@ describe("the track-length precondition (issue #1168)", () => {
     expect(refusal === null, `on ${preset}: ${refusal}`).toBe(carriesTrackLength(preset));
   });
 
-  it("holds on both race presets and on none of the others, so neither answer is a constant", () => {
-    expect(SESSION_PRESETS.filter(carriesTrackLength).sort()).toEqual(["race", "race-oval"]);
+  it("holds on the race presets and on none of the others, so neither answer is a constant", () => {
+    expect(SESSION_PRESETS.filter(carriesTrackLength).sort()).toEqual(RACE_PRESETS);
     expect(SESSION_PRESETS.length).toBeGreaterThan(2);
   });
 
-  it.each(SESSION_PRESETS)("lets the catch-up shortcut run on exactly the two race presets (%s)", (preset) => {
+  it.each(SESSION_PRESETS)("lets the catch-up shortcut run on exactly the race presets (%s)", (preset) => {
     // All three of its preconditions together, connected: a preset that names
     // a player car and no track length (`practice`) passed before this rule
     // and ran the minute for nothing.
@@ -276,7 +302,7 @@ describe("the track-length precondition (issue #1168)", () => {
       connectedWith(readSessionPreset(preset)),
     );
 
-    expect(refusal === null, `on ${preset}: ${refusal}`).toBe(preset === "race" || preset === "race-oval");
+    expect(refusal === null, `on ${preset}: ${refusal}`).toBe(RACE_PRESETS.includes(preset));
   });
 
   it("refuses a race session whose track length is missing or unreadable, and says what to load", () => {
@@ -370,8 +396,8 @@ describe("the traffic-player-car precondition (issue #1113)", () => {
     expect(refusal === null, `on ${preset}: ${refusal}`).toBe(playerCarOf(preset) === 7);
   });
 
-  it("holds on both race presets and on none of the others, so neither answer is a constant", () => {
-    expect(SESSION_PRESETS.filter((preset) => playerCarOf(preset) === 7).sort()).toEqual(["race", "race-oval"]);
+  it("holds on the race presets and on none of the others, so neither answer is a constant", () => {
+    expect(SESSION_PRESETS.filter((preset) => playerCarOf(preset) === 7).sort()).toEqual(RACE_PRESETS);
     expect(SESSION_PRESETS.filter((preset) => playerCarOf(preset) !== 7).length).toBeGreaterThan(0);
   });
 
@@ -413,21 +439,28 @@ describe("the race-preset-roster precondition (issue #1925)", () => {
         (s.telemetrySequence ?? []).some(({ patch }) => Array.isArray(patch.CarIdxLapCompleted)),
     );
 
-    // The nine start reviews, five pit stops, two pitted-cars and three race-lap buttons.
-    expect(seeding.length).toBe(19);
+    // The nine start reviews, five pit stops, two pitted-cars, three race-lap and two retirement buttons.
+    expect(seeding.length).toBe(21);
 
-    for (const s of seeding) expect(s.requires, s.id).toContain("race-preset-roster");
+    // An order that carries the cars' classes is indexed for the multi-class roster (#1874).
+    for (const s of seeding) {
+      const classed = (s.telemetrySequence ?? []).some(({ patch }) => Array.isArray(patch.CarIdxClass));
+
+      expect(s.requires, s.id).toContain(classed ? "multi-class-roster" : "race-preset-roster");
+    }
   });
 
   it.each(SESSION_PRESETS)(
-    "lets a start review button run exactly when the session names car 7 as yours (%s)",
+    "lets a start review button run exactly when a single-class session names car 7 as yours (%s)",
     (preset) => {
       const refusal = checkShortcutPreconditions(
         requiresOf(startReviewIds[0]),
         connectedWith(readSessionPreset(preset)),
       );
 
-      expect(refusal === null, `on ${preset}: ${refusal}`).toBe(playerCarOf(preset) === 7);
+      expect(refusal === null, `on ${preset}: ${refusal}`).toBe(
+        playerCarOf(preset) === 7 && preset !== "race-multi-class",
+      );
     },
   );
 
@@ -438,6 +471,29 @@ describe("the race-preset-roster precondition (issue #1925)", () => {
       expect(refusal).toEqual(expect.stringContaining('"race" or "race-oval"'));
       expect(refusal).toEqual(expect.stringContaining("index 7"));
     }
+  });
+});
+
+describe("the multi-class-roster precondition (issue #1874)", () => {
+  const CLASS_BUTTON = "overtake-gained-class-retirement";
+
+  it.each(SESSION_PRESETS)("lets the class retirement button run on the multi-class preset alone (%s)", (preset) => {
+    const refusal = checkShortcutPreconditions(requiresOf(CLASS_BUTTON), connectedWith(readSessionPreset(preset)));
+
+    expect(refusal === null, `on ${preset}: ${refusal}`).toBe(preset === "race-multi-class");
+
+    if (refusal !== null) expect(refusal).toContain('"race-multi-class" session preset');
+  });
+
+  it("asks the translator's own reader whether the session has classes, and refuses another car as yours", () => {
+    const sessionInfo = readSessionPreset("race-multi-class");
+
+    vi.mocked(resolveIsMultiClass).mockClear();
+    checkShortcutPreconditions(["multi-class-roster"], connectedWith(sessionInfo));
+    expect(resolveIsMultiClass).toHaveBeenCalledWith(sessionInfo);
+
+    vi.mocked(resolvePlayerCarIdx).mockReturnValueOnce(3);
+    expect(checkShortcutPreconditions(["multi-class-roster"], connectedWith(sessionInfo))).not.toBeNull();
   });
 });
 
@@ -467,9 +523,9 @@ describe("the rolling-start preconditions (issue #1167)", () => {
   });
 
   it.each(SESSION_PRESETS)("permits the formation's three calls on exactly the race presets (%s)", (preset) => {
-    // `practice` names a player car and passes the caution buttons' check;
+    // `practice` names a player car, which is all `player-car-index` asks;
     // here it is refused, because no formation call speaks outside a race.
-    const isRace = preset === "race" || preset === "race-oval";
+    const isRace = RACE_PRESETS.includes(preset);
 
     for (const id of FORMATION_CALL_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset(preset)));
@@ -618,6 +674,11 @@ describe("POST /api/shortcut/start", () => {
     };
   }
 
+  /** The session preset the button's own preconditions ask for, applied. */
+  function applyPresetFor(id: string): void {
+    controller.setSessionInfo(readSessionPreset(presetFor(id)) as unknown as SessionInfo);
+  }
+
   it("refuses a caution shortcut with the reason when no session preset is applied", async () => {
     // Asserted at the ROUTE, not only at the pure check: this is the one call
     // that means "a shortcut is starting", so a check the route forgot to make
@@ -672,6 +733,8 @@ describe("POST /api/shortcut/start", () => {
   it("refuses an overtake or gap shortcut with the reason while the mock SDK is disconnected (#1349)", async () => {
     // The harness boots disconnected, so this is the first press of the day.
     for (const id of GATED_SHORTCUT_IDS) {
+      applyPresetFor(id);
+
       const res = await start(id);
 
       expect(res.statusCode, `"${id}" was not refused`).toBe(409);
@@ -683,6 +746,8 @@ describe("POST /api/shortcut/start", () => {
     controller.setConnected(true);
 
     for (const id of GATED_SHORTCUT_IDS) {
+      applyPresetFor(id);
+
       expect((await start(id)).statusCode, `"${id}" was refused`).toBe(204);
     }
   });

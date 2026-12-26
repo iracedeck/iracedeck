@@ -111,8 +111,11 @@ import {
   POSITION_CALLOUTS,
   QUALIFYING_INVALIDATION_CALLOUTS,
   RACE_END_CALLOUTS,
+  RACE_HALFWAY_CALLOUTS,
+  RACE_LAPS_LEFT_CALLOUTS,
   RACE_START_CALLOUTS,
   RACE_STATUS_CALLOUTS,
+  RACE_TIME_LEFT_CALLOUTS,
   type RegisteredCalloutFamily,
   ROLLING_START_CALLOUTS,
   SECTOR_COMPARISON_CALLOUTS,
@@ -225,6 +228,16 @@ import {
   registerRaceEndVocabulary,
   SCENARIO_ID_TO_RACE_END_ID,
 } from "./race-end.js";
+import {
+  buildRaceHalfwayContract,
+  buildRaceLapsLeftContracts,
+  buildRaceTimeLeftContracts,
+  RACE_HALFWAY_SCENARIO_ID,
+  registerRaceMarksVocabulary,
+  SCENARIO_ID_TO_RACE_HALFWAY_ID,
+  SCENARIO_ID_TO_RACE_LAPS_LEFT_ID,
+  SCENARIO_ID_TO_RACE_TIME_LEFT_ID,
+} from "./race-marks.js";
 import {
   buildRaceStartContract,
   buildRaceStartReviewContract,
@@ -536,6 +549,14 @@ export {
   registerRaceStatusVocabulary,
 } from "./race-status.js";
 export {
+  RACE_HALFWAY_SCENARIO_ID,
+  RACE_LAPS_LEFT_SCENARIO_IDS,
+  RACE_TIME_LEFT_SCENARIO_IDS,
+  type RaceHalfwayCalloutId,
+  type RaceLapsLeftCalloutId,
+  type RaceTimeLeftCalloutId,
+} from "./race-marks.js";
+export {
   _resetGapCalloutCooldown,
   buildGapThresholdContract,
   buildGapTrendContract,
@@ -626,8 +647,6 @@ export const SCENARIO_ID_TO_FLAG_ID: Readonly<Record<string, FlagCalloutId>> = {
   "pit-crew.flag-dq-scoring-invalid": "dq-scoring-invalid",
   "pit-crew.flag-crossed": "crossed",
   "pit-crew.flag-green-held": "green-held",
-  "pit-crew.flag-ten-to-go": "ten-to-go",
-  "pit-crew.flag-five-to-go": "five-to-go",
   "pit-crew.flag-yellow-waving": "yellow-waving",
   "pit-crew.flag-caution-waving": "caution-waving",
 };
@@ -1310,6 +1329,9 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   const getPositionCalloutEnabled = enabledIn(POSITION_CALLOUTS);
   const getQualifyingInvalidationCalloutEnabled = enabledIn(QUALIFYING_INVALIDATION_CALLOUTS);
   const getRaceStatusCalloutEnabled = enabledIn(RACE_STATUS_CALLOUTS);
+  const getRaceHalfwayCalloutEnabled = enabledIn(RACE_HALFWAY_CALLOUTS);
+  const getRaceLapsLeftCalloutEnabled = enabledIn(RACE_LAPS_LEFT_CALLOUTS);
+  const getRaceTimeLeftCalloutEnabled = enabledIn(RACE_TIME_LEFT_CALLOUTS);
   const getRaceEndCalloutEnabled = enabledIn(RACE_END_CALLOUTS);
   const getRaceStartCalloutEnabled = enabledIn(RACE_START_CALLOUTS);
   const getOvertakeCalloutEnabled = enabledIn(OVERTAKE_CALLOUTS);
@@ -2163,6 +2185,26 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     ),
   );
 
+  // Halfway (issue #1977), and what lets a mark on the midpoint leave the
+  // number to it: the call is switched on and the active voice has a line.
+  const countdownDeps = {
+    ...d,
+    isHalfwayCalled: () => getRaceHalfwayCalloutEnabled("race-halfway") && engine.isScripted(RACE_HALFWAY_SCENARIO_ID),
+  };
+
+  registerRaceMarksVocabulary(engine, d.getLatestTelemetry);
+  engine.defineContract(
+    wrapWithMaster(
+      wrapCalloutScenario(
+        buildRaceHalfwayContract(d),
+        SCENARIO_ID_TO_RACE_HALFWAY_ID,
+        getRaceHalfwayCalloutEnabled,
+        "race halfway callout",
+        logger,
+      ),
+    ),
+  );
+
   // Race-status periodic position update (issue #569; scripted since #1065).
   // The cadence DECISION reads the frozen `lap.completed` snapshot in the
   // contract's `where:`; the spoken number and the leader condition are the
@@ -2191,6 +2233,39 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
       ),
     ),
   );
+
+  // Laps to go in a race its lap count ends (issue #1975), one contract and
+  // one opt-in per mark. The translator decides when a mark is reached; the
+  // contracts gate on a race and a live car (`race-marks.ts`).
+  for (const c of buildRaceLapsLeftContracts(countdownDeps)) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(
+          c,
+          SCENARIO_ID_TO_RACE_LAPS_LEFT_ID,
+          getRaceLapsLeftCalloutEnabled,
+          "race laps-left callout",
+          logger,
+        ),
+      ),
+    );
+  }
+
+  // Time to go in a race its clock ends (issue #1976): one contract for every
+  // full hour and one per minute mark, gated like the laps above.
+  for (const c of buildRaceTimeLeftContracts(countdownDeps)) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(
+          c,
+          SCENARIO_ID_TO_RACE_TIME_LEFT_ID,
+          getRaceTimeLeftCalloutEnabled,
+          "race time-left callout",
+          logger,
+        ),
+      ),
+    );
+  }
 
   // Gap callouts (issue #933; scripted since #1065): sustained trend flips +
   // threshold crossings against the class-standings neighbors. The decision

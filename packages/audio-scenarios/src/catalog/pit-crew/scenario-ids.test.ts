@@ -48,8 +48,6 @@ describe("scenario ids are unchanged by the injected sim reads (issue #1378)", (
       "pit-crew.flag-dq-scoring-invalid",
       "pit-crew.flag-crossed",
       "pit-crew.flag-green-held",
-      "pit-crew.flag-ten-to-go",
-      "pit-crew.flag-five-to-go",
       "pit-crew.flag-yellow-waving",
       "pit-crew.flag-caution-waving",
     ]);

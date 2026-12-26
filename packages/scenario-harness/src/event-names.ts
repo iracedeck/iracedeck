@@ -130,6 +130,21 @@ export const EVENT_TEMPLATES = [
     data: {} satisfies SimEventMap["traffic.rejoinTowed"]["data"],
   },
   {
+    name: "incidentAhead.raised",
+    description:
+      "A car has stopped or crashed on the road ahead (issue #1978): the first car you reach, how many are there, " +
+      "how far ahead, the corners in between and the corner it is in (null without corner data); " +
+      "trigger: crash (within your range) / entered-range (you came up to it)",
+    data: {
+      carIdx: 12,
+      carCount: 2,
+      distanceMeters: 640,
+      cornersAhead: 1,
+      corner: { name: "Eau Rouge", slug: "eau-rouge" },
+      trigger: "crash",
+    },
+  },
+  {
     name: "traffic.pitExit",
     description:
       'Leaving the pits, whether a car reaches the exit blend when you do (issue #1113) — first 3 s short of the end of pit road, or as you leave a stall nearer the end than that (or past it already when the landmarks arrive late); again only when a different verdict holds for two evaluations in a row before the end of the blend, and never after the merge warning ("Watch for cars.", traffic.pitExitMerge) — verdict: clear / traffic; seconds: the nearest car\'s arrival relative to yours (negative before), not spoken',
@@ -219,8 +234,6 @@ export const EVENT_TEMPLATES = [
     data: {},
   },
   { name: "flag.green-held.raised", description: "Green held (green imminent; pace car may still be out)", data: {} },
-  { name: "flag.ten-to-go.raised", description: "Ten laps to go", data: {} },
-  { name: "flag.five-to-go.raised", description: "Five laps to go", data: {} },
   { name: "flag.disqualify.raised", description: "Disqualified", data: {} },
   { name: "flag.furled.raised", description: "Furled black flag (warning)", data: {} },
   { name: "flag.furled.cleared", description: "Furled black flag cleared", data: {} },

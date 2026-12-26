@@ -39,6 +39,7 @@ import { FASTEST_LAP_EVENTS } from "./diff/fastest-lap.js";
 import { FLAGS_EVENTS } from "./diff/flags.js";
 import { FUEL_LAPS_LEFT_EVENTS } from "./diff/fuel-laps-left.js";
 import { GAPS_EVENTS } from "./diff/gaps.js";
+import { INCIDENT_AHEAD_EVENTS } from "./diff/incident-ahead.js";
 import { INCIDENTS_EVENTS } from "./diff/incidents.js";
 import { LAPS_EVENTS } from "./diff/laps.js";
 import { LEADER_WHITE_EVENTS } from "./diff/leader-white.js";
@@ -214,6 +215,7 @@ export const TICK_ORDER: readonly TickStage[] = [
     via: "pending",
     events: TRAFFIC_PIT_EXIT_EVENTS,
   },
+  { stage: "diffIncidentAhead", source: "diff/incident-ahead.ts", via: "pending", events: INCIDENT_AHEAD_EVENTS },
   // Sector start before the corner name (#1676). The two calls one tick sweeps
   // are published in the order their markers were crossed, a tie (a corner at
   // the sector line) to the sector call: `translator.ts` swaps them, after

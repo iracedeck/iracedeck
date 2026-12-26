@@ -71,8 +71,8 @@ function presetNames(kind: "session" | "telemetry"): string[] {
 /** Every session preset the harness ships, read from the folder, so a new one is judged too. */
 const SESSION_PRESETS = presetNames("session");
 
-/** The two race presets: the only sessions "Enough fuel to finish" is heard in. */
-const RACE_PRESETS = ["race", "race-oval"];
+/** The race presets: the only sessions "Enough fuel to finish" is heard in. */
+const RACE_PRESETS = ["race", "race-oval", "race-multi-class"];
 
 const RUN_ID = "fuel-countdown-run";
 const RACE_COVERED_ID = "fuel-race-covered";

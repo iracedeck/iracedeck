@@ -71,9 +71,10 @@ const PANEL_AUDITIONS: Readonly<Record<string, { panel: string; button: string }
  * buttons do not seed, so no button can make it speak. Their test lines say so
  * with the `Harness: mute` prefix, which is checked. The pitted-cars line
  * (#943), which ends on the same number, left the list when its buttons began
- * seeding a race order, as the pit-stop buttons do (#1756).
+ * seeding a race order, as the pit-stop buttons do (#1756), and the gained
+ * readout when the two retirement buttons did (#1874).
  */
-const MUTE_IN_HARNESS: readonly string[] = ["pit-crew.overtake-gained-position", "pit-crew.overtake-lost-position"];
+const MUTE_IN_HARNESS: readonly string[] = ["pit-crew.overtake-lost-position"];
 
 /**
  * Contracts whose test line opens with a setup press and names the button that
