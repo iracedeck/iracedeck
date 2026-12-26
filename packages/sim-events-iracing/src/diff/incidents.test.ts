@@ -744,29 +744,21 @@ describe("diffIncidents — what an announcement takes the place of (issue #1883
     ]);
   });
 
-  it("a count that drops while an incident settles changes neither its value nor what it replaces", () => {
-    const announced = drive();
+  it("a count that drops while an incident settles announces it there, and what follows is measured afresh", () => {
+    const d = drive();
 
-    announced.score(2_000, 1, IncidentFlags.RepOffTrack);
-    announced.count(5_000, 3, IncidentFlags.RepCollisionWithCar);
-    announced.resetCount(5_200);
-    announced.tick(5_000 + INCIDENT_BURST_QUIET_MS, {});
-    // The chain ended with the drop: the next is measured afresh.
-    announced.score(8_000, 1, IncidentFlags.RepOffTrack);
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.count(5_000, 3, IncidentFlags.RepCollisionWithCar);
+    d.resetCount(5_200);
+    // Inside what would have been the same burst, and the same chain.
+    d.score(5_400, 2, IncidentFlags.RepCollisionWithWorld);
 
-    expect(announced.announced()).toEqual([
+    expect(d.announced()).toEqual([
       { points: 1, replaces: null },
       { points: 4, replaces: 1 },
-      { points: 1, replaces: null },
+      { points: 2, replaces: null },
     ]);
-
-    const left = drive();
-
-    left.count(2_000, 4, IncidentFlags.RepCollisionWithCar);
-    left.resetCount(2_200);
-    left.tick(2_500, { IsOnTrack: false });
-
-    expect(left.unannounced()).toEqual([{ points: 4, replaces: null }]);
+    expect(d.unannounced()).toEqual([]);
   });
 
   it("values an unannounced heavy car contact as the track does: 2x on dirt", () => {

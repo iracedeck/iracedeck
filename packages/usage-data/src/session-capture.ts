@@ -418,11 +418,17 @@ export class SessionCapture {
     this.nextSampleAt = 0;
   }
 
-  /** The open race's counts; null while usage data is off or anything but a race is open. */
+  /**
+   * The open race's counts; null while usage data is off or anything but a race
+   * is open. A session whose kind the sim has not said yet may turn out to be a
+   * race, so it counts too; `raceEventsOf` asks the kind again at the end.
+   */
   private raceCounts(): RaceCounts | null {
-    if (!this.recorder.enabled || this.session?.descriptor.kind !== "race") return null;
+    if (!this.recorder.enabled || this.session === null) return null;
 
-    return this.session.raceCounts ?? null;
+    const { kind } = this.session.descriptor;
+
+    return kind === "race" || kind === null ? (this.session.raceCounts ?? null) : null;
   }
 
   private countPitStop(stop: UsagePitStop): void {

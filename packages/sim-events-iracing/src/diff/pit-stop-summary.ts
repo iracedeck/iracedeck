@@ -158,10 +158,16 @@ export function diffPitStopSummary(
   const speed = finite(telemetry.Speed);
   const standing = speed !== null && Math.abs(speed) <= PIT_STATUS_MOVEMENT_SPEED_MPS;
 
-  // In the box, or still where it stood in the box while the stall flag flickers.
-  const inBox = (stallVisit.driveIn && !stallVisit.departed) || (trip.inBox && standing);
+  const atBox = stallVisit.driveIn && !stallVisit.departed;
+  // In the box, or still where it stood in the box while the stall flag
+  // flickers. With the speed unread too, nothing says the car has left.
+  const inBox = atBox || (trip.inBox && (standing || speed === null));
 
-  if (inBox) {
+  if (inBox && !atBox && !standing) {
+    // It may be on its way, so nothing is gathered: the tick is a missed one.
+    trip.fuelMissed = true;
+    trip.requestsMissed = true;
+  } else if (inBox) {
     gather(trip, telemetry, standing);
   } else {
     // A tire request changed on the way back to the box is not service. The

@@ -756,6 +756,19 @@ describe("SessionCapture — race events (#1883)", () => {
     },
   );
 
+  it("counts from the start in a race whose kind the sim says only later", () => {
+    const { sim, open, drive, reports } = setup();
+
+    open(aDescriptor({ kind: null }));
+    sim.incident(2);
+    sim.pitStop({ refuelled: true, tiresChanged: false });
+    sim.descriptor = aDescriptor({ kind: "race" });
+    drive(3 * MINUTE);
+    sim.changeSession();
+
+    expect(reports[0].raceEvents).toEqual({ ...NONE, refuelStops: "1", incidents2x: "1-2" });
+  });
+
   it("starts the next session from zero, the last incident included", () => {
     const { sim, open, drive, reports } = setup();
 
