@@ -22,19 +22,23 @@ As a car arrives, the driver hears what matters about it once: that a faster cla
 
 1. **The gap is the crossing time:** how long ago the leading car passed the place where the trailing car is now, read in road order. #1199's spec chose it, and Session Info's track gaps (#1515, `track-gaps.ts`) already compute it outside races. #1981 builds on that and the shared `readGapAt`.
 2. **This replaces decision 1 of #1119's spec,** which subtracts the two cars' `CarIdxEstTime`. Each value is measured on the car's own class's reference lap, so the difference is about five seconds off between GTP and GTD at Monza, and another class is exactly #1119's case. #1113 as shipped avoids this with a curve per class, but answers another question: when a car reaches a fixed place.
-3. **The reader covers** the nearest car on each side, for #1199, and every faster-class car behind within #1119's widest notice window. For each it gives the gap, whether it is closing, and an approach id as #1199's spec defines it.
+3. **The reader covers** the nearest car on each side, for #1199, and every faster-class car behind within thirty seconds (or half a lap where that is less, since a car further back is measured as ahead). For each it gives the gap, whether it is closing, and an approach id. `getRoadCars()` returns it in races and, outside them, in the sessions Session Info's track gaps cover.
+   - **A stop is not a gap.** A car's time standing, crawling or on pit road never counts as distance to the car behind it, and the trend starts again after it.
+   - **An approach ends** when the car is more than 10 s away and at least 3 s further than the closest it came, so a car hovering around ten seconds stays one approach. It also ends when either car has been off the road (a tow, a disconnect, the garage) and when someone else drives the car. It survives a look at the replay. The id may change several times while a car falls away; only a change matters.
+   - **Known limit:** outside a race, a racing line that clips the pit approach (#1728) blanks the gaps for a few seconds.
 4. **One car, one introduction** (approved by Niklas on 2026-12-22). A car already announced as faster class, and not yet past, does not get the normal rating readout. The warning for a low rating is still spoken.
 5. **Neither call waits for the other's opt-in.** With #1119's call switched off, nothing was announced, so the rating readout is spoken as usual. What counts is that the line was spoken, not that the car qualified.
+6. **Several faster cars arriving together are called once, as a group** (Niklas, 2026-12-26). The group is the first car and every closing faster car behind it, each within about three seconds of the one ahead. The line says "Faster cars approaching.", with when the first car arrives. All of them count as called, so none gets a notice of its own, nor #1199's ordinary readout while it is behind. A car that joins later, within three seconds behind one already called, gets no first call unless the car it follows drops out. The last call is per car, as #1119's spec says.
 
 ## Rejected
 
 - **Leaving the two issues apart.** Each would build its own road measurement, and a faster car could get three lines in a few seconds.
-- **One combined line.** "Faster car, ten seconds" is useful far out; the rating matters close up.
+- **One combined line.** The faster class is useful before the car arrives; the rating matters close up.
 
 ## Out of scope
 
 - The periodic briefing on the cars around you (#1117) and the call after a pass (#944). They share the licence parser and clips, as #1199's spec says.
-- The blue-flag callouts, beyond #1119's hand-off to them.
+- The blue-flag callouts. #1119's last call does not wait for them.
 
 ## Testing
 

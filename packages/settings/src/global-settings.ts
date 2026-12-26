@@ -767,6 +767,22 @@ export const GlobalSettingsSchema = z
     profileForSessionKindQualifying: z.string().default("").catch(""),
     profileForSessionKindRace: z.string().default("").catch(""),
     profileForSessionKindReplay: z.string().default("").catch(""),
+    /**
+     * The decks the automatic profile switch leaves alone (issue #1969), empty
+     * by default so every deck switches, a new one included. The name is kept
+     * to show a deck that is unplugged. The key name is
+     * `PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY` in `@iracedeck/app-constants`; a
+     * test holds the two equal. It holds device ids and names, so the usage
+     * data never reports it (a list never is) and the Telemetry Snapshot
+     * records only how many there are (`snapshot-settings.ts`).
+     *
+     * `.catch([])` like every plain-value field here (#896): a damaged value
+     * drops this choice alone.
+     */
+    profileAutoSwitchExcludedDecks: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .default([])
+      .catch([]),
     // Every Race Engineer callout opt-in (#1350): declared in @iracedeck/callout-settings.
     ...calloutEnabledFields(),
   })

@@ -32,11 +32,12 @@
  * full-course caution silences nothing here (the epic spec's decision 6).
  *
  * **Halfway and a mark.** A mark that falls on the race's midpoint arrives
- * flagged `atHalfway`, right after the halfway event. It stays quiet while the
- * halfway call is going to be made, which says the same number, and is called
- * like any other when that call is switched off or the voice has no line for it
- * (`isHalfwayCalled`). So that nothing takes the number with it, the halfway call
- * has a family of its own and is not dropped as a mark is.
+ * flagged `atHalfway`, up to half a minute after the halfway event. It stays
+ * quiet when that call was made, which says the same number, and is called like
+ * any other when it was not: switched off, no line in the voice, or the driver
+ * out of the car at that moment (`isHalfwayCalled`). So that nothing takes the
+ * number with it, the halfway call has a family of its own and is not dropped as
+ * a mark is.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type {
@@ -71,7 +72,7 @@ export type RaceMarkContractDeps = {
 
 /** What the marks read besides: whether the halfway call speaks for a mark on the midpoint. */
 export type RaceCountdownContractDeps = RaceMarkContractDeps & {
-  /** True while the halfway call is switched on and the voice has a line for it. */
+  /** Whether the latest halfway event was called: its gates passed as it arrived and the voice has a line for it. */
   isHalfwayCalled: () => boolean;
 };
 
@@ -266,6 +267,24 @@ export const RACE_HALFWAY_SCENARIO_ID = "pit-crew.race-halfway";
 export const SCENARIO_ID_TO_RACE_HALFWAY_ID: Readonly<Record<string, RaceHalfwayCalloutId>> = {
   [RACE_HALFWAY_SCENARIO_ID]: "race-halfway",
 };
+
+/** Whether the latest halfway event was called; what a mark flagged `atHalfway` goes by. */
+let halfwayCalled = false;
+
+/** Remember whether the halfway event that just arrived is called; `registerPitCrew` starts it at `false`. */
+export function noteHalfwayCalled(called: boolean): void {
+  halfwayCalled = called;
+}
+
+/** Whether the latest halfway event was called. */
+export function wasHalfwayCalled(): boolean {
+  return halfwayCalled;
+}
+
+/** What the family remembers, for the Telemetry Snapshot (#1387): why a mark at halfway stayed quiet. A pure read. */
+export function readRaceMarksDebugState(): { halfwayCalled: boolean } {
+  return { halfwayCalled };
+}
 
 type HalfwayData = SimEventOf<"race.halfway.crossed">["data"];
 
