@@ -41,6 +41,9 @@ const MARKERS: CornerMarker[] = [
 
 type Car = { m: number; speed: number; surface: number };
 
+/** A state whose wait after the first tick is long over. */
+const settled = (): IncidentAheadState => ({ ...createIncidentAheadState(), notBefore: 0 });
+
 let slice: IncidentAheadState;
 let motion: TrafficArrivalState;
 let time: number;
@@ -49,7 +52,7 @@ let telemetry: Partial<TelemetryData>;
 let context: Partial<IncidentAheadContext>;
 
 beforeEach(() => {
-  slice = createIncidentAheadState();
+  slice = settled();
   motion = createTrafficArrivalState();
   time = 100;
   cars = [];
@@ -255,7 +258,7 @@ describe("diffIncidentAhead: range", () => {
     expect(run(10)).toEqual([]);
 
     // 800 m round: everything is within a kilometre.
-    slice = createIncidentAheadState();
+    slice = settled();
     motion = createTrafficArrivalState();
     context = { trackLengthMeters: 800 };
     cars[PLAYER]!.m = 1000;
@@ -346,6 +349,19 @@ describe("diffIncidentAhead: when it stays silent", () => {
     // Ahead of the player still when it counts.
     cars[3]!.m = 1400;
     expect(run(INCIDENT_GETAWAY_S + INCIDENT_CONFIRM_S)).toMatchObject([{ carIdx: 3, carCount: 1 }]);
+  });
+
+  it.each([
+    ["connects", () => createIncidentAheadState()],
+    ["comes back from a replay view", () => resetIncidentAheadForReplay(settled())],
+  ])("lets the grid get away when the plugin %s at the green", (_when, fresh) => {
+    slice = fresh();
+    cars[PLAYER]!.speed = 10;
+    [1, 2, 3].forEach((idx) => car(idx, 1010 + idx * 20, 0));
+    // The cars ahead take longer than a stop needs to be confirmed.
+    expect(run(INCIDENT_CONFIRM_S + 1)).toEqual([]);
+    [1, 2, 3].forEach((idx) => (cars[idx]!.speed = RACING));
+    expect(run(10)).toEqual([]);
   });
 
   it("keeps what it published through a tick it can't read", () => {

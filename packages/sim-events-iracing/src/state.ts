@@ -1648,7 +1648,10 @@ export type IncidentAheadState = {
   /** The slow cars, by `CarIdx`. */
   slow: Partial<Record<number, IncidentSlowCar>>;
   scenes: IncidentScene[];
-  /** `SessionTime` before which no car's slowness counts: the field is still getting away after a green. */
+  /**
+   * `SessionTime` before which no car's slowness counts: the field may still be
+   * getting away after a green. `null` = no tick to go by yet, so the next one sets it.
+   */
   notBefore: number | null;
 };
 

@@ -27,7 +27,7 @@ type Harness = {
   drive: (from: number, to: number, extra?: Partial<TelemetryData>) => void;
 };
 
-/** The player at 44 m/s, 900 m or so before Bathurst's Hell Corner, where car 1 stands. */
+/** The player at 30 m/s, 900 m or so before Bathurst's Hell Corner, where car 1 stands. */
 function start(sessionType = "Race"): Harness {
   const subscribers = new Map<string, TelemetryCallback>();
   const sessionInfo = {
@@ -59,7 +59,7 @@ function start(sessionType = "Race"): Harness {
     published,
     drive: (from, to, extra = {}) => {
       for (let t = from; t < to; t += DT) {
-        const pos = [5.9 + (44 * t) / TRACK_M, 6.05];
+        const pos = [5.9 + (30 * t) / TRACK_M, 6.05];
         const telemetry = {
           SessionTime: 1000 + t,
           SessionNum: 0,
@@ -72,7 +72,7 @@ function start(sessionType = "Race"): Harness {
           PlayerCarInPitStall: false,
           PlayerCarIdx: 0,
           PlayerTrackSurface: TrkLoc.OnTrack,
-          Speed: 44,
+          Speed: 30,
           Lap: Math.floor(pos[0]!) + 1,
           LapCompleted: Math.floor(pos[0]!),
           LapDistPct: pos[0]! % 1,
@@ -111,7 +111,7 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
   it.each(["Race", "Practice", "Open Qualify"])("is published once in a %s, with the corner's name", (sessionType) => {
     const { drive, published } = start(sessionType);
 
-    drive(0, 12);
+    drive(0, 16);
 
     expect(published).toEqual([
       {
@@ -128,7 +128,7 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
   it.each(["Lone Qualify", "Lone Practice"])("is not published in a %s", (sessionType) => {
     const { drive, published } = start(sessionType);
 
-    drive(0, 12);
+    drive(0, 16);
 
     expect(published).toEqual([]);
   });
@@ -136,7 +136,7 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
   it("is not published under a full-course caution", () => {
     const { drive, published } = start();
 
-    drive(0, 12, { SessionFlags: Flags.Caution | Flags.CautionWaving });
+    drive(0, 16, { SessionFlags: Flags.Caution | Flags.CautionWaving });
 
     expect(published).toEqual([]);
   });
@@ -144,14 +144,14 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
   it("is not published in a replay, nor a second time after a replay glance", () => {
     const { drive, published } = start();
 
-    drive(0, 6, { IsReplayPlaying: true, IsOnTrack: false });
+    drive(0, 4, { IsReplayPlaying: true, IsOnTrack: false });
     expect(published).toEqual([]);
 
-    drive(6, 11);
+    drive(4, 12);
     expect(published).toHaveLength(1);
 
-    drive(11, 13, { IsReplayPlaying: true, IsOnTrack: false });
-    drive(13, 18);
+    drive(12, 14, { IsReplayPlaying: true, IsOnTrack: false });
+    drive(14, 24);
     expect(published).toHaveLength(1);
   });
 });

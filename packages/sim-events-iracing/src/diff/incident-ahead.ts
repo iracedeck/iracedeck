@@ -31,7 +31,9 @@
  * on the player's road; before the green and under a full-course caution, when
  * the whole field is slow; and after the race. After the green, slowness counts
  * only from {@link INCIDENT_GETAWAY_S} on, so a standing start is no incident
- * while a stalled car still becomes one. A tick whose session type, session
+ * while a stalled car still becomes one. The same wait runs from the first tick
+ * there is to go by, after a connect or a replay view: the green may have come
+ * just before it, with the grid still standing. A tick whose session type, session
  * state or clock can't be read changes nothing. Replays never reach this diff.
  *
  * All times are `SessionTime`.
@@ -79,7 +81,10 @@ export const INCIDENT_UNREAD_GRACE_S = 1;
 /** Stopped cars within this distance (m) of each other are one incident. */
 export const INCIDENT_RADIUS_M = 200;
 
-/** How long (s) an incident with no car left is remembered. Longer than a car takes to confirm after a replay view. */
+/**
+ * How long (s) an incident with no car left is remembered. Longer than a car
+ * takes to confirm after a replay view: {@link INCIDENT_GETAWAY_S} and {@link INCIDENT_CONFIRM_S}.
+ */
 export const INCIDENT_LINGER_S = 10;
 
 /** How far ahead (m) an incident is in range, whatever the corners. */
@@ -88,7 +93,7 @@ export const INCIDENT_RANGE_M = 1000;
 /** How many corners ahead an incident is in range, however far that is. */
 export const INCIDENT_RANGE_CORNERS = 3;
 
-/** How long (s) after a green slowness does not count yet. */
+/** How long (s) slowness does not count yet after a green, and after the first tick since a connect or a replay view. */
 export const INCIDENT_GETAWAY_S = 5;
 
 /** The events {@link diffIncidentAhead} emits (issue #1499). */
@@ -144,6 +149,7 @@ export function diffIncidentAhead(
     return;
   }
 
+  slice.notBefore ??= now + INCIDENT_GETAWAY_S;
   followSlowCars(slice, motion, telemetry, context, now, runUnit);
 
   const { trackLengthMeters } = context;
