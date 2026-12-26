@@ -113,8 +113,8 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
   // since been superseded, stops before it touches another deck or newer state.
   let epoch = 0;
   const switched = new Map<string, SwitchedDeck>();
-  // The profile each switched deck was on when the user left it out.
-  const profileWhenLeftOut = new Map<string, string | undefined>();
+  // The profile last seen on each switched deck the user has left out.
+  const profileWhileLeftOut = new Map<string, string | undefined>();
   let unsubscribers: Array<() => void> = [];
 
   const resetSession = (): void => {
@@ -122,35 +122,45 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     appliedPass.clear();
     lastUnclassifiedType = "";
     switched.clear();
-    profileWhenLeftOut.clear();
+    profileWhileLeftOut.clear();
   };
 
   const isLeftOut = (deckId: string): boolean =>
     deps.getSettings().profileAutoSwitchExcludedDecks.some((deck) => deck.id === deckId);
 
-  // Turning a left-out deck back on switches it at once.
-  const noteLeftOut = (deckId: string): void => {
-    appliedPass.delete(deckId);
-
-    if (switched.has(deckId) && !profileWhenLeftOut.has(deckId)) {
-      profileWhenLeftOut.set(deckId, deps.getCurrentProfile(deckId));
-    }
-  };
-
   /**
-   * The profile to return a deck to. The one recorded at its first switch
-   * holds for the session, unless the user moved the deck while it was left
-   * out: then it is the profile they chose.
+   * The profile recorded at a deck's first switch is the one it returns to for
+   * the whole session, unless the user moves the deck while it is left out:
+   * then it is the profile they chose last.
    */
-  const profileToReturnTo = (deckId: string): string | undefined => {
-    const known = switched.get(deckId);
+  const followWhileLeftOut = (deckId: string): void => {
+    const record = switched.get(deckId);
+
+    if (!record) return;
+
     const current = deps.getCurrentProfile(deckId);
 
-    if (!known) return current;
+    if (profileWhileLeftOut.has(deckId) && current !== undefined && current !== profileWhileLeftOut.get(deckId)) {
+      switched.set(deckId, { ...record, previous: current });
+    }
 
-    const moved = profileWhenLeftOut.has(deckId) && current !== undefined && current !== profileWhenLeftOut.get(deckId);
+    profileWhileLeftOut.set(deckId, current);
+  };
 
-    return moved ? current : known.previous;
+  const noteLeftOut = (deckId: string): void => {
+    // Turning the deck back on then switches it at once.
+    appliedPass.delete(deckId);
+    followWhileLeftOut(deckId);
+  };
+
+  /** Look a last time at each deck that was left out and is on again. */
+  const noteTurnedOn = (): void => {
+    for (const deckId of [...profileWhileLeftOut.keys()]) {
+      if (isLeftOut(deckId)) continue;
+
+      followWhileLeftOut(deckId);
+      profileWhileLeftOut.delete(deckId);
+    }
   };
 
   const noteUnclassified = (): void => {
@@ -186,12 +196,13 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         continue;
       }
 
-      const first = !switched.has(deck.id);
-
-      const record: SwitchedDeck = { type: deck.type, previous: profileToReturnTo(deck.id) };
+      const known = switched.get(deck.id);
+      const record: SwitchedDeck = {
+        type: deck.type,
+        previous: known ? known.previous : deps.getCurrentProfile(deck.id),
+      };
 
       switched.set(deck.id, record);
-      profileWhenLeftOut.delete(deck.id);
 
       try {
         await deps.switchProfile(deck.id, manifestName, 0);
@@ -201,7 +212,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         // A deck whose first switch failed was never moved: forget it, so the
         // exit does not "return" it to a Default it never left. A record a later
         // switch has written since (the deck was turned off and on) stays.
-        if (first && switched.get(deck.id) === record) switched.delete(deck.id);
+        if (!known && switched.get(deck.id) === record) switched.delete(deck.id);
 
         logger.error(`Automatic profile switch failed: ${String(error)}`);
       }
@@ -226,6 +237,8 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
       }
 
       for (const { id } of settings.profileAutoSwitchExcludedDecks) noteLeftOut(id);
+
+      noteTurnedOn();
 
       const kind = deps.getSessionKind();
 
@@ -298,6 +311,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
 
   const onTerminated = (): void => {
     epoch += 1;
+    noteTurnedOn();
 
     const decks = [...switched];
 

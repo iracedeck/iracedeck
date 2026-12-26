@@ -555,6 +555,43 @@ describe("createSessionProfileReactor", () => {
       expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Race SD"]]);
     });
 
+    it("notices a move the user undid while the deck was off", async () => {
+      const h = harness({ kind: "race" });
+
+      h.state.current.set("sd-1", "iRaceDeck Default SD");
+      await h.tick();
+      h.state.settings = leaveOut(SD);
+      await h.tick();
+      h.state.current.set("sd-1", "iRaceDeck Car Selector SD");
+      await h.tick();
+      h.state.current.set("sd-1", "iRaceDeck Race SD");
+      h.state.settings = settingsWith();
+      await h.tick();
+      h.switchProfile.mockClear();
+      await h.exit();
+
+      expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Race SD"]]);
+    });
+
+    it.each([
+      ["with a tick before the exit", 1],
+      ["right before the exit", 0],
+    ])("returns a moved deck turned back on without a new switch, %s", async (_, ticks) => {
+      const h = harness({ kind: "race" });
+
+      h.state.current.set("sd-1", "iRaceDeck Default SD");
+      await h.tick();
+      h.state.settings = leaveOut(SD);
+      await h.tick();
+      h.state.current.set("sd-1", "iRaceDeck Car Selector SD");
+      h.state.settings = settingsWith({ profileForSessionKindRace: "" });
+      await h.tick(ticks);
+      h.switchProfile.mockClear();
+      await h.exit();
+
+      expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Car Selector SD"]]);
+    });
+
     it("keeps the first profile for a deck turned off and on again while its own switch is in flight", async () => {
       const h = harness({ kind: "race" });
       let fail: ((error: Error) => void) | undefined;
