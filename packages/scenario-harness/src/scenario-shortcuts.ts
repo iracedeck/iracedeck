@@ -4976,7 +4976,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'A car of a faster class closes to 10 s behind you: "Faster car closing, ten seconds." Cuts a background line in flight, a gap call for example, and waits up to 4 s behind any other.',
     event: "traffic.fasterClassClosing",
-    data: { carIdx: 7, call: "notice", seconds: 10, followers: [] },
+    data: { carIdx: 7, approachId: 1, call: "notice", seconds: 10, followers: [] },
   },
   {
     id: "traffic-faster-class-notice-group",
@@ -4985,7 +4985,16 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'Three cars of a faster class arrive together, the first 10 s behind you: "Faster cars closing, ten seconds." One call for them all.',
     event: "traffic.fasterClassClosing",
-    data: { carIdx: 7, call: "notice", seconds: 10, followers: [8, 9] },
+    data: {
+      carIdx: 7,
+      approachId: 1,
+      call: "notice",
+      seconds: 10,
+      followers: [
+        { carIdx: 8, approachId: 1 },
+        { carIdx: 9, approachId: 1 },
+      ],
+    },
   },
   {
     id: "traffic-faster-class-notice-late",
@@ -4994,7 +5003,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The same first call for a car met late, 5 s behind you, as after a pit stop: "Faster car closing, five seconds."',
     event: "traffic.fasterClassClosing",
-    data: { carIdx: 7, call: "notice", seconds: 5, followers: [] },
+    data: { carIdx: 7, approachId: 1, call: "notice", seconds: 5, followers: [] },
   },
   {
     id: "traffic-faster-class-follow-up",
@@ -5003,8 +5012,57 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The car is still closing at about 3 s: "Faster car, three seconds." The last call before the blue flag. Silent for 5 s after the Blue callout was spoken.',
     event: "traffic.fasterClassClosing",
-    data: { carIdx: 7, call: "followUp", seconds: 3, followers: [] },
+    data: { carIdx: 7, approachId: 1, call: "followUp", seconds: 3, followers: [] },
   },
+  // `closingCar.entered` directly (issue #1199): when a car is offered is the
+  // translator's, tested there. The server stamps a fresh `approachId` on each
+  // publish, so every press is a new approach. The three are the issue's own
+  // examples, one per band.
+  atRacingSpeed({
+    id: "closing-car-readout",
+    category: "Closing Car",
+    label: "B licence, 3.10, behind",
+    description:
+      '"Car behind, B licence, safety rating three point one. iRating four point four K." The lowest-priority line there is: waits for the radio and cuts nothing. The iRating is left out while Add the driver\'s iRating is off.',
+    event: "closingCar.entered",
+    data: {
+      side: "behind",
+      carIdx: 12,
+      approachId: 1,
+      driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
+      gapSeconds: 1.8,
+    },
+  }),
+  atRacingSpeed({
+    id: "closing-car-careful",
+    category: "Closing Car",
+    label: "C licence, 2.30, ahead",
+    description:
+      '"Car ahead, C licence, safety rating two point three. Be careful with that car. iRating six hundred." The warning for a rating from 2.00 to 2.49. The iRating is left out while Add the driver\'s iRating is off.',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      driver: { licenseClass: "c", safetyRatingHundredths: 230, irating: 600 },
+      gapSeconds: 1.8,
+    },
+  }),
+  atRacingSpeed({
+    id: "closing-car-low",
+    category: "Closing Car",
+    label: "A licence, 1.60, behind",
+    description:
+      '"Car behind, A licence, safety rating one point six. Their safety rating is low. Watch out. iRating two K." The warning for a rating below 2.00. The iRating is left out while Add the driver\'s iRating is off.',
+    event: "closingCar.entered",
+    data: {
+      side: "behind",
+      carIdx: 12,
+      approachId: 1,
+      driver: { licenseClass: "a", safetyRatingHundredths: 160, irating: 1960 },
+      gapSeconds: 1.8,
+    },
+  }),
   // The rejoin detector itself (issue #1113): a field of three cars in two
   // classes driven through the translator, so the verdicts, the numbers and
   // when each is said are the detector's decisions, not a payload. The pit
