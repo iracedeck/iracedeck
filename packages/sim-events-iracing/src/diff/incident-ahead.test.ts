@@ -367,6 +367,17 @@ describe("diffIncidentAhead: gaps in the ticks", () => {
     expect(run(10)).toMatchObject([{ carIdx: 2 }]);
   });
 
+  it("lets a place go while the cars can't be read", () => {
+    car(1, 1900, 0);
+    expect(run(4)).toHaveLength(1);
+    telemetry = { CarIdxTrackSurface: undefined };
+    run(INCIDENT_LINGER_S + 2);
+    telemetry = {};
+    delete cars[1];
+    car(2, 1900, 0);
+    expect(run(4)).toMatchObject([{ carIdx: 2 }]);
+  });
+
   it("starts again when the clock has run backwards", () => {
     time = 3000;
     run(1);

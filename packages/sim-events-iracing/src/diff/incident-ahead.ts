@@ -315,11 +315,11 @@ function lapFractionAhead(from: number, to: number): number {
   return (((to - from) % 1) + 1) % 1;
 }
 
-/** Keeps the places where a used car still is, and forgets the others in time. */
+/** Keeps the places where a used car is read this tick, and forgets the others in time. */
 function followPlaces(slice: IncidentAheadState, now: number, trackLengthMeters: number): void {
   const usedCars = Object.keys(slice.used)
     .map((idx) => slice.slow[Number(idx)])
-    .filter((car) => car !== undefined);
+    .filter((car) => car?.lastSlowAt === now) as IncidentSlowCar[];
 
   slice.places = slice.places.filter((place) => {
     if (usedCars.some((car) => apartMeters(car.pct, place.pct, trackLengthMeters) <= INCIDENT_RADIUS_M)) {
