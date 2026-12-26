@@ -14,7 +14,7 @@ import {
 } from "./sender.js";
 import { accepted, aSessionReport, createFakeFetch, ID_A, json } from "./usage-service-fakes.test-support.js";
 
-const ENVELOPE = { schema: 1 as const, installReports: [], sessionReports: [aSessionReport()] };
+const ENVELOPE = { schema: 2 as const, installReports: [], sessionReports: [aSessionReport()] };
 
 describe("the endpoint URLs", () => {
   it("a release build posts to iracedeck.com", () => {

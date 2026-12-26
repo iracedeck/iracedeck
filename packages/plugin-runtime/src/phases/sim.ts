@@ -120,7 +120,8 @@ export function initSim(core: Core, trackData: TrackData): Sim {
  * used, so building it subscribes nothing and adds no startup call. The session
  * descriptor, the on-track read and the after-tick hook are the translator's;
  * a session change is the bus's `session.changed` (so the translator's identity
- * rule decides a boundary, #1509); the sim's exit is the app monitor's; the
+ * rule decides a boundary, #1509), and an incident and a pit stop are the bus's
+ * `incident.occurred` and `pitStop.completed` (#1883); the sim's exit is the app monitor's; the
  * connection is the controller's; and the unit system is `deck-iracing`'s
  * `unitSystemOf` over the controller's current telemetry
  * (`getCurrentTelemetry()`, spec §5.4), null before there is any (or while it
@@ -141,6 +142,8 @@ export function createUsageSim(core: Pick<Core, "bus" | "controller">): UsageSim
     },
     onTick: (listener) => onTranslatorTick(listener),
     onSessionChanged: (listener) => core.bus.subscribe("session.changed", () => listener()),
+    onIncident: (listener) => core.bus.subscribe("incident.occurred", ({ data }) => listener(data)),
+    onPitStop: (listener) => core.bus.subscribe("pitStop.completed", ({ data }) => listener(data)),
     onSimTerminated: (listener) => onIRacingTerminated(listener),
   };
 }

@@ -189,11 +189,17 @@ describe("initSim", () => {
         "getUnitSystem",
         "isConnected",
         "isPlayerOnTrack",
+        "onIncident",
+        "onPitStop",
         "onSessionChanged",
         "onSimTerminated",
         "onTick",
       ]);
-      expect(callLog.filter((n) => /Descriptor|OnTrack|Telemetry|Connection|session\.changed/.test(n))).toEqual([]);
+      expect(
+        callLog.filter((n) =>
+          /Descriptor|OnTrack|Telemetry|Connection|session\.changed|incident\.occurred|pitStop\.completed/.test(n),
+        ),
+      ).toEqual([]);
     });
 
     it("reads the session descriptor and the on-track state from the translator", () => {
@@ -259,6 +265,28 @@ describe("initSim", () => {
       expect(subscriptions.map(([name]) => name)).toEqual(["session.changed"]);
       subscriptions[0][1]({ name: "session.changed", payload: { from: 1, to: 2 } });
       expect(calls).toEqual([[]]);
+    });
+
+    it.each([
+      ["onIncident", "incident.occurred", { points: 4, replaces: 1 }],
+      ["onPitStop", "pitStop.completed", { refuelled: true, tiresChanged: null }],
+    ] as const)("%s follows the bus's %s, handing on its payload (#1883)", (member, name, data) => {
+      const off = (): void => undefined;
+      const subscriptions: [string, (event: unknown) => void][] = [];
+      const bus = {
+        subscribe: (event: string, handler: (event: unknown) => void) => {
+          subscriptions.push([event, handler]);
+
+          return off;
+        },
+      };
+      const sim = createUsageSim({ bus: bus as never, controller: undefined as never });
+      const heard: unknown[] = [];
+
+      expect(sim[member]((payload: unknown) => heard.push(payload))).toBe(off);
+      expect(subscriptions.map(([event]) => event)).toEqual([name]);
+      subscriptions[0][1]({ event: name, data });
+      expect(heard).toEqual([data]);
     });
 
     it.each([

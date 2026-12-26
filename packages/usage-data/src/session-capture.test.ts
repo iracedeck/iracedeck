@@ -1,5 +1,5 @@
 import type { SessionDescriptor } from "@iracedeck/event-bus";
-import { type SessionReportV1, SessionReportV1Schema } from "@iracedeck/usage-report";
+import { type SessionReportV2, SessionReportV2Schema } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
 
 import type { DayAggregate } from "./day-aggregate.js";
@@ -22,7 +22,7 @@ function setup(start?: number, recorderOptions: Partial<UsageRecorderOptions> = 
   const clock = createFakeClock(start);
   const sim = createFakeSim();
   const recorder = createRecorder(clock, recorderOptions);
-  const reports: SessionReportV1[] = [];
+  const reports: SessionReportV2[] = [];
   const capture = new SessionCapture({ sim, clock, recorder, onReport: (report) => reports.push(report) });
   const stop = capture.start();
 
@@ -179,7 +179,7 @@ describe("SessionCapture — boundaries", () => {
   it("stop() unsubscribes every listener", () => {
     const { sim, stop } = setup();
 
-    expect(sim.listenerCount()).toBe(3);
+    expect(sim.listenerCount()).toBe(5);
     stop();
     expect(sim.listenerCount()).toBe(0);
   });
@@ -357,7 +357,7 @@ describe("SessionCapture — what is reported", () => {
   });
 
   it("reports driven `none` under a minute, 5 from a minute, and 10 just past five minutes", () => {
-    const drivenAfter = (ms: number): SessionReportV1["driven"] => {
+    const drivenAfter = (ms: number): SessionReportV2["driven"] => {
       const run = setup();
 
       run.open();
@@ -452,8 +452,15 @@ describe("SessionCapture — what is reported", () => {
       track: { id: "341", name: "Adelaide Street Circuit", config: "Grand Prix" },
       car: { id: "67" },
       carClass: "GT3",
+      raceEvents: {
+        refuelStops: "none",
+        tireStops: "none",
+        incidents1x: "none",
+        incidents2x: "none",
+        incidents4x: "none",
+      },
     });
-    expect(SessionReportV1Schema.safeParse(reports[0]).success).toBe(true);
+    expect(SessionReportV2Schema.safeParse(reports[0]).success).toBe(true);
   });
 
   it("sends a null car as null", () => {
@@ -566,7 +573,7 @@ describe("SessionCapture — the lap limit (#1933)", () => {
 
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatchObject({ scheduled, scheduledLaps });
-    expect(SessionReportV1Schema.safeParse(reports[0]).success).toBe(true);
+    expect(SessionReportV2Schema.safeParse(reports[0]).success).toBe(true);
   });
 
   it("persists the lap limit with the open session, so a restored session reports it", () => {
@@ -578,6 +585,219 @@ describe("SessionCapture — the lap limit (#1933)", () => {
     const outcome = finishSession({ ...restored, everOnTrack: true }, restored.openedAt + 3 * MINUTE);
 
     expect(outcome).toMatchObject({ kind: "reported", report: { scheduled: "laps-only", scheduledLaps: 30 } });
+  });
+});
+
+describe("SessionCapture — race events (#1883)", () => {
+  const NONE = {
+    refuelStops: "none",
+    tireStops: "none",
+    incidents1x: "none",
+    incidents2x: "none",
+    incidents4x: "none",
+  };
+
+  /** The race events reported of a session in which `during` happened. */
+  const eventsOf = (during: (run: ReturnType<typeof setup>) => void, descriptor?: SessionDescriptor) => {
+    const run = setup();
+
+    run.open(descriptor);
+    run.drive(3 * MINUTE);
+    during(run);
+    run.sim.changeSession();
+    expect(run.reports).toHaveLength(1);
+
+    return run.reports[0].raceEvents;
+  };
+
+  const times = (count: number, run: () => void): void => {
+    for (let i = 0; i < count; i += 1) run();
+  };
+
+  it.each([
+    [0, "none"],
+    [1, "1"],
+    [2, "2"],
+    [3, "3+"],
+    [7, "3+"],
+  ] as const)("%d stops are %s, fuel and tires each on its own", (count, range) => {
+    const fuel = eventsOf(({ sim }) => times(count, () => sim.pitStop({ refuelled: true, tiresChanged: false })));
+    const tires = eventsOf(({ sim }) => times(count, () => sim.pitStop({ refuelled: false, tiresChanged: true })));
+
+    expect(fuel).toEqual({ ...NONE, refuelStops: range });
+    expect(tires).toEqual({ ...NONE, tireStops: range });
+  });
+
+  it("a stop that took both counts in both", () => {
+    expect(eventsOf(({ sim }) => sim.pitStop({ refuelled: true, tiresChanged: true }))).toEqual({
+      ...NONE,
+      refuelStops: "1",
+      tireStops: "1",
+    });
+  });
+
+  it("one stop whose reading was missing makes that field null for the race, and leaves the other", () => {
+    const events = eventsOf(({ sim }) => {
+      sim.pitStop({ refuelled: true, tiresChanged: true });
+      sim.pitStop({ refuelled: null, tiresChanged: true });
+      sim.pitStop({ refuelled: true, tiresChanged: true });
+    });
+
+    expect(events).toEqual({ ...NONE, refuelStops: null, tireStops: "3+" });
+  });
+
+  it.each([
+    [0, "none"],
+    [1, "1-2"],
+    [2, "1-2"],
+    [3, "3+"],
+    [9, "3+"],
+  ] as const)("%d incidents of one value are %s, each value on its own", (count, range) => {
+    for (const [points, field] of [
+      [1, "incidents1x"],
+      [2, "incidents2x"],
+      [4, "incidents4x"],
+    ] as const) {
+      expect(eventsOf(({ sim }) => times(count, () => sim.incident(points)))).toEqual({ ...NONE, [field]: range });
+    }
+  });
+
+  it("an incident of another value is in no field", () => {
+    expect(eventsOf(({ sim }) => sim.incident(3))).toEqual(NONE);
+  });
+
+  it("a 1x that grew to 4x counts once, at 4x, one step or two", () => {
+    expect(
+      eventsOf(({ sim }) => {
+        sim.incident(1);
+        sim.incident(4, 1);
+      }),
+    ).toEqual({ ...NONE, incidents4x: "1-2" });
+    expect(
+      eventsOf(({ sim }) => {
+        sim.incident(1);
+        sim.incident(2, 1);
+        sim.incident(4, 2);
+      }),
+    ).toEqual({ ...NONE, incidents4x: "1-2" });
+  });
+
+  it("an upgrade takes back its own step and no other incident of that value", () => {
+    const events = eventsOf(({ sim }) => {
+      times(3, () => sim.incident(1));
+      sim.incident(4, 1);
+    });
+
+    expect(events).toEqual({ ...NONE, incidents1x: "1-2", incidents4x: "1-2" });
+  });
+
+  it("an upgrade whose first step came before the capture counts at 4x and takes nothing back; a later 1x counts", () => {
+    const { sim, open, drive, reports } = setup();
+
+    sim.incident(1);
+    open();
+    drive(3 * MINUTE);
+    sim.incident(4, 1);
+    sim.incident(1);
+    sim.changeSession();
+
+    expect(reports[0].raceEvents).toEqual({ ...NONE, incidents1x: "1-2", incidents4x: "1-2" });
+  });
+
+  it("an upgrade of an unseen step never takes back an earlier incident of another value", () => {
+    const { sim, open, drive, reports } = setup();
+
+    open();
+    drive(3 * MINUTE);
+    sim.incident(2);
+    sim.incident(4, 1);
+    sim.changeSession();
+
+    expect(reports[0].raceEvents).toEqual({ ...NONE, incidents2x: "1-2", incidents4x: "1-2" });
+  });
+
+  it.each(["test", "practice", "qualifying", "replay", null] as const)(
+    "a %s session reports null, whatever happened in it",
+    (kind) => {
+      const events = eventsOf(({ sim }) => {
+        sim.incident(4);
+        sim.pitStop({ refuelled: true, tiresChanged: true });
+      }, aDescriptor({ kind }));
+
+      expect(events).toBeNull();
+    },
+  );
+
+  it("starts the next session from zero, the last incident included", () => {
+    const { sim, open, drive, reports } = setup();
+
+    open();
+    drive(3 * MINUTE);
+    times(3, () => sim.incident(1));
+    sim.pitStop({ refuelled: null, tiresChanged: true });
+    sim.changeSession();
+    // Between the sessions: in neither.
+    sim.incident(2);
+    open();
+    drive(3 * MINUTE);
+    // Replaces a 1x the second capture never saw.
+    sim.incident(4, 1);
+    sim.changeSession();
+
+    expect(reports.map((report) => report.raceEvents)).toEqual([
+      { ...NONE, refuelStops: null, tireStops: "1", incidents1x: "3+" },
+      { ...NONE, incidents4x: "1-2" },
+    ]);
+  });
+
+  it("counts nothing while usage data is off, and starts from zero when it is turned on", () => {
+    const { sim, open, drive, recorder, capture, reports } = setup();
+
+    open();
+    drive(3 * MINUTE);
+    sim.incident(1);
+    recorder.enabled = false;
+    sim.incident(1);
+    sim.pitStop({ refuelled: true, tiresChanged: true });
+    expect(capture.openSession?.raceCounts).toMatchObject({ incidents1x: 1, refuelStops: 0 });
+
+    capture.discard();
+    recorder.enabled = true;
+    drive(3 * MINUTE);
+    sim.changeSession();
+
+    expect(reports).toHaveLength(1);
+    expect(reports[0].raceEvents).toEqual(NONE);
+  });
+
+  it("survives a crash with the open session: the restored session reports what was counted", () => {
+    const { sim, open, drive, capture } = setup();
+
+    open();
+    drive(3 * MINUTE);
+    sim.incident(2);
+    sim.pitStop({ refuelled: true, tiresChanged: null });
+
+    const persisted = OpenSessionSchema.parse(JSON.parse(JSON.stringify(capture.openSession)));
+    const fresh = setup();
+
+    fresh.capture.closeRestored(persisted);
+
+    expect(fresh.reports[0].raceEvents).toEqual({ ...NONE, refuelStops: "1", tireStops: null, incidents2x: "1-2" });
+  });
+
+  it("reports a race a version before this one left open with null, never as none", () => {
+    const { open, drive, capture } = setup();
+
+    open();
+    drive(3 * MINUTE);
+
+    const { raceCounts: _, ...older } = capture.openSession!;
+    const fresh = setup();
+
+    fresh.capture.closeRestored(OpenSessionSchema.parse(JSON.parse(JSON.stringify(older))));
+
+    expect(fresh.reports[0]).toMatchObject({ kind: "race", raceEvents: null });
   });
 });
 
@@ -665,7 +885,7 @@ describe("SessionCapture — the session length key", () => {
     expect(busy.recorder.aggregate.presses[0].count).toBe(50);
     expect(busy.capture.openSession).toEqual(quiet.capture.openSession);
     expect(Object.keys(OpenSessionSchema.shape).sort()).toEqual(
-      ["descriptor", "drivenMs", "everOnTrack", "lastSampleAt", "openedAt"].sort(),
+      ["descriptor", "drivenMs", "everOnTrack", "lastSampleAt", "openedAt", "raceCounts"].sort(),
     );
 
     for (const run of [quiet, busy]) {

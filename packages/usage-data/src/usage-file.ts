@@ -29,8 +29,10 @@ import {
   type InstallReportV1,
   InstallReportV1Schema,
   SessionReportV1Schema,
-  type UsageEnvelopeV1,
-  UsageEnvelopeV1Schema,
+  type SessionReportV2,
+  SessionReportV2Schema,
+  type UsageEnvelope,
+  UsageEnvelopeSchema,
 } from "@iracedeck/usage-report";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
@@ -73,9 +75,25 @@ const RetiredIdSchema = z.object({ id: InstallIdSchema, retiredOn: DateSchema })
 /** An id no longer reported under, remembered so Delete my data can still erase it (spec §5.1). */
 export type RetiredId = z.output<typeof RetiredIdSchema>;
 
-const QueuedSessionSchema = z.object({ queuedOn: DateSchema, report: SessionReportV1Schema }).strict();
+const QueuedSessionSchema = z.object({ queuedOn: DateSchema, report: SessionReportV2Schema }).strict();
 
-const LastSentSchema = z.object({ date: DateSchema, envelope: UsageEnvelopeV1Schema }).strict();
+/** A session report 3.11 queued (schema 1), as the version this client sends: what its race held was never recorded (#1883). */
+const LiftedSessionReportSchema = SessionReportV1Schema.transform((report): SessionReportV2 => ({
+  ...report,
+  raceEvents: null,
+}));
+
+/**
+ * A queued session as a stored file may hold it. Lifted here, as the file is
+ * read, and never while an envelope is packed: a sent note is taken off the
+ * queue by identity (`removeSent`), which a copy made at packing would defeat.
+ */
+const StoredQueuedSessionSchema = z
+  .object({ queuedOn: DateSchema, report: z.union([SessionReportV2Schema, LiftedSessionReportSchema]) })
+  .strict();
+
+/** In either envelope version: it is shown as it was sent, never sent again. */
+const LastSentSchema = z.object({ date: DateSchema, envelope: UsageEnvelopeSchema }).strict();
 
 /** The file as it is written. Every field is also read on its own (see the module comment). */
 export const UsageFileSchema = z
@@ -111,7 +129,7 @@ export interface UsageState {
   openSession: OpenSession | null;
   queue: UsageQueue;
   traits: TraitTallies;
-  lastSent: { readonly date: string; readonly envelope: UsageEnvelopeV1 } | null;
+  lastSent: { readonly date: string; readonly envelope: UsageEnvelope } | null;
   stoppedForVersion: string | null;
   nextSendAt: number | null;
 }
@@ -254,7 +272,7 @@ export function parseUsageFile(raw: Record<string, unknown>, today: string): Par
   const dropped: string[] = [];
   const queueRaw = raw.queue !== null && typeof raw.queue === "object" ? (raw.queue as Record<string, unknown>) : {};
   const installReports = reportsIn<InstallReportV1>(queueRaw.installReports, InstallReportV1Schema);
-  const sessionReports = reportsIn<QueuedSession>(queueRaw.sessionReports, QueuedSessionSchema);
+  const sessionReports = reportsIn<QueuedSession>(queueRaw.sessionReports, StoredQueuedSessionSchema);
 
   const state: UsageState = {
     installId: field(raw, "installId", InstallIdSchema.nullable(), null, dropped),

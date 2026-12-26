@@ -6,6 +6,9 @@
  * event (its mode and its reportable settings), so `iracing-actions`' catalog
  * test can hold each action's descriptor to what usage data would report for
  * it. No production source outside this package calls it, which is why it is
- * not on the barrel. Nothing here imports `vitest`.
+ * not on the barrel. `WITHHELD_CALLOUTS` is here for the same reason, so
+ * `plugin-runtime` can hold it to the registered catalog (#1883). Nothing here
+ * imports `vitest`.
  */
+export { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
 export { describeContext } from "./with-usage-counting.js";

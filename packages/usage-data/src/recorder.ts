@@ -40,7 +40,7 @@ import {
   type ReportableValues,
   scheduledLengthOf,
   type SessionLengthKey,
-  type SessionReportV1,
+  type SessionReportV2,
 } from "@iracedeck/usage-report";
 
 import {
@@ -62,6 +62,7 @@ import { deviceModelSlug } from "./device-model.js";
 import { type Clock, DAY_MS, utcDateOf, utcDateStart } from "./time.js";
 import { createTraitTallies, tallySession, type TraitTallies } from "./trait-tallies.js";
 import type { UsageSources } from "./types.js";
+import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
 
 /** The error kind prefix of a raised warning banner: `warning:<id>`, or `warning:other`. */
 export const WARNING_ERROR_KIND = "warning";
@@ -399,9 +400,13 @@ export class UsageRecorder implements UsageCounter {
     this.changed();
   }
 
-  /** A callout started on the Voice bus: its contract id when it is a known slug, otherwise `other`. */
+  /**
+   * A callout started on the Voice bus: its contract id when it is a known slug,
+   * otherwise `other`. One about an incident or a pit stop is not counted at
+   * all, not even as `other` ({@link WITHHELD_CALLOUTS}, #1883).
+   */
   callout(contractId: string): void {
-    if (!this.enabled) return;
+    if (!this.enabled || WITHHELD_CALLOUTS.has(contractId)) return;
 
     this.rollIfDayChanged();
 
@@ -485,7 +490,7 @@ export class UsageRecorder implements UsageCounter {
    * tallies. The scheduled tally is the bucket of the report's minutes
    * (`scheduledLengthOf`), the value the session's counts were keyed by.
    */
-  sessionReported(report: SessionReportV1): void {
+  sessionReported(report: SessionReportV2): void {
     if (!this.enabled) return;
 
     this.rollIfDayChanged();

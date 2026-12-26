@@ -51,6 +51,20 @@ export interface KeyedUsageActionDescriptor extends UsageActionDescriptor {
   readonly key: string;
 }
 
+/** One of the player's own incidents, as the catalog's `incident.occurred` reports it (#1883). */
+export interface UsageIncident {
+  /** What the sim scores it. */
+  readonly points: number;
+  /** The points already reported for this same incident, which grew worse; null for a new one. */
+  readonly replaces: number | null;
+}
+
+/** What one of the player's own pit stops did, as the catalog's `pitStop.completed` reports it; null where the sim did not say (#1883). */
+export interface UsagePitStop {
+  readonly refuelled: boolean | null;
+  readonly tiresChanged: boolean | null;
+}
+
 /**
  * The one interface usage data reads the sim through (spec §5.4). Built by
  * `plugin-runtime`'s `initSim` beside `HostSim`; a separate interface per
@@ -68,6 +82,10 @@ export interface UsageSim {
   onTick(listener: () => void): () => void;
   /** Each session change, as the catalog's `session.changed` reports it. */
   onSessionChanged(listener: () => void): () => void;
+  /** Each of the player's own incidents (#1883). */
+  onIncident(listener: (incident: UsageIncident) => void): () => void;
+  /** Each pit stop the player drove into and out of (#1883). */
+  onPitStop(listener: (stop: UsagePitStop) => void): () => void;
   /** Each time the sim exits. */
   onSimTerminated(listener: () => void): () => void;
 }

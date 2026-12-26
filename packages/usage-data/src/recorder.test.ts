@@ -1,10 +1,11 @@
 import { silentLogger } from "@iracedeck/logger";
-import type { SessionReportV1 } from "@iracedeck/usage-report";
+import type { SessionReportV2 } from "@iracedeck/usage-report";
 import { describe, expect, it, vi } from "vitest";
 
 import { createDayAggregate, DayAggregateSchema } from "./day-aggregate.js";
 import type { ContextAppearance } from "./recorder.js";
 import { createFakeClock, createRecorder, NOON_MONDAY } from "./usage-fakes.test-support.js";
+import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
 
 const appearance = (overrides: Partial<ContextAppearance> = {}): ContextAppearance => ({
   context: "ctx-1",
@@ -17,7 +18,7 @@ const appearance = (overrides: Partial<ContextAppearance> = {}): ContextAppearan
   ...overrides,
 });
 
-const report = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => ({
+const report = (overrides: Partial<SessionReportV2> = {}): SessionReportV2 => ({
   week: "2026-11-30",
   sim: "iracing",
   eventType: "official",
@@ -29,6 +30,7 @@ const report = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => ({
   track: { id: "341", name: "Adelaide", config: "" },
   car: { id: "67" },
   carClass: "GT3",
+  raceEvents: null,
   ...overrides,
 });
 
@@ -80,6 +82,22 @@ describe("UsageRecorder — counts and the session length key", () => {
       { callout: "pit-crew.flag-blue", length: "no-session", count: 1 },
       { callout: "other", length: "no-session", count: 2 },
     ]);
+  });
+
+  it("counts no callout of an incident or a pit stop, not even as `other`, in the catalog's list or not (#1883)", () => {
+    const withheld = [...WITHHELD_CALLOUTS];
+    const known = createRecorder(createFakeClock(), { calloutIds: [...withheld, "spotter.clear"] });
+    const unknown = createRecorder(createFakeClock());
+
+    for (const recorder of [known, unknown]) {
+      for (const id of withheld) recorder.callout(id);
+
+      expect(recorder.aggregate.callouts).toEqual([]);
+    }
+
+    // Control: the same recorder counts any other callout.
+    known.callout("spotter.clear");
+    expect(known.aggregate.callouts).toEqual([{ callout: "spotter.clear", length: "no-session", count: 1 }]);
   });
 
   it("names a boundary report `name` or `name:subKey`, and anything off-grammar safely", () => {

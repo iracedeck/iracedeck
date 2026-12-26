@@ -8,7 +8,7 @@ import type { SessionDescriptor } from "@iracedeck/event-bus";
 
 import { UsageRecorder, type UsageRecorderOptions } from "./recorder.js";
 import type { Clock } from "./time.js";
-import type { UsageSim } from "./types.js";
+import type { UsageIncident, UsagePitStop, UsageSim } from "./types.js";
 
 /** 2026-11-30 (a Monday) 12:00 UTC. */
 export const NOON_MONDAY = Date.parse("2026-11-30T12:00:00Z");
@@ -56,6 +56,8 @@ export interface FakeUsageSim extends UsageSim {
   connectedReads: number;
   tick(): void;
   changeSession(): void;
+  incident(points: number, replaces?: number | null): void;
+  pitStop(stop: UsagePitStop): void;
   terminate(): void;
   listenerCount(): number;
 }
@@ -64,13 +66,17 @@ export function createFakeSim(): FakeUsageSim {
   const ticks = new Set<() => void>();
   const changes = new Set<() => void>();
   const terminations = new Set<() => void>();
-  const subscribe = (set: Set<() => void>) => (listener: () => void) => {
-    set.add(listener);
+  const incidents = new Set<(incident: UsageIncident) => void>();
+  const pitStops = new Set<(stop: UsagePitStop) => void>();
+  const subscribe =
+    <L>(set: Set<L>) =>
+    (listener: L) => {
+      set.add(listener);
 
-    return () => {
-      set.delete(listener);
+      return () => {
+        set.delete(listener);
+      };
     };
-  };
 
   const sim: FakeUsageSim = {
     connected: true,
@@ -88,11 +94,15 @@ export function createFakeSim(): FakeUsageSim {
     getUnitSystem: () => sim.units,
     onTick: subscribe(ticks),
     onSessionChanged: subscribe(changes),
+    onIncident: subscribe(incidents),
+    onPitStop: subscribe(pitStops),
     onSimTerminated: subscribe(terminations),
     tick: () => ticks.forEach((listener) => listener()),
+    incident: (points, replaces = null) => incidents.forEach((listener) => listener({ points, replaces })),
+    pitStop: (stop) => pitStops.forEach((listener) => listener(stop)),
     changeSession: () => changes.forEach((listener) => listener()),
     terminate: () => terminations.forEach((listener) => listener()),
-    listenerCount: () => ticks.size + changes.size + terminations.size,
+    listenerCount: () => ticks.size + changes.size + incidents.size + pitStops.size + terminations.size,
   };
 
   return sim;

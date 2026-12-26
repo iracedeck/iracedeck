@@ -1,4 +1,4 @@
-import type { SessionReportV1 } from "@iracedeck/usage-report";
+import type { SessionReportV2 } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -12,7 +12,7 @@ import {
 
 const DAY = "2026-11-30";
 
-const session = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => ({
+const session = (overrides: Partial<SessionReportV2> = {}): SessionReportV2 => ({
   week: "2026-11-30",
   sim: "iracing",
   eventType: "official",
@@ -24,14 +24,15 @@ const session = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => (
   track: { id: "341", name: "Adelaide", config: "" },
   car: { id: "67" },
   carClass: "GT3",
+  raceEvents: null,
   ...overrides,
 });
 
-function tallyAll(reports: readonly SessionReportV1[], date = DAY, start = createTraitTallies()): TraitTallies {
+function tallyAll(reports: readonly SessionReportV2[], date = DAY, start = createTraitTallies()): TraitTallies {
   return reports.reduce((tallies, report) => tallySession(tallies, date, report), start);
 }
 
-const times = (n: number, overrides: Partial<SessionReportV1> = {}): SessionReportV1[] =>
+const times = (n: number, overrides: Partial<SessionReportV2> = {}): SessionReportV2[] =>
   Array.from({ length: n }, () => session(overrides));
 
 describe("tallySession", () => {
@@ -98,7 +99,7 @@ describe("deriveTraits", () => {
   });
 
   it("classes a laps-only race by the bucket of its driven minutes, split at 45 minutes and three hours", () => {
-    const lapsOnly = (driven: SessionReportV1["driven"]): SessionReportV1 =>
+    const lapsOnly = (driven: SessionReportV2["driven"]): SessionReportV2 =>
       session({ scheduled: "laps-only", scheduledLaps: 20, driven });
     const tallies = tallyAll([
       lapsOnly(15),

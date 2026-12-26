@@ -259,6 +259,7 @@ describe("sealDay", () => {
           track: { id: "1", name: "", config: "" },
           car: null,
           carClass: "",
+          raceEvents: null,
         }),
       createTraitTallies(),
     );
