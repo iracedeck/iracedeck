@@ -195,6 +195,12 @@ export const EVENT_TEMPLATES = [
     },
   },
   {
+    name: "pitStop.completed",
+    description:
+      "Drove out after a pit stop (issue #1883), published right after `pitLane.exited` — whether fuel went in and whether tires were changed, null when the sim did not say; no callout, counted by the usage data",
+    data: { refuelled: true, tiresChanged: false },
+  },
+  {
     name: "tireWear.reported",
     description: "Tire wear after a pit stop (issue #1108) — tread per zone in percent, lowest zone per tire",
     data: TIRE_WEAR_REPORT_EXAMPLE,
@@ -353,8 +359,8 @@ export const EVENT_TEMPLATES = [
   {
     name: "incident.occurred",
     description:
-      "Player picked up an incident — `type` is the IncidentType discriminator (issue #530); `points` is the spoken Sporting Code value of the type, `delta` the raw count movement (issue #938)",
-    data: { delta: 1, points: 1, type: "off-track" },
+      "Player picked up an incident — `type` is the IncidentType discriminator (issue #530); `points` is the spoken Sporting Code value of the type, `delta` the raw count movement (issue #938), `replaces` the points already announced for the same incident, null for a new one (issue #1883)",
+    data: { delta: 1, points: 1, type: "off-track", replaces: null },
   },
   { name: "offTrack.started", description: "Player went off track", data: {} },
   { name: "offTrack.ended", description: "Player returned to track", data: {} },

@@ -591,8 +591,8 @@ export type StallArrival = "driven" | "placed" | "neverLeft";
 /**
  * How the car reached its stall (issues #1108, #254, #1756). Written by
  * `updateStallVisit` only (`diff/stall-visit.ts`), which hands the tire wear
- * report and the pit-stop position diff the tick's answer; no other diff reads
- * it. The replay wipe recreates it whole: what happened while the driver
+ * report, the pit-stop summary and the pit-stop position diff the tick's
+ * answer; no other diff reads it. The replay wipe recreates it whole: what happened while the driver
  * watched a replay was not seen.
  */
 export type StallVisitState = {
@@ -621,6 +621,56 @@ export type StallVisitState = {
 /** No visit and no place seen: the initial state. */
 export function createStallVisitState(): StallVisitState {
   return { droveOnCircuit: false, driveIn: false, place: null, arrival: null };
+}
+
+/** What one trip through the pit lane has shown so far (issue #1883). */
+export type PitStopTrip = {
+  /** The car was in its box on the last tick, having driven there. */
+  inBox: boolean;
+  /** The car stood still in its box at some point of the trip: the trip holds a stop. */
+  stoodStill: boolean;
+  /** `PitSvFlags` on the last tick in the box, `null` before the first and once the car has left it. */
+  lastRequests: number | null;
+  /** A tire request was cleared while the car was in its box. */
+  tiresChanged: boolean;
+  /** `PitSvFlags` was missing on some tick in the box. */
+  requestsMissed: boolean;
+  /** The lowest fuel level (litres) read in the box on this trip, `null` before the first reading. */
+  lowestFuel: number | null;
+  /** The fuel level rose in the box. */
+  refuelled: boolean;
+  /** `FuelLevel` was missing on some tick in the box. */
+  fuelMissed: boolean;
+};
+
+/**
+ * What the pit stop under way has done (issue #1883): `diffPitStopSummary`'s
+ * own, `diff/pit-stop-summary.ts`. The replay wipe recreates it whole: a stop
+ * the driver opened a replay in was not seen to its end, so it is not published.
+ */
+export type PitStopSummaryState = {
+  /** The trip through the pit lane under way, `null` outside one, and for the rest of one the driver got out in. */
+  trip: PitStopTrip | null;
+};
+
+/** No trip seen: the initial state. */
+export function createPitStopSummaryState(): PitStopSummaryState {
+  return { trip: null };
+}
+
+/**
+ * What the open incident chain has announced (issue #1883): `diffIncidents`'
+ * own, `diff/incidents.ts`. It lives as long as the chain (`incidentChainTotal`)
+ * and is forgotten wherever that ends; the replay wipe recreates it whole with it.
+ */
+export type AnnouncedIncidentState = {
+  /** The points of the chain's last `incident.occurred`, `null` before the first. */
+  points: number | null;
+};
+
+/** Nothing announced: the initial state, and the state once a chain ends. */
+export function createAnnouncedIncidentState(): AnnouncedIncidentState {
+  return { points: null };
 }
 
 /**
@@ -2928,6 +2978,10 @@ export type TranslatorState = {
   /** How the car reached its stall ({@link StallVisitState}): `updateStallVisit`'s own, `diff/stall-visit.ts`. */
   stallVisit: StallVisitState;
 
+  // ── What a pit stop did (issue #1883) ──────────────────────────────────
+  /** What the pit stop under way has done ({@link PitStopSummaryState}): `diffPitStopSummary`'s own, `diff/pit-stop-summary.ts`. */
+  pitStopSummary: PitStopSummaryState;
+
   // ── Tire wear of a stop (issue #1108) ──────────────────────────────────
   /**
    * The report read at `pitStall.departed`, waiting for the exit readback that
@@ -3058,6 +3112,8 @@ export type TranslatorState = {
   // is open.
   incidentChainTotal: number;
   incidentChainLatestAt: number;
+  /** What the open chain has announced ({@link AnnouncedIncidentState}): `diffIncidents`' own, `diff/incidents.ts`. */
+  announcedIncident: AnnouncedIncidentState;
   // Burst-coalesce buffer (issue #530; value model #938). A single physical
   // incident in iRacing (one crash) often arrives as a stream of count
   // increments — each step the MARGINAL upgrade toward the sequence's worst
@@ -3798,6 +3854,8 @@ export function createInitialState(): TranslatorState {
 
     stallVisit: createStallVisitState(),
 
+    pitStopSummary: createPitStopSummaryState(),
+
     tireWearReport: null,
 
     lastStopTireTemps: null,
@@ -3828,6 +3886,7 @@ export function createInitialState(): TranslatorState {
     incidentTypeHistory: [],
     incidentChainTotal: 0,
     incidentChainLatestAt: 0,
+    announcedIncident: createAnnouncedIncidentState(),
     incidentBurstType: null,
     incidentBurstDelta: 0,
     incidentBurstFirstAt: 0,

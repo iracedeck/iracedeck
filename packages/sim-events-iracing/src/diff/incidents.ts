@@ -35,7 +35,9 @@
  * along as `delta` for consumers that want the raw movement. An
  * escalation that lands after an earlier stage was already announced
  * simply announces again with the worse type's value — the audio layer's
- * `family: "incident"` preemption trumps the in-flight line.
+ * `family: "incident"` preemption trumps the in-flight line. Such an emission
+ * says what it takes the place of (`replaces`, #1883), so a consumer that
+ * counts incidents counts the sequence once.
  *
  * Suppressed in pit lane / pit stall entirely (clears any pending burst
  * and latch on entry). First tick seeds the incident counter without
@@ -84,7 +86,7 @@ import type { IncidentType, SimEventName } from "@iracedeck/event-bus";
 import { INCIDENT_REP_MASK, IncidentFlags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 
-import type { TranslatorState } from "../state.js";
+import { createAnnouncedIncidentState, type TranslatorState } from "../state.js";
 import { isDirtTrack } from "../track-type.js";
 import { MATERIAL_WINDOW_MS } from "./incidents-constants.js";
 import type { EmitFn } from "./types.js";
@@ -240,6 +242,25 @@ export function isTypeConsistent(type: IncidentType, chainTotal: number, collisi
   return value > 0 && value <= chainTotal;
 }
 
+/**
+ * What an announcement worth `points` takes the place of (#1883): the points
+ * its chain last announced, or `null` for a new incident. A sequence's score is
+ * its worst outcome (§3.5.2), so only a HIGHER value is the same incident grown
+ * worse. A chain also holds a separate incident that follows within the gap,
+ * and since the count moved again for an equal or lower value, that one was
+ * scored on its own.
+ */
+function replacedPoints(announced: number | null, points: number): number | null {
+  return announced !== null && points > announced ? announced : null;
+}
+
+/** Forget the open chain: its total, its clock and what it announced (#1883). */
+function endIncidentChain(state: TranslatorState): void {
+  state.incidentChainTotal = 0;
+  state.incidentChainLatestAt = 0;
+  Object.assign(state.announcedIncident, createAnnouncedIncidentState());
+}
+
 function clearIncidentBurst(state: TranslatorState): void {
   state.incidentBurstType = null;
   state.incidentBurstDelta = 0;
@@ -280,8 +301,9 @@ function flushIncidentBurst(
   // announces an unclassified incident.
   if (state.incidentBurstType !== null && state.incidentBurstDelta > 0) {
     const points = incidentTypeValue(state.incidentBurstType, collisionCarValue);
+    const replaces = replacedPoints(state.announcedIncident.points, points);
     logger.debug(
-      `Incident flush: type=${state.incidentBurstType} points=${points} delta=${state.incidentBurstDelta} chain=${state.incidentChainTotal}`,
+      `Incident flush: type=${state.incidentBurstType} points=${points} replaces=${replaces ?? "none"} delta=${state.incidentBurstDelta} chain=${state.incidentChainTotal}`,
     );
     emit({
       event: "incident.occurred",
@@ -289,8 +311,10 @@ function flushIncidentBurst(
         delta: state.incidentBurstDelta,
         points,
         type: state.incidentBurstType,
+        replaces,
       },
     });
+    state.announcedIncident.points = points;
   } else if (state.incidentBurstDelta > 0) {
     logger.debug(
       `Incident flush silent: no type consistent with delta=${state.incidentBurstDelta} chain=${state.incidentChainTotal}`,
@@ -360,8 +384,7 @@ export function diffIncidents(
     // no longer relevant. Don't flush — the engineer should not announce a
     // pit-lane-time incident.
     state.incidentTypeHistory = [];
-    state.incidentChainTotal = 0;
-    state.incidentChainLatestAt = 0;
+    endIncidentChain(state);
     clearIncidentBurst(state);
 
     return;
@@ -409,15 +432,14 @@ export function diffIncidents(
     // The count went DOWN — a session change or reset with the car still on
     // track. Nothing before it can bound what the new count scores.
     state.incidentTypeHistory = [];
-    state.incidentChainTotal = 0;
-    state.incidentChainLatestAt = 0;
+    endIncidentChain(state);
   }
 
   if (delta > 0) {
     // Extend the chain, or open a new one when the previous increment is
     // further back than the sequence gap (#1122).
     if (state.incidentChainLatestAt === 0 || now - state.incidentChainLatestAt > INCIDENT_SEQUENCE_GAP_MS) {
-      state.incidentChainTotal = 0;
+      endIncidentChain(state);
     }
 
     state.incidentChainTotal += delta;

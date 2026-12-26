@@ -57,6 +57,7 @@ import { PIT_READBACK_EVENTS } from "./diff/pit-readback.js";
 import { PIT_SPEEDING_EVENTS } from "./diff/pit-speeding.js";
 import { PIT_STATUS_EVENTS } from "./diff/pit-status.js";
 import { PIT_STOP_POSITION_EVENTS } from "./diff/pit-stop-position.js";
+import { PIT_STOP_SUMMARY_EVENTS } from "./diff/pit-stop-summary.js";
 import { PITS_OPEN_EVENTS } from "./diff/pits-open.js";
 import { RACE_DISTANCE_EVENTS } from "./diff/race-distance.js";
 import { RADAR_EVENTS } from "./diff/radar.js";
@@ -178,6 +179,7 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "diffPitStatus", source: "diff/pit-status.ts", via: "pending", events: PIT_STATUS_EVENTS },
   { stage: "diffPitReadback", source: "diff/pit-readback.ts", via: "pending", events: PIT_READBACK_EVENTS },
   { stage: "diffTireWear", source: "diff/tire-wear.ts", via: "pending", events: TIRE_WEAR_EVENTS },
+  { stage: "diffPitStopSummary", source: "diff/pit-stop-summary.ts", via: "pending", events: PIT_STOP_SUMMARY_EVENTS },
   { stage: "diffIncidents", source: "diff/incidents.ts", via: "pending", events: INCIDENTS_EVENTS },
   { stage: "diffDamage", source: "diff/damage.ts", via: "pending", events: DAMAGE_EVENTS },
   { stage: "diffCaution", source: "diff/caution.ts", via: "pending", events: CAUTION_EVENTS },

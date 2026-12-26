@@ -839,7 +839,7 @@ function typedIncident(
   return {
     precedingEvents: [{ event: "incident.scored", data: { delta } }],
     event: "incident.occurred",
-    data: { delta, points, type },
+    data: { delta, points, type, replaces: null },
   };
 }
 
@@ -851,7 +851,7 @@ function typedIncident(
  * callouts' future), so the shortcut auditions the CLIP, not a production path.
  */
 function uncountedIncident(type: string): Pick<BusEventShortcut, "event" | "data"> {
-  return { event: "incident.occurred", data: { delta: 0, points: 0, type } };
+  return { event: "incident.occurred", data: { delta: 0, points: 0, type, replaces: null } };
 }
 
 function qualifyingInvalidation(

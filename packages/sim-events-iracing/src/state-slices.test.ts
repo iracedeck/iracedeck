@@ -45,6 +45,7 @@ import {
  * "Start settled (issue #1924)" (`startSettled`),
  * "Race distance (issue #1974)" (`raceDistance`),
  * "How the car reached its stall (issues #1108, #254)" (`stallVisit`),
+ * "What a pit stop did (issue #1883)" (`pitStopSummary`),
  * "Pit-stop position (issue #1756)" (`pitStopPosition`),
  * "Player's pit approach (issue #1728)" (`pitApproach`),
  * "Car pit places (issue #1926)" (`carPitPlace`),
@@ -59,7 +60,8 @@ import {
  * "Fastest lap of the race (issue #1571)" (`fastestLap`),
  * "Laps-of-fuel-left callouts (issue #838)" (`fuelCallout`) and "Track
  * sectors (issue #1573)" (`trackSectors`, `sectorStart`), whose only members are slices, the
- * `lapCrossing` slice under "Lap completion", and the `cornerName` slice under
+ * `lapCrossing` slice under "Lap completion", the `announcedIncident` slice
+ * under "Incidents / off-track", and the `cornerName` slice under
  * "Corner-name callouts (issue #888)".
  */
 const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
@@ -334,6 +336,8 @@ const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
 
 /** Rule C's exceptions: `<module under diff/>:<slice key>` → why that module still reads the slice through `TranslatorState`. */
 const SLICE_READS_ALLOWED: SliceReadAllowList = {
+  "incidents.ts:announcedIncident":
+    "The incident cluster is still flat, so `diffIncidents` takes the whole state; what the chain announced nests into the incidents slice when that cluster moves (#1588 spec, decision 3, rule C).",
   "laps.ts:lapCrossing":
     "The laps cluster is still flat, so `diffLaps` takes the whole state; the crossing nests into the laps slice when that cluster moves (#1588 spec, decision 3, rule C).",
 };
@@ -359,6 +363,8 @@ const SLICE_KEYS = [
   "startSettled",
   "raceDistance",
   "stallVisit",
+  "pitStopSummary",
+  "announcedIncident",
   "pitStopPosition",
   "pitApproach",
   "carPitPlace",

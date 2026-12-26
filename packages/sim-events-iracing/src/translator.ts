@@ -142,6 +142,7 @@ import { buildSnapshot as buildReadbackSnapshot, diffPitReadback } from "./diff/
 import { diffPitSpeeding } from "./diff/pit-speeding.js";
 import { diffPitStatus } from "./diff/pit-status.js";
 import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
+import { diffPitStopSummary } from "./diff/pit-stop-summary.js";
 import { createPitZoneClips, type PitZoneClips, recordPitZoneClips } from "./diff/pit-zone-clips.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
 import { diffRaceDistance } from "./diff/race-distance.js";
@@ -248,7 +249,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 77 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 78 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -4284,8 +4285,9 @@ function handleLiveSteps(
   );
   // How the car reached its stall (issues #1108, #254): a drive-in or a
   // placement. Resolved ONCE per tick, from `diffPitLane`'s edges in `pending`,
-  // and handed to the diff that asks whether a stall visit is a pit stop. It has
-  // no fallback (#1559): when it throws, `diffTireWear` is skipped for the tick.
+  // and handed to the diffs that ask whether a stall visit is a pit stop. It has
+  // no fallback (#1559): when it throws, `diffTireWear` and `diffPitStopSummary`
+  // are skipped for the tick.
   const stallVisit = steps.requiredValue("updateStallVisit", () =>
     updateStallVisit(self.state.stallVisit, telemetry, pending, approachUnconfirmed),
   );
@@ -4298,6 +4300,11 @@ function handleLiveSteps(
     const visit = stallVisit.value;
 
     steps.live("diffTireWear", pending, () => diffTireWear(self.state, telemetry, emit, pending, visit));
+    // What the stop did (issue #1883), published behind the `pitLane.exited` of
+    // the same tick in `pending`.
+    steps.live("diffPitStopSummary", pending, () =>
+      diffPitStopSummary(self.state.pitStopSummary, telemetry, emit, pending, visit),
+    );
   }
 
   // The tire temperatures of the last stop (issue #254) — tracker-only, no

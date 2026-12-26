@@ -1152,6 +1152,20 @@ export type SimEventMap = {
     { reason: "entry" | "entry-refire" | "exit" }
   >;
   /**
+   * The player drove out of the pit lane after a pit stop, and this is what the
+   * stop did (issue #1883). Published once per trip through the pit lane, right
+   * after the `pitLane.exited` that ends it, for a car that drove in from the
+   * circuit and stood still in its box: never for a garage start, a tow, a
+   * reset, a drive through the box without stopping, or a stop the driver did
+   * not drive out of (a driver change included). Leaving the box and coming
+   * back on the same trip is one stop.
+   *
+   * `refuelled` is whether fuel went in, `tiresChanged` whether tire service
+   * began on at least one tire. `null` means the sim did not give the readings,
+   * and is never a "no". Nothing speaks on this event.
+   */
+  "pitStop.completed": SimEvent<"pitStop.completed", { refuelled: boolean | null; tiresChanged: boolean | null }>;
+  /**
    * The tire wear of the stop just made (issue #1108). iRacing refreshes its
    * twelve tread readings only as the car arrives in its pit box, and they
    * describe the tires ON the car at that moment — after a tire change, the set
@@ -1469,8 +1483,17 @@ export type SimEventMap = {
    * unknown — every fire MUST set `type`. A consumer that only needs to
    * know an incident was scored, typed or not, subscribes to
    * `incident.scored` (#1122), which every counted burst emits first.
+   *
+   * `replaces` (#1883) is for whoever counts incidents rather than speaks them.
+   * One incident that grows worse is announced again: an off-track that ends in
+   * a car contact is published as `1` and then as `4`. On the second, `replaces`
+   * holds the points last announced for that same incident (`1`), which a count
+   * takes back; `null` means a new incident. Never work it out from `delta`.
    */
-  "incident.occurred": SimEvent<"incident.occurred", { delta: number; points: number; type: IncidentType }>;
+  "incident.occurred": SimEvent<
+    "incident.occurred",
+    { delta: number; points: number; type: IncidentType; replaces: number | null }
+  >;
   "offTrack.started": SimEvent<"offTrack.started", EmptySimEventPayload>;
   "offTrack.ended": SimEvent<"offTrack.ended", EmptySimEventPayload>;
 
