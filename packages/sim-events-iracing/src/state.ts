@@ -303,9 +303,10 @@ export type RoadCar = {
   trend: GapTrendDirection | null;
   /**
    * The car's approach, for a call made once in it. It changes when the car has
-   * gone away again (`diff/road-cars.ts` says when), possibly several times
-   * while it does, has been off the road, or has another driver. Never reused
-   * while the translator lives.
+   * gone away again, possibly several times while it does, when either car has
+   * been out of the world, or when the car has another driver. A pit stop ends
+   * it only through the gap it costs; `diff/road-cars.ts` has the player's
+   * exceptions. Never reused while the translator lives.
    */
   approachId: number;
   /**
