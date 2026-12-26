@@ -916,7 +916,7 @@ export type TrafficPitExit = {
 
 /** Payload of `incidentAhead.raised` (issue #1978). */
 export type IncidentAhead = {
-  /** The car of the incident the player reaches first. */
+  /** The car the player reaches first, of those not published before. */
   carIdx: number;
   /** How many cars are stopped or nearly stopped there. */
   carCount: number;
@@ -926,7 +926,7 @@ export type IncidentAhead = {
   cornersAhead: number | null;
   /** The corner that car is in or past; `null` when the track's corners are not known. */
   corner: { name: string; slug: string } | null;
-  /** `crash`: it happened within the player's range. `entered-range`: the player came up to it. */
+  /** `crash`: seen to happen within the player's range. `entered-range`: it was already there when the player came up to it. */
   trigger: "crash" | "entered-range";
 };
 

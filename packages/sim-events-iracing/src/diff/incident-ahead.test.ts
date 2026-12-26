@@ -254,8 +254,19 @@ describe("diffIncidentAhead: cars that move on", () => {
     expect(run(4)).toHaveLength(1);
     run(60);
     car(2, cars[1]!.m + 50, 0);
-    expect(run(4)).toMatchObject([{ carCount: 2 }]);
+    expect(run(4)).toMatchObject([{ carIdx: 2, carCount: 2 }]);
     expect(run(20)).toEqual([]);
+  });
+
+  it("does not publish a crash behind the player for the limping car ahead", () => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1300, LIMPING);
+    expect(run(4)).toHaveLength(1);
+    run(45);
+    cars[1]!.m = cars[PLAYER]!.m + 100;
+    motion = createTrafficArrivalState();
+    car(2, cars[PLAYER]!.m - 50, 0);
+    expect(run(4)).toEqual([]);
   });
 
   it("is one incident once a limping car has reached the other stopped car", () => {
@@ -303,6 +314,33 @@ describe("diffIncidentAhead: gaps in the ticks", () => {
     away(30);
     cars[1]!.m += 30 * LIMPING;
     expect(run(20)).toEqual([]);
+  });
+
+  it("publishes a car that drove on and crashed again during a replay view", () => {
+    car(1, 1500, 0);
+    expect(run(4)).toHaveLength(1);
+    away(30);
+    cars[PLAYER]!.m = 2700;
+    car(1, 3500, 0);
+    expect(run(10)).toMatchObject([{ carIdx: 1 }]);
+  });
+
+  it("publishes another car that stopped at a cleared place during a replay view", () => {
+    car(1, 1500, 0);
+    expect(run(4)).toHaveLength(1);
+    away(30);
+    delete cars[1];
+    car(2, 1500, 0);
+    expect(run(10)).toMatchObject([{ carIdx: 2 }]);
+  });
+
+  it("does not call an incident a fresh crash when it can't know", () => {
+    car(1, 2300, 0);
+    run(4);
+    away(30);
+    cars[PLAYER]!.m = 1290;
+    cars[PLAYER]!.speed = RACING;
+    expect(run(10)).toMatchObject([{ carIdx: 1, trigger: "entered-range" }]);
   });
 
   it("publishes another car at the same place after a long time away", () => {

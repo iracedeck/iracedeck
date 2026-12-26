@@ -188,8 +188,8 @@ function bridgeGap(slice: IncidentAheadState, now: number): void {
     slice.slow = {};
     slice.notBefore = now + INCIDENT_GETAWAY_S;
 
-    // The places do not age while nobody was looking.
-    for (const place of slice.places) place.lastActiveAt = now;
+    // A place holds on only if a used car is read there again before the wait is over.
+    for (const place of slice.places) place.lastActiveAt = now - INCIDENT_LINGER_S + INCIDENT_GETAWAY_S;
   }
 
   slice.lastTickAt = now;
@@ -249,17 +249,23 @@ function followSlowCars(
       return;
     }
 
-    if (speed >= INCIDENT_SLOW_MPS && !slice.used.includes(idx)) {
+    if (slice.used[idx] !== undefined && hasMovedOn(slice.used[idx], pct, now, trackLengthMeters)) driveOn(slice, idx);
+
+    if (slice.used[idx] !== undefined) {
+      slice.used[idx] = { pct, at: now };
+    } else if (speed >= INCIDENT_SLOW_MPS) {
       delete slice.slow[idx];
 
       return;
     }
 
+    const waiting = now < (slice.notBefore ?? now);
+
     slice.slow[idx] = {
       since: Math.max(car?.since ?? now, slice.notBefore ?? now),
       lastSlowAt: now,
       pct,
-      seenOutOfRange: car?.seenOutOfRange ?? false,
+      seenOutOfRange: waiting || (car?.seenOutOfRange ?? false),
     };
   }
 }
@@ -267,8 +273,19 @@ function followSlowCars(
 /** Forgets a car that is driving again or in the pits: its next stop is a new one. */
 function driveOn(slice: IncidentAheadState, idx: number): void {
   delete slice.slow[idx];
+  delete slice.used[idx];
+}
 
-  if (slice.used.includes(idx)) slice.used = slice.used.filter((used) => used !== idx);
+/** Whether a used car is too far from where it was last read to have limped there: it drove while nobody was looking. */
+function hasMovedOn(
+  last: { pct: number; at: number },
+  pct: number,
+  now: number,
+  trackLengthMeters: number | null,
+): boolean {
+  if (trackLengthMeters === null) return false;
+
+  return apartMeters(last.pct, pct, trackLengthMeters) > INCIDENT_CLEAR_MPS * (now - last.at) + INCIDENT_RADIUS_M;
 }
 
 /** The distance between two places on the lap, the shorter way round. */
@@ -285,7 +302,9 @@ function lapFractionAhead(from: number, to: number): number {
 
 /** Keeps the places where a used car still is, and forgets the others in time. */
 function followPlaces(slice: IncidentAheadState, now: number, trackLengthMeters: number): void {
-  const usedCars = slice.used.map((idx) => slice.slow[idx]).filter((car) => car !== undefined);
+  const usedCars = Object.keys(slice.used)
+    .map((idx) => slice.slow[Number(idx)])
+    .filter((car) => car !== undefined);
 
   slice.places = slice.places.filter((place) => {
     if (usedCars.some((car) => apartMeters(car.pct, place.pct, trackLengthMeters) <= INCIDENT_RADIUS_M)) {
@@ -322,9 +341,7 @@ function groupIncidents(slice: IncidentAheadState, now: number, trackLengthMeter
 /** Marks an incident as published, or as one that is not to be. */
 function useUp(slice: IncidentAheadState, cars: readonly StoppedCar[], now: number): void {
   for (const { carIdx, pct } of cars) {
-    if (slice.used.includes(carIdx)) continue;
-
-    slice.used.push(carIdx);
+    slice.used[carIdx] = { pct, at: now };
     slice.places.push({ pct, lastActiveAt: now });
   }
 }
@@ -351,7 +368,7 @@ function publishInRange(
   const raised: IncidentAhead[] = [];
 
   for (const cars of incidents) {
-    const fresh = cars.filter(({ carIdx }) => !slice.used.includes(carIdx));
+    const fresh = cars.filter(({ carIdx }) => slice.used[carIdx] === undefined);
 
     if (fresh.length === 0) continue;
 
@@ -369,7 +386,7 @@ function publishInRange(
       continue;
     }
 
-    const ahead = context.playerInPits ? null : locateAhead(cars, playerPct, context.cornerMarkers, trackLengthMeters);
+    const ahead = context.playerInPits ? null : locateAhead(fresh, playerPct, context.cornerMarkers, trackLengthMeters);
 
     if (ahead === null) {
       for (const { carIdx } of fresh) slice.slow[carIdx]!.seenOutOfRange = true;
@@ -400,7 +417,7 @@ function publishInRange(
   }
 }
 
-/** The incident's first car ahead and its place, or null when none of its cars is in range. */
+/** The first of an incident's new cars ahead and its place, or null when none of its cars is in range. */
 function locateAhead(
   cars: readonly StoppedCar[],
   playerPct: number,

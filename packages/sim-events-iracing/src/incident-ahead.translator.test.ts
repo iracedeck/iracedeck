@@ -120,7 +120,7 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
         distanceMeters: expect.any(Number),
         cornersAhead: 2,
         corner: { name: "Hell Corner", slug: "hell-corner" },
-        trigger: "crash",
+        trigger: "entered-range",
       },
     ]);
   });

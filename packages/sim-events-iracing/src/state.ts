@@ -1622,7 +1622,7 @@ export type IncidentSlowCar = {
   lastSlowAt: number;
   /** Where it was then, as a lap fraction. */
   pct: number;
-  /** Whether it has stood out of the player's range, or while the player was in the pits. */
+  /** Whether it stood there before the player was in range: further on, while they were in the pits, or since before the wait ended. */
   seenOutOfRange: boolean;
 };
 
@@ -1635,8 +1635,8 @@ export type IncidentSlowCar = {
 export type IncidentAheadState = {
   /** The slow cars, by `CarIdx`. */
   slow: Partial<Record<number, IncidentSlowCar>>;
-  /** The cars whose stop has been published, or is not to be. */
-  used: number[];
+  /** The cars whose stop has been published, or is not to be, by `CarIdx`: where each was last read, and when. */
+  used: Partial<Record<number, { pct: number; at: number }>>;
   /** Where that was: a lap fraction, and the `SessionTime` a used car was last there. */
   places: Array<{ pct: number; lastActiveAt: number }>;
   /** `SessionTime` before which no car's slowness counts; `null` before the first tick. */
@@ -1647,7 +1647,7 @@ export type IncidentAheadState = {
 
 /** Nothing seen yet (issue #1978): the initial state. */
 export function createIncidentAheadState(): IncidentAheadState {
-  return { slow: {}, used: [], places: [], notBefore: null, lastTickAt: null };
+  return { slow: {}, used: {}, places: [], notBefore: null, lastTickAt: null };
 }
 
 /**
