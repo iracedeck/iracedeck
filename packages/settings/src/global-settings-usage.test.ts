@@ -40,6 +40,7 @@ type Def = {
   readonly in?: Schema;
   readonly out?: Schema;
   readonly shape?: Readonly<Record<string, Schema>>;
+  readonly element?: Schema;
   readonly options?: readonly Schema[];
 };
 
@@ -158,7 +159,10 @@ function classify(field: Schema): Omit<Leaf, "path"> {
   }
 }
 
-/** Every leaf of an object schema's shape, recursing into nested objects. */
+/** The path segment of a list's planted entry. */
+const FIRST_ENTRY = "0";
+
+/** Every leaf of an object schema's shape, recursing into nested objects and lists of objects. */
 function leavesOf(schema: Schema, prefix: readonly string[] = []): Leaf[] {
   const { leaf } = outputLeaf(schema);
   const shape = defOf(leaf).shape ?? {};
@@ -166,10 +170,12 @@ function leavesOf(schema: Schema, prefix: readonly string[] = []): Leaf[] {
 
   for (const [key, field] of Object.entries(shape)) {
     const path = [...prefix, key];
-    const inner = outputLeaf(field).leaf;
+    const inner = defOf(outputLeaf(field).leaf);
 
-    if (defOf(inner).type === "object") {
+    if (inner.type === "object") {
       leaves.push(...leavesOf(field, path));
+    } else if (inner.element !== undefined && defOf(outputLeaf(inner.element).leaf).type === "object") {
+      leaves.push(...leavesOf(inner.element, [...path, FIRST_ENTRY]));
     } else {
       leaves.push({ path, ...classify(field) });
     }
@@ -191,10 +197,10 @@ function appearsIn(serialized: string, sentinel: Sentinel): boolean {
 function setAt(target: Record<string, unknown>, path: readonly string[], value: unknown): void {
   let node = target;
 
-  for (const segment of path.slice(0, -1)) {
-    node[segment] ??= {};
+  path.slice(0, -1).forEach((segment, i) => {
+    node[segment] ??= path[i + 1] === FIRST_ENTRY ? [] : {};
     node = node[segment] as Record<string, unknown>;
-  }
+  });
 
   node[path[path.length - 1]] = value;
 }
@@ -214,6 +220,8 @@ const NAMED_FREE_TEXT_FIELDS = [
   "profileForSessionKindRace",
   "profileForSessionKindReplay",
   "raceEngineerVoice",
+  "profileAutoSwitchExcludedDecks.0.id",
+  "profileAutoSwitchExcludedDecks.0.name",
 ] as const;
 
 /**

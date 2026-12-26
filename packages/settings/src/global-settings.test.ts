@@ -4,6 +4,7 @@ import {
   PI_WARNINGS_KEY,
   PRESS_SOUND_MODES,
   PROFILE_AUTO_SWITCH_ENABLED_KEY,
+  PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY,
   PROFILE_FOR_SESSION_KIND_KEYS,
   PROFILE_SWITCH_SESSION_KINDS,
   USAGE_DATA_ENABLED_KEY,
@@ -1173,6 +1174,34 @@ describe("profileAutoSwitchEnabled (issue #1111)", () => {
       const parsed = GlobalSettingsSchema.parse({ profileAutoSwitchEnabled: value, driverName: "nick" });
 
       expect(parsed.profileAutoSwitchEnabled).toBe(false);
+      expect(parsed.driverName).toBe("nick");
+    }
+  });
+});
+
+describe("profileAutoSwitchExcludedDecks (issue #1969)", () => {
+  const parse = (value: unknown) =>
+    GlobalSettingsSchema.parse({ [PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY]: value, driverName: "nick" });
+
+  it("is the key app-constants names", () => {
+    expect(Object.keys(GlobalSettingsSchema.shape)).toContain(PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY);
+  });
+
+  it("defaults to no deck left out", () => {
+    expect(GlobalSettingsSchema.parse({}).profileAutoSwitchExcludedDecks).toEqual([]);
+  });
+
+  it("keeps each left-out deck's id and name", () => {
+    const decks = [{ id: "deck-1", name: "Streaming deck" }];
+
+    expect(parse(decks).profileAutoSwitchExcludedDecks).toEqual(decks);
+  });
+
+  it("reads a damaged value as empty and leaves the other settings alone (issue #896)", () => {
+    for (const value of ["deck-1", 1, null, { id: "deck-1" }, ["deck-1"], [{ id: "deck-1" }], [{ id: 1, name: "x" }]]) {
+      const parsed = parse(value);
+
+      expect(parsed.profileAutoSwitchExcludedDecks).toEqual([]);
       expect(parsed.driverName).toBe("nick");
     }
   });
