@@ -63,6 +63,7 @@ export type FireStart = Pick<
   | "dueAt"
   | "cutTail"
   | "ended"
+  | "heardBefore"
   | "onSettled"
 >;
 
@@ -106,6 +107,7 @@ export class Playback {
       dueAt: start.dueAt,
       cutTail: start.cutTail,
       ended: start.ended,
+      heardBefore: start.heardBefore,
       onSettled: start.onSettled,
     };
   }

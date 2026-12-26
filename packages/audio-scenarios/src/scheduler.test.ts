@@ -989,6 +989,26 @@ describe("the speak-time gate", () => {
     expect(released).not.toHaveBeenCalled();
   });
 
+  it("is not told of a line heard once whose replay is cut (#1199)", () => {
+    const h = harness();
+    const released = vi.fn();
+    h.define({ id: "a", weight: 10, queueable: true, speakGate: { ...gate(h, "a", true)!, release: released } });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+    h.opsFor.set("a", [play("one.mp3"), sfx("tick-close.mp3", "close")]);
+
+    // Cut in its close, then twice more in the replay: by a line it comes back after, and for good.
+    h.fire("a");
+    h.active()!.index = 2;
+    h.fire("cutter");
+    h.finish();
+    h.fire("cutter");
+    h.finish();
+    h.scheduler.stopAll();
+
+    expect(h.only("takeBus").filter(([, id]) => id === "a")).toHaveLength(3);
+    expect(released).not.toHaveBeenCalled();
+  });
+
   it("asks readmit, not admit, of a cut line that comes back, and gives its claim up on a no (#1199)", () => {
     const h = harness();
     const released = vi.fn();

@@ -299,6 +299,12 @@ export type ActiveFire = {
    */
   ended: boolean;
   /**
+   * `true` for a fire that replays after its line was heard in full once
+   * (`WaitingFire.admitted` was `"heard"`): a cut of the replay does not
+   * take back what its gate committed.
+   */
+  heardBefore?: boolean;
+  /**
    * Run once when the fire leaves the bus, whether it finished or was cut
    * (`settle`). Only the imperative plays set it: the frame preview (issue
    * #1124), whose caller holds the Background bus open for the preview and

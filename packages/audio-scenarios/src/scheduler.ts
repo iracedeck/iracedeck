@@ -105,6 +105,7 @@ import type { ContractRegistry } from "./contract-registry.js";
 import type { ScenarioContext, ScenarioContract, SpeakGate } from "./dsl.js";
 import { DEFAULT_MAX_QUEUE_WAIT_MS, DEFAULT_WEIGHT } from "./dsl.js";
 import {
+  type ActiveFireView,
   type BusTableView,
   type BusView,
   type CompiledScenario,
@@ -136,6 +137,11 @@ export type SchedulerDeps = {
   /** The only way a fire starts or is cut. */
   playback: Pick<Playback, "takeBus" | "stepNext" | "cancelActiveFire">;
 };
+
+/** Whether a fire's line was heard in full: in this play, or in one that was cut in its frame's close. */
+function wasHeard(fire: ActiveFireView): boolean {
+  return fire.heardBefore === true || lineFinished(fire);
+}
 
 /**
  * The scheduler's context state as `describeState` reports it (issue #1759):
@@ -892,7 +898,7 @@ export class Scheduler implements PlaybackListener {
   private releaseUnheard(state: BusView): void {
     const active = state.transport.active;
 
-    if (active !== null && !active.ended && !lineFinished(active)) this.releaseClaim(active);
+    if (active !== null && !active.ended && !wasHeard(active)) this.releaseClaim(active);
   }
 
   /** An interrupt is about to cut the playing fire: keep it for later, or else give its claim up. */
@@ -1124,7 +1130,7 @@ export class Scheduler implements PlaybackListener {
       state,
       "stashed (preempted)",
       resume,
-      lineFinished(active) ? "heard" : true,
+      wasHeard(active) ? "heard" : true,
       active.dueAt,
       true,
     );
@@ -1275,6 +1281,7 @@ export class Scheduler implements PlaybackListener {
       dueAt,
       cutTail: prepared.cutTail,
       ended: false,
+      heardBefore: admitted === "heard",
     });
 
     // A callout heard (#1814): told once per fire, the first time it takes
