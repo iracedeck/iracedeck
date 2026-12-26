@@ -787,7 +787,7 @@ The car is the nearest one ahead of or behind you on the road, whatever its clas
 
 - **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than ten seconds away, or when a team car changes driver. On a lap under about 20 seconds no car gets that far, so each is announced once.
 - **It waits for the spotter.** The line never talks over the spotter or any other call. If the spotter cuts it off, the engineer says it again afterwards, unless the car is no longer the nearest one ahead or behind. If the car has passed you in the meantime, he names the side it is on now.
-- **A car of a faster class** that he has already called (see [Faster class approaching](#faster-class-approaching)) gets no ordinary readout while it is behind you. The warning for a low safety rating is still spoken.
+- **A car of a faster class** that he has already called, on its own or in a group (see [Faster class approaching](#faster-class-approaching)) gets no ordinary readout while it is behind you. The warning for a low safety rating is still spoken.
 - **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once the race is over, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. AI drivers have no rating, so they are never announced.
 
 Three opt-ins live under **Race Engineer Callouts → Closing Cars** in the Settings window, all on by default.

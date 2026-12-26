@@ -156,7 +156,7 @@ describe("the closing-car lines", () => {
 
   /** The faster-class notice about the car is spoken. */
   function announceAsFasterClass(carIdx: number, approachId: number): SimEventOf<"traffic.fasterClassClosing"> {
-    const data = { carIdx, approachId, call: "notice", seconds: 10 };
+    const data = { carIdx, approachId, call: "notice", seconds: 10, followers: [] };
     const event = { event: "traffic.fasterClassClosing", timestamp: 0, telemetry: null, data };
 
     FASTER_CLASS_CONTRACTS[0].speakGate!.admit({ event, data, telemetry: null, now: 0, vars: {} } as never);

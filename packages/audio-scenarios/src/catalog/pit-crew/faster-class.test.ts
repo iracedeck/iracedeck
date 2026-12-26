@@ -102,6 +102,20 @@ describe("the faster-class contracts (issue #1119)", () => {
       expect(wasFasterClassCalled(8, 3)).toBe(false);
     });
 
+    it("remembers every car of a group, and forgets those not called since when the line is lost", () => {
+      const follower = { carIdx: 8, approachId: 4 };
+      const group = contextOf({ carIdx: 7, approachId: 3, call: "notice", seconds: 10, followers: [follower] });
+
+      NOTICE.speakGate!.admit(group);
+      expect(wasFasterClassCalled(7, 3)).toBe(true);
+      expect(wasFasterClassCalled(8, 4)).toBe(true);
+
+      FOLLOW_UP.speakGate!.admit(contextOf({ ...follower, call: "followUp", seconds: 3, followers: [] }));
+      NOTICE.speakGate!.release!(group.event);
+      expect(wasFasterClassCalled(7, 3)).toBe(false);
+      expect(wasFasterClassCalled(8, 4)).toBe(true);
+    });
+
     it("does not remember a second call the blue flag dropped", () => {
       const ctx = contextOf({ carIdx: 7, approachId: 3, call: "followUp", seconds: 3, followers: [] });
       const blue = buildFlagAlerts({

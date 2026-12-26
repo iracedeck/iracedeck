@@ -655,7 +655,7 @@
       "weightBand": "NORMAL",
       "queueable": true,
       "interrupt": true,
-      "speakGate": "Always spoken once it reaches the radio; speaking it means the car's rating is not read out as well.",
+      "speakGate": "Always spoken once it reaches the radio; speaking it means the ratings of its cars are not read out as well.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car closing, ten seconds.\", one take per number from 4 to 30. Several arriving together, each within about three seconds of the one ahead, get one call in the plural, \"Faster cars closing, ten seconds.\", with its own takes. Said once per car until it has passed you or stayed away for a lap. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",

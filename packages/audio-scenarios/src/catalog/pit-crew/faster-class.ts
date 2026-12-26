@@ -24,8 +24,9 @@
  *
  * **A group** arriving together gets one notice, in the plural.
  *
- * **One introduction.** Speaking either call remembers the car's approach, so
- * the rating readout (`closing-car.ts`, #1199) does not introduce it again.
+ * **One introduction.** Speaking either call remembers the approach of every
+ * car it announced, so the rating readout (`closing-car.ts`, #1199) does not
+ * introduce them again.
  *
  * One take per spoken figure, each a whole sentence, as the driver hears it.
  */
@@ -59,8 +60,8 @@ export const FASTER_CLASS_BLUE_FLAG_MS = 5000;
 /** The var that speaks the whole notice with its seconds. */
 export const FASTER_CLASS_NOTICE_VAR = "fasterClass.notice";
 
-/** The call each car was last announced with, by car index. */
-const lastCall = new Map<number, TrafficFasterClassClosing>();
+/** The call each car was last announced with, on its own or in a group, by car index. */
+const lastCall = new Map<number, { approachId: number; call: TrafficFasterClassClosing }>();
 
 /** Whether one of the two calls was spoken about this car in this approach (#1199). */
 export function wasFasterClassCalled(carIdx: number, approachId: number): boolean {
@@ -77,23 +78,32 @@ export function readFasterClassDebugState(): { calledApproach: [carIdx: number, 
   return { calledApproach: [...lastCall].map(([carIdx, { approachId }]) => [carIdx, approachId]) };
 }
 
-/** Remembers the fire's car as called. Always admits. */
+/** Every car a call announces: its own and those arriving with it. */
+function announcedBy(data: TrafficFasterClassClosing): { carIdx: number; approachId: number }[] {
+  return [data, ...data.followers];
+}
+
+/** Remembers the fire's cars as called. Always admits. */
 function markCalled(ctx: ScenarioContext): boolean {
   const data = closingOf(ctx);
 
-  if (data) lastCall.set(data.carIdx, data);
+  if (data) {
+    for (const { carIdx, approachId } of announcedBy(data)) lastCall.set(carIdx, { approachId, call: data });
+  }
 
   return true;
 }
 
 /**
- * Forgets a call that was cut short, so the car's rating may still be read
- * out. Not when a later call about the same car has replaced it.
+ * Forgets a call that was cut short, so the rating of each of its cars may
+ * still be read out. Not for a car a later call has announced since.
  */
 function forgetCall(event: ScenarioContext["event"]): void {
   const data = closingOf({ event });
 
-  if (data && lastCall.get(data.carIdx) === data) lastCall.delete(data.carIdx);
+  if (!data) return;
+
+  for (const { carIdx } of announcedBy(data)) if (lastCall.get(carIdx)?.call === data) lastCall.delete(carIdx);
 }
 
 /** The payload of the fire's own event, or null for any other event (or an imperative fire). */
@@ -176,7 +186,7 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
     ),
     speakGate: {
       description:
-        "Always spoken once it reaches the radio; speaking it means the car's rating is not read out as well.",
+        "Always spoken once it reaches the radio; speaking it means the ratings of its cars are not read out as well.",
       admit: markCalled,
       release: forgetCall,
     },

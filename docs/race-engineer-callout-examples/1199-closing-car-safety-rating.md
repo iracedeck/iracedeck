@@ -8,7 +8,7 @@ issue #1199 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/
 
 **An id that is never reused needs no clearing.** What is remembered is the approach id per car, which the measurement never hands out twice. No session change, reconnect or replay has to reset the memory.
 
-**Two families, one introduction.** A car the faster-class call has named gets no readout while it is behind. The rule reads what was spoken (`wasFasterClassCalled`), recorded in that family's own `speakGate`, and is asked both at the event and at speak time, since the other call can be made while this one waits.
+**Two families, one introduction.** A car the faster-class call has announced, alone or in a group, gets no readout while it is behind. The rule reads what was spoken (`wasFasterClassCalled`), recorded in that family's own `speakGate`, and is asked both at the event and at speak time, since the other call can be made while this one waits.
 
 **Weigh by what the other line can stand.** The warning weighs one less than an ordinary line, so a faster-class call, which waits four seconds at most and is made once, cuts it; the warning comes back.
 
