@@ -6343,13 +6343,16 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // translator. Like the race flags, each line needs a race and a live car, so
   // apply the race session preset and the hot-lap telemetry preset first. Fire
   // two in a row to hear the newer mark replace the older one.
+  // A mark is dropped when the lap count has moved off it, so each button takes a
+  // count typed into the mock away first.
   ...RACE_LAPS_REMAINING_MARKS.map((count): BusEventShortcut => ({
     id: `race-laps-left-${count}`,
     category: "Race Distance",
     label: `${count} laps to go`,
-    description: `The leader starts a lap with ${count} laps to go. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${count === 10 || count === 5 ? "" : `, and switch "${count} laps to go" on (it ships off)`}.`,
+    description: `The leader starts a lap with ${count} laps to go. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first${count === 10 || count === 5 ? "" : `, and switch "${count} laps to go" on (it ships off)`}. Clears the lap count (SessionLapsRemainEx).`,
     event: "race.lapsRemaining.crossed",
     data: { count, atHalfway: false },
+    telemetryPatch: { SessionLapsRemainEx: null },
   })),
 
   // ── Fuel (issue #838) ──
