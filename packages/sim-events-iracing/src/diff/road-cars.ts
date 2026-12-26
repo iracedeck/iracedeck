@@ -335,7 +335,11 @@ function measureCar(
     // remembered stands (a racing line over the pit approach, #1728).
     const playerPlace = player ?? placeCar(traces, telemetry, dists, context.playerCarIdx);
 
-    if (place !== null && playerPlace !== null && !isOnPitRoad(telemetry, context.playerCarIdx)) return undefined;
+    if (place !== null && playerPlace !== null && !isOnPitRoad(telemetry, context.playerCarIdx)) {
+      endAbsence(car, traces, context);
+
+      return undefined;
+    }
 
     car.absentSince ??= traces.sessionTime;
     settleAbsence(car, traces, context);
@@ -343,10 +347,7 @@ function measureCar(
     return undefined;
   }
 
-  // Asked again as it returns: the last tick it was missing on may have been
-  // inside the grace and this one past it.
-  settleAbsence(car, traces, context);
-  car.absentSince = null;
+  endAbsence(car, traces, context);
 
   const forward = (((place.dist - player.dist) % 1) + 1) % 1;
   const side = forward <= 0.5 ? "ahead" : "behind";
@@ -390,6 +391,15 @@ function settleAbsence(car: RoadCarMemory, traces: RoadTraces, context: RoadCars
 
   endApproach(car, context);
   resetTrendChain(car.trend);
+}
+
+/**
+ * Both cars are on the road again. The absence is judged once more: the last
+ * tick of it may have been inside the grace and this one past it.
+ */
+function endAbsence(car: RoadCarMemory, traces: RoadTraces, context: RoadCarsContext): void {
+  settleAbsence(car, traces, context);
+  car.absentSince = null;
 }
 
 /** Ends the approach, unless no gap has held in it: then nothing can have been called in it. */

@@ -337,7 +337,7 @@ export type RoadCarMemory = {
   userId: number | null;
   /** Consecutive ticks the gap has read far enough to end the approach. */
   farTicks: number;
-  /** `SessionTime` since which the pair could not be placed on the road; null = placed this tick. */
+  /** `SessionTime` since which one of the pair has been off the road; null = both are on it. */
   absentSince: number | null;
   /** The car's progress when last on pit road, standing or crawling: its trace gives no gap from before it. */
   roadFrom: number | null;

@@ -500,6 +500,23 @@ describe("stepRoadCars: approaches", () => {
       };
     };
 
+  it.each([
+    ["kept after a blink", 20.35, true],
+    ["a new one after an absence", 20.95, false],
+  ])("is %s that ends while the player is not measured", (_, back, isKept) => {
+    const car: CarFn = (t) => (t > 20.05 && t < back ? null : { pos: 0.45 + V * t });
+    const unread: number[] = [];
+    const road = new Road({ cars: [steady(0.5), car], unread }).to(20);
+    const id = road.approach(1);
+
+    road.to(back);
+    unread.push(0);
+    road.to(23);
+    unread.pop();
+
+    expect(road.to(24).approach(1) === id).toBe(isKept);
+  });
+
   it("is a new one after the car's pit stop, and after the player's", () => {
     for (const cars of [
       [steady(0.5), stopping(0.55)],
