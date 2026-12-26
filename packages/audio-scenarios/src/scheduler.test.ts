@@ -568,6 +568,23 @@ describe("queue or drop", () => {
     expect(h.waiting()).toHaveLength(0);
   });
 
+  it("refused fires of a contract with a null group don't stop the drain before what waits behind them", () => {
+    const h = harness();
+    h.define({ id: "a" });
+    h.define({ id: "line", queueable: true, supersedeGroup: null });
+    h.define({ id: "other", queueable: true });
+    h.fire("a");
+    h.fire("line");
+    h.fire("line");
+    h.fire("other");
+    h.silent.add("line");
+
+    h.finish();
+
+    expect(h.active()?.id).toBe("other");
+    expect(h.waiting()).toHaveLength(0);
+  });
+
   it("an end drops every waiting fire of a contract with a null group", () => {
     const h = harness();
     h.define({ id: "a" });
