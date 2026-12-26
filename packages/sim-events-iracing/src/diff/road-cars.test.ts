@@ -454,6 +454,17 @@ describe("stepRoadCars: approaches", () => {
     expect(road.to(31).approach(1)).not.toBe(id);
   });
 
+  it("measures a new driver's approach from the start, not from the last driver's closest", () => {
+    // Five seconds back at first, eleven from 50 s; the driver changes there.
+    const road = new Road({
+      cars: [steady(0.5), behindBy((t) => (t < 50 ? 5 : 11))],
+      users: (t) => [1, t < 50 ? 2 : 3],
+    }).to(50);
+    const id = road.approach(1);
+
+    expect(road.to(100).approach(1)).toBe(id);
+  });
+
   it("is a new one after a tow or a disconnect, and not after a blink", () => {
     const gone =
       (from: number, to: number): CarFn =>

@@ -322,7 +322,7 @@ function measureCar(
   const userId = context.roster.userIds.get(idx) ?? null;
 
   if (userId !== null && userId !== car.userId) {
-    if (car.userId !== null) car.approachId = context.nextApproachId();
+    if (car.userId !== null) startApproach(car, context);
 
     car.userId = userId;
   }
@@ -385,9 +385,15 @@ function measureCar(
   };
 }
 
+/** Ends the approach, unless no gap has held in it: then nothing can have been called in it. */
 function endApproach(car: RoadCarMemory, context: RoadCarsContext): void {
-  if (car.closest !== null) car.approachId = context.nextApproachId();
+  if (car.closest !== null) startApproach(car, context);
+  else car.nearer = { ticks: 0, widest: 0 };
+}
 
+/** A new approach, with nothing measured in it yet. */
+function startApproach(car: RoadCarMemory, context: RoadCarsContext): void {
+  car.approachId = context.nextApproachId();
   car.closest = null;
   car.nearer = { ticks: 0, widest: 0 };
   car.farTicks = 0;
