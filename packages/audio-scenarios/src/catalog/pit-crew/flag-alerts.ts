@@ -225,11 +225,17 @@ export function flagContract(id: string): ScenarioContract {
   };
 }
 
-/** When the blue-flag line last took the radio, on the engine's clock; null = not yet (#1119). */
-let blueFlagSpokenAt: number | null = null;
+/**
+ * When the last blue-flag line took the radio, on the engine's clock, and the
+ * one before it (#1119): a line cut before it was heard takes only its own
+ * time back (#1199).
+ */
+let blueFlagLines: readonly { at: number; event: ScenarioContext["event"] }[] = [];
 
-/** The event of that line, so that only its own cut takes the time back. */
-let blueFlagSpokenEvent: ScenarioContext["event"] = null;
+/** When the blue-flag line last took the radio, or null. */
+function blueFlagSpokenAt(): number | null {
+  return blueFlagLines.at(-1)?.at ?? null;
+}
 
 const YELLOW_LOCAL: ScenarioContract = {
   ...flagContract("yellow-local"),
@@ -288,13 +294,12 @@ const BLUE: ScenarioContract = {
     description: "Always spoken once it reaches the radio; speaking it silences a faster class call due just after it.",
     // The claim, not a check: only this moment knows that the line was heard.
     admit: (ctx) => {
-      blueFlagSpokenAt = ctx.now;
-      blueFlagSpokenEvent = ctx.event;
+      blueFlagLines = [...blueFlagLines.slice(-1), { at: ctx.now, event: ctx.event }];
 
       return true;
     },
     release: (event) => {
-      if (event === blueFlagSpokenEvent) blueFlagSpokenAt = null;
+      blueFlagLines = blueFlagLines.filter((line) => line.event !== event);
     },
   },
 };
@@ -474,18 +479,19 @@ export function _getFurledRaisedSpoken(): boolean {
  * owed, and when the blue-flag line last did. A pure read.
  */
 export function readFlagAlertsDebugState(): { furledRaisedSpoken: boolean; blueFlagSpokenAt: number | null } {
-  return { furledRaisedSpoken, blueFlagSpokenAt };
+  return { furledRaisedSpoken, blueFlagSpokenAt: blueFlagSpokenAt() };
 }
 
 /** Whether the blue-flag line took the radio in the last `ms` (#1119): the faster-class follow-up would repeat it. */
 export function wasBlueFlagSpokenWithin(ms: number, now: number): boolean {
-  return blueFlagSpokenAt !== null && now >= blueFlagSpokenAt && now - blueFlagSpokenAt < ms;
+  const at = blueFlagSpokenAt();
+
+  return at !== null && now >= at && now - at < ms;
 }
 
 /** @internal Exported for test isolation only. */
 export function _resetBlueFlagSpoken(): void {
-  blueFlagSpokenAt = null;
-  blueFlagSpokenEvent = null;
+  blueFlagLines = [];
 }
 
 // Live `Furled`-bit read for the speak-time gates. `fallbackWhenUnknown`

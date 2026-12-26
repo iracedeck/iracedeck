@@ -89,6 +89,16 @@ describe("the faster-class contracts (issue #1119)", () => {
       expect(FOLLOW_UP.speakGate!.admit(at(2600))).toBe(false);
     });
 
+    it("still counts a blue-flag line that was heard when a second one is cut", () => {
+      const second = { ...at(2500), event: { event: "flag.blue.raised" } } as unknown as ScenarioContext;
+
+      blue.speakGate!.admit({ ...at(2000), event: { event: "flag.blue.raised" } } as unknown as ScenarioContext);
+      blue.speakGate!.admit(second);
+      blue.speakGate!.release!(second.event);
+      expect(FOLLOW_UP.speakGate!.admit(at(6999))).toBe(false);
+      expect(FOLLOW_UP.speakGate!.admit(at(7000))).toBe(true);
+    });
+
     it("never drops the first call", () => {
       expect(blue.speakGate!.admit(at(2000))).toBe(true);
       expect(NOTICE.speakGate!.admit(at(2000))).toBe(true);
