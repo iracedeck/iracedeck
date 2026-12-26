@@ -75,3 +75,9 @@ Translator tests: faster-class classification from `CarClassEstLapTime`, the est
 ## Out of scope
 
 Class names, a full countdown, and the blue-flag callout itself.
+
+## Affected artifacts
+
+- `@iracedeck/sim-events-iracing` (the estimate, the count and the calls), `@iracedeck/event-bus` (the `traffic.fasterClassClosing` payload), `@iracedeck/audio-scenarios` (the scenarios), `@iracedeck/audio-assets` (the clips and both voices' scripts), `@iracedeck/settings` (two schema fields), the settings-window Race Engineer partial, the scenario harness.
+- Website: Race Engineer page section; changelog entry.
+- Rules: `race-engineer-callout-examples.md` gains the entry.
