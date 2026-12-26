@@ -19,17 +19,17 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@elgato/streamdeck": "3.0.6",
-    "@elgato/utils": "0.7.0",
+    "@elgato/streamdeck": "3.0.9",
+    "@elgato/utils": "0.7.2",
     "@iracedeck/app-constants": "workspace:*",
     "@iracedeck/deck-core": "workspace:*",
     "@iracedeck/logger": "workspace:*"
   },
   "devDependencies": {
     "@iracedeck/settings": "workspace:*",
-    "@tsconfig/node22": "22.0.7",
-    "@types/node": "26.6.11",
-    "rimraf": "6.1.4",
+    "@tsconfig/node22": "22.0.8",
+    "@types/node": "26.6.12",
+    "rimraf": "6.1.6",
     "typescript": "6.0.3"
   }
 }
