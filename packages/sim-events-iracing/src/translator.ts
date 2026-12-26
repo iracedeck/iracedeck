@@ -107,6 +107,7 @@ import {
   type FuelStats,
 } from "./diff/fuel-laps.js";
 import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, readPairGap } from "./diff/gaps.js";
+import { diffIncidentAhead } from "./diff/incident-ahead.js";
 import { COLLISION_CAR_VALUE_PAVEMENT, diffIncidents, resolveCollisionCarValue } from "./diff/incidents.js";
 import { diffLaps, tookChequeredAt } from "./diff/laps.js";
 import { createLeaderWhiteRearm, diffLeaderWhite } from "./diff/leader-white.js";
@@ -197,7 +198,7 @@ import {
   type SessionIdentityBaseline,
 } from "./session-identity.js";
 import type { SessionKind } from "./session-kind.js";
-import { classifySession, resolveSessionType } from "./session-type.js";
+import { classifySession, isLoneSession, resolveSessionType } from "./session-type.js";
 import { buildDegradedSimState, buildSimState, type SimStateSnapshot } from "./sim-state.js";
 import { resolveStandingStart } from "./start-lights.js";
 import {
@@ -213,6 +214,7 @@ import {
   resetFastestLapBaselines,
   resetFlagsForReplay,
   resetFuelCalloutBaselines,
+  resetIncidentAheadForReplay,
   resetOpponentPitForReplay,
   resetRaceDistanceForReplay,
   resetRoadCarsForReplay,
@@ -248,7 +250,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 77 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 78 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -569,6 +571,8 @@ type TranslatorInstance = {
   startSettledLogger: ILogger;
   /** Scoped logger for the race distance diff (issue #1974): an info line per event and the numbers behind it at debug. */
   raceDistanceLogger: ILogger;
+  /** Scoped logger for the incident-ahead diff (issue #1978): an info line per event and the numbers behind it at debug. */
+  incidentAheadLogger: ILogger;
   /** Scoped logger for the pit-stop position diff (issue #1756): its two info lines and the debug numbers behind them. */
   pitStopPositionLogger: ILogger;
   /**
@@ -837,6 +841,7 @@ export function initializeSimEventsIracing(
     opponentFlagLogger: logger.createScope("OpponentFlags"),
     startSettledLogger: logger.createScope("StartSettled"),
     raceDistanceLogger: logger.createScope("RaceDistance"),
+    incidentAheadLogger: logger.createScope("IncidentAhead"),
     pitStopPositionLogger: logger.createScope("PitStopPosition"),
     replayRecorder: null,
     steps: new TickSteps({ boundary, prefix: "translator:" }),
@@ -3526,6 +3531,9 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // The cars around the player (issue #1981): each car's approach is kept,
     // the measurements are not (`resetRoadCarsForReplay`).
     roadCars: resetRoadCarsForReplay(self.state.roadCars),
+    // The incidents on the road (issue #1978): kept, so one already published
+    // stays published (`resetIncidentAheadForReplay`).
+    incidentAhead: resetIncidentAheadForReplay(self.state.incidentAhead),
     // The detectors' slices (`trafficRejoin`, `trafficPitExit`) are
     // deliberately not here: each episode is wiped whole and re-seeds from the
     // first tick back, for the reasons on `TrafficRejoinState` and
@@ -4548,6 +4556,30 @@ function handleLiveSteps(
   // lovely-track-data snapshot keyed by WeekendInfo.TrackName.
   const cornerMarkers = steps.value("resolveCornerMarkersCached", values, self.state.cornerName.markers, () =>
     resolveCornerMarkersCached(self.state.cornerName, sessionInfo, telemetry),
+  );
+  // A stopped or crashed car ahead (issue #1978, epic #937). After
+  // `updateTrafficReferenceCurves`, whose measured speeds it reads, after
+  // `diffCaution`, whose phase silences it, and after the corner markers that
+  // name the place. Each car is a unit of the step.
+  steps.live("diffIncidentAhead", pending, () =>
+    diffIncidentAhead(
+      self.state.incidentAhead,
+      self.state.trafficArrival,
+      telemetry,
+      {
+        // `null` while the session type can't be read: the tick says nothing.
+        othersOnTheRoad: sessionType === "" ? null : !isLoneSession(sessionType),
+        underCaution: self.state.cautionPhase !== "none",
+        playerCarIdx,
+        paceCarIdx,
+        roster: resolveRoadRoster(sessionInfo),
+        trackLengthMeters,
+        cornerMarkers,
+      },
+      emit,
+      self.incidentAheadLogger,
+      steps.runUnit,
+    ),
   );
   // Sector-start calls (issue #1573): the corner names' lead point and sweep
   // over the track's sector starts, practice/test only (gated in the diff).

@@ -1615,6 +1615,60 @@ export function resetTrafficArrivalMotion(slice: TrafficArrivalState): TrafficAr
   return { curves: slice.curves, motion: {} };
 }
 
+/** A car going slowly on the circuit (issue #1978). Times are `SessionTime`. */
+export type IncidentSlowCar = {
+  since: number;
+  /** When it was last read as slow; a car not read since keeps its place for a moment. */
+  lastSlowAt: number;
+  /** Where it was then, as a lap fraction. */
+  pct: number;
+};
+
+/** One incident: the stopped cars close together on the road (issue #1978). */
+export type IncidentScene = {
+  /** The cars in it now; empty once they have all left. */
+  cars: number[];
+  /** Where it was last seen, as a lap fraction. */
+  pct: number;
+  /** `SessionTime` a car was last in it; `null` = not known since a replay view. */
+  lastActiveAt: number | null;
+  /** Published, or used up under a local yellow or by the player being in it. */
+  announced: boolean;
+  /** Whether it has been out of the player's range since it began. */
+  seenOutOfRange: boolean;
+};
+
+/**
+ * What the incident-ahead diff remembers (issue #1978, `diff/incident-ahead.ts`).
+ * Written by `diffIncidentAhead` alone. Recreated with the state at a session
+ * change and a disconnect; a replay glance keeps what
+ * {@link resetIncidentAheadForReplay} returns.
+ */
+export type IncidentAheadState = {
+  /** The slow cars, by `CarIdx`. */
+  slow: Partial<Record<number, IncidentSlowCar>>;
+  scenes: IncidentScene[];
+  /** `SessionTime` before which no car's slowness counts: the field is still getting away after a green. */
+  notBefore: number | null;
+};
+
+/** No slow car and no incident (issue #1978): the initial state. */
+export function createIncidentAheadState(): IncidentAheadState {
+  return { slow: {}, scenes: [], notBefore: null };
+}
+
+/**
+ * What a replay glance keeps of {@link IncidentAheadState}: the incidents, so
+ * one already published is not published again. The cars are measured afresh,
+ * and an incident none of them confirms again ends in its usual time.
+ */
+export function resetIncidentAheadForReplay(slice: IncidentAheadState): IncidentAheadState {
+  return {
+    ...createIncidentAheadState(),
+    scenes: slice.scenes.map((scene) => ({ ...scene, cars: [], lastActiveAt: null })),
+  };
+}
+
 /**
  * The rejoin detector's state (issue #1113, spec decisions 2 and 3,
  * `diff/traffic-rejoin.ts`): one episode — the player stopped or crawling on
@@ -3326,6 +3380,10 @@ export type TranslatorState = {
    */
   trafficPitExit: TrafficPitExitState;
 
+  // ── Incident ahead (issue #1978) ───────────────────────────────────────
+  /** See {@link IncidentAheadState}. A replay glance keeps the incidents ({@link resetIncidentAheadForReplay}). */
+  incidentAhead: IncidentAheadState;
+
   // ── Self-managed running order (issue #603) ─────────────────────────────
   /**
    * Per-car last-known good score (`CarIdxLapCompleted + CarIdxLapDistPct`) from
@@ -3904,6 +3962,7 @@ export function createInitialState(): TranslatorState {
     trafficArrival: createTrafficArrivalState(),
     trafficRejoin: createTrafficRejoinState(),
     trafficPitExit: createTrafficPitExitState(),
+    incidentAhead: createIncidentAheadState(),
 
     positionLastKnownScores: [],
     positionFrozen: new Set(),

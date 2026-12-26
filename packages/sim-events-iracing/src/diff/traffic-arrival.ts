@@ -572,11 +572,35 @@ function forgetMotionRate(slice: TrafficArrivalState, carIdx: number): void {
 }
 
 /**
- * Whether a car is known to be standing still (module header): its last rate,
- * no older than {@link TRAFFIC_MOTION_MAX_AGE_S}, times the track length, is
- * under {@link TRAFFIC_CRAWL_MPS} — a car going backwards included. Anything
- * not known — no reading yet, no rate, a stale one, no `SessionTime` or no
- * track length — is `false`: the car counts as moving, the cautious direction.
+ * How fast a car last went along the lap, in m/s (module header): its rate,
+ * no older than {@link TRAFFIC_MOTION_MAX_AGE_S}, times the track length.
+ * Negative for a car going backwards. `null` for anything not known: no
+ * reading yet, no rate, a stale one, no `SessionTime` or no track length.
+ */
+export function trafficCarSpeedMps(
+  slice: Readonly<TrafficArrivalState>,
+  carIdx: number,
+  sessionTime: number | null,
+  trackLengthMeters: number | null,
+): number | null {
+  if (sessionTime === null || trackLengthMeters === null || !(trackLengthMeters > 0)) return null;
+
+  const motion = slice.motion[carIdx];
+
+  if (motion === undefined || motion.rate === null || motion.rateAt === null) return null;
+
+  const age = sessionTime - motion.rateAt;
+
+  if (!(age >= 0) || age > TRAFFIC_MOTION_MAX_AGE_S) return null;
+
+  return motion.rate * trackLengthMeters;
+}
+
+/**
+ * Whether a car is known to be standing still (module header): its speed
+ * ({@link trafficCarSpeedMps}) is under {@link TRAFFIC_CRAWL_MPS}, a car going
+ * backwards included. A speed not known is `false`: the car counts as moving,
+ * the cautious direction.
  */
 export function isTrafficCarStationary(
   slice: Readonly<TrafficArrivalState>,
@@ -584,17 +608,9 @@ export function isTrafficCarStationary(
   sessionTime: number | null,
   trackLengthMeters: number | null,
 ): boolean {
-  if (sessionTime === null || trackLengthMeters === null || !(trackLengthMeters > 0)) return false;
+  const speed = trafficCarSpeedMps(slice, carIdx, sessionTime, trackLengthMeters);
 
-  const motion = slice.motion[carIdx];
-
-  if (motion === undefined || motion.rate === null || motion.rateAt === null) return false;
-
-  const age = sessionTime - motion.rateAt;
-
-  if (!(age >= 0) || age > TRAFFIC_MOTION_MAX_AGE_S) return false;
-
-  return motion.rate * trackLengthMeters < TRAFFIC_CRAWL_MPS;
+  return speed !== null && speed < TRAFFIC_CRAWL_MPS;
 }
 
 /**

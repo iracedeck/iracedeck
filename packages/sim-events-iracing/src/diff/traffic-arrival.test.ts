@@ -30,6 +30,7 @@ import {
   TRAFFIC_MOTION_MAX_PLAUSIBLE_MPS,
   TRAFFIC_MOTION_WINDOW_S,
   type TrafficArrival,
+  trafficCarSpeedMps,
   type TrafficClassInfo,
   type TrafficReferenceSource,
   updateTrafficReferenceCurves,
@@ -726,6 +727,14 @@ describe("isTrafficCarStationary", () => {
     expect(isTrafficCarStationary(standing, 2, 100, TRACK_M)).toBe(false);
     standing.motion[1] = { fromPct: 0.2, fromTime: 100, rate: null, rateAt: null };
     expect(isTrafficCarStationary(standing, 1, 100, TRACK_M)).toBe(false);
+  });
+
+  it("reads the speed in m/s, negative going backwards, and null where it can't say (#1978)", () => {
+    expect(trafficCarSpeedMps(measuredAt(40 / TRACK_M), 1, 100, TRACK_M)).toBeCloseTo(40, 10);
+    expect(trafficCarSpeedMps(measuredAt(-5 / TRACK_M), 1, 100, TRACK_M)).toBeCloseTo(-5, 10);
+    expect(trafficCarSpeedMps(measuredAt(0), 1, 100 + TRAFFIC_MOTION_MAX_AGE_S + 0.01, TRACK_M)).toBeNull();
+    expect(trafficCarSpeedMps(measuredAt(0), 2, 100, TRACK_M)).toBeNull();
+    expect(trafficCarSpeedMps(measuredAt(0), 1, 100, null)).toBeNull();
   });
 });
 

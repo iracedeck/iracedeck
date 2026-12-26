@@ -1,0 +1,372 @@
+import type { IncidentAhead } from "@iracedeck/event-bus";
+import { Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { silentLogger } from "@iracedeck/logger";
+import type { CornerMarker } from "@iracedeck/track-data";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import {
+  createIncidentAheadState,
+  createTrafficArrivalState,
+  type IncidentAheadState,
+  resetIncidentAheadForReplay,
+  resetTrafficArrivalMotion,
+  type TrafficArrivalState,
+} from "../state.js";
+import {
+  diffIncidentAhead,
+  INCIDENT_CONFIRM_S,
+  INCIDENT_GETAWAY_S,
+  INCIDENT_LINGER_S,
+  type IncidentAheadContext,
+} from "./incident-ahead.js";
+import { updateTrafficReferenceCurves } from "./traffic-arrival.js";
+
+const TRACK_M = 5000;
+const DT = 0.1;
+const PLAYER = 0;
+const PACE_CAR = 5;
+const SPECTATOR = 6;
+
+/** Speeds (m/s). */
+const RACING = 50;
+const LIMPING = 6;
+
+const MARKERS: CornerMarker[] = [
+  { startPct: 0.05, name: "Turn 1", slug: "turn-1" },
+  { startPct: 0.3, name: "Turn 2", slug: "turn-2" },
+  { startPct: 0.34, name: "Turn 3", slug: "turn-3" },
+  { startPct: 0.38, name: "Turn 4", slug: "turn-4" },
+  { startPct: 0.9, name: "Turn 5", slug: "turn-5" },
+];
+
+type Car = { m: number; speed: number; surface: number };
+
+let slice: IncidentAheadState;
+let motion: TrafficArrivalState;
+let time: number;
+let cars: Car[];
+let telemetry: Partial<TelemetryData>;
+let context: Partial<IncidentAheadContext>;
+
+beforeEach(() => {
+  slice = createIncidentAheadState();
+  motion = createTrafficArrivalState();
+  time = 100;
+  cars = [];
+  telemetry = {};
+  context = {};
+  car(PLAYER, 1000);
+});
+
+/** Puts a car on the track, `m` meters into the lap. */
+function car(idx: number, m: number, speed = RACING, surface: number = TrkLoc.OnTrack): void {
+  cars[idx] = { m, speed, surface };
+}
+
+/** Runs the sim for `seconds` and returns what was published, with the second it was published at. */
+function run(seconds: number): Array<IncidentAhead & { at: number }> {
+  const published: Array<IncidentAhead & { at: number }> = [];
+  const from = time;
+
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    time += DT;
+
+    for (const c of cars) if (c) c.m += c.speed * DT;
+
+    const tick = {
+      SessionTime: time,
+      SessionState: SessionState.Racing,
+      SessionFlags: 0,
+      IsOnTrack: true,
+      Speed: cars[PLAYER]!.speed,
+      CarIdxLapDistPct: Array.from(cars, (c) => (c ? (((c.m / TRACK_M) % 1) + 1) % 1 : -1)),
+      CarIdxTrackSurface: Array.from(cars, (c) => c?.surface ?? TrkLoc.NotInWorld),
+      CarIdxEstTime: Array.from(cars, () => 0),
+      ...telemetry,
+    } as TelemetryData;
+
+    updateTrafficReferenceCurves(motion, tick, null, TRACK_M);
+    diffIncidentAhead(
+      slice,
+      motion,
+      tick,
+      {
+        othersOnTheRoad: true,
+        underCaution: false,
+        playerCarIdx: PLAYER,
+        paceCarIdx: PACE_CAR,
+        roster: { spectators: new Set([SPECTATOR]), paceCars: new Set(), userIds: new Map() },
+        trackLengthMeters: TRACK_M,
+        cornerMarkers: null,
+        ...context,
+      },
+      ({ data }) => published.push({ ...data, at: time - from }),
+      silentLogger,
+    );
+  }
+
+  return published;
+}
+
+describe("diffIncidentAhead: what a stopped car is", () => {
+  it("publishes a car that stops ahead, once, about two seconds after it stopped", () => {
+    car(1, 1800, 0);
+
+    const [incident, ...more] = run(10);
+
+    expect(incident).toMatchObject({ carIdx: 1, carCount: 1, trigger: "crash", cornersAhead: null, corner: null });
+    expect(incident!.at).toBeGreaterThan(INCIDENT_CONFIRM_S);
+    expect(incident!.at).toBeLessThan(INCIDENT_CONFIRM_S + 1);
+    expect(incident!.distanceMeters).toBeCloseTo(800 - incident!.at * RACING, -1);
+    expect(more).toEqual([]);
+  });
+
+  it("takes a car off the track as one on it, and one going backwards", () => {
+    car(1, 1800, 0, TrkLoc.OffTrack);
+    car(2, 2300, -5);
+    expect(run(10).map((i) => i.carIdx)).toEqual([1, 2]);
+  });
+
+  it("says nothing of cars that run wide at speed, spin briefly or take a slow corner", () => {
+    car(1, 1800, 40, TrkLoc.OffTrack);
+    car(2, 1900, 13);
+    car(3, 1700, 0);
+    expect(run(1.8)).toEqual([]);
+    cars[3]!.speed = RACING;
+    expect(run(8)).toEqual([]);
+  });
+
+  it("ignores the pit lane, the pace car, a spectator and a car out of the world", () => {
+    car(1, 1800, 0, TrkLoc.InPitStall);
+    car(2, 1800, 0, TrkLoc.AproachingPits);
+    car(3, 1800, 0, TrkLoc.NotInWorld);
+    car(PACE_CAR, 1800, 0);
+    car(SPECTATOR, 1800, 0);
+    expect(run(10)).toEqual([]);
+  });
+
+  it("keeps a slow car through a blink out of the world", () => {
+    car(1, 2000, 0);
+    run(1.5);
+    cars[1]!.surface = TrkLoc.NotInWorld;
+    run(DT);
+    cars[1]!.surface = TrkLoc.OnTrack;
+    // About when it would have been published without the blink.
+    expect(run(1.8)).toHaveLength(1);
+  });
+
+  it("forgets a car that was towed away before it was confirmed", () => {
+    car(1, 2000, 0);
+    run(1.5);
+    cars[1]!.surface = TrkLoc.NotInWorld;
+    expect(run(10)).toEqual([]);
+  });
+});
+
+describe("diffIncidentAhead: incidents", () => {
+  it("counts the cars close together as one incident, those still stopping included", () => {
+    car(1, 1800, 0);
+    car(2, 1950, RACING);
+    run(1);
+    car(2, 1950, 0);
+    // A second behind the first: slow long enough to count, not to be confirmed.
+    expect(run(8)).toMatchObject([{ carIdx: 1, carCount: 2 }]);
+  });
+
+  it("names the car the player reaches first", () => {
+    car(1, 1900, 0);
+    car(2, 1800, 0);
+    expect(run(8)).toMatchObject([{ carIdx: 2, carCount: 2 }]);
+  });
+
+  it("publishes two apart, the nearest first", () => {
+    car(1, 1900, 0);
+    car(2, 1600, 0);
+    expect(run(8).map((i) => [i.carIdx, i.carCount])).toEqual([
+      [2, 1],
+      [1, 1],
+    ]);
+  });
+
+  it("does not publish a car that joins an incident already published", () => {
+    car(1, 1900, 0);
+    run(4);
+    car(2, 1950, 0);
+    expect(run(5)).toEqual([]);
+  });
+
+  it("does not publish two incidents again when a car links them", () => {
+    car(1, 1700, 0);
+    car(2, 2000, 0);
+    expect(run(3)).toHaveLength(2);
+    car(3, 1850, 0);
+    expect(run(5)).toEqual([]);
+    expect(slice.scenes).toHaveLength(1);
+  });
+
+  it("follows a limping car as one incident, however far it goes", () => {
+    cars[PLAYER]!.speed = LIMPING + 4;
+    car(1, 1600, LIMPING);
+    expect(run(30)).toHaveLength(1);
+    // Faster than a stopped car, slower than one driving again.
+    cars[1]!.speed = 11;
+    run(INCIDENT_LINGER_S + 5);
+    cars[1]!.speed = LIMPING;
+    expect(run(30)).toEqual([]);
+  });
+
+  it("is a new incident at the same place only once the last one has ended", () => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1900, 0);
+    expect(run(4)).toHaveLength(1);
+
+    delete cars[1];
+    run(INCIDENT_LINGER_S - 4);
+    car(2, 1900, 0);
+    expect(run(4)).toEqual([]);
+
+    delete cars[2];
+    run(INCIDENT_LINGER_S + 2);
+    car(3, 1900, 0);
+    expect(run(4)).toMatchObject([{ carIdx: 3 }]);
+  });
+});
+
+describe("diffIncidentAhead: range", () => {
+  it("publishes an incident further on once the player is within a kilometre", () => {
+    car(1, 3000, 0);
+
+    const [incident] = run(30);
+
+    expect(incident).toMatchObject({ trigger: "entered-range" });
+    expect(incident!.distanceMeters).toBeGreaterThan(990);
+    expect(incident!.distanceMeters).toBeLessThanOrEqual(1000);
+  });
+
+  it("measures over the start/finish line", () => {
+    cars[PLAYER]!.m = 4700;
+    car(1, 200, 0);
+    expect(run(5)).toMatchObject([{ carIdx: 1, trigger: "crash" }]);
+  });
+
+  it("says nothing of an incident behind, on a short track either", () => {
+    context = { cornerMarkers: MARKERS };
+    car(1, 950, 0);
+    expect(run(10)).toEqual([]);
+
+    // 800 m round: everything is within a kilometre.
+    slice = createIncidentAheadState();
+    motion = createTrafficArrivalState();
+    context = { trackLengthMeters: 800 };
+    cars[PLAYER]!.m = 1000;
+    cars[PLAYER]!.speed = 10;
+    car(1, 900, 0);
+    expect(run(5)).toEqual([]);
+  });
+
+  it("is in range three corners ahead, however far, and names the corner", () => {
+    context = { cornerMarkers: MARKERS };
+    car(1, 2100, 0);
+    expect(run(3)).toMatchObject([{ cornersAhead: 3, corner: { name: "Turn 4", slug: "turn-4" } }]);
+  });
+
+  it("is out of range past both a kilometre and three corners", () => {
+    context = { cornerMarkers: [{ startPct: 0.25, name: "Turn 1b", slug: "turn-1b" }, ...MARKERS] };
+    car(1, 2400, 0);
+    expect(run(3)).toHaveLength(0);
+
+    // The player passes Turn 1b, still more than a kilometre away.
+    const [incident] = run(3);
+
+    expect(incident).toMatchObject({ cornersAhead: 3 });
+    expect(incident!.distanceMeters).toBeGreaterThan(1000);
+  });
+
+  it("names the lap's last corner for a car between the line and the first one", () => {
+    context = { cornerMarkers: MARKERS };
+    cars[PLAYER]!.m = 4700;
+    car(1, 5100, 0);
+    expect(run(3)).toMatchObject([{ cornersAhead: 0, corner: { name: "Turn 5" } }]);
+  });
+});
+
+describe("diffIncidentAhead: when it stays silent", () => {
+  it("uses up the incident the player is in, and holds one further on until they drive", () => {
+    cars[PLAYER]!.speed = 0;
+    car(1, 1050, 0);
+    car(2, 1700, 0);
+    expect(run(10)).toEqual([]);
+    cars[PLAYER]!.speed = RACING;
+    expect(run(3)).toMatchObject([{ carIdx: 2 }]);
+  });
+
+  it.each([Flags.Yellow, Flags.YellowWaving])("leaves an incident to the local yellow for good (%i)", (flag) => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1900, 0);
+    telemetry = { SessionFlags: flag };
+    expect(run(4)).toEqual([]);
+    telemetry = {};
+    expect(run(10)).toEqual([]);
+  });
+
+  it("does not let a yellow use up an incident that is out of range", () => {
+    car(1, 2600, 0);
+    telemetry = { SessionFlags: Flags.Yellow };
+    run(4);
+    telemetry = {};
+    expect(run(20)).toMatchObject([{ carIdx: 1, trigger: "entered-range" }]);
+  });
+
+  it.each<[string, Partial<TelemetryData>, Partial<IncidentAheadContext>]>([
+    ["before the green", { SessionState: SessionState.ParadeLaps }, {}],
+    ["after the race", { SessionState: SessionState.Checkered }, {}],
+    ["under a full-course caution", {}, { underCaution: true }],
+    ["in a lone session", {}, { othersOnTheRoad: false }],
+    ["while the session type can't be read", {}, { othersOnTheRoad: null }],
+    ["out of the car", { IsOnTrack: false }, {}],
+    ["without a player", {}, { playerCarIdx: -1 }],
+    ["without a track length", {}, { trackLengthMeters: null }],
+    ["without a clock", { SessionTime: undefined }, {}],
+  ])("%s", (_when, tick, ctx) => {
+    telemetry = tick;
+    context = ctx;
+    car(1, 1800, 0);
+    expect(run(10)).toEqual([]);
+  });
+
+  it("lets a standing start get away, and publishes the car that stalled", () => {
+    cars[PLAYER]!.speed = 0;
+    [1, 2, 3].forEach((idx) => car(idx, 1000 + idx * 20, 0));
+    telemetry = { SessionState: SessionState.Warmup };
+    run(10);
+
+    telemetry = {};
+    run(4);
+    [PLAYER, 1, 2].forEach((idx) => (cars[idx]!.speed = 10));
+    // Ahead of the player still when it counts.
+    cars[3]!.m = 1400;
+    expect(run(INCIDENT_GETAWAY_S + INCIDENT_CONFIRM_S)).toMatchObject([{ carIdx: 3, carCount: 1 }]);
+  });
+
+  it("keeps what it published through a tick it can't read", () => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1900, 0);
+    expect(run(4)).toHaveLength(1);
+    telemetry = { SessionState: SessionState.Invalid };
+    run(DT);
+    telemetry = {};
+    expect(run(5)).toEqual([]);
+  });
+
+  it("does not publish an incident again after a replay glance, and does publish a new one", () => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1900, 0);
+    expect(run(4)).toHaveLength(1);
+
+    time += 60;
+    slice = resetIncidentAheadForReplay(slice);
+    motion = resetTrafficArrivalMotion(motion);
+    car(2, 1500, 0);
+    expect(run(INCIDENT_LINGER_S + 5)).toMatchObject([{ carIdx: 2 }]);
+  });
+});
