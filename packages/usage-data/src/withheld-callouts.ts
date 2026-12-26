@@ -1,7 +1,6 @@
 /**
- * What the daily summary never counts (#1883, decision 2): every callout the
- * player's own incident or pit stop causes, directly or by re-arming it, and
- * the names of the events behind them.
+ * The callouts the daily summary never counts (#1883, decision 2): every one the
+ * player's own incident or pit stop causes, directly or by re-arming it.
  *
  * The session note says roughly how many stops and incidents a race had, and
  * has no id. The summary has one. Counting these callouts there would give a
@@ -10,7 +9,7 @@
  * reports apart exists to prevent. They are left out entirely: as `other` their
  * total would stand there alone, since nothing else normally lands in it.
  *
- * `plugin-runtime`'s `withheld-callouts.test.ts` holds both lists to the
+ * `plugin-runtime`'s `withheld-callouts.test.ts` holds this list to the
  * registered catalog: every contract is either named here, or on an event named
  * there as one whose callouts may be counted, with the reason.
  */
@@ -88,41 +87,4 @@ export const WITHHELD_CALLOUTS: ReadonlySet<string> = new Set([
   "pit-crew.pit-status-too-far-right-repeat",
   "pit-crew.position-pit-visit",
   "pit-crew.tire-wear-report",
-]);
-
-/**
- * The events a withheld callout or the session note is made from. An error a
- * handler throws on one is counted without the event's name: a handler that
- * always throws would otherwise report the exact number of incidents or stops.
- */
-export const WITHHELD_EVENTS: ReadonlySet<string> = new Set([
-  "damage.repairNeeded.raised",
-  "flag.black.raised",
-  "flag.disqualify.raised",
-  "flag.dq-scoring-invalid.raised",
-  "flag.furled.cleared",
-  "flag.furled.raised",
-  "flag.meatball.raised",
-  "fuel.lapsLeft.crossed",
-  "fuel.lapsLeft.raceCovered",
-  "incident.occurred",
-  "incident.scored",
-  "limiter.dropped",
-  "limiter.missing",
-  "limiter.speeding",
-  "pitBox.countdown",
-  "pitLane.approaching",
-  "pitLane.entered",
-  "pitLane.exited",
-  "pitService.autoFuelSwitched",
-  "pitService.positioningRepeat",
-  "pitService.readbackRequested",
-  "pitService.statusChanged",
-  "pitService.stopEmpty",
-  "pitStop.completed",
-  "position.pitVisitSettled",
-  "tireWear.reported",
-  "traffic.pitExit",
-  "traffic.pitExitMerge",
-  "traffic.rejoin",
 ]);

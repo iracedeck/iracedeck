@@ -100,18 +100,32 @@ describe("UsageRecorder — counts and the session length key", () => {
     expect(known.aggregate.callouts).toEqual([{ callout: "spotter.clear", length: "no-session", count: 1 }]);
   });
 
-  it("counts an error on a stop or incident event without the event's name (#1883)", () => {
-    const recorder = createRecorder(createFakeClock());
+  it("counts an error that names a sim event or a step once a day, however often it threw (#1883)", () => {
+    const clock = createFakeClock();
+    const recorder = createRecorder(clock);
+    const fail = (): void => {
+      for (let i = 0; i < 3; i += 1) {
+        recorder.boundaryReport("event-bus", "pitStop.completed");
+        recorder.boundaryReport("translator-step", "diffIncidents");
+        // Named by its boundary alone, since its sub key is off-grammar: once too.
+        recorder.boundaryReport("translator-step", "bad sub key!");
+        // Control: one with nothing to name counts every time.
+        recorder.boundaryReport("sdk-controller");
+      }
+    };
+    const errors = [
+      { kind: "event-bus:pitStop.completed", count: 1 },
+      { kind: "translator-step:diffIncidents", count: 1 },
+      { kind: "translator-step", count: 1 },
+      { kind: "sdk-controller", count: 3 },
+    ];
 
-    recorder.boundaryReport("event-bus", "incident.occurred");
-    recorder.boundaryReport("event-bus", "pitStop.completed");
-    // Control: any other event is named.
-    recorder.boundaryReport("event-bus", "flag.blue.raised");
+    fail();
+    expect(recorder.aggregate.errors).toEqual(errors);
 
-    expect(recorder.aggregate.errors).toEqual([
-      { kind: "event-bus", count: 2 },
-      { kind: "event-bus:flag.blue.raised", count: 1 },
-    ]);
+    clock.advance(24 * 60 * 60 * 1000);
+    fail();
+    expect(recorder.aggregate.errors).toEqual(errors);
   });
 
   it("names a boundary report `name` or `name:subKey`, and anything off-grammar safely", () => {

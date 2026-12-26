@@ -15,6 +15,10 @@
  *     whichever comes first). The audio scenario then plays one callout
  *     per crash, not three. Issue #530. Only a burst that resolved a type
  *     emits it; an untyped burst emits `incident.scored` alone.
+ *   - incident.unannounced — a typed burst still settling when the player
+ *     leaves the track, the car or the live view (#1883). Nothing speaks on
+ *     it; it is for whoever counts incidents, since a crash followed by a
+ *     quick Escape would otherwise read as none.
  *   - offTrack.started — when PlayerTrackSurface transitions to OffTrack.
  *   - offTrack.ended — when PlayerTrackSurface returns from OffTrack.
  *
@@ -246,12 +250,17 @@ export function isTypeConsistent(type: IncidentType, chainTotal: number, collisi
  * What an announcement worth `points` takes the place of (#1883): the points
  * its chain last announced, or `null` for a new incident. A sequence's score is
  * its worst outcome (§3.5.2), so only a HIGHER value is the same incident grown
- * worse. A chain also holds a separate incident that follows within the gap,
- * and since the count moved again for an equal or lower value, that one was
- * scored on its own.
+ * worse, and iRacing then moves the count by less than that value, by what is
+ * missing to it. A chain also holds a separate incident that follows within the
+ * gap: one of an equal or lower value, since the count moved again for it, or a
+ * worse one whose value the count moved by in full (1x, then a 4x scored +4).
  */
-function replacedPoints(announced: number | null, points: number): number | null {
-  return announced !== null && points > announced ? announced : null;
+function replacedPoints(state: TranslatorState, points: number): number | null {
+  const announced = state.announcedIncident;
+
+  if (announced.points === null || points <= announced.points) return null;
+
+  return state.incidentChainTotal - announced.chainTotal < points ? announced.points : null;
 }
 
 /** Forget the open chain: its total, its clock and what it announced (#1883). */
@@ -301,7 +310,7 @@ function flushIncidentBurst(
   // announces an unclassified incident.
   if (state.incidentBurstType !== null && state.incidentBurstDelta > 0) {
     const points = incidentTypeValue(state.incidentBurstType, collisionCarValue);
-    const replaces = replacedPoints(state.announcedIncident.points, points);
+    const replaces = replacedPoints(state, points);
     logger.debug(
       `Incident flush: type=${state.incidentBurstType} points=${points} replaces=${replaces ?? "none"} delta=${state.incidentBurstDelta} chain=${state.incidentChainTotal}`,
     );
@@ -315,6 +324,7 @@ function flushIncidentBurst(
       },
     });
     state.announcedIncident.points = points;
+    state.announcedIncident.chainTotal = state.incidentChainTotal;
   } else if (state.incidentBurstDelta > 0) {
     logger.debug(
       `Incident flush silent: no type consistent with delta=${state.incidentBurstDelta} chain=${state.incidentChainTotal}`,
@@ -324,10 +334,30 @@ function flushIncidentBurst(
   clearIncidentBurst(state);
 }
 
+/**
+ * The incident of a typed burst that has not been announced yet, for a caller
+ * about to drop the burst (#1883); `null` with none pending. An untyped burst is
+ * no incident anybody can name, as for {@link flushIncidentBurst}.
+ */
+export function pendingIncident(state: TranslatorState): { points: number; replaces: number | null } | null {
+  if (state.incidentBurstType === null || state.incidentBurstDelta <= 0) return null;
+
+  const points = incidentTypeValue(state.incidentBurstType, state.announcedIncident.collisionCarValue);
+
+  return { points, replaces: replacedPoints(state, points) };
+}
+
+/** Drop the pending burst and the chain it belongs to. */
+export function dropPendingIncident(state: TranslatorState): void {
+  endIncidentChain(state);
+  clearIncidentBurst(state);
+}
+
 /** The events {@link diffIncidents} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const INCIDENTS_EVENTS = [
   "incident.occurred",
   "incident.scored",
+  "incident.unannounced",
   "offTrack.ended",
   "offTrack.started",
 ] as const satisfies readonly SimEventName[];
@@ -382,10 +412,13 @@ export function diffIncidents(
     // Drop the latched types, the chain and any pending burst — entering
     // pit / leaving track means in-flight classification + burst data are
     // no longer relevant. Don't flush — the engineer should not announce a
-    // pit-lane-time incident.
+    // pit-lane-time incident. It did happen, so whoever counts is told (#1883).
+    const cutShort = pendingIncident(state);
+
+    if (cutShort !== null) emit({ event: "incident.unannounced", data: cutShort });
+
     state.incidentTypeHistory = [];
-    endIncidentChain(state);
-    clearIncidentBurst(state);
+    dropPendingIncident(state);
 
     return;
   }
@@ -444,6 +477,7 @@ export function diffIncidents(
 
     state.incidentChainTotal += delta;
     state.incidentChainLatestAt = now;
+    state.announcedIncident.collisionCarValue = collisionCarValue;
 
     // Resolve the type: the WORST latched byte (ties → latest; this tick's,
     // if any, is last) whose value the chain's count can support — the

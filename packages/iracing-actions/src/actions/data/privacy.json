@@ -126,7 +126,7 @@
             "<strong>The Race Engineer's voice</strong> (<code>voicePack</code>): which official voice pack and voice, &quot;custom&quot; for one of your own, or &quot;none&quot;.",
             "<strong>Units</strong> (<code>displayUnits</code>): whether iRacing shows metric or imperial units.",
             "<strong>How iRaceDeck's built-in Windows components loaded</strong> (<code>nativeAddons</code>): for each one, whether it loaded, was blocked by Windows, failed to load or is turned off in this build.",
-            "<strong>Errors</strong> (<code>errors</code>): how many times each kind of internal error happened, by a name iRaceDeck's own code gives it; never an error message, a file path or anything from a log."
+            "<strong>Errors</strong> (<code>errors</code>): how many times each kind of internal error happened, by a name iRaceDeck's own code gives it (one tied to something that happened in the sim counts once a day); never an error message, a file path or anything from a log."
           ]
         }
       ]

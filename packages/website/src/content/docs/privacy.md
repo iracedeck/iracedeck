@@ -67,7 +67,7 @@ One per day on which iRaceDeck ran with sharing on. It holds:
 - **The Race Engineer's voice** (`voicePack`): which official voice pack and voice, "custom" for one of your own, or "none".
 - **Units** (`displayUnits`): whether iRacing shows metric or imperial units.
 - **How iRaceDeck's built-in Windows components loaded** (`nativeAddons`): for each one, whether it loaded, was blocked by Windows, failed to load or is turned off in this build.
-- **Errors** (`errors`): how many times each kind of internal error happened, by a name iRaceDeck's own code gives it; never an error message, a file path or anything from a log.
+- **Errors** (`errors`): how many times each kind of internal error happened, by a name iRaceDeck's own code gives it (one tied to something that happened in the sim counts once a day); never an error message, a file path or anything from a log.
 
 ## The session note
 

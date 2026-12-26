@@ -653,6 +653,13 @@ describe("diffIncidents — what an announcement takes the place of (issue #1883
         diffIncidents(state, tick({ PlayerCarMyIncidentCount: count, PlayerIncidents: byte }), at, emit, value);
         diffIncidents(state, tick({ PlayerCarMyIncidentCount: count }), at + INCIDENT_BURST_QUIET_MS, emit, value);
       },
+      /** As `score`, without the flush: the incident is still settling. */
+      count(at: number, delta: number, byte: number, dirt = false): void {
+        const value = dirt ? COLLISION_CAR_VALUE_DIRT : COLLISION_CAR_VALUE_PAVEMENT;
+
+        count += delta;
+        diffIncidents(state, tick({ PlayerCarMyIncidentCount: count, PlayerIncidents: byte }), at, emit, value);
+      },
       tick(at: number, overrides: Record<string, unknown>): void {
         diffIncidents(state, tick({ PlayerCarMyIncidentCount: count, ...overrides }), at, emit);
       },
@@ -660,6 +667,7 @@ describe("diffIncidents — what an announcement takes the place of (issue #1883
         count = 0;
         diffIncidents(state, tick(), at, emit);
       },
+      unannounced: () => events.filter((e) => e.event === "incident.unannounced").map((e) => e.data),
       announced: () => occurred(events).map(({ points, replaces }) => ({ points, replaces })),
     };
   }
@@ -685,6 +693,75 @@ describe("diffIncidents — what an announcement takes the place of (issue #1883
     d.score(5_000, 3, IncidentFlags.RepCollisionWithCar);
 
     expect(d.announced()).toEqual([{ points: 4, replaces: null }]);
+  });
+
+  it("a worse incident the sim scored in full is a new one: 1x, then +4 for a 4x", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.score(8_000, 4, IncidentFlags.RepCollisionWithCar);
+    // And one more step short of its own value grows the 1x that follows it.
+    d.score(14_000, 1, IncidentFlags.RepOffTrack);
+    d.score(17_000, 1, IncidentFlags.RepCollisionWithWorld);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 4, replaces: null },
+      { points: 1, replaces: null },
+      { points: 2, replaces: 1 },
+    ]);
+  });
+
+  it("counts the steps that were not announced as movement: 1x, an untyped +1, then +2 to 4x", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.score(5_000, 1, IncidentFlags.RepNoReport);
+    d.score(8_000, 2, IncidentFlags.RepCollisionWithCar);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 4, replaces: 1 },
+    ]);
+  });
+
+  it.each([
+    ["the car", { IsOnTrack: false }],
+    ["the track for pit road", { OnPitRoad: true }],
+  ])("leaving %s before an incident settled says so unannounced, once, and starts afresh", (_name, left) => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.count(5_000, 3, IncidentFlags.RepCollisionWithCar);
+    d.tick(5_500, left);
+    d.tick(5_600, left);
+    d.score(8_000, 2, IncidentFlags.RepCollisionWithWorld);
+
+    expect(d.unannounced()).toEqual([{ points: 4, replaces: 1 }]);
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 2, replaces: null },
+    ]);
+  });
+
+  it("values an unannounced heavy car contact as the track does: 2x on dirt", () => {
+    const d = drive();
+
+    d.count(2_000, 2, IncidentFlags.RepCollisionWithCar, true);
+    d.tick(2_500, { IsOnTrack: false });
+
+    expect(d.unannounced()).toEqual([{ points: 2, replaces: null }]);
+  });
+
+  it("leaving with nothing pending, or a burst whose type the sim never said, says nothing", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.tick(5_000, { IsOnTrack: false });
+    d.count(6_000, 1, IncidentFlags.RepNoReport);
+    d.tick(6_500, { IsOnTrack: false });
+
+    expect(d.unannounced()).toEqual([]);
   });
 
   it("goes by what was announced, not by how the count moved: +3 announced as 2x, then +1 to 4x", () => {

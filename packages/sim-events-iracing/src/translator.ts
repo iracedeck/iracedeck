@@ -107,7 +107,13 @@ import {
   type FuelStats,
 } from "./diff/fuel-laps.js";
 import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, readPairGap } from "./diff/gaps.js";
-import { COLLISION_CAR_VALUE_PAVEMENT, diffIncidents, resolveCollisionCarValue } from "./diff/incidents.js";
+import {
+  COLLISION_CAR_VALUE_PAVEMENT,
+  diffIncidents,
+  dropPendingIncident,
+  pendingIncident,
+  resolveCollisionCarValue,
+} from "./diff/incidents.js";
 import { diffLaps, tookChequeredAt } from "./diff/laps.js";
 import { createLeaderWhiteRearm, diffLeaderWhite } from "./diff/leader-white.js";
 import { diffLifecycle } from "./diff/lifecycle.js";
@@ -3255,6 +3261,16 @@ function publishActiveStateTeardown(self: TranslatorInstance, telemetry: Telemet
   if (self.state.trafficPitExit.active) {
     Object.assign(self.state.trafficPitExit, createTrafficPitExitState());
     publish(self, { event: "traffic.pitExitEnded", data: {} }, telemetry, now);
+  }
+
+  // An incident still settling when the driver leaves the car, whose ticks the
+  // replay guard swallows, or when the session ends, is never announced; it did
+  // happen, so whoever counts incidents is told (issue #1883).
+  const incident = pendingIncident(self.state);
+
+  if (incident !== null) {
+    dropPendingIncident(self.state);
+    publish(self, { event: "incident.unannounced", data: incident }, telemetry, now);
   }
 }
 

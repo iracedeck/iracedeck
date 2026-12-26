@@ -2,7 +2,7 @@ import { _resetAudioScenarios, type ContractReport, initializeAudioScenarios } f
 import { _resetEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
 import { createIracingSimRuntime, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
-import { WITHHELD_CALLOUTS, WITHHELD_EVENTS } from "@iracedeck/usage-data/testing";
+import { WITHHELD_CALLOUTS } from "@iracedeck/usage-data/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // The session note says roughly how many stops and incidents a race had, so the
@@ -156,11 +156,11 @@ describe("the callouts the daily summary withholds, against the registered catal
     expect(Object.keys(COUNTED_EVENTS).filter((key) => !keys.has(key))).toEqual([]);
   });
 
-  it("withholds the name of every withheld callout's event from the errors, and counts callouts on none of those", () => {
-    const events = contracts.filter(({ id }) => WITHHELD_CALLOUTS.has(id)).map(keyOf);
+  it("withholds no callout on a counted event", () => {
+    const both = contracts.filter(
+      (contract) => WITHHELD_CALLOUTS.has(contract.id) && keyOf(contract) in COUNTED_EVENTS,
+    );
 
-    expect(events.filter((event) => !WITHHELD_EVENTS.has(event))).toEqual([]);
-    expect(Object.keys(COUNTED_EVENTS).filter((event) => WITHHELD_EVENTS.has(event))).toEqual([]);
-    expect(WITHHELD_EVENTS.has("pitStop.completed")).toBe(true);
+    expect(both.map(({ id }) => id)).toEqual([]);
   });
 });

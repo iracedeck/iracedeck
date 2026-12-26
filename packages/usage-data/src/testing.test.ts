@@ -19,7 +19,7 @@ describe("usage-data's entries", () => {
   });
 
   it("the testing entry carries the modules' own describeContext and WITHHELD_CALLOUTS, and the barrel neither", () => {
-    expect(Object.keys(testing).sort()).toEqual(["WITHHELD_CALLOUTS", "WITHHELD_EVENTS", "describeContext"]);
+    expect(Object.keys(testing).sort()).toEqual(["WITHHELD_CALLOUTS", "describeContext"]);
     expect(testing.describeContext).toBe(describeContext);
     expect(testing.WITHHELD_CALLOUTS).toBe(WITHHELD_CALLOUTS);
     expect(barrel).not.toHaveProperty("describeContext");

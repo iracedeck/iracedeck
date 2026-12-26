@@ -1489,11 +1489,20 @@ export type SimEventMap = {
    * a car contact is published as `1` and then as `4`. On the second, `replaces`
    * holds the points last announced for that same incident (`1`), which a count
    * takes back; `null` means a new incident. Never work it out from `delta`.
+   * An incident the player left before it settled is `incident.unannounced`.
    */
   "incident.occurred": SimEvent<
     "incident.occurred",
     { delta: number; points: number; type: IncidentType; replaces: number | null }
   >;
+  /**
+   * An incident of the player's that will not be announced, because they left
+   * the track, the car or the live view before it had settled (issue #1883): a
+   * crash and a quick Escape. For whoever counts incidents, beside
+   * `incident.occurred`, whose `points` and `replaces` these are. Nothing speaks
+   * on it.
+   */
+  "incident.unannounced": SimEvent<"incident.unannounced", { points: number; replaces: number | null }>;
   "offTrack.started": SimEvent<"offTrack.started", EmptySimEventPayload>;
   "offTrack.ended": SimEvent<"offTrack.ended", EmptySimEventPayload>;
 

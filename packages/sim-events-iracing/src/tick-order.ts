@@ -114,6 +114,7 @@ const TEARDOWN_EVENTS = [
   "pitSpeeding.ended",
   "traffic.rejoinTowed",
   "traffic.pitExitEnded",
+  "incident.unannounced",
 ] as const satisfies readonly SimEventName[];
 
 /**

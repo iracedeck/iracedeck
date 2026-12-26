@@ -666,11 +666,15 @@ export function createPitStopSummaryState(): PitStopSummaryState {
 export type AnnouncedIncidentState = {
   /** The points of the chain's last `incident.occurred`, `null` before the first. */
   points: number | null;
+  /** `incidentChainTotal` when that was announced: how far the count has moved since says whether the next is the same incident. */
+  chainTotal: number;
+  /** What a heavy car contact is worth here, as the chain's last increment was read with, for a burst a wipe cuts short. */
+  collisionCarValue: number;
 };
 
 /** Nothing announced: the initial state, and the state once a chain ends. */
 export function createAnnouncedIncidentState(): AnnouncedIncidentState {
-  return { points: null };
+  return { points: null, chainTotal: 0, collisionCarValue: 0 };
 }
 
 /**

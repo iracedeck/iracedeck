@@ -4653,7 +4653,36 @@ describe("sim-events-iracing translator", () => {
       const first = (handler.mock.calls[0]![0] as SimEventOf<"incident.occurred">).data;
       const second = (handler.mock.calls[1]![0] as SimEventOf<"incident.occurred">).data;
       expect(first).toEqual({ delta: 1, points: 1, type: "off-track", replaces: null });
-      expect(second).toEqual({ delta: 4, points: 4, type: "collision-car", replaces: 1 });
+      // Scored in full (+4), so a new incident, not the off-track grown worse (#1883).
+      expect(second).toEqual({ delta: 4, points: 4, type: "collision-car", replaces: null });
+    });
+
+    it.each([
+      ["leaving the car for the garage, whose ticks the replay guard swallows", { IsReplayPlaying: true }],
+      ["a session change", { SessionNum: 1 }],
+    ])("an incident still settling at %s is published unannounced, never as incident.occurred (#1883)", (_n, next) => {
+      vi.useFakeTimers();
+      const controller = createMockController();
+      const bus = getEventBus();
+      const heard: unknown[] = [];
+      bus.subscribe("incident.unannounced", ({ data }) => heard.push(data));
+      bus.subscribe("incident.occurred", ({ event }) => heard.push(event));
+      bus.subscribe("session.changed", ({ event }) => heard.push(event));
+      initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+
+      controller.__tick(telemetry({ PlayerCarMyIncidentCount: 0 }));
+      heard.length = 0;
+      controller.__tick(telemetry({ PlayerCarMyIncidentCount: 4, PlayerIncidents: IncidentFlags.RepCollisionWithCar }));
+      vi.advanceTimersByTime(500);
+      controller.__tick(telemetry({ PlayerCarMyIncidentCount: 4, ...next }));
+      vi.advanceTimersByTime(5_000);
+      controller.__tick(telemetry({ PlayerCarMyIncidentCount: 4, ...next }));
+
+      // Before the session change it belongs to the session it happened in.
+      expect(heard).toEqual([
+        { points: 4, replaces: null },
+        ...("SessionNum" in next ? ["session.changed"] : []),
+      ]);
     });
 
     it("suppresses incident.occurred when PlayerIncidents is zero or unknown", () => {

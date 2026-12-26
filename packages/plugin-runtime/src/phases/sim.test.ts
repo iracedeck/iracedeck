@@ -199,7 +199,7 @@ describe("initSim", () => {
       expect(sim.usage.raceFacts).toEqual({ incidents: true, refuelling: true, tires: true });
       expect(
         callLog.filter((n) =>
-          /Descriptor|OnTrack|Telemetry|Connection|session\.changed|incident\.occurred|pitStop\.completed/.test(n),
+          /Descriptor|OnTrack|Telemetry|Connection|session\.changed|incident\.|pitStop\.completed/.test(n),
         ),
       ).toEqual([]);
     });
@@ -270,25 +270,28 @@ describe("initSim", () => {
     });
 
     it.each([
-      ["onIncident", "incident.occurred", { points: 4, replaces: 1 }],
-      ["onPitStop", "pitStop.completed", { refuelled: true, tiresChanged: null }],
-    ] as const)("%s follows the bus's %s, handing on its payload (#1883)", (member, name, data) => {
-      const off = (): void => undefined;
-      const subscriptions: [string, (event: unknown) => void][] = [];
+      ["onIncident", ["incident.occurred", "incident.unannounced"], { points: 4, replaces: 1 }],
+      ["onPitStop", ["pitStop.completed"], { refuelled: true, tiresChanged: null }],
+    ] as const)("%s follows the bus's %j, handing on the payload (#1883)", (member, names, data) => {
+      const handlers = new Map<string, (event: unknown) => void>();
       const bus = {
         subscribe: (event: string, handler: (event: unknown) => void) => {
-          subscriptions.push([event, handler]);
+          handlers.set(event, handler);
 
-          return off;
+          return () => handlers.delete(event);
         },
       };
       const sim = createUsageSim({ bus: bus as never, controller: undefined as never });
       const heard: unknown[] = [];
+      const off = sim[member]((payload: unknown) => heard.push(payload));
 
-      expect(sim[member]((payload: unknown) => heard.push(payload))).toBe(off);
-      expect(subscriptions.map(([event]) => event)).toEqual([name]);
-      subscriptions[0][1]({ event: name, data });
-      expect(heard).toEqual([data]);
+      expect([...handlers.keys()]).toEqual(names);
+
+      for (const [event, handler] of handlers) handler({ event, data });
+
+      expect(heard).toEqual(names.map(() => data));
+      off();
+      expect(handlers.size).toBe(0);
     });
 
     it.each([

@@ -362,6 +362,12 @@ export const EVENT_TEMPLATES = [
       "Player picked up an incident — `type` is the IncidentType discriminator (issue #530); `points` is the spoken Sporting Code value of the type, `delta` the raw count movement (issue #938), `replaces` the points already announced for the same incident, null for a new one (issue #1883)",
     data: { delta: 1, points: 1, type: "off-track", replaces: null },
   },
+  {
+    name: "incident.unannounced",
+    description:
+      "An incident the player left the track, the car or the live view on before it settled (issue #1883) — `points` and `replaces` as on `incident.occurred`; nothing speaks on it, usage data counts it",
+    data: { points: 4, replaces: null },
+  },
   { name: "offTrack.started", description: "Player went off track", data: {} },
   { name: "offTrack.ended", description: "Player returned to track", data: {} },
 
