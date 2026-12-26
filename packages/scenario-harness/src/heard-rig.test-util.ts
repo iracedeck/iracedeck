@@ -143,7 +143,7 @@ export type HeardRig = {
   /** One event as `/api/bus/publish` publishes it: the mock's current telemetry as the envelope. */
   publish: (event: SimEventName, data?: Record<string, unknown>) => void;
   /**
-   * A press, in the UI's order: the setup sequence, the publish (any
+   * A press, in the UI's order: the setup patch, the setup sequence, the publish (any
    * `precedingEvents` first, back to back with the event, as
    * `/api/bus/publish` publishes a batch), the teardown — then a listen past
    * the end.
@@ -299,6 +299,8 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
     publish,
     press: (id) => {
       const shortcut = shortcutOf(id);
+
+      if (shortcut.telemetryPatch !== undefined) apply([{ patch: shortcut.telemetryPatch }]);
 
       apply(shortcut.telemetrySequence);
 

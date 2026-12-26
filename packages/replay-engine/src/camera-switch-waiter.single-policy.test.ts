@@ -226,8 +226,9 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       const keystrokes = inside.filter((send) => send.kind === "keystroke");
 
       // 17 and 14 since 2026-11-28 (#1806): each car pick both actions made is one shared send.
-      expect(inside.length).toBeGreaterThanOrEqual(17);
-      expect(commands.length).toBeGreaterThanOrEqual(14);
+      // 16 and 13 since 2026-12-25 (#1989): the Car Selector's focus press is the shared send too.
+      expect(inside.length).toBeGreaterThanOrEqual(16);
+      expect(commands.length).toBeGreaterThanOrEqual(13);
       // 3 since 2026-11-28: Replay Control's Next and Previous Car keys share one tap, `tapCarCycleBinding`.
       expect(keystrokes.length).toBeGreaterThanOrEqual(3);
       expect(keystrokes.map(sendKey)).toContain("actions/replay-control/replay-control.ts:tapCarCycleBinding");
@@ -235,7 +236,6 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         new Set([
           "actions/camera-controls/auto-group.ts",
           "actions/camera-controls/camera-controls.ts",
-          "actions/race-admin/race-admin.ts",
           "shared/car-picks.ts",
         ]),
       );

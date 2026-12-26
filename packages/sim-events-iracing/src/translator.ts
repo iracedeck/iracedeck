@@ -38,6 +38,7 @@ import type {
 import { OpponentPenaltyFlag } from "@iracedeck/event-bus";
 import {
   bindingLapsToGo,
+  type BindingLimit,
   CarLeftRight,
   classPositionFromOrder,
   classPositionOrOfficial,
@@ -55,6 +56,7 @@ import {
   type QualifyResultEntry,
   readSubSessionId,
   type ReplayState,
+  resolveBindingLimit,
   resolveLapsRemaining,
   resolveTimeRemainingS,
   SessionState,
@@ -76,7 +78,12 @@ import {
 } from "@iracedeck/track-data";
 
 import { stepCarPitPlaces } from "./diff/car-pit-place.js";
-import { carProgressThisTick, type ProgressReadings, stepCarProgress } from "./diff/car-progress.js";
+import {
+  carProgressThisTick,
+  type CarProgressTick,
+  type ProgressReadings,
+  stepCarProgress,
+} from "./diff/car-progress.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-gap.js";
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
 import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corner-name.js";
@@ -100,6 +107,7 @@ import {
   type FuelStats,
 } from "./diff/fuel-laps.js";
 import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, readPairGap } from "./diff/gaps.js";
+import { diffIncidentAhead } from "./diff/incident-ahead.js";
 import { COLLISION_CAR_VALUE_PAVEMENT, diffIncidents, resolveCollisionCarValue } from "./diff/incidents.js";
 import { diffLaps, tookChequeredAt } from "./diff/laps.js";
 import { createLeaderWhiteRearm, diffLeaderWhite } from "./diff/leader-white.js";
@@ -137,8 +145,11 @@ import { diffPitStatus } from "./diff/pit-status.js";
 import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
 import { createPitZoneClips, type PitZoneClips, recordPitZoneClips } from "./diff/pit-zone-clips.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
+import { diffRaceDistance } from "./diff/race-distance.js";
 import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
+import { stepRoadCars } from "./diff/road-cars.js";
+import { resolveRoadRoster } from "./diff/road-roster.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
 import { diffSectorStart } from "./diff/sector-start.js";
 import { diffSectorTimes } from "./diff/sector-times.js";
@@ -149,7 +160,7 @@ import { diffStartSettled } from "./diff/start-settled.js";
 import { diffTireTemps, readTireTempsLeavingCar } from "./diff/tire-temps.js";
 import { diffTireWear } from "./diff/tire-wear.js";
 import { diffToggles } from "./diff/toggles.js";
-import { diffTrackGaps } from "./diff/track-gaps.js";
+import { diffTrackGaps, readTrackGapTraces } from "./diff/track-gaps.js";
 import { playerInPitLane } from "./diff/track-surface.js";
 import { diffTrackWetness, resolveReportedTrackWetness } from "./diff/track-wetness.js";
 import {
@@ -187,7 +198,7 @@ import {
   type SessionIdentityBaseline,
 } from "./session-identity.js";
 import type { SessionKind } from "./session-kind.js";
-import { classifySession, resolveSessionType } from "./session-type.js";
+import { classifySession, isLoneSession, resolveSessionType } from "./session-type.js";
 import { buildDegradedSimState, buildSimState, type SimStateSnapshot } from "./sim-state.js";
 import { resolveStandingStart } from "./start-lights.js";
 import {
@@ -204,8 +215,11 @@ import {
   resetFlagsForReplay,
   resetFuelCalloutBaselines,
   resetOpponentPitForReplay,
+  resetRaceDistanceForReplay,
+  resetRoadCarsForReplay,
   resetSectorTimesForReplay,
   resetTrafficArrivalMotion,
+  type RoadCars,
   type RollingStartFormation,
   type SectorLap,
   type TrackLengthState,
@@ -235,7 +249,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 75 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 78 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -322,6 +336,12 @@ type TranslatorInstance = {
   /** Cached pit speed limit (m/s) parsed from session YAML. 0 = not parsed. */
   pitSpeedLimitMps: number;
   pitSpeedLimitKey: string;
+  /**
+   * The last approach id handed to a car around the player (issue #1981).
+   * Here rather than in the state so an id is never used twice, across a
+   * session change or a reconnect either.
+   */
+  lastRoadApproachId: number;
   /**
    * Whether the last tick was out of the live car view, by the controller's
    * debounced replay state: the replay guard's edge, at which the state is
@@ -548,6 +568,10 @@ type TranslatorInstance = {
   opponentFlagLogger: ILogger;
   /** Scoped logger for the start-settled diff (issue #1924): its two info lines and the debug numbers behind them. */
   startSettledLogger: ILogger;
+  /** Scoped logger for the race distance diff (issue #1974): an info line per event and the numbers behind it at debug. */
+  raceDistanceLogger: ILogger;
+  /** Scoped logger for the incident-ahead diff (issue #1978): an info line per event and the numbers behind it at debug. */
+  incidentAheadLogger: ILogger;
   /** Scoped logger for the pit-stop position diff (issue #1756): its two info lines and the debug numbers behind them. */
   pitStopPositionLogger: ILogger;
   /**
@@ -776,6 +800,7 @@ export function initializeSimEventsIracing(
     progressReadings: null,
     pitSpeedLimitMps: 0,
     pitSpeedLimitKey: "",
+    lastRoadApproachId: 0,
     lastTickInReplay: false,
     liveViewLeft: false,
     simPaused: false,
@@ -814,6 +839,8 @@ export function initializeSimEventsIracing(
     },
     opponentFlagLogger: logger.createScope("OpponentFlags"),
     startSettledLogger: logger.createScope("StartSettled"),
+    raceDistanceLogger: logger.createScope("RaceDistance"),
+    incidentAheadLogger: logger.createScope("IncidentAhead"),
     pitStopPositionLogger: logger.createScope("PitStopPosition"),
     replayRecorder: null,
     steps: new TickSteps({ boundary, prefix: "translator:" }),
@@ -1920,6 +1947,18 @@ function liveProgressFor(self: TranslatorInstance, telemetry: TelemetryData): Pr
 }
 
 /**
+ * The cars around the player on the road (issue #1981): the nearest on each
+ * side and every faster-class car coming up behind, any class and any lap, in
+ * a race past the green and in the sessions {@link getTrackGaps} answers in.
+ * Road order, never a race position. `null` when the player is not on the road.
+ *
+ * @internal Exported for testing. A call that reads it outside the translator adds a `SimRuntime` member (`CLAUDE.md`).
+ */
+export function getRoadCars(): RoadCars | null {
+  return instance && instance.latestTelemetry ? instance.state.roadCars.live : null;
+}
+
+/**
  * Live gap snapshot for one class-standings neighbor (issue #933). The public
  * name for the state's own snapshot shape — an alias, not a copy, so the two
  * can't drift.
@@ -2649,8 +2688,63 @@ function leaderCrossingsToGo(
 ): number | null {
   return bindingLapsToGo(
     resolveLapsRemaining(telemetry),
-    timeSideCrossings(telemetry, leaderIdx, leaderCrossedSinceExpiry),
+    timeSideCrossings(telemetry, leaderIdx, leaderCrossedSinceExpiry, leaderRecentLapS(telemetry, leaderIdx)),
   );
+}
+
+/**
+ * Which limit ends the race (issue #1974), or `null` when that cannot be told
+ * yet. `session-limit.ts`' rule over the gap horizon's two sides
+ * ({@link leaderCrossingsToGo}), with a pace of its own, because the horizon's
+ * safe direction is not this one's: a count too low only withholds a gap call,
+ * but here it names the wrong limit.
+ *
+ * - **A race with one limit** ends on it, whatever is known of the leader.
+ * - **With both**, the clock is converted by the leader's faster known lap
+ *   ({@link leaderConversionLapS}), so a caution or pit lap never moves the
+ *   verdict to the clock. Once the clock wins at that pace, slower laps cannot
+ *   change it back.
+ * - **With both and no racing lap of the leader's**, the answer is `null`: on
+ *   the first lap their last lap is unset or the parade lap, and it stays so
+ *   for up to a second after the line ({@link LEADER_FIRST_LAP_SETTLED_PCT}).
+ *
+ * It answers for a running clock: `diffRaceDistance` leaves out a tick whose
+ * clock reads zero or less, so whether the leader has crossed since the expiry
+ * is not asked for.
+ *
+ * @param telemetry - The tick's telemetry
+ * @param positions - The tick's canonical live order (`calculateFrozenRacePositions`)
+ * @internal Exported for testing
+ */
+export function raceBindingLimit(telemetry: TelemetryData, positions: readonly number[]): BindingLimit | null {
+  const lapsSide = resolveLapsRemaining(telemetry);
+  const clockKnown = resolveTimeRemainingS(telemetry) !== null;
+
+  // One limit or none: the clock counts as unbounded laps, which is enough for the rule to name it.
+  if (lapsSide === null || !clockKnown) return resolveBindingLimit(lapsSide, clockKnown ? Infinity : null);
+
+  const leaderIdx = positions.findIndex((position) => position === 1);
+  const leaderLapS = hasRacingLap(telemetry, leaderIdx) ? leaderConversionLapS(telemetry, leaderIdx) : null;
+  const timeSide = timeSideCrossings(telemetry, leaderIdx, false, leaderLapS);
+
+  return timeSide === null ? null : resolveBindingLimit(lapsSide, timeSide);
+}
+
+/**
+ * How far into their second lap the leader's last lap time is taken as their
+ * first racing lap (issue #1974): it can arrive up to about a second after
+ * the counter, and until then reads the parade lap. A tenth of a lap is
+ * longer than that on the shortest oval.
+ */
+const LEADER_FIRST_LAP_SETTLED_PCT = 0.1;
+
+/** Whether the leader has completed a racing lap and its time has had time to arrive. */
+function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
+  const completed = telemetry.CarIdxLapCompleted?.[leaderIdx] ?? -1;
+
+  if (completed !== 1) return completed > 1;
+
+  return (readLapFraction(telemetry, leaderIdx) ?? 0) >= LEADER_FIRST_LAP_SETTLED_PCT;
 }
 
 /**
@@ -2791,7 +2885,8 @@ function positiveLapS(lapS: number | undefined): number | null {
  *   the lap cap. A one-tick negative blip mid-race also reads `2` for that
  *   tick, and the marker can be set by a leader change while expired; both
  *   under-count, which only withholds an announcement.
- * - **Clock running** (`t` seconds, leader lap `L`, leader lap fraction `f`):
+ * - **Clock running** (`t` seconds, leader lap `L`, `leaderLapTimeS`, the pace
+ *   the caller chose, and leader lap fraction `f`):
  *   the leader's k-th crossing from now is at `(k − f) · L`, the white is the
  *   first at or after expiry, `k = ceil(t / L + f)`, and the chequered is the
  *   one after it. The crossing model is `leader-finish.ts`' (#1405), which the
@@ -2803,6 +2898,7 @@ function timeSideCrossings(
   telemetry: TelemetryData,
   leaderIdx: number,
   leaderCrossedSinceExpiry: boolean,
+  leaderLapTimeS: number | null,
 ): number | null {
   const raw = telemetry.SessionTimeRemain;
 
@@ -2811,8 +2907,6 @@ function timeSideCrossings(
   const timeRemainS = resolveTimeRemainingS(telemetry);
 
   if (timeRemainS === null) return null;
-
-  const leaderLapTimeS = leaderRecentLapS(telemetry, leaderIdx);
 
   if (leaderLapTimeS === null) return null;
 
@@ -3246,6 +3340,9 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // count (issue #1405) re-seed; which part, and why, is
     // `resetFuelCalloutBaselines`' (issue #1405, under #1588's convention).
     fuelCallout: resetFuelCalloutBaselines(self.state.fuelCallout),
+    // The race distance (issue #1974): which marks have passed and whether
+    // halfway was published, by `resetRaceDistanceForReplay`.
+    raceDistance: resetRaceDistanceForReplay(self.state.raceDistance),
     // The opponent-pit episode state (issue #622): glancing at the incident
     // replay mid-caution-pit-train must not reset the aggregation window,
     // the once-per-episode aggregate flag, or the per-car cooldowns — the
@@ -3430,6 +3527,12 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // why, is `resetTrafficArrivalMotion`'s. A session change and a disconnect
     // still recreate it whole.
     trafficArrival: resetTrafficArrivalMotion(self.state.trafficArrival),
+    // The cars around the player (issue #1981): each car's approach is kept,
+    // the measurements are not (`resetRoadCarsForReplay`).
+    roadCars: resetRoadCarsForReplay(self.state.roadCars),
+    // The incidents on the road (issue #1978): kept whole, so one already
+    // published stays published. The diff sees the gap in its ticks itself.
+    incidentAhead: self.state.incidentAhead,
     // The detectors' slices (`trafficRejoin`, `trafficPitExit`) are
     // deliberately not here: each episode is wiped whole and re-seeds from the
     // first tick back, for the reasons on `TrafficRejoinState` and
@@ -4274,11 +4377,15 @@ function handleLiveSteps(
     resolveTrackSectorsCached(self.state.trackSectors, sessionInfo, telemetry),
   );
 
+  // This tick's car progress, `null` on a tick the order steps did not run.
+  let carProgressTick: CarProgressTick | null = null;
+
   if (order.ok) {
-    handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
+    carProgressTick = handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
       canonicalPositions: order.value.positions,
       orderSource: order.value.source,
       isRaceSession,
+      sessionTypeRead: sessionType !== "",
       playerCarIdx,
       paceCarIdx,
       isMultiClass,
@@ -4366,6 +4473,30 @@ function handleLiveSteps(
     ),
   );
 
+  // The cars around the player on the road (issue #1981): one gap, trend and
+  // approach per car, for the calls about a car closing on them. It keeps no
+  // trace of its own: in a race it reads this tick's car progress, elsewhere
+  // the track-order gaps' store, and only one of the two ever has any. After
+  // both, and after the class info that says which class is faster. Each car is
+  // a unit of the step. Publishes no event.
+  steps.run("stepRoadCars", () =>
+    stepRoadCars(
+      self.state.roadCars,
+      carProgressTick ?? readTrackGapTraces(self.state.trackGaps, telemetry),
+      telemetry,
+      {
+        playerCarIdx,
+        playerInPitLane: playerInPitLane(telemetry, approachUnconfirmed),
+        paceCarIdx,
+        roster: resolveRoadRoster(sessionInfo),
+        classes: trafficClasses,
+        trackLengthMeters,
+        nextApproachId: () => ++self.lastRoadApproachId,
+      },
+      steps.runUnit,
+    ),
+  );
+
   // The approaching-traffic detectors (issue #1113): stopped on the circuit,
   // and driving out of the pits. Both after the curve update, so they time
   // the cars against curves that include this tick's samples, and both read
@@ -4424,6 +4555,31 @@ function handleLiveSteps(
   // lovely-track-data snapshot keyed by WeekendInfo.TrackName.
   const cornerMarkers = steps.value("resolveCornerMarkersCached", values, self.state.cornerName.markers, () =>
     resolveCornerMarkersCached(self.state.cornerName, sessionInfo, telemetry),
+  );
+  // A stopped or crashed car ahead (issue #1978, epic #937). After
+  // `updateTrafficReferenceCurves`, whose measured speeds it reads, after
+  // `diffCaution`, whose phase silences it, and after the corner markers that
+  // name the place. Each car is a unit of the step.
+  steps.live("diffIncidentAhead", pending, () =>
+    diffIncidentAhead(
+      self.state.incidentAhead,
+      self.state.trafficArrival,
+      telemetry,
+      {
+        // `null` while the session type can't be read: the tick says nothing.
+        othersOnTheRoad: sessionType === "" ? null : !isLoneSession(sessionType),
+        underCaution: self.state.cautionPhase !== "none",
+        playerCarIdx,
+        playerInPits: playerInPitLane(telemetry, approachUnconfirmed),
+        paceCarIdx,
+        roster: resolveRoadRoster(sessionInfo),
+        trackLengthMeters,
+        cornerMarkers,
+      },
+      emit,
+      self.incidentAheadLogger,
+      steps.runUnit,
+    ),
   );
   // Sector-start calls (issue #1573): the corner names' lead point and sweep
   // over the track's sector starts, practice/test only (gated in the diff).
@@ -4535,6 +4691,8 @@ type OrderStepValues = {
   /** Which source `canonicalPositions` came from (`race-order.ts`, issue #1758). */
   orderSource: CanonicalOrderSource;
   isRaceSession: boolean;
+  /** Whether the session type was read this tick; `isRaceSession` is `false` when it was not (#1461). */
+  sessionTypeRead: boolean;
   playerCarIdx: number;
   paceCarIdx: number | null;
   isMultiClass: boolean | null;
@@ -4558,6 +4716,8 @@ type OrderStepValues = {
  * The steps that consume the tick's canonical order (#1559, decision 3), in
  * their call order: called only on a tick whose order resolved, so each is
  * handed the canonical order and never a substitute.
+ *
+ * @returns this tick's car progress (`stepCarProgress`), for the later steps that measure on it
  */
 function handleOrderSteps(
   self: TranslatorInstance,
@@ -4567,12 +4727,13 @@ function handleOrderSteps(
   pending: PendingEvent[],
   emit: (ev: PendingEvent) => void,
   values: OrderStepValues,
-): void {
+): CarProgressTick | null {
   const steps = self.steps;
   const {
     canonicalPositions,
     orderSource,
     isRaceSession,
+    sessionTypeRead,
     playerCarIdx,
     paceCarIdx,
     isMultiClass,
@@ -4760,6 +4921,19 @@ function handleOrderSteps(
       isPostRace(telemetry),
       canonicalPositions,
       emit,
+    ),
+  );
+
+  // Race distance (issue #1974, epic #939): the laps or time to go at the
+  // marks, and halfway, by the limit that ends the race.
+  steps.live("diffRaceDistance", pending, () =>
+    diffRaceDistance(
+      self.state.raceDistance,
+      telemetry,
+      sessionTypeRead ? isRaceSession : null,
+      raceBindingLimit(telemetry, canonicalPositions),
+      emit,
+      self.raceDistanceLogger,
     ),
   );
 
@@ -4959,6 +5133,8 @@ function handleOrderSteps(
       steps.runUnit,
     ),
   );
+
+  return carProgressTick;
 }
 
 /**
@@ -5124,8 +5300,11 @@ function resolvePlayerResultsSnapshot(
  * fabricate a default. Filters out the pace car and spectators — those
  * entries share `CarClassID: -1` (pace car) or aren't competing for
  * position. A single class with a pace car is still single-class.
+ *
+ * Exported for the scenario harness (issue #1874), whose shortcut
+ * preconditions ask this reader rather than restate its rule.
  */
-function resolveIsMultiClass(sessionInfo: Record<string, unknown> | null): boolean | null {
+export function resolveIsMultiClass(sessionInfo: Record<string, unknown> | null): boolean | null {
   if (!sessionInfo) return null;
 
   const driverInfo = sessionInfo.DriverInfo as Record<string, unknown> | undefined;

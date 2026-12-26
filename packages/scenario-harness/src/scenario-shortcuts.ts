@@ -13,9 +13,13 @@
  */
 import { DEFAULT_MAX_QUEUE_WAIT_MS } from "@iracedeck/audio-scenarios";
 import {
+  buildOvertakeGainedPositionContract,
   buildOvertakePittedCarsContract,
+  buildPositionContract,
   buildPositionPitVisitContract,
+  buildRaceStatusContract,
   CAUTION_LINEUP_CHANGE_DELAY_MS,
+  LIMITER_MISSING_DELAY_MS,
   type QualifyingInvalidationSnapshot,
   ROLLING_START_LINEUP_CHANGE_DELAY_MS,
   type SectorComparisonInput,
@@ -469,7 +473,10 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
  * check reads the translator's latest tick, so the tick must land before the
  * publish whatever the tick rate or pause state. `OnPitRoad` is left alone,
  * so a tester who parked the car on pit road hears the real suppression, and
- * so is `Speed`, which no position readout reads.
+ * so is `Speed`, which no position readout reads. No BUTTON parks it there
+ * for the next one: a shortcut that puts the car on pit road takes it off
+ * again in its own teardown (#1952), which `position-pit-road-shortcuts.test.ts`
+ * holds over the catalog.
  *
  * A separate step from {@link AT_RACING_SPEED}, not a reuse of it: the overtake
  * gate's tests derive their set from that step, and these buttons do not
@@ -552,18 +559,57 @@ export function pitStopRaceOrder(playerPosition: number): Record<string, number[
   return { CarIdxLapCompleted: lapCompleted, CarIdxLapDistPct: lapDistPct };
 }
 
-/** Undoes {@link pitStopRaceOrder} — `null` deletes a key from the mock's telemetry. */
-const PIT_STOP_RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
+/**
+ * Each car's class in the "race-multi-class" session preset (issue #1874), by
+ * car index: `CarIdxClass` as the sim writes it, agreeing with the preset's
+ * own `DriverInfo.Drivers[].CarClassID`. Nine cars of the faster class, then
+ * the player's class of eight (the player at index 7, and 11 to 17), so a
+ * place in class and a place overall are different numbers; the pace car
+ * reads -1, as in the sim.
+ *
+ * @internal Exported for testing
+ */
+export const MULTI_CLASS_CAR_CLASSES: readonly number[] = [
+  -1,
+  101,
+  101,
+  101,
+  101,
+  101,
+  101,
+  102,
+  101,
+  101,
+  101,
+  102,
+  102,
+  102,
+  102,
+  102,
+  102,
+  102,
+];
+
+/**
+ * Undoes a seeded race order, {@link pitStopRaceOrder}'s (with the car classes
+ * a multi-class button adds) or {@link CAUTION_RACE_ORDER_PATCH}'s — `null`
+ * deletes a key from the mock's telemetry. Applied inside a replay-mode
+ * bracket, never live: see {@link raceOrderTeardown}.
+ */
+const RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null, CarIdxClass: null };
 
 /**
  * A seeded-order button's setup step after the in-car one: the race order
  * seeded with the player at `playerPosition`, ticked so the translator's
  * latest tick — what `getLivePosition()` reads — holds it before the publish,
- * whatever the tick rate or pause state. The pit-stop buttons (issue #1756)
- * and the pitted-cars buttons (issue #943) carry it.
+ * whatever the tick rate or pause state. The pit-stop buttons (issue #1756),
+ * the pitted-cars buttons (issue #943) and the race-lap position buttons
+ * (issue #1952) carry it. The race is set racing with it: before the green the
+ * canonical order is the qualifying grid when the session names one, and the
+ * seeded order would never be read.
  */
 function pitStopRaceOrderStep(playerPosition: number): TelemetryStep {
-  return { patch: pitStopRaceOrder(playerPosition), tick: true };
+  return { patch: { SessionState: SessionState.Racing, ...pitStopRaceOrder(playerPosition) }, tick: true };
 }
 
 /** How far past a seeded-order line's queue wait its buttons listen: a few of the speak gate's checks. */
@@ -617,6 +663,42 @@ export function pittedCarsListenMs(): number {
 }
 
 /**
+ * How long a "readout only" overtake button keeps its race order after the
+ * publish (issue #1874): {@link listenPastQueueWait} for the gained position
+ * readout, the one line it plays.
+ *
+ * @internal Exported for testing
+ */
+export function gainedReadoutListenMs(): number {
+  // Only the scheduling is read here, so the live read is a stand-in.
+  return listenPastQueueWait(buildOvertakeGainedPositionContract(() => null));
+}
+
+/**
+ * How long a race-status button keeps its race order after the publish (issue
+ * #1952): {@link listenPastQueueWait} for the status line, which waits behind
+ * its own lap's time.
+ *
+ * @internal Exported for testing
+ */
+export function raceStatusListenMs(): number {
+  // Only the scheduling is read here, so the live read is a stand-in.
+  return listenPastQueueWait(buildRaceStatusContract(() => false));
+}
+
+/**
+ * How long "Improved in Race" keeps its race order after the publish (issue
+ * #1952): {@link listenPastQueueWait} for the position-change line, whose race
+ * branch reads the live position too.
+ *
+ * @internal Exported for testing
+ */
+export function racePositionListenMs(): number {
+  // Only the scheduling is read here, so the live read is a stand-in.
+  return listenPastQueueWait(buildPositionContract(() => false));
+}
+
+/**
  * How long a start-review button listens before the race order is taken away
  * and replay mode opened (issues #1925, #1759): past the review's own queue
  * wait ({@link START_REVIEW_MAX_QUEUE_WAIT_MS}, 20 s), the same shape as
@@ -646,16 +728,14 @@ export const START_REVIEW_LISTEN_MS = START_REVIEW_MAX_QUEUE_WAIT_MS + 2000;
  * The setup also puts the car back into a green race inside a replay-mode
  * bracket, the {@link backFromThePits} pattern: off pit road, racing, no
  * caution flag. Each is a refusal of the review's gate that a button can leave
- * behind ("Limiter off on pit road" leaves `OnPitRoad` set; a caution or
- * formation run that fails part-way leaves its flags or session state), and
+ * behind (a tester's own patch or the pit-road preset leaves `OnPitRoad` set;
+ * a formation run that fails part-way leaves its flags or session state), and
  * clearing it live would publish `pitLane.exited` and play the pit-exit
  * readback over the review, or announce a green. The race order is seeded in
  * the same bracket: set live over an order an earlier run left behind, the
  * translator would read it as a move from that one, past its teleport
  * threshold, and keep the old place, so the review would say the wrong number. The bracket
  * opens a replay, so a line already playing when the button is pressed is cut.
- * The shared {@link IN_CAR_ON_TRACK} step and the other buttons it wraps are
- * #1952's.
  */
 function startReview(shortcut: BusEventShortcut): BusEventShortcut {
   const position = (shortcut.data as { position: number }).position;
@@ -680,12 +760,7 @@ function startReview(shortcut: BusEventShortcut): BusEventShortcut {
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
       SEEDED_TICK,
     ],
-    teardownSequence: [
-      { patch: {}, holdMs: START_REVIEW_LISTEN_MS },
-      // Inside a replay bracket, so the translator re-seeds from the cleared order rather than announcing it.
-      { patch: { IsReplayPlaying: true, ...CAUTION_RACE_ORDER_CLEAR }, tick: true },
-      ...CLOSE_REPLAY_TEARDOWN,
-    ],
+    teardownSequence: raceOrderTeardown(START_REVIEW_LISTEN_MS),
   });
 }
 
@@ -1023,12 +1098,13 @@ const CAUTION_RESTART_PACE_ROW = [0, 1, 0, 2, 1, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 8
  * the three shortcuts' "We're currently seven" true. The pace car at index 0
  * has no completed lap, which is how the calculator leaves it out.
  *
- * Patched at ONE TO GO and not at the throw, and deleted at the end: before
+ * Patched at ONE TO GO and not at the throw, and deleted in the teardown
+ * ({@link CAUTION_TEARDOWN}): before
  * one to go `diff/caution.ts` counts leader crossings, and "Caution → extra
  * lap" rests on the canonical order ranking NOBODY there (see
  * {@link CAUTION_EXTRA_LAP_BASELINE}). After one to go a crossing changes
- * nothing, and the delete at the end restores the preset's premise for the
- * next press of any caution button.
+ * nothing, and the delete restores the preset's premise for the next press of
+ * any caution button.
  */
 const CAUTION_RACE_LAP_COMPLETED = [-1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4];
 const CAUTION_RACE_LAP_DIST_PCT = [
@@ -1052,256 +1128,19 @@ const CAUTION_RACE_LAP_DIST_PCT = [
   0.58,
 ];
 
+/**
+ * What the three caution buttons that carry the position call need: the lineup's
+ * own rule first, whose reason speaks of the caution, then the single-class
+ * roster their race order is indexed for (issue #1874). In a multi-class race
+ * the call says the place in class, which this order does not carry, so the
+ * caution would play with the position missing.
+ */
+const CAUTION_POSITION_REQUIRES: readonly ShortcutPrecondition[] = ["player-car-index", "race-preset-roster"];
+
 /** The one-to-go step's patch beyond its flags: the race order the position line reads. */
 const CAUTION_RACE_ORDER_PATCH = {
   CarIdxLapCompleted: CAUTION_RACE_LAP_COMPLETED,
   CarIdxLapDistPct: CAUTION_RACE_LAP_DIST_PCT,
-};
-
-/** Undoes {@link CAUTION_RACE_ORDER_PATCH} — `null` deletes a key from the mock's telemetry. */
-const CAUTION_RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
-
-/**
- * A full-course caution and its restart, driven through the TRANSLATOR
- * (issue #1127) and modelled on one captured at an oval
- * (`local/telemetry-watch-20260917-191825-092.jsonl`: Homestead-Miami, an AI
- * race, the caution thrown with `!yellow`, a double-file restart).
- *
- * The `SessionFlags` values are the captured ones, in order: caution waving,
- * static caution, one lap to green (with the player's lap distance driven
- * through the last lap's 35% checkpoint, so the position line has its
- * moment — see {@link CHECKPOINT_BEFORE_PCT}), green held; then the restart —
- * `Green | Servicible | StartGo`, every caution bit dropping on that same tick;
- * then `StartGo` giving way to `StartHidden`; then no flag shown, which also
- * leaves the harness where the button can be pressed again. Only the hold
- * times are compressed.
- *
- * Alongside the captured flags, the first step also patches
- * `CarIdxPaceLine` / `CarIdxPaceRow` ({@link CAUTION_RESTART_PACE_LINE} /
- * {@link CAUTION_RESTART_PACE_ROW}) and `PaceMode` — nothing the capture
- * measured, but nothing the follow-car lines can speak without: every
- * `caution.*` script variable (`caution.followCarNumber`,
- * `caution.restartPosition`, `caution.isDoubleFile`, …) reads the pace
- * arrays through `getPaceLineup()`, which returns `null` outright without
- * them — a shortcut driving only `SessionFlags` leaves those lines with
- * nothing to say. The patch persists across the later steps (each one only
- * touches `SessionFlags`), so it needs setting once.
- *
- * The lane a double-file field forms up in is named only on an OVAL
- * (`resolvePaceLineup` answers `line` behind `isOvalTrack`), which is why
- * `presets/session/race-oval.json` exists: the same roster and the same pace
- * arrays, with `WeekendInfo.Category: "Oval"`. On `race` the run is identical
- * bar that one clause, so the preset is the difference between hearing "take
- * the inside line, behind..." and hearing the follow line without it.
- *
- * What should be heard, with a session and the hot-lap telemetry preset
- * applied: the caution-waving line, the follow line naming car number 8, the
- * two-to-green line with the car to follow, the one-lap-to-green line, the position
- * line at the checkpoint, the green-held heads-up — then SILENCE through the
- * restart: no green-flag line
- * (the start signal suppresses it, same as a race start), no "Go, go, go!"
- * (the restart's own `caution.restarted` line owns this moment now — the
- * start-light family stands down for the whole episode so a caution restart
- * is never told apart from a race start by ear), and no "Yellow cleared."
- * (hearing one is issue #1127 back). No bus-event shortcut can show any of
- * that: publishing an event by hand speaks whatever line it names regardless
- * of what the translator actually decided.
- */
-const CAUTION_RESTART_SHORTCUT: TelemetrySequenceShortcut = {
-  id: "flag-caution-restart",
-  category: "Flags",
-  label: "Caution → restart",
-  requires: ["player-car-index"],
-  description:
-    'Drives the TRANSLATOR through a full-course caution and its restart, replaying the flag states of one captured at an oval, about 30 s end to end, plus a double-file pace lineup (car "42" restarting 7th, behind car number 8) so the follow-car lines have something to say. Apply a session preset and the hot-lap telemetry preset first — the run is refused without a session preset, since the caution lines read the driver list to know which car is yours. The LANE wording is oval-only: on "race-oval" the follow line names the line you form up in ("take the inside line, behind... car eight"), and on "race" — the same 18-car roster, on a road course — that clause is silent while everything else is identical. Expect the caution-waving line, the follow line, the two-to-green line with the car to follow, the one-lap-to-green line, the position line ("We\'re currently seven" — the player\'s lap distance is driven through 35% of the last lap), the green-held line — then SILENCE: no green-flag line (the start signal suppresses it), no "Go, go, go!" (the restart\'s own line owns this moment — issue #1127), and no "Yellow cleared." (hearing one is issue #1127 back). Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
-  telemetrySequence: [
-    {
-      patch: {
-        SessionFlags: RACING_NO_FLAG | Flags.CautionWaving,
-        CarIdxPaceLine: CAUTION_RESTART_PACE_LINE,
-        CarIdxPaceRow: CAUTION_RESTART_PACE_ROW,
-        PaceMode: PaceMode.DoubleFileRestart,
-      },
-      holdMs: CAUTION_WAVING_MS,
-    },
-    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
-    {
-      patch: {
-        SessionFlags: RACING_NO_FLAG | Flags.Caution | Flags.OneLapToGreen,
-        LapDistPct: CHECKPOINT_BEFORE_PCT,
-        ...CAUTION_RACE_ORDER_PATCH,
-      },
-      holdMs: ONE_TO_GO_MS,
-    },
-    { patch: { LapDistPct: CHECKPOINT_AFTER_PCT }, holdMs: CHECKPOINT_MS },
-    {
-      patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution | Flags.OneLapToGreen | Flags.GreenHeld },
-      holdMs: GREEN_HELD_MS,
-    },
-    { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG, ...CAUTION_RACE_ORDER_CLEAR } },
-  ],
-};
-
-/**
- * Single-file pace lineup shared by the two shortcuts below — the pace car
- * at row 0, everyone else in arrival order (row = `CarIdx`, so the player at
- * index 7 restarts 7th, one row behind car number 11 at index 6). Simpler
- * than {@link CAUTION_RESTART_PACE_LINE} / {@link CAUTION_RESTART_PACE_ROW}
- * on purpose: single file needs no line-0/line-1 interleave to reason about,
- * and neither shortcut below is auditioning the double-file restart — that's
- * what `CAUTION_RESTART_SHORTCUT` is for.
- */
-const CAUTION_SINGLE_FILE_LINE = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-const CAUTION_SINGLE_FILE_ROW = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
-
-/**
- * The lineup after car 11 (index 6) and car 7 (index 9) swap rows — a car
- * pitted and the field re-formed. Only the player's line of sight changes:
- * nobody's OWN row moves, but the car directly ahead of the player (index 7,
- * row 7) is now whoever holds row 6, which used to be car 11 and is now car
- * 7.
- */
-const CAUTION_LINEUP_CHANGED_ROW = [0, 1, 2, 3, 4, 5, 9, 7, 8, 6, 10, 11, 12, 13, 14, 15, 16, 17];
-
-/**
- * How long "Caution → lineup change" holds after swapping the pace rows,
- * before moving the caution on — long enough for the engine's own
- * {@link CAUTION_LINEUP_CHANGE_DELAY_MS} decision delay plus the changed-car
- * line and its radio frame.
- */
-const LINEUP_CHANGE_LISTEN_MS = CAUTION_LINEUP_CHANGE_DELAY_MS + 3500;
-
-/**
- * The car ahead changing mid-caution (issue #1127) — a case the 2026-09-17
- * oval capture never produced as a standalone change (its own field re-form
- * landed on the tick before one-to-go, and the one-to-go call names the
- * re-formed car itself), so this shortcut drives it directly: the pace rows
- * change while the flags stay static, well before one-to-go ever shows.
- *
- * The order of the steps is load-bearing since issue #1286, which judges a
- * change against the car the engineer last NAMED in this caution rather than
- * the previous pace-row reading — and, while the follow callout is switched
- * on, keeps a change silent until something has named a car. So the rows
- * swap only after two calls have named car 11: the follow call, which rides
- * the caution-waving flag and holds `CAUTION_FOLLOW_DELAY_MS` behind the
- * caution announcement, and the two-to-green call on the static caution.
- * `scenario-shortcuts.test.ts` pins that timing. A swap before either had
- * played would be silent by design, and the button would demonstrate
- * nothing.
- *
- * Single file throughout ({@link CAUTION_SINGLE_FILE_LINE} /
- * {@link CAUTION_SINGLE_FILE_ROW}), because the double-file interleave is
- * `CAUTION_RESTART_SHORTCUT`'s job, not this one's. Ends with the same
- * one-to-go → restart tail as that shortcut, so a caution driven off this
- * button doesn't leave the harness stuck under a flag.
- */
-const CAUTION_LINEUP_CHANGE_SHORTCUT: TelemetrySequenceShortcut = {
-  id: "flag-caution-lineup-change",
-  category: "Flags",
-  label: "Caution → lineup change",
-  requires: ["player-car-index"],
-  description:
-    'Drives the TRANSLATOR through a full-course caution where the car ahead changes mid-caution — a car pitted and the field re-formed, single file. Apply the race session preset (its 18-car roster supplies the pace car and every car number) and the hot-lap telemetry preset first; the run is refused without a session preset, since the caution lines read the driver list to know which car is yours. Single file throughout, so NO lane is named here on any preset — the oval preset changes nothing about this button. Expect, in order: the caution-waving line, the follow line ("...behind car eleven"), the two-to-green line ("...follow car eleven") — then, about two seconds after the pace rows swap, the lineup-changed line ("Change — you\'re behind car seven"), followed by the one-lap-to-green line, the position line ("We\'re currently seven") and the restart (silent, same as "Caution → restart"). The change is spoken only because car eleven was named first: since issue #1286 a change must differ from the car last named in this caution, and with the follow callout on it stays silent until a call has named one. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
-  telemetrySequence: [
-    {
-      patch: {
-        SessionFlags: RACING_NO_FLAG | Flags.CautionWaving,
-        CarIdxPaceLine: CAUTION_SINGLE_FILE_LINE,
-        CarIdxPaceRow: CAUTION_SINGLE_FILE_ROW,
-      },
-      holdMs: CAUTION_WAVING_MS,
-    },
-    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
-    { patch: { CarIdxPaceRow: CAUTION_LINEUP_CHANGED_ROW }, holdMs: LINEUP_CHANGE_LISTEN_MS },
-    {
-      patch: {
-        SessionFlags: RACING_NO_FLAG | Flags.Caution | Flags.OneLapToGreen,
-        LapDistPct: CHECKPOINT_BEFORE_PCT,
-        ...CAUTION_RACE_ORDER_PATCH,
-      },
-      holdMs: ONE_TO_GO_MS,
-    },
-    { patch: { LapDistPct: CHECKPOINT_AFTER_PCT }, holdMs: CHECKPOINT_MS },
-    { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG, ...CAUTION_RACE_ORDER_CLEAR } },
-  ],
-};
-
-/**
- * Leader (index 1 — single file, row 1, so the pace-lineup fallback in
- * `diff/caution.ts` reads it as the car whose crossings the caution's laps
- * are counted in) `CarIdxLapCompleted` readings for "Caution → extra lap":
- * picked up at lap 5, then advanced to 7 with no one-to-go flag raised in
- * between. `diff/caution.ts` reads that absence — a second crossing past the
- * pickup with the flag still down — as the caution running past the two laps
- * it defaults to, and reports `caution.extraLap`.
- *
- * The fallback is reached only because the canonical race order ranks
- * NOBODY here: the hot-lap preset carries no `CarIdxLapDistPct`, and every
- * car in these arrays shares the same lap, so the lap-progress ranking has
- * nothing to score. That is a property of the presets, not of the diff — with
- * per-car progress in the telemetry the canonical order would name the
- * leader itself, and this fixture would have to advance whichever car it
- * ranked first. `scenario-shortcuts.test.ts` drives the button through the
- * real translator and pins the extra lap, so the assumption cannot rot
- * silently.
- *
- * The values are FIXED, and the button still works on a second press: the
- * translator's crossing baseline follows the leader's count between caution
- * episodes rather than holding a high-water mark across them (the second
- * review's R8 — the first build's high-water baseline sat above these values
- * on the second press and swallowed the extra lap). The same rule is what
- * keeps an admin `!restart`, which zeroes every lap counter under the same
- * SessionNum, from muting the next caution's extra laps in the sim.
- */
-const CAUTION_EXTRA_LAP_BASELINE = [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
-const CAUTION_EXTRA_LAP_ADVANCED = [5, 7, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
-
-/**
- * A caution extended past its default two laps (issue #1127) — the other
- * case the oval capture never produced (both its cautions took the flag at
- * their first opportunity). Single file throughout, and shares
- * {@link CAUTION_SINGLE_FILE_LINE} / {@link CAUTION_SINGLE_FILE_ROW} with
- * `CAUTION_LINEUP_CHANGE_SHORTCUT` above, plus the leader's lap-completed
- * count so the pickup and the extra crossing have something to count from.
- * Ends with the same one-to-go → restart tail as the other two caution
- * shortcuts.
- */
-const CAUTION_EXTRA_LAP_SHORTCUT: TelemetrySequenceShortcut = {
-  id: "flag-caution-extra-lap",
-  category: "Flags",
-  label: "Caution → extra lap",
-  requires: ["player-car-index"],
-  description:
-    'Drives the TRANSLATOR through a full-course caution that runs past its default two laps — the leader crosses the line under caution a second time with the one-to-go flag still down. Apply the race session preset (its 18-car roster supplies the pace car and every car number) and the hot-lap telemetry preset first. Expect the caution-waving line, the follow line, the two-to-green line, then — after the leader\'s extra crossing — the extra-lap line, followed by the one-lap-to-green line, the position line ("We\'re currently seven") and the restart (silent, same as "Caution → restart"). Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
-  telemetrySequence: [
-    {
-      patch: {
-        SessionFlags: RACING_NO_FLAG | Flags.CautionWaving,
-        CarIdxPaceLine: CAUTION_SINGLE_FILE_LINE,
-        CarIdxPaceRow: CAUTION_SINGLE_FILE_ROW,
-        CarIdxLapCompleted: CAUTION_EXTRA_LAP_BASELINE,
-      },
-      holdMs: CAUTION_WAVING_MS,
-    },
-    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
-    { patch: { CarIdxLapCompleted: CAUTION_EXTRA_LAP_ADVANCED }, holdMs: CAUTION_WAVING_MS },
-    {
-      patch: {
-        SessionFlags: RACING_NO_FLAG | Flags.Caution | Flags.OneLapToGreen,
-        LapDistPct: CHECKPOINT_BEFORE_PCT,
-        ...CAUTION_RACE_ORDER_PATCH,
-      },
-      holdMs: ONE_TO_GO_MS,
-    },
-    { patch: { LapDistPct: CHECKPOINT_AFTER_PCT }, holdMs: CHECKPOINT_MS },
-    { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG, ...CAUTION_RACE_ORDER_CLEAR } },
-  ],
 };
 
 /**
@@ -1383,16 +1222,358 @@ function raceOrderTeardown(listenMs: number): readonly TelemetryStep[] {
     // another reads its number only as it leaves the queue, and with the order
     // already gone it resolves no number and drops whole.
     { patch: {}, holdMs: listenMs },
-    { patch: { IsReplayPlaying: true, ...PIT_STOP_RACE_ORDER_CLEAR }, tick: true },
+    { patch: { IsReplayPlaying: true, ...RACE_ORDER_CLEAR }, tick: true },
     ...CLOSE_REPLAY_TEARDOWN,
   ];
 }
+
+/**
+ * The teardown of the three caution buttons that seed a race order (issue
+ * #1952): the order deleted inside a replay-mode bracket, for the reason
+ * {@link raceOrderTeardown} gives. Deleted live, it stayed the translator's
+ * last known order, and the next button to seed one (a pit-stop button, say)
+ * was read as a move from it: P7 to P5 at racing speed published an overtake
+ * nobody made. No listening hold: each run's own last steps listen past the
+ * restart. The flags go down here too, so a run that failed part-way does not
+ * leave the harness under a caution.
+ */
+const CAUTION_TEARDOWN: readonly TelemetryStep[] = [
+  { patch: { IsReplayPlaying: true, SessionFlags: RACING_NO_FLAG, ...RACE_ORDER_CLEAR }, tick: true },
+  ...CLOSE_REPLAY_TEARDOWN,
+];
+
+/**
+ * A full-course caution and its restart, driven through the TRANSLATOR
+ * (issue #1127) and modelled on one captured at an oval
+ * (`local/telemetry-watch-20260917-191825-092.jsonl`: Homestead-Miami, an AI
+ * race, the caution thrown with `!yellow`, a double-file restart).
+ *
+ * The `SessionFlags` values are the captured ones, in order: caution waving,
+ * static caution, one lap to green (with the player's lap distance driven
+ * through the last lap's 35% checkpoint, so the position line has its
+ * moment — see {@link CHECKPOINT_BEFORE_PCT}), green held; then the restart —
+ * `Green | Servicible | StartGo`, every caution bit dropping on that same tick;
+ * then `StartGo` giving way to `StartHidden`; then no flag shown, which also
+ * leaves the harness where the button can be pressed again. Only the hold
+ * times are compressed.
+ *
+ * Alongside the captured flags, the first step also patches
+ * `CarIdxPaceLine` / `CarIdxPaceRow` ({@link CAUTION_RESTART_PACE_LINE} /
+ * {@link CAUTION_RESTART_PACE_ROW}) and `PaceMode` — nothing the capture
+ * measured, but nothing the follow-car lines can speak without: every
+ * `caution.*` script variable (`caution.followCarNumber`,
+ * `caution.restartPosition`, `caution.isDoubleFile`, …) reads the pace
+ * arrays through `getPaceLineup()`, which returns `null` outright without
+ * them — a shortcut driving only `SessionFlags` leaves those lines with
+ * nothing to say. The patch persists across the later steps (each one only
+ * touches `SessionFlags`), so it needs setting once.
+ *
+ * The lane a double-file field forms up in is named only on an OVAL
+ * (`resolvePaceLineup` answers `line` behind `isOvalTrack`), which is why
+ * `presets/session/race-oval.json` exists: the same roster and the same pace
+ * arrays, with `WeekendInfo.Category: "Oval"`. On `race` the run is identical
+ * bar that one clause, so the preset is the difference between hearing "take
+ * the inside line, behind..." and hearing the follow line without it.
+ *
+ * What should be heard, with a session and the hot-lap telemetry preset
+ * applied: the caution-waving line, the follow line naming car number 8, the
+ * two-to-green line with the car to follow, the one-lap-to-green line, the position
+ * line at the checkpoint, the green-held heads-up — then SILENCE through the
+ * restart: no green-flag line
+ * (the start signal suppresses it, same as a race start), no "Go, go, go!"
+ * (the restart's own `caution.restarted` line owns this moment now — the
+ * start-light family stands down for the whole episode so a caution restart
+ * is never told apart from a race start by ear), and no "Yellow cleared."
+ * (hearing one is issue #1127 back). No bus-event shortcut can show any of
+ * that: publishing an event by hand speaks whatever line it names regardless
+ * of what the translator actually decided.
+ */
+const CAUTION_RESTART_SHORTCUT: TelemetrySequenceShortcut = {
+  id: "flag-caution-restart",
+  category: "Flags",
+  label: "Caution → restart",
+  requires: CAUTION_POSITION_REQUIRES,
+  description:
+    'Drives the TRANSLATOR through a full-course caution and its restart, replaying the flag states of one captured at an oval, about 30 s end to end, plus a double-file pace lineup (car "42" restarting 7th, behind car number 8) so the follow-car lines have something to say. Apply a session preset and the hot-lap telemetry preset first — the run is refused without a session preset, since the caution lines read the driver list to know which car is yours. The LANE wording is oval-only: on "race-oval" the follow line names the line you form up in ("take the inside line, behind... car eight"), and on "race" — the same 18-car roster, on a road course — that clause is silent while everything else is identical. Expect the caution-waving line, the follow line, the two-to-green line with the car to follow, the one-lap-to-green line, the position line ("We\'re currently seven" — the player\'s lap distance is driven through 35% of the last lap), the green-held line — then SILENCE: no green-flag line (the start signal suppresses it), no "Go, go, go!" (the restart\'s own line owns this moment — issue #1127), and no "Yellow cleared." (hearing one is issue #1127 back). Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
+  telemetrySequence: [
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG | Flags.CautionWaving,
+        CarIdxPaceLine: CAUTION_RESTART_PACE_LINE,
+        CarIdxPaceRow: CAUTION_RESTART_PACE_ROW,
+        PaceMode: PaceMode.DoubleFileRestart,
+      },
+      holdMs: CAUTION_WAVING_MS,
+    },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG | Flags.Caution | Flags.OneLapToGreen,
+        LapDistPct: CHECKPOINT_BEFORE_PCT,
+        ...CAUTION_RACE_ORDER_PATCH,
+      },
+      holdMs: ONE_TO_GO_MS,
+    },
+    { patch: { LapDistPct: CHECKPOINT_AFTER_PCT }, holdMs: CHECKPOINT_MS },
+    {
+      patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution | Flags.OneLapToGreen | Flags.GreenHeld },
+      holdMs: GREEN_HELD_MS,
+    },
+    { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
+    { patch: { SessionFlags: RACING_NO_FLAG } },
+  ],
+  teardownSequence: CAUTION_TEARDOWN,
+};
+
+/**
+ * Single-file pace lineup shared by the two shortcuts below — the pace car
+ * at row 0, everyone else in arrival order (row = `CarIdx`, so the player at
+ * index 7 restarts 7th, one row behind car number 11 at index 6). Simpler
+ * than {@link CAUTION_RESTART_PACE_LINE} / {@link CAUTION_RESTART_PACE_ROW}
+ * on purpose: single file needs no line-0/line-1 interleave to reason about,
+ * and neither shortcut below is auditioning the double-file restart — that's
+ * what `CAUTION_RESTART_SHORTCUT` is for.
+ */
+const CAUTION_SINGLE_FILE_LINE = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const CAUTION_SINGLE_FILE_ROW = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+/**
+ * The lineup after car 11 (index 6) and car 7 (index 9) swap rows — a car
+ * pitted and the field re-formed. Only the player's line of sight changes:
+ * nobody's OWN row moves, but the car directly ahead of the player (index 7,
+ * row 7) is now whoever holds row 6, which used to be car 11 and is now car
+ * 7.
+ */
+const CAUTION_LINEUP_CHANGED_ROW = [0, 1, 2, 3, 4, 5, 9, 7, 8, 6, 10, 11, 12, 13, 14, 15, 16, 17];
+
+/**
+ * How long "Caution → lineup change" holds after swapping the pace rows,
+ * before moving the caution on — long enough for the engine's own
+ * {@link CAUTION_LINEUP_CHANGE_DELAY_MS} decision delay plus the changed-car
+ * line and its radio frame.
+ */
+const LINEUP_CHANGE_LISTEN_MS = CAUTION_LINEUP_CHANGE_DELAY_MS + 3500;
+
+/**
+ * The car ahead changing mid-caution (issue #1127) — a case the 2026-09-17
+ * oval capture never produced as a standalone change (its own field re-form
+ * landed on the tick before one-to-go, and the one-to-go call names the
+ * re-formed car itself), so this shortcut drives it directly: the pace rows
+ * change while the flags stay static, well before one-to-go ever shows.
+ *
+ * The order of the steps is load-bearing since issue #1286, which judges a
+ * change against the car the engineer last NAMED in this caution rather than
+ * the previous pace-row reading — and, while the follow callout is switched
+ * on, keeps a change silent until something has named a car. So the rows
+ * swap only after two calls have named car 11: the follow call, which rides
+ * the caution-waving flag and holds `CAUTION_FOLLOW_DELAY_MS` behind the
+ * caution announcement, and the two-to-green call on the static caution.
+ * `scenario-shortcuts.test.ts` pins that timing. A swap before either had
+ * played would be silent by design, and the button would demonstrate
+ * nothing.
+ *
+ * Single file throughout ({@link CAUTION_SINGLE_FILE_LINE} /
+ * {@link CAUTION_SINGLE_FILE_ROW}), because the double-file interleave is
+ * `CAUTION_RESTART_SHORTCUT`'s job, not this one's. Ends with the same
+ * one-to-go → restart tail as that shortcut, so a caution driven off this
+ * button doesn't leave the harness stuck under a flag.
+ */
+const CAUTION_LINEUP_CHANGE_SHORTCUT: TelemetrySequenceShortcut = {
+  id: "flag-caution-lineup-change",
+  category: "Flags",
+  label: "Caution → lineup change",
+  requires: CAUTION_POSITION_REQUIRES,
+  description:
+    'Drives the TRANSLATOR through a full-course caution where the car ahead changes mid-caution — a car pitted and the field re-formed, single file. Apply the race session preset (its 18-car roster supplies the pace car and every car number) and the hot-lap telemetry preset first; the run is refused without a session preset, since the caution lines read the driver list to know which car is yours. Single file throughout, so NO lane is named here on any preset — the oval preset changes nothing about this button. Expect, in order: the caution-waving line, the follow line ("...behind car eleven"), the two-to-green line ("...follow car eleven") — then, about two seconds after the pace rows swap, the lineup-changed line ("Change — you\'re behind car seven"), followed by the one-lap-to-green line, the position line ("We\'re currently seven") and the restart (silent, same as "Caution → restart"). The change is spoken only because car eleven was named first: since issue #1286 a change must differ from the car last named in this caution, and with the follow callout on it stays silent until a call has named one. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
+  telemetrySequence: [
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG | Flags.CautionWaving,
+        CarIdxPaceLine: CAUTION_SINGLE_FILE_LINE,
+        CarIdxPaceRow: CAUTION_SINGLE_FILE_ROW,
+      },
+      holdMs: CAUTION_WAVING_MS,
+    },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
+    { patch: { CarIdxPaceRow: CAUTION_LINEUP_CHANGED_ROW }, holdMs: LINEUP_CHANGE_LISTEN_MS },
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG | Flags.Caution | Flags.OneLapToGreen,
+        LapDistPct: CHECKPOINT_BEFORE_PCT,
+        ...CAUTION_RACE_ORDER_PATCH,
+      },
+      holdMs: ONE_TO_GO_MS,
+    },
+    { patch: { LapDistPct: CHECKPOINT_AFTER_PCT }, holdMs: CHECKPOINT_MS },
+    { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
+    { patch: { SessionFlags: RACING_NO_FLAG } },
+  ],
+  teardownSequence: CAUTION_TEARDOWN,
+};
+
+/**
+ * Leader (index 1 — single file, row 1, so the pace-lineup fallback in
+ * `diff/caution.ts` reads it as the car whose crossings the caution's laps
+ * are counted in) `CarIdxLapCompleted` readings for "Caution → extra lap":
+ * picked up at lap 5, then advanced to 7 with no one-to-go flag raised in
+ * between. `diff/caution.ts` reads that absence — a second crossing past the
+ * pickup with the flag still down — as the caution running past the two laps
+ * it defaults to, and reports `caution.extraLap`.
+ *
+ * The fallback is reached only because the canonical race order ranks
+ * NOBODY here: the hot-lap preset carries no `CarIdxLapDistPct`, and every
+ * car in these arrays shares the same lap, so the lap-progress ranking has
+ * nothing to score. That is a property of the presets, not of the diff — with
+ * per-car progress in the telemetry the canonical order would name the
+ * leader itself, and this fixture would have to advance whichever car it
+ * ranked first. `scenario-shortcuts.test.ts` drives the button through the
+ * real translator and pins the extra lap, so the assumption cannot rot
+ * silently.
+ *
+ * The values are FIXED, and the button still works on a second press: the
+ * translator's crossing baseline follows the leader's count between caution
+ * episodes rather than holding a high-water mark across them (the second
+ * review's R8 — the first build's high-water baseline sat above these values
+ * on the second press and swallowed the extra lap). The same rule is what
+ * keeps an admin `!restart`, which zeroes every lap counter under the same
+ * SessionNum, from muting the next caution's extra laps in the sim.
+ */
+const CAUTION_EXTRA_LAP_BASELINE = [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
+const CAUTION_EXTRA_LAP_ADVANCED = [5, 7, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
+
+/**
+ * A caution extended past its default two laps (issue #1127) — the other
+ * case the oval capture never produced (both its cautions took the flag at
+ * their first opportunity). Single file throughout, and shares
+ * {@link CAUTION_SINGLE_FILE_LINE} / {@link CAUTION_SINGLE_FILE_ROW} with
+ * `CAUTION_LINEUP_CHANGE_SHORTCUT` above, plus the leader's lap-completed
+ * count so the pickup and the extra crossing have something to count from.
+ * Ends with the same one-to-go → restart tail as the other two caution
+ * shortcuts.
+ */
+const CAUTION_EXTRA_LAP_SHORTCUT: TelemetrySequenceShortcut = {
+  id: "flag-caution-extra-lap",
+  category: "Flags",
+  label: "Caution → extra lap",
+  requires: CAUTION_POSITION_REQUIRES,
+  description:
+    'Drives the TRANSLATOR through a full-course caution that runs past its default two laps — the leader crosses the line under caution a second time with the one-to-go flag still down. Apply the race session preset (its 18-car roster supplies the pace car and every car number) and the hot-lap telemetry preset first. Expect the caution-waving line, the follow line, the two-to-green line, then — after the leader\'s extra crossing — the extra-lap line, followed by the one-lap-to-green line, the position line ("We\'re currently seven") and the restart (silent, same as "Caution → restart"). Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
+  telemetrySequence: [
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG | Flags.CautionWaving,
+        CarIdxPaceLine: CAUTION_SINGLE_FILE_LINE,
+        CarIdxPaceRow: CAUTION_SINGLE_FILE_ROW,
+        CarIdxLapCompleted: CAUTION_EXTRA_LAP_BASELINE,
+      },
+      holdMs: CAUTION_WAVING_MS,
+    },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
+    { patch: { CarIdxLapCompleted: CAUTION_EXTRA_LAP_ADVANCED }, holdMs: CAUTION_WAVING_MS },
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG | Flags.Caution | Flags.OneLapToGreen,
+        LapDistPct: CHECKPOINT_BEFORE_PCT,
+        ...CAUTION_RACE_ORDER_PATCH,
+      },
+      holdMs: ONE_TO_GO_MS,
+    },
+    { patch: { LapDistPct: CHECKPOINT_AFTER_PCT }, holdMs: CHECKPOINT_MS },
+    { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: START_GO_MS },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Green }, holdMs: RESTART_LISTEN_MS },
+    { patch: { SessionFlags: RACING_NO_FLAG } },
+  ],
+  teardownSequence: CAUTION_TEARDOWN,
+};
 
 /** The pit-stop buttons' teardown (issue #1756): {@link raceOrderTeardown} past the pit-stop line's wait. */
 const PIT_STOP_TEARDOWN = raceOrderTeardown(pitStopListenMs());
 
 /** The pitted-cars buttons' teardown (issue #943): {@link raceOrderTeardown} past the pitted-cars line's wait. */
 const PITTED_CARS_TEARDOWN = raceOrderTeardown(pittedCarsListenMs());
+
+/** What a race-lap position button needs before it runs (issue #1952): see {@link inRaceOrder}. */
+const RACE_LAP_READOUT_REQUIRES: readonly ShortcutPrecondition[] = [
+  "race-preset-roster",
+  "sdk-connected",
+  "position-readout-free",
+];
+
+/**
+ * A race-lap position button (issue #1952): the race status and the
+ * position change in a race. Both say the LIVE position, which the harness's
+ * own telemetry has none of, so the button seeds a race order with the player
+ * at the payload's position ({@link pitStopRaceOrder}), as the pit-stop
+ * buttons do, and takes it away again past the line's queue wait
+ * (`listenMs`). Refused without the race presets' roster, which the order is
+ * indexed for, while disconnected, since the order reaches the line through a
+ * tick, and within the shared position window (`position-readout-free`), where
+ * the line would be silent by its own rule.
+ */
+function inRaceOrder(listenMs: number, shortcut: BusEventShortcut): BusEventShortcut {
+  const position = (shortcut.data as { position: number }).position;
+
+  return inCarOnTrack({
+    ...shortcut,
+    description: `${shortcut.description ?? ""} Needs the "race" or "race-oval" session preset.`.trim(),
+    requires: RACE_LAP_READOUT_REQUIRES,
+    telemetrySequence: [pitStopRaceOrderStep(position)],
+    teardownSequence: raceOrderTeardown(listenMs),
+  });
+}
+
+/**
+ * A place gained on a retirement (issue #1874): no reaction, only the position
+ * readout, which says the LIVE position. So the button puts the car on track
+ * at racing speed, as every overtake button does, and seeds a race order with
+ * the player at the payload's overall position ({@link pitStopRaceOrder}),
+ * taken away again past the readout's queue wait. A multi-class payload seeds
+ * every car's class too ({@link MULTI_CLASS_CAR_CLASSES}), from which the live
+ * class position is counted, and asks for the multi-class preset, since the
+ * translator reads whether the race has classes from the driver list. Refused
+ * within the shared position window, where its only line would be dropped.
+ */
+function gainedOnRetirement(shortcut: BusEventShortcut): BusEventShortcut {
+  const { position, isMultiClass } = shortcut.data as { position: number; isMultiClass?: boolean };
+  const { patch, ...step } = pitStopRaceOrderStep(position);
+
+  return atRacingSpeed({
+    ...shortcut,
+    requires: [isMultiClass === true ? "multi-class-roster" : "race-preset-roster", "position-readout-free"],
+    telemetrySequence: [
+      { ...step, patch: isMultiClass === true ? { ...patch, CarIdxClass: [...MULTI_CLASS_CAR_CLASSES] } : patch },
+    ],
+    teardownSequence: raceOrderTeardown(gainedReadoutListenMs()),
+  });
+}
+
+/**
+ * How long "Limiter off on pit road" leaves the car there (issue #1952): the
+ * warning's own delay, then the engine's queue wait, so the line, which asks
+ * for pit road again as it speaks, has been admitted or dropped by then. The
+ * margin covers a few of the speak gate's checks.
+ *
+ * @internal Exported for testing
+ */
+export const LIMITER_MISSING_LISTEN_MS = LIMITER_MISSING_DELAY_MS + DEFAULT_MAX_QUEUE_WAIT_MS + 1000;
+
+/**
+ * "Limiter off on pit road"'s teardown (issue #1952): the car off pit road
+ * once its line has been heard, so the next button does not find it parked
+ * there and stay silent. Every position readout and the overtake gate refuse
+ * on pit road, and they leave `OnPitRoad` alone so that a tester who parks the
+ * car by hand hears that refusal, so the button that put it there takes it
+ * away. Inside a replay-mode bracket: live, it would be a pit exit, and its
+ * readback would play over the next button's line. The rest of the car stays
+ * as the button's own patch pinned it.
+ */
+const LIMITER_MISSING_TEARDOWN: readonly TelemetryStep[] = [
+  { patch: {}, holdMs: LIMITER_MISSING_LISTEN_MS },
+  { patch: { IsReplayPlaying: true, OnPitRoad: false }, tick: true },
+  ...CLOSE_REPLAY_TEARDOWN,
+];
 
 /**
  * How long the two "Live View" buttons (issue #1759) listen after leaving the
@@ -2396,7 +2577,7 @@ function leaderApproachShortcut(
       {
         patch: {
           IsReplayPlaying: true,
-          ...PIT_STOP_RACE_ORDER_CLEAR,
+          ...RACE_ORDER_CLEAR,
           CarIdxTrackSurface: null,
           CarIdxOnPitRoad: null,
         },
@@ -3852,7 +4033,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       "Entered pit road without the limiter. Plays ~2.5s AFTER the click, as an ESCALATION once the " +
       'readback\'s earlier "Remember the pit limiter." has gone unheeded — engaging it inside that ' +
-      "window is silence.",
+      "window is silence. The car is taken off pit road again once the line has had its time.",
     event: "limiter.missing",
     data: {},
     // Must satisfy the DELAYED re-check (#1051): still unengaged and still on
@@ -3878,6 +4059,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       PlayerTrackSurface: TrkLoc.OffTrack,
       Speed: 0,
     },
+    teardownSequence: LIMITER_MISSING_TEARDOWN,
   },
   {
     id: "limiter-dropped",
@@ -5268,7 +5450,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       isMultiClass: false,
     },
   }),
-  inCarOnTrack({
+  inRaceOrder(racePositionListenMs(), {
     id: "position-race-improved",
     category: "Position",
     label: "Improved in Race",
@@ -5422,16 +5604,17 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // the same setup, so its silence is the no-change rule's and not missing
   // data. All five refuse to start while the mock SDK is disconnected: a
   // disconnected translator takes no tick, so the seeded order would never
-  // reach the line.
+  // reach the line; and without the race presets' roster
+  // (`race-preset-roster`), which the order is indexed for (#1952).
   inCarOnTrack({
     id: "position-pit-visit-lost-one",
     category: "Position",
     label: "Pit stop lost one (5 → 6)",
     description:
-      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(6)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -5440,10 +5623,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop lost three (5 → 8)",
     description:
-      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(8)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -5452,10 +5635,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop gained one (6 → 5)",
     description:
-      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -5464,10 +5647,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop gained two (7 → 5)",
     description:
-      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: -2, previousPosition: 7, position: 5, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -5476,18 +5659,19 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop changed nothing (silent)",
     description:
-      'The race order settled after a pit stop that changed no places, P5 → P5 — the pit-stop line speaks only a change, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'The race order settled after a pit stop that changed no places, P5 → P5 — the pit-stop line speaks only a change, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
   // Race-status (issue #569). Fires when lapsSincePositionChange > 0 && % 3 === 0
   // in a race session. Each shortcut sets the cadence-hit value directly so the
   // scenario reads as if the diff had anchored or reset position several laps
-  // back.
-  inCarOnTrack({
+  // back. Both speaking buttons seed the live position the line says
+  // (`inRaceOrder`, #1952): the payload decides only that an update is due.
+  inRaceOrder(raceStatusListenMs(), {
     id: "race-status-cadence-hit",
     category: "Race",
     label: "Status update (P5 on lap 7)",
@@ -5508,7 +5692,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       lapsSincePositionChange: 3,
     },
   }),
-  inCarOnTrack({
+  inRaceOrder(raceStatusListenMs(), {
     id: "race-status-leader",
     category: "Race",
     label: "Leader status (P1 on lap 6)",
@@ -5897,12 +6081,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       isLeader: false,
     },
   }),
-  atRacingSpeed({
+  gainedOnRetirement({
     id: "overtake-gained-retirement",
     category: "Overtakes",
     label: "Gained — retirement (readout only)",
     description:
-      'A non-finished car ahead left the world (DNF / disconnect), promoting the player P14 → P13. `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout fires: "We\'re currently pee thirteen." (issue #603)',
+      'A non-finished car ahead left the world (DNF / disconnect), promoting the player P14 → P13. `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout plays: "We\'re currently pee thirteen.", the live position, which the button seeds. Needs the "race" or "race-oval" session preset.',
     event: "overtake.completed",
     data: {
       carIdx: 0,
@@ -5913,12 +6097,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       fromRetirement: true,
     },
   }),
-  atRacingSpeed({
+  gainedOnRetirement({
     id: "overtake-gained-class-retirement",
     category: "Overtakes",
     label: "Gained in class — retirement (readout only)",
     description:
-      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). Check the event log for the class fields and `fromRetirement: true`, and that no "Nice pass" plays. The position readout that follows in a race stays silent here, as for the single-class retirement button: it speaks the live position, which the harness has none of. Reachable in a multi-class race since #1758.',
+      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). `fromRetirement: true` suppresses the "Nice pass" reaction — only the position readout plays, and in a multi-class race it says the place in CLASS: "We\'re currently pee five." Needs the "race-multi-class" session preset.',
     event: "overtake.completed",
     data: {
       carIdx: 0,
@@ -5944,8 +6128,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // start while the mock SDK is disconnected: a disconnected translator takes
   // no tick, so the seeded order would never reach the line; and without the
   // race presets' roster (`race-preset-roster`), which the order is indexed
-  // for, as the start-review buttons do. How a button leaves a pit road an
-  // earlier one left set is #1952's, for every button `inCarOnTrack` wraps.
+  // for, as the start-review buttons do.
   inCarOnTrack({
     id: "overtake-pitted-car",
     category: "Overtakes",

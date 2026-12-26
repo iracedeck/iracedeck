@@ -8,6 +8,7 @@
  */
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
+import { canAnnouncePosition } from "@iracedeck/audio-scenarios/pit-crew";
 import type { AudioBus, IAudioService } from "@iracedeck/audio-service";
 import { AudioChannel } from "@iracedeck/audio-service";
 import type { IEventBus, PitReadbackSnapshot, SimEventName, SimEventOf } from "@iracedeck/event-bus";
@@ -617,6 +618,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
       translatorTelemetry: getLatestTelemetry(),
       translatorSubSessionId: translatorSubSessionId(),
       playerFinalLapStarted: isPlayerFinalLapStarted(),
+      positionReadoutFree: canAnnouncePosition(),
     });
 
     if (refusal !== null) return reply.code(409).send({ error: refusal });

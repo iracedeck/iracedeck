@@ -11,6 +11,7 @@
  * stack (`heard-rig.test-util.ts`) and asserts the clips handed to the device.
  */
 import { getEventBus } from "@iracedeck/event-bus";
+import { SessionState } from "@iracedeck/iracing-sdk";
 import { getLatestTelemetry, getLivePosition } from "@iracedeck/sim-events-iracing";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -87,7 +88,10 @@ describe("the pit-stop buttons' setup", () => {
   it.each(BUTTONS)("%s puts the car on track, then seeds the player at P%i, ticked", (id, position) => {
     const shortcut = shortcutOf(id);
 
-    expect(shortcut.telemetrySequence).toEqual([IN_CAR_ON_TRACK, { patch: pitStopRaceOrder(position), tick: true }]);
+    expect(shortcut.telemetrySequence).toEqual([
+      IN_CAR_ON_TRACK,
+      { patch: { SessionState: SessionState.Racing, ...pitStopRaceOrder(position) }, tick: true },
+    ]);
   });
 
   it.each(BUTTONS)("%s listens through the line's queue wait, then deletes the order inside a replay bracket", (id) => {
@@ -95,7 +99,10 @@ describe("the pit-stop buttons' setup", () => {
 
     expect(teardown).toEqual([
       { patch: {}, holdMs: pitStopListenMs() },
-      { patch: { IsReplayPlaying: true, CarIdxLapCompleted: null, CarIdxLapDistPct: null }, tick: true },
+      {
+        patch: { IsReplayPlaying: true, CarIdxLapCompleted: null, CarIdxLapDistPct: null, CarIdxClass: null },
+        tick: true,
+      },
       { patch: { IsReplayPlaying: false }, holdMs: expect.any(Number), tick: true },
       { patch: {}, tick: true },
     ]);
@@ -108,9 +115,10 @@ describe("the pit-stop buttons' setup", () => {
 describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
   const { boot, apply, publish, press, heard, heardAndCleared } = useHeardRig(CLIP_MS);
 
-  it.each(BUTTONS)("%s refuses to start while the mock SDK is disconnected", (id) => {
-    // A disconnected translator takes no tick, so the seeded order would never be read.
-    expect(shortcutOf(id).requires).toEqual(["sdk-connected"]);
+  it.each(BUTTONS)("%s refuses to start disconnected or without the race presets' roster", (id) => {
+    // A disconnected translator takes no tick, so the seeded order would never be read;
+    // and the order is indexed for that roster (#1952).
+    expect(shortcutOf(id).requires).toEqual(["race-preset-roster", "sdk-connected"]);
   });
 
   it.each(["race", "race-oval"])("lost one is heard at its live position, P6, on the %s preset", (preset) => {

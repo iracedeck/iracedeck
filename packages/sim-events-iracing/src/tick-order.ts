@@ -39,6 +39,7 @@ import { FASTEST_LAP_EVENTS } from "./diff/fastest-lap.js";
 import { FLAGS_EVENTS } from "./diff/flags.js";
 import { FUEL_LAPS_LEFT_EVENTS } from "./diff/fuel-laps-left.js";
 import { GAPS_EVENTS } from "./diff/gaps.js";
+import { INCIDENT_AHEAD_EVENTS } from "./diff/incident-ahead.js";
 import { INCIDENTS_EVENTS } from "./diff/incidents.js";
 import { LAPS_EVENTS } from "./diff/laps.js";
 import { LEADER_WHITE_EVENTS } from "./diff/leader-white.js";
@@ -58,6 +59,7 @@ import { PIT_SPEEDING_EVENTS } from "./diff/pit-speeding.js";
 import { PIT_STATUS_EVENTS } from "./diff/pit-status.js";
 import { PIT_STOP_POSITION_EVENTS } from "./diff/pit-stop-position.js";
 import { PITS_OPEN_EVENTS } from "./diff/pits-open.js";
+import { RACE_DISTANCE_EVENTS } from "./diff/race-distance.js";
 import { RADAR_EVENTS } from "./diff/radar.js";
 import { REPLAY_GREENS_EVENTS } from "./diff/replay-greens.js";
 import { REPLAY_INCIDENTS_EVENTS } from "./diff/replay-incidents.js";
@@ -184,6 +186,7 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "diffFastestLap", source: "diff/fastest-lap.ts", via: "pending", events: FASTEST_LAP_EVENTS },
   { stage: "diffOpponentFlags", source: "diff/opponent-flags.ts", via: "pending", events: OPPONENT_FLAGS_EVENTS },
   { stage: "diffLeaderWhite", source: "diff/leader-white.ts", via: "pending", events: LEADER_WHITE_EVENTS },
+  { stage: "diffRaceDistance", source: "diff/race-distance.ts", via: "pending", events: RACE_DISTANCE_EVENTS },
   {
     stage: "diffPitStopPosition",
     source: "diff/pit-stop-position.ts",
@@ -212,6 +215,7 @@ export const TICK_ORDER: readonly TickStage[] = [
     via: "pending",
     events: TRAFFIC_PIT_EXIT_EVENTS,
   },
+  { stage: "diffIncidentAhead", source: "diff/incident-ahead.ts", via: "pending", events: INCIDENT_AHEAD_EVENTS },
   // Sector start before the corner name (#1676). The two calls one tick sweeps
   // are published in the order their markers were crossed, a tie (a corner at
   // the sector line) to the sector call: `translator.ts` swaps them, after

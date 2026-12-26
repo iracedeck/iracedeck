@@ -16,15 +16,20 @@
  *   about every shortcut's publish, on track and out of the car.
  * - That the setup step works the way the UI runs it — posted to
  *   `/api/telemetry` with the mock's tick loop paused.
+ * - That no shortcut leaves the car on pit road for the next one (#1952): the
+ *   setup step leaves `OnPitRoad` alone, so a button that did would silence
+ *   every position button after it.
  *
  * That the car left on track changes no other shortcut is pinned beside the
  * overtake gate's, in `overtake-gate-shortcuts.test.ts`.
  */
 import { _resetAudioScenarios, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
 import {
+  _resetPositionReadoutCooldown,
   PERMISSIVE_OVERTAKE_GATE,
   playerOnPitRoadOrOutOfCar,
   registerPitCrew,
+  stampPositionAnnouncement,
 } from "@iracedeck/audio-scenarios/pit-crew";
 import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { _resetEventBus, getEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
@@ -44,7 +49,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { getAudioAssetsManifest } from "./bootstrap-settings.js";
 import { ALL_EVENT_NAMES } from "./event-names.js";
 import type { MockPlatformAdapter } from "./mock-platform-adapter.js";
-import { MockSDKController } from "./mock-sdk-controller.js";
+import { MockSDKController, type TelemetryPatch } from "./mock-sdk-controller.js";
 import {
   AT_RACING_SPEED,
   IN_CAR_ON_TRACK,
@@ -97,6 +102,8 @@ describe("which shortcuts reach a position readout", () => {
   const reached = new Map<string, string[]>();
   /** Shortcut ids whose publish reaches a readout out of the car too — the check would not be the one deciding. */
   const reachedOutOfCar: string[] = [];
+  /** Shortcut ids whose publish reaches no readout inside the shared position window (#1952). */
+  const refusedInWindow: string[] = [];
 
   beforeAll(() => {
     const bus = initializeEventBus(silentLogger);
@@ -155,6 +162,12 @@ describe("which shortcuts reach a position readout", () => {
       if (onTrack.length > 0) reached.set(shortcut.id, onTrack);
 
       if (readoutsTaking(events, OUT_OF_CAR).length > 0) reachedOutOfCar.push(shortcut.id);
+
+      stampPositionAnnouncement(Date.now(), 5);
+
+      if (onTrack.length > 0 && readoutsTaking(events, ON_TRACK).length === 0) refusedInWindow.push(shortcut.id);
+
+      _resetPositionReadoutCooldown();
     }
   });
 
@@ -182,6 +195,22 @@ describe("which shortcuts reach a position readout", () => {
         .filter((id) => !SILENT_CONTROLS.includes(id))
         .sort(),
     ).toEqual(needsIt);
+  });
+
+  it("refuses inside the shared position window exactly the shortcuts whose only line is dropped there (#1952)", () => {
+    // The overtake buttons are left out: their reaction is heard in the window too, but for a
+    // place gained on a retirement, which has no reaction (#1874).
+    const readoutOnly = (id: string): boolean =>
+      (SCENARIO_SHORTCUTS.find((s) => s.id === id)?.data as { fromRetirement?: boolean } | undefined)
+        ?.fromRetirement === true;
+    const expected = refusedInWindow.filter((id) => !AT_SPEED_WRAPPED.has(id) || readoutOnly(id));
+
+    expect(expected.length).toBeGreaterThan(0);
+    expect(
+      SCENARIO_SHORTCUTS.filter((s) => s.requires?.includes("position-readout-free"))
+        .map((s) => s.id)
+        .sort(),
+    ).toEqual(expected.sort());
   });
 
   it("wraps each silent control, which reaches no position readout", () => {
@@ -219,6 +248,40 @@ describe("which shortcuts reach a position readout", () => {
   it("wraps no shortcut twice", () => {
     expect(IN_CAR_WRAPPED.filter((s) => AT_SPEED_WRAPPED.has(s.id)).map((s) => s.id)).toEqual([]);
   });
+});
+
+describe("what a shortcut leaves the next one (issue #1952)", () => {
+  /** The mock's telemetry after a whole press, setup patch to teardown; only the patches decide it. */
+  function leftBy(shortcut: (typeof SCENARIO_SHORTCUTS)[number]): TelemetryData {
+    const mock = new MockSDKController();
+
+    for (const { patch } of [
+      { patch: shortcut.telemetryPatch ?? {} },
+      ...(shortcut.telemetrySequence ?? []),
+      ...(shortcut.teardownSequence ?? []),
+    ]) {
+      mock.mutateTelemetry(patch as TelemetryPatch);
+    }
+
+    return mock.getState().telemetry;
+  }
+
+  it("some shortcut puts the car on pit road, so the rule below is not vacuous", () => {
+    expect(SCENARIO_SHORTCUTS.find((s) => s.id === "limiter-missing")?.telemetryPatch).toMatchObject({
+      OnPitRoad: true,
+    });
+  });
+
+  it.each(SCENARIO_SHORTCUTS.map((s) => [s.id, s] as const))(
+    "%s leaves neither the car on pit road nor a race order behind",
+    (_id, shortcut) => {
+      const left = leftBy(shortcut);
+
+      expect(left.OnPitRoad).not.toBe(true);
+      expect(left).not.toHaveProperty("CarIdxLapCompleted");
+      expect(left).not.toHaveProperty("CarIdxClass");
+    },
+  );
 });
 
 describe("inCarOnTrack", () => {

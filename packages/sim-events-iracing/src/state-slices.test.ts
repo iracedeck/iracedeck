@@ -43,6 +43,7 @@ import {
  * "Car progress (issue #1572)" (`carProgress`),
  * "Start grid (issue #1758)" (`startGrid`),
  * "Start settled (issue #1924)" (`startSettled`),
+ * "Race distance (issue #1974)" (`raceDistance`),
  * "How the car reached its stall (issues #1108, #254)" (`stallVisit`),
  * "Pit-stop position (issue #1756)" (`pitStopPosition`),
  * "Player's pit approach (issue #1728)" (`pitApproach`),
@@ -55,6 +56,7 @@ import {
  * "Live progress (issue #1742)" (`liveProgress`),
  * "Sector times (issue #1572)" (`sectorTimes`),
  * "Approaching traffic (issue #1113)" (`trafficArrival`),
+ * "Incident ahead (issue #1978)" (`incidentAhead`),
  * "Fastest lap of the race (issue #1571)" (`fastestLap`),
  * "Laps-of-fuel-left callouts (issue #838)" (`fuelCallout`) and "Track
  * sectors (issue #1573)" (`trackSectors`, `sectorStart`), whose only members are slices, the
@@ -341,10 +343,12 @@ const SLICE_READS_ALLOWED: SliceReadAllowList = {
 const SLICE_KEYS = [
   "flags",
   "trackGaps",
+  "roadCars",
   "pitLaneLandmarks",
   "trafficArrival",
   "trafficRejoin",
   "trafficPitExit",
+  "incidentAhead",
   "fastestLap",
   "fuelCallout",
   "lapCrossing",
@@ -355,6 +359,7 @@ const SLICE_KEYS = [
   "carProgress",
   "startGrid",
   "startSettled",
+  "raceDistance",
   "stallVisit",
   "pitStopPosition",
   "pitApproach",
