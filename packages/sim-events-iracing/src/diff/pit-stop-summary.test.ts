@@ -210,6 +210,23 @@ describe("diffPitStopSummary — missing readings are never a no (issue #1883)",
     expect(run(...trip(...ticks))).toEqual([{ refuelled: null, tiresChanged: null }]);
   });
 
+  it.each(["PlayerTrackSurface", "IsOnTrack"])("keeps the stop through a tick without %s, and says no no", (field) => {
+    const unread = box({ [field]: undefined });
+
+    expect(run(...trip(box(), unread, box()))).toEqual([{ refuelled: null, tiresChanged: null }]);
+    expect(run(...trip(box({ PitSvFlags: ALL_TIRES }), unread, box({ FuelLevel: 20 })))).toEqual([
+      { refuelled: true, tiresChanged: true },
+    ]);
+  });
+
+  it("ends the trip on a tick that says the driver is out, whatever else it lacks", () => {
+    const out = box({ IsOnTrack: false, PlayerTrackSurface: undefined });
+    const gone = box({ IsOnTrack: undefined, PlayerTrackSurface: TrkLoc.NotInWorld });
+
+    expect(run(...trip(box(), out, box()))).toEqual([]);
+    expect(run(...trip(box(), gone, box()))).toEqual([]);
+  });
+
   it("keeps each half on its own", () => {
     expect(run(...trip(box({ FuelLevel: null, PitSvFlags: ALL_TIRES }), box({ FuelLevel: null })))).toEqual([
       { refuelled: null, tiresChanged: true },

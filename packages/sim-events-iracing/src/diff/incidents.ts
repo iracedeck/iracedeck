@@ -270,6 +270,23 @@ function endIncidentChain(state: TranslatorState): void {
   Object.assign(state.announcedIncident, createAnnouncedIncidentState());
 }
 
+/**
+ * The count went down, so nothing before it bounds what it scores next. A burst
+ * still settling was scored before that and keeps what it is read against: the
+ * value announced before it, and how far the count had moved since (#1883).
+ */
+function restartIncidentChain(state: TranslatorState): void {
+  if (state.incidentBurstDelta <= 0) {
+    endIncidentChain(state);
+
+    return;
+  }
+
+  state.announcedIncident.chainTotal -= state.incidentChainTotal;
+  state.incidentChainTotal = 0;
+  state.incidentChainLatestAt = 0;
+}
+
 function clearIncidentBurst(state: TranslatorState): void {
   state.incidentBurstType = null;
   state.incidentBurstDelta = 0;
@@ -465,7 +482,7 @@ export function diffIncidents(
     // The count went DOWN — a session change or reset with the car still on
     // track. Nothing before it can bound what the new count scores.
     state.incidentTypeHistory = [];
-    endIncidentChain(state);
+    restartIncidentChain(state);
   }
 
   if (delta > 0) {

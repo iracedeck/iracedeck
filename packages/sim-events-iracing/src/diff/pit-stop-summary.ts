@@ -28,7 +28,9 @@
  * so the baseline is the lowest reading since the car came into its box.
  *
  * A reading missing on any tick in the box turns that half's "no" into `null`:
- * the sim did not say. A "yes" that was seen stands.
+ * the sim did not say. A "yes" that was seen stands. A tick that does not say
+ * where the car is, or whether the driver is in it, is such a tick too: it is
+ * no sign of having left, so it does not end the trip.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { hasFlag, PitSvFlags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
@@ -126,18 +128,28 @@ export function diffPitStopSummary(
   pending: ReadonlyArray<PendingEvent>,
   stallVisit: StallVisit,
 ): void {
-  const inCar =
-    (telemetry.IsOnTrack ?? false) && (telemetry.PlayerTrackSurface ?? TrkLoc.NotInWorld) !== TrkLoc.NotInWorld;
+  if (has(pending, "pitLane.entered")) slice.trip = newTrip();
 
-  // Out of the car or out of the world ends the trip, ahead of the exit edge:
-  // getting out in the box drops `OnPitRoad`, which reads as leaving the lane.
-  if (!inCar) {
-    slice.trip = null;
+  const { IsOnTrack: isOnTrack, PlayerTrackSurface: surface } = telemetry;
+
+  if (isOnTrack !== false && surface !== TrkLoc.NotInWorld && (isOnTrack == null || surface == null)) {
+    // Unread, and with the lane's exit on the same tick, unread for good.
+    if (has(pending, "pitLane.exited")) slice.trip = null;
+    else if (slice.trip?.inBox) {
+      slice.trip.fuelMissed = true;
+      slice.trip.requestsMissed = true;
+    }
 
     return;
   }
 
-  if (has(pending, "pitLane.entered")) slice.trip = newTrip();
+  // Out of the car or out of the world ends the trip, ahead of the exit edge:
+  // getting out in the box drops `OnPitRoad`, which reads as leaving the lane.
+  if (!isOnTrack || surface === TrkLoc.NotInWorld) {
+    slice.trip = null;
+
+    return;
+  }
 
   const trip = slice.trip;
 

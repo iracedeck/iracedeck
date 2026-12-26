@@ -76,12 +76,15 @@ const COUNTED_EVENTS: Readonly<Record<string, string>> = {
     "position.pittedCarsPassed",
   ]),
   ...because("race control opens and closes the pits for everyone", ["pitsOpen.changed"]),
-  ...because("the driver asks, any number of times and outside a stop too; the translator is silent in the stall", [
-    "pitService.toggled",
-    "telemetryReadout.requested",
-    "tireService.changed",
-    "tireService.compoundChanged",
-  ]),
+  ...because(
+    "the driver asks, any number of times and outside a stop too; the translator is silent while the stall flag is set",
+    [
+      "pitService.toggled",
+      "telemetryReadout.requested",
+      "tireService.changed",
+      "tireService.compoundChanged",
+    ],
+  ),
   ...because("the spotter's cars alongside", ["pit-crew.spotter-call", "pit-crew.spotter-info"]),
 };
 
