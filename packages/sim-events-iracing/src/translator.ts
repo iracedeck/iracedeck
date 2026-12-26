@@ -1778,6 +1778,24 @@ export function getLiveCarPosition(carIdx: number): LivePosition | null {
 }
 
 /**
+ * One car's number exactly as the session spells it ("09" stays "09"), for a
+ * callout that names the car its event is about (issue #1172). Read through
+ * the SDK's own session-info reader, which knows the quoted, unquoted (#869)
+ * and blank shapes. `null` when the translator is not running, the session
+ * holds no such car or no number for it, and for the pace car, which no
+ * callout names by number.
+ */
+export function getCarNumber(carIdx: number): string | null {
+  if (!instance) return null;
+
+  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  if (carIdx === resolvePaceCarIdx(sessionInfo)) return null;
+
+  return getCarNumberFromSessionInfo(sessionInfo, carIdx);
+}
+
+/**
  * One car's slot in the canonical `order`, the shared body of
  * {@link getLivePosition} and {@link getLiveCarPosition}: `null` when the car
  * has no rank, the class position derived from the order with no official
