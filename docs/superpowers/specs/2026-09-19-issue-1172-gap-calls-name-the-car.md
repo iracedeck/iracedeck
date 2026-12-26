@@ -10,15 +10,22 @@ When the sim can spell the neighbour's number, the six gap lines name it: *"We'r
 
 This builds on #1127, cited at its branch HEAD `7a1c6e53c` (`ir-1127`, unmerged when this was written). Its `car-number` group, the `caution.*` vocabulary and the conditioning seam are cited as they stand there. The work starts once #1127 merges. It is independent of #1171. Once #1171 lands, a numbered gap call never plays under a caution, like any other gap call.
 
+## Amended before implementation (2026-12-26)
+
+The voice rules moved on after this was written, and #1127 has merged. The sections below are updated to match:
+
+- **No conditioning on the lead-ins.** Since #1643 no clip carries `next_text`, because `eleven_v4` then cuts it off mid-sound. See *Clips and conditioning*.
+- **Both first-party voices.** Shawn (`iracedeck-terse`) gets the same script branches and one lead-in per base, six clips beside Default's ten. See *Wording*.
+- **The intro vars declare what they draw.** `defineVar`'s `draws` exists since #1718, so `lint:pack` names a missing lead-in. See *Voice packs*.
+- **It ships in 3.12.0**, so both packs carry `minPluginVersion: "3.12.0"`.
+
 ## Rulings confirmed
 
 Niklas confirmed these on 2026-09-19:
 
 - **The number always goes last**, with the reworded lines in *Wording* below. The issue's *"Car nineteen behind is closing in."* is not used.
 - **A queued call names the event's car**, even after that car was passed. See *Which car*.
-- **No new `lint:pack` rule.** A pack that adopts the numbered wording is told what it owes through the var description and the recording script. See *Voice packs*.
-
-Still open: the final wording of the ten lead-ins, settled from the dry run, and which release carries this change, which decides the `minPluginVersion` branch in *Voice packs*.
+- **No new `lint:pack` rule.** A pack that adopts the numbered wording is told what it owes through the var description, the recording script and, for the lead-ins, the existing declared-draws check. See *Voice packs*.
 
 ## Which car
 
@@ -104,20 +111,29 @@ Proposed lead-ins, one per existing take so each numbered line has the variety i
 | `threshold-ahead-intro` | We've caught the car ahead. | We've caught up to |
 | `threshold-behind-intro` | The car behind is right with us. | Right with us now is |
 
+Shawn's six lead-ins, one per base:
+
+| New base | Today's line (the fallback) | Lead-in (+ "car forty-two") |
+| --- | --- | --- |
+| `ahead-closing-intro` | Catching the car ahead. | Catching up to |
+| `ahead-opening-intro` | Car ahead pulling away. | Losing touch with |
+| `behind-closing-intro` | Car behind is catching us. | Being caught by |
+| `behind-opening-intro` | Pulling away behind. | Pulling away from |
+| `threshold-ahead-intro` | You've closed the gap ahead. | Caught up to |
+| `threshold-behind-intro` | Car behind caught up. | Right behind us is |
+
 The existing six bases and their clips stay exactly as they are. They are the fallback, nothing about them is regenerated, and every existing pack's script that names them keeps its meaning.
 
 ## Clips and conditioning
 
-- **Ten entries in the `gap` group** under the six `-intro` bases above, each with `"next_text": "car ninety five"`, which is the exact string #1127's lead-ins use.
-  - `next_request_ids` is never used: `detectReferenceCycles` rejects the cycle it would form with the numbers' `previous_request_ids`.
-  - A `next_text` that spells a number with "oh" is never used either: in #1127 it bled into the audio.
+- **Ten entries in Default's `gap` group and six in Shawn's**, under the six `-intro` bases above, with no conditioning at all: no `next_text` (#1643), and no `previous_request_ids`, since nothing is spoken before them. The caution lead-ins that open a call (`caution/catch-up-01`) are the precedent.
   - The engine's `poolMemberPattern` reads `<base>(-NN)?`, so `ahead-closing-intro-01` never counts as a take of `ahead-closing`.
 - **The `car-number` group is frozen.** Its entries keep `previous_request_ids: ["caution/one-to-go-outside-01"]`, and no `one-to-go-*` entry is touched. The entry hash follows the reference, so changing either re-cuts all 1,110 clips.
 - **The config is edited as text.** It is never parsed and re-serialised: the generator splices text, and a round trip re-expands the inline arrays.
-- **Dry-run before generating.** `generate:dry-run --group gap` must list exactly the ten new entries as WOULD GENERATE and every other entry as a cache hit. Only then generate those ten (`--entry`) and rebuild the manifests. The expected spend is ten clips.
+- **Dry-run before generating.** `generate:dry-run --group gap` must list exactly the sixteen new entries as WOULD GENERATE and every other entry as a cache hit. Only then generate those sixteen (`--entry`) and rebuild the manifests. The expected spend is sixteen clips.
 - **Listen before accepting.** The numbers were conditioned to follow *"Take the outside line behind"*, and a gap lead-in is a different sentence. Nothing may assume "We're gaining on" + "car forty-two" joins cleanly until it has been heard.
   - The audition runs in the scenario harness, which plays the radio-filtered output a user hears. With the `race` session preset, the Gaps buttons name car nineteen (ahead, index 3) and car eight (behind, index 5).
-  - Each of the ten lead-ins must be heard against every reading shape: one digit ("eight"), two digits ("nineteen"), a leading zero ("oh nine") and three digits ("one oh five").
+  - Each of the sixteen lead-ins must be heard against every reading shape: one digit ("eight"), two digits ("nineteen"), a leading zero ("oh nine") and three digits ("one oh five").
   - The race preset spells neither of the last two, so this change adds a session preset, `race-car-numbers.json`. It is `race.json` with the two gap neighbours renumbered `09` and `105`, a name and `TrackID` of its own (the harness caches track data by `TrackID`, so a cloned preset must change it), and nothing else changed.
   - The existing presets' rosters are not touched, because the caution shortcuts are indexed against them.
   - After the harness, the lines are heard in the sim through the development voice root (`dev:voices on`, `pack:voice default --no-catalog`, Rescan).
@@ -126,12 +142,11 @@ The existing six bases and their clips stay exactly as they are. They are the fa
 ## Voice packs
 
 - **Existing packs keep working unchanged.** The four names are additions. `gap.line`, `gap.thresholdLine` and the readout keep their meaning. A pack whose script names none of the new names behaves exactly as today, and its coverage and `lint:pack` findings do not change.
-- **A pack that adopts the numbered wording must ship the whole `car-number` group, plus the six intro bases.** `lint:pack` cannot catch a missing number. A var-driven group is exempt from the orphan rule, and a var's references are invisible to the dangling rule. That is the linter's documented limitation, and its stated fix, declared sources on `defineVar`, is not pulled into this change. Instead, the var description says what a pack owes, and the generated recording script lists those lines. A pack with a partial group gets silence for the numbers it lacks, never a wrong line. The reason is that `gap.hasCarNumber`, like `caution.hasFollowCarNumber`, asks the session and not the voice (see *Rejected alternatives*).
-- **The reference voice's coverage test stays green by construction.** No step addresses the `gap` or `car-number` group directly, so both count as var-driven. What proves the ten clips exist is the family test: `GAP_CLIP_SOURCES` grows from seven bases to thirteen, and the test pins each against the bundled manifest.
+- **A pack that adopts the numbered wording must ship the whole `car-number` group, plus the six intro bases.** The two intro vars declare their bases through `draws` (#1718), so `lint:pack` names a lead-in the pack lacks. It cannot name a missing number: `gap.carNumber` draws an open set, which has no closed list to declare, so its description says what a pack owes and the generated recording script lists those lines. A pack with a partial group gets silence for the numbers it lacks, never a wrong line. The reason is that `gap.hasCarNumber`, like `caution.hasFollowCarNumber`, asks the session and not the voice (see *Rejected alternatives*).
+- **The reference voice's coverage test stays green by construction.** No step addresses the `gap` or `car-number` group directly, so both count as var-driven. What proves Default's ten clips exist is the family test: `GAP_CLIP_SOURCES` grows from seven bases to thirteen, and the test pins each against the bundled manifest.
 - **Plugins keep `default` updated, and an older plugin cannot read the new script.** Since #1034 stage 3 every plugin keeps `default` at the catalog's digest. A plugin without this change that fetched the new script would find `gap.hasCarNumber` unknown. It would skip both gap callouts for the voice, so an update would silence the gap calls.
-  - If this ships in a later release than the one that introduced the launch step (3.3.0), the `default` catalog entry carries `minPluginVersion` set to that release. An older plugin then keeps the voice it has, whose gap calls keep the old wording, and reports that the newer pack needs a newer plugin.
-  - If it ships in 3.3.0 itself, no older plugin updates `default` and the field is unnecessary.
-  - `pack:voice default` regenerates the entry either way. A version that is already published needs a `version` bump first.
+  - Both packs, `default` and `iracedeck-terse`, therefore carry `minPluginVersion: "3.12.0"`, the release this ships in. An older plugin keeps the voice it has, whose gap calls keep the old wording, and reports that the newer pack needs a newer plugin.
+  - `pack:voice` regenerates each entry. A version that is already published needs a `version` bump first.
 
 ## Settings
 
@@ -169,7 +184,7 @@ No setting is added. `calloutEnabledGapTrend` and `calloutEnabledGapThreshold` s
 
 ## Documentation and artifacts
 
-- **Regenerate the artifacts.** `pnpm generate:callout-scripts` (the post-edit hook runs it in a Claude Code session). Then `pnpm build` followed by `pnpm generate:pack-reference`: the vocabulary, the bundled script and the bundled clips all change. Then `pnpm --filter @iracedeck/audio-assets pack:voice default`, with `minPluginVersion` as set out above. Commit the regenerated manifests with the clips.
+- **Regenerate the artifacts.** `pnpm generate:callout-scripts` (the post-edit hook runs it in a Claude Code session). Then `pnpm build` followed by `pnpm generate:pack-reference`: the vocabulary, the bundled script and the bundled clips all change. Then `pnpm --filter @iracedeck/audio-assets pack:voice` for both packs, with `minPluginVersion` as set out above. Commit the regenerated manifests with the clips.
 - **Website Pit Crew page.** The Gap callouts section quotes the numbered wording and says when the car ahead is left unnamed. The Voice Packs reference regenerates itself.
 - **Changelog.** One line under **Improvements**: the gap callouts now name the car.
 - **Shortcut and script text.** The Gaps shortcut descriptions and the two entries' `test` lines name the `race` preset for the number, and the `practice` preset (a player car but an empty driver list) for the fallback.

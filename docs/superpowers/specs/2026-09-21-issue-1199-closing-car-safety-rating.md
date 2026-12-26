@@ -69,7 +69,7 @@ A car is announced once per **approach**. An approach ends when the car's road g
 
 **A line that is never played leaves the approach unannounced.** That covers an opt-in switched off, a caution, the racing-moment gate in `where:`, a gate refusal at speak time, an expansion that aborts, and a queued fire displaced from the single pending slot. Since the translator cannot know whether a line played, it offers the car again: while the same car stays nearest on a side, within 2.0 s and in the same approach, it re-emits every `CLOSING_CAR_REOFFER_S` (5 s). The audio layer drops every offer of an approach already announced, at `where:`, before any work. So a car whose line was lost to an incident moment is announced a few seconds later if it is still close. A driver who switches an opt-in on mid-battle hears the car on the next offer.
 
-**A line cut by the spotter counts as announced.** It had passed the gate, and the driver heard its start. It replays whole after the spotter, as decision 6 describes. If the car is no longer beside the player by then, the replay aborts and the approach stays announced.
+**A line cut by the spotter comes back, and counts as announced once it is heard whole.** It replays from the start after the spotter, as decision 6 describes. If the car is the nearest on neither side by then, the replay aborts and the approach stays announced: the driver heard the line begin and the car is no longer beside them. If the line is lost for any other reason (a full-course caution, an incident, another car's line taking its place, the Race Engineer switched off and on), the approach is unannounced again and the car is offered as usual.
 
 **Short tracks.** On a track whose lap is under about 20 s, no car can be more than 10 s away on the nearer side. Each car there is therefore announced once per session and driver. That is the 10 s rule applied as ruled, and is recorded here so nobody takes it for a bug.
 
@@ -158,16 +158,15 @@ There are two contracts on `closingCar.entered`, split by band so that each opt-
 - a non-null `driver` whose band is the contract's;
 - the racing-moment gate: `overtakeContextAllows` without its alongside clause, as a new sibling predicate in `overtake-gate.ts`. Being off track, crawling below 50 km/h, on pit road, or within ten seconds of an incident all suppress the line. A car alongside does not: that is the spotter's moment, and the focus floor already holds the line back until it passes.
 
-**`speakGate`** (#1138) has the description "The car is still the nearest car directly ahead or behind in the same approach, and no caution is out; speaking it marks this approach as announced." `admit` checks the caution, then checks the car and its approach id against `getRoadNeighbors()` (it admits when there is no snapshot), and calls `tryClaimApproach` last.
+**`speakGate`** (#1138) has the description "The car is still the nearest car directly ahead or behind in the same approach, and no caution is out; speaking it marks this approach as announced." `admit` checks the caution, then the rest of what `where:` asks about the moment (not finished, no incident just now), so a line that waited past the finish is not spoken, then checks the car and its approach id against `getRoadNeighbors()` (it admits when there is no snapshot), and calls `tryClaimApproach` last.
 
 **Vocabulary**, under the family name `closingCar`:
 
 - `closingCar.side` (var): "Car ahead:" or "Car behind:", from `driver-rating/car-ahead` or `driver-rating/car-behind`, with the side read live as in decision 6.
 - `closingCar.license` (var): the licence, from `driver-rating/license-r` (spoken "Rookie licence") through `driver-rating/license-a`. It resolves to nothing when the letter was not recognised.
-- `closingCar.ratingWhole` (var): the whole part of the cut rating, from the lap-time-second group (lap-time-second/3 is "three", recorded to lead into "point").
-- `closingCar.ratingTenth` (var): the tenth, from the lap-time-tenths group (lap-time-tenths/1 is "point one.").
+- `closingCar.safetyRating` (var): the cut rating as one whole phrase, from the safety-rating group (safety-rating/31 is "safety rating three point one.").
 - `closingCar.band` (case, keys `plain`, `careful` and `low`): the band from decision 7.
-- `closingCar.irating` (var): the whole iRating figure as one clip, from the irating group (irating/44 is "four point four K."), as decision 12 says.
+- `closingCar.irating` (var): the iRating as one whole phrase, from the irating group (irating/44 is "iRating four point four K."), as decision 12 says.
 
 Each description names its group, which is how `descriptionNamesGroup` credits the lines to the var. The reference voice's script, with `comment` and `test` left out:
 
@@ -177,11 +176,9 @@ Each description names its group, which is how `descriptionNamesGroup` credits t
     "closing-car-identity": [
       "{{closingCar.side}}",
       { "optional": ["{{closingCar.license}}"] },
-      "pool:driver-rating/safety-rating",
-      "{{closingCar.ratingWhole}}",
-      "{{closingCar.ratingTenth}}"
+      "{{closingCar.safetyRating}}"
     ],
-    "closing-car-irating": ["pause:150", "pool:driver-rating/irating", "{{closingCar.irating}}"]
+    "closing-car-irating": ["pause:150", "{{closingCar.irating}}"]
   },
   "scenarios": {
     "pit-crew.closing-car-readout": {
@@ -204,22 +201,22 @@ The licence is an optional clause because dropping it still leaves a true senten
 
 Whichever of #1117 and #1199 lands first creates the shared clips, once, for both:
 
-- **`driver-rating`**: `car-ahead` ("Car ahead:"), `car-behind` ("Car behind:"), `license-r` ("Rookie licence,"), `license-d` through `license-a` ("D licence," through "A licence,"), and `safety-rating` ("safety rating").
-- The tenth reuses `lap-time-tenths` 0–9 ("point zero." through "point nine."), which both first-party voices already have. This spec first planned a `safety-rating-decimal` group with the same ten texts; it is not made. #1117's spec names that group too, and should read the existing one instead.
-- The whole part reuses `lap-time-second` 0–4, whose takes were recorded to lead into "point", the gap readout's pattern. It does not use `session-start-temp-numbers`, which #1117 first planned to use, because #1187 deletes that group.
+- **`driver-rating`**: `car-ahead` ("Car ahead:"), `car-behind` ("Car behind:"), `license-r` ("Rookie licence,"), and `license-d` through `license-a` ("D licence," through "A licence,").
+- **`safety-rating`**: a value group, named by the cut rating in tenths. `0` through `49` are "safety rating zero point zero." through "safety rating four point nine.", 50 clips. iRacing's scale ends at 4.99, so no other figure exists.
+
+Niklas chose whole phrases on 2026-12-26: they sound better than "safety rating", the whole number and the tenth joined, and a translated voice pack can use its own word order. This replaces the earlier plan to reuse `lap-time-second` and `lap-time-tenths`. #1117 should read the `safety-rating` group too, so neither its planned `safety-rating-decimal` group nor a separate "safety rating" clip is made.
 
 For #1199 alone, in `closing-car`: `careful` ("Be careful with that car.") and `low` ("Their safety rating is low. Watch out.").
 
-For the iRating (decision 12), 102 clips:
+For the iRating (decision 12), 101 clips:
 
-- `driver-rating/irating`: "iRating".
-- **`irating`**: a value group, named by the rounded figure in hundreds. `1` through `9` are "one hundred." through "nine hundred.", `10` through `100` are "one K.", "one point one K." and so on to "ten K.", and `over-100` is "over ten K.".
+- **`irating`**: a value group, named by the rounded figure in hundreds. `1` through `9` are "iRating one hundred." through "iRating nine hundred.", `10` through `100` are "iRating one K.", "iRating one point one K." and so on to "iRating ten K.", and `over-100` is "iRating over ten K.".
 
-Each figure is one take. Niklas ruled out "K" as a clip of its own, and on 2026-12-25 heard test clips of one take ("four point four K.") beside two ("four" and "point four K.", 30 clips in all) and chose one take. #1117 and #944 read the same group, so #1117's planned "K" clip is not made.
+Each is one take, the word included. Niklas ruled out "K" as a clip of its own, on 2026-12-25 chose one take per figure after hearing it beside two, and on 2026-12-26 asked for "iRating" in the same take, as with the safety rating. #1117 and #944 read the same group, so #1117's planned "K" clip is not made.
 
-That makes 112 new clips: 8 in `driver-rating` without "iRating", 2 in `closing-car` and these 102. Both first-party voices use the same ElevenLabs voice and settings, so a text they share is generated once and copied.
+That makes 160 new clips: 7 in `driver-rating`, 50 in `safety-rating`, 2 in `closing-car` and these 101. Both first-party voices use the same ElevenLabs voice and settings, so a text they share is generated once and copied.
 
-The phrase clips take the generator's `-01` suffix; `irating` is a value group and does not. Generation is scoped with `--group` after a dry run. The pack version is bumped, and `pack:voice default` and `generate:pack-reference` are run.
+The phrase clips take the generator's `-01` suffix; `safety-rating` and `irating` are value groups and do not. Generation is scoped with `--group` after a dry run. The pack version is bumped, and `pack:voice default` and `generate:pack-reference` are run.
 
 Identifiers and clip names use US spelling, as the code and the website do. The spoken words keep the maintainer's "licence", since spelling does not reach the voice.
 
@@ -315,7 +312,7 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
   - the claim made only in `admit`, never in `where:`;
   - an announced approach not re-announced on the other side after a pass, and a new approach announced;
   - an approach left unannounced, and announced at the next offer, when the line was dropped by an opt-in, the caution, the racing-moment gate, a refused gate, an aborted expansion or a displaced queue;
-  - a line cut by the spotter counts as announced; its whole replay after release; the replay's abort once the car is gone;
+  - a line cut by the spotter replays whole after release and counts as announced; the replay's abort once the car is gone keeps the approach announced; a line lost for any other reason makes the approach unannounced again;
   - the live side after a pass;
   - both lines of one tick playing in order;
   - the iRating figure at 49, 50, 600, 949, 950, 999, 1,000, 1,100, 4,001, 4,049, 4,050, 4,051, 10,049 and 10,050;

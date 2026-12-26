@@ -124,12 +124,12 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 ## Fuel
 
-- `838-laps-of-fuel-left-estimation-callouts.md` — **Laps of fuel left** (#838): a continuous estimate as once-per-stint crossings with a margin and refuel re-arm; a numeric setting read through a live closure; refined by #866, extended by #1702.
+- `838-laps-of-fuel-left-estimation-callouts.md` — **Laps of fuel left** (#838): a continuous estimate as once-per-stint crossings with a margin and refuel re-arm; a numeric setting read through a live closure; refined by #866, #934, extended by #1702.
 - `866-estimate-vs-race-length-gating-on.md` — **Fuel vs race length** (#866): refines #838 — suppress a pit call the race can't use, layered by what each format knows; its post-margin comparison superseded by #1405; extended by #880, #1702.
-- `880-timed-race-coverage-estimate-positive-reassurance.md` — **Timed-race coverage + reassurance** (#880): estimate laps the sim doesn't give; speak a suppression as one positive line; leader bound superseded by #1405; extended by #936, #1702.
+- `880-timed-race-coverage-estimate-positive-reassurance.md` — **Timed-race coverage + reassurance** (#880): estimate laps the sim doesn't give; speak a suppression as one positive line; leader bound superseded by #1405; refined by #934, extended by #936, #1702.
 - `1405-fuel-race-coverage-at-the-finish.md` — **Fuel coverage at the finish** (#1405): refines #866/#880 — one end-of-race crossing model with each consumer's own fallback; coverage judged on the raw tank; extended by #1702.
 - `1702-the-fuel-countdown-in-every-session.md` — **Fuel countdown in every session** (#1702): extends #838 — the first user-selectable session filter, on the Race Engineer side, and a qualifier field on `SessionClass`.
-- `934-oval-pit-wording.md` — **"Pit" on ovals** (#934): refines #838 — wording by track is a script `if` on `track.isOval`, not a contract.
+- `934-oval-pit-wording.md` — **"Pit" on ovals** (#934): refines #838, #880 — wording by track is a script `if` on `track.isOval`, not a contract.
 
 ## Incidents and damage
 
