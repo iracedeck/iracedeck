@@ -444,6 +444,17 @@ export const AT_RACING_SPEED: TelemetryStep = {
 };
 
 /**
+ * Which car a Gaps button names, by session preset (issue #1172). The number is
+ * read from the session info when the line is spoken, for the `carIdx` the
+ * button publishes: 3 ahead, 5 behind. `race-car-numbers.json` is `race.json`
+ * with those two cars renumbered, for the spellings `race.json` lacks.
+ */
+const GAP_AHEAD_NOTE =
+  "Names car nineteen with the race session preset and car oh nine with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
+const GAP_BEHIND_NOTE =
+  "Names car eight with the race session preset and car one oh five with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
+
+/**
  * An overtake or gap shortcut, put on track at racing speed before it
  * publishes (see {@link AT_RACING_SPEED}). The step goes ahead of any sequence
  * the shortcut already carries, and the shortcut refuses to start while the
@@ -6294,7 +6305,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-ahead-closing",
     category: "Gaps",
     label: "Trend: closing on car ahead",
-    description: "Contact projection entered the horizon — we're catching the car ahead.",
+    description: `Contact projection entered the horizon — we're catching the car ahead. ${GAP_AHEAD_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "ahead", direction: "closing", gapSeconds: 1.8, ratePerLap: -0.8, lapsToContact: 2.3, carIdx: 3 },
   }),
@@ -6302,7 +6313,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-ahead-opening",
     category: "Gaps",
     label: "Trend: car ahead pulling away",
-    description: "Breakaway — we're losing touch with the car ahead.",
+    description: `Breakaway — we're losing touch with the car ahead. ${GAP_AHEAD_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "ahead", direction: "opening", gapSeconds: 3.1, ratePerLap: 0.9, carIdx: 3 },
   }),
@@ -6310,7 +6321,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-behind-closing",
     category: "Gaps",
     label: "Trend: car behind gaining",
-    description: "Contact projection entered the horizon — the car behind is closing in.",
+    description: `Contact projection entered the horizon — the car behind is closing in. ${GAP_BEHIND_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "behind", direction: "closing", gapSeconds: 1.4, ratePerLap: -0.6, lapsToContact: 2.3, carIdx: 5 },
   }),
@@ -6318,7 +6329,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-trend-behind-opening",
     category: "Gaps",
     label: "Trend: dropping the car behind",
-    description: "Breakaway — we're pulling away from the car behind.",
+    description: `Breakaway — we're pulling away from the car behind. ${GAP_BEHIND_NOTE}`,
     event: "gap.trendChanged",
     data: { side: "behind", direction: "opening", gapSeconds: 2.8, ratePerLap: 0.8, carIdx: 5 },
   }),
@@ -6326,7 +6337,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-threshold-ahead",
     category: "Gaps",
     label: "Caught the car ahead (threshold)",
-    description: "Live gap ahead first dropped under the alert threshold.",
+    description: `Live gap ahead first dropped under the alert threshold. ${GAP_AHEAD_NOTE}`,
     event: "gap.thresholdCrossed",
     data: { side: "ahead", gapSeconds: 0.9, thresholdSeconds: 1.0, carIdx: 3 },
   }),
@@ -6334,7 +6345,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "gap-threshold-behind",
     category: "Gaps",
     label: "Car behind within threshold",
-    description: "Live gap behind first dropped under the alert threshold.",
+    description: `Live gap behind first dropped under the alert threshold. ${GAP_BEHIND_NOTE}`,
     event: "gap.thresholdCrossed",
     data: { side: "behind", gapSeconds: 0.8, thresholdSeconds: 1.0, carIdx: 5 },
   }),
