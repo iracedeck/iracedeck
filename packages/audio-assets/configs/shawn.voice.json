@@ -104,14 +104,6 @@
         "text": "About to go green."
       },
       {
-        "name": "ten-to-go-01",
-        "text": "Ten to go."
-      },
-      {
-        "name": "five-to-go-01",
-        "text": "Five to go."
-      },
-      {
         "name": "disqualify-01",
         "text": "You've been disqualified."
       },
@@ -816,8 +808,562 @@
         "text": "You'll run out of fuel, box now."
       },
       {
+        "name": "laps-left-box-oval-01",
+        "text": "You'll run out of fuel, pit now."
+      },
+      {
         "name": "race-covered-01",
         "text": "We're good on fuel to the end."
+      }
+    ],
+    "race-marks": [
+      {
+        "name": "laps-400-01",
+        "text": "Four hundred laps to go."
+      },
+      {
+        "name": "laps-300-01",
+        "text": "Three hundred laps to go."
+      },
+      {
+        "name": "laps-200-01",
+        "text": "Two hundred laps to go."
+      },
+      {
+        "name": "laps-100-01",
+        "text": "One hundred laps to go."
+      },
+      {
+        "name": "laps-50-01",
+        "text": "Fifty laps to go."
+      },
+      {
+        "name": "laps-25-01",
+        "text": "Twenty five laps to go."
+      },
+      {
+        "name": "laps-20-01",
+        "text": "Twenty laps to go."
+      },
+      {
+        "name": "laps-15-01",
+        "text": "Fifteen laps to go."
+      },
+      {
+        "name": "laps-10-01",
+        "text": "Ten laps to go."
+      },
+      {
+        "name": "laps-5-01",
+        "text": "Five laps to go."
+      },
+      {
+        "name": "laps-3-01",
+        "text": "Three laps to go."
+      },
+      {
+        "name": "laps-2-01",
+        "text": "Two laps to go."
+      },
+      {
+        "name": "minutes-50-01",
+        "text": "Fifty minutes to go."
+      },
+      {
+        "name": "minutes-40-01",
+        "text": "Forty minutes to go."
+      },
+      {
+        "name": "minutes-30-01",
+        "text": "Thirty minutes to go."
+      },
+      {
+        "name": "minutes-20-01",
+        "text": "Twenty minutes to go."
+      },
+      {
+        "name": "minutes-15-01",
+        "text": "Fifteen minutes to go."
+      },
+      {
+        "name": "minutes-10-01",
+        "text": "Ten minutes to go."
+      },
+      {
+        "name": "minutes-5-01",
+        "text": "Five minutes to go."
+      },
+      {
+        "name": "halfway-01",
+        "text": "That's halfway."
+      }
+    ],
+    "race-halfway": [
+      {
+        "name": "laps-2-01",
+        "text": "Two laps left."
+      },
+      {
+        "name": "laps-3-01",
+        "text": "Three laps left."
+      },
+      {
+        "name": "laps-4-01",
+        "text": "Four laps left."
+      },
+      {
+        "name": "laps-5-01",
+        "text": "Five laps left."
+      },
+      {
+        "name": "laps-6-01",
+        "text": "Six laps left."
+      },
+      {
+        "name": "laps-7-01",
+        "text": "Seven laps left."
+      },
+      {
+        "name": "laps-8-01",
+        "text": "Eight laps left."
+      },
+      {
+        "name": "laps-9-01",
+        "text": "Nine laps left."
+      },
+      {
+        "name": "laps-10-01",
+        "text": "Ten laps left."
+      },
+      {
+        "name": "laps-11-01",
+        "text": "Eleven laps left."
+      },
+      {
+        "name": "laps-12-01",
+        "text": "Twelve laps left."
+      },
+      {
+        "name": "laps-13-01",
+        "text": "Thirteen laps left."
+      },
+      {
+        "name": "laps-14-01",
+        "text": "Fourteen laps left."
+      },
+      {
+        "name": "laps-15-01",
+        "text": "Fifteen laps left."
+      },
+      {
+        "name": "laps-16-01",
+        "text": "Sixteen laps left."
+      },
+      {
+        "name": "laps-17-01",
+        "text": "Seventeen laps left."
+      },
+      {
+        "name": "laps-18-01",
+        "text": "Eighteen laps left."
+      },
+      {
+        "name": "laps-19-01",
+        "text": "Nineteen laps left."
+      },
+      {
+        "name": "laps-20-01",
+        "text": "Twenty laps left."
+      },
+      {
+        "name": "laps-21-01",
+        "text": "Twenty one laps left."
+      },
+      {
+        "name": "laps-22-01",
+        "text": "Twenty two laps left."
+      },
+      {
+        "name": "laps-23-01",
+        "text": "Twenty three laps left."
+      },
+      {
+        "name": "laps-24-01",
+        "text": "Twenty four laps left."
+      },
+      {
+        "name": "laps-25-01",
+        "text": "Twenty five laps left."
+      },
+      {
+        "name": "laps-26-01",
+        "text": "Twenty six laps left."
+      },
+      {
+        "name": "laps-27-01",
+        "text": "Twenty seven laps left."
+      },
+      {
+        "name": "laps-28-01",
+        "text": "Twenty eight laps left."
+      },
+      {
+        "name": "laps-29-01",
+        "text": "Twenty nine laps left."
+      },
+      {
+        "name": "laps-30-01",
+        "text": "Thirty laps left."
+      },
+      {
+        "name": "about-laps-30-01",
+        "text": "About thirty laps left."
+      },
+      {
+        "name": "about-laps-35-01",
+        "text": "About thirty five laps left."
+      },
+      {
+        "name": "about-laps-40-01",
+        "text": "About forty laps left."
+      },
+      {
+        "name": "about-laps-45-01",
+        "text": "About forty five laps left."
+      },
+      {
+        "name": "about-laps-50-01",
+        "text": "About fifty laps left."
+      },
+      {
+        "name": "about-laps-60-01",
+        "text": "About sixty laps left."
+      },
+      {
+        "name": "about-laps-70-01",
+        "text": "About seventy laps left."
+      },
+      {
+        "name": "about-laps-80-01",
+        "text": "About eighty laps left."
+      },
+      {
+        "name": "about-laps-90-01",
+        "text": "About ninety laps left."
+      },
+      {
+        "name": "about-laps-100-01",
+        "text": "About a hundred laps left."
+      },
+      {
+        "name": "about-laps-125-01",
+        "text": "About a hundred and twenty five laps left."
+      },
+      {
+        "name": "about-laps-150-01",
+        "text": "About a hundred and fifty laps left."
+      },
+      {
+        "name": "about-laps-175-01",
+        "text": "About a hundred and seventy five laps left."
+      },
+      {
+        "name": "about-laps-200-01",
+        "text": "About two hundred laps left."
+      },
+      {
+        "name": "about-laps-300-01",
+        "text": "About three hundred laps left."
+      },
+      {
+        "name": "about-laps-400-01",
+        "text": "About four hundred laps left."
+      },
+      {
+        "name": "about-minutes-5-01",
+        "text": "About five minutes left."
+      },
+      {
+        "name": "about-minutes-6-01",
+        "text": "About six minutes left."
+      },
+      {
+        "name": "about-minutes-7-01",
+        "text": "About seven minutes left."
+      },
+      {
+        "name": "about-minutes-8-01",
+        "text": "About eight minutes left."
+      },
+      {
+        "name": "about-minutes-9-01",
+        "text": "About nine minutes left."
+      },
+      {
+        "name": "about-minutes-10-01",
+        "text": "About ten minutes left."
+      },
+      {
+        "name": "about-minutes-11-01",
+        "text": "About eleven minutes left."
+      },
+      {
+        "name": "about-minutes-12-01",
+        "text": "About twelve minutes left."
+      },
+      {
+        "name": "about-minutes-13-01",
+        "text": "About thirteen minutes left."
+      },
+      {
+        "name": "about-minutes-14-01",
+        "text": "About fourteen minutes left."
+      },
+      {
+        "name": "about-minutes-15-01",
+        "text": "About fifteen minutes left."
+      },
+      {
+        "name": "about-minutes-16-01",
+        "text": "About sixteen minutes left."
+      },
+      {
+        "name": "about-minutes-17-01",
+        "text": "About seventeen minutes left."
+      },
+      {
+        "name": "about-minutes-18-01",
+        "text": "About eighteen minutes left."
+      },
+      {
+        "name": "about-minutes-19-01",
+        "text": "About nineteen minutes left."
+      },
+      {
+        "name": "about-minutes-20-01",
+        "text": "About twenty minutes left."
+      },
+      {
+        "name": "about-minutes-21-01",
+        "text": "About twenty one minutes left."
+      },
+      {
+        "name": "about-minutes-22-01",
+        "text": "About twenty two minutes left."
+      },
+      {
+        "name": "about-minutes-23-01",
+        "text": "About twenty three minutes left."
+      },
+      {
+        "name": "about-minutes-24-01",
+        "text": "About twenty four minutes left."
+      },
+      {
+        "name": "about-minutes-25-01",
+        "text": "About twenty five minutes left."
+      },
+      {
+        "name": "about-minutes-26-01",
+        "text": "About twenty six minutes left."
+      },
+      {
+        "name": "about-minutes-27-01",
+        "text": "About twenty seven minutes left."
+      },
+      {
+        "name": "about-minutes-28-01",
+        "text": "About twenty eight minutes left."
+      },
+      {
+        "name": "about-minutes-29-01",
+        "text": "About twenty nine minutes left."
+      },
+      {
+        "name": "about-minutes-30-01",
+        "text": "About thirty minutes left."
+      },
+      {
+        "name": "about-minutes-35-01",
+        "text": "About thirty five minutes left."
+      },
+      {
+        "name": "about-minutes-40-01",
+        "text": "About forty minutes left."
+      },
+      {
+        "name": "about-minutes-45-01",
+        "text": "About forty five minutes left."
+      },
+      {
+        "name": "about-minutes-50-01",
+        "text": "About fifty minutes left."
+      },
+      {
+        "name": "about-minutes-55-01",
+        "text": "About fifty five minutes left."
+      },
+      {
+        "name": "about-minutes-60-01",
+        "text": "About an hour left."
+      },
+      {
+        "name": "about-minutes-75-01",
+        "text": "About an hour and a quarter left."
+      },
+      {
+        "name": "about-minutes-90-01",
+        "text": "About an hour and a half left."
+      },
+      {
+        "name": "about-minutes-105-01",
+        "text": "About an hour and three quarters left."
+      },
+      {
+        "name": "about-minutes-120-01",
+        "text": "About two hours left."
+      },
+      {
+        "name": "about-minutes-150-01",
+        "text": "About two and a half hours left."
+      },
+      {
+        "name": "about-minutes-180-01",
+        "text": "About three hours left."
+      },
+      {
+        "name": "about-minutes-210-01",
+        "text": "About three and a half hours left."
+      },
+      {
+        "name": "about-minutes-240-01",
+        "text": "About four hours left."
+      },
+      {
+        "name": "about-minutes-300-01",
+        "text": "About five hours left."
+      },
+      {
+        "name": "about-minutes-360-01",
+        "text": "About six hours left."
+      },
+      {
+        "name": "about-minutes-420-01",
+        "text": "About seven hours left."
+      },
+      {
+        "name": "about-minutes-480-01",
+        "text": "About eight hours left."
+      },
+      {
+        "name": "about-minutes-540-01",
+        "text": "About nine hours left."
+      },
+      {
+        "name": "about-minutes-600-01",
+        "text": "About ten hours left."
+      },
+      {
+        "name": "about-minutes-660-01",
+        "text": "About eleven hours left."
+      },
+      {
+        "name": "about-minutes-720-01",
+        "text": "About twelve hours left."
+      }
+    ],
+    "race-hours": [
+      {
+        "name": "hours-23-01",
+        "text": "Twenty three hours to go."
+      },
+      {
+        "name": "hours-22-01",
+        "text": "Twenty two hours to go."
+      },
+      {
+        "name": "hours-21-01",
+        "text": "Twenty one hours to go."
+      },
+      {
+        "name": "hours-20-01",
+        "text": "Twenty hours to go."
+      },
+      {
+        "name": "hours-19-01",
+        "text": "Nineteen hours to go."
+      },
+      {
+        "name": "hours-18-01",
+        "text": "Eighteen hours to go."
+      },
+      {
+        "name": "hours-17-01",
+        "text": "Seventeen hours to go."
+      },
+      {
+        "name": "hours-16-01",
+        "text": "Sixteen hours to go."
+      },
+      {
+        "name": "hours-15-01",
+        "text": "Fifteen hours to go."
+      },
+      {
+        "name": "hours-14-01",
+        "text": "Fourteen hours to go."
+      },
+      {
+        "name": "hours-13-01",
+        "text": "Thirteen hours to go."
+      },
+      {
+        "name": "hours-12-01",
+        "text": "Twelve hours to go."
+      },
+      {
+        "name": "hours-11-01",
+        "text": "Eleven hours to go."
+      },
+      {
+        "name": "hours-10-01",
+        "text": "Ten hours to go."
+      },
+      {
+        "name": "hours-9-01",
+        "text": "Nine hours to go."
+      },
+      {
+        "name": "hours-8-01",
+        "text": "Eight hours to go."
+      },
+      {
+        "name": "hours-7-01",
+        "text": "Seven hours to go."
+      },
+      {
+        "name": "hours-6-01",
+        "text": "Six hours to go."
+      },
+      {
+        "name": "hours-5-01",
+        "text": "Five hours to go."
+      },
+      {
+        "name": "hours-4-01",
+        "text": "Four hours to go."
+      },
+      {
+        "name": "hours-3-01",
+        "text": "Three hours to go."
+      },
+      {
+        "name": "hours-2-01",
+        "text": "Two hours to go."
+      },
+      {
+        "name": "hours-1-01",
+        "text": "One hour to go."
       }
     ],
     "gap": [
@@ -844,6 +1390,30 @@
       {
         "name": "threshold-behind-01",
         "text": "Car behind caught up."
+      },
+      {
+        "name": "ahead-closing-intro-01",
+        "text": "Catching up to"
+      },
+      {
+        "name": "ahead-opening-intro-01",
+        "text": "Losing touch with"
+      },
+      {
+        "name": "behind-closing-intro-01",
+        "text": "Being caught by"
+      },
+      {
+        "name": "behind-opening-intro-01",
+        "text": "Pulling away from"
+      },
+      {
+        "name": "threshold-ahead-intro-01",
+        "text": "Caught up to"
+      },
+      {
+        "name": "threshold-behind-intro-01",
+        "text": "Right behind us is"
       },
       {
         "name": "readout-intro",
@@ -32107,16 +32677,6 @@
       "test": "Harness → Flags → Green Held, with the race session preset and the hot-lap telemetry preset. In-sim: the final pace lap of a rolling start or restart, several seconds before the pace car leaves the track.",
       "sequence": ["pool:flags/green-held"]
     },
-    "pit-crew.flag-ten-to-go": {
-      "comment": "Ten laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Ten to Go, with the race session preset and the hot-lap telemetry preset. In-sim: ten laps remaining in an oval race.",
-      "sequence": ["pool:flags/ten-to-go"]
-    },
-    "pit-crew.flag-five-to-go": {
-      "comment": "Five laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Five to Go, with the race session preset and the hot-lap telemetry preset. In-sim: five laps remaining in an oval race.",
-      "sequence": ["pool:flags/five-to-go"]
-    },
     "pit-crew.flag-yellow-waving": {
       "comment": "A waving yellow — a fresh incident right ahead, more urgent than the standing yellow. Repeats at most once per 30 seconds while the incident persists.",
       "test": "Harness → Flags → Yellow Waving. In-sim: approach a sector where a car has just crashed or spun.",
@@ -32611,9 +33171,15 @@
       "sequence": ["pool:fuel/laps-left-1"]
     },
     "pit-crew.fuel-laps-left-box": {
-      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap.",
-      "sequence": ["pool:fuel/laps-left-box"]
+      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap. The oval wording: Fuel → Pit this lap, oval.",
+      "sequence": [
+        {
+          "if": "track.isOval",
+          "then": ["pool:fuel/laps-left-box-oval"],
+          "else": ["pool:fuel/laps-left-box"]
+        }
+      ]
     },
     "pit-crew.fuel-laps-left-race-covered": {
       "comment": "Good news inside the last ten laps: the tank covers the rest of the race with a lap in hand. Spoken once per stint, at ordinary weight — good news never needs to cut anything.",
@@ -32942,14 +33508,28 @@
       ]
     },
     "pit-crew.gap-trend": {
-      "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The line is chosen by side and direction; the live gap readout follows through the gap-readout fragment. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
-      "test": "Harness → Gaps → Trend: closing on car ahead, Trend: car ahead pulling away, Trend: car behind gaining or Trend: dropping the car behind — the seconds clause needs a live gap, so drive the harness session with cars around you. In-sim: race with a car a few seconds ahead and close on it lap after lap.",
-      "sequence": ["{{gap.line}}", "@gap-readout"]
+      "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The line is chosen by side and direction, and names the car by number: a lead-in that stops before the number, then the number. A car whose number the session cannot spell gets the line that says the car ahead or the car behind instead. The live gap readout follows through the gap-readout fragment. The branch with the number is not optional, because a readout must never play without its line. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
+      "test": "Harness → Gaps → Trend: closing on car ahead, Trend: car ahead pulling away, Trend: car behind gaining or Trend: dropping the car behind — the seconds clause needs a live gap, so drive the harness session with cars around you. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). With the practice preset no car can be named, so the numberless line plays. In-sim: race with a car a few seconds ahead and close on it lap after lap.",
+      "sequence": [
+        {
+          "if": "gap.hasCarNumber",
+          "then": ["{{gap.lineIntro}}", "{{gap.carNumber}}"],
+          "else": ["{{gap.line}}"]
+        },
+        "@gap-readout"
+      ]
     },
     "pit-crew.gap-threshold": {
-      "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold — we have caught the car ahead, or the car behind is right with us — then the live gap through the same gap-readout fragment. Shares the trend line's cooldown.",
-      "test": "Harness → Gaps → Caught the car ahead (threshold) or Car behind within threshold, with a live gap for the seconds clause. In-sim: close to within the configured gap threshold of the car ahead.",
-      "sequence": ["{{gap.thresholdLine}}", "@gap-readout"]
+      "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold — we have caught the car ahead, or the car behind is right with us — then the live gap through the same gap-readout fragment. It names the car by number, as the trend line does, with the same numberless line to fall back on. Shares the trend line's cooldown.",
+      "test": "Harness → Gaps → Caught the car ahead (threshold) or Car behind within threshold, with a live gap for the seconds clause. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). With the practice preset no car can be named, so the numberless line plays. In-sim: close to within the configured gap threshold of the car ahead.",
+      "sequence": [
+        {
+          "if": "gap.hasCarNumber",
+          "then": ["{{gap.thresholdIntro}}", "{{gap.carNumber}}"],
+          "else": ["{{gap.thresholdLine}}"]
+        },
+        "@gap-readout"
+      ]
     },
     "pit-crew.race-status": {
       "comment": "The every-three-laps status update while the driver holds position in a race: the leader hears the whole still-leading line (still leading our class in a multi-class race), everyone else hears \"we're currently\" and the live position. Both branches are read at speak time, so a deferred update is never stale. The number is part of the sentence and stays required.",
@@ -32961,6 +33541,111 @@
           "else": ["{{raceStatus.intro}}", "{{raceStatus.number}}"]
         }
       ]
+    },
+    "pit-crew.race-halfway": {
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then how much is left, exact up to thirty laps and about for more laps or a time. The amount is optional because the opening line is a whole sentence of its own, and a race with no recorded amount close enough, such as one with under five minutes left at halfway, has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
+      "sequence": ["pool:race-marks/halfway", { "optional": ["{{raceMarks.halfwayLeft}}"] }]
+    },
+    "pit-crew.race-laps-left-400": {
+      "comment": "Four hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 400 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 400 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-400"]
+    },
+    "pit-crew.race-laps-left-300": {
+      "comment": "Three hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 300 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 300 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-300"]
+    },
+    "pit-crew.race-laps-left-200": {
+      "comment": "Two hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 200 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 200 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-200"]
+    },
+    "pit-crew.race-laps-left-100": {
+      "comment": "One hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 100 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 100 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-100"]
+    },
+    "pit-crew.race-laps-left-50": {
+      "comment": "Fifty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 50 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 50 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-50"]
+    },
+    "pit-crew.race-laps-left-25": {
+      "comment": "Twenty five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 25 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 25 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-25"]
+    },
+    "pit-crew.race-laps-left-20": {
+      "comment": "Twenty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 20 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 20 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-20"]
+    },
+    "pit-crew.race-laps-left-15": {
+      "comment": "Fifteen laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 15 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 15 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-15"]
+    },
+    "pit-crew.race-laps-left-10": {
+      "comment": "Ten laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 10 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 10 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-10"]
+    },
+    "pit-crew.race-laps-left-5": {
+      "comment": "Five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 5 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 5 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-5"]
+    },
+    "pit-crew.race-laps-left-3": {
+      "comment": "Three laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 3 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 3 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-3"]
+    },
+    "pit-crew.race-laps-left-2": {
+      "comment": "Two laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 2 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 2 laps to go in a lap race.",
+      "sequence": ["pool:race-marks/laps-2"]
+    },
+    "pit-crew.race-time-left-hourly": {
+      "comment": "A full number of hours to go, from twenty three down to one, in a race that ends on time.",
+      "test": "Harness → Race Distance → 3 hours to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches a full hour in a timed race.",
+      "sequence": ["{{raceMarks.hoursToGo}}"]
+    },
+    "pit-crew.race-time-left-50": {
+      "comment": "Fifty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 50 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 50 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-50"]
+    },
+    "pit-crew.race-time-left-40": {
+      "comment": "Forty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 40 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 40 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-40"]
+    },
+    "pit-crew.race-time-left-30": {
+      "comment": "Thirty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 30 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 30 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-30"]
+    },
+    "pit-crew.race-time-left-20": {
+      "comment": "Twenty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 20 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 20 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-20"]
+    },
+    "pit-crew.race-time-left-15": {
+      "comment": "Fifteen minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 15 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 15 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-15"]
+    },
+    "pit-crew.race-time-left-10": {
+      "comment": "Ten minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 10 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 10 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-10"]
+    },
+    "pit-crew.race-time-left-5": {
+      "comment": "Five minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 5 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 5 minutes in a timed race.",
+      "sequence": ["pool:race-marks/minutes-5"]
     },
     "pit-crew.toggle-fuel-on": {
       "comment": "The driver queued fuel for the next stop — a short acknowledgment (got it / roger that / copy that) then the confirmation, the shape every toggle confirmation in this family shares. The acknowledgment is the pit-actions/acknowledgment pool, a small set tuned for this register. Silent for a few seconds after leaving the pit lane, when the sim resets the queue on its own.",

@@ -347,9 +347,9 @@ describe("race-engineer-callouts.ejs: the non-callout items (#1700)", () => {
     const block = blockSource("fuel");
 
     expect(block).toContain(
-      '<div class="ird-supporting-text">"Box this lap" fires when the tank won\'t cover another full lap. Warnings stay silent when the fuel covers what\'s left of the race — lap-limited and timed races both — and "Enough fuel to finish" confirms it once, inside the last 10 laps.</div>',
+      '<div class="ird-supporting-text">"Pit this lap (box)" fires when the tank won\'t cover another full lap. Warnings stay silent when the fuel covers what\'s left of the race — lap-limited and timed races both — and "Enough fuel to finish" confirms it once, inside the last 10 laps.</div>',
     );
-    expect(block.indexOf('"Box this lap"')).toBeLessThan(block.indexOf('setting="fuelCalloutMarginLaps"'));
+    expect(block.indexOf('"Pit this lap (box)"')).toBeLessThan(block.indexOf('setting="fuelCalloutMarginLaps"'));
   });
 
   it("no longer repeats the two sentences that moved into heading descriptions as supporting text", () => {

@@ -22,8 +22,9 @@ export const FUEL_CALLOUTS = defineCalloutFamily({
     "laps-left-3": { key: "calloutEnabledFuelLapsLeft3", label: "3 laps of fuel left" },
     "laps-left-2": { key: "calloutEnabledFuelLapsLeft2", label: "2 laps of fuel left" },
     "laps-left-1": { key: "calloutEnabledFuelLapsLeft1", label: "1 lap of fuel left" },
-    "laps-left-box": { key: "calloutEnabledFuelLapsLeftBox", label: "Box this lap" },
-    // "We have enough fuel to finish the race. No need to box for fuel." —
+    "laps-left-box": { key: "calloutEnabledFuelLapsLeftBox", label: "Pit this lap (box)" },
+    // "We have enough fuel to finish the race. No need to box for fuel."
+    // ("pit" on an oval, #934) —
     // fires once per stint in the race endgame (10 or fewer laps to go by
     // the binding limit) when the tank covers the remaining distance with a
     // lap in hand — even when no warning was ever close (issue #880).

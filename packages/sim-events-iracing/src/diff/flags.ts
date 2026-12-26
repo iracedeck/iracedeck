@@ -199,8 +199,6 @@ type FlagKey =
   | "dq-scoring-invalid"
   | "crossed"
   | "green-held"
-  | "ten-to-go"
-  | "five-to-go"
   | "yellow-waving"
   | "caution-waving";
 
@@ -286,10 +284,6 @@ function resolveActiveFlags(
 
   if (hasFlag(sessionFlags, Flags.GreenHeld)) flags.add("green-held");
 
-  if (hasFlag(sessionFlags, Flags.TenToGo)) flags.add("ten-to-go");
-
-  if (hasFlag(sessionFlags, Flags.FiveToGo)) flags.add("five-to-go");
-
   // Race-start sets both green and blue bits — suppress blue.
   if (flags.has("green") && flags.has("blue")) flags.delete("blue");
 
@@ -326,14 +320,12 @@ export const FLAGS_EVENTS = [
   "flag.debris.raised",
   "flag.disqualify.raised",
   "flag.dq-scoring-invalid.raised",
-  "flag.five-to-go.raised",
   "flag.furled.cleared",
   "flag.furled.raised",
   "flag.green-held.raised",
   "flag.green.raised",
   "flag.meatball.raised",
   "flag.red.raised",
-  "flag.ten-to-go.raised",
   "flag.white-last-lap.raised",
   "flag.white.raised",
   "flag.yellow-waving.raised",
@@ -608,12 +600,6 @@ export function diffFlags(
           break;
         case "green-held":
           emit({ event: "flag.green-held.raised", data: {} });
-          break;
-        case "ten-to-go":
-          emit({ event: "flag.ten-to-go.raised", data: {} });
-          break;
-        case "five-to-go":
-          emit({ event: "flag.five-to-go.raised", data: {} });
           break;
         case "yellow-waving":
           emit({ event: "flag.yellow-waving.raised", data: {} });

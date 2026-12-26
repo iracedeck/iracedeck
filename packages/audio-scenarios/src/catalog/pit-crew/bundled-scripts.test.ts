@@ -76,10 +76,12 @@ import { declaredDrawReferences } from "../../reference/declared-draws.js";
 import { CLOSING_CAR_SCENARIO_IDS } from "./closing-car.js";
 import { FASTER_CLASS_NOTICE_SCENARIO_ID } from "./faster-class.js";
 import { FLAG_CLIP_SOURCES, FLAG_SCENARIO_IDS } from "./flag-alerts.js";
+import { GAP_SCENARIO_IDS } from "./gaps.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
+import { RACE_HALFWAY_SCENARIO_ID, RACE_TIME_LEFT_HOURLY_SCENARIO_ID } from "./race-marks.js";
 import { RACE_START_REVIEW_SCENARIO_ID } from "./race-start.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import {
@@ -142,7 +144,7 @@ function skippedIds(script: CalloutScript): string[] {
  * dropped from the registration and from every script together — which an
  * up-to-date floor catches as well.
  */
-const CATALOG_FLOOR = 186;
+const CATALOG_FLOOR = 207;
 
 /**
  * How many distinct clip sources each voice's script addresses — `pool:<group>/<base>`
@@ -432,13 +434,12 @@ function missingDeclaredDraws(
   return { missing, checked };
 }
 
-/**
- * The callouts besides the spotter's two that name a var declaring its draws:
- * the start review (`startReview.lapsToFix`, #1925), the faster-class notice
- * (#1119) and the closing-car lines (#1199).
- */
-const OTHER_DECLARING_SCENARIO_IDS: readonly string[] = [
+/** Every callout but the spotter's whose script names a var that declares draws. */
+const NON_SPOTTER_DECLARING_SCENARIO_IDS: readonly string[] = [
   RACE_START_REVIEW_SCENARIO_ID,
+  RACE_HALFWAY_SCENARIO_ID,
+  RACE_TIME_LEFT_HOURLY_SCENARIO_ID,
+  ...GAP_SCENARIO_IDS,
   FASTER_CLASS_NOTICE_SCENARIO_ID,
   ...CLOSING_CAR_SCENARIO_IDS,
 ];
@@ -489,7 +490,10 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
   it("ignores a var the script does not name — its pools are nothing the voice plays", () => {
     const script = FIRST_PARTY_SCRIPTS.find((entry) => entry.voice === REFERENCE_VOICE)?.script as CalloutScript;
 
-    // Another declaring var fails here until its callouts join `OTHER_DECLARING_SCENARIO_IDS`.
+    // The vars that declare draws, and the callouts that name them: the
+    // spotter's two (`spotterClip`), and those in
+    // NON_SPOTTER_DECLARING_SCENARIO_IDS. Another declaring var fails here
+    // until its callouts are listed there.
     expect(
       engine
         .vocabulary()
@@ -502,6 +506,10 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
       "closingCar.safetyRating",
       "closingCar.side",
       "fasterClass.notice",
+      "gap.lineIntro",
+      "gap.thresholdIntro",
+      "raceMarks.halfwayLeft",
+      "raceMarks.hoursToGo",
       "spotterClip",
       "startReview.lapsToFix",
     ]);
@@ -511,7 +519,7 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
       scenarios: Object.fromEntries(
         Object.entries(script.scenarios).filter(
           ([id, entry]) =>
-            !(entry.sequence ?? []).includes("{{spotterClip}}") && !OTHER_DECLARING_SCENARIO_IDS.includes(id),
+            !(entry.sequence ?? []).includes("{{spotterClip}}") && !NON_SPOTTER_DECLARING_SCENARIO_IDS.includes(id),
         ),
       ),
     };
@@ -532,9 +540,11 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
       ...script,
       scenarios: {
         ...script.scenarios,
-        [id]: { skip: true, comment: "Not in this voice." },
         ...Object.fromEntries(
-          OTHER_DECLARING_SCENARIO_IDS.map((other) => [other, { skip: true, comment: "Not in this voice." }]),
+          [id, ...NON_SPOTTER_DECLARING_SCENARIO_IDS].map((skipped) => [
+            skipped,
+            { skip: true, comment: "Not in this voice." },
+          ]),
         ),
       },
     });

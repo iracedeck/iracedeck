@@ -161,6 +161,9 @@ export function buildPitCrewDeps(
     getGapCooldownMs: () => resolveGapCooldownMs(getGlobalSettings().gapCalloutCooldownSeconds),
     getLiveGaps: () => sim.getLiveGaps(),
     getRoadNeighbors: () => sim.getRoadCars(),
+    // One car's number as the session spells it (#1172), which the gap
+    // callouts ask at speak time for the car their event names.
+    getCarNumber: (carIdx) => sim.getCarNumber(carIdx),
     getRaceEngineerMasterEnabled: () => getGlobalSettings().pitCrewRaceEngineerEnabled === true,
     getRadarMasterEnabled: () => getGlobalSettings().pitCrewRadarEnabled === true,
     // The four reads the catalog used to take from the translator module
@@ -181,6 +184,9 @@ export function buildPitCrewDeps(
     // Whether the player is in its pit stall (#1742), which the pit limiter's
     // missing-limiter speak gate asks.
     getPlayerInPitStall: () => sim.isPlayerInPitStall(),
+    // Whether the track is an oval (#934), which `track.isOval` reads as each
+    // line is spoken.
+    getOvalTrack: () => sim.isOvalTrack(),
     // The rejoin warnings' development flag (#1113), fixed for the run.
     getTrafficRejoinAvailable: () => trafficRejoin,
   };

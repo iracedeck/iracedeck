@@ -50,10 +50,10 @@ describe("buildPitCrewDeps", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("builds all 39 dependencies, so none falls back to DEFAULT_DEPS", () => {
+  it("builds all 41 dependencies, so none falls back to DEFAULT_DEPS", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(Object.keys(built)).toHaveLength(39);
+    expect(Object.keys(built)).toHaveLength(41);
 
     for (const [key, value] of Object.entries(built)) expect(value, key).toBeDefined();
   });
@@ -208,6 +208,19 @@ describe("buildPitCrewDeps", () => {
     expect(built.getPlayerInPitLane()).toBeNull();
   });
 
+  it("routes the oval-track read to its SimRuntime member, read live (#934)", () => {
+    const sim = fakeSim({ isOvalTrack: vi.fn((): boolean | null => false) });
+    const built = buildPitCrewDeps(fakeDeps({ sim }), noCaches);
+
+    expect(built.getOvalTrack()).toBe(false);
+
+    vi.mocked(sim.isOvalTrack).mockReturnValue(true);
+    expect(built.getOvalTrack(), "read on every call, not captured").toBe(true);
+
+    vi.mocked(sim.isOvalTrack).mockReturnValue(null);
+    expect(built.getOvalTrack()).toBeNull();
+  });
+
   it("routes the player's pit-stall read to its SimRuntime member, read live (#1742)", () => {
     const sim = fakeSim({ isPlayerInPitStall: vi.fn((): boolean | null => false) });
     const built = buildPitCrewDeps(fakeDeps({ sim }), noCaches);
@@ -219,6 +232,17 @@ describe("buildPitCrewDeps", () => {
 
     vi.mocked(sim.isPlayerInPitStall).mockReturnValue(null);
     expect(built.getPlayerInPitStall()).toBeNull();
+  });
+
+  it("routes a car's number to its SimRuntime member, read live, for the car asked about (#1172)", () => {
+    const sim = fakeSim({ getCarNumber: vi.fn((carIdx: number): string | null => (carIdx === 3 ? "09" : null)) });
+    const built = buildPitCrewDeps(fakeDeps({ sim }), noCaches);
+
+    expect(built.getCarNumber(3)).toBe("09");
+    expect(built.getCarNumber(5)).toBeNull();
+
+    vi.mocked(sim.getCarNumber).mockReturnValue("105");
+    expect(built.getCarNumber(5), "read on every call, not captured").toBe("105");
   });
 
   it("hands the catalog the no-translator values for the four reads when the sim answers them", () => {
