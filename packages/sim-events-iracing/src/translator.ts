@@ -4523,7 +4523,13 @@ function handleLiveSteps(
         playerCarIdx,
         fasterBehind: self.state.roadCars.live?.fasterBehind ?? null,
         playerLapTime: playerClass === null ? null : (trafficClasses?.lapTimeByClass[playerClass] ?? null),
-        quiet: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)) || isPostRace(telemetry),
+        slowRunning: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)),
+        // The chequered state covers the field from the leader's finish; the
+        // player races on to their own.
+        finished: isRaceSession
+          ? isFinishRecordedFor(self.state.raceFinish, telemetry.SessionNum) ||
+            telemetry.SessionState === SessionState.CoolDown
+          : isPostRace(telemetry),
         getNoticeSeconds: self.getFasterClassNoticeSeconds,
       },
       emit,

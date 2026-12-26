@@ -47,7 +47,8 @@ function driver(noticeSeconds = 10) {
             leaderCrawling,
           })) ?? null,
         playerLapTime: LAP,
-        quiet: false,
+        slowRunning: false,
+        finished: false,
         getNoticeSeconds: () => noticeSeconds,
         ...context,
       },
@@ -115,6 +116,16 @@ describe("diffFasterClass (issue #1119)", () => {
     tick(20, [{ carIdx: 1, gap: 2.9, trend: "steady" }]);
     tick(30, [{ carIdx: 1, gap: 2.3 }]);
     expect(calls).toEqual(["1 notice 10"]);
+  });
+
+  it("does not announce a car that has dropped out of the window again", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 9.8, trend: null }]);
+    tick(1, [{ carIdx: 1, gap: 14 }]);
+    expect(calls).toEqual([]);
+    tick(20, [{ carIdx: 1, gap: 9 }]);
+    expect(calls).toEqual(["1 notice 9"]);
   });
 
   it("skips the follow-up right after the notice", () => {
@@ -227,6 +238,20 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual(["1 notice 8", "2 notice 7"]);
     });
 
+    it("leaves four seconds between the calls about two cars, and names the gap the second then has", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [{ carIdx: 1, gap: 10 }]);
+      tick(14, [
+        { carIdx: 1, gap: 3 },
+        { carIdx: 2, gap: 10 },
+      ]);
+      tick(17.9, [{ carIdx: 2, gap: 8.1 }]);
+      expect(calls).toEqual(["1 notice 10", "1 followUp 3"]);
+      tick(18, [{ carIdx: 2, gap: 8 }]);
+      expect(calls).toEqual(["1 notice 10", "1 followUp 3", "2 notice 8"]);
+    });
+
     it("does not hold a car back for one that was never called", () => {
       const { tick, calls } = driver();
 
@@ -238,13 +263,38 @@ describe("diffFasterClass (issue #1119)", () => {
     });
   });
 
-  it("is silent while the field is not racing, and calls a car still coming after it", () => {
+  it("waits for a lap of racing after slow running, then calls a car still coming", () => {
     const { tick, calls } = driver();
 
-    tick(0, [{ carIdx: 1, gap: 8 }], { quiet: true });
-    expect(calls).toEqual([]);
+    tick(0, [{ carIdx: 1, gap: 8 }], { slowRunning: true });
     tick(1, [{ carIdx: 1, gap: 7 }]);
+    tick(LAP, [{ carIdx: 1, gap: 7 }]);
+    expect(calls).toEqual([]);
+    tick(LAP + 1, [{ carIdx: 1, gap: 7 }]);
     expect(calls).toEqual(["1 notice 7"]);
+  });
+
+  it("stays silent after slow running while the lap of the player's class is unknown", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 8 }], { slowRunning: true, playerLapTime: null });
+    tick(1000, [{ carIdx: 1, gap: 7 }], { playerLapTime: null });
+    expect(calls).toEqual([]);
+  });
+
+  it("is silent once the player has finished", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 8 }], { finished: true });
+    expect(calls).toEqual([]);
+  });
+
+  it("starts afresh when the session clock runs backwards", () => {
+    const { tick, calls } = driver();
+
+    tick(500, [{ carIdx: 1, gap: 8 }]);
+    tick(3, [{ carIdx: 1, gap: 7 }]);
+    expect(calls).toEqual(["1 notice 8", "1 notice 7"]);
   });
 
   it("says nothing to a player standing still or crawling", () => {

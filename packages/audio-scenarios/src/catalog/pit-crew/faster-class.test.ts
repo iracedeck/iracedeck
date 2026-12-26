@@ -1,17 +1,10 @@
 import type { SimEventMap } from "@iracedeck/event-bus";
-import { Flags } from "@iracedeck/iracing-sdk";
-import type { TelemetryData } from "@iracedeck/sim-events-iracing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { ScenarioContext, VocabularyResolver } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
-import {
-  buildFasterClassContracts,
-  FASTER_CLASS_CONTRACTS,
-  FASTER_CLASS_NOTICE_DRAWS,
-  registerFasterClassVocabulary,
-} from "./faster-class.js";
-import { TRAFFIC_WARNING_WEIGHT } from "./traffic.js";
+import { FASTER_CLASS_CONTRACTS, FASTER_CLASS_NOTICE_DRAWS, registerFasterClassVocabulary } from "./faster-class.js";
+import { _resetBlueFlagSpoken, buildFlagAlerts } from "./flag-alerts.js";
 
 type Closing = SimEventMap["traffic.fasterClassClosing"]["data"];
 
@@ -45,36 +38,40 @@ describe("the faster-class contracts (issue #1119)", () => {
     expect(matching("followUp")).toEqual(["pit-crew.faster-class-follow-up"]);
   });
 
-  it("cut an ordinary callout and never a flag, a caution or a traffic warning", () => {
+  // An ordinary one-shot line often cannot wait, so a cut would lose it.
+  it("cut the background lines only", () => {
     for (const contract of FASTER_CLASS_CONTRACTS) {
-      expect(contract.interrupt).toBe(true);
-      expect(contract.weight).toBeGreaterThan(WEIGHT.NORMAL);
-      expect(contract.weight).toBeLessThan(WEIGHT.SAFETY);
-      expect(contract.weight).toBeLessThan(TRAFFIC_WARNING_WEIGHT);
+      expect(contract).toMatchObject({ interrupt: true, weight: WEIGHT.NORMAL });
     }
   });
 
   it("wait briefly, are not replayed after a cut, and replace each other in the queue", () => {
-    for (const contract of FASTER_CLASS_CONTRACTS) {
-      expect(contract).toMatchObject({ queueable: true, dropWhenCut: true, maxQueueWaitMs: 2000 });
-    }
-
+    expect(NOTICE).toMatchObject({ queueable: true, dropWhenCut: true, maxQueueWaitMs: 4000 });
+    expect(FOLLOW_UP).toMatchObject({ queueable: true, dropWhenCut: true, maxQueueWaitMs: 2000 });
     expect(NOTICE.supersedeGroup).toBe(FOLLOW_UP.supersedeGroup);
   });
 
-  it.each([
-    { flags: Flags.Green | Flags.Blue, blueCallout: true, spoken: false },
-    { flags: Flags.Green | Flags.Blue, blueCallout: false, spoken: true },
-    { flags: Flags.Green, blueCallout: true, spoken: true },
-    { flags: null, blueCallout: true, spoken: true },
-  ])("speak the second call $spoken with flags $flags and the blue-flag callout $blueCallout", (c) => {
-    const contracts = buildFasterClassContracts({
-      getLatestTelemetry: () => (c.flags === null ? null : ({ SessionFlags: c.flags } as TelemetryData)),
-      getBlueFlagCalloutEnabled: () => c.blueCallout,
+  describe("the hand-off to the blue flag", () => {
+    afterEach(_resetBlueFlagSpoken);
+
+    const blue = buildFlagAlerts({
+      getLatestTelemetry: () => null,
+      getSessionClass: () => null,
+      getStandingStart: () => false,
+    }).contracts.find((c) => c.id === "pit-crew.flag-blue")!;
+    const at = (now: number): ScenarioContext => ({ ...contextOf(null), now });
+
+    it("drops the second call for five seconds after the blue-flag line was spoken", () => {
+      expect(FOLLOW_UP.speakGate!.admit(at(1000))).toBe(true);
+      expect(blue.speakGate!.admit(at(2000))).toBe(true);
+      expect(FOLLOW_UP.speakGate!.admit(at(2000))).toBe(false);
+      expect(FOLLOW_UP.speakGate!.admit(at(6999))).toBe(false);
+      expect(FOLLOW_UP.speakGate!.admit(at(7000))).toBe(true);
     });
 
-    expect(contracts[1].speakGate!.admit(contextOf(null))).toBe(c.spoken);
-    expect(contracts[0].speakGate).toBeUndefined();
+    it("never drops the first call", () => {
+      expect(NOTICE.speakGate).toBeUndefined();
+    });
   });
 });
 

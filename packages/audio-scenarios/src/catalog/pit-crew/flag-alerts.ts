@@ -225,6 +225,9 @@ export function flagContract(id: string): ScenarioContract {
   };
 }
 
+/** When the blue-flag line last took the radio, on the engine's clock; null = not yet (#1119). */
+let blueFlagSpokenAt: number | null = null;
+
 const YELLOW_LOCAL: ScenarioContract = {
   ...flagContract("yellow-local"),
   description:
@@ -278,6 +281,15 @@ const BLUE: ScenarioContract = {
   description:
     "A faster car is closing to lap you and iRacing shows you the blue flag, in any session; a blue shown together with the green at a start is ignored.",
   when: { event: "flag.blue.raised" },
+  speakGate: {
+    description: "Always spoken once it reaches the radio; speaking it silences a faster class call due just after it.",
+    // The claim, not a check: only this moment knows that the line was heard.
+    admit: (ctx) => {
+      blueFlagSpokenAt = ctx.now;
+
+      return true;
+    },
+  },
 };
 
 const WHITE: ScenarioContract = {
@@ -452,10 +464,20 @@ export function _getFurledRaisedSpoken(): boolean {
 /**
  * This file's module state, for the Telemetry Snapshot (issue #1387): whether
  * the furled-flag line reached the speaker and its cleared line is still
- * owed. A pure read.
+ * owed, and when the blue-flag line last did. A pure read.
  */
-export function readFlagAlertsDebugState(): { furledRaisedSpoken: boolean } {
-  return { furledRaisedSpoken };
+export function readFlagAlertsDebugState(): { furledRaisedSpoken: boolean; blueFlagSpokenAt: number | null } {
+  return { furledRaisedSpoken, blueFlagSpokenAt };
+}
+
+/** Whether the blue-flag line took the radio in the last `ms` (#1119): the faster-class follow-up would repeat it. */
+export function wasBlueFlagSpokenWithin(ms: number, now: number): boolean {
+  return blueFlagSpokenAt !== null && now >= blueFlagSpokenAt && now - blueFlagSpokenAt < ms;
+}
+
+/** @internal Exported for test isolation only. */
+export function _resetBlueFlagSpoken(): void {
+  blueFlagSpokenAt = null;
 }
 
 // Live `Furled`-bit read for the speak-time gates. `fallbackWhenUnknown`

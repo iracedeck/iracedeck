@@ -399,8 +399,8 @@ export function resetRoadCarsForReplay(slice: RoadCarsState): RoadCarsState {
 
 /** What the faster-class call remembers about one car (issue #1119). */
 export type FasterClassCarMemory = {
-  /** `SessionTime` of its notice; null = not called yet. */
-  noticedAt: number | null;
+  /** Whether its notice was said. */
+  noticed: boolean;
   /** Whether its follow-up was said. */
   followedUp: boolean;
   /** `SessionTime` when it was last within the notice window. */
@@ -417,11 +417,17 @@ export type FasterClassCarMemory = {
 export type FasterClassState = {
   /** Per car, sparse-indexed by carIdx; undefined = armed. */
   cars: (FasterClassCarMemory | undefined)[];
+  /** `SessionTime` of the last tick judged, which tells a restarted session's clock; null = none yet. */
+  lastTickAt: number | null;
+  /** `SessionTime` of the last call about any car; null = none yet. */
+  lastCallAt: number | null;
+  /** `SessionTime` when the field last ran at pace speed; null = not seen to. */
+  slowRunningAt: number | null;
 };
 
 /** No faster-class car met (issue #1119). */
 export function createFasterClassState(): FasterClassState {
-  return { cars: [] };
+  return { cars: [], lastTickAt: null, lastCallAt: null, slowRunningAt: null };
 }
 
 /**

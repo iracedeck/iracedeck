@@ -150,7 +150,7 @@ import {
 } from "./corner-name.js";
 import { buildDamageContracts } from "./damage-alerts.js";
 import {
-  buildFasterClassContracts,
+  FASTER_CLASS_CONTRACTS,
   registerFasterClassVocabulary,
   SCENARIO_ID_TO_FASTER_CLASS_ID,
 } from "./faster-class.js";
@@ -1712,13 +1712,10 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
 
   // Faster class approaching (issue #1119): the notice at the driver's window
   // and the follow-up at about three seconds, one opt-in for both. The
-  // follow-up's gate drops it while the blue-flag callout has told the driver.
+  // follow-up's gate drops it when the blue-flag callout has just been spoken.
   registerFasterClassVocabulary(engine);
 
-  for (const c of buildFasterClassContracts({
-    getLatestTelemetry: d.getLatestTelemetry,
-    getBlueFlagCalloutEnabled: () => getFlagCalloutEnabled("blue"),
-  })) {
+  for (const c of FASTER_CLASS_CONTRACTS) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(

@@ -4974,7 +4974,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Traffic",
     label: "Faster class, ten seconds",
     description:
-      'A car of a faster class closes to 10 s behind you: "Faster car closing, ten seconds." Cuts an ordinary line in flight, a gap call for example, and waits up to 2 s behind a flag, a caution or the spotter.',
+      'A car of a faster class closes to 10 s behind you: "Faster car closing, ten seconds." Cuts a background line in flight, a gap call for example, and waits up to 4 s behind any other.',
     event: "traffic.fasterClassClosing",
     data: { carIdx: 7, call: "notice", seconds: 10 },
   },
@@ -4992,7 +4992,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Traffic",
     label: "Faster class, second call",
     description:
-      'The car is still closing at about 3 s: "Faster car, three seconds." The last call before the blue flag. Silent while the telemetry shows you the blue flag and the Blue callout is on.',
+      'The car is still closing at about 3 s: "Faster car, three seconds." The last call before the blue flag. Silent for 5 s after the Blue callout was spoken.',
     event: "traffic.fasterClassClosing",
     data: { carIdx: 7, call: "followUp", seconds: 3 },
   },

@@ -759,16 +759,16 @@ In a session with more than one class, the engineer tells you when a car of a fa
 | The car comes within your notice window | *"Faster car closing, ten seconds."* | *"Faster car, ten seconds."* |
 | Still closing at about three seconds | *"Faster car, three seconds."* | *"Faster car, three."* |
 
-The first call comes when the car is **Faster class notice** seconds behind you, 10 unless you change it. The number is the gap at that moment, so a car the engineer first sees closer, as after your pit stop, is called with a smaller one. The second call is always at about three seconds. After that the blue flag and its own callout take over: if you are already being shown the blue flag when the second call is due, the engineer leaves it out.
+The first call comes when the car is **Faster class notice** seconds behind you, 10 unless you change it. The number is the gap at that moment, so a car the engineer first sees closer, as after your pit stop, is called with a smaller one. The second call is always at about three seconds. After that the blue flag and its own callout take over: if the engineer has called the blue flag in the last five seconds when the second call is due, he leaves it out.
 
 A faster class is one with a shorter reference lap in iRacing than yours. The gap is measured on the road, so a car counts whether it is lapping you or racing its own class for position, and it is called only while it is catching you.
 
 - **Once per car.** A car is not called again until it has passed you or has stayed outside the window for a full lap.
 - **Cars close together.** When several faster cars arrive together, the engineer calls the first one and leaves out the ones within about three seconds behind it.
-- **When the calls are silent.** On pit road, when you are stopped or crawling, before the start of a race, under a full-course caution and after the checkered flag. In a single-class session nothing is ever called.
+- **When the calls are silent.** On pit road, when you are stopped or crawling, before the start of a race and in the first lap after it, under a full-course caution and in the lap after the restart, and once you have finished. In a single-class session nothing is ever called.
 - **Short tracks.** On a lap under a minute the engineer can only see half a lap back, so a window longer than half your lap time starts the calls there instead.
 
-The calls cut in over ordinary lines such as a gap call. A flag, a caution, a pit speeding warning or the spotter keeps the radio; a call that has to wait more than two seconds is dropped, since its number would be wrong by then.
+The calls cut in over background lines such as a gap call, which the engineer picks up again afterwards. They wait for any other line to finish: the first call for up to four seconds and the second for up to two. After that a call is dropped, since its number would be wrong by then. Two calls are always at least four seconds apart.
 
 The **Faster class approaching** opt-in, on by default, and the **Faster class notice** slider are under **Race Engineer Callouts → Traffic** in the Settings window.
 

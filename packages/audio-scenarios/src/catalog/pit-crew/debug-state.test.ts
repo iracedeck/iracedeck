@@ -19,7 +19,7 @@ import { isStatePartError, type StatePartError } from "../../state-part.js";
 import { _resetBackgroundTest, playBackgroundTest, readBackgroundTestDebugState } from "./background-test.js";
 import { buildCautionContracts, readCautionDebugState } from "./caution.js";
 import { type RaceEngineerState, raceEngineerStateHeadline, readRaceEngineerState } from "./debug-state.js";
-import { _setFurledRaisedSpoken, readFlagAlertsDebugState } from "./flag-alerts.js";
+import { _resetBlueFlagSpoken, _setFurledRaisedSpoken, readFlagAlertsDebugState } from "./flag-alerts.js";
 import * as gapsModule from "./gaps.js";
 import { _resetGapCalloutCooldown, readGapsDebugState, tryClaimGapCallout } from "./gaps.js";
 import { _resetLastIncidentPoints, INCIDENT_CONTRACTS, readIncidentsDebugState } from "./incidents.js";
@@ -134,7 +134,7 @@ const FAMILY_KEYS = [
 const UNTOUCHED_FAMILIES = {
   backgroundTest: { testInFlight: false, builtInFramePlaying: false, pauseStopRegistered: false },
   caution: { lastNamed: null, lastCatchUp: null },
-  flagAlerts: { furledRaisedSpoken: false },
+  flagAlerts: { furledRaisedSpoken: false, blueFlagSpokenAt: null },
   gaps: { lastGapCalloutAt: null },
   incidents: { lastIncidentPoints: null },
   limiterCue: { registered: false, lastEdge: null, lastOutcome: null, simPaused: false },
@@ -216,6 +216,7 @@ afterEach(() => {
   _resetTrafficState();
   _resetBackgroundTest();
   _setFurledRaisedSpoken(false);
+  _resetBlueFlagSpoken();
   _resetGapCalloutCooldown();
   _resetLastIncidentPoints();
   _resetOpponentPitPending();
@@ -449,7 +450,7 @@ describe("a part that cannot be read fails alone", () => {
     expect(Object.keys(state.families).sort()).toEqual(FAMILY_KEYS);
     expect(state.families).toEqual({
       ...UNTOUCHED_FAMILIES,
-      flagAlerts: { furledRaisedSpoken: true },
+      flagAlerts: { furledRaisedSpoken: true, blueFlagSpokenAt: null },
       backgroundTest: { ...UNTOUCHED_FAMILIES.backgroundTest, pauseStopRegistered: true },
       limiterCue: { ...UNTOUCHED_FAMILIES.limiterCue, registered: true },
       pitExitCue: { ...UNTOUCHED_FAMILIES.pitExitCue, registered: true },
@@ -600,11 +601,11 @@ describe("raceEngineerStateHeadline", () => {
 
 describe("the family readers", () => {
   it("flag alerts: the furled line's spoken marker", () => {
-    expect(readFlagAlertsDebugState()).toEqual({ furledRaisedSpoken: false });
+    expect(readFlagAlertsDebugState()).toEqual({ furledRaisedSpoken: false, blueFlagSpokenAt: null });
 
     _setFurledRaisedSpoken(true);
 
-    expect(readFlagAlertsDebugState()).toEqual({ furledRaisedSpoken: true });
+    expect(readFlagAlertsDebugState()).toEqual({ furledRaisedSpoken: true, blueFlagSpokenAt: null });
   });
 
   it("traffic: whether the approach tracking listens, and whether the car was introduced", () => {

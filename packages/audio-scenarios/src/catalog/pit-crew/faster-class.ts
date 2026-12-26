@@ -7,18 +7,20 @@
  * called twice (`diff/faster-class.ts`); the two contracts map its event to a
  * line.
  *
- * **Weight.** {@link FASTER_CLASS_WEIGHT}, between the ordinary callouts and
- * `WEIGHT.SAFETY`, with `interrupt`: a ten-second notice that waits behind a
- * long gap call is heard at four seconds, so it cuts one, while a flag, a
- * caution, the pit-speeding cue and the spotter keep the radio.
+ * **Weight.** `WEIGHT.NORMAL` with `interrupt`, so it cuts only the background
+ * lines below it, such as a gap call or a readback, which wait and come back
+ * unless their own contract drops them when cut. An ordinary callout is often neither, so cutting one would lose
+ * it: the call waits for it instead, as it does for a flag, a caution and the
+ * spotter.
  *
- * **Never stale.** The words name seconds that count down, so a line waits at
- * most {@link FASTER_CLASS_MAX_QUEUE_WAIT_MS}, and one an interrupt cuts is
- * gone. The follow-up replaces a notice still waiting.
+ * **Never stale.** The words name seconds that count down, so a line waits
+ * only briefly ({@link FASTER_CLASS_NOTICE_MAX_QUEUE_WAIT_MS},
+ * {@link FASTER_CLASS_FOLLOW_UP_MAX_QUEUE_WAIT_MS}), and one an interrupt cuts
+ * is gone. The follow-up replaces a notice still waiting.
  *
- * **The hand-off.** The follow-up is dropped while the driver is shown the blue
- * flag and that callout is on: it has just said the same. With the blue-flag
- * callout off nothing was said, so the follow-up is heard.
+ * **The hand-off.** The follow-up is dropped when the blue-flag callout was
+ * spoken in the last few seconds: it said the same. A blue flag that was shown
+ * and not spoken, switched off or lost behind another line, drops nothing.
  *
  * One take per spoken figure, each a whole sentence, as the driver hears it.
  */
@@ -31,32 +33,26 @@ import {
   type TrafficFasterClassCall,
   type TrafficFasterClassClosing,
 } from "@iracedeck/event-bus";
-import { Flags, hasFlag } from "@iracedeck/iracing-sdk";
-import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { wasBlueFlagSpokenWithin } from "./flag-alerts.js";
 
 /** The clip group of both lines. */
 export const FASTER_CLASS_GROUP = "faster-class";
 
-/** Above an ordinary callout, below a flag (module header). */
-export const FASTER_CLASS_WEIGHT = WEIGHT.NORMAL + 10;
+/** How long a notice may wait for the radio: one ordinary line, in which the gap changes by about a second. */
+export const FASTER_CLASS_NOTICE_MAX_QUEUE_WAIT_MS = 4000;
 
-/** How long a line may wait for the radio before its seconds are too wrong to say. */
-export const FASTER_CLASS_MAX_QUEUE_WAIT_MS = 2000;
+/** How long a follow-up may wait: past that the car is about to be alongside. */
+export const FASTER_CLASS_FOLLOW_UP_MAX_QUEUE_WAIT_MS = 2000;
+
+/** How long after a spoken blue-flag call the follow-up would only repeat it. */
+export const FASTER_CLASS_BLUE_FLAG_MS = 5000;
 
 /** The var that speaks the whole notice with its seconds. */
 export const FASTER_CLASS_NOTICE_VAR = "fasterClass.notice";
-
-/** What the contracts read outside their own event. */
-export type FasterClassContractDeps = {
-  /** The latest telemetry tick; `null` with none (no sim, or the scenario harness). */
-  getLatestTelemetry: () => TelemetryData | null;
-  /** Whether the driver has the blue-flag callout on. */
-  getBlueFlagCalloutEnabled: () => boolean;
-};
 
 /** The payload of the fire's own event, or null for any other event (or an imperative fire). */
 function closingOf(ctx: Pick<ScenarioContext, "event">): TrafficFasterClassClosing | null {
@@ -93,19 +89,24 @@ export function registerFasterClassVocabulary(engine: Pick<IScenarioEngine, "def
 /** The notice's contract id. */
 export const FASTER_CLASS_NOTICE_SCENARIO_ID = "pit-crew.faster-class-notice";
 
-function fasterClassContract(line: string, call: TrafficFasterClassCall, description: string): ScenarioContract {
+function fasterClassContract(
+  line: string,
+  call: TrafficFasterClassCall,
+  maxQueueWaitMs: number,
+  description: string,
+): ScenarioContract {
   return {
     id: `pit-crew.faster-class-${line}`,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
     family: "faster-class",
-    weight: FASTER_CLASS_WEIGHT,
+    weight: WEIGHT.NORMAL,
     interrupt: true,
     // The translator says each call once, so a dropped one is lost.
     queueable: true,
     dropWhenCut: true,
-    maxQueueWaitMs: FASTER_CLASS_MAX_QUEUE_WAIT_MS,
+    maxQueueWaitMs,
     supersedeGroup: "faster-class",
     description,
     when: {
@@ -115,39 +116,27 @@ function fasterClassContract(line: string, call: TrafficFasterClassCall, descrip
   };
 }
 
-/** The two contracts, the follow-up's gate closing over `deps`. */
-export function buildFasterClassContracts(deps: FasterClassContractDeps): readonly ScenarioContract[] {
-  return [
-    fasterClassContract(
-      "notice",
-      "notice",
-      "A car of a faster class, any number of laps up or down, closes to within your notice window behind you on the road; once per car until it has passed or stayed away for a lap.",
+/** The two contracts. */
+export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
+  fasterClassContract(
+    "notice",
+    "notice",
+    FASTER_CLASS_NOTICE_MAX_QUEUE_WAIT_MS,
+    "A car of a faster class, any number of laps up or down, closes to within your notice window behind you on the road; once per car until it has passed or stayed away for a lap.",
+  ),
+  {
+    ...fasterClassContract(
+      "follow-up",
+      "followUp",
+      FASTER_CLASS_FOLLOW_UP_MAX_QUEUE_WAIT_MS,
+      "The car of a faster class the notice was about is still closing at about three seconds behind you: the last call before the blue flag.",
     ),
-    {
-      ...fasterClassContract(
-        "follow-up",
-        "followUp",
-        "The car of a faster class the notice was about is still closing at about three seconds behind you: the last call before the blue flag.",
-      ),
-      speakGate: {
-        description:
-          "Dropped while you are shown the blue flag, if the blue flag callout is on, since that has told you.",
-        admit: () => !blueFlagTold(deps),
-      },
+    speakGate: {
+      description: "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you.",
+      admit: (ctx) => !wasBlueFlagSpokenWithin(FASTER_CLASS_BLUE_FLAG_MS, ctx.now),
     },
-  ];
-}
-
-/** Whether the blue-flag callout has told the driver already (module header). */
-function blueFlagTold(deps: FasterClassContractDeps): boolean {
-  return deps.getBlueFlagCalloutEnabled() && hasFlag(deps.getLatestTelemetry()?.SessionFlags, Flags.Blue);
-}
-
-/** A build with no sim wired, for the id lists and the tests. */
-export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = buildFasterClassContracts({
-  getLatestTelemetry: () => null,
-  getBlueFlagCalloutEnabled: () => true,
-});
+  },
+];
 
 /** The family's opt-in ids (`@iracedeck/callout-settings`). */
 export type FasterClassCalloutId = CalloutIdOf<typeof FASTER_CLASS_CALLOUTS>;
