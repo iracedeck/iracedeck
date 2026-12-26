@@ -172,10 +172,28 @@ export type Step =
  * `description` is one sentence for the pack reference ("Re-checked at
  * speak time: …"), in the sim's terms, held to the same rules as
  * `ScenarioContract.description`.
+ *
+ * `readmit` is asked instead of `admit` when a fire it admitted was cut and
+ * comes back (issue #1199). By default nothing is asked, so that a line the
+ * driver began to hear is finished. Give one to a line that may have stopped
+ * being true while it waited, whatever the script says; it claims nothing, and
+ * `false` drops the fire.
+ *
+ * `release` takes back what `admit` committed (issue #1199): called with the
+ * fire's event when a fire it admitted was cut and will not come back, so the
+ * line is never heard whole: it lost its place in the queue, had nothing to
+ * say when its turn came, or was not kept at all (`dropWhenCut`, a
+ * same-family replacement, a disable, `stopAll`, a pause). A playing line
+ * that an `endsOn` stops keeps its claim, and so does one heard to its last
+ * clip. The fire that cuts it is admitted first, so a gate whose claims
+ * can overlap must check that the claim is still this event's.
+ * Leave it out for a claim a line the driver began to hear should keep.
  */
 export type SpeakGate = {
   description: string;
   admit: VocabularyResolver<boolean>;
+  readmit?: VocabularyResolver<boolean>;
+  release?: (event: SimEventOf<SimEventName> | null) => void;
 };
 
 /**
