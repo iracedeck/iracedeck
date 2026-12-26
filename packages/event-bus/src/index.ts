@@ -60,6 +60,7 @@ export type {
   TireWearReport,
   TireZone,
   TrackIdentity,
+  IncidentAhead,
   TrafficPitExit,
   TrafficFasterClassCall,
   TrafficFasterClassClosing,

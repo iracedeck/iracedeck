@@ -305,3 +305,16 @@ describe("race distance", () => {
     }>();
   });
 });
+
+describe("incident ahead (#1978)", () => {
+  it("carries the first car, the size, the place and what set it off", () => {
+    expectTypeOf<SimEventMap["incidentAhead.raised"]["data"]>().toEqualTypeOf<{
+      carIdx: number;
+      carCount: number;
+      distanceMeters: number;
+      cornersAhead: number | null;
+      corner: { name: string; slug: string } | null;
+      trigger: "crash" | "entered-range";
+    }>();
+  });
+});

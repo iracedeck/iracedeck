@@ -83,3 +83,12 @@ export function classifySession(sessionType: string): SessionClass | null {
 
   return RACE;
 }
+
+/**
+ * Whether the session's other cars are each on their own run: in telemetry
+ * they are on track, on the player's road they are not (a Lone Qualify capture
+ * shows seven of them `OnTrack`). `soloQualifying` covers only the qualifying one.
+ */
+export function isLoneSession(sessionType: string): boolean {
+  return sessionType === "Lone Qualify" || sessionType === "Lone Practice";
+}

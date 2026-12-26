@@ -56,6 +56,7 @@ import {
  * "Live progress (issue #1742)" (`liveProgress`),
  * "Sector times (issue #1572)" (`sectorTimes`),
  * "Approaching traffic (issue #1113)" (`trafficArrival`),
+ * "Incident ahead (issue #1978)" (`incidentAhead`),
  * "Fastest lap of the race (issue #1571)" (`fastestLap`),
  * "Laps-of-fuel-left callouts (issue #838)" (`fuelCallout`) and "Track
  * sectors (issue #1573)" (`trackSectors`, `sectorStart`), whose only members are slices, the
@@ -348,6 +349,7 @@ const SLICE_KEYS = [
   "trafficArrival",
   "trafficRejoin",
   "trafficPitExit",
+  "incidentAhead",
   "fastestLap",
   "fuelCallout",
   "lapCrossing",
