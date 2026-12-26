@@ -181,6 +181,8 @@ async function run(spec: string, freeze: { car: number; at: number; seconds: num
             othersOnTheRoad: true,
             underCaution: caution,
             playerCarIdx: me,
+            playerInPits:
+              surfaces[me] === 1 || (surfaces[me] === 2 && (v.CarIdxOnPitRoad as boolean[])?.[me] !== false),
             paceCarIdx: null,
             roster: { spectators: new Set(), paceCars: new Set(), userIds: new Map() },
             trackLengthMeters: trackM,
