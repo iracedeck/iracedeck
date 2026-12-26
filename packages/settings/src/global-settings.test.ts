@@ -594,19 +594,19 @@ describe("faster class approaching settings (issue #1119)", () => {
   const read = (value: unknown): unknown =>
     GlobalSettingsSchema.parse({ fasterClassNoticeSeconds: value }).fasterClassNoticeSeconds;
 
-  it("defaults the opt-in on and the notice to 10 s", () => {
+  it("defaults the opt-in on and the notice to 15 s", () => {
     const parsed = GlobalSettingsSchema.parse({});
 
     expect(parsed.calloutEnabledFasterClassApproaching).toBe(true);
-    expect(parsed.fasterClassNoticeSeconds).toBe(10);
+    expect(parsed.fasterClassNoticeSeconds).toBe(15);
   });
 
   it("keeps both ends of its range and coerces a numeric string", () => {
-    expect([read(5), read(30), read("12")]).toEqual([5, 30, 12]);
+    expect([read(10), read(30), read("20")]).toEqual([10, 30, 20]);
   });
 
-  it.each([4, 31, "junk", "", null, true, []])("reads %j as the default", (value) => {
-    expect(read(value)).toBe(10);
+  it.each([9, 31, "junk", "", null, true, []])("reads %j as the default", (value) => {
+    expect(read(value)).toBe(15);
   });
 });
 

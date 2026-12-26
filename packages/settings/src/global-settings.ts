@@ -511,14 +511,13 @@ export const GlobalSettingsSchema = z
       z.coerce.number().min(0).max(5).default(1.5).catch(1.5),
     ),
     /**
-     * How far behind (seconds) a closing car of a faster class is first called
-     * (issue #1119). The default and range are the translator's
+     * How long (seconds) before it arrives a car of a faster class is first
+     * called (issue #1119). The default and range are the translator's
      * `FASTER_CLASS_*` constants (`diff/traffic-settings.ts`), and the settings
      * window's slider a third copy, held together by the tests that hold the
-     * pit-exit sliders above. The minimum stays clear of the fixed follow-up
-     * at three seconds. Read live; no migration.
+     * pit-exit sliders above. Read live; no migration.
      */
-    fasterClassNoticeSeconds: z.preprocess(pitExitWindowInput, z.coerce.number().min(5).max(30).default(10).catch(10)),
+    fasterClassNoticeSeconds: z.preprocess(pitExitWindowInput, z.coerce.number().min(10).max(30).default(15).catch(15)),
     /**
      * Safety margin in laps subtracted from the raw laps-of-fuel-left
      * estimate before the Race Engineer derives the spoken count (issue

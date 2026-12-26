@@ -470,7 +470,7 @@ export function readFlagAlertsDebugState(): { furledRaisedSpoken: boolean; blueF
   return { furledRaisedSpoken, blueFlagSpokenAt };
 }
 
-/** Whether the blue-flag line took the radio in the last `ms` (#1119): the faster-class follow-up would repeat it. */
+/** Whether the blue-flag line took the radio in the last `ms` (#1119): the faster-class last call would repeat it. */
 export function wasBlueFlagSpokenWithin(ms: number, now: number): boolean {
   return blueFlagSpokenAt !== null && now >= blueFlagSpokenAt && now - blueFlagSpokenAt < ms;
 }

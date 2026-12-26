@@ -19,6 +19,7 @@ import { isStatePartError, type StatePartError } from "../../state-part.js";
 import { _resetBackgroundTest, playBackgroundTest, readBackgroundTestDebugState } from "./background-test.js";
 import { buildCautionContracts, readCautionDebugState } from "./caution.js";
 import { type RaceEngineerState, raceEngineerStateHeadline, readRaceEngineerState } from "./debug-state.js";
+import { _resetFasterClassCalls } from "./faster-class.js";
 import { _resetBlueFlagSpoken, _setFurledRaisedSpoken, readFlagAlertsDebugState } from "./flag-alerts.js";
 import * as gapsModule from "./gaps.js";
 import { _resetGapCalloutCooldown, readGapsDebugState, tryClaimGapCallout } from "./gaps.js";
@@ -114,6 +115,7 @@ const manifest: AudioAssetsManifest = {
 const FAMILY_KEYS = [
   "backgroundTest",
   "caution",
+  "fasterClass",
   "flagAlerts",
   "gaps",
   "incidents",
@@ -134,6 +136,7 @@ const FAMILY_KEYS = [
 const UNTOUCHED_FAMILIES = {
   backgroundTest: { testInFlight: false, builtInFramePlaying: false, pauseStopRegistered: false },
   caution: { lastNamed: null, lastCatchUp: null },
+  fasterClass: { heardFirstCalls: [] },
   flagAlerts: { furledRaisedSpoken: false, blueFlagSpokenAt: null },
   gaps: { lastGapCalloutAt: null },
   incidents: { lastIncidentPoints: null },
@@ -217,6 +220,7 @@ afterEach(() => {
   _resetBackgroundTest();
   _setFurledRaisedSpoken(false);
   _resetBlueFlagSpoken();
+  _resetFasterClassCalls();
   _resetGapCalloutCooldown();
   _resetLastIncidentPoints();
   _resetOpponentPitPending();

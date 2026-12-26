@@ -350,9 +350,8 @@ export { LIMITER_ON_CLIP, readLimiterCueDebugState } from "./limiter-cue-engine.
 export { PIT_EXIT_CLIP, readPitExitCueDebugState } from "./pit-exit-cue-engine.js";
 export { LIMITER_MISSING_DELAY_MS, type PitLimiterCalloutId, PIT_LIMITER_SCENARIO_IDS } from "./pit-limiter.js";
 export {
-  FASTER_CLASS_CLIP_SOURCES,
+  FASTER_CLASS_ARRIVAL_DRAWS,
   FASTER_CLASS_CONTRACTS,
-  FASTER_CLASS_NOTICE_DRAWS,
   FASTER_CLASS_SCENARIO_IDS,
   type FasterClassCalloutId,
   registerFasterClassVocabulary,
@@ -1751,9 +1750,9 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     );
   }
 
-  // Faster class approaching (issue #1119): the notice at the driver's window
-  // and the follow-up at about three seconds, one opt-in for both. The
-  // follow-up's gate drops it when the blue-flag callout has just been spoken.
+  // Faster class approaching (issue #1119): four calls, one opt-in for all.
+  // Their gates drop an update whose first call was not heard, and the last
+  // call when the blue-flag callout has just been spoken.
   registerFasterClassVocabulary(engine);
 
   for (const c of FASTER_CLASS_CONTRACTS) {
