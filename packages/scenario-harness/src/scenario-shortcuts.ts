@@ -27,6 +27,7 @@ import {
   TRAFFIC_CONTRACTS,
 } from "@iracedeck/audio-scenarios/pit-crew";
 import {
+  type IncidentAhead,
   OpponentPenaltyFlag,
   type RaceStartSnapshot,
   type SimEventName,
@@ -368,6 +369,19 @@ export function servedShortcut(shortcut: ScenarioShortcut): ServedShortcut {
   if (shortcut.teardownSequence === undefined) return shortcut;
 
   return { ...shortcut, failedRunTeardownSequence: failedRunTeardown(shortcut.teardownSequence) };
+}
+
+/** An `incidentAhead.raised` payload: one car, just stopped, unless `overrides` says otherwise. */
+function incidentAhead(overrides: Partial<IncidentAhead>): IncidentAhead {
+  return {
+    carIdx: 63,
+    carCount: 1,
+    distanceMeters: 640,
+    cornersAhead: 1,
+    corner: null,
+    trigger: "crash",
+    ...overrides,
+  };
 }
 
 const ALL_FOUR_TIRES = ["LF", "RF", "LR", "RR"] as const;
@@ -6225,6 +6239,56 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description: 'Corner-name callout for a numbered corner — spoken as "Turn five".',
     event: "cornerName.approaching",
     data: { name: "Turn 5", slug: "turn-5" },
+  },
+
+  // ── Incident ahead (issue #1979) ──
+  // Fire the event directly, past the translator's detection. The line speaks
+  // only while no yellow is shown and the car is not behind the player, so
+  // the carIdx is one the mock's telemetry has no position for.
+  {
+    id: "incident-ahead-corner",
+    category: "Incident Ahead",
+    label: "Named corner",
+    description: 'One car stopped in a corner with a recorded name: "Seems there\'s an incident in Eau Rouge."',
+    requires: ["no-yellow-shown"],
+    event: "incidentAhead.raised",
+    data: incidentAhead({ corner: { name: "Eau Rouge", slug: "eau-rouge" } }),
+  },
+  {
+    id: "incident-ahead-corner-multiple",
+    category: "Incident Ahead",
+    label: "Named corner, several cars",
+    description: 'Three cars in a corner: "Seems there\'s an incident in Turn five. Involving multiple cars."',
+    requires: ["no-yellow-shown"],
+    event: "incidentAhead.raised",
+    data: incidentAhead({ carCount: 3, corner: { name: "Turn 5", slug: "turn-5" } }),
+  },
+  {
+    id: "incident-ahead-no-corner",
+    category: "Incident Ahead",
+    label: "No corner name",
+    description: 'A track without corner data: "Seems there\'s an incident ahead."',
+    requires: ["no-yellow-shown"],
+    event: "incidentAhead.raised",
+    data: incidentAhead({ cornersAhead: null, corner: null }),
+  },
+  {
+    id: "incident-ahead-no-corner-multiple",
+    category: "Incident Ahead",
+    label: "No corner name, several cars",
+    description: 'Several cars, no corner data: "Seems there\'s an incident ahead. Involving multiple cars."',
+    requires: ["no-yellow-shown"],
+    event: "incidentAhead.raised",
+    data: incidentAhead({ carCount: 3, cornersAhead: null, corner: null }),
+  },
+  {
+    id: "incident-ahead-unrecorded-corner",
+    category: "Incident Ahead",
+    label: "Corner without a clip",
+    description: 'A corner the voice has no name clip for still warns: "Seems there\'s an incident ahead."',
+    requires: ["no-yellow-shown"],
+    event: "incidentAhead.raised",
+    data: incidentAhead({ corner: { name: "Unrecorded", slug: "unrecorded-corner" } }),
   },
 
   // ── Sector starts (issue #1573) ──

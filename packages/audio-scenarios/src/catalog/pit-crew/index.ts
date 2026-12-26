@@ -93,6 +93,7 @@ import {
   FUEL_CALLOUTS,
   FUEL_COUNTDOWN_SESSION_CALLOUTS,
   GAP_CALLOUTS,
+  INCIDENT_AHEAD_CALLOUTS,
   INCIDENT_CALLOUTS,
   LAP_TIME_CALLOUTS,
   LIMITER_CUE_CALLOUTS,
@@ -163,6 +164,11 @@ import {
   registerGapVocabulary,
   SCENARIO_ID_TO_GAP_ID,
 } from "./gaps.js";
+import {
+  buildIncidentAheadContract,
+  registerIncidentAheadVocabulary,
+  SCENARIO_ID_TO_INCIDENT_AHEAD_ID,
+} from "./incident-ahead.js";
 import { INCIDENT_CONTRACTS, registerIncidentVocabulary } from "./incidents.js";
 import { type LapOwnerResolver, playerLapOwner } from "./lap-announcement.js";
 import {
@@ -440,6 +446,14 @@ export {
   type RollingStartContractDeps,
   type RollingStartFormationResolver,
 } from "./rolling-start.js";
+export {
+  buildIncidentAheadContract,
+  INCIDENT_AHEAD_CLIP_SOURCES,
+  INCIDENT_AHEAD_SCENARIO_IDS,
+  type IncidentAheadCalloutId,
+  type IncidentAheadDeps,
+  registerIncidentAheadVocabulary,
+} from "./incident-ahead.js";
 export {
   OPPONENT_FLAG_CLIP_SOURCES,
   OPPONENT_FLAG_CONTRACTS,
@@ -1297,6 +1311,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   const getPitStatusCalloutEnabled = enabledIn(PIT_STATUS_CALLOUTS);
   const getTrackConditionsCalloutEnabled = enabledIn(TRACK_CONDITIONS_CALLOUTS);
   const getIncidentCalloutEnabled = enabledIn(INCIDENT_CALLOUTS);
+  const getIncidentAheadCalloutEnabled = enabledIn(INCIDENT_AHEAD_CALLOUTS);
   const getSessionStartCalloutEnabled = enabledIn(SESSION_START_CALLOUTS);
   const getLapTimeCalloutEnabled = enabledIn(LAP_TIME_CALLOUTS);
   const getFastestLapCalloutEnabled = enabledIn(FASTEST_LAP_CALLOUTS);
@@ -1723,6 +1738,23 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           ),
     );
   }
+
+  // Incident ahead (issue #1979): one line about a stopped or crashed car on
+  // the road ahead. Family-less and queueable, as the event is raised once per
+  // incident; its speak-time gate drops it once a yellow is out or the player
+  // has passed the car.
+  registerIncidentAheadVocabulary(engine);
+  engine.defineContract(
+    wrapWithMaster(
+      wrapCalloutScenario(
+        buildIncidentAheadContract({ getLatestTelemetry: d.getLatestTelemetry }),
+        SCENARIO_ID_TO_INCIDENT_AHEAD_ID,
+        getIncidentAheadCalloutEnabled,
+        "incident-ahead callout",
+        logger,
+      ),
+    ),
+  );
 
   // Rolling-start formation (issues #660, #1167; scripted since #1065): the
   // pace car pulling away, the last of two pace laps and a change to the car

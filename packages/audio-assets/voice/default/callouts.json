@@ -1161,6 +1161,28 @@
         }
       ]
     },
+    "pit-crew.incident-ahead": {
+      "comment": "A car has stopped or crashed on the road ahead and no yellow is out yet: \"Seems there's an incident in Eau Rouge.\", with \"Involving multiple cars.\" added when two or more cars are there. The line stays whole without the name: on a track without corner data, or for a corner the voice has no clip for, it is \"Seems there's an incident ahead.\" instead.",
+      "test": "Harness → Incident Ahead → Named corner (or No corner name, Several cars). In-sim: drive up to a car that has stopped on or beside the track, before the yellow shows.",
+      "sequence": [
+        {
+          "if": "incidentAhead.cornerNamed",
+          "then": [
+            "pool:incident-ahead/in-corner",
+            "{{incidentAhead.corner}}"
+          ],
+          "else": [
+            "pool:incident-ahead/ahead"
+          ]
+        },
+        {
+          "if": "incidentAhead.multipleCars",
+          "then": [
+            "pool:incident-ahead/multiple-cars"
+          ]
+        }
+      ]
+    },
     "pit-crew.opponent-flag-furled-ahead": {
       "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been given a slowdown penalty (the furled black flag), named by its car number: the number clip, which already says \"car\", then the ahead tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line. Every opponent-flag line queues behind a busier one rather than cutting it, because each describes a different car.",
       "test": "Harness → Opponent Flags → Car 42 ahead: slowdown. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, picks up a slowdown penalty during a race.",

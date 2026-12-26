@@ -9,6 +9,7 @@ import {
   FLAG_CALLOUTS,
   FUEL_CALLOUTS,
   GAP_CALLOUTS,
+  INCIDENT_AHEAD_CALLOUTS,
   INCIDENT_CALLOUTS,
   LAP_TIME_CALLOUTS,
   NO_LIMITER_CALLOUTS,
@@ -39,6 +40,7 @@ import { describe, expect, it } from "vitest";
 import { SCENARIO_ID_TO_CORNER_NAME_ID } from "./corner-name.js";
 import { SCENARIO_ID_TO_FASTEST_LAP_ID } from "./fastest-lap.js";
 import { SCENARIO_ID_TO_GAP_ID } from "./gaps.js";
+import { SCENARIO_ID_TO_INCIDENT_AHEAD_ID } from "./incident-ahead.js";
 import {
   SCENARIO_ID_TO_AUTO_FUEL_ID,
   SCENARIO_ID_TO_CAUTION_ID,
@@ -189,6 +191,7 @@ const GATED: readonly GatedFamily[] = [
   { name: "flag", scenarios: SCENARIO_ID_TO_FLAG_ID, family: FLAG_CALLOUTS },
   { name: "fuel", scenarios: SCENARIO_ID_TO_FUEL_ID, family: FUEL_CALLOUTS },
   { name: "gap", scenarios: SCENARIO_ID_TO_GAP_ID, family: GAP_CALLOUTS },
+  { name: "incident-ahead", scenarios: SCENARIO_ID_TO_INCIDENT_AHEAD_ID, family: INCIDENT_AHEAD_CALLOUTS },
   { name: "incident", scenarios: SCENARIO_ID_TO_INCIDENT_ID, family: INCIDENT_CALLOUTS },
   { name: "lap-time", scenarios: SCENARIO_ID_TO_LAP_TIME_ID, family: LAP_TIME_CALLOUTS },
   { name: "no-limiter", scenarios: SCENARIO_ID_TO_NO_LIMITER_ID, family: NO_LIMITER_CALLOUTS },

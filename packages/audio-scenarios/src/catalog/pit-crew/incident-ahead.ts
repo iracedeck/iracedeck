@@ -1,0 +1,157 @@
+/**
+ * Incident-ahead callout (issue #1979, detection in #1978): "Seems there's an
+ * incident in Eau Rouge. Involving multiple cars.", warning the driver of a
+ * stopped or crashed car on the road ahead before the yellow shows.
+ *
+ * One contract, fired by `incidentAhead.raised`. Which cars count as an
+ * incident, how far ahead it is raised and when the sim stays silent live in
+ * the translator diff (`diff/incident-ahead.ts`), so the contract stays
+ * firable from the scenario harness. WHAT is said lives in the active voice's
+ * `callouts.json` under the same id.
+ *
+ * **The warning survives a missing name.** `{ optional: … }` would only drop
+ * the corner clause and leave "Seems there's an incident in" without its end,
+ * so the script branches on `incidentAhead.cornerNamed` instead: true only
+ * when the event names a corner AND the active voice records that name. A
+ * track without corner data, or a corner a pack has no clip for, takes the
+ * standalone "ahead" line.
+ *
+ * **Scheduling.** `WEIGHT.SAFETY` without `interrupt`, and `queueable`: the
+ * event is raised once per incident, so a fire dropped on a busy bus would be
+ * lost for good. No `family`, so a second incident never chops the line about
+ * the first one mid-sentence. A newer incident does replace an older one that
+ * is still waiting (the default supersede group).
+ *
+ * **The local yellow wins, at speak time too** (the epic's decision 4). The
+ * translator raises nothing under a yellow; the `speakGate` refuses a line
+ * that was still waiting when one came out, and one about a car the player
+ * has passed meanwhile. A refused line does not come back.
+ */
+import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
+import { type CalloutIdOf, INCIDENT_AHEAD_CALLOUTS } from "@iracedeck/callout-settings";
+import type { SimEventOf } from "@iracedeck/event-bus";
+import { isYellowFlagActive } from "@iracedeck/iracing-sdk";
+import type { TelemetryData } from "@iracedeck/sim-events-iracing";
+
+import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
+import { poolRef, WEIGHT } from "../../dsl.js";
+import type { IScenarioEngine } from "../../interpreter.js";
+
+export type IncidentAheadCalloutId = CalloutIdOf<typeof INCIDENT_AHEAD_CALLOUTS>;
+
+/** The family's one sim read (#1378): the latest telemetry tick, for the speak-time gate. */
+export type IncidentAheadDeps = {
+  getLatestTelemetry: () => TelemetryData | null;
+};
+
+type IncidentAheadData = SimEventOf<"incidentAhead.raised">["data"];
+
+const SCENARIO_ID = "pit-crew.incident-ahead";
+
+/** The group the corner names are recorded in, shared with the corner-name callout (#888). */
+const CORNER_NAME_GROUP = "corner-names";
+
+/** The expanding fire's payload, or `null` for any other fire (an imperative one included). */
+function incidentData(ctx: ScenarioContext): IncidentAheadData | null {
+  if (ctx.event?.event !== "incidentAhead.raised") return null;
+
+  return (ctx.data as IncidentAheadData | null | undefined) ?? null;
+}
+
+/** The slug of the corner the incident is in, or `null` without corner data. */
+function cornerSlug(ctx: ScenarioContext): string | null {
+  return incidentData(ctx)?.corner?.slug || null;
+}
+
+/**
+ * Whether the car the line is about is no longer ahead of the player: past
+ * half a lap "ahead" it is nearer behind. The detection never raises an
+ * incident further ahead than that. An unreadable position is no evidence.
+ */
+function hasBeenPassed(data: IncidentAheadData | null, telemetry: TelemetryData | null): boolean {
+  const player = telemetry?.LapDistPct;
+  const car = data === null ? undefined : (telemetry?.CarIdxLapDistPct as number[] | undefined)?.[data.carIdx];
+
+  if (typeof player !== "number" || typeof car !== "number" || !(player >= 0) || !(car >= 0)) return false;
+
+  return (((car - player) % 1) + 1) % 1 > 0.5;
+}
+
+/**
+ * The speak-time gate: no yellow or caution is out, and the incident is still
+ * ahead. Missing telemetry disproves neither, so it admits. Pure.
+ *
+ * @internal Exported for testing.
+ */
+export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps): boolean {
+  const telemetry = deps.getLatestTelemetry();
+
+  return !isYellowFlagActive(telemetry) && !hasBeenPassed(incidentData(ctx), telemetry);
+}
+
+/** Registers what the script may name. Must run before the contract is defined. */
+export function registerIncidentAheadVocabulary(
+  engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "recordedBases">,
+): void {
+  engine.defineVar(
+    "incidentAhead.corner",
+    (ctx) => {
+      const slug = cornerSlug(ctx);
+
+      return slug === null ? null : poolRef(CORNER_NAME_GROUP, slug);
+    },
+    "The name of the corner the incident is in, drawn from the corner-names group (corner-names/eau-rouge). Part of the sentence, so a corner that is not known or not recorded skips the whole warning: name it only under incidentAhead.cornerNamed.",
+  );
+  engine.defineCond(
+    "incidentAhead.cornerNamed",
+    (ctx) => {
+      const slug = cornerSlug(ctx);
+
+      return slug !== null && engine.recordedBases(CORNER_NAME_GROUP).has(slug);
+    },
+    "The corner the incident is in is known and this voice has a clip for its name. False on a track without corner data; give that branch a line that needs no name.",
+  );
+  engine.defineCond(
+    "incidentAhead.multipleCars",
+    (ctx) => (incidentData(ctx)?.carCount ?? 1) > 1,
+    "Two or more cars are stopped or nearly stopped at the incident.",
+  );
+}
+
+export function buildIncidentAheadContract(deps: IncidentAheadDeps): ScenarioContract {
+  return {
+    id: SCENARIO_ID,
+    channel: AudioChannel.Voice,
+    bus: AudioBus.Voice,
+    base: "voice/{voice}",
+    weight: WEIGHT.SAFETY,
+    interrupt: false,
+    queueable: true,
+    description:
+      "A car stands still or crawls on the circuit up to a kilometer or three corners ahead of you, once per incident, before any yellow flag is out; never in the pit lane.",
+    when: { event: "incidentAhead.raised" },
+    speakGate: {
+      description:
+        "No yellow or caution flag is out and you have not passed the incident when the call comes to speak.",
+      admit: (ctx) => incidentStillAhead(ctx, deps),
+    },
+  };
+}
+
+export const SCENARIO_ID_TO_INCIDENT_AHEAD_ID: Record<string, IncidentAheadCalloutId> = {
+  [SCENARIO_ID]: "incident-ahead",
+};
+
+export const INCIDENT_AHEAD_SCENARIO_IDS: readonly string[] = [SCENARIO_ID];
+
+/**
+ * The clip sources the script addresses directly, as a literal list: the
+ * bundled voices must ship a clip for each and reference exactly this set. A
+ * `(group, base)` a script addresses is published. The corner name is not a
+ * source: it is the `incidentAhead.corner` var.
+ */
+export const INCIDENT_AHEAD_CLIP_SOURCES: readonly { group: "incident-ahead"; base: string }[] = [
+  { group: "incident-ahead", base: "in-corner" },
+  { group: "incident-ahead", base: "ahead" },
+  { group: "incident-ahead", base: "multiple-cars" },
+];
