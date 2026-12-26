@@ -235,8 +235,8 @@ function followSlowCars(
 
   function followCar(idx: number): void {
     const surface = surfaces![idx];
-    const car = slice.slow[idx];
-    const onCircuit = isOnCircuitOrApproach(surface, onPitRoad?.[idx]);
+    // The flag decides over a racing surface too: a car on pit road is no incident.
+    const onCircuit = onPitRoad?.[idx] !== true && isOnCircuitOrApproach(surface, onPitRoad?.[idx]);
 
     if (!onCircuit && surface !== TrkLoc.NotInWorld) {
       driveOn(slice, idx);
@@ -248,6 +248,8 @@ function followSlowCars(
     const speed = pct === null ? null : trafficCarSpeedMps(motion, idx, now, trackLengthMeters);
 
     if (pct === null || speed === null) {
+      const car = slice.slow[idx];
+
       // Gone for longer than a blink. What was published of it stays published.
       if (car && now - car.lastSlowAt > INCIDENT_UNREAD_GRACE_S) delete slice.slow[idx];
 
@@ -270,6 +272,8 @@ function followSlowCars(
       return;
     }
 
+    // Read only now: a car that has moved on starts again.
+    const car = slice.slow[idx];
     const waiting = now < (slice.notBefore ?? now);
 
     slice.slow[idx] = {

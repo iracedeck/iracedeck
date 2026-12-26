@@ -297,6 +297,21 @@ describe("diffIncidentAhead: cars that move on", () => {
   });
 });
 
+describe("diffIncidentAhead: a published car that jumps", () => {
+  it("is confirmed afresh at its new place", () => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1300, 0);
+    expect(run(4)).toHaveLength(1);
+    cars[1]!.m = 1900;
+
+    const [incident, ...more] = run(10);
+
+    expect(incident).toMatchObject({ carIdx: 1, trigger: "crash" });
+    expect(incident!.at).toBeGreaterThan(INCIDENT_CONFIRM_S);
+    expect(more).toEqual([]);
+  });
+});
+
 describe("diffIncidentAhead: gaps in the ticks", () => {
   beforeEach(() => {
     cars[PLAYER]!.speed = 10;
@@ -459,6 +474,12 @@ describe("diffIncidentAhead: when it stays silent", () => {
     expect(run(4)).toEqual([]);
     telemetry = { CarIdxOnPitRoad: [false, false] };
     expect(run(4)).toMatchObject([{ carIdx: 1 }]);
+  });
+
+  it("never sees a car on pit road, whatever its surface reads", () => {
+    car(1, 1800, 0);
+    telemetry = { CarIdxOnPitRoad: [false, true] };
+    expect(run(6)).toEqual([]);
   });
 
   it.each([Flags.Yellow, Flags.YellowWaving])("leaves an incident to the local yellow for good (%i)", (flag) => {
