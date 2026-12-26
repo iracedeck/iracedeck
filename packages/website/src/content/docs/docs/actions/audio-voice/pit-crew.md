@@ -773,6 +773,25 @@ The calls cut in over background lines such as a gap call, which the engineer pi
 
 The **Faster class approaching** opt-in, on by default, and the **Faster class notice** slider are under **Race Engineer Callouts → Traffic** in the Settings window.
 
+## Closing cars (races)
+
+In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's licence and safety rating, and their iRating. Below a safety rating of 2.50 he adds a warning.
+
+| Safety rating | Shawn | Shawn (Short callouts) |
+| --- | --- | --- |
+| 2.50 and above | *"Car behind, B licence, safety rating three point one. iRating four point four K."* | the same |
+| 2.00 to 2.49 | *"Car ahead, C licence, safety rating two point three. Be careful with that car. iRating six hundred."* | *"… Careful with that one. …"* |
+| Below 2.00 | *"Car behind, A licence, safety rating one point six. Their safety rating is low. Watch out. iRating two K."* | *"… Low safety rating. Watch out. …"* |
+
+The car is the nearest one ahead of or behind you on the road, whatever its class and however many laps apart you are. The safety rating is cut to one decimal, so 2.49 is "two point four", and the iRating is rounded to the nearest hundred. A licence other than Rookie, D, C, B or A is left out of the line, and so is an iRating iRacing doesn't show.
+
+- **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than ten seconds away, or when a team car changes driver. On a lap under about 20 seconds no car gets that far, so each is announced once.
+- **It waits for the spotter.** The line never talks over the spotter or any other call. If the spotter cuts it off, the engineer says it again afterwards, unless the car has gone by then. If the car has passed you in the meantime, he names the side it is on now.
+- **A car of a faster class** that he has already called (see [Faster class approaching](#faster-class-approaching)) gets no ordinary readout while it is behind you. The warning for a low safety rating is still spoken.
+- **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once the race is over, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. AI drivers have no rating, so they are never announced.
+
+Three opt-ins live under **Race Engineer Callouts → Closing Cars** in the Settings window, all on by default.
+
 ## Traffic at the pit exit
 
 When you leave your pit box after a stop, the Race Engineer works out whether a car on the track will reach the end of the pit exit lane at about the same time as you. He looks at every car on the track or just off it, whatever its class and the pace car included, and works out when each one will get there from iRacing's own reference lap times, so the track's fast and slow sections are already in the number. Cars in the pits and cars that are not on the circuit at all — being towed, in the garage or not in the car — are left out, and a car that has stopped on the track is not counted as approaching.
@@ -986,6 +1005,12 @@ Under **Corner Names and Sectors**, three callouts are toggleable, all enabled b
 - **Toggle on/off acknowledgment** (`calloutEnabledToggleCornerNames`) — the spoken confirmation when the Corner Names key switches the corner names, the sector starts or both. Disabling keeps the toggle silent (the status bar still updates).
 - **Sector starts (practice/test)** (`calloutEnabledSectorStarts`) — the *"Sector two."*, *"Sector three."* calls at each sector start in practice and test sessions. The Pit Crew action's [**Corner Names** mode](#corner-names) flips this same setting from a deck key, on a long press by default.
 - **Corner call lead (seconds)** (`cornerCalloutLeadSeconds`, 0–5 in 0.5 steps, default 1) — how far before the corner or sector line the call is spoken, scaled by your speed. Read live, so a change takes effect on the next corner or sector.
+
+Under **Closing Cars**, three opt-ins are enabled by default (see [Closing cars (races)](#closing-cars-races) above for the full behavior):
+
+- **Safety rating readout** (`calloutEnabledClosingCarReadout`) — the line for a driver with a safety rating of 2.50 or more.
+- **Low safety rating warning** (`calloutEnabledClosingCarWarning`) — the line with a warning, for a driver below 2.50.
+- **Add the driver's iRating** (`calloutEnabledClosingCarIrating`) — the iRating at the end of either line.
 
 Under **Spotter**, two callouts are toggleable, both enabled by default (see [Spotter (side-awareness calls)](#spotter-side-awareness-calls) above for the full behavior):
 
