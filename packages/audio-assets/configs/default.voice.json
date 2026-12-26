@@ -1181,370 +1181,374 @@
     "race-halfway": [
       {
         "name": "laps-2-01",
-        "text": "We have about two laps left."
+        "text": "We have two laps left."
       },
       {
         "name": "laps-3-01",
-        "text": "We have about three laps left."
+        "text": "We have three laps left."
       },
       {
         "name": "laps-4-01",
-        "text": "We have about four laps left."
+        "text": "We have four laps left."
       },
       {
         "name": "laps-5-01",
-        "text": "We have about five laps left."
+        "text": "We have five laps left."
       },
       {
         "name": "laps-6-01",
-        "text": "We have about six laps left."
+        "text": "We have six laps left."
       },
       {
         "name": "laps-7-01",
-        "text": "We have about seven laps left."
+        "text": "We have seven laps left."
       },
       {
         "name": "laps-8-01",
-        "text": "We have about eight laps left."
+        "text": "We have eight laps left."
       },
       {
         "name": "laps-9-01",
-        "text": "We have about nine laps left."
+        "text": "We have nine laps left."
       },
       {
         "name": "laps-10-01",
-        "text": "We have about ten laps left."
+        "text": "We have ten laps left."
       },
       {
         "name": "laps-11-01",
-        "text": "We have about eleven laps left."
+        "text": "We have eleven laps left."
       },
       {
         "name": "laps-12-01",
-        "text": "We have about twelve laps left."
+        "text": "We have twelve laps left."
       },
       {
         "name": "laps-13-01",
-        "text": "We have about thirteen laps left."
+        "text": "We have thirteen laps left."
       },
       {
         "name": "laps-14-01",
-        "text": "We have about fourteen laps left."
+        "text": "We have fourteen laps left."
       },
       {
         "name": "laps-15-01",
-        "text": "We have about fifteen laps left."
+        "text": "We have fifteen laps left."
       },
       {
         "name": "laps-16-01",
-        "text": "We have about sixteen laps left."
+        "text": "We have sixteen laps left."
       },
       {
         "name": "laps-17-01",
-        "text": "We have about seventeen laps left."
+        "text": "We have seventeen laps left."
       },
       {
         "name": "laps-18-01",
-        "text": "We have about eighteen laps left."
+        "text": "We have eighteen laps left."
       },
       {
         "name": "laps-19-01",
-        "text": "We have about nineteen laps left."
+        "text": "We have nineteen laps left."
       },
       {
         "name": "laps-20-01",
-        "text": "We have about twenty laps left."
+        "text": "We have twenty laps left."
       },
       {
         "name": "laps-21-01",
-        "text": "We have about twenty one laps left."
+        "text": "We have twenty one laps left."
       },
       {
         "name": "laps-22-01",
-        "text": "We have about twenty two laps left."
+        "text": "We have twenty two laps left."
       },
       {
         "name": "laps-23-01",
-        "text": "We have about twenty three laps left."
+        "text": "We have twenty three laps left."
       },
       {
         "name": "laps-24-01",
-        "text": "We have about twenty four laps left."
+        "text": "We have twenty four laps left."
       },
       {
         "name": "laps-25-01",
-        "text": "We have about twenty five laps left."
+        "text": "We have twenty five laps left."
       },
       {
         "name": "laps-26-01",
-        "text": "We have about twenty six laps left."
+        "text": "We have twenty six laps left."
       },
       {
         "name": "laps-27-01",
-        "text": "We have about twenty seven laps left."
+        "text": "We have twenty seven laps left."
       },
       {
         "name": "laps-28-01",
-        "text": "We have about twenty eight laps left."
+        "text": "We have twenty eight laps left."
       },
       {
         "name": "laps-29-01",
-        "text": "We have about twenty nine laps left."
+        "text": "We have twenty nine laps left."
       },
       {
         "name": "laps-30-01",
+        "text": "We have thirty laps left."
+      },
+      {
+        "name": "about-laps-30-01",
         "text": "We have about thirty laps left."
       },
       {
-        "name": "laps-35-01",
+        "name": "about-laps-35-01",
         "text": "We have about thirty five laps left."
       },
       {
-        "name": "laps-40-01",
+        "name": "about-laps-40-01",
         "text": "We have about forty laps left."
       },
       {
-        "name": "laps-45-01",
+        "name": "about-laps-45-01",
         "text": "We have about forty five laps left."
       },
       {
-        "name": "laps-50-01",
+        "name": "about-laps-50-01",
         "text": "We have about fifty laps left."
       },
       {
-        "name": "laps-60-01",
+        "name": "about-laps-60-01",
         "text": "We have about sixty laps left."
       },
       {
-        "name": "laps-70-01",
+        "name": "about-laps-70-01",
         "text": "We have about seventy laps left."
       },
       {
-        "name": "laps-80-01",
+        "name": "about-laps-80-01",
         "text": "We have about eighty laps left."
       },
       {
-        "name": "laps-90-01",
+        "name": "about-laps-90-01",
         "text": "We have about ninety laps left."
       },
       {
-        "name": "laps-100-01",
+        "name": "about-laps-100-01",
         "text": "We have about a hundred laps left."
       },
       {
-        "name": "laps-125-01",
+        "name": "about-laps-125-01",
         "text": "We have about a hundred and twenty five laps left."
       },
       {
-        "name": "laps-150-01",
+        "name": "about-laps-150-01",
         "text": "We have about a hundred and fifty laps left."
       },
       {
-        "name": "laps-175-01",
+        "name": "about-laps-175-01",
         "text": "We have about a hundred and seventy five laps left."
       },
       {
-        "name": "laps-200-01",
+        "name": "about-laps-200-01",
         "text": "We have about two hundred laps left."
       },
       {
-        "name": "laps-300-01",
+        "name": "about-laps-300-01",
         "text": "We have about three hundred laps left."
       },
       {
-        "name": "laps-400-01",
+        "name": "about-laps-400-01",
         "text": "We have about four hundred laps left."
       },
       {
-        "name": "minutes-5-01",
+        "name": "about-minutes-5-01",
         "text": "We have about five minutes left."
       },
       {
-        "name": "minutes-6-01",
+        "name": "about-minutes-6-01",
         "text": "We have about six minutes left."
       },
       {
-        "name": "minutes-7-01",
+        "name": "about-minutes-7-01",
         "text": "We have about seven minutes left."
       },
       {
-        "name": "minutes-8-01",
+        "name": "about-minutes-8-01",
         "text": "We have about eight minutes left."
       },
       {
-        "name": "minutes-9-01",
+        "name": "about-minutes-9-01",
         "text": "We have about nine minutes left."
       },
       {
-        "name": "minutes-10-01",
+        "name": "about-minutes-10-01",
         "text": "We have about ten minutes left."
       },
       {
-        "name": "minutes-11-01",
+        "name": "about-minutes-11-01",
         "text": "We have about eleven minutes left."
       },
       {
-        "name": "minutes-12-01",
+        "name": "about-minutes-12-01",
         "text": "We have about twelve minutes left."
       },
       {
-        "name": "minutes-13-01",
+        "name": "about-minutes-13-01",
         "text": "We have about thirteen minutes left."
       },
       {
-        "name": "minutes-14-01",
+        "name": "about-minutes-14-01",
         "text": "We have about fourteen minutes left."
       },
       {
-        "name": "minutes-15-01",
+        "name": "about-minutes-15-01",
         "text": "We have about fifteen minutes left."
       },
       {
-        "name": "minutes-16-01",
+        "name": "about-minutes-16-01",
         "text": "We have about sixteen minutes left."
       },
       {
-        "name": "minutes-17-01",
+        "name": "about-minutes-17-01",
         "text": "We have about seventeen minutes left."
       },
       {
-        "name": "minutes-18-01",
+        "name": "about-minutes-18-01",
         "text": "We have about eighteen minutes left."
       },
       {
-        "name": "minutes-19-01",
+        "name": "about-minutes-19-01",
         "text": "We have about nineteen minutes left."
       },
       {
-        "name": "minutes-20-01",
+        "name": "about-minutes-20-01",
         "text": "We have about twenty minutes left."
       },
       {
-        "name": "minutes-21-01",
+        "name": "about-minutes-21-01",
         "text": "We have about twenty one minutes left."
       },
       {
-        "name": "minutes-22-01",
+        "name": "about-minutes-22-01",
         "text": "We have about twenty two minutes left."
       },
       {
-        "name": "minutes-23-01",
+        "name": "about-minutes-23-01",
         "text": "We have about twenty three minutes left."
       },
       {
-        "name": "minutes-24-01",
+        "name": "about-minutes-24-01",
         "text": "We have about twenty four minutes left."
       },
       {
-        "name": "minutes-25-01",
+        "name": "about-minutes-25-01",
         "text": "We have about twenty five minutes left."
       },
       {
-        "name": "minutes-26-01",
+        "name": "about-minutes-26-01",
         "text": "We have about twenty six minutes left."
       },
       {
-        "name": "minutes-27-01",
+        "name": "about-minutes-27-01",
         "text": "We have about twenty seven minutes left."
       },
       {
-        "name": "minutes-28-01",
+        "name": "about-minutes-28-01",
         "text": "We have about twenty eight minutes left."
       },
       {
-        "name": "minutes-29-01",
+        "name": "about-minutes-29-01",
         "text": "We have about twenty nine minutes left."
       },
       {
-        "name": "minutes-30-01",
+        "name": "about-minutes-30-01",
         "text": "We have about thirty minutes left."
       },
       {
-        "name": "minutes-35-01",
+        "name": "about-minutes-35-01",
         "text": "We have about thirty five minutes left."
       },
       {
-        "name": "minutes-40-01",
+        "name": "about-minutes-40-01",
         "text": "We have about forty minutes left."
       },
       {
-        "name": "minutes-45-01",
+        "name": "about-minutes-45-01",
         "text": "We have about forty five minutes left."
       },
       {
-        "name": "minutes-50-01",
+        "name": "about-minutes-50-01",
         "text": "We have about fifty minutes left."
       },
       {
-        "name": "minutes-55-01",
+        "name": "about-minutes-55-01",
         "text": "We have about fifty five minutes left."
       },
       {
-        "name": "minutes-60-01",
+        "name": "about-minutes-60-01",
         "text": "We have about an hour left."
       },
       {
-        "name": "minutes-75-01",
+        "name": "about-minutes-75-01",
         "text": "We have about an hour and a quarter left."
       },
       {
-        "name": "minutes-90-01",
+        "name": "about-minutes-90-01",
         "text": "We have about an hour and a half left."
       },
       {
-        "name": "minutes-105-01",
+        "name": "about-minutes-105-01",
         "text": "We have about an hour and three quarters left."
       },
       {
-        "name": "minutes-120-01",
+        "name": "about-minutes-120-01",
         "text": "We have about two hours left."
       },
       {
-        "name": "minutes-150-01",
+        "name": "about-minutes-150-01",
         "text": "We have about two and a half hours left."
       },
       {
-        "name": "minutes-180-01",
+        "name": "about-minutes-180-01",
         "text": "We have about three hours left."
       },
       {
-        "name": "minutes-210-01",
+        "name": "about-minutes-210-01",
         "text": "We have about three and a half hours left."
       },
       {
-        "name": "minutes-240-01",
+        "name": "about-minutes-240-01",
         "text": "We have about four hours left."
       },
       {
-        "name": "minutes-300-01",
+        "name": "about-minutes-300-01",
         "text": "We have about five hours left."
       },
       {
-        "name": "minutes-360-01",
+        "name": "about-minutes-360-01",
         "text": "We have about six hours left."
       },
       {
-        "name": "minutes-420-01",
+        "name": "about-minutes-420-01",
         "text": "We have about seven hours left."
       },
       {
-        "name": "minutes-480-01",
+        "name": "about-minutes-480-01",
         "text": "We have about eight hours left."
       },
       {
-        "name": "minutes-540-01",
+        "name": "about-minutes-540-01",
         "text": "We have about nine hours left."
       },
       {
-        "name": "minutes-600-01",
+        "name": "about-minutes-600-01",
         "text": "We have about ten hours left."
       },
       {
-        "name": "minutes-660-01",
+        "name": "about-minutes-660-01",
         "text": "We have about eleven hours left."
       },
       {
-        "name": "minutes-720-01",
+        "name": "about-minutes-720-01",
         "text": "We have about twelve hours left."
       }
     ],
@@ -32824,7 +32828,7 @@
       ]
     },
     "pit-crew.race-halfway": {
-      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then about how much is left. The amount is optional because the opening line is a whole sentence of its own, and a race with no recorded amount close enough, such as one with under five minutes left at halfway, has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then how much is left, exact up to thirty laps and about for more laps or a time. The amount is optional because the opening line is a whole sentence of its own, and a race with no recorded amount close enough, such as one with under five minutes left at halfway, has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
       "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
       "sequence": ["pool:race-marks/halfway", { "optional": ["{{raceMarks.halfwayLeft}}"] }]
     },

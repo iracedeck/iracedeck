@@ -491,7 +491,7 @@ The status is also silent while a [full-course caution](#full-course-caution) is
 
 ## Halfway (races)
 
-Once per race, at the middle of it, the Race Engineer says so and adds about how much is left: *"We're about halfway through the race. We have about fifteen laps left."* Whether that is laps or time follows the limit that ends the race, and the amount is rounded to a number the voice has. When none is close enough, as with less than five minutes left, you hear only the first sentence.
+Once per race, at the middle of it, the Race Engineer says so and adds how much is left: *"We're about halfway through the race. We have eight laps left."* Whether that is laps or time follows the limit that ends the race, and up to 30 laps the number is exact. More laps, and time, are rounded to an amount the voice has and said with "about". When none is close enough, as with less than five minutes left, you hear only the first sentence.
 
 You don't hear it in a race whose length isn't known, or when you join after the middle.
 
@@ -928,7 +928,7 @@ Under **Race**, four callouts are toggleable, all enabled by default:
 
 Under **Race Distance**, the [halfway](#halfway-races) call and each mark have their own checkbox (see [Laps to go](#laps-to-go-races) above for the full behavior). **Halfway through the race**, **10** and **5 laps**, **every full hour**, and **30**, **10** and **5 minutes** are enabled by default, the others are off:
 
-- **Halfway through the race** (`calloutEnabledRaceHalfway`) — the middle of the race, with about how much is left (see [Halfway](#halfway-races) above).
+- **Halfway through the race** (`calloutEnabledRaceHalfway`) — the middle of the race, with how much is left (see [Halfway](#halfway-races) above).
 - **400 … 2 laps to go** (`calloutEnabledRaceLapsLeft400` … `calloutEnabledRaceLapsLeft2`) — the call at that many laps left. Races that end on laps only.
 - **Every full hour to go** (`calloutEnabledRaceTimeLeftHourly`) — each full hour left, from 23 down to 1. Races that end on time only (see [Time to go](#time-to-go-races) above).
 - **50 … 5 minutes to go** (`calloutEnabledRaceTimeLeft50` … `calloutEnabledRaceTimeLeft5`) — the call at that many minutes left. Races that end on time only.

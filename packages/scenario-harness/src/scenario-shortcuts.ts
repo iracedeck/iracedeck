@@ -6379,7 +6379,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   ...(
     [
       ["laps-15", "Halfway, 15 laps left", "laps", 15, "Both sentences play"],
-      ["laps-37", "Halfway, 37 laps left", "laps", 37, "The nearest amount is said, thirty five"],
+      ["laps-37", "Halfway, 37 laps left", "laps", 37, "The nearest amount is said, about thirty five"],
       ["minutes-15", "Halfway, 15 minutes left", "minutes", 15, "Both sentences play"],
       ["minutes-90", "Halfway, an hour and a half left", "minutes", 90, "Both sentences play"],
       [

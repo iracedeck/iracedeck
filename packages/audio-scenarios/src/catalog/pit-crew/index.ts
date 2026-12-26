@@ -2181,7 +2181,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     isHalfwayCalled: () => getRaceHalfwayCalloutEnabled("race-halfway") && engine.isScripted(RACE_HALFWAY_SCENARIO_ID),
   };
 
-  registerRaceMarksVocabulary(engine);
+  registerRaceMarksVocabulary(engine, d.getLatestTelemetry);
   engine.defineContract(
     wrapWithMaster(
       wrapCalloutScenario(

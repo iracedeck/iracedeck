@@ -40,7 +40,8 @@ import {
   buildRaceHalfwayContract,
   buildRaceLapsLeftContracts,
   buildRaceTimeLeftContracts,
-  HALFWAY_AMOUNTS,
+  HALFWAY_ABOUT_AMOUNTS,
+  HALFWAY_EXACT_LAPS_MAX,
   halfwayAmountBase,
   RACE_HALFWAY_CLIP_DRAWS,
   RACE_HALFWAY_CLIP_SOURCE,
@@ -442,7 +443,7 @@ describe("time-to-go contracts (issue #1976)", () => {
   const clock = (seconds: number): TelemetryData => ({ SessionTimeRemain: seconds }) as TelemetryData;
 
   function defineTimeContracts(): void {
-    registerRaceMarksVocabulary(engine);
+    registerRaceMarksVocabulary(engine, () => live);
 
     for (const c of buildRaceTimeLeftContracts(deps)) {
       engine.defineContract(c);
@@ -611,7 +612,7 @@ describe("halfway contract (issue #1977)", () => {
 
   describe("spoken", () => {
     beforeEach(() => {
-      registerRaceMarksVocabulary(engine);
+      registerRaceMarksVocabulary(engine, () => live);
       engine.defineContract(buildRaceHalfwayContract(deps));
       engine.setScripts(
         new Map([
@@ -628,8 +629,8 @@ describe("halfway contract (issue #1977)", () => {
 
     it.each([
       ["laps", 15, "laps-15"],
-      ["minutes", 15, "minutes-15"],
-      ["minutes", 720, "minutes-720"],
+      ["minutes", 15, "about-minutes-15"],
+      ["minutes", 720, "about-minutes-720"],
     ] as const)("says halfway, then what is left: %s, %i", (unit, remaining, base) => {
       halfway(unit, remaining);
       flush(audio);
@@ -647,17 +648,27 @@ describe("halfway contract (issue #1977)", () => {
         interrupt: true,
         sequence: [{ clip: "test/chatter-01.mp3" }],
       });
+      live = lapsLeft(15);
       halfway("laps", 15);
       audio._triggerChannelEnd(AudioChannel.SFX); // the open tick; the opening line is now playing
       engine.fire("test.alongside");
+      live = lapsLeft(14);
       flush(audio);
 
       expect(voiceClipsPlayed()).toEqual([
         OPENING,
         `voice/${VOICE}/test/chatter-01.mp3`,
         OPENING,
-        amountClip("laps-15"),
+        amountClip("laps-14"),
       ]);
+    });
+
+    it("says the laps left as it is spoken, not as it was published", () => {
+      live = lapsLeft(14);
+      halfway("laps", 15);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("laps-14")]);
     });
 
     it("says the opening line alone when there is no line for the amount", () => {
@@ -729,7 +740,7 @@ describe("halfway contract (issue #1977)", () => {
       register(true, ALL_SCRIPT);
       reachMidpoint();
 
-      expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("minutes-30")]);
+      expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("about-minutes-30")]);
     });
 
     it("plays only the mark while its switch is off", () => {
@@ -755,19 +766,22 @@ describe("halfway contract (issue #1977)", () => {
 
   it.each([
     ["laps", 2, "laps-2"],
-    ["laps", 32, "laps-30"],
-    ["laps", 33, "laps-35"],
-    ["laps", 55, "laps-50"],
-    ["laps", 220, "laps-200"],
+    ["laps", 1, null],
+    ["laps", 30, "laps-30"],
+    ["laps", 31, "about-laps-30"],
+    ["laps", 32, "about-laps-30"],
+    ["laps", 33, "about-laps-35"],
+    ["laps", 55, "about-laps-50"],
+    ["laps", 220, "about-laps-200"],
     ["laps", 240, null],
-    ["laps", 440, "laps-400"],
+    ["laps", 440, "about-laps-400"],
     ["laps", 450, null],
     ["minutes", 4, null],
-    ["minutes", 5, "minutes-5"],
-    ["minutes", 58, "minutes-60"],
-    ["minutes", 105, "minutes-105"],
+    ["minutes", 5, "about-minutes-5"],
+    ["minutes", 58, "about-minutes-60"],
+    ["minutes", 105, "about-minutes-105"],
     ["minutes", 135, null],
-    ["minutes", 719, "minutes-720"],
+    ["minutes", 719, "about-minutes-720"],
   ] as const)("picks the nearest recorded amount: %s, %i", (unit, remaining, base) => {
     expect(halfwayAmountBase({ unit, remaining })).toBe(base);
   });
@@ -776,16 +790,18 @@ describe("halfway contract (issue #1977)", () => {
     const longestHalf = 12 * 60;
 
     for (const count of RACE_LAPS_REMAINING_MARKS) {
-      expect(halfwayAmountBase({ unit: "laps", remaining: count })).toBe(`laps-${count}`);
+      expect(halfwayAmountBase({ unit: "laps", remaining: count })).toBe(
+        count > HALFWAY_EXACT_LAPS_MAX ? `about-laps-${count}` : `laps-${count}`,
+      );
     }
 
     for (const minutes of RACE_TIME_REMAINING_MARKS.filter((mark) => mark <= longestHalf)) {
-      expect(halfwayAmountBase({ unit: "minutes", remaining: minutes })).toBe(`minutes-${minutes}`);
+      expect(halfwayAmountBase({ unit: "minutes", remaining: minutes })).toBe(`about-minutes-${minutes}`);
     }
   });
 
   it("lists its amounts in ascending order, which the nearest pick's tie rests on", () => {
-    for (const amounts of Object.values(HALFWAY_AMOUNTS)) {
+    for (const amounts of Object.values(HALFWAY_ABOUT_AMOUNTS)) {
       expect(amounts).toEqual([...amounts].sort((a, b) => a - b));
     }
   });

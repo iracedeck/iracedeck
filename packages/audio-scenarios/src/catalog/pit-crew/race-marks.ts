@@ -270,7 +270,7 @@ type HalfwayData = SimEventOf<"race.halfway.crossed">["data"];
 
 const halfwayOf = (e: SimEventOf<SimEventName>): HalfwayData => (e as SimEventOf<"race.halfway.crossed">).data;
 
-/** How far off "about" may be, as a share of the number: "about fifteen laps" holds with fourteen left. */
+/** How far off "about" may be, as a share of the number: "about fifty laps" holds with forty eight left. */
 const ABOUT = 0.1;
 
 /** How far the clock may have moved off the amount: its rounding, and the wait for the radio. */
@@ -301,7 +301,7 @@ function stillAboutHalfway(deps: RaceMarkContractDeps): SpeakGate {
 /**
  * The halfway contract, scheduled like the marks but for a cut: it is called
  * once per race and a mark may have been left to it, so a cut line comes back.
- * An approximate amount stands the wait a mark's exact number does not.
+ * Its laps are read again when it does, where a mark's own number would be wrong.
  */
 export function buildRaceHalfwayContract(deps: RaceMarkContractDeps): ScenarioContract {
   return {
@@ -322,44 +322,58 @@ const RACE_HALFWAY_GROUP = "race-halfway";
 
 const oneByOne = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
+/** The most laps said as an exact number, "We have eight laps left."; above it a line may be rounded, so it says "about". */
+export const HALFWAY_EXACT_LAPS_MAX = 30;
+
+const EXACT_LAPS: readonly number[] = oneByOne(2, HALFWAY_EXACT_LAPS_MAX);
+
 /**
- * The amounts with a line of their own, ascending. Every mark that can fall on
- * the middle of a race (up to 12 hours, half of the longest one) is among them,
- * since the mark stays quiet for this call and its number must still be said.
+ * The amounts said with "about", ascending. With {@link EXACT_LAPS}, every mark
+ * that can fall on the middle of a race (up to 12 hours, half of the longest
+ * one) has a line, since the mark stays quiet for this call and its number must
+ * still be said. The 30 here is for 31 and 32 laps.
  */
-export const HALFWAY_AMOUNTS: Readonly<Record<HalfwayData["unit"], readonly number[]>> = {
-  laps: [...oneByOne(2, 30), 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 300, 400],
+export const HALFWAY_ABOUT_AMOUNTS: Readonly<Record<HalfwayData["unit"], readonly number[]>> = {
+  laps: [30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 300, 400],
   minutes: [
     ...oneByOne(5, 30),
     ...[35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480, 540, 600, 660, 720],
   ],
 };
 
-const amountBase = (unit: HalfwayData["unit"], amount: number): string => `${unit}-${amount}`;
+const exactLapsBase = (laps: number): string => `laps-${laps}`;
+const aboutBase = (unit: HalfwayData["unit"], amount: number): string => `about-${unit}-${amount}`;
 
 /**
- * The base of the line for what is left: the nearest recorded amount (the lower
- * of two as near), or `null` when even that is too far off to be {@link ABOUT}.
+ * The base of the line for what is left: the exact number for a lap count that
+ * has one, else the nearest "about" amount (the lower of two as near), or
+ * `null` when even that is too far off to be {@link ABOUT}.
  */
 export function halfwayAmountBase({ unit, remaining }: HalfwayData): string | null {
-  const nearest = HALFWAY_AMOUNTS[unit].reduce((best, amount) =>
+  if (unit === "laps" && remaining <= HALFWAY_EXACT_LAPS_MAX) {
+    return EXACT_LAPS.includes(remaining) ? exactLapsBase(remaining) : null;
+  }
+
+  const nearest = HALFWAY_ABOUT_AMOUNTS[unit].reduce((best, amount) =>
     Math.abs(amount - remaining) < Math.abs(best - remaining) ? amount : best,
   );
 
-  return Math.abs(nearest - remaining) <= remaining * ABOUT ? amountBase(unit, nearest) : null;
+  return Math.abs(nearest - remaining) <= remaining * ABOUT ? aboutBase(unit, nearest) : null;
 }
 
 /** Every pool `raceMarks.halfwayLeft` can name. */
-export const RACE_HALFWAY_CLIP_DRAWS: readonly VarDraw[] = (["laps", "minutes"] as const).flatMap((unit) =>
-  HALFWAY_AMOUNTS[unit].map((amount) => ({
-    group: RACE_HALFWAY_GROUP,
-    base: amountBase(unit, amount),
-    contracts: [RACE_HALFWAY_SCENARIO_ID],
-  })),
-);
+export const RACE_HALFWAY_CLIP_DRAWS: readonly VarDraw[] = [
+  ...EXACT_LAPS.map(exactLapsBase),
+  ...(["laps", "minutes"] as const).flatMap((unit) =>
+    HALFWAY_ABOUT_AMOUNTS[unit].map((amount) => aboutBase(unit, amount)),
+  ),
+].map((base) => ({ group: RACE_HALFWAY_GROUP, base, contracts: [RACE_HALFWAY_SCENARIO_ID] }));
 
 /** Registers what the race-mark scripts may name; call before the first `setScripts`. */
-export function registerRaceMarksVocabulary(engine: IScenarioEngine): void {
+export function registerRaceMarksVocabulary(
+  engine: IScenarioEngine,
+  getLatestTelemetry: RaceMarkContractDeps["getLatestTelemetry"],
+): void {
   engine.defineVar(
     "raceMarks.hoursToGo",
     ({ event }) => {
@@ -378,11 +392,15 @@ export function registerRaceMarksVocabulary(engine: IScenarioEngine): void {
     ({ event }) => {
       if (event?.event !== "race.halfway.crossed") return null;
 
-      const base = halfwayAmountBase(halfwayOf(event));
+      // The laps are read as the line is spoken: an exact number must hold for a
+      // line that waited, and one replayed after a cut is not gated again.
+      const { unit, remaining } = halfwayOf(event);
+      const lapsNow = unit === "laps" ? resolveLapsRemaining(getLatestTelemetry()) : null;
+      const base = halfwayAmountBase({ unit, remaining: lapsNow ?? remaining });
 
       return base === null ? null : poolRef(RACE_HALFWAY_GROUP, base);
     },
-    `What is left at halfway, as one whole line from the race-halfway group: "We have about fifteen laps left." The number is the nearest one recorded. Null when none is within ${ABOUT * 100} percent of it, such as under five minutes, so keep it in an optional clause.`,
+    `What is left at halfway, as one whole line from the race-halfway group: "We have eight laps left." for 2 to ${HALFWAY_EXACT_LAPS_MAX} laps, read as the line is spoken, and "We have about fifteen minutes left." for a time or more laps, the nearest amount recorded. Null when none is within ${ABOUT * 100} percent of it, such as under five minutes, so keep it in an optional clause.`,
     { draws: RACE_HALFWAY_CLIP_DRAWS },
   );
 }
