@@ -31178,224 +31178,147 @@
     ],
     "faster-class": [
       {
-        "name": "notice-4-01",
-        "text": "Faster car, four seconds."
+        "name": "first-01",
+        "text": "Faster car."
       },
       {
-        "name": "notice-5-01",
-        "text": "Faster car, five seconds."
+        "name": "first-02",
+        "text": "Faster car."
       },
       {
-        "name": "notice-6-01",
-        "text": "Faster car, six seconds."
+        "name": "first-03",
+        "text": "Faster car."
       },
       {
-        "name": "notice-7-01",
-        "text": "Faster car, seven seconds."
+        "name": "first-group-01",
+        "text": "Faster cars."
       },
       {
-        "name": "notice-8-01",
-        "text": "Faster car, eight seconds."
+        "name": "first-group-02",
+        "text": "Faster cars."
       },
       {
-        "name": "notice-9-01",
-        "text": "Faster car, nine seconds."
+        "name": "first-group-03",
+        "text": "Faster cars."
       },
       {
-        "name": "notice-10-01",
-        "text": "Faster car, ten seconds."
+        "name": "between-one-01",
+        "text": "One car between.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-11-01",
-        "text": "Faster car, eleven seconds."
+        "name": "between-two-01",
+        "text": "Two cars between.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-12-01",
-        "text": "Faster car, twelve seconds."
+        "name": "between-three-01",
+        "text": "Three cars between.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-13-01",
-        "text": "Faster car, thirteen seconds."
+        "name": "between-several-01",
+        "text": "Several cars between.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-14-01",
-        "text": "Faster car, fourteen seconds."
+        "name": "now-three-01",
+        "text": "Three cars."
       },
       {
-        "name": "notice-15-01",
-        "text": "Faster car, fifteen seconds."
+        "name": "now-two-01",
+        "text": "Two cars."
       },
       {
-        "name": "notice-16-01",
-        "text": "Faster car, sixteen seconds."
+        "name": "now-one-01",
+        "text": "One car."
       },
       {
-        "name": "notice-17-01",
-        "text": "Faster car, seventeen seconds."
+        "name": "now-none-01",
+        "text": "No cars between."
       },
       {
-        "name": "notice-18-01",
-        "text": "Faster car, eighteen seconds."
+        "name": "arrival-10-01",
+        "text": "Ten seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-19-01",
-        "text": "Faster car, nineteen seconds."
+        "name": "arrival-15-01",
+        "text": "Fifteen seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-20-01",
-        "text": "Faster car, twenty seconds."
+        "name": "arrival-20-01",
+        "text": "Twenty seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-21-01",
-        "text": "Faster car, twenty one seconds."
+        "name": "arrival-25-01",
+        "text": "Twenty five seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-22-01",
-        "text": "Faster car, twenty two seconds."
+        "name": "arrival-30-01",
+        "text": "Thirty seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
       },
       {
-        "name": "notice-23-01",
-        "text": "Faster car, twenty three seconds."
+        "name": "lost-time-01",
+        "text": "Lost time."
       },
       {
-        "name": "notice-24-01",
-        "text": "Faster car, twenty four seconds."
+        "name": "last-01",
+        "text": "Right with us."
       },
       {
-        "name": "notice-25-01",
-        "text": "Faster car, twenty five seconds."
+        "name": "last-02",
+        "text": "Right with us."
       },
       {
-        "name": "notice-26-01",
-        "text": "Faster car, twenty six seconds."
+        "name": "last-03",
+        "text": "Right with us."
       },
       {
-        "name": "notice-27-01",
-        "text": "Faster car, twenty seven seconds."
+        "name": "last-unannounced-01",
+        "text": "Faster car, right with us."
       },
       {
-        "name": "notice-28-01",
-        "text": "Faster car, twenty eight seconds."
+        "name": "last-unannounced-02",
+        "text": "Faster car, right with us."
       },
       {
-        "name": "notice-29-01",
-        "text": "Faster car, twenty nine seconds."
+        "name": "last-unannounced-03",
+        "text": "Faster car, right with us."
       },
       {
-        "name": "notice-30-01",
-        "text": "Faster car, thirty seconds."
+        "name": "last-group-01",
+        "text": "Faster cars, right with us."
       },
       {
-        "name": "notice-group-4-01",
-        "text": "Faster cars, four seconds."
+        "name": "last-group-02",
+        "text": "Faster cars, right with us."
       },
       {
-        "name": "notice-group-5-01",
-        "text": "Faster cars, five seconds."
-      },
-      {
-        "name": "notice-group-6-01",
-        "text": "Faster cars, six seconds."
-      },
-      {
-        "name": "notice-group-7-01",
-        "text": "Faster cars, seven seconds."
-      },
-      {
-        "name": "notice-group-8-01",
-        "text": "Faster cars, eight seconds."
-      },
-      {
-        "name": "notice-group-9-01",
-        "text": "Faster cars, nine seconds."
-      },
-      {
-        "name": "notice-group-10-01",
-        "text": "Faster cars, ten seconds."
-      },
-      {
-        "name": "notice-group-11-01",
-        "text": "Faster cars, eleven seconds."
-      },
-      {
-        "name": "notice-group-12-01",
-        "text": "Faster cars, twelve seconds."
-      },
-      {
-        "name": "notice-group-13-01",
-        "text": "Faster cars, thirteen seconds."
-      },
-      {
-        "name": "notice-group-14-01",
-        "text": "Faster cars, fourteen seconds."
-      },
-      {
-        "name": "notice-group-15-01",
-        "text": "Faster cars, fifteen seconds."
-      },
-      {
-        "name": "notice-group-16-01",
-        "text": "Faster cars, sixteen seconds."
-      },
-      {
-        "name": "notice-group-17-01",
-        "text": "Faster cars, seventeen seconds."
-      },
-      {
-        "name": "notice-group-18-01",
-        "text": "Faster cars, eighteen seconds."
-      },
-      {
-        "name": "notice-group-19-01",
-        "text": "Faster cars, nineteen seconds."
-      },
-      {
-        "name": "notice-group-20-01",
-        "text": "Faster cars, twenty seconds."
-      },
-      {
-        "name": "notice-group-21-01",
-        "text": "Faster cars, twenty one seconds."
-      },
-      {
-        "name": "notice-group-22-01",
-        "text": "Faster cars, twenty two seconds."
-      },
-      {
-        "name": "notice-group-23-01",
-        "text": "Faster cars, twenty three seconds."
-      },
-      {
-        "name": "notice-group-24-01",
-        "text": "Faster cars, twenty four seconds."
-      },
-      {
-        "name": "notice-group-25-01",
-        "text": "Faster cars, twenty five seconds."
-      },
-      {
-        "name": "notice-group-26-01",
-        "text": "Faster cars, twenty six seconds."
-      },
-      {
-        "name": "notice-group-27-01",
-        "text": "Faster cars, twenty seven seconds."
-      },
-      {
-        "name": "notice-group-28-01",
-        "text": "Faster cars, twenty eight seconds."
-      },
-      {
-        "name": "notice-group-29-01",
-        "text": "Faster cars, twenty nine seconds."
-      },
-      {
-        "name": "notice-group-30-01",
-        "text": "Faster cars, thirty seconds."
-      },
-      {
-        "name": "follow-up-01",
-        "text": "Faster car, three."
+        "name": "last-group-03",
+        "text": "Faster cars, right with us."
       }
     ],
     "traffic": [
@@ -33315,18 +33238,97 @@
       "test": "Harness → Radar → Clear (after Left or Right); the still-there reminder repeats on its own while a side stays occupied. In-sim: hold a car alongside for a few seconds, then let it go.",
       "sequence": ["{{spotterClip}}"]
     },
-    "pit-crew.faster-class-notice": {
-      "comment": "A car of a faster class is closing on you and comes within the Faster class notice seconds behind you (10 by default): one whole sentence with the seconds, \"Faster car, ten seconds.\", one take per number from 4 to 30. Several arriving together, each within about three seconds of the one ahead, get one call in the plural, \"Faster cars, ten seconds.\", with its own takes. Said once per car until it has passed you or stayed away for a lap. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line and is then dropped.",
-      "test": "Harness → Traffic → Faster class, ten seconds, and Faster class, a group. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
+    "pit-crew.faster-class-first": {
+      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car. Two cars between. Fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
       "sequence": [
-        "{{fasterClass.notice}}"
+        {
+          "case": "fasterClass.cars",
+          "of": {
+            "several": [
+              "pool:faster-class/first-group"
+            ],
+            "default": [
+              "pool:faster-class/first"
+            ]
+          }
+        },
+        {
+          "case": "fasterClass.carsBetween",
+          "of": {
+            "one": [
+              "pool:faster-class/between-one"
+            ],
+            "two": [
+              "pool:faster-class/between-two"
+            ],
+            "three": [
+              "pool:faster-class/between-three"
+            ],
+            "several": [
+              "pool:faster-class/between-several"
+            ],
+            "default": []
+          }
+        },
+        "{{fasterClass.arrival}}"
       ]
     },
-    "pit-crew.faster-class-follow-up": {
-      "comment": "The same car, still closing at about three seconds behind you: \"Faster car, three.\" It is the last call before the blue flag, and is dropped when the Blue callout was spoken in the last five seconds. It cuts a background line in flight and waits up to two seconds behind any other line.",
-      "test": "Harness → Traffic → Faster class, second call. In-sim: after the first call, keep a steady pace until the faster car is about three seconds behind you.",
+    "pit-crew.faster-class-update": {
+      "comment": "A car in between has been passed: only the new number, \"One car.\" Four or more are all \"several\", so a change among them is not called.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, one car in between. In-sim: after a first call that named cars in between, let the faster car pass one of them.",
       "sequence": [
-        "pool:faster-class/follow-up"
+        {
+          "case": "fasterClass.carsBetween",
+          "of": {
+            "none": [
+              "pool:faster-class/now-none"
+            ],
+            "one": [
+              "pool:faster-class/now-one"
+            ],
+            "two": [
+              "pool:faster-class/now-two"
+            ],
+            "three": [
+              "pool:faster-class/now-three"
+            ],
+            "default": []
+          }
+        }
+      ]
+    },
+    "pit-crew.faster-class-held-up": {
+      "comment": "The car will be with you later than you were told, by eight seconds or more: \"Lost time. Twenty seconds.\" It names no number of cars.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
+      "sequence": [
+        "pool:faster-class/lost-time",
+        "{{fasterClass.arrival}}"
+      ]
+    },
+    "pit-crew.faster-class-last": {
+      "comment": "The faster car is about to be with you: \"Right with us.\" Without a first call before it, the line says what is coming: \"Faster car, right with us.\" It comes also when there was no first call, and is dropped when the Blue callout was spoken in the last five seconds.",
+      "test": "Harness → Traffic → Faster class, right behind. In-sim: keep a steady pace until the faster car is right behind you.",
+      "sequence": [
+        {
+          "if": "fasterClass.firstCallHeard",
+          "then": [
+            "pool:faster-class/last"
+          ],
+          "else": [
+            {
+              "case": "fasterClass.cars",
+              "of": {
+                "several": [
+                  "pool:faster-class/last-group"
+                ],
+                "default": [
+                  "pool:faster-class/last-unannounced"
+                ]
+              }
+            }
+          ]
+        }
       ]
     },
     "pit-crew.traffic-rejoin-right-behind": {
