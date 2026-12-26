@@ -250,7 +250,6 @@ describe("the closing-car lines", () => {
       "driver-rating/car-behind",
       "driver-rating/license-b",
       "safety-rating/31",
-      "driver-rating/irating",
       "irating/44",
     ]);
   });
@@ -261,7 +260,6 @@ describe("the closing-car lines", () => {
       "driver-rating/license-b",
       "safety-rating/23",
       "closing-car/careful",
-      "driver-rating/irating",
       "irating/6",
     ]);
     expect(say(offer({ approachId: 4, driver: rating({ safetyRatingHundredths: 199 }) }))).toContain("closing-car/low");
@@ -357,7 +355,6 @@ describe("the closing-car lines", () => {
         "driver-rating/car-behind",
         "driver-rating/license-b",
         "safety-rating/31",
-        "driver-rating/irating",
         "irating/44",
       ]);
 
@@ -386,7 +383,7 @@ describe("the closing-car lines", () => {
       expect(heard()).toEqual(["driver-rating/car-behind", "test/spotter"]);
 
       end();
-      expect(say(offer())).toHaveLength(5);
+      expect(say(offer())).toHaveLength(4);
     });
 
     it("introduces a cut car afresh after the Race Engineer was switched off and on", () => {
@@ -394,7 +391,7 @@ describe("the closing-car lines", () => {
       startSpeaking();
       stopAll();
       heard();
-      expect(say(offer())).toHaveLength(5);
+      expect(say(offer())).toHaveLength(4);
     });
 
     it("drops a line that waited past the player's finish or an incident", () => {
@@ -423,7 +420,7 @@ describe("the closing-car lines", () => {
       startSpeaking();
       fire("test.spotter");
       vi.advanceTimersByTime(20_000);
-      expect(heard()).toHaveLength(7);
+      expect(heard()).toHaveLength(6);
 
       publish(offer({ approachId: 4 }));
       startSpeaking();
@@ -440,7 +437,7 @@ describe("the closing-car lines", () => {
       startSpeaking();
       publish(other);
       fire("test.spotter");
-      expect(heard()).toHaveLength(7);
+      expect(heard()).toHaveLength(6);
       expect(say(offer())).toContain("driver-rating/car-behind");
 
       // And the other way round: it is offered while the cut line waits.
@@ -448,7 +445,7 @@ describe("the closing-car lines", () => {
       startSpeaking();
       fire("test.spotter");
       publish({ ...other, approachId: 7 });
-      expect(heard()).toHaveLength(7);
+      expect(heard()).toHaveLength(6);
       expect(say(offer({ approachId: 6 }))).toContain("driver-rating/car-behind");
       expect(say(offer({ approachId: 6 }))).toEqual([]);
     });

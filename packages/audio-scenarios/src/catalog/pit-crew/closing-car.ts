@@ -234,7 +234,7 @@ export function registerClosingCarVocabulary(
 
       return clip && poolRef(IRATING_GROUP, clip);
     },
-    'The driver\'s iRating to the nearest hundred as one whole figure, drawn from the irating group and named in hundreds: irating/6 is "six hundred.", irating/44 is "four point four K.", irating/100 is "ten K." and irating/over-100 anything above. Nothing when the driver list has none or you have switched the iRating off, so keep it in an optional clause with the word that introduces it.',
+    'The driver\'s iRating to the nearest hundred as one whole phrase, drawn from the irating group and named in hundreds: irating/6 is "iRating six hundred.", irating/44 is "iRating four point four K.", irating/100 is "iRating ten K." and irating/over-100 anything above. Nothing when the driver list has none or you have switched the iRating off, so keep it in an optional clause.',
     { draws: IRATING_DRAWS },
   );
 
@@ -358,7 +358,6 @@ export const SCENARIO_ID_TO_CLOSING_CAR_ID: Record<(typeof CLOSING_CAR_SCENARIO_
 
 /** The pools the bundled script addresses by name; the rest are {@link CLOSING_CAR_DRAWS}. */
 export const CLOSING_CAR_CLIP_SOURCES: readonly VarDraw[] = [
-  ...drawsOf(RATING_GROUP, ["irating"]),
   ...drawsOf("closing-car", ["careful", "low"]),
 ];
 

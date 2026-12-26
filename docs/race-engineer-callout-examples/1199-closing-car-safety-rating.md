@@ -16,4 +16,4 @@ issue #1199 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/
 
 **Cut a figure that has an edge, round one that has none.** The safety rating is cut to one decimal so that 2.49 never sounds like the 2.5 that needs no warning. The iRating is rounded to the nearest hundred.
 
-**One take per figure.** Both ratings are whole phrases ("safety rating three point one.", "four point four K."), not a word joined to digits (Niklas, 2026-12-25 and 2026-12-26): no join falls inside a figure, and another language can put its words in its own order. A figure from a small closed scale is worth its fifty clips.
+**One take per figure.** Both ratings are whole phrases ("safety rating three point one.", "iRating four point four K."), not a word joined to digits (Niklas, 2026-12-25 and 2026-12-26): no join falls inside a phrase, and another language can put its words in its own order. A figure from a small closed scale is worth its fifty clips.

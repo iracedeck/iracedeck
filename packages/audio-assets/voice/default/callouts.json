@@ -2640,10 +2640,9 @@
       ]
     },
     "closing-car-irating": {
-      "comment": "The driver's iRating at the end of either closing-car line, \"iRating four point four K.\" One optional clause wherever it is used, so the word never plays without its figure: closingCar.irating resolves to nothing when Add the driver's iRating is off or the driver has none.",
+      "comment": "The driver's iRating at the end of either closing-car line, \"iRating four point four K.\" One optional clause wherever it is used, one take per figure: closingCar.irating resolves to nothing when Add the driver's iRating is off or the driver has none.",
       "sequence": [
         "pause:150",
-        "pool:driver-rating/irating",
         "{{closingCar.irating}}"
       ]
     },
