@@ -2,11 +2,12 @@ import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  cleanupRetiredDisconnectedSetting,
+  cleanupRetiredSettings,
   FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
   migrateFuelMarginDefault,
   migrateGlobalSettingsKeys,
   migrateRaceEngineerVoiceId,
+  RETIRED_SETTING_KEYS,
   seedBindingDefaultsIfAbsent,
 } from "./global-settings-migrations.js";
 import {
@@ -228,7 +229,7 @@ describe("migrateGlobalSettingsKeys", () => {
   });
 });
 
-describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
+describe("cleanupRetiredSettings (#1599, #1975)", () => {
   const RETIRED = "disableWhenDisconnected";
 
   beforeEach(() => {
@@ -254,7 +255,7 @@ describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
     await tick();
     expect(cache()[RETIRED]).toBe(value);
 
-    cleanupRetiredDisconnectedSetting(createMockLogger());
+    cleanupRetiredSettings(createMockLogger());
 
     expect(cache()).not.toHaveProperty(RETIRED);
     const lastSave = store.saved.at(-1) as Record<string, unknown>;
@@ -278,12 +279,35 @@ describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
       const store = initWithStore(initial);
       await tick();
 
-      cleanupRetiredDisconnectedSetting(createMockLogger());
+      cleanupRetiredSettings(createMockLogger());
 
       expect(cache().showDisconnectedState).toBe(expected);
       expect((store.saved.at(-1) as Record<string, unknown>).showDisconnectedState).toBe(expected);
     },
   );
+
+  it("deletes every retired key in one write, and leaves the marks that replaced the old pair at their defaults", async () => {
+    const store = initWithStore({
+      ...Object.fromEntries(RETIRED_SETTING_KEYS.map((key) => [key, false])),
+      driverName: "nick",
+    });
+    await tick();
+    const savesBefore = store.saved.length;
+    const logger = createMockLogger();
+
+    cleanupRetiredSettings(logger);
+
+    expect(store.saved).toHaveLength(savesBefore + 1);
+
+    for (const key of RETIRED_SETTING_KEYS) expect(store.saved.at(-1)).not.toHaveProperty(key);
+
+    expect(cache()).toMatchObject({
+      driverName: "nick",
+      calloutEnabledRaceLapsLeft10: true,
+      calloutEnabledRaceLapsLeft5: true,
+    });
+    expect(logger.debug).toHaveBeenCalledWith(`Deleted: ${RETIRED_SETTING_KEYS.join(", ")}`);
+  });
 
   it("writes nothing and logs nothing when the file holds no retired key", async () => {
     const store = initWithStore({ showDisconnectedState: true });
@@ -291,7 +315,7 @@ describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
     const savesBefore = store.saved.length;
     const logger = createMockLogger();
 
-    cleanupRetiredDisconnectedSetting(logger);
+    cleanupRetiredSettings(logger);
 
     expect(store.saved).toHaveLength(savesBefore);
     expect(cache().showDisconnectedState).toBe(true);
@@ -304,9 +328,9 @@ describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
     await tick();
     const logger = createMockLogger();
 
-    cleanupRetiredDisconnectedSetting(logger);
+    cleanupRetiredSettings(logger);
 
-    expect(logger.info).toHaveBeenCalledWith("Deleted a retired global setting");
+    expect(logger.info).toHaveBeenCalledWith("Deleted retired global settings");
     expect(logger.debug).toHaveBeenCalledWith(`Deleted: ${RETIRED}`);
     expect(logger.warn).not.toHaveBeenCalled();
   });
@@ -314,7 +338,7 @@ describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
   it("does nothing before the store is ready, then deletes once it is", async () => {
     const store = initWithStore({ [RETIRED]: true });
 
-    cleanupRetiredDisconnectedSetting(createMockLogger());
+    cleanupRetiredSettings(createMockLogger());
 
     // Not loaded yet: the cache is pure defaults and nothing has been written.
     expect(isSettingsStoreReady()).toBe(false);
@@ -330,7 +354,7 @@ describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
   it("returns a disposer that cancels a still-pending cleanup", async () => {
     initWithStore({ [RETIRED]: true });
 
-    const dispose = cleanupRetiredDisconnectedSetting(createMockLogger());
+    const dispose = cleanupRetiredSettings(createMockLogger());
     dispose();
     await tick();
 
@@ -341,11 +365,11 @@ describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
     const store = initWithStore({ [RETIRED]: "true" });
     await tick();
 
-    cleanupRetiredDisconnectedSetting(createMockLogger());
+    cleanupRetiredSettings(createMockLogger());
     const savesAfterFirst = store.saved.length;
     const logger = createMockLogger();
 
-    cleanupRetiredDisconnectedSetting(logger);
+    cleanupRetiredSettings(logger);
 
     expect(store.saved).toHaveLength(savesAfterFirst);
     expect(cache()).not.toHaveProperty(RETIRED);
@@ -356,14 +380,14 @@ describe("cleanupRetiredDisconnectedSetting (#1599)", () => {
     initWithStore({ [RETIRED]: true });
     await tick();
 
-    cleanupRetiredDisconnectedSetting(createMockLogger());
+    cleanupRetiredSettings(createMockLogger());
     // An older page's whole-snapshot frame brings the key back.
     updateGlobalSettings({ [RETIRED]: true });
 
     expect(cache()[RETIRED]).toBe(true);
 
     // The next start's run deletes it again.
-    cleanupRetiredDisconnectedSetting(createMockLogger());
+    cleanupRetiredSettings(createMockLogger());
 
     expect(cache()).not.toHaveProperty(RETIRED);
   });

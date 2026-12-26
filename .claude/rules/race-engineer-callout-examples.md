@@ -78,6 +78,12 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1925-start-review.md` — **Start review** (#1925): the translator publishes facts, the contract grades them and re-grades at speak time; a case resolver stashes the stamp's number.
 - `943-places-gained-on-pitted-cars.md` — **Pitted-car gains** (#943): withhold a crossing's event by its cause; extends #603, refines #597; extended by #1728.
 
+## Race distance
+
+- `1975-laps-to-go-marks.md` — **Laps to go** (#1975): one contract per mark from a constant the translator shares, and retiring a callout end to end; extended by #1976 and #1977.
+- `1976-time-to-go-marks.md` — **Time to go** (#1976): extends #1975 — a uniform set under one opt-in is one contract with a var; extended by #1977.
+- `1977-halfway.md` — **Halfway** (#1977): extends #1975 and #1976 — silences another family's mark on the same number only while it is really said.
+
 ## Opponents, gaps and traffic
 
 - `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936, refined by #1728.

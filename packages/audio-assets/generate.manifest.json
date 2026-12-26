@@ -5497,22 +5497,6 @@
       "generatedAt": "2026-11-15T16:32:24.652Z",
       "requestId": "iuwsy448sYCMzQnbsbjz"
     },
-    "voice/default/flags/ten-to-go-01.mp3": {
-      "hash": "89d71af36a5126bc",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Ten to go!",
-      "generatedAt": "2026-11-15T16:32:31.693Z",
-      "requestId": "Yq00TCl4P8Sdri31MOGU"
-    },
-    "voice/default/flags/five-to-go-01.mp3": {
-      "hash": "c4a4cf357280a48a",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Five to go.",
-      "generatedAt": "2026-11-15T16:32:32.358Z",
-      "requestId": "akH63AOEawQ1OzXGtZM3"
-    },
     "voice/default/flags/disqualify-01.mp3": {
       "hash": "9f73e09d28e54aea",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -23368,22 +23352,6 @@
       "textPreview": "About to go green.",
       "generatedAt": "2026-11-15T17:32:38.333Z",
       "requestId": "4IgndoehI14Hhr1aIkyo"
-    },
-    "voice/shawn/flags/ten-to-go-01.mp3": {
-      "hash": "24c7db93c7e84a7f",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Ten to go.",
-      "generatedAt": "2026-11-15T17:32:39.012Z",
-      "requestId": "rj4TaTGrSYaFtj2lQfo0"
-    },
-    "voice/shawn/flags/five-to-go-01.mp3": {
-      "hash": "c4a4cf357280a48a",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Five to go.",
-      "generatedAt": "2026-11-15T17:32:39.028Z",
-      "requestId": "akH63AOEawQ1OzXGtZM3"
     },
     "voice/shawn/flags/disqualify-01.mp3": {
       "hash": "7b841e788f98f296",
@@ -80042,6 +80010,2182 @@
       "textPreview": "Gained places on pitted cars.",
       "generatedAt": "2026-12-07T18:35:16.931Z",
       "requestId": "VXFtARQQO4SF6oKN0Mw3"
+    },
+    "voice/default/race-marks/laps-10-01.mp3": {
+      "hash": "b3df101010b05efc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ten laps to go.",
+      "generatedAt": "2026-12-26T07:15:54.662Z",
+      "requestId": "WcC1Us2e6gzWV1abPrCK"
+    },
+    "voice/default/race-marks/laps-400-01.mp3": {
+      "hash": "908a453a4d3b20d6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Four hundred laps to go.",
+      "generatedAt": "2026-12-26T07:16:00.587Z",
+      "requestId": "BNdlA0uGNJtkrfr36TgS"
+    },
+    "voice/default/race-marks/laps-300-01.mp3": {
+      "hash": "d08f7312c0f196e7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three hundred laps to go.",
+      "generatedAt": "2026-12-26T07:16:01.248Z",
+      "requestId": "hJ1VSa0oPqdZTjXUkpHG"
+    },
+    "voice/default/race-marks/laps-200-01.mp3": {
+      "hash": "fc6f2246eb3db903",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two hundred laps to go.",
+      "generatedAt": "2026-12-26T07:16:01.979Z",
+      "requestId": "fh7uhTfiVKsLWTCc3ti3"
+    },
+    "voice/default/race-marks/laps-100-01.mp3": {
+      "hash": "e46c01b8f379889b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "One hundred laps to go.",
+      "generatedAt": "2026-12-26T07:16:02.871Z",
+      "requestId": "2J29XxeDJXdZspV6v1rW"
+    },
+    "voice/default/race-marks/laps-50-01.mp3": {
+      "hash": "fc634ce9be43bfe3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifty laps to go.",
+      "generatedAt": "2026-12-26T07:16:03.665Z",
+      "requestId": "kUDWHft0OQdoSVyBwjSZ"
+    },
+    "voice/default/race-marks/laps-25-01.mp3": {
+      "hash": "9efba17725161fb5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty five laps to go.",
+      "generatedAt": "2026-12-26T07:16:04.465Z",
+      "requestId": "hhVL21zFt0NZVrod2BDn"
+    },
+    "voice/default/race-marks/laps-20-01.mp3": {
+      "hash": "fd9dfa3d70ebd757",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty laps to go.",
+      "generatedAt": "2026-12-26T07:16:05.270Z",
+      "requestId": "iPFWoITUR83GpVIr7lTV"
+    },
+    "voice/default/race-marks/laps-15-01.mp3": {
+      "hash": "e94587a13e1a2bdd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifteen laps to go.",
+      "generatedAt": "2026-12-26T07:16:05.955Z",
+      "requestId": "Yg6Oj7O3lpNtjUXpGt7W"
+    },
+    "voice/default/race-marks/laps-5-01.mp3": {
+      "hash": "0710b1b3f15dd60b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Five laps to go.",
+      "generatedAt": "2026-12-26T07:16:06.685Z",
+      "requestId": "NgDbcyiDuK5AQwYk0WHP"
+    },
+    "voice/default/race-marks/laps-3-01.mp3": {
+      "hash": "0b1d4149c0334d07",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three laps to go.",
+      "generatedAt": "2026-12-26T07:16:07.503Z",
+      "requestId": "HG3wxmDDiWrfGa3WCLfP"
+    },
+    "voice/default/race-marks/laps-2-01.mp3": {
+      "hash": "1bbdcf0142aeecec",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two laps to go.",
+      "generatedAt": "2026-12-26T07:16:08.216Z",
+      "requestId": "VqqiFqy15BSWxs917bgh"
+    },
+    "voice/default/race-marks/minutes-50-01.mp3": {
+      "hash": "f64341168eacbed3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifty minutes to go.",
+      "generatedAt": "2026-12-26T07:16:08.878Z",
+      "requestId": "VGZwmAPRnULex6TFUBp7"
+    },
+    "voice/default/race-marks/minutes-40-01.mp3": {
+      "hash": "a5442bb4d2436703",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Forty minutes to go.",
+      "generatedAt": "2026-12-26T07:16:09.534Z",
+      "requestId": "ikXUS3uZhpY1GgcVC0NH"
+    },
+    "voice/default/race-marks/minutes-30-01.mp3": {
+      "hash": "86e052c6946f2a6f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Thirty minutes to go.",
+      "generatedAt": "2026-12-26T07:16:10.272Z",
+      "requestId": "UVAUTdgp1eJnzZ5DmEVx"
+    },
+    "voice/default/race-marks/minutes-20-01.mp3": {
+      "hash": "3419ca95bfea56a6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty minutes to go.",
+      "generatedAt": "2026-12-26T07:16:10.968Z",
+      "requestId": "VTVgtLTVVEodHWsiQ4Hw"
+    },
+    "voice/default/race-marks/minutes-15-01.mp3": {
+      "hash": "6cd65770a7482630",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifteen minutes to go.",
+      "generatedAt": "2026-12-26T07:16:11.847Z",
+      "requestId": "05JOVMq1Kt1gSfbv7nGc"
+    },
+    "voice/default/race-marks/minutes-10-01.mp3": {
+      "hash": "bd4b148b02c8b1bd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ten minutes to go.",
+      "generatedAt": "2026-12-26T07:16:12.681Z",
+      "requestId": "33Rm051ubROTZf3ajCCP"
+    },
+    "voice/default/race-marks/minutes-5-01.mp3": {
+      "hash": "ddf259e8d66b8917",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Five minutes to go.",
+      "generatedAt": "2026-12-26T07:16:13.460Z",
+      "requestId": "d8eMSLoB3CFn6dzeGkEO"
+    },
+    "voice/default/race-marks/halfway-01.mp3": {
+      "hash": "310587b220074881",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're about halfway through the race.",
+      "generatedAt": "2026-12-26T07:16:14.246Z",
+      "requestId": "jcVY9vhYL9duUOUvbUok"
+    },
+    "voice/default/race-hours/hours-23-01.mp3": {
+      "hash": "c22fec2f1234db94",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty three hours to go.",
+      "generatedAt": "2026-12-26T07:17:49.446Z",
+      "requestId": "NxweCN3hanWRIvOwaHdk"
+    },
+    "voice/default/race-hours/hours-22-01.mp3": {
+      "hash": "edd6fd62c6179dd0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty two hours to go.",
+      "generatedAt": "2026-12-26T07:17:50.289Z",
+      "requestId": "jXUIbB1UWj6ifV6HFJzD"
+    },
+    "voice/default/race-hours/hours-21-01.mp3": {
+      "hash": "7e29fae5dc7bdeb4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty one hours to go.",
+      "generatedAt": "2026-12-26T07:17:51.061Z",
+      "requestId": "2PUUBJQNolEii2noDNfO"
+    },
+    "voice/default/race-hours/hours-20-01.mp3": {
+      "hash": "5b10169a99da24eb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty hours to go.",
+      "generatedAt": "2026-12-26T07:17:51.772Z",
+      "requestId": "0ELqyIV8b3wy8tGQf7Uy"
+    },
+    "voice/default/race-hours/hours-19-01.mp3": {
+      "hash": "41b825a16a20c144",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Nineteen hours to go.",
+      "generatedAt": "2026-12-26T07:17:52.640Z",
+      "requestId": "0MaHXTJXsNePxsDLhP9n"
+    },
+    "voice/default/race-hours/hours-18-01.mp3": {
+      "hash": "ae98cb3fe8476de6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eighteen hours to go.",
+      "generatedAt": "2026-12-26T07:17:53.245Z",
+      "requestId": "VBpBNKElJ8CBUBtkmjx4"
+    },
+    "voice/default/race-hours/hours-17-01.mp3": {
+      "hash": "f3eeafde1c860efe",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Seventeen hours to go.",
+      "generatedAt": "2026-12-26T07:17:54.112Z",
+      "requestId": "1jcfHuSxvzVeLMO7LlFZ"
+    },
+    "voice/default/race-hours/hours-16-01.mp3": {
+      "hash": "a8e2a351487c7bbb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Sixteen hours to go.",
+      "generatedAt": "2026-12-26T07:17:54.814Z",
+      "requestId": "6JNSQMhHWmMQbTmgejrU"
+    },
+    "voice/default/race-hours/hours-15-01.mp3": {
+      "hash": "d9a08e683dcad14f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifteen hours to go.",
+      "generatedAt": "2026-12-26T07:17:55.585Z",
+      "requestId": "vnEMgex7KqdrOkQmrl7D"
+    },
+    "voice/default/race-hours/hours-14-01.mp3": {
+      "hash": "58e85560967b9d54",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fourteen hours to go.",
+      "generatedAt": "2026-12-26T07:17:56.419Z",
+      "requestId": "mM3LPyhCIVA9dmfG25Kd"
+    },
+    "voice/default/race-hours/hours-13-01.mp3": {
+      "hash": "ed653be935a2064c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Thirteen hours to go.",
+      "generatedAt": "2026-12-26T07:17:57.189Z",
+      "requestId": "7nsHkhxGWqsGbDZ0iEhP"
+    },
+    "voice/default/race-hours/hours-12-01.mp3": {
+      "hash": "ea32139f127cceb2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twelve hours to go.",
+      "generatedAt": "2026-12-26T07:17:58.302Z",
+      "requestId": "fURTS0lkt3TC9ChfaKSe"
+    },
+    "voice/default/race-hours/hours-11-01.mp3": {
+      "hash": "1e8a39fc3afa471f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eleven hours to go.",
+      "generatedAt": "2026-12-26T07:17:59.067Z",
+      "requestId": "y44I7YXbFXIiYiDgFklw"
+    },
+    "voice/default/race-hours/hours-10-01.mp3": {
+      "hash": "903671317435f477",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ten hours to go.",
+      "generatedAt": "2026-12-26T07:17:59.750Z",
+      "requestId": "NNQ1Y7mbDxGJXUTcGRVU"
+    },
+    "voice/default/race-hours/hours-9-01.mp3": {
+      "hash": "74e52938714601ca",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Nine hours to go.",
+      "generatedAt": "2026-12-26T07:18:00.559Z",
+      "requestId": "alsFuY0EUFWAPp3ptQlO"
+    },
+    "voice/default/race-hours/hours-8-01.mp3": {
+      "hash": "281eafe02fd707b0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eight hours to go.",
+      "generatedAt": "2026-12-26T07:18:01.254Z",
+      "requestId": "vSDZzXWaOzGHKlKq0szX"
+    },
+    "voice/default/race-hours/hours-7-01.mp3": {
+      "hash": "f68c89b60185c04a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Seven hours to go.",
+      "generatedAt": "2026-12-26T07:18:01.956Z",
+      "requestId": "SKBYebJYcXc7aUpluZtJ"
+    },
+    "voice/default/race-hours/hours-6-01.mp3": {
+      "hash": "7e3b761f29d47615",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Six hours to go.",
+      "generatedAt": "2026-12-26T07:18:02.809Z",
+      "requestId": "wiMESPy4oxm5PPOrqTgo"
+    },
+    "voice/default/race-hours/hours-5-01.mp3": {
+      "hash": "6dc0a8b4c594144b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Five hours to go.",
+      "generatedAt": "2026-12-26T07:18:03.696Z",
+      "requestId": "dysCzFcWKLrphVmPec7R"
+    },
+    "voice/default/race-hours/hours-4-01.mp3": {
+      "hash": "b884d08aaaf2689f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Four hours to go.",
+      "generatedAt": "2026-12-26T07:18:04.498Z",
+      "requestId": "P0MUYilVWBGg1S0KLuaV"
+    },
+    "voice/default/race-hours/hours-3-01.mp3": {
+      "hash": "5482961ac36d522e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three hours to go.",
+      "generatedAt": "2026-12-26T07:18:05.155Z",
+      "requestId": "yXi0jD8nJ1WoEISR3E2S"
+    },
+    "voice/default/race-hours/hours-2-01.mp3": {
+      "hash": "ad44217afc204d45",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two hours to go.",
+      "generatedAt": "2026-12-26T07:18:05.966Z",
+      "requestId": "ZZvyjA89oj6STHK9ESaQ"
+    },
+    "voice/default/race-hours/hours-1-01.mp3": {
+      "hash": "2dbc8adba72a8c55",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "One hour to go.",
+      "generatedAt": "2026-12-26T07:18:06.721Z",
+      "requestId": "yxGjrIi7zz0tKCXrG20k"
+    },
+    "voice/shawn/race-marks/laps-400-01.mp3": {
+      "hash": "908a453a4d3b20d6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Four hundred laps to go.",
+      "generatedAt": "2026-12-26T07:18:06.844Z",
+      "requestId": "BNdlA0uGNJtkrfr36TgS"
+    },
+    "voice/shawn/race-marks/laps-300-01.mp3": {
+      "hash": "d08f7312c0f196e7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three hundred laps to go.",
+      "generatedAt": "2026-12-26T07:18:06.872Z",
+      "requestId": "hJ1VSa0oPqdZTjXUkpHG"
+    },
+    "voice/shawn/race-marks/laps-200-01.mp3": {
+      "hash": "fc6f2246eb3db903",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two hundred laps to go.",
+      "generatedAt": "2026-12-26T07:18:06.897Z",
+      "requestId": "fh7uhTfiVKsLWTCc3ti3"
+    },
+    "voice/shawn/race-marks/laps-100-01.mp3": {
+      "hash": "e46c01b8f379889b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "One hundred laps to go.",
+      "generatedAt": "2026-12-26T07:18:06.921Z",
+      "requestId": "2J29XxeDJXdZspV6v1rW"
+    },
+    "voice/shawn/race-marks/laps-50-01.mp3": {
+      "hash": "fc634ce9be43bfe3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifty laps to go.",
+      "generatedAt": "2026-12-26T07:18:06.944Z",
+      "requestId": "kUDWHft0OQdoSVyBwjSZ"
+    },
+    "voice/shawn/race-marks/laps-25-01.mp3": {
+      "hash": "9efba17725161fb5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty five laps to go.",
+      "generatedAt": "2026-12-26T07:18:06.969Z",
+      "requestId": "hhVL21zFt0NZVrod2BDn"
+    },
+    "voice/shawn/race-marks/laps-20-01.mp3": {
+      "hash": "fd9dfa3d70ebd757",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty laps to go.",
+      "generatedAt": "2026-12-26T07:18:06.992Z",
+      "requestId": "iPFWoITUR83GpVIr7lTV"
+    },
+    "voice/shawn/race-marks/laps-15-01.mp3": {
+      "hash": "e94587a13e1a2bdd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifteen laps to go.",
+      "generatedAt": "2026-12-26T07:18:07.016Z",
+      "requestId": "Yg6Oj7O3lpNtjUXpGt7W"
+    },
+    "voice/shawn/race-marks/laps-10-01.mp3": {
+      "hash": "b3df101010b05efc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ten laps to go.",
+      "generatedAt": "2026-12-26T07:18:07.041Z",
+      "requestId": "WcC1Us2e6gzWV1abPrCK"
+    },
+    "voice/shawn/race-marks/laps-5-01.mp3": {
+      "hash": "0710b1b3f15dd60b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Five laps to go.",
+      "generatedAt": "2026-12-26T07:18:07.067Z",
+      "requestId": "NgDbcyiDuK5AQwYk0WHP"
+    },
+    "voice/shawn/race-marks/laps-3-01.mp3": {
+      "hash": "0b1d4149c0334d07",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three laps to go.",
+      "generatedAt": "2026-12-26T07:18:07.090Z",
+      "requestId": "HG3wxmDDiWrfGa3WCLfP"
+    },
+    "voice/shawn/race-marks/laps-2-01.mp3": {
+      "hash": "1bbdcf0142aeecec",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two laps to go.",
+      "generatedAt": "2026-12-26T07:18:07.117Z",
+      "requestId": "VqqiFqy15BSWxs917bgh"
+    },
+    "voice/shawn/race-marks/minutes-50-01.mp3": {
+      "hash": "f64341168eacbed3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifty minutes to go.",
+      "generatedAt": "2026-12-26T07:18:07.140Z",
+      "requestId": "VGZwmAPRnULex6TFUBp7"
+    },
+    "voice/shawn/race-marks/minutes-40-01.mp3": {
+      "hash": "a5442bb4d2436703",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Forty minutes to go.",
+      "generatedAt": "2026-12-26T07:18:07.163Z",
+      "requestId": "ikXUS3uZhpY1GgcVC0NH"
+    },
+    "voice/shawn/race-marks/minutes-30-01.mp3": {
+      "hash": "86e052c6946f2a6f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Thirty minutes to go.",
+      "generatedAt": "2026-12-26T07:18:07.184Z",
+      "requestId": "UVAUTdgp1eJnzZ5DmEVx"
+    },
+    "voice/shawn/race-marks/minutes-20-01.mp3": {
+      "hash": "3419ca95bfea56a6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty minutes to go.",
+      "generatedAt": "2026-12-26T07:18:07.206Z",
+      "requestId": "VTVgtLTVVEodHWsiQ4Hw"
+    },
+    "voice/shawn/race-marks/minutes-15-01.mp3": {
+      "hash": "6cd65770a7482630",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifteen minutes to go.",
+      "generatedAt": "2026-12-26T07:18:07.229Z",
+      "requestId": "05JOVMq1Kt1gSfbv7nGc"
+    },
+    "voice/shawn/race-marks/minutes-10-01.mp3": {
+      "hash": "bd4b148b02c8b1bd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ten minutes to go.",
+      "generatedAt": "2026-12-26T07:18:07.252Z",
+      "requestId": "33Rm051ubROTZf3ajCCP"
+    },
+    "voice/shawn/race-marks/minutes-5-01.mp3": {
+      "hash": "ddf259e8d66b8917",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Five minutes to go.",
+      "generatedAt": "2026-12-26T07:18:07.275Z",
+      "requestId": "d8eMSLoB3CFn6dzeGkEO"
+    },
+    "voice/shawn/race-marks/halfway-01.mp3": {
+      "hash": "c7b5a03e64a33597",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "That's halfway.",
+      "generatedAt": "2026-12-26T07:18:07.874Z",
+      "requestId": "A5GUTHqeaTqZw6XPbeHC"
+    },
+    "voice/shawn/race-hours/hours-23-01.mp3": {
+      "hash": "c22fec2f1234db94",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty three hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.166Z",
+      "requestId": "NxweCN3hanWRIvOwaHdk"
+    },
+    "voice/shawn/race-hours/hours-22-01.mp3": {
+      "hash": "edd6fd62c6179dd0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty two hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.196Z",
+      "requestId": "jXUIbB1UWj6ifV6HFJzD"
+    },
+    "voice/shawn/race-hours/hours-21-01.mp3": {
+      "hash": "7e29fae5dc7bdeb4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty one hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.224Z",
+      "requestId": "2PUUBJQNolEii2noDNfO"
+    },
+    "voice/shawn/race-hours/hours-20-01.mp3": {
+      "hash": "5b10169a99da24eb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.248Z",
+      "requestId": "0ELqyIV8b3wy8tGQf7Uy"
+    },
+    "voice/shawn/race-hours/hours-19-01.mp3": {
+      "hash": "41b825a16a20c144",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Nineteen hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.272Z",
+      "requestId": "0MaHXTJXsNePxsDLhP9n"
+    },
+    "voice/shawn/race-hours/hours-18-01.mp3": {
+      "hash": "ae98cb3fe8476de6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eighteen hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.303Z",
+      "requestId": "VBpBNKElJ8CBUBtkmjx4"
+    },
+    "voice/shawn/race-hours/hours-17-01.mp3": {
+      "hash": "f3eeafde1c860efe",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Seventeen hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.326Z",
+      "requestId": "1jcfHuSxvzVeLMO7LlFZ"
+    },
+    "voice/shawn/race-hours/hours-16-01.mp3": {
+      "hash": "a8e2a351487c7bbb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Sixteen hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.349Z",
+      "requestId": "6JNSQMhHWmMQbTmgejrU"
+    },
+    "voice/shawn/race-hours/hours-15-01.mp3": {
+      "hash": "d9a08e683dcad14f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifteen hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.375Z",
+      "requestId": "vnEMgex7KqdrOkQmrl7D"
+    },
+    "voice/shawn/race-hours/hours-14-01.mp3": {
+      "hash": "58e85560967b9d54",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fourteen hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.398Z",
+      "requestId": "mM3LPyhCIVA9dmfG25Kd"
+    },
+    "voice/shawn/race-hours/hours-13-01.mp3": {
+      "hash": "ed653be935a2064c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Thirteen hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.421Z",
+      "requestId": "7nsHkhxGWqsGbDZ0iEhP"
+    },
+    "voice/shawn/race-hours/hours-12-01.mp3": {
+      "hash": "ea32139f127cceb2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twelve hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.445Z",
+      "requestId": "fURTS0lkt3TC9ChfaKSe"
+    },
+    "voice/shawn/race-hours/hours-11-01.mp3": {
+      "hash": "1e8a39fc3afa471f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eleven hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.473Z",
+      "requestId": "y44I7YXbFXIiYiDgFklw"
+    },
+    "voice/shawn/race-hours/hours-10-01.mp3": {
+      "hash": "903671317435f477",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ten hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.501Z",
+      "requestId": "NNQ1Y7mbDxGJXUTcGRVU"
+    },
+    "voice/shawn/race-hours/hours-9-01.mp3": {
+      "hash": "74e52938714601ca",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Nine hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.524Z",
+      "requestId": "alsFuY0EUFWAPp3ptQlO"
+    },
+    "voice/shawn/race-hours/hours-8-01.mp3": {
+      "hash": "281eafe02fd707b0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eight hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.551Z",
+      "requestId": "vSDZzXWaOzGHKlKq0szX"
+    },
+    "voice/shawn/race-hours/hours-7-01.mp3": {
+      "hash": "f68c89b60185c04a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Seven hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.579Z",
+      "requestId": "SKBYebJYcXc7aUpluZtJ"
+    },
+    "voice/shawn/race-hours/hours-6-01.mp3": {
+      "hash": "7e3b761f29d47615",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Six hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.603Z",
+      "requestId": "wiMESPy4oxm5PPOrqTgo"
+    },
+    "voice/shawn/race-hours/hours-5-01.mp3": {
+      "hash": "6dc0a8b4c594144b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Five hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.625Z",
+      "requestId": "dysCzFcWKLrphVmPec7R"
+    },
+    "voice/shawn/race-hours/hours-4-01.mp3": {
+      "hash": "b884d08aaaf2689f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Four hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.648Z",
+      "requestId": "P0MUYilVWBGg1S0KLuaV"
+    },
+    "voice/shawn/race-hours/hours-3-01.mp3": {
+      "hash": "5482961ac36d522e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.670Z",
+      "requestId": "yXi0jD8nJ1WoEISR3E2S"
+    },
+    "voice/shawn/race-hours/hours-2-01.mp3": {
+      "hash": "ad44217afc204d45",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two hours to go.",
+      "generatedAt": "2026-12-26T07:19:20.691Z",
+      "requestId": "ZZvyjA89oj6STHK9ESaQ"
+    },
+    "voice/shawn/race-hours/hours-1-01.mp3": {
+      "hash": "2dbc8adba72a8c55",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "One hour to go.",
+      "generatedAt": "2026-12-26T07:19:20.713Z",
+      "requestId": "yxGjrIi7zz0tKCXrG20k"
+    },
+    "voice/default/race-halfway/about-laps-30-01.mp3": {
+      "hash": "bac098f6e3d86ba5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about thirty laps left.",
+      "generatedAt": "2026-12-26T07:16:42.815Z",
+      "requestId": "FeFfhsVHCSyYGTBsH1Xn"
+    },
+    "voice/default/race-halfway/about-laps-35-01.mp3": {
+      "hash": "ad46e6949fa68389",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about thirty five laps left.",
+      "generatedAt": "2026-12-26T07:16:43.945Z",
+      "requestId": "MUtpLZBlb9jWZLcWvZyy"
+    },
+    "voice/default/race-halfway/about-laps-40-01.mp3": {
+      "hash": "d7d36fa21e2a998d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about forty laps left.",
+      "generatedAt": "2026-12-26T07:16:45.014Z",
+      "requestId": "AeOpVHWGOgeAMcNFZezj"
+    },
+    "voice/default/race-halfway/about-laps-45-01.mp3": {
+      "hash": "e4c92f0470028e8b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about forty five laps left.",
+      "generatedAt": "2026-12-26T07:16:46.013Z",
+      "requestId": "bUHA7S5LNUxQo1W4yi1F"
+    },
+    "voice/default/race-halfway/about-laps-50-01.mp3": {
+      "hash": "82c184be7aa55d07",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about fifty laps left.",
+      "generatedAt": "2026-12-26T07:16:46.964Z",
+      "requestId": "TVtqhaSNfDRBoUndfhQ9"
+    },
+    "voice/default/race-halfway/about-laps-60-01.mp3": {
+      "hash": "fa03e8ff56754c73",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about sixty laps left.",
+      "generatedAt": "2026-12-26T07:16:48.598Z",
+      "requestId": "XnyE3FwTXsK13U08nKjg"
+    },
+    "voice/default/race-halfway/about-laps-70-01.mp3": {
+      "hash": "43ea2f81c97253d9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about seventy laps left.",
+      "generatedAt": "2026-12-26T07:16:49.633Z",
+      "requestId": "C15ddhQ7TrjFCpsWpkrG"
+    },
+    "voice/default/race-halfway/about-laps-80-01.mp3": {
+      "hash": "ec7787362d2752ac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about eighty laps left.",
+      "generatedAt": "2026-12-26T07:16:50.585Z",
+      "requestId": "IKbAM5tGEoCxzWvzICcN"
+    },
+    "voice/default/race-halfway/about-laps-90-01.mp3": {
+      "hash": "eacfd342327f9ac8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about ninety laps left.",
+      "generatedAt": "2026-12-26T07:16:51.486Z",
+      "requestId": "mh6UmIiyhlgXsM0wJjNf"
+    },
+    "voice/default/race-halfway/about-laps-100-01.mp3": {
+      "hash": "011e06847ee917e6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about a hundred laps left.",
+      "generatedAt": "2026-12-26T07:16:52.335Z",
+      "requestId": "yJZvRrA8yT2hz9JJpSQs"
+    },
+    "voice/default/race-halfway/about-laps-125-01.mp3": {
+      "hash": "1041a190944e604f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about a hundred and twenty five laps left.",
+      "generatedAt": "2026-12-26T07:16:53.560Z",
+      "requestId": "1e2lRGgAJyjLHtYGyYHB"
+    },
+    "voice/default/race-halfway/about-laps-150-01.mp3": {
+      "hash": "7f3124947ef0f72f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about a hundred and fifty laps left.",
+      "generatedAt": "2026-12-26T07:16:54.560Z",
+      "requestId": "DyVBry2RrBR3OamsARtN"
+    },
+    "voice/default/race-halfway/about-laps-175-01.mp3": {
+      "hash": "d823e6b0d7ab005a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about a hundred and seventy five laps left.",
+      "generatedAt": "2026-12-26T07:16:55.915Z",
+      "requestId": "NJLarVbmc8KejlXgXkYH"
+    },
+    "voice/default/race-halfway/about-laps-200-01.mp3": {
+      "hash": "359510ea177f67de",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about two hundred laps left.",
+      "generatedAt": "2026-12-26T07:16:57.024Z",
+      "requestId": "VZofB22ftkGwvrtiQfzv"
+    },
+    "voice/default/race-halfway/about-laps-300-01.mp3": {
+      "hash": "38770c8c32aa878c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about three hundred laps left.",
+      "generatedAt": "2026-12-26T07:16:58.046Z",
+      "requestId": "sq9U6G7g7xzuPyfIaW03"
+    },
+    "voice/default/race-halfway/about-laps-400-01.mp3": {
+      "hash": "f0a587cb096cdace",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about four hundred laps left.",
+      "generatedAt": "2026-12-26T07:16:59.109Z",
+      "requestId": "0NBfybW2QYPUlTu0vdXH"
+    },
+    "voice/default/race-halfway/about-minutes-5-01.mp3": {
+      "hash": "19962adaa2074b6b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about five minutes left.",
+      "generatedAt": "2026-12-26T07:17:00.011Z",
+      "requestId": "GUrzZHJFsWBlbPZhNrxh"
+    },
+    "voice/default/race-halfway/about-minutes-6-01.mp3": {
+      "hash": "26c4e1bfd97e7a5d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about six minutes left.",
+      "generatedAt": "2026-12-26T07:17:00.991Z",
+      "requestId": "74ZeevzKvEFeaLdjvVMk"
+    },
+    "voice/default/race-halfway/about-minutes-7-01.mp3": {
+      "hash": "b876bfd4a9527e07",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about seven minutes left.",
+      "generatedAt": "2026-12-26T07:17:01.835Z",
+      "requestId": "Mx0PjzCjjTmNhfqQnOMY"
+    },
+    "voice/default/race-halfway/about-minutes-8-01.mp3": {
+      "hash": "a8d01b11c4782459",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about eight minutes left.",
+      "generatedAt": "2026-12-26T07:17:02.748Z",
+      "requestId": "repHTGV03AXNCwGO2ese"
+    },
+    "voice/default/race-halfway/about-minutes-9-01.mp3": {
+      "hash": "4eda62411cf6f49f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about nine minutes left.",
+      "generatedAt": "2026-12-26T07:17:03.619Z",
+      "requestId": "mjDygQjiED5DhKjFsJdu"
+    },
+    "voice/default/race-halfway/about-minutes-10-01.mp3": {
+      "hash": "057416ef5345f829",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about ten minutes left.",
+      "generatedAt": "2026-12-26T07:17:04.431Z",
+      "requestId": "jYSYRJdXYfItRDKww9Vo"
+    },
+    "voice/default/race-halfway/about-minutes-11-01.mp3": {
+      "hash": "bc8f2f804cd96b11",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about eleven minutes left.",
+      "generatedAt": "2026-12-26T07:17:05.565Z",
+      "requestId": "2UZhMBO5NDSsAhIYrDdm"
+    },
+    "voice/default/race-halfway/about-minutes-12-01.mp3": {
+      "hash": "4048dcc8b45b9143",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twelve minutes left.",
+      "generatedAt": "2026-12-26T07:17:06.498Z",
+      "requestId": "Jmw1QP4NjuRJcwmhhLzg"
+    },
+    "voice/default/race-halfway/about-minutes-13-01.mp3": {
+      "hash": "e254c59536f5c109",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about thirteen minutes left.",
+      "generatedAt": "2026-12-26T07:17:07.485Z",
+      "requestId": "1x5ksh1Qmt1FCBdvvq9T"
+    },
+    "voice/default/race-halfway/about-minutes-14-01.mp3": {
+      "hash": "c7e9f5ef3f607194",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about fourteen minutes left.",
+      "generatedAt": "2026-12-26T07:17:08.582Z",
+      "requestId": "uzBL00Uve81r9BXaA8Ii"
+    },
+    "voice/default/race-halfway/about-minutes-15-01.mp3": {
+      "hash": "ec5893ffe57c14e5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about fifteen minutes left.",
+      "generatedAt": "2026-12-26T07:17:09.604Z",
+      "requestId": "ztoHAMgQiR8PFxqr5S2Z"
+    },
+    "voice/default/race-halfway/about-minutes-16-01.mp3": {
+      "hash": "407c2a5c2fa3026b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about sixteen minutes left.",
+      "generatedAt": "2026-12-26T07:17:10.711Z",
+      "requestId": "oe8uS63L1w4MJtEsW5Pl"
+    },
+    "voice/default/race-halfway/about-minutes-17-01.mp3": {
+      "hash": "d70f9e49b9f9eacd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about seventeen minutes left.",
+      "generatedAt": "2026-12-26T07:17:11.733Z",
+      "requestId": "kbRiD67sTzYqit8tIT1m"
+    },
+    "voice/default/race-halfway/about-minutes-18-01.mp3": {
+      "hash": "4bc9942382d077b8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about eighteen minutes left.",
+      "generatedAt": "2026-12-26T07:17:13.609Z",
+      "requestId": "rne53QzlerLGzrFFxsen"
+    },
+    "voice/default/race-halfway/about-minutes-19-01.mp3": {
+      "hash": "ad539c2855e3452f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about nineteen minutes left.",
+      "generatedAt": "2026-12-26T07:17:14.663Z",
+      "requestId": "DL6zqMSPmL0VMD1mt4IH"
+    },
+    "voice/default/race-halfway/about-minutes-20-01.mp3": {
+      "hash": "e3b41840fd203938",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty minutes left.",
+      "generatedAt": "2026-12-26T07:17:15.486Z",
+      "requestId": "9VAcrgdfwFBFx6ITYall"
+    },
+    "voice/default/race-halfway/about-minutes-21-01.mp3": {
+      "hash": "860b429add0000c6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty one minutes left.",
+      "generatedAt": "2026-12-26T07:17:16.722Z",
+      "requestId": "trPmMr0oJZeX6oEEFum7"
+    },
+    "voice/default/race-halfway/about-minutes-22-01.mp3": {
+      "hash": "126993e4a491f133",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty two minutes left.",
+      "generatedAt": "2026-12-26T07:17:17.730Z",
+      "requestId": "oZdrwPswPGhUqPqPAyf7"
+    },
+    "voice/default/race-halfway/about-minutes-23-01.mp3": {
+      "hash": "aa5069abc834c1aa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty three minutes left.",
+      "generatedAt": "2026-12-26T07:17:18.992Z",
+      "requestId": "DCKkMwUmf5JtIgPxIwNM"
+    },
+    "voice/default/race-halfway/about-minutes-24-01.mp3": {
+      "hash": "779e180cf4f68c3c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty four minutes left.",
+      "generatedAt": "2026-12-26T07:17:20.047Z",
+      "requestId": "MugdEJDMMJNvhTOzaogP"
+    },
+    "voice/default/race-halfway/about-minutes-25-01.mp3": {
+      "hash": "aef105de04f02a91",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty five minutes left.",
+      "generatedAt": "2026-12-26T07:17:21.142Z",
+      "requestId": "zTive3LWP048MaOz88Fd"
+    },
+    "voice/default/race-halfway/about-minutes-26-01.mp3": {
+      "hash": "02b34050d8e1f4c3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty six minutes left.",
+      "generatedAt": "2026-12-26T07:17:22.204Z",
+      "requestId": "DDeMQKPmkmeND9bkhn9T"
+    },
+    "voice/default/race-halfway/about-minutes-27-01.mp3": {
+      "hash": "e92650d11742c1dd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty seven minutes left.",
+      "generatedAt": "2026-12-26T07:17:23.462Z",
+      "requestId": "b13MWFPKEgk5Z6x65Ac8"
+    },
+    "voice/default/race-halfway/about-minutes-28-01.mp3": {
+      "hash": "8cf0e1803642e81c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty eight minutes left.",
+      "generatedAt": "2026-12-26T07:17:24.781Z",
+      "requestId": "CpXGRiuTpHEKImOR1aem"
+    },
+    "voice/default/race-halfway/about-minutes-29-01.mp3": {
+      "hash": "1e560dfb2bea9024",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twenty nine minutes left.",
+      "generatedAt": "2026-12-26T07:17:26.057Z",
+      "requestId": "oAA2bs8dAPd4N30BjWzm"
+    },
+    "voice/default/race-halfway/about-minutes-30-01.mp3": {
+      "hash": "2de49f8718595306",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about thirty minutes left.",
+      "generatedAt": "2026-12-26T07:17:27.048Z",
+      "requestId": "8Up0wa95JGVnuHy8LP2i"
+    },
+    "voice/default/race-halfway/about-minutes-35-01.mp3": {
+      "hash": "5f9574416e7b9b51",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about thirty five minutes left.",
+      "generatedAt": "2026-12-26T07:17:28.129Z",
+      "requestId": "Dm3jahyN5SWOWBT7EgqO"
+    },
+    "voice/default/race-halfway/about-minutes-40-01.mp3": {
+      "hash": "aa8c849d0d557261",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about forty minutes left.",
+      "generatedAt": "2026-12-26T07:17:29.017Z",
+      "requestId": "laAyF7R3sO2YS8ggJoxl"
+    },
+    "voice/default/race-halfway/about-minutes-45-01.mp3": {
+      "hash": "4655546e9cbc4d66",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about forty five minutes left.",
+      "generatedAt": "2026-12-26T07:17:30.055Z",
+      "requestId": "4B7feeQPVN51klTxTSI1"
+    },
+    "voice/default/race-halfway/about-minutes-50-01.mp3": {
+      "hash": "395dcb56484121fd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about fifty minutes left.",
+      "generatedAt": "2026-12-26T07:17:30.975Z",
+      "requestId": "R6f8hcrUBh8imsHdYqON"
+    },
+    "voice/default/race-halfway/about-minutes-55-01.mp3": {
+      "hash": "42dbaef3b239d072",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about fifty five minutes left.",
+      "generatedAt": "2026-12-26T07:17:31.969Z",
+      "requestId": "dBnMeRiTE0hASTL8EOM2"
+    },
+    "voice/default/race-halfway/about-minutes-60-01.mp3": {
+      "hash": "9223c35346b1a717",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about an hour left.",
+      "generatedAt": "2026-12-26T07:17:32.853Z",
+      "requestId": "XWhGaAnmmk4yL6gzVYiH"
+    },
+    "voice/default/race-halfway/about-minutes-75-01.mp3": {
+      "hash": "debee0c64b6b373c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about an hour and a quarter left.",
+      "generatedAt": "2026-12-26T07:17:33.894Z",
+      "requestId": "BtYjX44naNVcQ9F7uK2a"
+    },
+    "voice/default/race-halfway/about-minutes-90-01.mp3": {
+      "hash": "bb247898f6c1773d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about an hour and a half left.",
+      "generatedAt": "2026-12-26T07:17:34.901Z",
+      "requestId": "rmxxQnI4fzAzqDGiBfSe"
+    },
+    "voice/default/race-halfway/about-minutes-105-01.mp3": {
+      "hash": "105725d42606a850",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about an hour and three quarters left.",
+      "generatedAt": "2026-12-26T07:17:36.017Z",
+      "requestId": "aW83VXgon1lrAjjltqdY"
+    },
+    "voice/default/race-halfway/about-minutes-120-01.mp3": {
+      "hash": "5575c1e74206f9aa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about two hours left.",
+      "generatedAt": "2026-12-26T07:17:37.020Z",
+      "requestId": "RyYaS5u1qonN5BUHFxRn"
+    },
+    "voice/default/race-halfway/about-minutes-150-01.mp3": {
+      "hash": "1f1737cb52f7a1e0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about two and a half hours left.",
+      "generatedAt": "2026-12-26T07:17:38.198Z",
+      "requestId": "kSmdS8ZBFTjPGWuyPqIc"
+    },
+    "voice/default/race-halfway/about-minutes-180-01.mp3": {
+      "hash": "24a61941ebb97489",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about three hours left.",
+      "generatedAt": "2026-12-26T07:17:38.995Z",
+      "requestId": "dIO7vevaWJ4PjwgzpPZf"
+    },
+    "voice/default/race-halfway/about-minutes-210-01.mp3": {
+      "hash": "4dd362e6aa3ad2f8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about three and a half hours left.",
+      "generatedAt": "2026-12-26T07:17:40.028Z",
+      "requestId": "jH8Jxa8rmNA7592SSChh"
+    },
+    "voice/default/race-halfway/about-minutes-240-01.mp3": {
+      "hash": "ddcf5dd43ad9e5b2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about four hours left.",
+      "generatedAt": "2026-12-26T07:17:40.931Z",
+      "requestId": "QquGJFMUnXqeNMyGg0cB"
+    },
+    "voice/default/race-halfway/about-minutes-300-01.mp3": {
+      "hash": "d6ad87e0ea3f58d5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about five hours left.",
+      "generatedAt": "2026-12-26T07:17:41.903Z",
+      "requestId": "FYH6kNXtLxT1GQouEI9d"
+    },
+    "voice/default/race-halfway/about-minutes-360-01.mp3": {
+      "hash": "908d379aa49745da",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about six hours left.",
+      "generatedAt": "2026-12-26T07:17:42.946Z",
+      "requestId": "94xTyKTN8S21wkqUsDI7"
+    },
+    "voice/default/race-halfway/about-minutes-420-01.mp3": {
+      "hash": "574aae9f309f1a01",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about seven hours left.",
+      "generatedAt": "2026-12-26T07:17:43.774Z",
+      "requestId": "h4d2MsCHJRrf7mkLSZgp"
+    },
+    "voice/default/race-halfway/about-minutes-480-01.mp3": {
+      "hash": "c29823c2b2f33548",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about eight hours left.",
+      "generatedAt": "2026-12-26T07:17:44.687Z",
+      "requestId": "oRGTsndDJVKWC1Wz9MIo"
+    },
+    "voice/default/race-halfway/about-minutes-540-01.mp3": {
+      "hash": "4f82706c8c66b889",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about nine hours left.",
+      "generatedAt": "2026-12-26T07:17:45.635Z",
+      "requestId": "282Izo05YRlfVpLtM1lb"
+    },
+    "voice/default/race-halfway/about-minutes-600-01.mp3": {
+      "hash": "174a276bde454ba9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about ten hours left.",
+      "generatedAt": "2026-12-26T07:17:46.651Z",
+      "requestId": "bmjTyKhcis7dspT1MKZq"
+    },
+    "voice/default/race-halfway/about-minutes-660-01.mp3": {
+      "hash": "2134c05485fa3edd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about eleven hours left.",
+      "generatedAt": "2026-12-26T07:17:47.662Z",
+      "requestId": "Ku6Fi3NGUHza7SCfH4ZA"
+    },
+    "voice/default/race-halfway/about-minutes-720-01.mp3": {
+      "hash": "59aaa651c27df574",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have about twelve hours left.",
+      "generatedAt": "2026-12-26T07:17:48.700Z",
+      "requestId": "zGTzBDbEDU7rKoRoeOVg"
+    },
+    "voice/shawn/race-halfway/about-laps-30-01.mp3": {
+      "hash": "b885e31d7ec68b5b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About thirty laps left.",
+      "generatedAt": "2026-12-26T07:18:30.802Z",
+      "requestId": "CfZbe8vTwMECLXm8GDqh"
+    },
+    "voice/shawn/race-halfway/about-laps-35-01.mp3": {
+      "hash": "04d2fc98005461ab",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About thirty five laps left.",
+      "generatedAt": "2026-12-26T07:18:31.645Z",
+      "requestId": "FvOTkX9dYqD5RDYKmf9f"
+    },
+    "voice/shawn/race-halfway/about-laps-40-01.mp3": {
+      "hash": "ed14e817c89f4e1b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About forty laps left.",
+      "generatedAt": "2026-12-26T07:18:32.470Z",
+      "requestId": "bzeHmD85rQLWgrauMAgg"
+    },
+    "voice/shawn/race-halfway/about-laps-45-01.mp3": {
+      "hash": "38328a03a13a9bda",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About forty five laps left.",
+      "generatedAt": "2026-12-26T07:18:33.269Z",
+      "requestId": "qyOxkn061BDYm7wo4N2r"
+    },
+    "voice/shawn/race-halfway/about-laps-50-01.mp3": {
+      "hash": "8cdec8d3f11316e8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About fifty laps left.",
+      "generatedAt": "2026-12-26T07:18:33.997Z",
+      "requestId": "bsBT9TTHnRPx5z4muwni"
+    },
+    "voice/shawn/race-halfway/about-laps-60-01.mp3": {
+      "hash": "612ee85c88927e37",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About sixty laps left.",
+      "generatedAt": "2026-12-26T07:18:34.699Z",
+      "requestId": "jgfd47UOkrAmwP51DKwM"
+    },
+    "voice/shawn/race-halfway/about-laps-70-01.mp3": {
+      "hash": "6994fde8bcf9a0ca",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About seventy laps left.",
+      "generatedAt": "2026-12-26T07:18:35.531Z",
+      "requestId": "U4pFd5BHRCEoCtgiGC4s"
+    },
+    "voice/shawn/race-halfway/about-laps-80-01.mp3": {
+      "hash": "bca9f3ad0754ba39",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About eighty laps left.",
+      "generatedAt": "2026-12-26T07:18:36.280Z",
+      "requestId": "HGqevAbrfOTe3dmYLtcK"
+    },
+    "voice/shawn/race-halfway/about-laps-90-01.mp3": {
+      "hash": "cf7b7299cdf178fa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About ninety laps left.",
+      "generatedAt": "2026-12-26T07:18:36.936Z",
+      "requestId": "krJMl4luvRK6IY2wO9Gi"
+    },
+    "voice/shawn/race-halfway/about-laps-100-01.mp3": {
+      "hash": "15b9cd00b24955c5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About a hundred laps left.",
+      "generatedAt": "2026-12-26T07:18:37.670Z",
+      "requestId": "dxnl8f5pKDjMkbVowWGG"
+    },
+    "voice/shawn/race-halfway/about-laps-125-01.mp3": {
+      "hash": "67e12aacf158643f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About a hundred and twenty five laps left.",
+      "generatedAt": "2026-12-26T07:18:38.685Z",
+      "requestId": "WyGMGhq9wj2QmQ2GZhAZ"
+    },
+    "voice/shawn/race-halfway/about-laps-150-01.mp3": {
+      "hash": "c8aa9fa0f44223a2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About a hundred and fifty laps left.",
+      "generatedAt": "2026-12-26T07:18:39.739Z",
+      "requestId": "Mj5FT4C0DKdX7DtQXtHn"
+    },
+    "voice/shawn/race-halfway/about-laps-175-01.mp3": {
+      "hash": "c282cf3f14f18113",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About a hundred and seventy five laps left.",
+      "generatedAt": "2026-12-26T07:18:40.758Z",
+      "requestId": "DTHeLppLlLQO7ZOkJs0u"
+    },
+    "voice/shawn/race-halfway/about-laps-200-01.mp3": {
+      "hash": "70699cd43adc7827",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About two hundred laps left.",
+      "generatedAt": "2026-12-26T07:18:41.628Z",
+      "requestId": "DTWhUiTU0ZPHusmc5oCa"
+    },
+    "voice/shawn/race-halfway/about-laps-300-01.mp3": {
+      "hash": "d930b46eb4f5eac1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About three hundred laps left.",
+      "generatedAt": "2026-12-26T07:18:42.418Z",
+      "requestId": "m0nHD9VMSiFKpN8XGtfV"
+    },
+    "voice/shawn/race-halfway/about-laps-400-01.mp3": {
+      "hash": "518d1baefed2c7a7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About four hundred laps left.",
+      "generatedAt": "2026-12-26T07:18:43.196Z",
+      "requestId": "sIjGUa6KKuRYaarhpYN0"
+    },
+    "voice/shawn/race-halfway/about-minutes-5-01.mp3": {
+      "hash": "0ee6e4a5e02d3ea9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About five minutes left.",
+      "generatedAt": "2026-12-26T07:18:43.920Z",
+      "requestId": "QDTGuzDmQT1DN501ucBI"
+    },
+    "voice/shawn/race-halfway/about-minutes-6-01.mp3": {
+      "hash": "d5aaf66a963e698e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About six minutes left.",
+      "generatedAt": "2026-12-26T07:18:44.511Z",
+      "requestId": "OlWyuEOs3SkUrlR2XmdZ"
+    },
+    "voice/shawn/race-halfway/about-minutes-7-01.mp3": {
+      "hash": "eebd4754ea7f3e37",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About seven minutes left.",
+      "generatedAt": "2026-12-26T07:18:45.159Z",
+      "requestId": "iYZGBffKbxuT2fQ4AKxT"
+    },
+    "voice/shawn/race-halfway/about-minutes-8-01.mp3": {
+      "hash": "043ba569311820af",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About eight minutes left.",
+      "generatedAt": "2026-12-26T07:18:45.782Z",
+      "requestId": "Oc8CHJSWVp2jp5AkIBHw"
+    },
+    "voice/shawn/race-halfway/about-minutes-9-01.mp3": {
+      "hash": "c9c576a96286a7c5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About nine minutes left.",
+      "generatedAt": "2026-12-26T07:18:46.563Z",
+      "requestId": "2n9NFlCj1z7jcs4DeVkc"
+    },
+    "voice/shawn/race-halfway/about-minutes-10-01.mp3": {
+      "hash": "350f6ab4610d3e5e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About ten minutes left.",
+      "generatedAt": "2026-12-26T07:18:47.299Z",
+      "requestId": "JTw5crejdpUUcjo3W3PA"
+    },
+    "voice/shawn/race-halfway/about-minutes-11-01.mp3": {
+      "hash": "1f1aab40018c5d39",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About eleven minutes left.",
+      "generatedAt": "2026-12-26T07:18:48.104Z",
+      "requestId": "npMY6ItiEXf2JscTGOHr"
+    },
+    "voice/shawn/race-halfway/about-minutes-12-01.mp3": {
+      "hash": "61fc83611e9ff69d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twelve minutes left.",
+      "generatedAt": "2026-12-26T07:18:48.830Z",
+      "requestId": "QFjgotiiH3UWh7JxQ2YT"
+    },
+    "voice/shawn/race-halfway/about-minutes-13-01.mp3": {
+      "hash": "3a8a8a896212f0a6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About thirteen minutes left.",
+      "generatedAt": "2026-12-26T07:18:49.500Z",
+      "requestId": "zfcPjleGk0noBxAKME7n"
+    },
+    "voice/shawn/race-halfway/about-minutes-14-01.mp3": {
+      "hash": "30a7e5a2cc181f7c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About fourteen minutes left.",
+      "generatedAt": "2026-12-26T07:18:50.291Z",
+      "requestId": "IAXDEYBWllzgiLb2d3De"
+    },
+    "voice/shawn/race-halfway/about-minutes-15-01.mp3": {
+      "hash": "841106cee3c11cbe",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About fifteen minutes left.",
+      "generatedAt": "2026-12-26T07:18:51.057Z",
+      "requestId": "sSFKYpNLtJm6UyOCogVx"
+    },
+    "voice/shawn/race-halfway/about-minutes-16-01.mp3": {
+      "hash": "b92d3cb64ba483cf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About sixteen minutes left.",
+      "generatedAt": "2026-12-26T07:18:51.701Z",
+      "requestId": "0uBqAbI9apsvjDQfSfN5"
+    },
+    "voice/shawn/race-halfway/about-minutes-17-01.mp3": {
+      "hash": "a95dd5fbf3288817",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About seventeen minutes left.",
+      "generatedAt": "2026-12-26T07:18:52.517Z",
+      "requestId": "BReUVdGJijUPEXaK1gvF"
+    },
+    "voice/shawn/race-halfway/about-minutes-18-01.mp3": {
+      "hash": "87ce6a4f8d239bf3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About eighteen minutes left.",
+      "generatedAt": "2026-12-26T07:18:53.258Z",
+      "requestId": "bDKwwytSLI3zQbny5jLp"
+    },
+    "voice/shawn/race-halfway/about-minutes-19-01.mp3": {
+      "hash": "151e40749c96fa97",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About nineteen minutes left.",
+      "generatedAt": "2026-12-26T07:18:54.112Z",
+      "requestId": "Z7mR3955AnjXE5XEFMmR"
+    },
+    "voice/shawn/race-halfway/about-minutes-20-01.mp3": {
+      "hash": "ea55fa79ed36889f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty minutes left.",
+      "generatedAt": "2026-12-26T07:18:54.759Z",
+      "requestId": "sIXJcht3WR19rD1lZivd"
+    },
+    "voice/shawn/race-halfway/about-minutes-21-01.mp3": {
+      "hash": "fa2bbf1ddfa0b5d9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty one minutes left.",
+      "generatedAt": "2026-12-26T07:18:55.488Z",
+      "requestId": "Xru21yC73EzFfdQKtRTv"
+    },
+    "voice/shawn/race-halfway/about-minutes-22-01.mp3": {
+      "hash": "ef986b8bd0e2291c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty two minutes left.",
+      "generatedAt": "2026-12-26T07:18:56.179Z",
+      "requestId": "zDHHm88ZAU45bkg9LHa6"
+    },
+    "voice/shawn/race-halfway/about-minutes-23-01.mp3": {
+      "hash": "2a6f1dc8ce473edb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty three minutes left.",
+      "generatedAt": "2026-12-26T07:18:57.096Z",
+      "requestId": "9DmC80swVJDG7WLIOqQ4"
+    },
+    "voice/shawn/race-halfway/about-minutes-24-01.mp3": {
+      "hash": "3059f922e22e72aa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty four minutes left.",
+      "generatedAt": "2026-12-26T07:18:57.910Z",
+      "requestId": "QPUEJgSSU21nyNfVXnfE"
+    },
+    "voice/shawn/race-halfway/about-minutes-25-01.mp3": {
+      "hash": "4767e81544489386",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty five minutes left.",
+      "generatedAt": "2026-12-26T07:18:58.711Z",
+      "requestId": "xrWHTBr7Xm04wZLyd82p"
+    },
+    "voice/shawn/race-halfway/about-minutes-26-01.mp3": {
+      "hash": "203c7c4ce8ae936f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty six minutes left.",
+      "generatedAt": "2026-12-26T07:18:59.561Z",
+      "requestId": "bOfmzbAeWrKdWD38WjFj"
+    },
+    "voice/shawn/race-halfway/about-minutes-27-01.mp3": {
+      "hash": "9dce9a08c8d26f11",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty seven minutes left.",
+      "generatedAt": "2026-12-26T07:19:00.392Z",
+      "requestId": "YidSSK9877XT61b1hmfn"
+    },
+    "voice/shawn/race-halfway/about-minutes-28-01.mp3": {
+      "hash": "0c74fa875efecfbc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty eight minutes left.",
+      "generatedAt": "2026-12-26T07:19:01.209Z",
+      "requestId": "K0xcq4wcOKq9T6hmun4x"
+    },
+    "voice/shawn/race-halfway/about-minutes-29-01.mp3": {
+      "hash": "288997063ca607e2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twenty nine minutes left.",
+      "generatedAt": "2026-12-26T07:19:01.934Z",
+      "requestId": "ble1TO8JSMc6gtsOOipT"
+    },
+    "voice/shawn/race-halfway/about-minutes-30-01.mp3": {
+      "hash": "f1f3781267df08cf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About thirty minutes left.",
+      "generatedAt": "2026-12-26T07:19:02.805Z",
+      "requestId": "PH1hpv4OTOjqzzc9O7Fd"
+    },
+    "voice/shawn/race-halfway/about-minutes-35-01.mp3": {
+      "hash": "66f62289fee96bb4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About thirty five minutes left.",
+      "generatedAt": "2026-12-26T07:19:03.660Z",
+      "requestId": "2J7X7RHx1Fms3K0NzVd6"
+    },
+    "voice/shawn/race-halfway/about-minutes-40-01.mp3": {
+      "hash": "8162ff3ecee91d23",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About forty minutes left.",
+      "generatedAt": "2026-12-26T07:19:04.782Z",
+      "requestId": "L460r4i7wY1tDMIo8ReY"
+    },
+    "voice/shawn/race-halfway/about-minutes-45-01.mp3": {
+      "hash": "6a582788e4090ab4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About forty five minutes left.",
+      "generatedAt": "2026-12-26T07:19:05.491Z",
+      "requestId": "lRWfosLnKV2RqHxevklW"
+    },
+    "voice/shawn/race-halfway/about-minutes-50-01.mp3": {
+      "hash": "0fe19c07022125c8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About fifty minutes left.",
+      "generatedAt": "2026-12-26T07:19:06.138Z",
+      "requestId": "7mjpqBXAHnc6MslwAgN7"
+    },
+    "voice/shawn/race-halfway/about-minutes-55-01.mp3": {
+      "hash": "3d255964e51cd97f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About fifty five minutes left.",
+      "generatedAt": "2026-12-26T07:19:07.016Z",
+      "requestId": "gt1rPY7B6hjteXCpGoP2"
+    },
+    "voice/shawn/race-halfway/about-minutes-60-01.mp3": {
+      "hash": "33bdb9ee3adf6c4f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About an hour left.",
+      "generatedAt": "2026-12-26T07:19:07.582Z",
+      "requestId": "CScu04W4daGl5xX9stm3"
+    },
+    "voice/shawn/race-halfway/about-minutes-75-01.mp3": {
+      "hash": "49d656e46b0d0079",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About an hour and a quarter left.",
+      "generatedAt": "2026-12-26T07:19:08.517Z",
+      "requestId": "hpYgC3QHP1P2AG0cZwCr"
+    },
+    "voice/shawn/race-halfway/about-minutes-90-01.mp3": {
+      "hash": "9c05a04753b11583",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About an hour and a half left.",
+      "generatedAt": "2026-12-26T07:19:09.305Z",
+      "requestId": "kBxvy2AL4OgQp6sSuK9P"
+    },
+    "voice/shawn/race-halfway/about-minutes-105-01.mp3": {
+      "hash": "403e634918f2f904",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About an hour and three quarters left.",
+      "generatedAt": "2026-12-26T07:19:10.193Z",
+      "requestId": "WUmEgYizE35pw8J9BVzM"
+    },
+    "voice/shawn/race-halfway/about-minutes-120-01.mp3": {
+      "hash": "2d77b34f084cfcd5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About two hours left.",
+      "generatedAt": "2026-12-26T07:19:10.873Z",
+      "requestId": "48tda9SkMvNn97Z7nmr1"
+    },
+    "voice/shawn/race-halfway/about-minutes-150-01.mp3": {
+      "hash": "2be2f851d2ee8dfa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About two and a half hours left.",
+      "generatedAt": "2026-12-26T07:19:11.812Z",
+      "requestId": "Ci3k47bGLqOgD4avRmyA"
+    },
+    "voice/shawn/race-halfway/about-minutes-180-01.mp3": {
+      "hash": "5e64e2ec6b9d6e6e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About three hours left.",
+      "generatedAt": "2026-12-26T07:19:12.511Z",
+      "requestId": "heko6IAWrCok8TIZjxQt"
+    },
+    "voice/shawn/race-halfway/about-minutes-210-01.mp3": {
+      "hash": "4d767d8c75634c9f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About three and a half hours left.",
+      "generatedAt": "2026-12-26T07:19:13.340Z",
+      "requestId": "l5ve6C0lOhKnfv1t4MAA"
+    },
+    "voice/shawn/race-halfway/about-minutes-240-01.mp3": {
+      "hash": "de6ac75586168e45",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About four hours left.",
+      "generatedAt": "2026-12-26T07:19:13.997Z",
+      "requestId": "sJL4GYcfXAZECc4ab8IG"
+    },
+    "voice/shawn/race-halfway/about-minutes-300-01.mp3": {
+      "hash": "01958d7a465d0eac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About five hours left.",
+      "generatedAt": "2026-12-26T07:19:14.750Z",
+      "requestId": "lBOyVUCNZoVXuaH7Va3a"
+    },
+    "voice/shawn/race-halfway/about-minutes-360-01.mp3": {
+      "hash": "66e5240e33cae971",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About six hours left.",
+      "generatedAt": "2026-12-26T07:19:15.436Z",
+      "requestId": "ucwT1aWrQuDIMaVNj9E2"
+    },
+    "voice/shawn/race-halfway/about-minutes-420-01.mp3": {
+      "hash": "3fe3350d7360bf10",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About seven hours left.",
+      "generatedAt": "2026-12-26T07:19:16.118Z",
+      "requestId": "jX9Pgy64Kq8FjypGCYUj"
+    },
+    "voice/shawn/race-halfway/about-minutes-480-01.mp3": {
+      "hash": "5bf94120f2fe1682",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About eight hours left.",
+      "generatedAt": "2026-12-26T07:19:16.841Z",
+      "requestId": "DSIGERB0YwCWtqVDHIlA"
+    },
+    "voice/shawn/race-halfway/about-minutes-540-01.mp3": {
+      "hash": "1a4fe658ae5a64b3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About nine hours left.",
+      "generatedAt": "2026-12-26T07:19:17.611Z",
+      "requestId": "wZ2oGmcDI16nAoVUYsLA"
+    },
+    "voice/shawn/race-halfway/about-minutes-600-01.mp3": {
+      "hash": "a9cb11f253b4aed4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About ten hours left.",
+      "generatedAt": "2026-12-26T07:19:18.255Z",
+      "requestId": "10oKbPcxd723I3oDR5u0"
+    },
+    "voice/shawn/race-halfway/about-minutes-660-01.mp3": {
+      "hash": "7b339798ce580d5c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About eleven hours left.",
+      "generatedAt": "2026-12-26T07:19:18.983Z",
+      "requestId": "Uc7tBCOJxAzzjYvIgndJ"
+    },
+    "voice/shawn/race-halfway/about-minutes-720-01.mp3": {
+      "hash": "77c1ab8d7cfec72e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "About twelve hours left.",
+      "generatedAt": "2026-12-26T07:19:20.138Z",
+      "requestId": "oMgZXfMqf3qJHBisD8xq"
+    },
+    "voice/default/race-halfway/laps-2-01.mp3": {
+      "hash": "0c5d586911bf04af",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have two laps left.",
+      "generatedAt": "2026-12-26T07:50:45.657Z",
+      "requestId": "A7mc87XYcC4uAzpmNv65"
+    },
+    "voice/default/race-halfway/laps-3-01.mp3": {
+      "hash": "0aacdeca270574bf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have three laps left.",
+      "generatedAt": "2026-12-26T07:50:46.608Z",
+      "requestId": "p6bnm6HKbY17CieN1dck"
+    },
+    "voice/default/race-halfway/laps-4-01.mp3": {
+      "hash": "2a1eab1383595086",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have four laps left.",
+      "generatedAt": "2026-12-26T07:50:47.531Z",
+      "requestId": "i0G1ulDHNxEFFasr7Kn2"
+    },
+    "voice/default/race-halfway/laps-5-01.mp3": {
+      "hash": "0e055cde7d276ec1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have five laps left.",
+      "generatedAt": "2026-12-26T07:50:48.576Z",
+      "requestId": "zyx9E1jTutFEEcKMeu0t"
+    },
+    "voice/default/race-halfway/laps-6-01.mp3": {
+      "hash": "9a4761de0caa2fec",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have six laps left.",
+      "generatedAt": "2026-12-26T07:50:49.435Z",
+      "requestId": "8tAOS0JkNEI7uf6v13WK"
+    },
+    "voice/default/race-halfway/laps-7-01.mp3": {
+      "hash": "9ecdc5b55a5a157b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have seven laps left.",
+      "generatedAt": "2026-12-26T07:50:50.324Z",
+      "requestId": "wiwU6gyRl5rPxk9ASlUs"
+    },
+    "voice/default/race-halfway/laps-8-01.mp3": {
+      "hash": "e493a8705608fd21",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have eight laps left.",
+      "generatedAt": "2026-12-26T07:50:51.027Z",
+      "requestId": "14GjJ802ZtR5TeEeQbwB"
+    },
+    "voice/default/race-halfway/laps-9-01.mp3": {
+      "hash": "e53051cfe3a5ae52",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have nine laps left.",
+      "generatedAt": "2026-12-26T07:50:51.918Z",
+      "requestId": "wcqlKosZvgOFIC5vu9xh"
+    },
+    "voice/default/race-halfway/laps-10-01.mp3": {
+      "hash": "289396e60ad13332",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have ten laps left.",
+      "generatedAt": "2026-12-26T07:50:52.678Z",
+      "requestId": "fmHyuhp6k0ooiN6ZuQH2"
+    },
+    "voice/default/race-halfway/laps-11-01.mp3": {
+      "hash": "5a924067b3e0aba3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have eleven laps left.",
+      "generatedAt": "2026-12-26T07:50:53.672Z",
+      "requestId": "bG7sSauXK669yfIBeC6d"
+    },
+    "voice/default/race-halfway/laps-12-01.mp3": {
+      "hash": "0a7021e495d3d086",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twelve laps left.",
+      "generatedAt": "2026-12-26T07:50:54.474Z",
+      "requestId": "AHeasTjzhTbcxT9jbAud"
+    },
+    "voice/default/race-halfway/laps-13-01.mp3": {
+      "hash": "5a502a11ef8789e7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have thirteen laps left.",
+      "generatedAt": "2026-12-26T07:50:55.443Z",
+      "requestId": "9vLes0kAT9EEdVSDDbpB"
+    },
+    "voice/default/race-halfway/laps-14-01.mp3": {
+      "hash": "5d5df0ee2df30c7f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have fourteen laps left.",
+      "generatedAt": "2026-12-26T07:50:56.271Z",
+      "requestId": "CFYTcr10ja9rYGfC5a7c"
+    },
+    "voice/default/race-halfway/laps-15-01.mp3": {
+      "hash": "17a2f2ff4feaecb4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have fifteen laps left.",
+      "generatedAt": "2026-12-26T07:50:57.192Z",
+      "requestId": "mFn5eIgLYEeymz8rsUtS"
+    },
+    "voice/default/race-halfway/laps-16-01.mp3": {
+      "hash": "c65dacf403029bd8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have sixteen laps left.",
+      "generatedAt": "2026-12-26T07:50:58.200Z",
+      "requestId": "pmTfSTm2ldoA2KrIkjNq"
+    },
+    "voice/default/race-halfway/laps-17-01.mp3": {
+      "hash": "5547aec16a2b6ac0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have seventeen laps left.",
+      "generatedAt": "2026-12-26T07:50:59.075Z",
+      "requestId": "VL4nlX7QvV0SpmGHRL5m"
+    },
+    "voice/default/race-halfway/laps-18-01.mp3": {
+      "hash": "ccca41dac1051fb2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have eighteen laps left.",
+      "generatedAt": "2026-12-26T07:51:00.115Z",
+      "requestId": "98pJJUtW33RjbSoFZr0R"
+    },
+    "voice/default/race-halfway/laps-19-01.mp3": {
+      "hash": "24f89248061d393c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have nineteen laps left.",
+      "generatedAt": "2026-12-26T07:51:01.078Z",
+      "requestId": "qfCneAwd4WZOpKgjB62I"
+    },
+    "voice/default/race-halfway/laps-20-01.mp3": {
+      "hash": "45cc6b544ce206fd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty laps left.",
+      "generatedAt": "2026-12-26T07:51:01.802Z",
+      "requestId": "8iraOVMEjS8ecACkAO7V"
+    },
+    "voice/default/race-halfway/laps-21-01.mp3": {
+      "hash": "bf3f4012e555ea30",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty one laps left.",
+      "generatedAt": "2026-12-26T07:51:02.628Z",
+      "requestId": "otYf6wABcrMviOBwamGp"
+    },
+    "voice/default/race-halfway/laps-22-01.mp3": {
+      "hash": "55be7ec77bfec9c2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty two laps left.",
+      "generatedAt": "2026-12-26T07:51:03.631Z",
+      "requestId": "H42157k1HUHgMO24RIiW"
+    },
+    "voice/default/race-halfway/laps-23-01.mp3": {
+      "hash": "6608a2391fbffbef",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty three laps left.",
+      "generatedAt": "2026-12-26T07:51:04.508Z",
+      "requestId": "MCQzRLcRqyqBYk5WOU6h"
+    },
+    "voice/default/race-halfway/laps-24-01.mp3": {
+      "hash": "ca6b23bc126947a9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty four laps left.",
+      "generatedAt": "2026-12-26T07:51:05.367Z",
+      "requestId": "xJc6wYXQRJGy0BsmqUhX"
+    },
+    "voice/default/race-halfway/laps-25-01.mp3": {
+      "hash": "c5a2b7afa0525809",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty five laps left.",
+      "generatedAt": "2026-12-26T07:51:06.407Z",
+      "requestId": "9ZvBOMvbbA7wQXd8vE03"
+    },
+    "voice/default/race-halfway/laps-26-01.mp3": {
+      "hash": "5311348e69530c74",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty six laps left.",
+      "generatedAt": "2026-12-26T07:51:07.261Z",
+      "requestId": "eKINBlW4GeUACXLkgcAc"
+    },
+    "voice/default/race-halfway/laps-27-01.mp3": {
+      "hash": "b9c0497e4222b555",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty seven laps left.",
+      "generatedAt": "2026-12-26T07:51:08.343Z",
+      "requestId": "czKdXvSVKc4SDFVov5WL"
+    },
+    "voice/default/race-halfway/laps-28-01.mp3": {
+      "hash": "2828fdd12222ba3a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty eight laps left.",
+      "generatedAt": "2026-12-26T07:51:09.117Z",
+      "requestId": "SqzA1TPAZnatPNtl0A3P"
+    },
+    "voice/default/race-halfway/laps-29-01.mp3": {
+      "hash": "4c68c0f8e151adcd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have twenty nine laps left.",
+      "generatedAt": "2026-12-26T07:51:09.984Z",
+      "requestId": "DukJEGU0bwr8XMXcwM69"
+    },
+    "voice/default/race-halfway/laps-30-01.mp3": {
+      "hash": "2710ba7c7e3a9024",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have thirty laps left.",
+      "generatedAt": "2026-12-26T07:51:10.909Z",
+      "requestId": "gnHrrwKq6XLwOmVmSS7C"
+    },
+    "voice/shawn/race-halfway/laps-2-01.mp3": {
+      "hash": "bbdbbd8c03dd94c7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two laps left.",
+      "generatedAt": "2026-12-26T07:51:11.621Z",
+      "requestId": "7XYqGqGSH55YkdLYmcSP"
+    },
+    "voice/shawn/race-halfway/laps-3-01.mp3": {
+      "hash": "420857c2dbbca0bd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three laps left.",
+      "generatedAt": "2026-12-26T07:51:12.320Z",
+      "requestId": "bnSxfKVfaqMSMC0QwSZD"
+    },
+    "voice/shawn/race-halfway/laps-4-01.mp3": {
+      "hash": "4984933816c93efe",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Four laps left.",
+      "generatedAt": "2026-12-26T07:51:13.181Z",
+      "requestId": "GX1015Z4ZG423ZJ5vYBi"
+    },
+    "voice/shawn/race-halfway/laps-5-01.mp3": {
+      "hash": "9df35ee6cd62c510",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Five laps left.",
+      "generatedAt": "2026-12-26T07:51:13.776Z",
+      "requestId": "u6RSMGo4oCAEJm4yIfAD"
+    },
+    "voice/shawn/race-halfway/laps-6-01.mp3": {
+      "hash": "9a58673b39c2942c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Six laps left.",
+      "generatedAt": "2026-12-26T07:51:14.484Z",
+      "requestId": "Sf9lNlfEkqNLsRiGLne5"
+    },
+    "voice/shawn/race-halfway/laps-7-01.mp3": {
+      "hash": "1067bbda3537d006",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Seven laps left.",
+      "generatedAt": "2026-12-26T07:51:15.634Z",
+      "requestId": "1kGcs5s58A3D4cl3udkG"
+    },
+    "voice/shawn/race-halfway/laps-8-01.mp3": {
+      "hash": "a4a75acd6274ad1a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eight laps left.",
+      "generatedAt": "2026-12-26T07:51:16.501Z",
+      "requestId": "8Qd5MBFtsuaGvNPAjygx"
+    },
+    "voice/shawn/race-halfway/laps-9-01.mp3": {
+      "hash": "7595455d611ff294",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Nine laps left.",
+      "generatedAt": "2026-12-26T07:51:17.375Z",
+      "requestId": "xvQiWHk6ZtuXbu9AXelW"
+    },
+    "voice/shawn/race-halfway/laps-10-01.mp3": {
+      "hash": "ff9be13d80466e02",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ten laps left.",
+      "generatedAt": "2026-12-26T07:51:18.180Z",
+      "requestId": "GDDcWXoROvDsfysbyCIL"
+    },
+    "voice/shawn/race-halfway/laps-11-01.mp3": {
+      "hash": "9750488c9b7b4aaa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eleven laps left.",
+      "generatedAt": "2026-12-26T07:51:18.985Z",
+      "requestId": "cvKbU4YPsGBOKN4fju13"
+    },
+    "voice/shawn/race-halfway/laps-12-01.mp3": {
+      "hash": "7f8ba9ad225b4094",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twelve laps left.",
+      "generatedAt": "2026-12-26T07:51:19.811Z",
+      "requestId": "z5ei0Ra8SJg3VWBcJBE1"
+    },
+    "voice/shawn/race-halfway/laps-13-01.mp3": {
+      "hash": "df1c9ce5ebcf940e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Thirteen laps left.",
+      "generatedAt": "2026-12-26T07:51:20.572Z",
+      "requestId": "2uk71zdUHm9nkuuSMnns"
+    },
+    "voice/shawn/race-halfway/laps-14-01.mp3": {
+      "hash": "b74dce81e05ff223",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fourteen laps left.",
+      "generatedAt": "2026-12-26T07:51:21.324Z",
+      "requestId": "n3p7xsJ7VOFgr8GNDMA2"
+    },
+    "voice/shawn/race-halfway/laps-15-01.mp3": {
+      "hash": "f6bf8f90417315ff",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifteen laps left.",
+      "generatedAt": "2026-12-26T07:51:22.142Z",
+      "requestId": "8zRFVDDhRronwnpm5LhI"
+    },
+    "voice/shawn/race-halfway/laps-16-01.mp3": {
+      "hash": "a13310b60cfe1ae1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Sixteen laps left.",
+      "generatedAt": "2026-12-26T07:51:22.959Z",
+      "requestId": "u853ZCeDDB40F6DO4xf6"
+    },
+    "voice/shawn/race-halfway/laps-17-01.mp3": {
+      "hash": "27c9734e51ef1a0b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Seventeen laps left.",
+      "generatedAt": "2026-12-26T07:51:23.844Z",
+      "requestId": "ckHD6E2peU9M2yoGqtry"
+    },
+    "voice/shawn/race-halfway/laps-18-01.mp3": {
+      "hash": "d1b17de0dc6316ee",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Eighteen laps left.",
+      "generatedAt": "2026-12-26T07:51:24.590Z",
+      "requestId": "v31sOaOFOLH4ujkZVF87"
+    },
+    "voice/shawn/race-halfway/laps-19-01.mp3": {
+      "hash": "1182729495e67cb9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Nineteen laps left.",
+      "generatedAt": "2026-12-26T07:51:25.408Z",
+      "requestId": "AmyvvMo3jwu0Cnu1qdQN"
+    },
+    "voice/shawn/race-halfway/laps-20-01.mp3": {
+      "hash": "e19d122475ad552c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty laps left.",
+      "generatedAt": "2026-12-26T07:51:26.116Z",
+      "requestId": "V6g7AcbTbb8kQ1Jk2qm3"
+    },
+    "voice/shawn/race-halfway/laps-21-01.mp3": {
+      "hash": "9588e76a30dc49dc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty one laps left.",
+      "generatedAt": "2026-12-26T07:51:26.850Z",
+      "requestId": "KmeT6VBdFepClhW7kBVG"
+    },
+    "voice/shawn/race-halfway/laps-22-01.mp3": {
+      "hash": "2254af62ce670f70",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty two laps left.",
+      "generatedAt": "2026-12-26T07:51:27.482Z",
+      "requestId": "4yGIufmH6GuW7DKCI4cL"
+    },
+    "voice/shawn/race-halfway/laps-23-01.mp3": {
+      "hash": "2e4a097dd264dcab",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty three laps left.",
+      "generatedAt": "2026-12-26T07:51:28.206Z",
+      "requestId": "ganWbZUyKOhxHZYnMC3K"
+    },
+    "voice/shawn/race-halfway/laps-24-01.mp3": {
+      "hash": "c3a4f82d339d6510",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty four laps left.",
+      "generatedAt": "2026-12-26T07:51:28.902Z",
+      "requestId": "mLQ0StJ6S5Af7VXTFh3U"
+    },
+    "voice/shawn/race-halfway/laps-25-01.mp3": {
+      "hash": "39ab8774f528a53d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty five laps left.",
+      "generatedAt": "2026-12-26T07:51:29.617Z",
+      "requestId": "8X4NeZOvPIqsPFdun9un"
+    },
+    "voice/shawn/race-halfway/laps-26-01.mp3": {
+      "hash": "b74bd1a160281aa9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty six laps left.",
+      "generatedAt": "2026-12-26T07:51:30.446Z",
+      "requestId": "i5hXkvvqF0cG2redE1ie"
+    },
+    "voice/shawn/race-halfway/laps-27-01.mp3": {
+      "hash": "292f41ac25d578a5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty seven laps left.",
+      "generatedAt": "2026-12-26T07:51:31.192Z",
+      "requestId": "josxPMPtQkEN3SyIVz24"
+    },
+    "voice/shawn/race-halfway/laps-28-01.mp3": {
+      "hash": "034c02e4b26f234a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty eight laps left.",
+      "generatedAt": "2026-12-26T07:51:32.206Z",
+      "requestId": "VRD10DDyeDJhw5SrzMLp"
+    },
+    "voice/shawn/race-halfway/laps-29-01.mp3": {
+      "hash": "170706a045ca6edc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty nine laps left.",
+      "generatedAt": "2026-12-26T07:51:32.924Z",
+      "requestId": "A8yzJVEeKBlvxXjzEbtB"
+    },
+    "voice/shawn/race-halfway/laps-30-01.mp3": {
+      "hash": "2ce91ded860df462",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Thirty laps left.",
+      "generatedAt": "2026-12-26T07:51:33.553Z",
+      "requestId": "aof1rhA89Ho3Mr5twtyH"
     }
   }
 }

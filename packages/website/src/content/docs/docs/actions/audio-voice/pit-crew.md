@@ -128,10 +128,8 @@ When the engineer is enabled, the Pit Crew catalog calls out every flag transiti
 - **White** — a two-stage final-lap alert in races: a heads-up when the white flag comes out (iRacing shows it while the leader is closing on the line to start the final lap — *"White flag. We're about to start the final lap."*), then *"This is the last lap."* as you cross start/finish and begin yours — leader included. If you cross while the heads-up is still playing, you keep just the heads-up (the two lines never talk over each other). Practice and qualifying keep their single raise-time line. A third stage covers everyone else in the field: when the OVERALL race leader starts their final lap — detected from lap counting, or in a timed race from the leader's first start/finish crossing after the clock expires — the engineer announces *"The leader is about to start their final lap."*, so you have advance notice even while your own white flag is still a lap or more away. It fires once per race (a new green flag — overtime, a restart — re-arms it) and stays silent if you ARE the leader or your own white flag is already up, since you'll hear your own heads-up instead. All three stages share the White callout toggle.
 - **Crossed** — "Crossed flags." (leaders and tail-enders sharing the track at the halfway point).
 - **Green held** — the green is being held a moment longer: a "green any second, get ready" heads-up as the field bunches up (several recorded variants).
-- **Ten to go** — "Ten to go!" (ten laps remaining).
-- **Five to go** — "Five to go." (five laps remaining).
 
-The three race-formation / progression callouts above (Crossed, Green held, Ten/Five to go) fire **in race sessions only, and only while you are in the car** — iRacing raises the grid flags while forming the race grid at the end of a qualifying session, so gating them to the race (and to being on track, not watching a replay or spectating the grid) keeps them from firing at the qualifying checkered. They are also silenced **after the race finishes** (the checkered / cool-down phases), so a late progression flag can't blurt out once the race is over.
+The two race-formation / progression callouts above (Crossed, Green held) fire **in race sessions only, and only while you are in the car** — iRacing raises the grid flags while forming the race grid at the end of a qualifying session, so gating them to the race (and to being on track, not watching a replay or spectating the grid) keeps them from firing at the qualifying checkered. They are also silenced **after the race finishes** (the checkered / cool-down phases), so a late progression flag can't blurt out once the race is over.
 
 **"Green held"** is the green lead-in itself — the engineer's heads-up (several recorded variants) that the field is bunching up and the green is seconds away. The call for the last pace lap of a rolling start used to sit in this list as **One pace lap to go**; it is **One lap to green** now, names the car you form up behind, and is covered under [Rolling Start](#rolling-start).
 
@@ -491,6 +489,35 @@ The status is suppressed on the final lap; the race-end callout speaks the resul
 
 The status is also silent while a [full-course caution](#full-course-caution) is out, and for the lap that ends one, which you complete a few seconds after the green. The order is frozen behind the pace car, and the caution's own position call, on the last lap before the green, gives you your race position. A caution does not restart the three-lap count: a status that would have fallen on a caution lap is skipped, and the next one comes three laps later.
 
+## Halfway (races)
+
+Once per race, at the middle of it, the Race Engineer says so and adds how much is left: *"We're about halfway through the race. We have eight laps left."* Whether that is laps or time follows the limit that ends the race, and up to 30 laps the number is exact. More laps, and time, are rounded to an amount the voice has and said with "about". When none is close enough, as with less than five minutes left, you hear only the first sentence.
+
+You don't hear it in a race whose length isn't known, or when you join after the middle.
+
+When a [laps to go](#laps-to-go-races) or [time to go](#time-to-go-races) mark falls on the middle of the race, only the halfway call plays. Turn the halfway call off and the mark is called instead.
+
+## Laps to go (races)
+
+In a race that ends after a set number of laps, the Race Engineer tells you how many are left: *"Ten laps to go."* You choose the marks: **400**, **300**, **200**, **100**, **50**, **25**, **20**, **15**, **10**, **5**, **3** and **2** laps. **10** and **5** are on by default.
+
+The count follows the leader, because the leader's race decides when yours ends, so a lapped car hears the same number as everyone else. Each mark is called once, as the leader starts that lap. There is no mark at one lap to go: the [White flag calls](#race-engineer-voice-coverage) cover the last lap.
+
+- **Joining late.** Marks that passed before you joined, or while you were out of the car or watching a replay, are not called afterwards.
+- **More laps added.** When a race is extended, a mark that comes round again is called again.
+- **Races with a time limit too.** The engineer counts laps only when the lap limit ends the race first. When the clock does, you hear the [time to go](#time-to-go-races) instead.
+- **Cautions.** The marks keep coming during a full-course caution, since those laps count.
+
+These calls replace the old **Ten to go** and **Five to go** flag calls, which came only when iRacing raised its own flag for them.
+
+## Time to go (races)
+
+In a race that ends on time, the Race Engineer tells you how much time is left: *"Three hours to go."*, *"Ten minutes to go."* You choose the marks: **every full hour** from 23 down to 1, with one switch for all of them, and **50**, **40**, **30**, **20**, **15**, **10** and **5** minutes, with one each. Every full hour, **30**, **10** and **5** minutes are on by default.
+
+Each mark is called once, as the race clock reaches it, and never late: when the radio is so busy that the call would come half a minute after the mark, it is skipped. Marks that passed before you joined, or while you were out of the car or watching a replay, are not called afterwards, and when time is added to the race, a mark that comes round again is called again. In a race that has a lap limit too, you hear time only when the clock ends the race, and [laps](#laps-to-go-races) otherwise.
+
+The race goes on after the clock runs out, until the leader has finished the lap. That part belongs to the [White flag calls](#race-engineer-voice-coverage).
+
 ## Race End (final result)
 
 When you cross start/finish under the checkered flag in a race session, the Race Engineer greets you by name and speaks the result once per session:
@@ -800,12 +827,12 @@ Besides the calls it makes on its own, the engineer reads out a figure when you 
 
 Some sessions throw the same flag over and over — debris that goes on/off every lap, rolling local yellows in a busy multi-class race. The **Race Engineer Callouts** section on the [Settings window](/docs/getting-started/settings/#race-engineer)'s **Race Engineer** tab lets you switch off any individual callout while keeping the rest. The choice is plugin-global (every Pit Crew button agrees) and takes effect **live**: unchecking a callout stops new ones of that subject on the next event, but does **not** cut a callout already playing.
 
-Under **Flags**, all 21 flag callouts are toggleable, all enabled by default:
+Under **Flags**, all 19 flag callouts are toggleable, all enabled by default:
 
 - **Yellow (local)**, **Yellow (full course)**, **Yellow waving (local)**, **Caution waving**, **Yellow cleared**
 - **Green**, **Blue**, **White**, **Red**, **Black**
 - **Disqualify**, **Furled**, **Furled cleared**, **DQ scoring invalid**
-- **Crossed**, **Green held**, **Ten to go**, **Five to go**
+- **Crossed**, **Green held**
 - **Checkered**, **Debris**, **Meatball**
 
 Disabling a flag also disables its preemption — a disabled callout can't interrupt one already playing. When **Meatball** is disabled, no meatball callout fires; the flag itself is still active in iRacing and you'll still see the on-screen indicator.
@@ -898,6 +925,13 @@ Under **Race**, four callouts are toggleable, all enabled by default:
 - **Start review** (`calloutEnabledRaceStartReview`) — the verdict on your start and your position, about two thirds of the way round the first lap (*"Good start. We've made a bit of ground. We're currently pee seven."*) and, after a poor start, how much race is left to fix it (see [Start Review](#start-review) above). Race sessions only.
 - **Position status (every 3 laps)** — the periodic *"We're currently pee five."* status (or *"We're still leading the race. Keep it up."* when you're P1) the engineer reads every 3 laps while your effective position holds. Race sessions only.
 - **Final result** — the *"Niklas, we won!"* / *"second place"* / *"podium"* / *"the race is over. The final result for us is pee seven."* line that fires once when you cross the line under the checkered. Race sessions only.
+
+Under **Race Distance**, the [halfway](#halfway-races) call and each mark have their own checkbox (see [Laps to go](#laps-to-go-races) above for the full behavior). **Halfway through the race**, **10** and **5 laps**, **every full hour**, and **30**, **10** and **5 minutes** are enabled by default, the others are off:
+
+- **Halfway through the race** (`calloutEnabledRaceHalfway`) — the middle of the race, with how much is left (see [Halfway](#halfway-races) above).
+- **400 … 2 laps to go** (`calloutEnabledRaceLapsLeft400` … `calloutEnabledRaceLapsLeft2`) — the call at that many laps left. Races that end on laps only.
+- **Every full hour to go** (`calloutEnabledRaceTimeLeftHourly`) — each full hour left, from 23 down to 1. Races that end on time only (see [Time to go](#time-to-go-races) above).
+- **50 … 5 minutes to go** (`calloutEnabledRaceTimeLeft50` … `calloutEnabledRaceTimeLeft5`) — the call at that many minutes left. Races that end on time only.
 
 Under **Overtakes**, three callouts are toggleable, all enabled by default:
 
