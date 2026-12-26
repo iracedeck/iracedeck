@@ -6230,7 +6230,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     label: "Eau Rouge",
     description: "Corner-name callout for a named corner (practice/test).",
     event: "cornerName.approaching",
-    data: { name: "Eau Rouge", slug: "eau-rouge" },
+    data: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.15 },
   },
   {
     id: "corner-name-turn-5",
@@ -6238,7 +6238,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     label: "Turn 5",
     description: 'Corner-name callout for a numbered corner — spoken as "Turn five".',
     event: "cornerName.approaching",
-    data: { name: "Turn 5", slug: "turn-5" },
+    data: { name: "Turn 5", slug: "turn-5", startPct: 0.3 },
   },
 
   // ── Incident ahead (issue #1979) ──
@@ -6252,7 +6252,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description: 'One car stopped in a corner with a recorded name: "Seems there\'s an incident in Eau Rouge."',
     requires: ["no-yellow-shown"],
     event: "incidentAhead.raised",
-    data: incidentAhead({ corner: { name: "Eau Rouge", slug: "eau-rouge" } }),
+    data: incidentAhead({ corner: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.15 } }),
   },
   {
     id: "incident-ahead-corner-multiple",
@@ -6261,7 +6261,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description: 'Three cars in a corner: "Seems there\'s an incident in Turn five. Involving multiple cars."',
     requires: ["no-yellow-shown"],
     event: "incidentAhead.raised",
-    data: incidentAhead({ carCount: 3, corner: { name: "Turn 5", slug: "turn-5" } }),
+    data: incidentAhead({ carCount: 3, corner: { name: "Turn 5", slug: "turn-5", startPct: 0.3 } }),
   },
   {
     id: "incident-ahead-no-corner",
@@ -6288,7 +6288,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description: 'A corner the voice has no name clip for still warns: "Seems there\'s an incident ahead."',
     requires: ["no-yellow-shown"],
     event: "incidentAhead.raised",
-    data: incidentAhead({ corner: { name: "Unrecorded", slug: "unrecorded-corner" } }),
+    data: incidentAhead({ corner: { name: "Unrecorded", slug: "unrecorded-corner", startPct: 0.2 } }),
   },
 
   {
@@ -6299,7 +6299,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       'A car stopped on the straight after the corner you just left, so naming that corner would point behind you: "Seems there\'s an incident ahead."',
     requires: ["no-yellow-shown"],
     event: "incidentAhead.raised",
-    data: incidentAhead({ cornersAhead: 0, corner: { name: "Eau Rouge", slug: "eau-rouge" } }),
+    data: incidentAhead({ cornersAhead: 0, corner: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.15 } }),
   },
 
   // ── Sector starts (issue #1573) ──
@@ -6334,7 +6334,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       'Sector three with Eau Rouge at its start, published in that order: "Sector three." then "Eau Rouge" straight after, nothing cut; with Corner names off, "Sector three." alone (practice/test).',
     precedingEvents: [{ event: "sectorStart.approaching", data: { sector: 3, sectorCount: 4 } }],
     event: "cornerName.approaching",
-    data: { name: "Eau Rouge", slug: "eau-rouge" },
+    data: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.15 },
   },
   {
     id: "corner-then-sector-start",
@@ -6342,7 +6342,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     label: "Corner then sector start",
     description:
       'Eau Rouge just before the start of sector three, published in that order: "Eau Rouge" then "Sector three." straight after, nothing cut (practice/test).',
-    precedingEvents: [{ event: "cornerName.approaching", data: { name: "Eau Rouge", slug: "eau-rouge" } }],
+    precedingEvents: [
+      { event: "cornerName.approaching", data: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.15 } },
+    ],
     event: "sectorStart.approaching",
     data: { sector: 3, sectorCount: 4 },
   },

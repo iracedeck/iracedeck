@@ -924,8 +924,8 @@ export type IncidentAhead = {
   distanceMeters: number;
   /** How many corners start between the player and that car; `null` when the track's corners are not known. */
   cornersAhead: number | null;
-  /** The corner that car is in or past; `null` when the track's corners are not known. */
-  corner: { name: string; slug: string } | null;
+  /** The corner that car is in or past, and where on the lap it starts (0 to 1); `null` when the track's corners are not known. */
+  corner: { name: string; slug: string; startPct: number } | null;
   /** `crash`: seen to happen within the player's range. `entered-range`: it was already there when the player came up to it. */
   trigger: "crash" | "entered-range";
 };

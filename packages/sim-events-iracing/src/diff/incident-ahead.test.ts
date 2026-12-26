@@ -435,7 +435,7 @@ describe("diffIncidentAhead: range", () => {
   it("is in range three corners ahead, however far, and names the corner", () => {
     context = { cornerMarkers: MARKERS };
     car(1, 2100, 0);
-    expect(run(3)).toMatchObject([{ cornersAhead: 3, corner: { name: "Turn 4", slug: "turn-4" } }]);
+    expect(run(3)).toMatchObject([{ cornersAhead: 3, corner: { name: "Turn 4", slug: "turn-4", startPct: 0.38 } }]);
   });
 
   it("is out of range past both a kilometre and three corners", () => {
