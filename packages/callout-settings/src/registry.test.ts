@@ -129,7 +129,7 @@ describe("Callouts card sections (#1700)", () => {
   it("pins every section and the headings it holds, in render order", () => {
     expect(CALLOUT_PI_SECTIONS.map((s) => [s.id, s.groups.map((g) => g.id)])).toEqual([
       ["session-and-start", ["telemetry-connect", "session-start", "setup-warning", "start-lights", "rolling-start"]],
-      ["flags-and-incidents", ["flags", "caution", "opponent-flags", "incidents", "qualifying"]],
+      ["flags-and-incidents", ["flags", "caution", "incident-ahead", "opponent-flags", "incidents", "qualifying"]],
       ["racing", ["race", "position", "overtakes", "gaps", "spotter", "traffic", "lap-time"]],
       [
         "pit-stops",
