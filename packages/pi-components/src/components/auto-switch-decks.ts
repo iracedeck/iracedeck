@@ -63,6 +63,13 @@ function readDecks(value: unknown): ConnectedDeck[] {
   );
 }
 
+/** `decks` with one deck left out or, when `on`, no longer left out. */
+function withDeck(decks: readonly Deck[], { id, name }: Deck, on: boolean): Deck[] {
+  const others = decks.filter((deck) => deck.id !== id);
+
+  return on ? others : [...others, { id, name }];
+}
+
 /**
  * The card's rows: connected decks that can switch, then `unplugged` ones.
  *
@@ -92,6 +99,8 @@ export class AutoSwitchDecks extends HTMLElement {
   private excluded: Deck[] | undefined;
   /** Unplugged decks turned back on in this window. */
   private readonly kept = new Map<string, Deck>();
+  /** The user's changes no push has shown yet. */
+  private readonly unconfirmed = new Map<string, { deck: Deck; on: boolean; missed: boolean }>();
   private readonly boxes = new Map<string, DeckCheckbox>();
   private rendered: string | undefined;
   private save: ((value: Deck[]) => void) | undefined;
@@ -112,7 +121,7 @@ export class AutoSwitchDecks extends HTMLElement {
     const [, save] = window.SDPIComponents.useGlobalSettings(
       PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY,
       (value: unknown) => {
-        this.excluded = readDecks(value).map(({ id, name }) => ({ id, name }));
+        this.excluded = this.withUnconfirmed(readDecks(value).map(({ id, name }) => ({ id, name })));
         this.render();
       },
       null,
@@ -125,6 +134,29 @@ export class AutoSwitchDecks extends HTMLElement {
       this.connected = readDecks(value);
       this.render();
     });
+  }
+
+  /**
+   * A pushed list with the user's own changes kept. A push that lacks one may
+   * have crossed its save, and the next save would then drop it. The page reads
+   * the settings again after such a push (`settings-channel/rebase.ts`), so a
+   * change the push after it lacks too was undone elsewhere.
+   */
+  private withUnconfirmed(pushed: Deck[]): Deck[] {
+    let decks = pushed;
+
+    for (const [id, change] of this.unconfirmed) {
+      const shown = pushed.some((deck) => deck.id === id) === !change.on;
+
+      if (shown || change.missed) {
+        this.unconfirmed.delete(id);
+      } else {
+        change.missed = true;
+        decks = withDeck(decks, change.deck, change.on);
+      }
+    }
+
+    return decks;
   }
 
   private render(): void {
@@ -179,9 +211,8 @@ export class AutoSwitchDecks extends HTMLElement {
 
     if (!connected) this.kept.set(id, { id, name });
 
-    const others = this.excluded.filter((deck) => deck.id !== id);
-
-    this.excluded = on ? others : [...others, { id, name }];
+    this.unconfirmed.set(id, { deck: { id, name }, on, missed: false });
+    this.excluded = withDeck(this.excluded, { id, name }, on);
     this.save?.(this.excluded);
   }
 

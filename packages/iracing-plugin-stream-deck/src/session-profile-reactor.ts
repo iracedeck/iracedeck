@@ -53,7 +53,10 @@ export interface SessionProfileReactorDeps {
   availableProfiles(deviceType: number): readonly string[];
   /** The profile the plugin last knew the deck to be on (the profile history's top), if any. */
   getCurrentProfile(deviceId: string): string | undefined;
-  /** Switch a deck to a bundled profile by manifest name. */
+  /**
+   * Switch a deck to a bundled profile by manifest name. `getCurrentProfile`
+   * names that profile as soon as this is called, not when the promise settles.
+   */
   switchProfile(deviceId: string, profile: string, page?: number): Promise<void>;
   logger: ILogger;
 }
@@ -84,8 +87,6 @@ interface SwitchedDeck {
   readonly type: number;
   /** The deck's profile before its first automatic switch; `undefined` when the plugin did not know it. */
   readonly previous: string | undefined;
-  /** The profile the reactor last put it on. */
-  readonly current: string;
 }
 
 /** The decks one pass gives a pair to. A deck belongs to the pass that marked it last. */
@@ -147,12 +148,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
 
     if (!known) return current;
 
-    // `known.current` covers a deck left out while its own switch was in flight.
-    const moved =
-      profileWhenLeftOut.has(deckId) &&
-      current !== undefined &&
-      current !== profileWhenLeftOut.get(deckId) &&
-      current !== known.current;
+    const moved = profileWhenLeftOut.has(deckId) && current !== undefined && current !== profileWhenLeftOut.get(deckId);
 
     return moved ? current : known.previous;
   };
@@ -192,7 +188,9 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
 
       const first = !switched.has(deck.id);
 
-      switched.set(deck.id, { type: deck.type, previous: profileToReturnTo(deck.id), current: manifestName });
+      const record: SwitchedDeck = { type: deck.type, previous: profileToReturnTo(deck.id) };
+
+      switched.set(deck.id, record);
       profileWhenLeftOut.delete(deck.id);
 
       try {
@@ -201,8 +199,9 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         logger.debug(`Deck ${deck.id} switched to "${manifestName}"`);
       } catch (error) {
         // A deck whose first switch failed was never moved: forget it, so the
-        // exit does not "return" it to a Default it never left.
-        if (first && epoch === startedIn) switched.delete(deck.id);
+        // exit does not "return" it to a Default it never left. A record a later
+        // switch has written since (the deck was turned off and on) stays.
+        if (first && switched.get(deck.id) === record) switched.delete(deck.id);
 
         logger.error(`Automatic profile switch failed: ${String(error)}`);
       }

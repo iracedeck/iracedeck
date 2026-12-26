@@ -138,6 +138,41 @@ describe("ird-auto-switch-decks", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("keeps a change that a push of the old list crossed, also in the next save", () => {
+    const el = mount();
+
+    push([XL, PLUS], []);
+    press(boxes(el)[0]!, false);
+    push([XL, PLUS], []);
+    expect(boxes(el)[0]!.value).toBe(false);
+
+    press(boxes(el)[1]!, false);
+    expect(save).toHaveBeenLastCalledWith([out(XL), out(PLUS)]);
+  });
+
+  it("gives a change up once the read after that push lacks it too", () => {
+    const el = mount();
+
+    push([XL], []);
+    press(boxes(el)[0]!, false);
+    push([XL], []);
+    push([XL], []);
+
+    expect(boxes(el)[0]!.value).toBe(true);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("follows a later change made elsewhere once its own change has been shown", () => {
+    const el = mount();
+
+    push([XL], []);
+    press(boxes(el)[0]!, false);
+    push([XL], [out(XL)]);
+    push([XL], []);
+
+    expect(boxes(el)[0]!.value).toBe(true);
+  });
+
   it("shows no deck until the stored list has arrived, so a press cannot drop it", () => {
     const el = mount();
 
