@@ -2175,24 +2175,28 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   );
 
   // Halfway (issue #1977), and what lets a mark on the midpoint leave the
-  // number to it: the call is switched on and the active voice has a line.
-  const countdownDeps = {
-    ...d,
-    isHalfwayCalled: () => getRaceHalfwayCalloutEnabled("race-halfway") && engine.isScripted(RACE_HALFWAY_SCENARIO_ID),
-  };
-
-  registerRaceMarksVocabulary(engine, d.getLatestTelemetry);
-  engine.defineContract(
-    wrapWithMaster(
-      wrapCalloutScenario(
-        buildRaceHalfwayContract(d),
-        SCENARIO_ID_TO_RACE_HALFWAY_ID,
-        getRaceHalfwayCalloutEnabled,
-        "race halfway callout",
-        logger,
-      ),
+  // number to it: whether the call was made when its event arrived. The mark
+  // can come half a minute later, when a switch or the car may say otherwise.
+  // Nothing resets it: a flagged mark always follows a halfway event of its race.
+  const halfwayContract = wrapWithMaster(
+    wrapCalloutScenario(
+      buildRaceHalfwayContract(d),
+      SCENARIO_ID_TO_RACE_HALFWAY_ID,
+      getRaceHalfwayCalloutEnabled,
+      "race halfway callout",
+      logger,
     ),
   );
+  let halfwayCalled = false;
+
+  bus.subscribe("race.halfway.crossed", (e) => {
+    halfwayCalled = engine.isScripted(RACE_HALFWAY_SCENARIO_ID) && (halfwayContract.when?.where?.(e) ?? true);
+  });
+
+  const countdownDeps = { ...d, isHalfwayCalled: () => halfwayCalled };
+
+  registerRaceMarksVocabulary(engine, d.getLatestTelemetry);
+  engine.defineContract(halfwayContract);
 
   // Race-status periodic position update (issue #569; scripted since #1065).
   // The cadence DECISION reads the frozen `lap.completed` snapshot in the

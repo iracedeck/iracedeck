@@ -6404,7 +6404,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Race Distance",
     label: "30 minutes to go, at halfway",
     description:
-      'The 30-minute mark on the middle of an hour\'s race. Silent while "Halfway through the race" is on, since that call says the number, and heard when it is off. Apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).',
+      'The 30-minute mark on the middle of an hour\'s race. Press a Halfway button first: silent when that one was called, since it says the number, and heard when it was not ("Halfway through the race" off). Apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).',
     event: "race.timeRemaining.crossed",
     data: { minutes: 30, atHalfway: true },
     telemetryPatch: { SessionTimeRemain: null },

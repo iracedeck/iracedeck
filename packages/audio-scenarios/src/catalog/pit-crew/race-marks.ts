@@ -32,11 +32,12 @@
  * full-course caution silences nothing here (the epic spec's decision 6).
  *
  * **Halfway and a mark.** A mark that falls on the race's midpoint arrives
- * flagged `atHalfway`, right after the halfway event. It stays quiet while the
- * halfway call is going to be made, which says the same number, and is called
- * like any other when that call is switched off or the voice has no line for it
- * (`isHalfwayCalled`). So that nothing takes the number with it, the halfway call
- * has a family of its own and is not dropped as a mark is.
+ * flagged `atHalfway`, up to half a minute after the halfway event. It stays
+ * quiet when that call was made, which says the same number, and is called like
+ * any other when it was not: switched off, no line in the voice, or the driver
+ * out of the car at that moment (`isHalfwayCalled`). So that nothing takes the
+ * number with it, the halfway call has a family of its own and is not dropped as
+ * a mark is.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type {
@@ -71,7 +72,7 @@ export type RaceMarkContractDeps = {
 
 /** What the marks read besides: whether the halfway call speaks for a mark on the midpoint. */
 export type RaceCountdownContractDeps = RaceMarkContractDeps & {
-  /** True while the halfway call is switched on and the voice has a line for it. */
+  /** Whether the latest halfway event was called: its gates passed as it arrived and the voice has a line for it. */
   isHalfwayCalled: () => boolean;
 };
 

@@ -735,7 +735,10 @@ describe("halfway contract (issue #1977)", () => {
   });
 
   describe("with a mark on the same number, through registerPitCrew", () => {
-    function register(halfwayOn: boolean, script: CalloutScript): void {
+    let halfwayOn: boolean;
+
+    function register(on: boolean, script: CalloutScript): void {
+      halfwayOn = on;
       registerPitCrew(bus, {
         logger: mockLogger as never,
         getSessionClass,
@@ -746,9 +749,10 @@ describe("halfway contract (issue #1977)", () => {
       engine.setScripts(new Map([[VOICE, script]]));
     }
 
-    /** The order the translator publishes the two in. */
-    function reachMidpoint(): void {
+    /** The order the translator publishes the two in; `between` is what happens before the mark follows. */
+    function reachMidpoint(between: () => void = () => undefined): void {
       halfway("minutes", 30);
+      between();
       bus.publishEvent("race.timeRemaining.crossed", { minutes: 30, atHalfway: true });
       flush(audio);
     }
@@ -784,6 +788,43 @@ describe("halfway contract (issue #1977)", () => {
       reachMidpoint();
 
       expect(voiceClipsPlayed()).toEqual([timeClip(30)]);
+    });
+
+    it("plays the mark when the halfway call was off, though switched on before the mark", () => {
+      register(false, ALL_SCRIPT);
+      reachMidpoint(() => {
+        halfwayOn = true;
+      });
+
+      expect(voiceClipsPlayed()).toEqual([timeClip(30)]);
+    });
+
+    it("plays only the halfway line when it was called, though switched off before the mark", () => {
+      register(true, ALL_SCRIPT);
+      reachMidpoint(() => {
+        halfwayOn = false;
+      });
+
+      expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("about-minutes-30")]);
+    });
+
+    it("plays the mark when the driver was out of the car at halfway and is back for the mark", () => {
+      register(true, ALL_SCRIPT);
+      telemetry = { ...RACING, IsOnTrack: false };
+      reachMidpoint(() => {
+        telemetry = RACING;
+      });
+
+      expect(voiceClipsPlayed()).toEqual([timeClip(30)]);
+    });
+
+    it("goes by the latest halfway event, not one from an earlier race", () => {
+      register(true, ALL_SCRIPT);
+      reachMidpoint();
+      halfwayOn = false;
+      reachMidpoint();
+
+      expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("about-minutes-30"), timeClip(30)]);
     });
 
     it("plays the mark for a voice that skips the halfway call", () => {
