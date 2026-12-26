@@ -1,16 +1,16 @@
 {
   "id": "iracedeck-terse",
   "version": "2.0.2",
-  "sha256": "ecfe2429f95c4c1b21687dfbfa3b5055f6165f1216c8c65b40fd4955e4f7d9d5",
+  "sha256": "25e73a453392d1a7ee5ece48ce5ad6aeea283d3c02af52ed0dd46c9663dee5e5",
   "inputs": {
     "pipeline": "ba964e9eb7218fb1969db4ef74b08ae4c7bca6dd5fcb4da1aed87b5dde18a09f",
     "archiveFormat": "dff24c496d1c311953f8cd6b9a8aeee12dc6eaca81e3bc3ad645794093cc71ca",
     "manifest": "f69c4b37a7cb01266ff4e427ad66996506fbbed70fbfa21b7ebd1965b2571cb1",
     "voices": {
       "shawn": {
-        "clips": 4911,
-        "clipsSha256": "cf4f2711191f8c7329ad00cc73c499bc18a9016548779d4eeeb0eac70e257e8e",
-        "script": "5bc18bad09ede0b2420e511e65a0c7ca228eb3d494535ef15eb0c1d266be169a"
+        "clips": 4941,
+        "clipsSha256": "d2d41596859631038dbe9bc502b93bef2e1f8fdfd2d48f5c3595e9e12678da0f",
+        "script": "a6637a6508aeda6a6bfae192ca52a05e9d1557bad3962d79dfde190a0df3993e"
       }
     }
   },

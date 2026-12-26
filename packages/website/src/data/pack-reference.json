@@ -69393,6 +69393,520 @@
       ]
     },
     {
+      "group": "race-hours",
+      "lines": [
+        {
+          "base": "hours-1",
+          "texts": [
+            "One hour to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-10",
+          "texts": [
+            "Ten hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-11",
+          "texts": [
+            "Eleven hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-12",
+          "texts": [
+            "Twelve hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-13",
+          "texts": [
+            "Thirteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-14",
+          "texts": [
+            "Fourteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-15",
+          "texts": [
+            "Fifteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-16",
+          "texts": [
+            "Sixteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-17",
+          "texts": [
+            "Seventeen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-18",
+          "texts": [
+            "Eighteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-19",
+          "texts": [
+            "Nineteen hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-2",
+          "texts": [
+            "Two hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-20",
+          "texts": [
+            "Twenty hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-21",
+          "texts": [
+            "Twenty one hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-22",
+          "texts": [
+            "Twenty two hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-23",
+          "texts": [
+            "Twenty three hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-3",
+          "texts": [
+            "Three hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-4",
+          "texts": [
+            "Four hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-5",
+          "texts": [
+            "Five hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-6",
+          "texts": [
+            "Six hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-7",
+          "texts": [
+            "Seven hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-8",
+          "texts": [
+            "Eight hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "hours-9",
+          "texts": [
+            "Nine hours to go."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceMarks.hoursToGo"
+          ],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "race-marks",
+      "lines": [
+        {
+          "base": "laps-10",
+          "texts": [
+            "Ten laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-10"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-100",
+          "texts": [
+            "One hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-100"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-15",
+          "texts": [
+            "Fifteen laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-15"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-2",
+          "texts": [
+            "Two laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-2"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-20",
+          "texts": [
+            "Twenty laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-20"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-200",
+          "texts": [
+            "Two hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-200"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-25",
+          "texts": [
+            "Twenty five laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-25"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-3",
+          "texts": [
+            "Three laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-3"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-300",
+          "texts": [
+            "Three hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-300"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-400",
+          "texts": [
+            "Four hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-400"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-5",
+          "texts": [
+            "Five laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-5"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-50",
+          "texts": [
+            "Fifty laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-50"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-10",
+          "texts": [
+            "Ten minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-10"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-15",
+          "texts": [
+            "Fifteen minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-15"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-20",
+          "texts": [
+            "Twenty minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-20"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-30",
+          "texts": [
+            "Thirty minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-30"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-40",
+          "texts": [
+            "Forty minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-40"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-5",
+          "texts": [
+            "Five minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-5"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "minutes-50",
+          "texts": [
+            "Fifty minutes to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-time-left-50"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        }
+      ]
+    },
+    {
       "group": "race-start",
       "lines": [
         {
