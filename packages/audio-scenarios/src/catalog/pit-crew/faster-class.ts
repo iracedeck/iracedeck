@@ -13,8 +13,8 @@
  * reason: a second call waits for the first to be said.
  *
  * **Never stale.** The seconds are worked out when the line starts, for the
- * moment they are heard, and a line that would start with less than
- * {@link FASTER_CLASS_MIN_ARRIVAL_MS} to go is dropped. A call waits
+ * moment they are heard, and a line is dropped when that no longer rounds to
+ * the least that can be named, ten seconds. A call waits
  * {@link FASTER_CLASS_MAX_QUEUE_WAIT_MS} at most, a newer one replaces it unless
  * it is a last call, and one an interrupt cuts is gone.
  *
@@ -48,7 +48,7 @@ export const FASTER_CLASS_GROUP = "faster-class";
 /** How long a call may wait for the radio: one ordinary line. */
 export const FASTER_CLASS_MAX_QUEUE_WAIT_MS = 4000;
 
-/** A line that names the arrival is dropped with less than this to go when it would start. */
+/** "Nobody in between" is dropped with less than this to go when it would start. */
 export const FASTER_CLASS_MIN_ARRIVAL_MS = TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS * 1000;
 
 /** The last call is dropped with less than this to go: the car would be alongside as it is said. */
@@ -99,7 +99,7 @@ function arrivalMs(ctx: Pick<ScenarioContext, "event" | "now">): number | null {
   return data && data.arrivalSeconds * 1000 - Math.max(0, ctx.now - ctx.event!.timestamp);
 }
 
-/** The arrival as it is spoken, for the moment it is heard: 10 to 30 seconds, in fives. */
+/** The arrival as it is spoken, for the moment it is heard: 10 to 30 seconds, in fives; null = too little is left. */
 function spokenArrival(ctx: Pick<ScenarioContext, "event" | "now">): number | null {
   const heardAfter = ARRIVAL_HEARD_AFTER_S[closingOf(ctx)?.call ?? "last"];
   const ms = arrivalMs(ctx);
@@ -108,10 +108,9 @@ function spokenArrival(ctx: Pick<ScenarioContext, "event" | "now">): number | nu
 
   const seconds = Math.round((ms / 1000 - heardAfter) / ARRIVAL_STEP_S) * ARRIVAL_STEP_S;
 
-  return Math.min(
-    TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS,
-    Math.max(TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS, seconds),
-  );
+  if (seconds < TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS) return null;
+
+  return Math.min(TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS, seconds);
 }
 
 /** Whether the first call this one follows was said to its end. */
@@ -217,11 +216,6 @@ function fasterClassContract(
   };
 }
 
-/** Whether there is still time to name the arrival. */
-function isArrivalAhead(ctx: ScenarioContext): boolean {
-  return (arrivalMs(ctx) ?? 0) >= FASTER_CLASS_MIN_ARRIVAL_MS;
-}
-
 /** The four contracts. */
 export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
   fasterClassContract(
@@ -229,11 +223,11 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
     "first",
     "A car of a faster class, or several together, is catching you on the road and will be with you in about your notice; once per car until it has passed, stayed away for a lap or fallen far back.",
     {
-      description: "Dropped if the car would be with you in less than ten seconds by the time the line starts.",
+      description: "Dropped if less than about ten seconds would be left when you hear the time.",
       admit: (ctx) => {
         const id = closingOf(ctx)?.firstCallId ?? null;
 
-        if (id === null || !isArrivalAhead(ctx)) return false;
+        if (id === null || spokenArrival(ctx) === null) return false;
 
         heardFirstCalls.add(id);
 
@@ -253,7 +247,9 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
     {
       description:
         "Dropped if you did not hear the first call about the car to its end, or if nobody is in between any more and it would be with you in less than ten seconds.",
-      admit: (ctx) => wasFirstCallHeard(ctx) && (closingOf(ctx)?.carsBetween !== 0 || isArrivalAhead(ctx)),
+      admit: (ctx) =>
+        wasFirstCallHeard(ctx) &&
+        (closingOf(ctx)?.carsBetween !== 0 || (arrivalMs(ctx) ?? 0) >= FASTER_CLASS_MIN_ARRIVAL_MS),
     },
   ),
   fasterClassContract(
@@ -262,8 +258,8 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
     "The faster car will be with you at least eight seconds later than you were told; twice per car at most.",
     {
       description:
-        "Dropped if you did not hear the first call about the car to its end, or if it would be with you in less than ten seconds by the time the line starts.",
-      admit: (ctx) => wasFirstCallHeard(ctx) && isArrivalAhead(ctx),
+        "Dropped if you did not hear the first call about the car to its end, or if less than about ten seconds would be left when you hear the time.",
+      admit: (ctx) => wasFirstCallHeard(ctx) && spokenArrival(ctx) !== null,
     },
   ),
   fasterClassContract(

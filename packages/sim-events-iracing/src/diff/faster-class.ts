@@ -34,13 +34,15 @@
  * A car that joins later, within the same distance behind one already called,
  * is held back rather than called. It is judged again each tick, so it is
  * called after all if the car it follows drops out. When it takes the lead of
- * the group, the calls already made count as its own. The last call is per
- * car, except right after another one.
+ * the group, the first call already made counts as its own. The last call is
+ * per car, except right after another one: a car that passes one already called
+ * as right behind is news.
  *
  * **After slow running** the calls wait for a lap of the player's class, as the
  * gap calls do. The gap is a crossing time, so it shrinks for every car as the
  * field accelerates from pace speed, which reads as closing until it has been
- * measured at racing speed throughout.
+ * measured at racing speed throughout. What was said before it is forgotten: it
+ * is minutes old by the restart.
  */
 import {
   type SimEventName,
@@ -73,7 +75,10 @@ export const FASTER_CLASS_MEASURE_MIN_S = 15;
 export const FASTER_CLASS_MIN_RATE_SHARE = 0.25;
 
 /** A first call with less (s) to go would be over as the car arrives: that car gets the last call only. */
-export const FASTER_CLASS_FIRST_CALL_MIN_S = 12;
+export const FASTER_CLASS_FIRST_CALL_MIN_S = 12.5;
+
+/** How long (s) a first or last call must be due: one bad reading of a gap makes neither. */
+export const FASTER_CLASS_DUE_HOLD_S = 0.2;
 
 /** The last call: this long (s) before the car arrives, … */
 export const FASTER_CLASS_LAST_CALL_S = 6;
@@ -181,6 +186,9 @@ export function diffFasterClass(
 
   slice.backFromReplay = false;
 
+  // Nor is anything said before slow running taken up again after it.
+  if (context.slowRunning) slice.cars = [];
+
   const firstCallFrom = context.getNoticeSeconds() + TRAFFIC_FASTER_CLASS_FIRST_CALL_LEAD_SECONDS;
   const fasterBehind = context.fasterBehind ?? [];
 
@@ -235,8 +243,7 @@ export function diffFasterClass(
 
   handOverLead(slice, fasterBehind);
 
-  /** The car the driver was told an arrival and a number for. */
-  const told = fasterBehind.find(({ carIdx }) => slice.cars[carIdx]?.said && !slice.cars[carIdx].lastCalled);
+  const toldId = lastToldId(slice, fasterBehind);
 
   // Nearest first, so a group is judged from its leader.
   for (const car of fasterBehind) {
@@ -251,10 +258,16 @@ export function diffFasterClass(
 
     followCarsBetween(memory, car.carsBetween, now);
 
-    if (memory.lastCalled) continue;
+    const isLastDue = isLastCallDue(car, memory, arrivalSeconds);
+    const isFirstDue =
+      memory.firstCallId === null &&
+      car.trend === "closing" &&
+      arrivalSeconds <= firstCallFrom &&
+      arrivalSeconds >= FASTER_CLASS_FIRST_CALL_MIN_S;
+    const isDue = followDue(memory, isLastDue ? "last" : isFirstDue ? "first" : null, now);
 
-    if (isLastCallDue(car, memory, arrivalSeconds)) {
-      if (context.carsAlongside) continue;
+    if (isLastDue) {
+      if (!isDue || context.carsAlongside) continue;
 
       memory.lastCalled = true;
 
@@ -263,9 +276,6 @@ export function diffFasterClass(
       slice.lastLastCallAt = now;
       call(car, "last", memory.firstCallId);
     } else if (memory.firstCallId === null) {
-      const isDue =
-        car.trend === "closing" && arrivalSeconds <= firstCallFrom && arrivalSeconds >= FASTER_CLASS_FIRST_CALL_MIN_S;
-
       if (!isDue || memory.held || now < slice.quietUntil || isLastCallNear(car)) continue;
 
       memory.firstCallId = context.nextCallId();
@@ -276,12 +286,62 @@ export function diffFasterClass(
       }
 
       call(car, "first", memory.firstCallId);
-    } else if (memory.said !== null && car === told) {
-      const kind = changeToCall(slice, memory, memory.said, arrivalSeconds, now);
+    } else if (memory.said !== null && !forgetFarOff(memory, memory.said, arrivalSeconds, now)) {
+      // Only about the car of the latest first call: the driver takes "one car in between" as about that one.
+      const kind = memory.firstCallId === toldId ? changeToCall(slice, memory, memory.said, arrivalSeconds, now) : null;
 
       if (kind !== null) call(car, kind, memory.firstCallId);
     }
   }
+}
+
+/** The latest first call about a car that is still on its way; null = none. */
+function lastToldId(slice: FasterClassState, fasterBehind: readonly FasterCarBehind[]): number | null {
+  const ids = fasterBehind.flatMap(({ carIdx }) => {
+    const memory = slice.cars[carIdx];
+
+    return memory?.said && !memory.lastCalled ? (memory.firstCallId ?? []) : [];
+  });
+
+  return ids.length > 0 ? Math.max(...ids) : null;
+}
+
+/** Whether a call has been due for long enough to be made; null = none is due. */
+function followDue(memory: FasterClassCarMemory, call: "first" | "last" | null, now: number): boolean {
+  if (call === null) memory.due = null;
+  else if (memory.due?.call !== call) memory.due = { call, since: now };
+
+  return memory.due !== null && now - memory.due.since >= FASTER_CLASS_DUE_HOLD_S;
+}
+
+/** Whether a car now arrives enough later than was said ({@link FASTER_CLASS_SLIP_S}) for a call to say so. */
+function hasSlipped({ arrivesAt }: { arrivesAt: number }, arrivalSeconds: number, now: number): boolean {
+  return now + arrivalSeconds - arrivesAt >= FASTER_CLASS_SLIP_S;
+}
+
+/**
+ * Whether a car has slipped past what a figure can name. There is nothing to
+ * say until it is back, and after {@link FASTER_CLASS_AWAY_S} it is as if new.
+ */
+function forgetFarOff(
+  memory: FasterClassCarMemory,
+  said: NonNullable<FasterClassCarMemory["said"]>,
+  arrivalSeconds: number,
+  now: number,
+): boolean {
+  if (arrivalSeconds <= TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS || !hasSlipped(said, arrivalSeconds, now)) {
+    memory.awaySince = null;
+
+    return false;
+  }
+
+  memory.awaySince ??= now;
+
+  if (memory.slips < FASTER_CLASS_MAX_SLIPS && now - memory.awaySince >= FASTER_CLASS_AWAY_S) {
+    amend(memory, { firstCallId: null, said: null, fewer: null, awaySince: null, slips: memory.slips + 1 });
+  }
+
+  return true;
 }
 
 /** Which change since the last call about this car is worth a call now, noted as said; null = none. */
@@ -292,28 +352,16 @@ function changeToCall(
   arrivalSeconds: number,
   now: number,
 ): "update" | "heldUp" | null {
-  const maySlip = memory.slips < FASTER_CLASS_MAX_SLIPS;
-
-  const hasSlipped = now + arrivalSeconds - said.arrivesAt >= FASTER_CLASS_SLIP_S;
-
-  // Slipped past what a figure can name: nothing to say until it is back, and then as if new.
-  if (hasSlipped && arrivalSeconds > TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS) {
-    memory.awaySince ??= now;
-
-    if (maySlip && now - memory.awaySince >= FASTER_CLASS_AWAY_S) {
-      amend(memory, { firstCallId: null, said: null, fewer: null, awaySince: null, slips: memory.slips + 1 });
-    }
-
-    return null;
-  }
-
-  memory.awaySince = null;
-
   if (now < slice.quietUntil) return null;
 
   const isSpaced = slice.lastCallAt === null || now - slice.lastCallAt >= FASTER_CLASS_SLIP_SPACING_S;
 
-  if (hasSlipped && maySlip && isSpaced && arrivalSeconds >= FASTER_CLASS_FIRST_CALL_MIN_S) {
+  if (
+    memory.slips < FASTER_CLASS_MAX_SLIPS &&
+    isSpaced &&
+    arrivalSeconds >= FASTER_CLASS_FIRST_CALL_MIN_S &&
+    hasSlipped(said, arrivalSeconds, now)
+  ) {
     memory.slips += 1;
     said.arrivesAt = now + arrivalSeconds;
 
@@ -342,7 +390,8 @@ function followCarsBetween(memory: FasterClassCarMemory, count: number, now: num
 
 /** Whether a car is about to be there, and coming rather than left behind. */
 function isLastCallDue(car: FasterCarBehind, { trace }: FasterClassCarMemory, arrivalSeconds: number): boolean {
-  const hasComeNearer = trace.some(({ seconds }) => seconds - car.gapSeconds >= FASTER_CLASS_NEARER_S);
+  // More than one of the gaps kept, as one may be a bad reading.
+  const hasComeNearer = trace.filter(({ seconds }) => seconds - car.gapSeconds >= FASTER_CLASS_NEARER_S).length > 1;
 
   if (car.trend !== "closing" && !hasComeNearer) return false;
 
@@ -392,13 +441,13 @@ function settleGroup(slice: FasterClassState, memory: FasterClassCarMemory, gapS
   if (memory.held || !wasHeld) return;
 
   const followers = calledWithin(slice, gapSeconds, gapSeconds + FASTER_CLASS_GROUP_S, now);
-  const follower = followers.find(({ said }) => said !== null) ?? followers[0];
+  // Not a car that had its last call: this one is news to the driver.
+  const onTheirWay = followers.filter(({ lastCalled }) => !lastCalled);
+  const follower = onTheirWay.find(({ said }) => said !== null) ?? onTheirWay[0];
 
   if (follower) {
     // What was said about the arrival is the car's in front, which is now this one.
-    const { firstCallId, lastCalled, said } = follower;
-
-    amend(memory, { firstCallId, lastCalled, said });
+    amend(memory, { firstCallId: follower.firstCallId, said: follower.said });
     follower.said = null;
   }
 }
@@ -439,6 +488,7 @@ function newCarMemory(now: number): FasterClassCarMemory {
     lastCalled: false,
     said: null,
     fewer: null,
+    due: null,
     slips: 0,
     awaySince: null,
     lastWithinAt: now,

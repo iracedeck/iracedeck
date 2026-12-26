@@ -805,7 +805,7 @@ A faster class is one with a shorter reference lap than yours. The gap is measur
 - **Next to other calls.** The last call waits while a car is beside you, which is the spotter's to call, and is left out when the engineer has called the blue flag in the last five seconds.
 - **When the calls are silent.** On pit road, when you are stopped or crawling, before the start of a race and in the first lap after it, under a full-course caution and in the lap after the restart, and once you have finished. In a single-class session nothing is ever called.
 
-The calls cut in over background lines such as a gap call, which the engineer picks up again afterwards. They wait up to four seconds for any other line to finish. A first call that would then come with less than ten seconds to go is dropped, and so is everything that refers to it.
+The calls cut in over background lines such as a gap call, which the engineer picks up again afterwards. They wait up to four seconds for any other line to finish. A first call that would then leave less than about ten seconds when you hear the number is dropped, and so is everything that refers to it.
 
 The **Faster class approaching** opt-in, on by default, and the **Faster class notice** slider are under **Race Engineer Callouts → Traffic** in the Settings window.
 

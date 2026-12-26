@@ -93,11 +93,12 @@ describe("the faster-class contracts (issue #1119)", () => {
     ]);
   });
 
-  it("say when a car arrives only with ten seconds to go as the line starts", () => {
-    expect(admits(FIRST, { arrivalSeconds: 13 }, 3000)).toBe(true);
-    expect(admits(FIRST, { arrivalSeconds: 13 }, 3001)).toBe(false);
-    expect(admits(HELD_UP, { call: "heldUp", arrivalSeconds: 13 }, 3000)).toBe(true);
-    expect(admits(HELD_UP, { call: "heldUp", arrivalSeconds: 13 }, 3001)).toBe(false);
+  it("say when a car arrives only with about ten seconds to go as it is heard", () => {
+    // Heard five seconds into the line, or two: 7.5 s rounds to ten.
+    expect(admits(FIRST, { arrivalSeconds: 15.5 }, 3000)).toBe(true);
+    expect(admits(FIRST, { arrivalSeconds: 15.5 }, 3001)).toBe(false);
+    expect(admits(HELD_UP, { call: "heldUp", arrivalSeconds: 12.5 }, 3000)).toBe(true);
+    expect(admits(HELD_UP, { call: "heldUp", arrivalSeconds: 12.5 }, 3001)).toBe(false);
   });
 
   it("make an update and a held-up line only after a first call heard to its end", () => {
@@ -164,7 +165,8 @@ describe("the faster-class vocabulary", () => {
 
     expect(arrival("first", 20)).toBe("pool:faster-class/arrival-15");
     expect(arrival("first", 20, 3000)).toBe("pool:faster-class/arrival-10");
-    expect(arrival("first", 12)).toBe("pool:faster-class/arrival-10");
+    expect(arrival("first", 12.5)).toBe("pool:faster-class/arrival-10");
+    expect(arrival("first", 12.4)).toBeNull();
     expect(arrival("first", 35)).toBe("pool:faster-class/arrival-30");
     expect(arrival("heldUp", 22)).toBe("pool:faster-class/arrival-20");
     expect(arrival("heldUp", 40)).toBe("pool:faster-class/arrival-30");
@@ -174,7 +176,7 @@ describe("the faster-class vocabulary", () => {
   });
 
   it("declares every pool the arrival can draw", () => {
-    const drawn = Array.from({ length: 40 }, (_, i) => read("arrival", { arrivalSeconds: i }));
+    const drawn = Array.from({ length: 40 }, (_, i) => read("arrival", { arrivalSeconds: 13 + i }));
 
     expect(FASTER_CLASS_ARRIVAL_DRAWS.map(({ group, base }) => `pool:${group}/${base}`)).toEqual([...new Set(drawn)]);
   });

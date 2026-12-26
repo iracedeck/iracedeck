@@ -130,7 +130,9 @@ describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
       ]);
       // Alongside at 100 s: the first call at 80, 5 s behind and with the third car in between.
       expect(calls[0]!.arrivalSeconds).toBeCloseTo(20, 0);
-      expect(calls[2]!.arrivalSeconds).toBeCloseTo(6, 0);
+      // About six, a moment later: it must stay due for a fifth of a second.
+      expect(calls[2]!.arrivalSeconds).toBeGreaterThan(5);
+      expect(calls[2]!.arrivalSeconds).toBeLessThanOrEqual(6);
     },
   );
 

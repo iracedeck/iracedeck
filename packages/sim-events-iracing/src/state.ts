@@ -417,6 +417,8 @@ export type FasterClassCarMemory = {
   said: { arrivesAt: number; carsBetween: number } | null;
   /** The smaller number of cars in between now, and the `SessionTime` since when; null = not fewer than said. */
   fewer: { count: number; since: number } | null;
+  /** The first or last call that is due, and the `SessionTime` since when; null = neither. */
+  due: { call: "first" | "last"; since: number } | null;
   /** How often it was called as held up, or forgotten because it was too far off. */
   slips: number;
   /** `SessionTime` since when its arrival has been too far off to name; null = it is not. */

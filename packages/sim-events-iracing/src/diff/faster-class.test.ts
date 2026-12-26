@@ -33,7 +33,7 @@ function driver(noticeSeconds = 15, logger: ILogger = silentLogger) {
    * One tick. `cars` is the reader's answer; a car's place on the lap follows
    * from its gap, or from `places` (laps ahead of the player) when it is not behind.
    */
-  function tick(
+  function tickOnce(
     t: number,
     cars: CarInput[] | null,
     { places = {}, ...context }: Partial<FasterClassContext> & { places?: Record<number, number> } = {},
@@ -85,9 +85,15 @@ function driver(noticeSeconds = 15, logger: ILogger = silentLogger) {
     );
   }
 
+  /** The same scene for as long as a call must be due (`FASTER_CLASS_DUE_HOLD_S`), ending at `t`. */
+  const tick: typeof tickOnce = (t, ...scene) => {
+    tickOnce(t - 0.21, ...scene);
+    tickOnce(t, ...scene);
+  };
+
   /** Ticks ten times a second from `from` to `to`, with the cars `at` gives for each moment. */
   function run(from: number, to: number, cars: (t: number) => CarInput[]): void {
-    for (let i = 0; from + i / 10 < to; i++) tick(from + i / 10, cars(from + i / 10));
+    for (let i = 0; from + i / 10 < to; i++) tickOnce(from + i / 10, cars(from + i / 10));
   }
 
   /** One car arriving at its class's pace, `eta` seconds away at time `t`, until it is `until` seconds away. */
@@ -97,7 +103,7 @@ function driver(noticeSeconds = 15, logger: ILogger = silentLogger) {
     return t + eta - until;
   }
 
-  return { slice, tick, run, approach, calls, at, ids };
+  return { slice, tick, tickOnce, run, approach, calls, at, ids };
 }
 
 describe("diffFasterClass (issue #1119)", () => {
@@ -149,7 +155,7 @@ describe("diffFasterClass (issue #1119)", () => {
       // It lost 0.84 s in fifteen, more than half of what its class gains in that time.
       for (let t = 0; t <= 15; t++) tick(t, [{ carIdx: 1, eta: 0.1 + t * 0.56 }], { finished: true });
 
-      tick(15.1, [{ carIdx: 1, eta: 8.5 }]);
+      tick(15.4, [{ carIdx: 1, eta: 8.5 }]);
       expect(calls).toEqual(["1 first 34 between 0"]);
     });
 
@@ -175,8 +181,8 @@ describe("diffFasterClass (issue #1119)", () => {
       const { run, calls, at } = driver(25);
 
       run(0, 12, (t) => [{ carIdx: 1, eta: 30 - t, between: t < 1 ? 3 : t < 4 ? 2 : 1 }]);
-      expect(calls).toEqual(["1 first 30 between 3", "1 update 24 between 1"]);
-      expect(at[1]).toBeCloseTo(6.5, 1);
+      expect(calls).toEqual(["1 first 30 between 3", "1 update 23 between 1"]);
+      expect(at[1]).toBeCloseTo(6.7, 1);
     });
 
     it("says nothing about a swap that did not last, a number going up, or one still above three", () => {
@@ -278,9 +284,26 @@ describe("diffFasterClass (issue #1119)", () => {
           },
         ],
       });
+      tick(2, [{ carIdx: 1, eta: 10, trend: "opening" }]);
+      tick(4, [{ carIdx: 1, eta: 10, trend: "opening" }]);
       expect(calls).toEqual([]);
-      tick(1, [{ carIdx: 1, eta: 6, trend: "opening" }]);
+      tick(5, [{ carIdx: 1, eta: 6, trend: "opening" }]);
       expect(calls).toEqual(["1 last 6 between 0"]);
+    });
+
+    it("is not made on one bad reading of the gap, near or far", () => {
+      const { run, tickOnce, calls } = driver();
+
+      run(0, 20, () => [{ carIdx: 1, eta: 40 }]);
+      tickOnce(20, [{ carIdx: 1, eta: 0.5 }]);
+      run(20.1, 25, () => [{ carIdx: 1, eta: 40 }]);
+      expect(calls).toEqual([]);
+
+      const passed = driver();
+
+      passed.tickOnce(0, [{ carIdx: 1, eta: 40, trend: null }]);
+      passed.run(0.1, 20, (t) => [{ carIdx: 1, eta: 0.5 + t, trend: null }]);
+      expect(passed.calls).toEqual([]);
     });
 
     it("waits while a car is alongside, and is not made once the faster car has gone by", () => {
@@ -325,7 +348,7 @@ describe("diffFasterClass (issue #1119)", () => {
 
       const following = driver();
 
-      following.run(0, 400, () => [{ carIdx: 1, eta: 12.2 }]);
+      following.run(0, 400, () => [{ carIdx: 1, eta: 12.7 }]);
       expect(following.calls.filter((call) => call.includes("first"))).toHaveLength(1);
     });
 
@@ -417,7 +440,7 @@ describe("diffFasterClass (issue #1119)", () => {
         { carIdx: 2, eta: 29 - t, between: 1 },
         { carIdx: 1, eta: 31 - t, between: 2 },
       ]);
-      expect(calls).toEqual(["1 first 30 between 2 +2", "2 update 23 between 1 +1"]);
+      expect(calls).toEqual(["1 first 30 between 2 +2", "2 update 22 between 1 +1"]);
     });
 
     it("goes on about the car it called while one that had its last call sits behind the player", () => {
@@ -428,6 +451,41 @@ describe("diffFasterClass (issue #1119)", () => {
         { carIdx: 2, eta: Math.max(20, 60 - t * 2) + 15.5 - Math.max(0, t - 20), between: t < 30 ? 2 : 1 },
       ]);
       expect(calls.map((call) => call.slice(0, 8))).toContain("2 update");
+    });
+
+    it("calls a car that passes one it was held back behind, when that one had its last call", () => {
+      const { run, calls } = driver();
+
+      // Car 1 follows the player at a steady second and a half; car 2 catches it, and passes it.
+      run(0, 10, (t) => [{ carIdx: 1, eta: Math.max(15, 21 - t), trend: t < 6 ? "closing" : "steady" }]);
+      run(10, 40, () => [{ carIdx: 1, eta: 5, trend: "closing" }]);
+      run(40, 50, (t) => [
+        { carIdx: 1, eta: 14, trend: "steady" },
+        { carIdx: 2, eta: 64 - t },
+      ]);
+      run(50, 62, (t) => [
+        { carIdx: 2, eta: 64 - t },
+        { carIdx: 1, eta: 14, trend: "steady" },
+      ]);
+      expect(calls.map((call) => call.slice(0, 6))).toEqual(["1 firs", "1 last", "2 firs", "2 last"]);
+    });
+
+    it("says what changed about the car it called last, not about a nearer one called before", () => {
+      const { run, calls, at } = driver(25);
+
+      // Car 1 is called and then follows closely; car 2 comes at twice its class's pace, more than three seconds back.
+      run(0, 66, (t) => [
+        { carIdx: 1, eta: Math.max(7.5, 28 - t), between: t < 58 ? 2 : 1, trend: t < 20.5 ? "closing" : "steady" },
+        { carIdx: 2, eta: Math.max(36, 151 - t * 2), between: t < 59 ? 3 : 2 },
+      ]);
+
+      const second = calls.findIndex((call) => call.startsWith("2 first"));
+
+      expect(at[second]).toBeCloseTo(56, 0);
+      expect(calls.slice(second)).toEqual([
+        expect.stringMatching(/between 3$/),
+        expect.stringMatching(/^2 update .* 2$/),
+      ]);
     });
 
     it("takes over from the car the driver was told about, not from a follower", () => {
@@ -448,7 +506,7 @@ describe("diffFasterClass (issue #1119)", () => {
         { carIdx: 5, eta: 30 - t, between: 2 },
         { carIdx: 3, eta: 32 - t, between: 3 },
       ]);
-      expect(calls).toEqual(["5 first 30 between 2 +3", "9 update 22 between 1 +5 +3"]);
+      expect(calls).toEqual(["5 first 30 between 2 +3", "9 update 21 between 1 +5 +3"]);
     });
 
     it("leaves a car that is not closing out of the group, and ends it at a longer gap", () => {
@@ -528,6 +586,15 @@ describe("diffFasterClass (issue #1119)", () => {
     expect(calls).toEqual([]);
     tick(LAP + 2, [{ carIdx: 1, eta: 17 }]);
     expect(calls).toEqual(["1 first 17 between 0"]);
+  });
+
+  it("takes up nothing after slow running that was said before it", () => {
+    const { run, tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, eta: 18, between: 3 }]);
+    tick(20, [{ carIdx: 1, eta: 14, between: 3 }], { slowRunning: true });
+    run(21, 22 + LAP, (t) => [{ carIdx: 1, eta: 38 + LAP - t, between: 1 }]);
+    expect(calls).toEqual(["1 first 18 between 3", "1 first 17 between 1"]);
   });
 
   it("counts the lap from the first tick back when the slow running ended unseen", () => {
