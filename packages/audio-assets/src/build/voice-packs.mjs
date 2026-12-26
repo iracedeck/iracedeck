@@ -47,7 +47,8 @@
  * Both packs are at 3.12.0 because their scripts no longer carry the ten- and
  * five-to-go flag calls an older plugin still makes (#1975): dropping a callout
  * from a pack silences it for a plugin that has no successor for it, so that
- * raises the floor too. The fuel lines' `track.isOval` (#934) needs the same
+ * raises the floor too. The fuel lines' `track.isOval` (#934) and the gap
+ * calls' car-number names, such as `gap.hasCarNumber` (#1172), need the same
  * version. Before that 3.11.0 for the start review's `startReview.*` names
  * (#1925), 3.9.0 for the alias map, having dropped their Dominik, Geoff and
  * Kris clips (#1580), 3.7.0 because their `radio` frame

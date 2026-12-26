@@ -74,7 +74,7 @@ const SESSION_PRESETS = readdirSync(join(PACKAGE_ROOT, "presets", "session"))
   .map((file) => file.slice(0, -".json".length));
 
 /** The session presets that are a race on the 18-car roster with car 7 as yours. */
-const RACE_PRESETS = ["race", "race-multi-class", "race-oval"];
+const RACE_PRESETS = ["race", "race-car-numbers", "race-multi-class", "race-oval"];
 
 /** The mock SDK's boot telemetry: session 0, and nothing a precondition reads beyond that. */
 const BOOT_TELEMETRY = new MockSDKController().getState().telemetry;

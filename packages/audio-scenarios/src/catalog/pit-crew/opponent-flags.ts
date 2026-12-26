@@ -85,6 +85,7 @@ import { OpponentPenaltyFlag, type SimEventOf } from "@iracedeck/event-bus";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { carNumberRef } from "./car-number-clip.js";
 import type { LiveCarPositionResolver } from "./position-readout.js";
 
 /** The four penalty-flag subjects this family speaks about (issue #936). */
@@ -106,9 +107,6 @@ const SUBJECT_TO_FLAG: Record<OpponentFlagCalloutId, OpponentPenaltyFlag> = {
 
 const POSITION_NUMBER_GROUP = "position-number";
 
-/** The clip group every car number is spoken from — the caution family's (#1127). */
-const CAR_NUMBER_GROUP = "car-number";
-
 type OpponentFlagData = SimEventOf<"opponentFlag.flagged">["data"];
 
 /** The expanding fire's `opponentFlag.flagged` payload, or `null` for any other fire (an imperative one included). */
@@ -127,9 +125,7 @@ function flaggedData(ctx: ScenarioContext): OpponentFlagData | null {
  * @internal Exported for testing.
  */
 export function resolveOpponentFlagCarNumber(ctx: ScenarioContext): string | null {
-  const carNumber = flaggedData(ctx)?.carNumber;
-
-  return typeof carNumber === "string" && carNumber !== "" ? poolRef(CAR_NUMBER_GROUP, carNumber) : null;
+  return carNumberRef(flaggedData(ctx)?.carNumber);
 }
 
 /**
