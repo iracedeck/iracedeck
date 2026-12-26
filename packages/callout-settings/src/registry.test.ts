@@ -130,7 +130,7 @@ describe("Callouts card sections (#1700)", () => {
     expect(CALLOUT_PI_SECTIONS.map((s) => [s.id, s.groups.map((g) => g.id)])).toEqual([
       ["session-and-start", ["telemetry-connect", "session-start", "setup-warning", "start-lights", "rolling-start"]],
       ["flags-and-incidents", ["flags", "caution", "opponent-flags", "incidents", "qualifying"]],
-      ["racing", ["race", "position", "overtakes", "gaps", "spotter", "traffic", "lap-time"]],
+      ["racing", ["race", "position", "overtakes", "gaps", "closing-cars", "spotter", "traffic", "lap-time"]],
       [
         "pit-stops",
         [
@@ -193,6 +193,24 @@ describe("Lap Time group (#1163, #1571)", () => {
   it("ships both new opt-ins on", () => {
     expect(calloutDefault("calloutEnabledLapTimeEveryLap")).toBe(true);
     expect(calloutDefault("calloutEnabledFastestLap")).toBe(true);
+  });
+});
+
+describe("Closing Cars group (#1199)", () => {
+  it("renders the readout, the warning and the iRating under its own heading, between Gaps and Spotter", () => {
+    const ids: string[] = CALLOUT_PI_GROUPS.map((g) => g.id);
+    const at = ids.indexOf("closing-cars");
+    const group = CALLOUT_PI_GROUPS[at];
+
+    expect([ids[at - 1], ids[at + 1]]).toEqual(["gaps", "spotter"]);
+    expect(group.title).toBe("Closing Cars");
+    expect(
+      group.families.flatMap((f: CalloutFamily) => Object.values(f.callouts)).map((e) => [e.key, e.label]),
+    ).toEqual([
+      ["calloutEnabledClosingCarReadout", "Safety rating readout"],
+      ["calloutEnabledClosingCarWarning", "Low safety rating warning"],
+      ["calloutEnabledClosingCarIrating", "Add the driver's iRating"],
+    ]);
   });
 });
 

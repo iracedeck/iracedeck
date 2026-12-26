@@ -4,6 +4,7 @@ import { CALLOUT_PI_GROUPS, type RegisteredCalloutPiGroup } from "./pi-groups.js
 export * from "./define.js";
 export { AUTO_FUEL_CALLOUTS } from "./families/auto-fuel.js";
 export { CAUTION_CALLOUTS } from "./families/caution.js";
+export { CLOSING_CAR_CALLOUTS } from "./families/closing-car.js";
 export { CORNER_NAMES_TOGGLE_CALLOUTS } from "./families/corner-names-toggle.js";
 export { CORNER_NAME_CALLOUTS } from "./families/corner-name.js";
 export { DAMAGE_CALLOUTS } from "./families/damage.js";
