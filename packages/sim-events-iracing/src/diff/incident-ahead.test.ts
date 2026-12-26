@@ -373,6 +373,11 @@ describe("diffIncidentAhead: range", () => {
     expect(incident!.distanceMeters).toBeLessThanOrEqual(1000);
   });
 
+  it("knows a car that stopped out of range from the first, though the player is in range once it is confirmed", () => {
+    car(1, 2100, 0);
+    expect(run(5)).toMatchObject([{ carIdx: 1, trigger: "entered-range" }]);
+  });
+
   it("measures over the start/finish line", () => {
     cars[PLAYER]!.m = 4700;
     car(1, 200, 0);
@@ -470,6 +475,8 @@ describe("diffIncidentAhead: when it stays silent", () => {
     ["before the green", { SessionState: SessionState.ParadeLaps }, {}],
     ["after the race", { SessionState: SessionState.Checkered }, {}],
     ["under a full-course caution", {}, { underCaution: true }],
+    ["on the caution flag, whatever the phase says", { SessionFlags: Flags.Caution }, {}],
+    ["on the waving caution flag, whatever the phase says", { SessionFlags: Flags.CautionWaving }, {}],
     ["in a lone session", {}, { othersOnTheRoad: false }],
     ["while the session type can't be read", {}, { othersOnTheRoad: null }],
     ["out of the car", { IsOnTrack: false }, {}],

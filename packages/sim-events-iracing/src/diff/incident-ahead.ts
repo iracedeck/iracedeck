@@ -159,7 +159,11 @@ export function diffIncidentAhead(
 
   if (state === undefined || state === SessionState.Invalid) return;
 
-  if (isPreGreen(telemetry) || context.underCaution) {
+  // The flags beside the phase: on a tick whose caution step failed, the phase is the last tick's.
+  const caution =
+    hasFlag(telemetry.SessionFlags, Flags.Caution) || hasFlag(telemetry.SessionFlags, Flags.CautionWaving);
+
+  if (isPreGreen(telemetry) || context.underCaution || caution) {
     Object.assign(slice, createIncidentAheadState(), { notBefore: now + INCIDENT_GETAWAY_S, lastTickAt: now });
 
     return;
@@ -372,7 +376,14 @@ function publishInRange(
   const flags = telemetry.SessionFlags;
   const localYellow = hasFlag(flags, Flags.Yellow) || hasFlag(flags, Flags.YellowWaving);
   const near = (a: number, b: number): boolean => apartMeters(a, b, trackLengthMeters) <= INCIDENT_RADIUS_M;
+  const locate = (cars: readonly PlacedCar[]): ReturnType<typeof locateAhead> =>
+    context.playerInPits ? null : locateAhead(cars, playerPct, context.cornerMarkers, trackLengthMeters);
   const raised: IncidentAhead[] = [];
+
+  // From the first slow reading on, not only once confirmed: the player may come into range meanwhile.
+  for (const [key, car] of Object.entries(slice.slow)) {
+    if (car?.lastSlowAt === now && locate([{ carIdx: Number(key), pct: car.pct }]) === null) car.seenOutOfRange = true;
+  }
 
   for (const cars of incidents) {
     const fresh = cars.filter(({ carIdx }) => slice.used[carIdx] === undefined);
@@ -393,13 +404,9 @@ function publishInRange(
       continue;
     }
 
-    const ahead = context.playerInPits ? null : locateAhead(fresh, playerPct, context.cornerMarkers, trackLengthMeters);
+    const ahead = locate(fresh);
 
-    if (ahead === null) {
-      for (const { carIdx } of fresh) slice.slow[carIdx]!.seenOutOfRange = true;
-
-      continue;
-    }
+    if (ahead === null) continue;
 
     useUp(slice, fresh, now);
 
@@ -424,9 +431,12 @@ function publishInRange(
   }
 }
 
+/** A car and where it is on the lap. */
+type PlacedCar = { carIdx: number; pct: number };
+
 /** The first of an incident's new cars ahead and its place, or null when none of its cars is in range. */
 function locateAhead(
-  cars: readonly StoppedCar[],
+  cars: readonly PlacedCar[],
   playerPct: number,
   markers: readonly CornerMarker[] | null,
   trackLengthMeters: number,
