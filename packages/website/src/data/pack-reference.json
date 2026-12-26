@@ -69170,6 +69170,155 @@
       ]
     },
     {
+      "group": "race-marks",
+      "lines": [
+        {
+          "base": "laps-10",
+          "texts": [
+            "Ten laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-10"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-100",
+          "texts": [
+            "One hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-100"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-15",
+          "texts": [
+            "Fifteen laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-15"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-2",
+          "texts": [
+            "Two laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-2"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-20",
+          "texts": [
+            "Twenty laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-20"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-200",
+          "texts": [
+            "Two hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-200"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-25",
+          "texts": [
+            "Twenty five laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-25"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-3",
+          "texts": [
+            "Three laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-3"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-300",
+          "texts": [
+            "Three hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-300"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-400",
+          "texts": [
+            "Four hundred laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-400"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-5",
+          "texts": [
+            "Five laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-5"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-50",
+          "texts": [
+            "Fifty laps to go."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-laps-left-50"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        }
+      ]
+    },
+    {
       "group": "race-start",
       "lines": [
         {
