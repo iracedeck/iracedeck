@@ -39,6 +39,15 @@ export function sessionReport(overrides: Record<string, unknown> = {}): Record<s
   };
 }
 
+/** A race's schema 2 session report (#1883). */
+export function sessionReportV2(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ...sessionReport(),
+    raceEvents: { refuelStops: "1", tireStops: "none", incidents1x: "3+", incidents2x: "1-2", incidents4x: null },
+    ...overrides,
+  };
+}
+
 export function installReport(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     installId: INSTALL_ID,
@@ -79,6 +88,11 @@ export function installReport(overrides: Record<string, unknown> = {}): Record<s
 
 export function envelope(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return { schema: 1, installReports: [installReport()], sessionReports: [sessionReport()], ...overrides };
+}
+
+/** The envelope the client sends since schema 2 (#1883). */
+export function envelopeV2(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { schema: 2, installReports: [installReport()], sessionReports: [sessionReportV2()], ...overrides };
 }
 
 export function body(value: unknown): Uint8Array {

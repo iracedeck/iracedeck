@@ -14,7 +14,15 @@
  * this module can add one, because a session row is built from the session
  * report alone, never from the request or the install reports beside it.
  */
-import type { DRIVEN_NONE, InstallReportV1, SessionReportV1, UntimedLength } from "@iracedeck/usage-report";
+import type {
+  DRIVEN_NONE,
+  IncidentRange,
+  InstallReportV1,
+  SessionReportV1,
+  SessionReportV2,
+  StopRange,
+  UntimedLength,
+} from "@iracedeck/usage-report";
 
 /** The tables the endpoint writes, in dataset `usage`. */
 export const USAGE_TABLES = Object.freeze({
@@ -105,6 +113,16 @@ export type SessionRow = {
   track_config: string;
   car_id: string | null;
   car_class: string;
+  /**
+   * Roughly how a race went for the player (#1883), as the report carries it:
+   * closed ranges, never a number. Null when the sim did not say, for a session
+   * that is not a race, and for a schema 1 report, which had no such fields.
+   */
+  race_events_refuel_stops: StopRange | null;
+  race_events_tire_stops: StopRange | null;
+  race_events_incidents1x: IncidentRange | null;
+  race_events_incidents2x: IncidentRange | null;
+  race_events_incidents4x: IncidentRange | null;
 };
 
 export type ErasureRow = {
@@ -175,8 +193,10 @@ export function toInstallRow(schema: number, report: InstallReportV1): InstallRo
   };
 }
 
-/** One session report as its `session_reports` row: the report's own fields and nothing else. */
-export function toSessionRow(schema: number, report: SessionReportV1): SessionRow {
+/** One session report, of either version, as its `session_reports` row: the report's own fields and nothing else. */
+export function toSessionRow(schema: number, report: SessionReportV1 | SessionReportV2): SessionRow {
+  const raceEvents = "raceEvents" in report ? report.raceEvents : null;
+
   return {
     schema,
     week: report.week,
@@ -194,6 +214,11 @@ export function toSessionRow(schema: number, report: SessionReportV1): SessionRo
     track_config: report.track.config,
     car_id: report.car === null ? null : report.car.id,
     car_class: report.carClass,
+    race_events_refuel_stops: raceEvents?.refuelStops ?? null,
+    race_events_tire_stops: raceEvents?.tireStops ?? null,
+    race_events_incidents1x: raceEvents?.incidents1x ?? null,
+    race_events_incidents2x: raceEvents?.incidents2x ?? null,
+    race_events_incidents4x: raceEvents?.incidents4x ?? null,
   };
 }
 

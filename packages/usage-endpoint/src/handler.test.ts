@@ -7,6 +7,7 @@ import { toResponse, toUsageRequest } from "./request.js";
 import {
   body,
   envelope,
+  envelopeV2,
   eraseRequest,
   FORWARDED_HEADER,
   harness,
@@ -359,6 +360,21 @@ describe("handleUsageRequest", () => {
       ]);
     });
 
+    it.each([
+      [1, envelope(), null],
+      [2, envelopeV2(), "3+"],
+    ])("accepts a schema %d envelope and writes its rows under that version (#1883)", async (schema, sent, once) => {
+      const { deps, writer } = harness();
+
+      const result = await handleUsageRequest(reportRequest({ rawBody: body(sent) }), deps);
+
+      expect(result).toEqual({ status: 200, body: { accepted: true } });
+      expect(writer.writes.map((write) => write.rows)).toEqual([
+        [expect.objectContaining({ schema, install_id: INSTALL_ID })],
+        [expect.objectContaining({ schema, race_events_incidents1x: once })],
+      ]);
+    });
+
     it.each(["blocked", "disabled"])(
       "accepts and writes an install report whose rasterizer is %s, beside the two addons",
       async (kind) => {
@@ -479,6 +495,11 @@ describe("handleUsageRequest", () => {
             "driven_minutes",
             "event_type",
             "kind",
+            "race_events_incidents1x",
+            "race_events_incidents2x",
+            "race_events_incidents4x",
+            "race_events_refuel_stops",
+            "race_events_tire_stops",
             "schema",
             "scheduled",
             "scheduled_laps",

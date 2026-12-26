@@ -21,6 +21,11 @@ const session: SessionRow = {
   track_config: "",
   car_id: "67",
   car_class: "GT3",
+  race_events_refuel_stops: "1",
+  race_events_tire_stops: "none",
+  race_events_incidents1x: "3+",
+  race_events_incidents2x: "1-2",
+  race_events_incidents4x: null,
 };
 
 class FakeAppender implements TableAppender {
