@@ -563,6 +563,18 @@ On ovals, a full-course caution can send half the field down pit road at once �
 
 Nothing is announced in practice or qualifying, before the green flag, or while watching a replay. Two opt-ins live under **Race Engineer Callouts → Opponent Pits**, both enabled by default — see [the opt-in list below](#race-engineer-callouts-per-subject-opt-inout).
 
+## Incident ahead
+
+When a car has crashed or stopped on the road ahead of you, the engineer warns you before any yellow flag is shown, and names the corner: *"Seems there's an incident in Eau Rouge."* With two or more cars stopped there he adds *"Involving multiple cars."* On a track iRaceDeck has no corner names for, or for a corner the voice has no recording of, he says *"Seems there's an incident ahead."* instead.
+
+iRacing doesn't tell other programs about a crash, so the engineer works it out from how the cars move. A car counts once it has been slower than 30 km/h for two seconds on the circuit, on the track or beside it. That leaves out a car that runs wide and carries on, but not one that nearly stops off the track and then drives on. Cars on pit road never count. Stopped cars within 200 m of each other are one incident.
+
+He looks as far ahead as one kilometer or three corners, whichever is further, and never more than half a lap. Each incident is announced once: when it happens in that range, or when you come up to one that is already there. A damaged car limping round the lap is announced once too, not again at every corner.
+
+**A yellow flag comes first.** While a yellow is out for you, the engineer says nothing about the incident, since the flag has already warned you, and he doesn't come back to it when the yellow clears. The same goes for a call that was still waiting for the radio when the yellow came out, or when you had already passed the car.
+
+The warning plays in races, practice, test sessions and open qualifying. He stays quiet in lone qualifying, before the green flag, under a full-course caution, after the race, while you are in the pit lane and while you watch a replay. One opt-in lives under **Race Engineer Callouts → Incident Ahead**, enabled by default. See [the opt-in list below](#race-engineer-callouts-per-subject-opt-inout).
+
 ## Opponent penalty flags (races)
 
 iRacing flags other cars for the same penalties you can pick up yourself, and hearing about a rival's is often as useful as hearing your own: a black flag or a slowdown explains why the car you are fighting is about to lose time. In **race sessions** the Race Engineer announces four penalty flags on other cars (the slowdown, which iRacing shows as a furled black flag, the black flag, the meatball for mandatory repairs, and disqualification), but only for the cars you are actually racing: a car **in your class and on your lap** that is up to **three positions ahead** of you or **directly behind** you, and no further away in the race than your **Opponent flag range** (1 to 10 seconds, 3 by default). For a car ahead that has slowed right down, the distance is how soon you will reach it. A flagged car of another class, a lapped car, a rival further up the road than your range, or a car on pit road, in its pit box or heading into the pits is never announced, and nothing is announced while you are in the pits yourself. If a flagged rival closes into range later, you widen the range, or you rejoin the track with a flagged rival in range, the call comes then.
@@ -827,6 +839,10 @@ Under **Opponent Pits**, two callouts are toggleable, both enabled by default (s
 
 - **Leader pitting** (`calloutEnabledOpponentPitLeader`) — the race/class leader entering the pits.
 - **Nearby competitor pitting** (`calloutEnabledOpponentPitNearby`) — same-lap cars within two positions of you (ahead / behind / numbered), including the aggregate "other cars pitting as well" call.
+
+Under **Incident Ahead**, one callout is toggleable, enabled by default (see [Incident ahead](#incident-ahead) above for the full behavior):
+
+- **Incident ahead** (`calloutEnabledIncidentAhead`): the warning about a car that has crashed or stopped on the road ahead of you.
 
 Under **Opponent Flags**, four callouts are toggleable, all enabled by default (see [Opponent penalty flags (races)](#opponent-penalty-flags-races) above for the full behavior):
 

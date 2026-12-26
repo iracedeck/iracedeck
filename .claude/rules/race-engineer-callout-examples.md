@@ -131,6 +131,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `938-incident-value-announcements.md` — **Incident value announcements** (#938): validate the sim model with a full-rate capture, then speak the authoritative table value instead of reconstructing deltas; refined by #1122.
 - `1122-the-incident-count-bounds-the-incident.md` — **Incident count bounds the type** (#1122): refines #938 — a signal that cannot lie (the count) checks one that can (the type byte); extended by #1211.
 - `1211-incident-and-damage-lines-wait-for.md` — **Incident and damage lines wait** (#1211, #1288): one-shot edges queue, a speak-time freshness gate per kind of news, order from a translator hold plus `queueBehind`; refined by #1185.
+- `1979-incident-ahead.md` — **Incident ahead** (#1979): when a name inside a sentence may be missing, branch on whether the voice recorded it (`recordedBases`), so the warning outlives the name.
 
 ## Scheduling and delivery: weights, interrupts, the queue and speak-time gates
 
