@@ -49,6 +49,7 @@ import type { SessionClass, SimEventName, SimEventOf } from "@iracedeck/event-bu
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { lapStillCurrent } from "./lap-announcement.js";
 import type { LapCompletedSnapshot, LapCompletedSnapshotResolver } from "./lap-time.js";
@@ -540,7 +541,6 @@ export const SECTOR_COMPARISON_QUEUE_BEHIND: readonly string[] = [
 ];
 
 const SECTOR_NUMBER_GROUP = "sector-comparison-sector";
-const CAR_NUMBER_GROUP = "car-number";
 const SECONDS_GROUP = "lap-time-second";
 const DECIMAL_GROUP = "lap-time-decimal";
 const SECTOR_COMPARISON_GROUP = "sector-comparison";
@@ -674,11 +674,7 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
 
     engine.defineVar(
       "sectorComparison.carNumber",
-      (ctx) => {
-        const carNumber = stashedPicture(ctx)?.carNumber ?? null;
-
-        return carNumber === null || carNumber === "" ? null : poolRef(CAR_NUMBER_GROUP, carNumber);
-      },
+      (ctx) => carNumberRef(stashedPicture(ctx)?.carNumber),
       "The number of the car the call is about, as the session spells it, from the car-number clip group; nothing when the sim gave the car no number, which skips a line that needs it.",
     );
 

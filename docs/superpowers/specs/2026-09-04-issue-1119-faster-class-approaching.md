@@ -10,56 +10,74 @@ schumi77 asked on Discord for alerts when faster classes come up behind. The mai
 
 ## What ships
 
-In a multiclass session, for each faster-class car behind on track that is closing:
+Rewritten on 2026-12-26, after Niklas drove the first version in a multi-class practice. It spoke the gap in seconds ("Faster car closing, nine seconds."), which sounds like the time until the car arrives: the car was alongside 72 seconds later, and nothing was said in the last 30. Niklas chose the estimated arrival, the cars in between and the last call below.
 
-> "Faster car closing, ten seconds."
+In a multiclass session, for a faster-class car behind on track that is closing:
 
-at the notice window (`fasterClassNoticeSeconds`, default **10**, set by the maintainer above the 5 s first proposed), and once more at about three seconds if it is still closing:
+| Call | When | Default voice | Short callouts voice |
+| --- | --- | --- | --- |
+| First | so that the figure is right when heard: about 20 s before arrival at the default setting | "Faster car approaching. Two cars in between. With us in about fifteen seconds." | "Faster car. Two cars between. Fifteen seconds." |
+| Update | a car in between has been passed | "One car in between." | "One car." |
+| Held up | it will arrive at least 8 s later than was said | "They've lost time. With us in about twenty seconds." | "Lost time. Twenty seconds." |
+| Last | about 6 s before arrival, or within 0.7 s | "Faster car right behind us." | "Right with us." |
 
-> "Faster car, three seconds."
-
-Then nothing: the blue flag and its own callout take over. One opt-in, `calloutEnabledFasterClassApproaching`, default on, under the Race Engineer master.
+With nobody in between, that part is left out. Several faster cars together are "Faster cars approaching." and "Faster cars right behind us." One opt-in, `calloutEnabledFasterClassApproaching`, default on, under the Race Engineer master.
 
 ## Decisions
 
-### 1. Track-relative, per car, on the #1113 arrival model
+### 1. Arrival, from the gap on the road
 
-A faster-class car is traffic wherever it stands in the results, so the measurement is on the road, not in the standings. Time-to-catch is the #1113 arrival model applied to a moving reference point: the player's own `CarIdxEstTime` is the point, the faster car's `CarIdxEstTime` behind it (wrapped at the line) is the gap in reference time, and the closing rate is that gap's smoothed derivative over roughly the last third of a lap — the same smoothing the gap engine uses, reused rather than copied. A car counts only when the gap is shrinking; a faster car holding station or dropping back is not coming.
+The gap is the epic's crossing time (`2026-12-22-issue-1973-cars-closing-on-you.md`). The estimated arrival is that gap divided by the closing speed: the average of what the two classes' reference laps give and the closing measured over the last 30 seconds. It is never taken slower than a quarter of the class difference, so a car stuck for a moment does not read as minutes away.
 
-This depends on #1113 landing first and lifting the arrival model into a shared module the two can both call. Building a third gap calculation was rejected: the repo already has two and does not want a third.
+Simulated with driver mistakes and slower cars in the way (300 approaches a case), "fifteen seconds" was right within 5 s in 70 to 96 % of cases with a class 17 % faster, and in 52 to 67 % with one 7 % faster (about 90 % within 10 s). When it is off, the car usually comes a little sooner. With classes 3 % apart, the car is right behind long before it passes, and nearly always only the last call is heard.
 
 ### 2. Faster class means a shorter reference lap
 
 `CarClassEstLapTime` per class from `DriverInfo`: a class whose reference lap is shorter than the player's is faster. Class id order is not used — it is not guaranteed to be pace-ordered. In a single-class session nothing is ever faster, so the feature is silent without a setting.
 
-### 3. Two steps, then silence
+### 3. The first call, the updates and the last call
 
-The notice line at the window, one follow-up at about three seconds, and then the blue flag. Two steps because one is a heads-up and the second is "now": more would turn into the spotter. The three-second follow-up is fixed rather than a setting — it is the hand-off point to the sim's flag, not a preference. If the blue-flag callout fires first (a car closing very fast), the follow-up is skipped: a shared per-car "last spoken" stamp prevents both within a few seconds.
+- **The figure** is worked out when the line starts, for the moment it is heard, and rounded to five seconds, from 10 to 30. If the radio was busy and less than ten seconds would be left, the line is dropped.
+- **First call:** once per approach. A car first seen with less than about 12 seconds left gets only the last call.
+- **Update:** when the number of cars in between has gone down and stayed there for 1.5 seconds, only the number is said. When several are passed quickly, only the newest number is said, at least 3 seconds after the previous line started. A number that goes up again is not said, and the next update comes when it is lower than the last one spoken. "No cars in between now." is said only when ten seconds or more are left; otherwise the last call follows by itself.
+- **Held up:** when the arrival has slipped by 8 seconds or more, at least 9 seconds after the previous line, at most twice. It names no number of cars. Past 30 seconds nothing is said, and the first call may come again when the car is back.
+- An update and a held-up line are said only about a car whose first call was spoken to the end, so "Two cars." is never heard on its own.
+- **Last call:** also when no first call was made, and never dependent on the sim's blue flag, which was not shown at all in Niklas's session. It is dropped when the spotter has already called a car alongside, or when the blue-flag callout was spoken in the last five seconds. A car arriving behind another faster one gets its own last call, unless one was spoken in the last five seconds.
 
-### 4. Armed per car, per approach
+### 4. Once per car, and groups
 
-Each faster car has its own state: armed → noticed → followed-up → done. It returns to armed only after the car has passed, or after its time-to-catch has been above the window for a full lap — so a faster car pitting behind you, or one you re-pass under yellow, does not repeat the warning every time the number twitches around the threshold.
+A car called is not called again until it has passed, or has been outside the window for a full lap. Faster cars each within 3 seconds of the one ahead are one group and get one first call.
+
+Cars in between are all cars on the track between the player and the first faster car, whatever their class. Cars in the pit lane do not count.
 
 ### 5. What is spoken
 
-"Faster car closing", then the seconds from the existing cardinal clips (`session-start-temp-numbers` via `poolRef`, #836), rounded to the nearest second. No class name: voices are recorded clips and class names are open-ended (#1117 decision 4 states the same limit for driver names). Same family as the traffic engine, `queueable: true` at `WEIGHT.HIGH` — a ten-second notice that waits behind a thirty-second gap monologue arrives at four seconds, so it may preempt the gap engine's lines but never the pit-speeding cue or a flag.
+Every figure and every number of cars is one whole phrase, and the two voices have their own words. The clips: 23 for the default voice, 29 for the short callouts voice. In the short voice's first call the number says "between", because "Faster car. Two cars." could mean two faster ones, and its last call is "Faster car, right with us." when no first call was heard. No class name: voices are recorded clips and class names are open-ended (#1117 decision 4 states the same limit for driver names).
 
-### 6. Settings
+### 6. Settings and log
 
-`calloutEnabledFasterClassApproaching` (boolean, default true, the `callout<Polarity><Family><Subject>` shape) and `fasterClassNoticeSeconds` (`z.coerce.number().min(3).max(30).default(10).catch(10)`), both on the Race Engineer card. The minimum is above the follow-up point so the two steps cannot collapse into one.
+`calloutEnabledFasterClassApproaching` (boolean, default true) and `fasterClassNoticeSeconds`, now the seconds before arrival: 10 to 30 in steps of 5, default 15. Both on the Race Engineer card.
+
+Every call logs the car index, gap, trend, closing speed, estimated arrival, cars in between and followers, so a drive can be checked against it.
 
 ## Alternatives rejected
 
 - **A generic "car behind" warning.** In a single-class race the car behind is a rival, and the gap engine already speaks about it with far better judgement.
-- **Extending the blue-flag reminder (#463).** That loop starts at the flag; this ends there.
+- **Extending the blue-flag reminder (#463).** That loop starts at the flag, which not every session shows.
+- **Saying the gap in seconds,** as the first version did, or adding "behind" to it: true, but a minute early between close classes.
+- **A call without a figure.** Offered on 2026-12-26; Niklas chose the arrival.
 - **Counting down every second from the window.** The spotter's job, and noise on the radio.
 
 ## Testing
 
-Translator tests: faster-class classification from `CarClassEstLapTime`, time-to-catch for a car behind across the line, closing versus holding. Scenario tests: the two steps, per-car arming and re-arming after a pass and after a lap above the window, the blue-flag hand-off, the opt-in and window. Harness: a shortcut that drives one faster-class car from 15 s to 0 s behind. Manual: a multiclass race on hardware, being lapped twice.
+Translator tests: faster-class classification from `CarClassEstLapTime`, the estimate for a car behind across the line, each call and its limits, the count of cars in between, a car held up, and a car first met close. Scenario tests: the figure at speak time, updates only after a spoken first call, the last call against the spotter and the blue flag, the opt-in. Harness: a button for each line. Manual: Niklas drives a multiclass session, and the logged arrivals are compared with when the car came.
+
+## Out of scope
+
+Class names, a full countdown, and the blue-flag callout itself.
 
 ## Affected artifacts
 
-- `@iracedeck/sim-events-iracing` (faster-class detection, the arrival call — after #1113), `@iracedeck/event-bus` (a `traffic.fasterClassClosing` payload), `@iracedeck/audio-scenarios` (the scenario), `@iracedeck/audio-assets` (two lines, scoped dry-run first), `@iracedeck/deck-core` (two schema fields), the settings-window Race Engineer partial, the scenario harness.
+- `@iracedeck/sim-events-iracing` (the estimate, the count and the calls), `@iracedeck/event-bus` (the `traffic.fasterClassClosing` payload), `@iracedeck/audio-scenarios` (the scenarios), `@iracedeck/audio-assets` (the clips and both voices' scripts), `@iracedeck/settings` (two schema fields), the settings-window Race Engineer partial, the scenario harness.
 - Website: Race Engineer page section; changelog entry.
 - Rules: `race-engineer-callout-examples.md` gains the entry.

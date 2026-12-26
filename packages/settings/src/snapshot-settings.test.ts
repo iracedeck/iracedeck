@@ -181,6 +181,17 @@ describe("readSettingsForSnapshot", () => {
     });
   });
 
+  it("records how many decks are left out of the profile switch, never their ids or names (#1969)", () => {
+    const decks = [{ id: "device-id", name: "Streaming deck" }];
+
+    expect(readSettingsForSnapshot({ profileAutoSwitchExcludedDecks: decks })).toEqual({
+      profileAutoSwitchExcludedDecks: ["deck"],
+    });
+    expect(readSettingsForSnapshot({ profileAutoSwitchExcludedDecks: "device-id" })).toEqual({
+      profileAutoSwitchExcludedDecks: [],
+    });
+  });
+
   describe("the warnings", () => {
     it("keeps the banners the real producer posted, as data", async () => {
       await startWith({});

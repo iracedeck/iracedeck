@@ -260,6 +260,7 @@ import type { CautionEpisode, CautionPhase, PaceLineup, TelemetryData } from "@i
 import type { ScenarioContract, SpeakGate } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { carNumberRef } from "./car-number-clip.js";
 import { CAUTION_MAX_QUEUE_WAIT_MS, createLiveRaceCar, WAVING_FLAG_COOLDOWN_MS } from "./flag-alerts.js";
 import { createNamedCarMemory, type LastNamedCar } from "./named-car.js";
 import {
@@ -362,9 +363,6 @@ export type CautionContractDeps = {
   getLatestTelemetry: () => TelemetryData | null;
   getPlayerInPitLane: () => boolean | null;
 };
-
-/** The clip group every car number is spoken from (issue #1127) — `09` and `9` are different clips. */
-const CAR_NUMBER_GROUP = "car-number";
 
 /** The existing spoken-position group the restart position is drawn from. */
 const POSITION_NUMBER_GROUP = "position-number";
@@ -947,9 +945,7 @@ export function registerCautionVocabulary(
     // drops rather than a wrong one, which is the safe way round.
     if (lineup === null || lineup.followsPaceCar) return null;
 
-    const number = lineup.followCarNumber;
-
-    return number !== null && number !== "" ? poolRef(CAR_NUMBER_GROUP, number) : null;
+    return carNumberRef(lineup.followCarNumber);
   };
 
   engine.defineVar(

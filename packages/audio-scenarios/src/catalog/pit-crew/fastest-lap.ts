@@ -79,6 +79,7 @@ import type { GapSide, SimEventOf } from "@iracedeck/event-bus";
 import { poolRef } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { type LiveGapsResolver, speakableGap, type SpeakableGap } from "./gaps.js";
 import { fastestLapAnnounceable, lapStillCurrent } from "./lap-announcement.js";
@@ -116,7 +117,6 @@ export const FASTEST_LAP_HOLDER_KEYS: Readonly<Record<FastestLapHolder, string>>
 };
 
 const FASTEST_LAP_GROUP = "fastest-lap";
-const CAR_NUMBER_GROUP = "car-number";
 const POSITION_NUMBER_GROUP = "position-number";
 const GAP_GROUP = "gap";
 const GAP_SECOND_GROUP = "lap-time-second";
@@ -202,11 +202,6 @@ function fireGap(ctx: ScenarioContext, deps: FastestLapDeps): SpeakableGap | nul
   const side: GapSide = holder;
 
   return speakableGap(deps.getLiveGaps(), side, data.carIdx);
-}
-
-/** A car number as a `car-number` pool reference; `null` when absent or empty. */
-function carNumberRef(carNumber: string | undefined): string | null {
-  return typeof carNumber === "string" && carNumber !== "" ? poolRef(CAR_NUMBER_GROUP, carNumber) : null;
 }
 
 /**

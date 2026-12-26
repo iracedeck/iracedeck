@@ -15,6 +15,7 @@
 export type { TelemetryData } from "@iracedeck/iracing-sdk";
 export {
   _resetSimEventsIracing,
+  getCarNumber,
   getCautionEpisode,
   getCautionGap,
   getPaceLineup,
@@ -51,6 +52,7 @@ export {
   isDamageRepairNeeded,
   getPlayerInPitLane,
   getPlayerInPitStall,
+  getPlayerOnOvalTrack,
   isPlayerFinalLapStarted,
   isPitActionsAllowed,
   isPlayerOnTrack,

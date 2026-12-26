@@ -2,7 +2,7 @@
  * Global-settings migrations, in five shapes: the one-shot key renames of
  * issue #953, the idempotent qualification of the Race Engineer voice id of
  * #1144, the seed-if-absent binding defaults of #1277, the marker-free
- * deletion of a retired key (#1599, `cleanupRetiredDisconnectedSetting`,
+ * deletion of the retired keys (#1599, `cleanupRetiredSettings`,
  * documented on the function), and the move of a changed default's exact old
  * value (#1679, `migrateFuelMarginDefault`).
  *
@@ -169,62 +169,74 @@ export function migrateRaceEngineerVoiceId(availableVoices: readonly string[], l
 }
 
 /**
- * The global setting #1599 retired. Its name is never reused: a copy brought
- * back by an older page or a late host merge must stay meaningless.
+ * The global settings retired for good, each once it left
+ * `GlobalSettingsSchema`. A name here is never reused: a copy brought back by
+ * an older page or a late host merge must stay meaningless.
+ *
+ * - `disableWhenDisconnected` (#1599) promised that presses are ignored while
+ *   iRacing is not connected; nothing ever ignored them. NOTHING CARRIES OVER
+ *   to its successor `showDisconnectedState`, off for everyone: an old `false`
+ *   would only restate the new default, and an old `true` was never a choice,
+ *   since every install persisted the schema default `true`.
+ * - `calloutEnabledFlagTenToGo` and `calloutEnabledFlagFiveToGo` (#1975)
+ *   switched the calls iRacing's own flags raised. The laps-to-go marks that
+ *   replace them have a setting each, 10 and 5 on by default as this pair was,
+ *   and nothing carries over: someone who had switched the pair off starts
+ *   from the new defaults (epic #939).
  */
-const RETIRED_DISCONNECTED_KEY = "disableWhenDisconnected";
+export const RETIRED_SETTING_KEYS: readonly string[] = [
+  "disableWhenDisconnected",
+  "calloutEnabledFlagTenToGo",
+  "calloutEnabledFlagFiveToGo",
+];
 
 /**
- * Delete the retired `disableWhenDisconnected` key from the settings file
- * (#1599), now or as soon as the stored settings are in.
+ * Delete every retired key ({@link RETIRED_SETTING_KEYS}) from the settings
+ * file, now or as soon as the stored settings are in.
  *
- * The key promised that presses are ignored while iRacing is not connected;
- * nothing ever ignored them, and since January the box drew nothing either.
- * Its successor, `showDisconnectedState`, defaults to off for everyone, and
- * NOTHING CARRIES OVER from the old value:
- *
- * - an old `false` would only restate the new default;
- * - an old `true` was never a choice — every install persisted the schema
- *   default `true` — so turning the look on for those users would act on a
- *   value they never picked.
- *
- * So the old value decides nothing and is simply deleted. Left in the file it
- * would read as a live setting to anyone editing `global-settings.json` by
- * hand.
+ * A retired key's old value decides nothing, so it is simply deleted. Left in
+ * the file it would read as a live setting to anyone editing
+ * `global-settings.json` by hand.
  *
  * Marker-free: done and not-done are told apart by the key being in the cache
  * or not, so it runs at every start once the store is ready
- * (`runOnceSettingsStoreReady`) and writes only when the key is there. A copy
+ * (`runOnceSettingsStoreReady`) and writes only when a key is there. A copy
  * brought back later (a whole-snapshot frame from an older page, a late
- * `mergeMigration` on a `_migrationPending` store, a downgrade to 3.8 writing
- * its default back) is deleted at the next start, which is harmless because
- * nothing reads it. It needs no `isSettingsStoreHostDerived()` gate, unlike
- * `seedBindingDefaultsIfAbsent`: it decides nothing on the ABSENCE of a key
- * and destroys nothing anyone reads.
+ * `mergeMigration` on a `_migrationPending` store, a downgrade to an older
+ * version writing its default back) is deleted at the next start, which is
+ * harmless because nothing reads it. It needs no
+ * `isSettingsStoreHostDerived()` gate, unlike `seedBindingDefaultsIfAbsent`:
+ * it decides nothing on the ABSENCE of a key and destroys nothing anyone
+ * reads.
  *
- * Only correct once the key has left `GlobalSettingsSchema`: a declared field
+ * Only correct once a key has left `GlobalSettingsSchema`: a declared field
  * always holds its default in the cache and would come straight back.
  *
  * @param logger - Optional logger for cleanup reporting
  * @returns A disposer that cancels a still-pending cleanup (for tests)
  */
-export function cleanupRetiredDisconnectedSetting(logger?: ILogger): () => void {
+export function cleanupRetiredSettings(logger?: ILogger): () => void {
   return runOnceSettingsStoreReady(() => {
-    if (!(RETIRED_DISCONNECTED_KEY in getGlobalSettings())) return;
+    const storedKeys = (): string[] => RETIRED_SETTING_KEYS.filter((key) => key in getGlobalSettings());
+    const stored = storedKeys();
 
-    deleteGlobalSettings([RETIRED_DISCONNECTED_KEY]);
+    if (stored.length === 0) return;
+
+    deleteGlobalSettings(stored);
 
     // `deleteGlobalSettings` reports nothing: a delete whose result fails to
     // parse is skipped with its own error line. Read back rather than claim it.
-    if (RETIRED_DISCONNECTED_KEY in getGlobalSettings()) {
-      logger?.warn("Retired global setting could not be deleted");
-      logger?.debug(`Still stored: ${RETIRED_DISCONNECTED_KEY}`);
+    const left = storedKeys();
+
+    if (left.length > 0) {
+      logger?.warn("Retired global settings could not be deleted");
+      logger?.debug(`Still stored: ${left.join(", ")}`);
 
       return;
     }
 
-    logger?.info("Deleted a retired global setting");
-    logger?.debug(`Deleted: ${RETIRED_DISCONNECTED_KEY}`);
+    logger?.info("Deleted retired global settings");
+    logger?.debug(`Deleted: ${stored.join(", ")}`);
   });
 }
 

@@ -169,7 +169,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "createVoicePackLaunchStep().start",
     "createUsageData().service.start", // #1814: after initGlobalSettings, whose settle it waits on
     "migrateGlobalSettingsKeys",
-    "cleanupRetiredDisconnectedSetting", // #1599
+    "cleanupRetiredSettings", // #1599
     "migrateFuelMarginDefault", // #1679
     "seedBindingDefaultsIfAbsent",
     ...(withExtension ? ["extension.start"] : []),

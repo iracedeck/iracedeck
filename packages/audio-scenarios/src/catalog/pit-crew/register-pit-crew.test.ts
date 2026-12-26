@@ -209,8 +209,6 @@ const FLAG_CLIP_NAMES = [
   "green-held-03",
   "green-held-04",
   "green-held-05",
-  "ten-to-go-01",
-  "five-to-go-01",
   "yellow-waving-01",
   "caution-waving-01",
 ] as const;
@@ -514,8 +512,6 @@ const ALL_FLAG_IDS: readonly FlagCalloutId[] = [
   "dq-scoring-invalid",
   "crossed",
   "green-held",
-  "ten-to-go",
-  "five-to-go",
   "yellow-waving",
   "caution-waving",
 ];
@@ -800,18 +796,6 @@ const FLAG_FIRES: ReadonlyArray<{
     event: "flag.green-held.raised",
     data: {} as SimEventMap["flag.green-held.raised"]["data"],
     expectedClipFragment: "green-held-",
-  },
-  {
-    id: "ten-to-go",
-    event: "flag.ten-to-go.raised",
-    data: {} as SimEventMap["flag.ten-to-go.raised"]["data"],
-    expectedClipFragment: "ten-to-go-",
-  },
-  {
-    id: "five-to-go",
-    event: "flag.five-to-go.raised",
-    data: {} as SimEventMap["flag.five-to-go.raised"]["data"],
-    expectedClipFragment: "five-to-go-",
   },
   {
     id: "yellow-waving",
@@ -3208,6 +3192,7 @@ describe("resolvePitCrewDeps (issue #1378)", () => {
     expect(resolved.getPlayerFinalLapStarted()).toBeNull();
     expect(resolved.getPlayerInPitLane()).toBeNull();
     expect(resolved.getPlayerInPitStall()).toBeNull();
+    expect(resolved.getOvalTrack()).toBeNull();
     expect(resolved.getSpotterTrackDirection()).toBe("neutral");
     // The rejoin warnings are a development flag (#1113): off unless wired on.
     expect(resolved.getTrafficRejoinAvailable()).toBe(false);
