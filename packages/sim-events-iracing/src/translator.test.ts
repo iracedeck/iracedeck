@@ -50,6 +50,7 @@ import { OVERTAKE_HOLD_MS } from "./diff/overtakes.js";
 import { updatePositionTracking } from "./diff/race-finish.js";
 import { calculateCanonicalRacePositions, type CanonicalRaceOrder } from "./race-order.js";
 import type { TranslatorState } from "./state.js";
+import { isOvalTrack } from "./track-type.js";
 import {
   _resetSimEventsIracing,
   getCautionEpisode,
@@ -67,6 +68,7 @@ import {
   getPaceLineup,
   getPlayerInPitLane,
   getPlayerInPitStall,
+  getPlayerOnOvalTrack,
   getQualifyingInvalidationSnapshot,
   getRaceFinishResult,
   getRaceStartConditions,
@@ -1929,6 +1931,33 @@ describe("sim-events-iracing translator", () => {
 
       controller.__tick(telemetry({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.AproachingPits }));
       expect(getPlayerInPitStall(), "no flag, any other surface").toBe(false);
+    });
+  });
+
+  describe("getPlayerOnOvalTrack (issue #934)", () => {
+    it("is null with no translator and with no session info", () => {
+      expect(getPlayerOnOvalTrack()).toBeNull();
+
+      const controller = createMockController();
+      controller.getSessionInfo = () => null;
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      expect(getPlayerOnOvalTrack()).toBeNull();
+    });
+
+    it.each([
+      ["Oval", true],
+      ["DirtOval", true],
+      ["Road", false],
+      ["DirtRoad", false],
+    ])("answers for the %s category, live and as isOvalTrack does", (category, expected) => {
+      const sessionInfo = { WeekendInfo: { Category: category } };
+      const controller = createMockController();
+      controller.getSessionInfo = () => null;
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      controller.getSessionInfo = () => sessionInfo as never;
+
+      expect(getPlayerOnOvalTrack()).toBe(expected);
+      expect(getPlayerOnOvalTrack()).toBe(isOvalTrack(sessionInfo));
     });
   });
 

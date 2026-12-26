@@ -1116,6 +1116,19 @@ export function getTrackDirection(): TrackDirection {
 }
 
 /**
+ * Whether the player's session is on an oval, dirt ovals included (issue
+ * #934): {@link isOvalTrack} over the live session info, the same test the
+ * caution lines name their lanes by, so two wordings can never disagree about
+ * one track. `null` when the translator isn't initialized or there is no
+ * session info, which is not an answer of "road course".
+ */
+export function getPlayerOnOvalTrack(): boolean | null {
+  const sessionInfo = (instance?.controller.getSessionInfo() ?? null) as Record<string, unknown> | null;
+
+  return sessionInfo === null ? null : isOvalTrack(sessionInfo);
+}
+
+/**
  * Rolling fuel consumption statistics over the validated per-lap fuel history
  * (issue #465): the most recent valid lap's usage, the mean over the last
  * `windowLaps` valid laps, and how many laps actually contributed. Values are
