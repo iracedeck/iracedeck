@@ -164,9 +164,9 @@ async function run(spec: string, freeze: { car: number; at: number; seconds: num
     const cars = surfaces.map((s, i) => (s >= 0 ? i : -1)).filter((i) => i >= 0);
     const speeds = surfaces.map((_, i) => trafficCarSpeedMps(motion, i, t, trackM));
 
-    if (racing) {
-      racingTicks++;
+    if (racing) racingTicks++;
 
+    {
       // Every car in turn as the player.
       for (const me of cars) {
         if (!states.has(me)) states.set(me, createIncidentAheadState());
@@ -179,7 +179,7 @@ async function run(spec: string, freeze: { car: number; at: number; seconds: num
           { ...tel, Speed: me === 0 && typeof v.Speed === "number" ? v.Speed : (speeds[me] ?? 50) } as TelemetryData,
           {
             othersOnTheRoad: true,
-            underCaution: false,
+            underCaution: caution,
             playerCarIdx: me,
             paceCarIdx: null,
             roster: { spectators: new Set(), paceCars: new Set(), userIds: new Map() },
@@ -201,11 +201,6 @@ async function run(spec: string, freeze: { car: number; at: number; seconds: num
           silent,
         );
       }
-    } else {
-      // As the diff does it before the green and under a caution; after the race it forgets.
-      for (const state of states.values()) Object.assign(state, createIncidentAheadState(), { notBefore: t + 5 });
-
-      if (states.size === 0) for (const me of cars) states.set(me, { ...createIncidentAheadState(), notBefore: t + 5 });
     }
 
     // Every slow stretch on the circuit once the start is over, detected or not.
