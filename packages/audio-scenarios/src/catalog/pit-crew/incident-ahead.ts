@@ -28,14 +28,14 @@
  * **The local yellow wins, at speak time too** (the epic's decision 4). The
  * translator raises nothing under a yellow; the `speakGate` refuses a line
  * that is due while one is out, one about a place the player has passed
- * meanwhile, one about a car that is gone (towed, or in the pits), and one due
+ * meanwhile or is about to (within three seconds), one about a car that is gone (towed, or in the pits), and one due
  * in the pit lane or after the race, where the translator raises none. A
  * line the spotter cut is asked again before it replays. A refused line does
  * not come back.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, INCIDENT_AHEAD_CALLOUTS } from "@iracedeck/callout-settings";
-import type { SimEventOf } from "@iracedeck/event-bus";
+import { INCIDENT_AHEAD_MIN_SECONDS, type SimEventOf } from "@iracedeck/event-bus";
 import { isPostRace, isYellowFlagActive, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
@@ -85,9 +85,36 @@ function lapPositionOf(telemetry: TelemetryData | null, carIdx: number): number 
  * ahead than that. An unreadable position is no evidence.
  */
 function isBehind(player: unknown, place: unknown): boolean {
-  if (typeof player !== "number" || typeof place !== "number" || !(player >= 0) || !(place >= 0)) return false;
+  const ahead = lapFractionAhead(player, place);
 
-  return (((place - player) % 1) + 1) % 1 > 0.5;
+  return ahead !== null && ahead > 0.5;
+}
+
+/** How far ahead of the player a place is, as a lap fraction in [0, 1); `null` when either can't be read. */
+function lapFractionAhead(player: unknown, place: unknown): number | null {
+  if (typeof player !== "number" || typeof place !== "number" || !(player >= 0) || !(place >= 0)) return null;
+
+  return (((place - player) % 1) + 1) % 1;
+}
+
+/**
+ * Whether the player reaches the place too soon for the line to help, at their
+ * speed now. The track's length comes from the event: the distance it was
+ * raised at, over the same stretch as a part of the lap.
+ */
+function isTooClose(
+  data: IncidentAheadData,
+  raised: TelemetryData | null,
+  now: TelemetryData | null,
+  place: unknown,
+): boolean {
+  const atRaise = lapFractionAhead(raised?.LapDistPct, place);
+  const ahead = lapFractionAhead(now?.LapDistPct, place);
+  const speed = now?.Speed;
+
+  if (atRaise === null || atRaise === 0 || ahead === null || typeof speed !== "number") return false;
+
+  return (ahead / atRaise) * data.distanceMeters < speed * INCIDENT_AHEAD_MIN_SECONDS;
 }
 
 /** Whether the incident's only car has been towed or is in the pits. Others may still stand there when it had several. */
@@ -102,7 +129,7 @@ function isGone(data: IncidentAheadData, telemetry: TelemetryData | null): boole
 
 /**
  * The speak-time gate: no yellow or caution is out, and the incident is still
- * there and ahead of a player who is racing. Its place is where the car was
+ * there and far enough ahead of a player who is racing. Its place is where the car was
  * when the call was raised, since the car may have driven on or been towed to
  * its pit stall while others still stand there. Missing telemetry disproves
  * none of it, so it admits. Pure.
@@ -119,10 +146,12 @@ export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps
 
   if (data === null) return true;
 
-  const raisedAt = lapPositionOf((ctx.event?.telemetry ?? null) as TelemetryData | null, data.carIdx);
-  const place = raisedAt ?? lapPositionOf(telemetry, data.carIdx);
+  const raised = (ctx.event?.telemetry ?? null) as TelemetryData | null;
+  const place = lapPositionOf(raised, data.carIdx) ?? lapPositionOf(telemetry, data.carIdx);
 
-  return !isGone(data, telemetry) && !isBehind(telemetry?.LapDistPct, place);
+  return (
+    !isGone(data, telemetry) && !isBehind(telemetry?.LapDistPct, place) && !isTooClose(data, raised, telemetry, place)
+  );
 }
 
 /** Registers what the script may name. Must run before the contract is defined. */
@@ -166,11 +195,11 @@ export function buildIncidentAheadContract(deps: IncidentAheadDeps): ScenarioCon
     queueable: true,
     supersedeGroup: null,
     description:
-      "A car stands still or crawls on the circuit up to a kilometer or three corners ahead of you, once per incident, before any yellow flag is out; never in the pit lane.",
+      "A car stands still or crawls on the circuit, from three seconds to a kilometer or three corners ahead of you, once per incident and corner, before any yellow flag is out; never in the pit lane.",
     when: { event: "incidentAhead.raised" },
     speakGate: {
       description:
-        "No yellow or caution flag is out, you are not in the pit lane and the race is not over, you have not passed the incident and its car has not been towed when the call comes to speak.",
+        "No yellow or caution flag is out, you are not in the pit lane, the race is not over, and the incident is still there, three seconds or more ahead, when the call comes to speak.",
       admit: (ctx) => incidentStillAhead(ctx, deps),
       // A warning the spotter cut is replayed only while it is still true.
       readmit: (ctx) => incidentStillAhead(ctx, deps),

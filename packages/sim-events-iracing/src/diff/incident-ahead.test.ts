@@ -16,6 +16,7 @@ import {
   INCIDENT_CONFIRM_S,
   INCIDENT_GETAWAY_S,
   INCIDENT_LINGER_S,
+  INCIDENT_SAME_CORNER_S,
   type IncidentAheadContext,
 } from "./incident-ahead.js";
 import { updateTrafficReferenceCurves } from "./traffic-arrival.js";
@@ -455,6 +456,84 @@ describe("diffIncidentAhead: range", () => {
     cars[PLAYER]!.m = 4700;
     car(1, 5100, 0);
     expect(run(3)).toMatchObject([{ cornersAhead: 0, corner: { name: "Turn 5" } }]);
+  });
+});
+
+describe("diffIncidentAhead: one call per corner", () => {
+  // Turn 1 runs from 250 m to 1500 m, Turn 4 from 1900 m to 4500 m.
+  beforeEach(() => {
+    context = { cornerMarkers: MARKERS };
+    cars[PLAYER]!.speed = 20;
+  });
+
+  it("takes two incidents in one corner as one that involves both cars", () => {
+    car(1, 1950, 0);
+    car(2, 2400, 0);
+    expect(run(20)).toMatchObject([{ carIdx: 1, carCount: 2, corner: { slug: "turn-4" } }]);
+  });
+
+  it("takes in the one still out of range", () => {
+    context = { cornerMarkers: [{ startPct: 0.25, name: "Turn 1b", slug: "turn-1b" }, ...MARKERS] };
+    car(1, 1950, 0);
+    car(2, 2900, 0);
+    expect(run(60)).toMatchObject([{ carIdx: 1, carCount: 2 }]);
+  });
+
+  it("publishes two in different corners, however close", () => {
+    car(1, 1650, 0);
+    car(2, 1950, 0);
+    expect(run(5)).toMatchObject([
+      { carIdx: 1, carCount: 1, corner: { slug: "turn-2" } },
+      { carIdx: 2, carCount: 1, corner: { slug: "turn-4" } },
+    ]);
+  });
+
+  it("takes in one that stops there moments after the call, and publishes a later one", () => {
+    car(1, 1950, 0);
+    expect(run(3)).toHaveLength(1);
+    car(2, 2400, 0);
+    expect(run(INCIDENT_SAME_CORNER_S)).toEqual([]);
+    car(3, 2700, 0);
+    expect(run(4)).toMatchObject([{ carIdx: 3, carCount: 1 }]);
+  });
+
+  it("publishes the same car again when it drives on and stops again later, in the same corner too", () => {
+    car(1, 1950, 0);
+    expect(run(3)).toHaveLength(1);
+    cars[1]!.speed = 30;
+    run(INCIDENT_SAME_CORNER_S + 1);
+    cars[1]!.speed = 0;
+    expect(run(4)).toMatchObject([{ carIdx: 1, corner: { slug: "turn-4" } }]);
+  });
+
+  it("keeps two in one corner apart where the corners are not known", () => {
+    context = {};
+    car(1, 1500, 0);
+    car(2, 1900, 0);
+    expect(run(5)).toHaveLength(2);
+  });
+});
+
+describe("diffIncidentAhead: too close to call", () => {
+  it("never publishes one the player reaches within three seconds, slower a moment later or not", () => {
+    // Confirmed within three seconds, 100 m or so ahead.
+    car(1, 1250, 0);
+    expect(run(3.2)).toEqual([]);
+    cars[PLAYER]!.speed = 10;
+    expect(run(8)).toEqual([]);
+  });
+
+  it("publishes it when the player is slow enough to be warned in time", () => {
+    cars[PLAYER]!.speed = 15;
+    car(1, 1100, 0);
+    expect(run(4)).toMatchObject([{ carIdx: 1 }]);
+  });
+
+  it("still publishes another one further on in the same corner", () => {
+    context = { cornerMarkers: [{ startPct: 0.05, name: "Turn 1", slug: "turn-1" }] };
+    car(1, 1210, 0);
+    car(2, 1700, 0);
+    expect(run(4)).toMatchObject([{ carIdx: 2, carCount: 1 }]);
   });
 });
 

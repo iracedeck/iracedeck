@@ -1710,6 +1710,8 @@ export type IncidentAheadState = {
   used: Partial<Record<number, { pct: number; at: number }>>;
   /** Where that was: a lap fraction, and the `SessionTime` a used car was last there. */
   places: Array<{ pct: number; lastActiveAt: number }>;
+  /** The corners an incident was just published in: where each starts on the lap, and the `SessionTime` of the call. */
+  calledCorners: Array<{ startPct: number; at: number }>;
   /** `SessionTime` before which no car's slowness counts; `null` before the first tick. */
   notBefore: number | null;
   /** `SessionTime` of the last tick, to see a gap by; `null` before the first. */
@@ -1718,7 +1720,7 @@ export type IncidentAheadState = {
 
 /** Nothing seen yet (issue #1978): the initial state. */
 export function createIncidentAheadState(): IncidentAheadState {
-  return { slow: {}, used: {}, places: [], notBefore: null, lastTickAt: null };
+  return { slow: {}, used: {}, places: [], calledCorners: [], notBefore: null, lastTickAt: null };
 }
 
 /**

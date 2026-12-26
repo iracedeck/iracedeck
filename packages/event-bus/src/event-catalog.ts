@@ -914,11 +914,14 @@ export type TrafficPitExit = {
   seconds?: number;
 };
 
+/** An incident the player reaches in less than this (s) is not worth a call: the line would end beside it (issue #1979). */
+export const INCIDENT_AHEAD_MIN_SECONDS = 3;
+
 /** Payload of `incidentAhead.raised` (issue #1978). */
 export type IncidentAhead = {
   /** The car the player reaches first, of those not published before. */
   carIdx: number;
-  /** How many cars are stopped or nearly stopped there. */
+  /** How many cars are stopped or nearly stopped there, those further on in the same corner included. */
   carCount: number;
   /** From the player to that car along the track, in whole meters. */
   distanceMeters: number;
@@ -1076,8 +1079,9 @@ export type SimEventMap = {
   /**
    * A car has stopped or crashed on the road ahead (issue #1978). iRacing does
    * not report it: it is worked out from a car on the circuit going slower than
-   * about 30 km/h for two seconds. Cars close together are one incident,
-   * published once, when it is within range ahead of the player. Not while the
+   * about 30 km/h for two seconds. Cars close together, and those in one corner
+   * at the same time, are one incident, published once, when it is within range
+   * ahead of the player and at least three seconds away. Not while the
    * player is slow too, before the green, under a full-course caution, after
    * the race or in a lone session. A local yellow uses it up unpublished. From
    * live, in-car telemetry only.

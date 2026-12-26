@@ -120,6 +120,17 @@ describe("incidentStillAhead", () => {
     expect(admits(tick(0.31, 0.35), raised)).toBe(false);
   });
 
+  it("refuses once the player is within three seconds of the place, at their speed now", () => {
+    // Raised 640 m ahead over a tenth of the lap, so 0.02 of it is 128 m.
+    const raised = { ...incidentEvent(), telemetry: tick(0.2, 0.3) } as IncidentEvent;
+    const at = (player: number, Speed: number): TelemetryData => ({ ...tick(player, 0.3), Speed }) as TelemetryData;
+
+    expect(admits(at(0.2, 60), raised)).toBe(true);
+    expect(admits(at(0.28, 40), raised)).toBe(true);
+    expect(admits(at(0.28, 45), raised)).toBe(false);
+    expect(admits(at(0.28, 45))).toBe(true);
+  });
+
   it("still warns of the others when the first of several cars was towed to its pit stall far round the lap", () => {
     const raised = { ...incidentEvent({ carCount: 2 }), telemetry: tick(0.2, 0.3) } as IncidentEvent;
 
