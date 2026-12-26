@@ -281,6 +281,20 @@ export type FasterClassCalloutId = CalloutIdOf<typeof FASTER_CLASS_CALLOUTS>;
 
 export const FASTER_CLASS_SCENARIO_IDS: readonly string[] = FASTER_CLASS_CONTRACTS.map((c) => c.id);
 
+/** What the scripts address: every `pool:faster-class/<base>` of the bundled one. The arrivals are the var's own draws. */
+export const FASTER_CLASS_CLIP_SOURCES: readonly { group: typeof FASTER_CLASS_GROUP; base: string }[] = [
+  { group: FASTER_CLASS_GROUP, base: "first" },
+  { group: FASTER_CLASS_GROUP, base: "first-group" },
+  { group: FASTER_CLASS_GROUP, base: "between-none" },
+  { group: FASTER_CLASS_GROUP, base: "between-one" },
+  { group: FASTER_CLASS_GROUP, base: "between-two" },
+  { group: FASTER_CLASS_GROUP, base: "between-three" },
+  { group: FASTER_CLASS_GROUP, base: "between-several" },
+  { group: FASTER_CLASS_GROUP, base: "lost-time" },
+  { group: FASTER_CLASS_GROUP, base: "last" },
+  { group: FASTER_CLASS_GROUP, base: "last-group" },
+];
+
 /** Every call rides the one opt-in. */
 export const SCENARIO_ID_TO_FASTER_CLASS_ID: Record<string, FasterClassCalloutId> = Object.fromEntries(
   FASTER_CLASS_SCENARIO_IDS.map((id) => [id, "approaching"]),

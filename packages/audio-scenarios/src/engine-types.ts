@@ -305,6 +305,12 @@ export type ActiveFire = {
    */
   heardBefore?: boolean;
   /**
+   * `true` once a body clip of this play did not start (the audio engine was
+   * not ready, the device or the file failed): the line was not heard whole,
+   * so what its gate committed is taken back (`speakGate.release`).
+   */
+  bodyRefused?: boolean;
+  /**
    * Run once when the fire leaves the bus, whether it finished or was cut
    * (`settle`). Only the imperative plays set it: the frame preview (issue
    * #1124), whose caller holds the Background bus open for the preview and

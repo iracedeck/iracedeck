@@ -149,7 +149,7 @@ function harness(): Harness {
       if (!fire) throw new Error("nothing playing");
 
       state.transport.active = null;
-      h.scheduler.fireFinished(bus, fire.id);
+      h.scheduler.fireFinished(bus, fire);
     },
     only: (...kinds) => calls.filter((c) => kinds.includes(c[0])),
   };
@@ -987,6 +987,40 @@ describe("the speak-time gate", () => {
     }
 
     expect(released).not.toHaveBeenCalled();
+  });
+
+  it("is told of a finished line with a clip that did not start, before the next one's gate asks (#1119)", () => {
+    const h = harness();
+    const order: string[] = [];
+    h.define({
+      id: "a",
+      weight: 10,
+      speakGate: { ...gate(h, "a", true)!, release: () => void order.push("released") },
+    });
+    h.define({
+      id: "next",
+      weight: 10,
+      queueable: true,
+      speakGate: { description: "asks", admit: () => order.push("asked") > 0 },
+    });
+
+    h.fire("a");
+    h.fire("next");
+    h.active()!.bodyRefused = true;
+    h.finish();
+    expect(order).toEqual(["released", "asked"]);
+  });
+
+  it("is told of a line cut in its close when one of its clips did not start (#1119)", () => {
+    const h = harness();
+    const released = vi.fn();
+    h.define({ id: "a", weight: 10, speakGate: { ...gate(h, "a", true)!, release: released } });
+    h.opsFor.set("a", [play("one.mp3"), sfx("tick-close.mp3", "close")]);
+
+    h.fire("a");
+    Object.assign(h.active()!, { index: 2, bodyRefused: true });
+    h.scheduler.stopAll();
+    expect(released).toHaveBeenCalledTimes(1);
   });
 
   it("is not told of a line heard once whose replay is cut (#1199)", () => {

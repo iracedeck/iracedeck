@@ -231,15 +231,20 @@ export function diffFasterClass(
   /** Another car's last call is due before a first one would be over. */
   const isLastCallNear = (self: FasterCarBehind): boolean =>
     fasterBehind.some((car) => {
-      const { carIdx, trend } = car;
+      const { carIdx, trend, gapSeconds } = car;
       const memory = slice.cars[carIdx];
+      const { arrivalSeconds, closingRate } = approaches.get(carIdx)!;
+      const dueIn = Math.min(
+        arrivalSeconds - FASTER_CLASS_LAST_CALL_S,
+        (gapSeconds - FASTER_CLASS_LAST_CALL_GAP_S) / closingRate,
+      );
 
       return (
         car !== self &&
         memory !== undefined &&
         !memory.lastCalled &&
         trend === "closing" &&
-        approaches.get(carIdx)!.arrivalSeconds <= FASTER_CLASS_LAST_CALL_S + FASTER_CLASS_FIRST_CALL_SPACING_S
+        dueIn <= FASTER_CLASS_FIRST_CALL_SPACING_S
       );
     });
 

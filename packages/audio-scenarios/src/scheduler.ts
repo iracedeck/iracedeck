@@ -140,7 +140,7 @@ export type SchedulerDeps = {
 
 /** Whether a fire's line was heard in full: in this play, or in one that was cut in its frame's close. */
 function wasHeard(fire: ActiveFireView): boolean {
-  return fire.heardBefore === true || lineFinished(fire);
+  return fire.heardBefore === true || (fire.bodyRefused !== true && lineFinished(fire));
 }
 
 /**
@@ -204,10 +204,15 @@ export class Scheduler implements PlaybackListener {
 
   /**
    * Playback's `fireFinished`: the fire has left the bus and its `onSettled`
-   * has run. Hold the drain for the contract's `pendingHoldMs`, else drain.
+   * has run. Take back the claim of a line that was not heard whole, before a
+   * waiting fire's gate reads it. Hold the drain for the contract's
+   * `pendingHoldMs`, else drain.
    */
-  fireFinished(bus: AudioBus, scenarioId: string): void {
+  fireFinished(bus: AudioBus, fire: ActiveFireView): void {
     const state = this.buses.get(bus);
+    const scenarioId = fire.id;
+
+    if (fire.bodyRefused === true && fire.heardBefore !== true) this.releaseClaim(fire);
 
     // A finishing fire in a train of related fires (count-in marks) holds the
     // drain of the whole queue for its declared window, so the displaced line

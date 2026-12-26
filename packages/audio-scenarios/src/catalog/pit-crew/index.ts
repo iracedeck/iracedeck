@@ -353,6 +353,7 @@ export { PIT_EXIT_CLIP, readPitExitCueDebugState } from "./pit-exit-cue-engine.j
 export { LIMITER_MISSING_DELAY_MS, type PitLimiterCalloutId, PIT_LIMITER_SCENARIO_IDS } from "./pit-limiter.js";
 export {
   FASTER_CLASS_ARRIVAL_DRAWS,
+  FASTER_CLASS_CLIP_SOURCES,
   FASTER_CLASS_CONTRACTS,
   FASTER_CLASS_SCENARIO_IDS,
   type FasterClassCalloutId,

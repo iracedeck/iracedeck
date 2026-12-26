@@ -183,7 +183,8 @@ export type Step =
  * fire's event when a fire it admitted was cut and will not come back, so the
  * line is never heard whole: it lost its place in the queue, had nothing to
  * say when its turn came, or was not kept at all (`dropWhenCut`, a
- * same-family replacement, a disable, `stopAll`, a pause). A playing line
+ * same-family replacement, a disable, `stopAll`, a pause). Called too when a
+ * line finished with one of its clips not started. A playing line
  * that an `endsOn` stops keeps its claim, and so does one heard to its last
  * clip. The fire that cuts it is admitted first, so a gate whose claims
  * can overlap must check that the claim is still this event's.
