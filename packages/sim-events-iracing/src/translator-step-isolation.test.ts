@@ -137,6 +137,7 @@ vi.mock("./diff/car-progress.js", async (io) => harness.spy(await io(), { stepCa
 vi.mock("./diff/gaps.js", async (io) => harness.spy(await io(), { diffGaps: 7 }));
 vi.mock("./diff/sector-times.js", async (io) => harness.spy(await io(), { diffSectorTimes: null }));
 vi.mock("./diff/track-gaps.js", async (io) => harness.spy(await io(), { diffTrackGaps: null }));
+vi.mock("./diff/road-cars.js", async (io) => harness.spy(await io(), { stepRoadCars: null }));
 vi.mock("./diff/pit-box-countdown.js", async (io) => harness.spy(await io(), { diffPitBoxCountdown: 4 }));
 vi.mock("./diff/pit-lane-landmarks.js", async (io) =>
   harness.spy(await io(), {
@@ -145,6 +146,7 @@ vi.mock("./diff/pit-lane-landmarks.js", async (io) =>
     resolvePitLaneTrackIdentity: null,
   }),
 );
+vi.mock("./diff/incident-ahead.js", async (io) => harness.spy(await io(), { diffIncidentAhead: 4 }));
 vi.mock("./diff/sector-start.js", async (io) => harness.spy(await io(), { diffSectorStart: 6 }));
 vi.mock("./diff/traffic-arrival.js", async (io) => harness.spy(await io(), { updateTrafficReferenceCurves: null }));
 vi.mock("./diff/traffic-rejoin.js", async (io) => harness.spy(await io(), { diffTrafficRejoin: 7 }));
@@ -425,6 +427,7 @@ describe("every step, made to throw in turn (#1559)", () => {
     { throwing: "diffTireTemps", ids: ["diffTireTemps"], skipped: [] },
     { throwing: "diffFuelLaps", ids: ["diffFuelLaps"], skipped: [] },
     { throwing: "diffTrackGaps", ids: ["diffTrackGaps"], skipped: [] },
+    { throwing: "stepRoadCars", ids: ["stepRoadCars"], skipped: [] },
     { throwing: "resolveSessionType", ids: ["resolveSessionType"], skipped: [] },
     { throwing: "resolveTrackType", ids: ["resolveTrackType"], skipped: [] },
     { throwing: "resolveCollisionCarValue", ids: ["resolveCollisionCarValue"], skipped: [] },

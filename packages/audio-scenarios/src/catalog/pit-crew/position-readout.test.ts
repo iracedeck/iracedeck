@@ -1280,13 +1280,16 @@ describe("the overtake position readouts through the real script (issue #1065)",
     expect(cases.filter((c) => c.name.startsWith("positionReadout."))).toEqual([]);
   });
 
-  it("scripts both readouts with a comment, an In-sim route (the harness has no live position) and a sequence", () => {
+  it("scripts both readouts with a comment, a harness route, an In-sim route and a sequence", () => {
     for (const id of OVERTAKE_POSITION_SCENARIO_IDS) {
       const entry = SCRIPT.scenarios[id];
 
       expect(entry, `no script entry for ${id}`).toBeDefined();
       expect(entry.comment?.length ?? 0, `${id}: comment`).toBeGreaterThan(0);
-      expect(entry.test, `${id}: test`).toMatch(/^Harness: mute/);
+      // The gained readout is heard on the two retirement buttons, which seed a race order (#1874).
+      expect(entry.test, `${id}: test`).toMatch(
+        id === "pit-crew.overtake-gained-position" ? /^Harness → Overtakes → / : /^Harness: mute/,
+      );
       expect(entry.test, `${id}: test`).toContain("In-sim:");
       expect(entry.skip).toBeUndefined();
       expect(entry.sequence).toEqual([{ optional: ["{{positionReadout.intro}}"] }, "{{positionReadout.number}}"]);

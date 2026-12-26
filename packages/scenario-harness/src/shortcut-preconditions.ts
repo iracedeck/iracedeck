@@ -29,6 +29,7 @@ import {
   isOvalTrack,
   type PaceLineup,
   parseTrackLengthMeters,
+  resolveIsMultiClass,
   resolvePaceLineup,
   resolvePlayerCarIdx,
   resolveSessionType,
@@ -90,7 +91,14 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * speaks the player's live position from it: on a session naming another car,
  * or none, the live position is unknown and the review is silent. So does
  * every other button that seeds such an order: the pit-stop, pitted-cars and
- * race-lap position buttons (#1952).
+ * race-lap position buttons (#1952). It refuses a multi-class session, which
+ * names car 7 too (#1874): there these lines say the place in class, which
+ * the seeded order does not carry.
+ *
+ * `multi-class-roster` — the same roster with car classes, as the
+ * "race-multi-class" preset has it (#1874). The class retirement button seeds
+ * each car's class for it, and its line says the place in class only when the
+ * driver list has more than one.
  *
  * `session-classified` — the Race Engineer can tell what kind of session the
  * mock is in (#1702): practice, test, qualifying or race, as
@@ -144,6 +152,7 @@ export type ShortcutPrecondition =
   | "track-length"
   | "traffic-player-car"
   | "race-preset-roster"
+  | "multi-class-roster"
   | "session-classified"
   | "race-session"
   | "translator-session-current"
@@ -338,12 +347,25 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       "slot as yours and the whole run would be silent.",
   },
   "race-preset-roster": {
-    // The translator's own resolver, as for `traffic-player-car`.
-    satisfied: (state) => resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX,
+    // The translator's own resolvers, as for `traffic-player-car`.
+    satisfied: (state) =>
+      resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX &&
+      resolveIsMultiClass(state.sessionInfo) !== true,
     reason:
       'Apply the "race" or "race-oval" session preset first. This button ranks a field of cars indexed for that ' +
       `roster, your car at index ${RACE_PRESET_PLAYER_CAR_IDX}, and its line speaks your live position from it. On a ` +
-      "session naming another car as yours, or none, your position is unknown and the line is silent.",
+      "session naming another car as yours, or none, your position is unknown and the line is silent; in a multi-class " +
+      "session it would say your place in class, which this button does not set up.",
+  },
+  "multi-class-roster": {
+    satisfied: (state) =>
+      resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX &&
+      resolveIsMultiClass(state.sessionInfo) === true,
+    reason:
+      'Apply the "race-multi-class" session preset first. This button ranks a field of two classes indexed for that ' +
+      `roster, your car at index ${RACE_PRESET_PLAYER_CAR_IDX}, and its line speaks your place in class. The Race ` +
+      "Engineer reads whether the race has classes from the driver list (DriverInfo.Drivers[].CarClassID), and in a " +
+      "single-class session it would say your overall position instead.",
   },
   "session-classified": {
     satisfied: (state) => classifyMockSession(state) !== null,
