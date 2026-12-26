@@ -60,6 +60,7 @@ export {
   isUnderFullCourseCaution,
   onTranslatorTick,
   readSimState,
+  resolveIsMultiClass,
   resolveLeaderLapTimeS,
   type CarSectorTimes,
   type CautionGap,
