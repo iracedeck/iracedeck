@@ -24,6 +24,10 @@ They run one after the other. **The gate between them:** #1979 makes no clip unt
 3. **One incident per place.** Cars close together on the road merge into one incident, announced once. The thresholds in #937 are the starting values; the run over recordings tunes them.
 4. **The local yellow wins.** While it is out for the player the call is dropped, also at speak time, and does not come back afterwards.
 5. **The corner's slug travels on the event,** so the audio layer never reads track data. A missing corner or clip falls back to "Seems there's an incident ahead."
+6. **The event is `incidentAhead.raised`,** published once per incident with: the first car the player reaches, how many cars are stopped there, the distance in meters, how many corners start before it, the corner (name and slug), and whether it was seen to happen within range (`crash`) or was already there when the player came up to it (`entered-range`). The corner count and the corner are `null` where the track has no corner data.
+7. **A stopped car** is one on the circuit, on or off the track, under 30 km/h for 2 s. Stopped cars within 200 m of each other are one incident. A car that has been called counts as driving again above 45 km/h, so one limping round the lap is called once. The place is remembered for 10 s after the last called car has left it. A new crash beside a limping car somewhere else is called.
+8. **In range** is up to 1 km or up to three corners ahead, whichever reaches further, and never more than half a lap.
+9. **When it stays silent.** Before the green, under a full-course caution, after the race, in lone sessions and in replays. For 5 s after a green, a connect or a return from a replay view, slowness does not count, so a standing grid is no incident. A look at the replay of up to a minute does not repeat a call. While the player is slow themselves, an incident around them is used up, and one further on waits until they drive. Everything waits while the player is in the pit lane.
 
 ## Rejected
 

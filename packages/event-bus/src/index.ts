@@ -63,6 +63,7 @@ export type {
   TireWearReport,
   TireZone,
   TrackIdentity,
+  IncidentAhead,
   TrafficPitExit,
   TrafficPitExitMerge,
   TrafficPitExitVerdict,

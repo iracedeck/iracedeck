@@ -947,6 +947,22 @@ export type TrafficPitExit = {
   seconds?: number;
 };
 
+/** Payload of `incidentAhead.raised` (issue #1978). */
+export type IncidentAhead = {
+  /** The car the player reaches first, of those not published before. */
+  carIdx: number;
+  /** How many cars are stopped or nearly stopped there. */
+  carCount: number;
+  /** From the player to that car along the track, in whole meters. */
+  distanceMeters: number;
+  /** How many corners start between the player and that car; `null` when the track's corners are not known. */
+  cornersAhead: number | null;
+  /** The corner that car is in or past; `null` when the track's corners are not known. */
+  corner: { name: string; slug: string } | null;
+  /** `crash`: seen to happen within the player's range. `entered-range`: it was already there when the player came up to it. */
+  trigger: "crash" | "entered-range";
+};
+
 /**
  * Payload of `traffic.pitExitMerge` (issue #1113, amended 2026-11-20): the
  * merge warning in the pit exit lane.
@@ -1029,6 +1045,16 @@ export type SimEventMap = {
    * `traffic.rejoin`.
    */
   "traffic.rejoinTowed": SimEvent<"traffic.rejoinTowed", EmptySimEventPayload>;
+  /**
+   * A car has stopped or crashed on the road ahead (issue #1978). iRacing does
+   * not report it: it is worked out from a car on the circuit going slower than
+   * about 30 km/h for two seconds. Cars close together are one incident,
+   * published once, when it is within range ahead of the player. Not while the
+   * player is slow too, before the green, under a full-course caution, after
+   * the race or in a lone session. A local yellow uses it up unpublished. From
+   * live, in-car telemetry only.
+   */
+  "incidentAhead.raised": SimEvent<"incidentAhead.raised", IncidentAhead>;
   /**
    * The player is driving out of the pits (issue #1113): whether a car on
    * track will reach the end of the exit blend about when they do. Published
