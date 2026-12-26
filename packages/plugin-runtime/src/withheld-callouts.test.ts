@@ -75,10 +75,14 @@ const COUNTED_EVENTS: Readonly<Record<string, string>> = {
     "opponentPit.entered",
     "position.pittedCarsPassed",
   ]),
-  ...because("other cars nearby, all race long; a stop or an incident may bring one, but never numbers them", [
-    "closingCar.entered",
-    "traffic.fasterClassClosing",
-  ]),
+  ...because(
+    "other cars nearby, all race long; a stop or an incident of the player's may bring or hold back one, but never numbers them",
+    [
+      "closingCar.entered",
+      "incidentAhead.raised",
+      "traffic.fasterClassClosing",
+    ],
+  ),
   ...because("race control opens and closes the pits for everyone", ["pitsOpen.changed"]),
   ...because(
     "the driver asks, any number of times and outside a stop too; the translator is silent while the stall flag is set",
