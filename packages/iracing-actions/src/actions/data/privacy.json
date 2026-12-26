@@ -55,7 +55,7 @@
         },
         {
           "type": "paragraph",
-          "html": "Which keys you press, which dials you turn and which callouts you hear are counted <strong>only in the daily summary</strong>, split by how long the sessions they happened in were, and <strong>never in a session note</strong>. The daily summary never names a track or a car, and never the kind of event of any one session; it holds only the usual kind of event over the last 28 days (see Habits below). Session notes carry no ID and no usage counts. On a day with only one session, a summary and a note can still share the kind of session, the range of its scheduled length and about how long you drove, in the same week. A note matched that way adds that session's track and car to the summary. The note itself holds no key, dial or callout counts, but the summary does, so those counts could then be linked to that track and car."
+          "html": "Which keys you press, which dials you turn and which callouts you hear are counted <strong>only in the daily summary</strong>, split by how long the sessions they happened in were, and <strong>never in a session note</strong>. The daily summary never names a track or a car, and never the kind of event of any one session; it holds only the usual kind of event over the last 28 days (see Habits below). Session notes carry no ID and no usage counts. On a day with only one session, a summary and a note can still share the kind of session, the range of its scheduled length and about how long you drove, in the same week. A note matched that way adds that session's track and car to the summary. The note itself holds no key, dial or callout counts, but the summary does, so those counts could then be linked to that track and car. A race's note also says roughly how many pit stops and incidents you had, so the summary leaves out every callout about an incident or a pit stop of yours: their numbers can't be compared with a note."
         },
         {
           "type": "paragraph",
@@ -91,8 +91,14 @@
           "text": "What has been added"
         },
         {
+          "type": "list",
+          "items": [
+            "<strong>3.12.0:</strong> For races, the session note says how many stops took fuel, how many changed tires, and roughly how many 1x, 2x and 4x incidents you had."
+          ]
+        },
+        {
           "type": "paragraph",
-          "html": "Nothing yet. Usage data first came with iRaceDeck 3.11.0."
+          "html": "Usage data first came with iRaceDeck 3.11.0."
         }
       ]
     },
@@ -111,7 +117,7 @@
             "<strong>The sim</strong> (<code>sim</code>): which sim was connected that day, or none.",
             "<strong>Your decks</strong> (<code>devices</code>): each deck model and how many of it were connected, never a deck's serial number or ID.",
             "<strong>Your layout</strong> (<code>layout</code>): for each action and mode, how many keys or dials it was on.",
-            "<strong>Presses</strong> (<code>presses</code>), <strong>dial turns</strong> (<code>dialTicks</code>) and <strong>Race Engineer callouts heard</strong> (<code>callouts</code>): counted per action and mode (per callout for callouts), each split by the scheduled length of the session it happened in, or outside any session.",
+            "<strong>Presses</strong> (<code>presses</code>), <strong>dial turns</strong> (<code>dialTicks</code>) and <strong>Race Engineer callouts heard</strong> (<code>callouts</code>): counted per action and mode (per callout for callouts), each split by the scheduled length of the session it happened in, or outside any session. Callouts about your own incidents and pit stops are not counted at all.",
             "<strong>Time</strong> (<code>minutes</code>): how long iRaceDeck ran and how long iRacing was connected, each rounded to the nearest 5 minutes.",
             "<strong>Sessions</strong> (<code>sessions</code>): how many sessions you had that day, counted by kind (practice, qualifying, race and so on) and, separately, by scheduled length; never by kind of event, and never which track or car.",
             "<strong>Habits</strong> (<code>traits</code>): over the last 28 days, your usual race length (sprint, mid-length or endurance), the usual kind of event (official, league, hosted or AI) and whether you race solo or in a team; each reads &quot;none&quot; until it has seen at least five sessions.",
@@ -144,12 +150,13 @@
             "<strong>Lap limit</strong> (<code>scheduledLaps</code>): the session's lap limit, or empty when it has none.",
             "<strong>Driven length</strong> (<code>driven</code>): how long your car was on track, in 5-minute steps (1 to 5 minutes counts as 5), or &quot;none&quot; under a minute.",
             "<strong>The track</strong> (<code>track</code>): the sim's own ID for the track, its name and its configuration.",
-            "<strong>The car</strong> (<code>car</code>, <code>carClass</code>): the sim's own ID for your car and its class."
+            "<strong>The car</strong> (<code>car</code>, <code>carClass</code>): the sim's own ID for your car and its class.",
+            "<strong>For a race, your pit stops and incidents</strong> (<code>raceEvents</code>): how many of your stops took fuel (<code>refuelStops</code>) and how many changed at least one tire (<code>tireStops</code>), each as none, 1, 2 or &quot;3+&quot;; and how many 1x, 2x and 4x incidents you had (<code>incidents1x</code>, <code>incidents2x</code>, <code>incidents4x</code>), each as none, &quot;1-2&quot; or &quot;3+&quot;. A value is empty when iRaceDeck could not tell, and all of it is empty for any other kind of session. Never an exact number of incidents, a time or a lap."
           ]
         },
         {
           "type": "paragraph",
-          "html": "The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about your results: no finishing result, position, number of laps driven or lap time."
+          "html": "The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about your results: no finishing result, position, incident total, number of laps driven or lap time."
         }
       ]
     },

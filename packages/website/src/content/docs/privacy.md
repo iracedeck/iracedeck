@@ -26,7 +26,7 @@ When it is on, iRaceDeck sends two kinds of report, kept apart on purpose:
 - **A daily summary**, under a random ID made on your computer. The ID is made from nothing about you, your computer or your iRacing account, but because one ID ties your summaries together from day to day, this data is **pseudonymous**, not anonymous.
 - **A short note after each session**, with no ID of any kind. Session notes are **anonymous**.
 
-Which keys you press, which dials you turn and which callouts you hear are counted **only in the daily summary**, split by how long the sessions they happened in were, and **never in a session note**. The daily summary never names a track or a car, and never the kind of event of any one session; it holds only the usual kind of event over the last 28 days (see Habits below). Session notes carry no ID and no usage counts. On a day with only one session, a summary and a note can still share the kind of session, the range of its scheduled length and about how long you drove, in the same week. A note matched that way adds that session's track and car to the summary. The note itself holds no key, dial or callout counts, but the summary does, so those counts could then be linked to that track and car.
+Which keys you press, which dials you turn and which callouts you hear are counted **only in the daily summary**, split by how long the sessions they happened in were, and **never in a session note**. The daily summary never names a track or a car, and never the kind of event of any one session; it holds only the usual kind of event over the last 28 days (see Habits below). Session notes carry no ID and no usage counts. On a day with only one session, a summary and a note can still share the kind of session, the range of its scheduled length and about how long you drove, in the same week. A note matched that way adds that session's track and car to the summary. The note itself holds no key, dial or callout counts, but the summary does, so those counts could then be linked to that track and car. A race's note also says roughly how many pit stops and incidents you had, so the summary leaves out every callout about an incident or a pit stop of yours: their numbers can't be compared with a note.
 
 Reports are collected on your computer and sent once a day, in the background, never while you are in a session. If iracedeck.com cannot be reached, iRaceDeck quietly tries again the next day; anything older than a week is thrown away unsent. If iRaceDeck ever needs to stop collecting, iracedeck.com can pause it until your next update, and the setting then says so.
 
@@ -45,7 +45,9 @@ New versions may add to these without asking again. Every addition is listed bel
 
 ### What has been added
 
-Nothing yet. Usage data first came with iRaceDeck 3.11.0.
+- **3.12.0:** For races, the session note says how many stops took fuel, how many changed tires, and roughly how many 1x, 2x and 4x incidents you had.
+
+Usage data first came with iRaceDeck 3.11.0.
 
 ## The daily summary
 
@@ -56,7 +58,7 @@ One per day on which iRaceDeck ran with sharing on. It holds:
 - **The sim** (`sim`): which sim was connected that day, or none.
 - **Your decks** (`devices`): each deck model and how many of it were connected, never a deck's serial number or ID.
 - **Your layout** (`layout`): for each action and mode, how many keys or dials it was on.
-- **Presses** (`presses`), **dial turns** (`dialTicks`) and **Race Engineer callouts heard** (`callouts`): counted per action and mode (per callout for callouts), each split by the scheduled length of the session it happened in, or outside any session.
+- **Presses** (`presses`), **dial turns** (`dialTicks`) and **Race Engineer callouts heard** (`callouts`): counted per action and mode (per callout for callouts), each split by the scheduled length of the session it happened in, or outside any session. Callouts about your own incidents and pit stops are not counted at all.
 - **Time** (`minutes`): how long iRaceDeck ran and how long iRacing was connected, each rounded to the nearest 5 minutes.
 - **Sessions** (`sessions`): how many sessions you had that day, counted by kind (practice, qualifying, race and so on) and, separately, by scheduled length; never by kind of event, and never which track or car.
 - **Habits** (`traits`): over the last 28 days, your usual race length (sprint, mid-length or endurance), the usual kind of event (official, league, hosted or AI) and whether you race solo or in a team; each reads "none" until it has seen at least five sessions.
@@ -81,8 +83,9 @@ One per sim session you were in for at least two minutes. A live session in whic
 - **Driven length** (`driven`): how long your car was on track, in 5-minute steps (1 to 5 minutes counts as 5), or "none" under a minute.
 - **The track** (`track`): the sim's own ID for the track, its name and its configuration.
 - **The car** (`car`, `carClass`): the sim's own ID for your car and its class.
+- **For a race, your pit stops and incidents** (`raceEvents`): how many of your stops took fuel (`refuelStops`) and how many changed at least one tire (`tireStops`), each as none, 1, 2 or "3+"; and how many 1x, 2x and 4x incidents you had (`incidents1x`, `incidents2x`, `incidents4x`), each as none, "1-2" or "3+". A value is empty when iRaceDeck could not tell, and all of it is empty for any other kind of session. Never an exact number of incidents, a time or a lap.
 
-The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about your results: no finishing result, position, number of laps driven or lap time.
+The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about your results: no finishing result, position, incident total, number of laps driven or lap time.
 
 ## What is never sent
 
