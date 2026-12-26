@@ -1362,6 +1362,22 @@ function isFinishRecordedFor(
 }
 
 /**
+ * Whether the player has taken the chequered flag, from the crossing itself
+ * on: the finish is recorded only when its lap is emitted, up to seconds
+ * later. `diffFlags` and `diffLaps` must have run this tick.
+ */
+function hasPlayerFinished(state: TranslatorState, telemetry: TelemetryData): boolean {
+  return (
+    isFinishRecordedFor(state.raceFinish, telemetry.SessionNum) ||
+    tookChequeredAt(
+      state,
+      typeof telemetry.LapCompleted === "number" ? telemetry.LapCompleted : -1,
+      state.flags.checkeredTakenLap,
+    )
+  );
+}
+
+/**
  * The player's official finishing position in the current race (issue #1278),
  * or `null` before they have taken the checkered flag — so once a driver's
  * race is over a display can show their result instead of a running order
@@ -3545,7 +3561,7 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // the measurements are not (`resetRoadCarsForReplay`).
     roadCars: resetRoadCarsForReplay(self.state.roadCars),
     // The faster-class cars already called (issue #1119).
-    fasterClass: self.state.fasterClass,
+    fasterClass: { ...self.state.fasterClass, backFromReplay: true },
     // The detectors' slices (`trafficRejoin`, `trafficPitExit`) are
     // deliberately not here: each episode is wiped whole and re-seeds from the
     // first tick back, for the reasons on `TrafficRejoinState` and
@@ -4524,11 +4540,11 @@ function handleLiveSteps(
         fasterBehind: self.state.roadCars.live?.fasterBehind ?? null,
         playerLapTime: playerClass === null ? null : (trafficClasses?.lapTimeByClass[playerClass] ?? null),
         slowRunning: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)),
+        playerOnPitRoad: telemetry.OnPitRoad === true || telemetry.PlayerCarInPitStall === true,
         // The chequered state covers the field from the leader's finish; the
         // player races on to their own.
         finished: isRaceSession
-          ? isFinishRecordedFor(self.state.raceFinish, telemetry.SessionNum) ||
-            telemetry.SessionState === SessionState.CoolDown
+          ? hasPlayerFinished(self.state, telemetry) || telemetry.SessionState === SessionState.CoolDown
           : isPostRace(telemetry),
         getNoticeSeconds: self.getFasterClassNoticeSeconds,
       },
@@ -5111,13 +5127,7 @@ function handleOrderSteps(
         ? resolveGapLapsRemaining(telemetry, canonicalPositions, self.state.leaderWhitePostExpiryCrossed, {
             carIdx: playerCarIdx,
             avgLapTimeS: fuelLapsLeftStats(self).avgLapTime,
-            finished:
-              isFinishRecordedFor(self.state.raceFinish, telemetry.SessionNum) ||
-              tookChequeredAt(
-                self.state,
-                typeof telemetry.LapCompleted === "number" ? telemetry.LapCompleted : -1,
-                self.state.flags.checkeredTakenLap,
-              ),
+            finished: hasPlayerFinished(self.state, telemetry),
           })
         : null,
       self.getGapMinChangeSeconds,

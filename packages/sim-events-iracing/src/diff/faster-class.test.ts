@@ -49,6 +49,7 @@ function driver(noticeSeconds = 10) {
         playerLapTime: LAP,
         slowRunning: false,
         finished: false,
+        playerOnPitRoad: false,
         getNoticeSeconds: () => noticeSeconds,
         ...context,
       },
@@ -65,7 +66,7 @@ function driver(noticeSeconds = 10) {
     return time;
   }
 
-  return { tick, close, calls };
+  return { slice, tick, close, calls };
 }
 
 describe("diffFasterClass (issue #1119)", () => {
@@ -252,6 +253,48 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual(["1 notice 10", "1 followUp 3", "2 notice 8"]);
     });
 
+    it("does not call a group again when two of its cars swap places", () => {
+      const { tick, calls } = driver();
+
+      for (let g = 12; g > 0.5; g -= 0.1) {
+        const swapped = g < 7;
+
+        tick((12 - g) * 4, [
+          { carIdx: swapped ? 2 : 1, gap: g },
+          { carIdx: swapped ? 1 : 2, gap: g + 1 },
+        ]);
+      }
+
+      expect(calls).toEqual(["1 notice 10", "2 followUp 3"]);
+    });
+
+    it("keeps holding a car back while the called one is unmeasured for a moment", () => {
+      const { tick, calls } = driver();
+      const behind = { carIdx: 2, gap: 8 };
+
+      tick(0, [{ carIdx: 1, gap: 6.5 }, behind]);
+      tick(5, [{ carIdx: 1, gap: 6.5 }, behind]);
+      tick(5.1, [behind]);
+      tick(5.2, [{ carIdx: 1, gap: 6.5 }, behind]);
+      expect(calls).toEqual(["1 notice 7"]);
+    });
+
+    it("lets the second call about a near car go before the first about a farther one", () => {
+      const { tick, calls } = driver();
+
+      tick(0, [{ carIdx: 1, gap: 10 }]);
+
+      // Closing a second in three: the near car is at three seconds a second and a half after the far one is at ten.
+      for (let t = 0; t < 12; t += 0.1) {
+        tick(20 + t, [
+          { carIdx: 1, gap: Math.max(0.1, 4.5 - t / 3) },
+          { carIdx: 2, gap: 11 - t / 3 },
+        ]);
+      }
+
+      expect(calls).toEqual(["1 notice 10", "1 followUp 3", "2 notice 8"]);
+    });
+
     it("does not hold a car back for one that was never called", () => {
       const { tick, calls } = driver();
 
@@ -270,8 +313,33 @@ describe("diffFasterClass (issue #1119)", () => {
     tick(1, [{ carIdx: 1, gap: 7 }]);
     tick(LAP, [{ carIdx: 1, gap: 7 }]);
     expect(calls).toEqual([]);
-    tick(LAP + 1, [{ carIdx: 1, gap: 7 }]);
+    tick(LAP + 2, [{ carIdx: 1, gap: 7 }]);
     expect(calls).toEqual(["1 notice 7"]);
+  });
+
+  it("counts the lap from the first tick back when the slow running ended unseen", () => {
+    const { tick, calls } = driver();
+
+    tick(0, [], { slowRunning: true });
+    tick(50, [{ carIdx: 1, gap: 7 }]);
+    tick(50 + LAP, [{ carIdx: 1, gap: 7 }]);
+    expect(calls).toEqual([]);
+    tick(51 + LAP, [{ carIdx: 1, gap: 7 }]);
+    expect(calls).toEqual(["1 notice 7"]);
+  });
+
+  it("calls a car again when the player comes back from the garage, not from a replay glance", () => {
+    const { slice, tick, calls } = driver();
+
+    tick(0, [{ carIdx: 1, gap: 8 }]);
+    slice.backFromReplay = true;
+    tick(10, [{ carIdx: 1, gap: 7 }]);
+    tick(20, [{ carIdx: 1, gap: 7 }], { playerOnPitRoad: true });
+    expect(calls).toEqual(["1 notice 8"]);
+    slice.backFromReplay = true;
+    tick(30, null, { playerOnPitRoad: true });
+    tick(40, [{ carIdx: 1, gap: 6 }]);
+    expect(calls).toEqual(["1 notice 8", "1 notice 6"]);
   });
 
   it("stays silent after slow running while the lap of the player's class is unknown", () => {

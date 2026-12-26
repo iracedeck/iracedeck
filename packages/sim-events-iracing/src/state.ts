@@ -407,12 +407,17 @@ export type FasterClassCarMemory = {
   lastWithinAt: number;
   /** Whether it was just behind the player when last placed, so that being just ahead next is a pass. */
   wasBehind: boolean;
+  /** Whether its notice was left out because a car just ahead of it had been called: it belongs to that group. */
+  held: boolean;
+  /** Its last measured gap (s) behind the player and the `SessionTime` of it, which bridge a tick without one. */
+  gap: { seconds: number; at: number } | null;
 };
 
 /**
  * The faster-class cars met on this approach (issue #1119,
  * `diff/faster-class.ts`). Kept over a replay glance, so a car already called
- * is not called again after it.
+ * is not called again after it. A garage visit looks the same until the player
+ * is back on pit road, which forgets the cars (`backFromReplay`).
  */
 export type FasterClassState = {
   /** Per car, sparse-indexed by carIdx; undefined = armed. */
@@ -423,11 +428,22 @@ export type FasterClassState = {
   lastCallAt: number | null;
   /** `SessionTime` when the field last ran at pace speed; null = not seen to. */
   slowRunningAt: number | null;
+  /** Whether it did on the last tick judged: when it stopped unseen, the first tick back counts as slow too. */
+  slowOnLastTick: boolean;
+  /** Set by the wipe a replay glance and a garage visit make, until the first tick back. */
+  backFromReplay: boolean;
 };
 
 /** No faster-class car met (issue #1119). */
 export function createFasterClassState(): FasterClassState {
-  return { cars: [], lastTickAt: null, lastCallAt: null, slowRunningAt: null };
+  return {
+    cars: [],
+    lastTickAt: null,
+    lastCallAt: null,
+    slowRunningAt: null,
+    slowOnLastTick: false,
+    backFromReplay: false,
+  };
 }
 
 /**
