@@ -214,7 +214,6 @@ import {
   resetFastestLapBaselines,
   resetFlagsForReplay,
   resetFuelCalloutBaselines,
-  resetIncidentAheadForReplay,
   resetOpponentPitForReplay,
   resetRaceDistanceForReplay,
   resetRoadCarsForReplay,
@@ -3531,9 +3530,9 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // The cars around the player (issue #1981): each car's approach is kept,
     // the measurements are not (`resetRoadCarsForReplay`).
     roadCars: resetRoadCarsForReplay(self.state.roadCars),
-    // The incidents on the road (issue #1978): kept, so one already published
-    // stays published (`resetIncidentAheadForReplay`).
-    incidentAhead: resetIncidentAheadForReplay(self.state.incidentAhead),
+    // The incidents on the road (issue #1978): kept whole, so one already
+    // published stays published. The diff sees the gap in its ticks itself.
+    incidentAhead: self.state.incidentAhead,
     // The detectors' slices (`trafficRejoin`, `trafficPitExit`) are
     // deliberately not here: each episode is wiped whole and re-seeds from the
     // first tick back, for the reasons on `TrafficRejoinState` and
@@ -4571,6 +4570,7 @@ function handleLiveSteps(
         othersOnTheRoad: sessionType === "" ? null : !isLoneSession(sessionType),
         underCaution: self.state.cautionPhase !== "none",
         playerCarIdx,
+        playerInPits: playerInPitLane(telemetry, approachUnconfirmed),
         paceCarIdx,
         roster: resolveRoadRoster(sessionInfo),
         trackLengthMeters,

@@ -1622,54 +1622,32 @@ export type IncidentSlowCar = {
   lastSlowAt: number;
   /** Where it was then, as a lap fraction. */
   pct: number;
-};
-
-/** One incident: the stopped cars close together on the road (issue #1978). */
-export type IncidentScene = {
-  /** The cars in it now; empty once they have all left. */
-  cars: number[];
-  /** Where it was last seen, as a lap fraction. */
-  pct: number;
-  /** `SessionTime` a car was last in it; `null` = not known since a replay view. */
-  lastActiveAt: number | null;
-  /** Published, or used up under a local yellow or by the player being in it. */
-  announced: boolean;
-  /** Whether it has been out of the player's range since it began. */
+  /** Whether it has stood out of the player's range, or while the player was in the pits. */
   seenOutOfRange: boolean;
 };
 
 /**
  * What the incident-ahead diff remembers (issue #1978, `diff/incident-ahead.ts`).
  * Written by `diffIncidentAhead` alone. Recreated with the state at a session
- * change and a disconnect; a replay glance keeps what
- * {@link resetIncidentAheadForReplay} returns.
+ * change and a disconnect; a replay glance keeps it whole, and the diff itself
+ * sees the gap in the ticks and decides what still holds.
  */
 export type IncidentAheadState = {
   /** The slow cars, by `CarIdx`. */
   slow: Partial<Record<number, IncidentSlowCar>>;
-  scenes: IncidentScene[];
-  /**
-   * `SessionTime` before which no car's slowness counts: the field may still be
-   * getting away after a green. `null` = no tick to go by yet, so the next one sets it.
-   */
+  /** The cars whose stop has been published, or is not to be. */
+  used: number[];
+  /** Where that was: a lap fraction, and the `SessionTime` a used car was last there. */
+  places: Array<{ pct: number; lastActiveAt: number }>;
+  /** `SessionTime` before which no car's slowness counts; `null` before the first tick. */
   notBefore: number | null;
+  /** `SessionTime` of the last tick, to see a gap by; `null` before the first. */
+  lastTickAt: number | null;
 };
 
-/** No slow car and no incident (issue #1978): the initial state. */
+/** Nothing seen yet (issue #1978): the initial state. */
 export function createIncidentAheadState(): IncidentAheadState {
-  return { slow: {}, scenes: [], notBefore: null };
-}
-
-/**
- * What a replay glance keeps of {@link IncidentAheadState}: the incidents, so
- * one already published is not published again. The cars are measured afresh,
- * and an incident none of them confirms again ends in its usual time.
- */
-export function resetIncidentAheadForReplay(slice: IncidentAheadState): IncidentAheadState {
-  return {
-    ...createIncidentAheadState(),
-    scenes: slice.scenes.map((scene) => ({ ...scene, cars: [], lastActiveAt: null })),
-  };
+  return { slow: {}, used: [], places: [], notBefore: null, lastTickAt: null };
 }
 
 /**
@@ -3384,7 +3362,7 @@ export type TranslatorState = {
   trafficPitExit: TrafficPitExitState;
 
   // ── Incident ahead (issue #1978) ───────────────────────────────────────
-  /** See {@link IncidentAheadState}. A replay glance keeps the incidents ({@link resetIncidentAheadForReplay}). */
+  /** See {@link IncidentAheadState}. A replay glance keeps it whole. */
   incidentAhead: IncidentAheadState;
 
   // ── Self-managed running order (issue #603) ─────────────────────────────

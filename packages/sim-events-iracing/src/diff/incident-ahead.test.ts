@@ -8,7 +8,6 @@ import {
   createIncidentAheadState,
   createTrafficArrivalState,
   type IncidentAheadState,
-  resetIncidentAheadForReplay,
   resetTrafficArrivalMotion,
   type TrafficArrivalState,
 } from "../state.js";
@@ -41,8 +40,8 @@ const MARKERS: CornerMarker[] = [
 
 type Car = { m: number; speed: number; surface: number };
 
-/** A state whose wait after the first tick is long over. */
-const settled = (): IncidentAheadState => ({ ...createIncidentAheadState(), notBefore: 0 });
+/** A state that has run up to now, its first wait long over. */
+const settled = (): IncidentAheadState => ({ ...createIncidentAheadState(), notBefore: 0, lastTickAt: time });
 
 let slice: IncidentAheadState;
 let motion: TrafficArrivalState;
@@ -52,9 +51,9 @@ let telemetry: Partial<TelemetryData>;
 let context: Partial<IncidentAheadContext>;
 
 beforeEach(() => {
+  time = 100;
   slice = settled();
   motion = createTrafficArrivalState();
-  time = 100;
   cars = [];
   telemetry = {};
   context = {};
@@ -97,6 +96,7 @@ function run(seconds: number): Array<IncidentAhead & { at: number }> {
         othersOnTheRoad: true,
         underCaution: false,
         playerCarIdx: PLAYER,
+        playerInPits: false,
         paceCarIdx: PACE_CAR,
         roster: { spectators: new Set([SPECTATOR]), paceCars: new Set(), userIds: new Map() },
         trackLengthMeters: TRACK_M,
@@ -204,7 +204,6 @@ describe("diffIncidentAhead: incidents", () => {
     expect(run(3)).toHaveLength(2);
     car(3, 1850, 0);
     expect(run(5)).toEqual([]);
-    expect(slice.scenes).toHaveLength(1);
   });
 
   it("follows a limping car as one incident, however far it goes", () => {
@@ -232,6 +231,96 @@ describe("diffIncidentAhead: incidents", () => {
     run(INCIDENT_LINGER_S + 2);
     car(3, 1900, 0);
     expect(run(4)).toMatchObject([{ carIdx: 3 }]);
+  });
+});
+
+describe("diffIncidentAhead: cars that move on", () => {
+  it("does not publish a car that has been towed or drove off since it was last read", () => {
+    car(1, 1800, 0);
+    // Half a second is spent on measuring its speed.
+    run(2.3);
+    cars[1]!.surface = TrkLoc.NotInWorld;
+    expect(run(10)).toEqual([]);
+
+    car(2, 1900, 0);
+    run(2);
+    cars[2]!.speed = 20;
+    expect(run(10)).toEqual([]);
+  });
+
+  it("publishes a crash beside a limping car that was published somewhere else", () => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1300, LIMPING);
+    expect(run(4)).toHaveLength(1);
+    run(60);
+    car(2, cars[1]!.m + 50, 0);
+    expect(run(4)).toMatchObject([{ carCount: 2 }]);
+    expect(run(20)).toEqual([]);
+  });
+
+  it("is one incident once a limping car has reached the other stopped car", () => {
+    cars[PLAYER]!.m = 0;
+    cars[PLAYER]!.speed = 10;
+    car(1, 2000, 0);
+    car(2, 1600, LIMPING);
+    run(58);
+    cars[2]!.speed = 0;
+    expect(run(60)).toMatchObject([{ carIdx: 2, carCount: 2 }]);
+  });
+
+  it("is one incident when a car between two others stops a moment later", () => {
+    car(1, 1700, 0);
+    car(2, 2000, 0);
+    car(3, 1850, RACING);
+    run(0.5);
+    car(3, 1850, 0);
+    expect(run(8)).toMatchObject([{ carIdx: 1, carCount: 3 }]);
+  });
+
+  it("does not count a car that has limped away from the others", () => {
+    cars[PLAYER]!.m = 0;
+    cars[PLAYER]!.speed = 10;
+    car(1, 1400, 0);
+    car(2, 1410, LIMPING);
+    expect(run(60)).toMatchObject([{ carIdx: 1, carCount: 1 }]);
+  });
+});
+
+describe("diffIncidentAhead: gaps in the ticks", () => {
+  beforeEach(() => {
+    cars[PLAYER]!.speed = 10;
+  });
+
+  /** Nothing runs for `seconds`, as in a replay view; the speeds are measured afresh after it. */
+  function away(seconds: number): void {
+    time += seconds;
+    motion = resetTrafficArrivalMotion(motion);
+  }
+
+  it("does not publish a limping car again after a replay view", () => {
+    car(1, 1500, LIMPING);
+    expect(run(4)).toHaveLength(1);
+    away(30);
+    cars[1]!.m += 30 * LIMPING;
+    expect(run(20)).toEqual([]);
+  });
+
+  it("publishes another car at the same place after a long time away", () => {
+    car(1, 1500, 0);
+    expect(run(4)).toHaveLength(1);
+    away(1200);
+    delete cars[1];
+    car(2, 1550, 0);
+    expect(run(10)).toMatchObject([{ carIdx: 2 }]);
+  });
+
+  it("starts again when the clock has run backwards", () => {
+    time = 3000;
+    run(1);
+    time = 100;
+    motion = createTrafficArrivalState();
+    car(1, 1500, 0);
+    expect(run(12)).toHaveLength(1);
   });
 });
 
@@ -303,6 +392,25 @@ describe("diffIncidentAhead: when it stays silent", () => {
     expect(run(3)).toMatchObject([{ carIdx: 2 }]);
   });
 
+  it("waits while the player is in the pits, for one beside them too", () => {
+    context = { playerInPits: true };
+    cars[PLAYER]!.speed = 0;
+    car(1, 1150, 0);
+    expect(run(10)).toEqual([]);
+    cars[PLAYER]!.speed = 15;
+    expect(run(2)).toEqual([]);
+    context = {};
+    expect(run(2)).toMatchObject([{ carIdx: 1, trigger: "entered-range" }]);
+  });
+
+  it("sees a car that stops where the racing line runs through the pit approach, not one on pit road", () => {
+    car(1, 1800, 0, TrkLoc.AproachingPits);
+    telemetry = { CarIdxOnPitRoad: [false, true] };
+    expect(run(4)).toEqual([]);
+    telemetry = { CarIdxOnPitRoad: [false, false] };
+    expect(run(4)).toMatchObject([{ carIdx: 1 }]);
+  });
+
   it.each([Flags.Yellow, Flags.YellowWaving])("leaves an incident to the local yellow for good (%i)", (flag) => {
     cars[PLAYER]!.speed = 10;
     car(1, 1900, 0);
@@ -353,7 +461,7 @@ describe("diffIncidentAhead: when it stays silent", () => {
 
   it.each([
     ["connects", () => createIncidentAheadState()],
-    ["comes back from a replay view", () => resetIncidentAheadForReplay(settled())],
+    ["comes back from a replay view", () => ({ ...settled(), lastTickAt: time - 30 })],
   ])("lets the grid get away when the plugin %s at the green", (_when, fresh) => {
     slice = fresh();
     cars[PLAYER]!.speed = 10;
@@ -379,8 +487,7 @@ describe("diffIncidentAhead: when it stays silent", () => {
     car(1, 1900, 0);
     expect(run(4)).toHaveLength(1);
 
-    time += 60;
-    slice = resetIncidentAheadForReplay(slice);
+    time += 30;
     motion = resetTrafficArrivalMotion(motion);
     car(2, 1500, 0);
     expect(run(INCIDENT_LINGER_S + 5)).toMatchObject([{ carIdx: 2 }]);

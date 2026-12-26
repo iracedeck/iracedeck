@@ -9,32 +9,45 @@
  * slower than {@link INCIDENT_SLOW_MPS} for {@link INCIDENT_CONFIRM_S}. Being
  * off the track alone is not enough: cars run wide every lap. A car whose
  * speed can't be read for a moment (it blinked out of the world, or its
- * measurement started again) keeps its state for {@link INCIDENT_UNREAD_GRACE_S}.
- * A car in the pit lane, the pace car and spectators never count.
+ * measurement started again) keeps its time for {@link INCIDENT_UNREAD_GRACE_S}
+ * but takes no part until it is read again. A car on pit road, the pace car and
+ * spectators never count; the approach zone does, since at some tracks the
+ * racing line runs through it (#1728, `isOnCircuitOrApproach`).
  *
- * **An incident** is the stopped cars within {@link INCIDENT_RADIUS_M} of each
- * other. A car stays in its incident until it goes faster than
- * {@link INCIDENT_CLEAR_MPS}, so a car limping round the lap is one incident
- * that moves with it. With no car left it ends after {@link INCIDENT_LINGER_S};
- * a later stop at the same place is then a new one.
+ * **An incident** is the stopped cars that are within {@link INCIDENT_RADIUS_M}
+ * of each other now, worked out afresh every tick, so cars that drift together
+ * become one incident and cars that drift apart stop being one.
  *
  * **In range** is up to {@link INCIDENT_RANGE_M} ahead, or up to
  * {@link INCIDENT_RANGE_CORNERS} corners ahead where the corners are known, and
  * never more than half a lap: from there on the incident is behind.
  *
- * **Published once per incident,** when it is in range. Not while the player
- * is slow too: an incident around the player is used up, since they are in it,
- * and one further on waits until they drive on. A local yellow uses it up as
- * well: the sim is then showing the driver the same thing.
+ * **Published once.** What was published is remembered twice, because a car can
+ * move and a place cannot:
+ * - *Per car* (`used`), until it goes faster than {@link INCIDENT_CLEAR_MPS} or
+ *   is on pit road, so a car limping round the lap is one call however far it goes.
+ * - *Per place* (`places`), while a used car is still there and for
+ *   {@link INCIDENT_LINGER_S} after, so a car stopping there joins the incident
+ *   already called. A crash next to a limping car somewhere else is a new one.
+ *
+ * Both are also taken when nothing is published: an incident around the player
+ * while they are slow themselves, since they are in it, and one in range under
+ * a local yellow, since the sim is then showing the driver the same thing. One
+ * further on waits until the player drives, and everything waits while the
+ * player is in the pit lane.
  *
  * **Silent phases** forget everything: a lone session, whose other cars are not
  * on the player's road; before the green and under a full-course caution, when
- * the whole field is slow; and after the race. After the green, slowness counts
- * only from {@link INCIDENT_GETAWAY_S} on, so a standing start is no incident
- * while a stalled car still becomes one. The same wait runs from the first tick
- * there is to go by, after a connect or a replay view: the green may have come
- * just before it, with the grid still standing. A tick whose session type, session
- * state or clock can't be read changes nothing. Replays never reach this diff.
+ * the whole field is slow; and after the race. A tick whose session type,
+ * session state or clock can't be read changes nothing.
+ *
+ * **The wait.** For {@link INCIDENT_GETAWAY_S} after a green slowness does not
+ * count, so a standing start is no incident while a stalled car still becomes
+ * one. The same wait follows a connect and every gap in the ticks (a replay
+ * view, which never reaches this diff, or the garage): the green may have come
+ * in the gap, with the grid still standing. A gap up to {@link INCIDENT_GAP_KEEP_S}
+ * keeps what was published, a longer one forgets it, and a clock that ran
+ * backwards (the session restarted in place) starts everything again.
  *
  * All times are `SessionTime`.
  */
@@ -54,19 +67,19 @@ import type { CornerMarker } from "@iracedeck/track-data";
 import {
   createIncidentAheadState,
   type IncidentAheadState,
-  type IncidentScene,
+  type IncidentSlowCar,
   type TrafficArrivalState,
 } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { RoadRoster } from "./road-roster.js";
-import { isRacingSurface } from "./track-surface.js";
+import { isOnCircuitOrApproach } from "./track-surface.js";
 import { isFiniteNumber, normalizeLapPosition, trafficCarSpeedMps } from "./traffic-arrival.js";
 import type { EmitFn } from "./types.js";
 
 /** A car slower than this (m/s, 30 km/h) counts as stopped; the slowest hairpins are driven faster. */
 export const INCIDENT_SLOW_MPS = 30 / 3.6;
 
-/** A stopped car counts as driving again above this (m/s, 45 km/h). */
+/** A car whose incident is used up counts as driving again above this (m/s, 45 km/h). */
 export const INCIDENT_CLEAR_MPS = 45 / 3.6;
 
 /** How long (s) a car must be slow before it is an incident: longer than a spin that drives on. */
@@ -81,11 +94,11 @@ export const INCIDENT_UNREAD_GRACE_S = 1;
 /** Stopped cars within this distance (m) of each other are one incident. */
 export const INCIDENT_RADIUS_M = 200;
 
-/**
- * How long (s) an incident with no car left is remembered. Longer than a car
- * takes to confirm after a replay view: {@link INCIDENT_GETAWAY_S} and {@link INCIDENT_CONFIRM_S}.
- */
+/** How long (s) a place is remembered once no used car is left there. Longer than a car takes to be confirmed after a gap. */
 export const INCIDENT_LINGER_S = 10;
+
+/** The longest gap (s) in the ticks that keeps what was published; after a longer one the road is taken as new. */
+export const INCIDENT_GAP_KEEP_S = 60;
 
 /** How far ahead (m) an incident is in range, whatever the corners. */
 export const INCIDENT_RANGE_M = 1000;
@@ -93,7 +106,7 @@ export const INCIDENT_RANGE_M = 1000;
 /** How many corners ahead an incident is in range, however far that is. */
 export const INCIDENT_RANGE_CORNERS = 3;
 
-/** How long (s) slowness does not count yet after a green, and after the first tick since a connect or a replay view. */
+/** How long (s) slowness does not count yet after a green, a connect or a gap in the ticks. */
 export const INCIDENT_GETAWAY_S = 5;
 
 /** The events {@link diffIncidentAhead} emits (issue #1499). */
@@ -106,6 +119,8 @@ export type IncidentAheadContext = {
   /** Whether a full-course caution is out (`cautionPhase`, written by `diffCaution`). */
   underCaution: boolean;
   playerCarIdx: number;
+  /** Whether the player is in the pit lane (`playerInPitLane`). */
+  playerInPits: boolean;
   /** The pace car (`resolvePaceCarIdx`); null = none known. */
   paceCarIdx: number | null;
   roster: RoadRoster;
@@ -138,7 +153,7 @@ export function diffIncidentAhead(
   if (state === undefined || state === SessionState.Invalid) return;
 
   if (isPreGreen(telemetry) || context.underCaution) {
-    Object.assign(slice, createIncidentAheadState(), { notBefore: now + INCIDENT_GETAWAY_S });
+    Object.assign(slice, createIncidentAheadState(), { notBefore: now + INCIDENT_GETAWAY_S, lastTickAt: now });
 
     return;
   }
@@ -149,15 +164,35 @@ export function diffIncidentAhead(
     return;
   }
 
-  slice.notBefore ??= now + INCIDENT_GETAWAY_S;
+  bridgeGap(slice, now);
   followSlowCars(slice, motion, telemetry, context, now, runUnit);
 
   const { trackLengthMeters } = context;
 
   if (trackLengthMeters === null || !(trackLengthMeters > 0)) return;
 
-  followScenes(slice, now, trackLengthMeters);
-  publishInRange(slice, telemetry, context, now, trackLengthMeters, emit, logger);
+  followPlaces(slice, now, trackLengthMeters);
+
+  const incidents = groupIncidents(slice, now, trackLengthMeters);
+
+  publishInRange(slice, incidents, telemetry, context, now, trackLengthMeters, emit, logger);
+}
+
+/** Takes up again after a connect or a gap in the ticks (module header, "The wait"). */
+function bridgeGap(slice: IncidentAheadState, now: number): void {
+  const gap = slice.lastTickAt === null ? null : now - slice.lastTickAt;
+
+  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) Object.assign(slice, createIncidentAheadState());
+
+  if (gap === null || gap < 0 || gap > INCIDENT_UNREAD_GRACE_S) {
+    slice.slow = {};
+    slice.notBefore = now + INCIDENT_GETAWAY_S;
+
+    // The places do not age while nobody was looking.
+    for (const place of slice.places) place.lastActiveAt = now;
+  }
+
+  slice.lastTickAt = now;
 }
 
 /** The step's units emit nothing. */
@@ -174,6 +209,7 @@ function followSlowCars(
 ): void {
   const pcts = telemetry.CarIdxLapDistPct as number[] | undefined;
   const surfaces = telemetry.CarIdxTrackSurface as number[] | undefined;
+  const onPitRoad = telemetry.CarIdxOnPitRoad as boolean[] | undefined;
 
   if (!Array.isArray(pcts) || !Array.isArray(surfaces)) return;
 
@@ -189,33 +225,50 @@ function followSlowCars(
   function followCar(idx: number): void {
     const surface = surfaces![idx];
     const car = slice.slow[idx];
-    const onCircuit = isRacingSurface(surface);
-    const pct = onCircuit ? normalizeLapPosition(pcts![idx]) : null;
-    const speed = pct === null ? null : trafficCarSpeedMps(motion, idx, now, trackLengthMeters);
+    const onCircuit = isOnCircuitOrApproach(surface, onPitRoad?.[idx]);
 
-    if (pct === null || speed === null) {
-      // In the pit lane, or gone for longer than a blink.
-      const inPits = !onCircuit && surface !== TrkLoc.NotInWorld;
-
-      if (car && (inPits || now - car.lastSlowAt > INCIDENT_UNREAD_GRACE_S || now < car.lastSlowAt)) {
-        delete slice.slow[idx];
-      }
+    if (!onCircuit && surface !== TrkLoc.NotInWorld) {
+      driveOn(slice, idx);
 
       return;
     }
 
-    const inScene = slice.scenes.some((scene) => scene.cars.includes(idx));
+    const pct = onCircuit ? normalizeLapPosition(pcts![idx]) : null;
+    const speed = pct === null ? null : trafficCarSpeedMps(motion, idx, now, trackLengthMeters);
 
-    if (speed >= (inScene ? INCIDENT_CLEAR_MPS : INCIDENT_SLOW_MPS)) {
+    if (pct === null || speed === null) {
+      // Gone for longer than a blink. What was published of it stays published.
+      if (car && now - car.lastSlowAt > INCIDENT_UNREAD_GRACE_S) delete slice.slow[idx];
+
+      return;
+    }
+
+    if (speed >= INCIDENT_CLEAR_MPS) {
+      driveOn(slice, idx);
+
+      return;
+    }
+
+    if (speed >= INCIDENT_SLOW_MPS && !slice.used.includes(idx)) {
       delete slice.slow[idx];
 
       return;
     }
 
-    const since = car === undefined || now < car.since ? now : car.since;
-
-    slice.slow[idx] = { since: Math.max(since, slice.notBefore ?? since), lastSlowAt: now, pct };
+    slice.slow[idx] = {
+      since: Math.max(car?.since ?? now, slice.notBefore ?? now),
+      lastSlowAt: now,
+      pct,
+      seenOutOfRange: car?.seenOutOfRange ?? false,
+    };
   }
+}
+
+/** Forgets a car that is driving again or in the pits: its next stop is a new one. */
+function driveOn(slice: IncidentAheadState, idx: number): void {
+  delete slice.slow[idx];
+
+  if (slice.used.includes(idx)) slice.used = slice.used.filter((used) => used !== idx);
 }
 
 /** The distance between two places on the lap, the shorter way round. */
@@ -230,60 +283,56 @@ function lapFractionAhead(from: number, to: number): number {
   return (((to - from) % 1) + 1) % 1;
 }
 
-/** Whether a place is within an incident: near one of its cars, or near where it was when none is left. */
-function isAtScene(
-  scene: IncidentScene,
-  pct: number,
-  slow: IncidentAheadState["slow"],
-  trackLengthMeters: number,
-): boolean {
-  const places = scene.cars.length === 0 ? [scene.pct] : scene.cars.map((idx) => slow[idx]!.pct);
+/** Keeps the places where a used car still is, and forgets the others in time. */
+function followPlaces(slice: IncidentAheadState, now: number, trackLengthMeters: number): void {
+  const usedCars = slice.used.map((idx) => slice.slow[idx]).filter((car) => car !== undefined);
 
-  return places.some((place) => apartMeters(place, pct, trackLengthMeters) <= INCIDENT_RADIUS_M);
+  slice.places = slice.places.filter((place) => {
+    if (usedCars.some((car) => apartMeters(car.pct, place.pct, trackLengthMeters) <= INCIDENT_RADIUS_M)) {
+      place.lastActiveAt = now;
+    }
+
+    return now - place.lastActiveAt <= INCIDENT_LINGER_S;
+  });
 }
 
-/** Puts every stopped car in an incident, and ends the incidents left empty. */
-function followScenes(slice: IncidentAheadState, now: number, trackLengthMeters: number): void {
-  for (const scene of slice.scenes) scene.cars = scene.cars.filter((idx) => slice.slow[idx] !== undefined);
+/** A stopped car, as one tick sees it. */
+type StoppedCar = IncidentSlowCar & { carIdx: number };
+
+/** The stopped cars read this tick, in groups whose cars are each close to another one of the group. */
+function groupIncidents(slice: IncidentAheadState, now: number, trackLengthMeters: number): StoppedCar[][] {
+  const incidents: StoppedCar[][] = [];
 
   for (const [key, car] of Object.entries(slice.slow)) {
-    const idx = Number(key);
+    // Slow for a second is enough to be part of an incident: a pile-up stops one by one.
+    if (car === undefined || car.lastSlowAt !== now || now - car.since < INCIDENT_INVOLVED_S) continue;
 
-    if (car === undefined || now - car.since < INCIDENT_CONFIRM_S) continue;
+    const joined = incidents.filter((cars) =>
+      cars.some((other) => apartMeters(other.pct, car.pct, trackLengthMeters) <= INCIDENT_RADIUS_M),
+    );
 
-    if (slice.scenes.some((scene) => scene.cars.includes(idx))) continue;
+    for (const cars of joined) incidents.splice(incidents.indexOf(cars), 1);
 
-    const near = slice.scenes.filter((scene) => isAtScene(scene, car.pct, slice.slow, trackLengthMeters));
-
-    if (near.length === 0) {
-      slice.scenes.push({ cars: [idx], pct: car.pct, lastActiveAt: now, announced: false, seenOutOfRange: false });
-      continue;
-    }
-
-    // The car can link two incidents that were apart until now.
-    const [scene, ...linked] = near as [IncidentScene, ...IncidentScene[]];
-
-    scene.cars.push(idx, ...linked.flatMap((other) => other.cars));
-    scene.announced = near.some((other) => other.announced);
-    scene.seenOutOfRange = near.some((other) => other.seenOutOfRange);
-    slice.scenes = slice.scenes.filter((other) => !linked.includes(other));
+    incidents.push([...joined.flat(), { ...car, carIdx: Number(key) }]);
   }
 
-  slice.scenes = slice.scenes.filter((scene) => {
-    if (scene.cars.length > 0) {
-      scene.pct = slice.slow[scene.cars[0]!]!.pct;
-      scene.lastActiveAt = now;
-    }
+  return incidents;
+}
 
-    scene.lastActiveAt ??= now;
+/** Marks an incident as published, or as one that is not to be. */
+function useUp(slice: IncidentAheadState, cars: readonly StoppedCar[], now: number): void {
+  for (const { carIdx, pct } of cars) {
+    if (slice.used.includes(carIdx)) continue;
 
-    return now >= scene.lastActiveAt && now - scene.lastActiveAt <= INCIDENT_LINGER_S;
-  });
+    slice.used.push(carIdx);
+    slice.places.push({ pct, lastActiveAt: now });
+  }
 }
 
 /** Publishes the incidents that are in range and not yet used up, the nearest first. */
 function publishInRange(
   slice: IncidentAheadState,
+  incidents: readonly StoppedCar[][],
   telemetry: TelemetryData,
   context: IncidentAheadContext,
   now: number,
@@ -298,24 +347,37 @@ function publishInRange(
   const playerSlow = telemetry.Speed < INCIDENT_SLOW_MPS;
   const flags = telemetry.SessionFlags;
   const localYellow = hasFlag(flags, Flags.Yellow) || hasFlag(flags, Flags.YellowWaving);
+  const near = (a: number, b: number): boolean => apartMeters(a, b, trackLengthMeters) <= INCIDENT_RADIUS_M;
   const raised: IncidentAhead[] = [];
 
-  for (const scene of slice.scenes) {
-    if (scene.announced || scene.cars.length === 0) continue;
+  for (const cars of incidents) {
+    const fresh = cars.filter(({ carIdx }) => !slice.used.includes(carIdx));
 
-    if (playerSlow) {
-      scene.announced = isAtScene(scene, playerPct, slice.slow, trackLengthMeters);
+    if (fresh.length === 0) continue;
+
+    // The incident called there has grown.
+    if (fresh.some((car) => slice.places.some((place) => near(place.pct, car.pct)))) {
+      useUp(slice, fresh, now);
       continue;
     }
 
-    const ahead = locateAhead(scene, slice.slow, playerPct, context.cornerMarkers, trackLengthMeters);
+    if (!fresh.some(({ since }) => now - since >= INCIDENT_CONFIRM_S)) continue;
+
+    if (playerSlow && !context.playerInPits) {
+      if (cars.some((car) => near(car.pct, playerPct))) useUp(slice, fresh, now);
+
+      continue;
+    }
+
+    const ahead = context.playerInPits ? null : locateAhead(cars, playerPct, context.cornerMarkers, trackLengthMeters);
 
     if (ahead === null) {
-      scene.seenOutOfRange = true;
+      for (const { carIdx } of fresh) slice.slow[carIdx]!.seenOutOfRange = true;
+
       continue;
     }
 
-    scene.announced = true;
+    useUp(slice, fresh, now);
 
     if (localYellow) {
       logger.debug(`Left to the local yellow: car ${ahead.carIdx}, ${ahead.distanceMeters} m ahead`);
@@ -324,8 +386,8 @@ function publishInRange(
 
     raised.push({
       ...ahead,
-      carCount: countCars(scene, slice.slow, now, trackLengthMeters),
-      trigger: scene.seenOutOfRange ? "entered-range" : "crash",
+      carCount: cars.length,
+      trigger: fresh.some(({ seenOutOfRange }) => seenOutOfRange) ? "entered-range" : "crash",
     });
   }
 
@@ -340,14 +402,13 @@ function publishInRange(
 
 /** The incident's first car ahead and its place, or null when none of its cars is in range. */
 function locateAhead(
-  scene: IncidentScene,
-  slow: IncidentAheadState["slow"],
+  cars: readonly StoppedCar[],
   playerPct: number,
   markers: readonly CornerMarker[] | null,
   trackLengthMeters: number,
 ): Omit<IncidentAhead, "carCount" | "trigger"> | null {
-  const [first] = scene.cars
-    .map((carIdx) => ({ carIdx, pct: slow[carIdx]!.pct, ahead: lapFractionAhead(playerPct, slow[carIdx]!.pct) }))
+  const [first] = cars
+    .map(({ carIdx, pct }) => ({ carIdx, pct, ahead: lapFractionAhead(playerPct, pct) }))
     .filter(({ ahead }) => ahead <= 0.5)
     .sort((a, b) => a.ahead - b.ahead);
 
@@ -377,22 +438,4 @@ function cornerAt(pct: number, markers: readonly CornerMarker[]): IncidentAhead[
   );
 
   return { name, slug };
-}
-
-/** The incident's cars, with those beside them that are slow but not confirmed yet: a pile-up stops one by one. */
-function countCars(
-  scene: IncidentScene,
-  slow: IncidentAheadState["slow"],
-  now: number,
-  trackLengthMeters: number,
-): number {
-  const joining = Object.entries(slow).filter(
-    ([key, car]) =>
-      car !== undefined &&
-      !scene.cars.includes(Number(key)) &&
-      now - car.since >= INCIDENT_INVOLVED_S &&
-      isAtScene(scene, car.pct, slow, trackLengthMeters),
-  );
-
-  return scene.cars.length + joining.length;
 }

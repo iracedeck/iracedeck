@@ -604,12 +604,29 @@ describe("the motion measurement", () => {
 
     it("so a car back from out of the world or the pits is measured afresh, counting as moving until it has a rate", () => {
       for (const surface of [TrkLoc.NotInWorld, TrkLoc.InPitStall, TrkLoc.AproachingPits]) {
-        const slice = throughGap((s) => read(s, 100.6, 0.2, surface));
+        const slice = throughGap((s) => {
+          const tick = tel([{ idx: 1, pct: 0.2, est: 20, surface, onPitRoad: surface === TrkLoc.AproachingPits }]);
+
+          updateTrafficReferenceCurves(s, { ...tick, SessionTime: 100.6 }, null, TRACK_M);
+        });
 
         // 0.5 m in the 0.1 s since it came back is 5 m/s: no rate yet, so moving.
         expect(isTrafficCarStationary(slice, 1, 100.8, TRACK_M)).toBe(false);
         expect(slice.motion[1]).toEqual({ fromPct: 0.2, fromTime: 100.7, rate: null, rateAt: null });
       }
+    });
+
+    it("but not in the approach zone before pit road, where a car is measured on without feeding the curve (#1978)", () => {
+      const slice = throughGap((s) => read(s, 100.6, 0.2, TrkLoc.AproachingPits));
+
+      expect(isTrafficCarStationary(slice, 1, 100.8, TRACK_M)).toBe(true);
+
+      const fresh = createTrafficArrivalState();
+
+      read(fresh, 100, 0.2, TrkLoc.AproachingPits);
+      read(fresh, 100.5, 0.2, TrkLoc.AproachingPits);
+      expect(trafficCarSpeedMps(fresh, 1, 100.5, TRACK_M)).toBe(0);
+      expect(fresh.curves).toEqual({});
     });
 
     it("so a car read on track at no lap position, the sim's -1 included, is measured afresh too", () => {
