@@ -565,13 +565,13 @@ Nothing is announced in practice or qualifying, before the green flag, or while 
 
 ## Incident ahead
 
-When a car has crashed or stopped on the road ahead of you, the engineer warns you before any yellow flag is shown, and names the corner: *"Seems there's an incident in Eau Rouge."* With two or more cars stopped there he adds *"Involving multiple cars."* He says *"Seems there's an incident ahead."* instead when the car has stopped before the next corner, on a track iRaceDeck has no corner names for, or for a corner the voice has no recording of.
+When a car has crashed or stopped on the road ahead of you, the engineer warns you before any yellow flag is shown, and names the corner: *"Seems there's an incident in Eau Rouge."* With two or more cars stopped there he adds *"Involving multiple cars."* He says *"Seems there's an incident ahead."* instead when you have already reached the corner the car is in or just past, on a track iRaceDeck has no corner names for, or for a corner the voice has no recording of.
 
 iRacing doesn't tell other programs about a crash, so the engineer works it out from how the cars move. A car counts once it has been slower than 30 km/h for two seconds on the circuit, on the track or beside it. That leaves out a car that runs wide and carries on, but not one that nearly stops off the track and then drives on. Cars on pit road never count. Stopped cars within 200 m of each other are one incident.
 
 He looks as far ahead as one kilometer or three corners, whichever is further, and never more than half a lap. Each incident is announced once: when it happens in that range, or when you come up to one that is already there. A damaged car limping round the lap is announced once too, not again at every corner.
 
-**A yellow flag comes first.** While a yellow is out for you, the engineer says nothing about the incident, since the flag has already warned you, and he doesn't come back to it when the yellow clears. The same goes for a call that was still waiting for the radio when the yellow came out, when you had already passed the car, or when it had been towed away. Two separate incidents both get their call, the nearer one first.
+**A yellow flag comes first.** While a yellow is out for you, the engineer says nothing about the incident, since the flag has already warned you, and he doesn't come back to it when the yellow clears. A call that had to wait for the radio is checked again before he speaks: he drops it if a yellow is out by then, if you have already passed the place, or if the car has been towed away. Two separate incidents both get their call.
 
 The warning plays in races, practice, test sessions and open qualifying. He stays quiet in lone qualifying, before the green flag, under a full-course caution, after the race, while you are in the pit lane and while you watch a replay. One opt-in lives under **Race Engineer Callouts → Incident Ahead**, enabled by default. See [the opt-in list below](#race-engineer-callouts-per-subject-opt-inout).
 

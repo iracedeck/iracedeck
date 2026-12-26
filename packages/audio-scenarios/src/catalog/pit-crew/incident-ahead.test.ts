@@ -10,7 +10,7 @@ import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import type { CalloutScript } from "@iracedeck/callout-script";
 import type { IEventBus, SimEventName, SimEventOf } from "@iracedeck/event-bus";
-import { Flags, TrkLoc } from "@iracedeck/iracing-sdk";
+import { Flags, SessionState, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,6 +24,7 @@ import {
   buildIncidentAheadContract,
   INCIDENT_AHEAD_CLIP_SOURCES,
   INCIDENT_AHEAD_SCENARIO_IDS,
+  type IncidentAheadDeps,
   incidentStillAhead,
   registerIncidentAheadVocabulary,
 } from "./incident-ahead.js";
@@ -54,7 +55,7 @@ function incidentEvent(overrides: Partial<IncidentData> = {}): IncidentEvent {
       carCount: 1,
       distanceMeters: 640,
       cornersAhead: 1,
-      corner: { name: "Eau Rouge", slug: "eau-rouge" },
+      corner: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.28 },
       trigger: "crash",
       ...overrides,
     },
@@ -74,9 +75,14 @@ function tick(player: number, car: number, SessionFlags = 0): TelemetryData {
   return { LapDistPct: player, CarIdxLapDistPct, SessionFlags } as unknown as TelemetryData;
 }
 
+const depsAt = (telemetry: TelemetryData | null, inPitLane: boolean | null = null): IncidentAheadDeps => ({
+  getLatestTelemetry: () => telemetry,
+  getPlayerInPitLane: () => inPitLane,
+});
+
 describe("the incident-ahead contract", () => {
   it("is a safety line that waits its turn, never cuts another and shares no family", () => {
-    const c = buildIncidentAheadContract({ getLatestTelemetry: () => null });
+    const c = buildIncidentAheadContract(depsAt(null));
 
     expect(c.id).toBe(SCENARIO_ID);
     expect(c.when?.event).toBe("incidentAhead.raised");
@@ -95,7 +101,7 @@ describe("the incident-ahead contract", () => {
 
 describe("incidentStillAhead", () => {
   const admits = (telemetry: TelemetryData | null, event: IncidentEvent | null = incidentEvent()): boolean =>
-    incidentStillAhead(ctxOf(event), { getLatestTelemetry: () => telemetry });
+    incidentStillAhead(ctxOf(event), depsAt(telemetry));
 
   it("admits an incident ahead of the player, over the start/finish line too", () => {
     expect(admits(tick(0.2, 0.3))).toBe(true);
@@ -112,6 +118,21 @@ describe("incidentStillAhead", () => {
 
     expect(admits(tick(0.29, 0.35), raised)).toBe(true);
     expect(admits(tick(0.31, 0.35), raised)).toBe(false);
+  });
+
+  it("still warns of the others when the first of several cars was towed to its pit stall far round the lap", () => {
+    const raised = { ...incidentEvent({ carCount: 2 }), telemetry: tick(0.2, 0.3) } as IncidentEvent;
+
+    expect(admits(tick(0.2, 0.98), raised)).toBe(true);
+  });
+
+  it("refuses in the pit lane and once the race is over", () => {
+    const ahead = tick(0.2, 0.3);
+
+    expect(incidentStillAhead(ctxOf(incidentEvent()), depsAt(ahead, false))).toBe(true);
+    expect(incidentStillAhead(ctxOf(incidentEvent()), depsAt(ahead, true))).toBe(false);
+    expect(admits({ ...ahead, SessionState: SessionState.Racing } as TelemetryData)).toBe(true);
+    expect(admits({ ...ahead, SessionState: SessionState.Checkered } as TelemetryData)).toBe(false);
   });
 
   it("refuses when the only car there was towed or reached the pits, not while others may still stand there", () => {
@@ -146,22 +167,27 @@ describe("registerIncidentAheadVocabulary", () => {
   const vars = new Map<string, (ctx: ScenarioContext) => unknown>();
   const conds = new Map<string, (ctx: ScenarioContext) => boolean>();
   const descriptions = new Map<string, string>();
+  let telemetry: TelemetryData | null;
 
   beforeEach(() => {
     vars.clear();
     conds.clear();
     descriptions.clear();
-    registerIncidentAheadVocabulary({
-      defineVar: vi.fn((name: string, fn: (ctx: ScenarioContext) => unknown, description?: string) => {
-        vars.set(name, fn);
-        descriptions.set(name, description ?? "");
-      }),
-      defineCond: vi.fn((name: string, fn: (ctx: ScenarioContext) => boolean, description?: string) => {
-        conds.set(name, fn);
-        descriptions.set(name, description ?? "");
-      }),
-      recordedBases: (group: string) => new Set(group === "corner-names" ? ["eau-rouge"] : []),
-    } as unknown as IScenarioEngine);
+    telemetry = null;
+    registerIncidentAheadVocabulary(
+      {
+        defineVar: vi.fn((name: string, fn: (ctx: ScenarioContext) => unknown, description?: string) => {
+          vars.set(name, fn);
+          descriptions.set(name, description ?? "");
+        }),
+        defineCond: vi.fn((name: string, fn: (ctx: ScenarioContext) => boolean, description?: string) => {
+          conds.set(name, fn);
+          descriptions.set(name, description ?? "");
+        }),
+        recordedBases: (group: string) => new Set(group === "corner-names" ? ["eau-rouge"] : []),
+      } as unknown as IScenarioEngine,
+      { getLatestTelemetry: () => telemetry, getPlayerInPitLane: () => null },
+    );
   });
 
   it("registers exactly the corner var and the two conditions, each described in full", () => {
@@ -185,11 +211,24 @@ describe("registerIncidentAheadVocabulary", () => {
     const named = conds.get("incidentAhead.cornerNamed")!;
 
     expect(named(ctxOf(incidentEvent()))).toBe(true);
-    expect(named(ctxOf(incidentEvent({ corner: { name: "Raidillon", slug: "raidillon" } })))).toBe(false);
+    expect(named(ctxOf(incidentEvent({ corner: { name: "Raidillon", slug: "raidillon", startPct: 0.28 } })))).toBe(
+      false,
+    );
     expect(named(ctxOf(incidentEvent({ corner: null })))).toBe(false);
     // The corner the player is in or has just left.
     expect(named(ctxOf(incidentEvent({ cornersAhead: 0 })))).toBe(false);
     expect(named(ctxOf(null))).toBe(false);
+  });
+
+  it("a corner the player has reached while the call waited is not named", () => {
+    const named = conds.get("incidentAhead.cornerNamed")!;
+
+    telemetry = tick(0.27, 0.35);
+    expect(named(ctxOf(incidentEvent()))).toBe(true);
+
+    telemetry = tick(0.29, 0.35);
+    expect(named(ctxOf(incidentEvent()))).toBe(false);
+    expect(vars.get("incidentAhead.corner")!(ctxOf(incidentEvent()))).toBeNull();
   });
 
   it("incidentAhead.multipleCars starts at two cars", () => {
@@ -248,8 +287,10 @@ describe.each([
 
     engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
 
-    registerIncidentAheadVocabulary(engine);
-    engine.defineContract(buildIncidentAheadContract({ getLatestTelemetry: () => telemetry }));
+    const deps = { getLatestTelemetry: () => telemetry, getPlayerInPitLane: () => null };
+
+    registerIncidentAheadVocabulary(engine, deps);
+    engine.defineContract(buildIncidentAheadContract(deps));
     engine.setScripts(
       new Map([
         [
@@ -300,7 +341,7 @@ describe.each([
 
   it("still warns, in the line without a name, on a track without corner data and for a corner without a clip", () => {
     expect(spoken({ corner: null, cornersAhead: null })).toEqual([AHEAD]);
-    expect(spoken({ corner: { name: "Raidillon", slug: "raidillon" } })).toEqual([AHEAD]);
+    expect(spoken({ corner: { name: "Raidillon", slug: "raidillon", startPct: 0.28 } })).toEqual([AHEAD]);
   });
 
   it("says nothing under a yellow or about a car already passed", () => {
@@ -317,13 +358,26 @@ describe.each([
   /** Every voice clip played so far, in order. */
   const voiceClips = (): string[] => audio._played.map((p) => p.path).filter((path) => path.startsWith("voice/"));
 
-  it("speaks two incidents that waited together, the nearer first", () => {
+  it("speaks two incidents that waited together, in the order they were raised", () => {
     engine.playClips("test.line", [MULTIPLE], { weight: WEIGHT.SAFETY, whenBusy: "interrupt" });
     publish(incidentEvent());
     publish(incidentEvent({ carIdx: 9, corner: null, cornersAhead: null }));
     finishAll();
 
     expect(voiceClips()).toEqual([MULTIPLE, IN_CORNER, EAU_ROUGE, AHEAD]);
+  });
+
+  it("speaks the second waiting incident when the first is refused", () => {
+    engine.playClips("test.line", [MULTIPLE], { weight: WEIGHT.SAFETY, whenBusy: "interrupt" });
+    publish({ ...incidentEvent(), telemetry: tick(0.2, 0.3) });
+    publish({ ...incidentEvent({ carIdx: 9, corner: null, cornersAhead: null }), telemetry: tick(0.2, 0.3) });
+    // Only the first incident's car has been towed.
+    const surfaces = Array.from({ length: 64 }, () => TrkLoc.OffTrack);
+    surfaces[CAR] = TrkLoc.NotInWorld;
+    telemetry = { ...tick(0.2, 0.3), CarIdxTrackSurface: surfaces } as unknown as TelemetryData;
+    finishAll();
+
+    expect(voiceClips()).toEqual([MULTIPLE, AHEAD]);
   });
 
   it.each([

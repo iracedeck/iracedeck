@@ -14,27 +14,29 @@
  * so the script branches on `incidentAhead.cornerNamed` instead: true only
  * when the event names a corner AND the active voice records that name. A
  * track without corner data, or a corner a pack has no clip for, takes the
- * standalone "ahead" line. So does a car with no corner start before it
- * (`cornersAhead` 0): its corner is the one the player is in or has just left,
- * and naming that on the straight after it would point behind them.
+ * standalone "ahead" line. So does a corner the player has already reached,
+ * when the call is raised (`cornersAhead` 0) or by the time it is spoken:
+ * naming that on the straight after it would point behind them.
  *
  * **Scheduling.** `WEIGHT.SAFETY` without `interrupt`, and `queueable`: the
  * event is raised once per incident, so a fire dropped on a busy bus would be
  * lost for good. No `family` and no supersede group, so a second incident
  * neither chops the line about the first one nor takes its place in the queue:
- * the nearer one is published first and is the more urgent.
+ * both are heard, in the order they were raised (the nearer first when that
+ * was at once).
  *
  * **The local yellow wins, at speak time too** (the epic's decision 4). The
  * translator raises nothing under a yellow; the `speakGate` refuses a line
- * that was still waiting when one came out, one about a place the player has
- * passed meanwhile and one about a car that is gone (towed, or in the pits). A
+ * that is due while one is out, one about a place the player has passed
+ * meanwhile, one about a car that is gone (towed, or in the pits), and one due
+ * in the pit lane or after the race, where the translator raises none. A
  * line the spotter cut is asked again before it replays. A refused line does
  * not come back.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, INCIDENT_AHEAD_CALLOUTS } from "@iracedeck/callout-settings";
 import type { SimEventOf } from "@iracedeck/event-bus";
-import { isYellowFlagActive, TrkLoc } from "@iracedeck/iracing-sdk";
+import { isPostRace, isYellowFlagActive, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
@@ -43,9 +45,11 @@ import type { IScenarioEngine } from "../../interpreter.js";
 
 export type IncidentAheadCalloutId = CalloutIdOf<typeof INCIDENT_AHEAD_CALLOUTS>;
 
-/** The family's one sim read (#1378): the latest telemetry tick, for the speak-time gate. */
+/** The family's sim reads (#1378), for what must still hold at speak time. */
 export type IncidentAheadDeps = {
   getLatestTelemetry: () => TelemetryData | null;
+  /** Whether the player is in the pit lane, `null` when that is not known. */
+  getPlayerInPitLane: () => boolean | null;
 };
 
 type IncidentAheadData = SimEventOf<"incidentAhead.raised">["data"];
@@ -62,11 +66,13 @@ function incidentData(ctx: ScenarioContext): IncidentAheadData | null {
   return (ctx.data as IncidentAheadData | null | undefined) ?? null;
 }
 
-/** The slug of the corner the incident is in, or `null` when none is known that lies ahead of the player. */
-function cornerSlug(ctx: ScenarioContext): string | null {
+/** The slug of the corner the incident is in, or `null` when none is known that still lies ahead of the player. */
+function cornerSlug(ctx: ScenarioContext, deps: IncidentAheadDeps): string | null {
   const data = incidentData(ctx);
 
-  return data === null || data.cornersAhead === 0 ? null : data.corner?.slug || null;
+  if (!data?.corner || data.cornersAhead === 0) return null;
+
+  return isBehind(deps.getLatestTelemetry()?.LapDistPct, data.corner.startPct) ? null : data.corner.slug || null;
 }
 
 function lapPositionOf(telemetry: TelemetryData | null, carIdx: number): number | undefined {
@@ -96,8 +102,9 @@ function isGone(data: IncidentAheadData, telemetry: TelemetryData | null): boole
 
 /**
  * The speak-time gate: no yellow or caution is out, and the incident is still
- * there and ahead, by where the car was when the call was raised as well as by
- * where it is now, since it may have driven on. Missing telemetry disproves
+ * there and ahead of a player who is racing. Its place is where the car was
+ * when the call was raised, since the car may have driven on or been towed to
+ * its pit stall while others still stand there. Missing telemetry disproves
  * none of it, so it admits. Pure.
  *
  * @internal Exported for testing.
@@ -106,26 +113,27 @@ export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps
   const telemetry = deps.getLatestTelemetry();
   const data = incidentData(ctx);
 
-  if (isYellowFlagActive(telemetry)) return false;
+  if (isYellowFlagActive(telemetry) || isPostRace(telemetry) || deps.getPlayerInPitLane() === true) {
+    return false;
+  }
 
   if (data === null) return true;
 
   const raisedAt = lapPositionOf((ctx.event?.telemetry ?? null) as TelemetryData | null, data.carIdx);
-  const player = telemetry?.LapDistPct;
+  const place = raisedAt ?? lapPositionOf(telemetry, data.carIdx);
 
-  return (
-    !isGone(data, telemetry) && !isBehind(player, raisedAt) && !isBehind(player, lapPositionOf(telemetry, data.carIdx))
-  );
+  return !isGone(data, telemetry) && !isBehind(telemetry?.LapDistPct, place);
 }
 
 /** Registers what the script may name. Must run before the contract is defined. */
 export function registerIncidentAheadVocabulary(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "recordedBases">,
+  deps: IncidentAheadDeps,
 ): void {
   engine.defineVar(
     "incidentAhead.corner",
     (ctx) => {
-      const slug = cornerSlug(ctx);
+      const slug = cornerSlug(ctx, deps);
 
       return slug === null ? null : poolRef(CORNER_NAME_GROUP, slug);
     },
@@ -134,7 +142,7 @@ export function registerIncidentAheadVocabulary(
   engine.defineCond(
     "incidentAhead.cornerNamed",
     (ctx) => {
-      const slug = cornerSlug(ctx);
+      const slug = cornerSlug(ctx, deps);
 
       return slug !== null && engine.recordedBases(CORNER_NAME_GROUP).has(slug);
     },
@@ -162,7 +170,7 @@ export function buildIncidentAheadContract(deps: IncidentAheadDeps): ScenarioCon
     when: { event: "incidentAhead.raised" },
     speakGate: {
       description:
-        "No yellow or caution flag is out, you have not passed the incident and its car has not been towed when the call comes to speak.",
+        "No yellow or caution flag is out, you are not in the pit lane and the race is not over, you have not passed the incident and its car has not been towed when the call comes to speak.",
       askAgainAfterCut: true,
       admit: (ctx) => incidentStillAhead(ctx, deps),
     },

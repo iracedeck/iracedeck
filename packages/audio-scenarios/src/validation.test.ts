@@ -336,6 +336,18 @@ describe("validateScenario", () => {
       expect(errorLogs.join("\n")).toContain("speakGate.askAgainAfterCut and resumable are mutually exclusive");
     });
 
+    it("flags a gate asked again after a cut on a contract that never waits (issue #1979)", () => {
+      engine.defineScenario({
+        id: "queued",
+        channel: AudioChannel.Voice,
+        bus: AudioBus.Voice,
+        speakGate: { description: "Still true.", admit: () => true, askAgainAfterCut: true },
+        sequence: ["pit-crew/greeting/a.mp3"],
+      });
+
+      expect(errorLogs.join("\n")).toContain("speakGate.askAgainAfterCut requires queueable: true");
+    });
+
     it("flags an empty supersedeGroup", () => {
       defineQueued({ supersedeGroup: "" });
 

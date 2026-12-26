@@ -159,7 +159,7 @@ export type Step =
  * must tolerate its whole body being replayed on the strength of that one
  * answer. A gate that claims nothing can ask for the opposite with
  * `askAgainAfterCut` (issue #1979): a warning a spotter call cut off is
- * replayed only while it is still true. Such a gate must be PURE; it is for a
+ * replayed only while it is still true. It requires `queueable`. Such a gate must be PURE; it is for a
  * line replayed from the top, so it excludes `resumable`, whose tail would be
  * dropped after the driver has heard its beginning.
  *

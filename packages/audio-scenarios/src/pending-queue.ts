@@ -155,6 +155,9 @@ export class PendingQueue<F> {
   ordered(): readonly QueuedFire<F>[] {
     const out: QueuedFire<F>[] = [];
     const visit = (e: QueuedFire<F>): void => {
+      // A follower of two waiting fires of one contract (a `null` group) is listed once.
+      if (out.includes(e)) return;
+
       out.push(e);
 
       for (const f of this.entries.filter((x) => x.after === e.id).sort((a, b) => a.seq - b.seq)) visit(f);

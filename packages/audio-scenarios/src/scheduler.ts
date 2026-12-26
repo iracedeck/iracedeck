@@ -1303,7 +1303,9 @@ export class Scheduler implements PlaybackListener {
       // re-deferral `attemptFire` knows today (the focus floor, a waiting
       // `queueBehind` leader), so this should not trigger; it is what keeps
       // a future disagreement between the two from looping.
-      if (state.schedule.queue.has(entry.id)) return;
+      // Told by its event, not its id: another fire of the same contract may
+      // wait behind a refused one (`supersedeGroup: null`, issue #1979).
+      if (state.schedule.queue.ordered().some((e) => e.id === entry.id && e.fire.event === entry.fire.event)) return;
     }
   }
 

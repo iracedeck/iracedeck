@@ -1743,11 +1743,11 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // the road ahead. Family-less and queueable, as the event is raised once per
   // incident; its speak-time gate drops it once a yellow is out or the player
   // has passed the car.
-  registerIncidentAheadVocabulary(engine);
+  registerIncidentAheadVocabulary(engine, d);
   engine.defineContract(
     wrapWithMaster(
       wrapCalloutScenario(
-        buildIncidentAheadContract({ getLatestTelemetry: d.getLatestTelemetry }),
+        buildIncidentAheadContract(d),
         SCENARIO_ID_TO_INCIDENT_AHEAD_ID,
         getIncidentAheadCalloutEnabled,
         "incident-ahead callout",
