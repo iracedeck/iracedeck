@@ -490,7 +490,7 @@
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "The car is still the nearest one ahead of or behind you, in the same approach, and no full-course caution is out; speaking it marks the car as introduced for this approach.",
+      "speakGate": "The car is still the nearest ahead of or behind you, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, any class and any lap, and its driver's safety rating is 2.50 or more: which car, the licence, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B licence, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away, and not for a car just announced as a faster class. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The licence and the iRating are optional, the rating is not.",
@@ -527,7 +527,7 @@
       "weightBand": null,
       "queueable": true,
       "interrupt": false,
-      "speakGate": "The car is still the nearest one ahead of or behind you, in the same approach, and no full-course caution is out; speaking it marks the car as introduced for this approach.",
+      "speakGate": "The car is still the nearest ahead of or behind you, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "The same for a driver whose safety rating is below 2.50, with a warning before the iRating: \"Be careful with that car.\" from 2.00 to 2.49 and \"Their safety rating is low. Watch out.\" below that. It is said for a car already announced as a faster class too, since the rating is news. It waits for the radio and for the spotter like the readout, ahead of it.",
@@ -5695,7 +5695,7 @@
       },
       {
         "name": "closingCar.side",
-        "description": "Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead (\"Car ahead,\") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, or under a full-course caution, which skips the whole line.",
+        "description": "Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead (\"Car ahead,\") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, under a full-course caution, after your finish or right after an incident, which skips the whole line.",
         "usedBy": [
           "pit-crew.closing-car-readout",
           "pit-crew.closing-car-warning"

@@ -943,6 +943,32 @@ describe("the speak-time gate", () => {
     expect(released).toHaveBeenCalledTimes(1);
   });
 
+  it.each<[string, Partial<ScenarioContract>, (h: ReturnType<typeof harness>) => void]>([
+    ["cut by a line it does not come back after", { dropWhenCut: true }, (h) => h.fire("cutter")],
+    ["replaced by its own family", { family: "f" }, (h) => h.fire("sibling")],
+    ["stopped with the engine", {}, (h) => h.scheduler.stopAll()],
+    ["waiting to come back as the engine stops", {}, (h) => (h.fire("cutter"), h.scheduler.stopAll())],
+    ["cut by a pause", {}, (h) => h.scheduler.cutForPause()],
+    ["switched off", {}, (h) => h.scheduler.cancelDisabled("a")],
+    ["switched off while waiting to come back", {}, (h) => (h.fire("cutter"), h.scheduler.cancelDisabled("a"))],
+  ])("is told once of a line %s (#1199)", (_, more, lose) => {
+    const h = harness();
+    const released = vi.fn();
+    h.define({
+      id: "a",
+      weight: 10,
+      queueable: true,
+      ...more,
+      speakGate: { ...gate(h, "a", true)!, release: released },
+    });
+    h.define({ id: "sibling", weight: 10, family: "f" });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+
+    h.fire("a");
+    lose(h);
+    expect(released).toHaveBeenCalledTimes(1);
+  });
+
   it("survives a release that throws, logging it", () => {
     const h = harness();
     const release = (): void => {

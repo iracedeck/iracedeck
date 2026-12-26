@@ -174,10 +174,14 @@ export type Step =
  * `ScenarioContract.description`.
  *
  * `release` takes back what `admit` committed (issue #1199): called with the
- * fire's event when a fire it admitted was cut and then lost its place in the
- * queue, so the line will not be heard whole after all. Only for a claim that
- * the callout's next event could make good; one that leaves it out keeps its
- * claim, as a line the driver began to hear.
+ * fire's event when a fire it admitted was cut and will not come back, so the
+ * line is never heard whole: it lost its place in the queue, had nothing to
+ * say when its turn came, or was not kept at all (`dropWhenCut`, a
+ * same-family replacement, a disable, `stopAll`, a pause). A playing line
+ * that an `endsOn` stops keeps its claim, and so does one heard to its last
+ * clip. The fire that cuts it is admitted first, so a gate whose claims
+ * can overlap must check that the claim is still this event's.
+ * Leave it out for a claim a line the driver began to hear should keep.
  */
 export type SpeakGate = {
   description: string;

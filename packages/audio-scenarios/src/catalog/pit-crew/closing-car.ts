@@ -8,15 +8,17 @@
  * **Once per approach.** Which approach a car was introduced in is remembered
  * here, and only by the `speakGate`, when a line takes the radio. A line that
  * never got that far leaves the car for the next offer, and so does one that
- * was cut and then lost its place in the queue, to the car on the other side
- * for example: the gate's `release` forgets the introduction. The remembered number
- * is never reused, so nothing is cleared.
+ * was cut and never came back, because the car on the other side took its
+ * place or a caution came out: the gate's `release` forgets the introduction.
+ * Only a car that was no longer the nearest on
+ * either side by then stays introduced. The remembered number is
+ * never reused, so nothing is cleared.
  *
  * **It waits for everybody.** Both lines are queueable, cut nothing, and weigh
  * less than the spotter's focus floor, so neither talks over a car alongside.
  * The warning weighs less than an ordinary line too, so a faster-class call,
  * which cannot wait it out, cuts it. A line that was cut is said again from
- * the start, unless the car has gone; the wait is long enough to outlast a car
+ * the start, unless the car is the nearest on neither side by then; the wait is long enough to outlast a car
  * alongside. No `family`: two lines are about two cars, and the second
  * must not cut the first.
  *
@@ -26,8 +28,9 @@
  *
  * **The side is read as it is spoken**, because the car may have passed while
  * the line waited; a car that is no longer the nearest on either side is not
- * introduced at all. The caution is asked there too: the engine asks a line's
- * gate only once, and one that was cut may come back under a caution.
+ * introduced at all. So is the racing moment ({@link momentAllows}): the engine
+ * asks a line's gate only once, and one that was cut may come back under a
+ * caution, after the finish or after a spin.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, CLOSING_CAR_CALLOUTS } from "@iracedeck/callout-settings";
@@ -127,13 +130,25 @@ export function iratingClip(irating: number): string | null {
   return hundreds > IRATING_MAX_HUNDREDS ? `over-${IRATING_MAX_HUNDREDS}` : String(hundreds);
 }
 
-/** The side the offered car is on now; null once it is the nearest on neither. */
-function sideNow(offer: ClosingCarEntered, getRoadNeighbors: RoadNeighborsResolver): GapSide | null {
-  const neighbors = getRoadNeighbors();
-
+/** The side the offered car is on among `neighbors`; null when it is the nearest on neither. */
+function sideOf(offer: ClosingCarEntered, neighbors: RoadNeighbors | null | undefined): GapSide | null {
   if (neighbors === undefined) return offer.side;
 
   return (["ahead", "behind"] as const).find((side) => neighbors?.[side]?.approachId === offer.approachId) ?? null;
+}
+
+/** The reads that say whether now is a moment to introduce anybody. */
+type MomentDeps = Pick<ClosingCarDeps, "getRaceFinishedFired" | "getUnderFullCourseCaution" | "getOvertakeGate">;
+
+/**
+ * Whether the player is racing cleanly: at speed, no recent incident, no
+ * full-course caution, and not past their own finish. Not the leader's finish,
+ * since the last lap is raced too.
+ */
+function momentAllows(deps: MomentDeps): boolean {
+  return (
+    racingMomentAllows(deps.getOvertakeGate()) && !deps.getRaceFinishedFired() && !deps.getUnderFullCourseCaution()
+  );
 }
 
 const LICENSE_CLIPS: Record<LicenseClass, string> = {
@@ -156,7 +171,7 @@ const IRATING_DRAWS = drawsOf(IRATING_GROUP, [
 /** Registers what the closing-car script may name. Runs before the contracts are defined. */
 export function registerClosingCarVocabulary(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCase">,
-  deps: Pick<ClosingCarDeps, "getRoadNeighbors" | "getUnderFullCourseCaution" | "getIratingEnabled">,
+  deps: Pick<ClosingCarDeps, "getRoadNeighbors" | "getIratingEnabled"> & MomentDeps,
 ): void {
   const driverOf = (ctx: ScenarioContext): DriverRating | null => offerOf(ctx)?.driver ?? null;
 
@@ -164,11 +179,11 @@ export function registerClosingCarVocabulary(
     "closingCar.side",
     (ctx) => {
       const offer = offerOf(ctx);
-      const side = offer && !deps.getUnderFullCourseCaution() ? sideNow(offer, deps.getRoadNeighbors) : null;
+      const side = offer && momentAllows(deps) ? sideOf(offer, deps.getRoadNeighbors()) : null;
 
       return side && poolRef(RATING_GROUP, `car-${side}`);
     },
-    'Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead ("Car ahead,") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, or under a full-course caution, which skips the whole line.',
+    'Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead ("Car ahead,") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, under a full-course caution, after your finish or right after an incident, which skips the whole line.',
     { draws: SIDE_DRAWS },
   );
 
@@ -267,27 +282,24 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         return (
           isDue(offer) &&
           !(isReadout && isAnnouncedAsFasterClass(offer, offer.side)) &&
-          racingMomentAllows(deps.getOvertakeGate()) &&
+          momentAllows(deps) &&
           isRaceSession(deps.getSessionClass()) &&
-          isLiveOnTrack(e.telemetry as TelemetryData | null) &&
-          // The player's own finish, not the leader's: the last lap is raced too.
-          !deps.getRaceFinishedFired() &&
-          !deps.getUnderFullCourseCaution()
+          isLiveOnTrack(e.telemetry as TelemetryData | null)
         );
       },
     },
     speakGate: {
       description:
-        "The car is still the nearest one ahead of or behind you, in the same approach, and no full-course caution is out; speaking it marks the car as introduced for this approach.",
+        "The car is still the nearest ahead of or behind you, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
       admit: (ctx) => {
         const offer = offerOf(ctx);
 
         // An imperative fire has no car to check or to remember.
         if (offer === null) return true;
 
-        const side = sideNow(offer, deps.getRoadNeighbors);
+        const side = sideOf(offer, deps.getRoadNeighbors());
 
-        if (side === null || !isDue(offer) || deps.getUnderFullCourseCaution()) return false;
+        if (side === null || !isDue(offer) || !momentAllows(deps)) return false;
 
         if (isReadout && isAnnouncedAsFasterClass(offer, side)) return false;
 
@@ -298,7 +310,15 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
       release: (event) => {
         const offer = offerOf({ event });
 
-        if (offer && introducedApproach.get(offer.carIdx) === offer.approachId) introducedApproach.delete(offer.carIdx);
+        if (offer === null || introducedApproach.get(offer.carIdx) !== offer.approachId) return;
+
+        const neighbors = deps.getRoadNeighbors();
+
+        // The driver heard the line begin, and the car is no longer the nearest
+        // on either side: that was its introduction. With nobody measured (`null`) it may still be there.
+        if (neighbors && sideOf(offer, neighbors) === null) return;
+
+        introducedApproach.delete(offer.carIdx);
       },
     },
   };

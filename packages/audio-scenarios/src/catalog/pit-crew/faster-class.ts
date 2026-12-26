@@ -59,31 +59,41 @@ export const FASTER_CLASS_BLUE_FLAG_MS = 5000;
 /** The var that speaks the whole notice with its seconds. */
 export const FASTER_CLASS_NOTICE_VAR = "fasterClass.notice";
 
-/** The approach each car was last called in, by car index. */
-const calledApproach = new Map<number, number>();
+/** The call each car was last announced with, by car index. */
+const lastCall = new Map<number, TrafficFasterClassClosing>();
 
 /** Whether one of the two calls was spoken about this car in this approach (#1199). */
 export function wasFasterClassCalled(carIdx: number, approachId: number): boolean {
-  return calledApproach.get(carIdx) === approachId;
+  return lastCall.get(carIdx)?.approachId === approachId;
 }
 
 /** @internal Exported for test isolation only. */
 export function _resetFasterClassCalls(): void {
-  calledApproach.clear();
+  lastCall.clear();
 }
 
 /** This file's module state, for the Telemetry Snapshot (issue #1387). A pure read. */
 export function readFasterClassDebugState(): { calledApproach: [carIdx: number, approachId: number][] } {
-  return { calledApproach: [...calledApproach] };
+  return { calledApproach: [...lastCall].map(([carIdx, { approachId }]) => [carIdx, approachId]) };
 }
 
 /** Remembers the fire's car as called. Always admits. */
 function markCalled(ctx: ScenarioContext): boolean {
   const data = closingOf(ctx);
 
-  if (data) calledApproach.set(data.carIdx, data.approachId);
+  if (data) lastCall.set(data.carIdx, data);
 
   return true;
+}
+
+/**
+ * Forgets a call that was cut short, so the car's rating may still be read
+ * out. Not when a later call about the same car has replaced it.
+ */
+function forgetCall(event: ScenarioContext["event"]): void {
+  const data = closingOf({ event });
+
+  if (data && lastCall.get(data.carIdx) === data) lastCall.delete(data.carIdx);
 }
 
 /** The payload of the fire's own event, or null for any other event (or an imperative fire). */
@@ -168,6 +178,7 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
       description:
         "Always spoken once it reaches the radio; speaking it means the car's rating is not read out as well.",
       admit: markCalled,
+      release: forgetCall,
     },
   },
   {
@@ -181,6 +192,7 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
       description:
         "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you; speaking it means the car's rating is not read out as well.",
       admit: (ctx) => !wasBlueFlagSpokenWithin(FASTER_CLASS_BLUE_FLAG_MS, ctx.now) && markCalled(ctx),
+      release: forgetCall,
     },
   },
 ];

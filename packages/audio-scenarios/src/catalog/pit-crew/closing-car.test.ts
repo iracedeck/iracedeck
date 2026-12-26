@@ -12,6 +12,7 @@ import {
   type DriverRating,
   type IEventBus,
   initializeEventBus,
+  type SimEventOf,
 } from "@iracedeck/event-bus";
 import { SessionState } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
@@ -154,16 +155,13 @@ describe("the closing-car lines", () => {
   }
 
   /** The faster-class notice about the car is spoken. */
-  function announceAsFasterClass(carIdx: number, approachId: number): void {
+  function announceAsFasterClass(carIdx: number, approachId: number): SimEventOf<"traffic.fasterClassClosing"> {
     const data = { carIdx, approachId, call: "notice", seconds: 10 };
+    const event = { event: "traffic.fasterClassClosing", timestamp: 0, telemetry: null, data };
 
-    FASTER_CLASS_CONTRACTS[0].speakGate!.admit({
-      event: { event: "traffic.fasterClassClosing", timestamp: 0, telemetry: null, data },
-      data,
-      telemetry: null,
-      now: 0,
-      vars: {},
-    } as never);
+    FASTER_CLASS_CONTRACTS[0].speakGate!.admit({ event, data, telemetry: null, now: 0, vars: {} } as never);
+
+    return event as never;
   }
 
   /** The radio frame's opening tick ends and the line's first clip starts. */
@@ -216,9 +214,11 @@ describe("the closing-car lines", () => {
     } as never);
     engine.setScripts(new Map([[VOICE, SCRIPT]]));
     fire = (id) => engine.fire(id);
+    stopAll = () => engine.stopAll();
   });
 
   let fire: (id: string) => void;
+  let stopAll: () => void;
 
   afterEach(() => {
     vi.useRealTimers();
@@ -368,6 +368,55 @@ describe("the closing-car lines", () => {
       fire("test.spotter");
       neighbors = beside("behind", 99);
       expect(heard()).toEqual(["driver-rating/car-behind", "test/spotter"]);
+
+      // The driver heard it begin, so it is not introduced again in this approach.
+      neighbors = beside("behind", 4);
+      expect(say(offer({ approachId: 4 }))).toEqual([]);
+    });
+
+    it.each<[string, () => void, () => void]>([
+      ["a caution", () => (isUnderCaution = true), () => (isUnderCaution = false)],
+      ["the player's incident", () => (gate = null), () => (gate = PERMISSIVE_OVERTAKE_GATE)],
+      ["a moment off the road", () => (neighbors = null), () => (neighbors = beside("behind"))],
+    ])("introduces a cut car afresh when %s kept the line from coming back", (_, begin, end) => {
+      neighbors = beside("behind");
+      publish(offer());
+      startSpeaking();
+      fire("test.spotter");
+      begin();
+      expect(heard()).toEqual(["driver-rating/car-behind", "test/spotter"]);
+
+      end();
+      expect(say(offer())).toHaveLength(7);
+    });
+
+    it("introduces a cut car afresh after the Race Engineer was switched off and on", () => {
+      publish(offer());
+      startSpeaking();
+      stopAll();
+      heard();
+      expect(say(offer())).toHaveLength(7);
+    });
+
+    it("drops a line that waited past the player's finish or an incident", () => {
+      fire("test.blocker");
+      publish(offer());
+      isRaceFinished = true;
+      expect(heard()).toEqual(["test/blocker"]);
+
+      isRaceFinished = false;
+      fire("test.blocker");
+      publish(offer());
+      gate = null;
+      expect(heard()).toEqual(["test/blocker"]);
+
+      // A cut one does not come back either.
+      gate = PERMISSIVE_OVERTAKE_GATE;
+      publish(offer());
+      startSpeaking();
+      fire("test.spotter");
+      isRaceFinished = true;
+      expect(heard()).toEqual(["driver-rating/car-behind", "test/spotter"]);
     });
 
     it("comes back after a car alongside for twenty seconds, and not under a caution", () => {
@@ -428,6 +477,18 @@ describe("the closing-car lines", () => {
 
     it("still gets the warning", () => {
       expect(say(offer({ driver: rating({ safetyRatingHundredths: 160 }) }))).toContain("closing-car/low");
+    });
+
+    it("gets the readout after all when the call was cut short, unless another call followed", () => {
+      const release = FASTER_CLASS_CONTRACTS[0].speakGate!.release!;
+      const first = announceAsFasterClass(7, 3);
+
+      announceAsFasterClass(7, 3);
+      release(first);
+      expect(say(offer())).toEqual([]);
+
+      release(announceAsFasterClass(7, 3));
+      expect(say(offer())).not.toEqual([]);
     });
 
     it("gets the readout in its next approach", () => {
