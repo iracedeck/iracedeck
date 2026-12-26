@@ -1,6 +1,7 @@
 /**
  * The callouts the daily summary never counts (#1883, decision 2): every one the
- * player's own incident or pit stop causes, directly or by re-arming it.
+ * player's own incident or pit stop causes, directly or by re-arming it, and
+ * every one that says how long the race was.
  *
  * The session note says roughly how many stops and incidents a race had, and
  * has no id. The summary has one. Counting these callouts there would give a
@@ -8,6 +9,11 @@
  * and with them the install's tracks and cars, which is what keeping the
  * reports apart exists to prevent. They are left out entirely: as `other` their
  * total would stand there alone, since nothing else normally lands in it.
+ *
+ * The laps and time to go are left out for the other thing both reports share,
+ * the scheduled length. The summary keeps it to a bucket (#1814, §1), while the
+ * marks heard in a race would say it far finer: 23 hourly ones are a 24-hour
+ * race, and the first lap mark is most of a lap limit the summary never names.
  *
  * `plugin-runtime`'s `withheld-callouts.test.ts` holds this list to the
  * registered catalog: every contract is either named here, or on an event named
@@ -87,4 +93,25 @@ export const WITHHELD_CALLOUTS: ReadonlySet<string> = new Set([
   "pit-crew.pit-status-too-far-right-repeat",
   "pit-crew.position-pit-visit",
   "pit-crew.tire-wear-report",
+  // How long the race was, finer than the length bucket the summary gives.
+  "pit-crew.race-laps-left-400",
+  "pit-crew.race-laps-left-300",
+  "pit-crew.race-laps-left-200",
+  "pit-crew.race-laps-left-100",
+  "pit-crew.race-laps-left-50",
+  "pit-crew.race-laps-left-25",
+  "pit-crew.race-laps-left-20",
+  "pit-crew.race-laps-left-15",
+  "pit-crew.race-laps-left-10",
+  "pit-crew.race-laps-left-5",
+  "pit-crew.race-laps-left-3",
+  "pit-crew.race-laps-left-2",
+  "pit-crew.race-time-left-hourly",
+  "pit-crew.race-time-left-50",
+  "pit-crew.race-time-left-40",
+  "pit-crew.race-time-left-30",
+  "pit-crew.race-time-left-20",
+  "pit-crew.race-time-left-15",
+  "pit-crew.race-time-left-10",
+  "pit-crew.race-time-left-5",
 ]);

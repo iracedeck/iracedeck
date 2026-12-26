@@ -10,7 +10,7 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - `usage-key.ts` — `usageKeyOf(uuid)`: the last dot-separated segment of the registration UUID.
 - `with-usage-counting.ts` — `withUsageCounting(handler, descriptor, recorder)` and `describeContext`.
 - `recorder.ts` — `UsageRecorder`: today's aggregate, the live contexts, the session length key field, the trait tallies, the UTC day roll.
-- `withheld-callouts.ts` — `WITHHELD_CALLOUTS`, the callouts the recorder drops whole (#1883): every one the player's own incident or pit stop causes or arms again. `plugin-runtime`'s `withheld-callouts.test.ts` holds it to the registered catalog, where every contract needs a decision.
+- `withheld-callouts.ts` — `WITHHELD_CALLOUTS`, the callouts the recorder drops whole (#1883): every one the player's own incident or pit stop causes or arms again, and the laps and time to go, which would give the race's length finer than its bucket. `plugin-runtime`'s `withheld-callouts.test.ts` holds it to the registered catalog, where every contract needs a decision.
 - `session-capture.ts` — `SessionCapture` over `UsageSim`, the pure `finishSession`, `OpenSessionSchema`, the exhaustive `WIRE_KIND` / `WIRE_EVENT_TYPE` maps.
 - `day-aggregate.ts` — `DayAggregateSchema` and helpers; `trait-tallies.ts` — `TraitTalliesSchema`, `tallySession`, `deriveTraits`.
 - `seal.ts` — `sealDay(aggregate, inputs)`, `reportedMinutes`, `bindingStateOf`, `actionSettingsHistogram`, `truncateToCaps`, `readSealInputs(sources, sim, settings, state)`: the global settings come through the service's `UsageSettingsPort`, the same port as consent, never a `UsageSources` member.

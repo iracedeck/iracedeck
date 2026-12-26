@@ -7,9 +7,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // The session note says roughly how many stops and incidents a race had, so the
 // daily summary, which carries an id, must count no callout one of them causes
-// or re-arms (#1883): the two could otherwise be matched. `usage-data` holds the
-// list as plain ids, since it knows no catalog; this package is where the two
-// meet. It is held to every contract the production registration
+// or re-arms (#1883), nor one that says how long the race was more finely than
+// the summary's length bucket: the two could otherwise be matched. `usage-data`
+// holds the list as plain ids, since it knows no catalog; this package is where
+// the two meet. It is held to every contract the production registration
 // (`wireRaceEngineer`) makes, and nothing passes by default: a callout on an
 // event that is not named below fails here until it is withheld or its event is
 // named with the reason its callouts may be counted.
@@ -34,12 +35,10 @@ const COUNTED_EVENTS: Readonly<Record<string, string>> = {
     "flag.checkered.raised",
     "flag.crossed.raised",
     "flag.debris.raised",
-    "flag.five-to-go.raised",
     "flag.green-held.raised",
     "flag.green.raised",
     "flag.one-pace-lap-to-go.raised",
     "flag.red.raised",
-    "flag.ten-to-go.raised",
     "flag.white-last-lap.raised",
     "flag.white-leader.raised",
     "flag.white.raised",
@@ -55,6 +54,7 @@ const COUNTED_EVENTS: Readonly<Record<string, string>> = {
     "startLight.start-go.raised",
     "startLight.start-ready.raised",
   ]),
+  ...because("once in any race driven past its middle, whatever its length", ["race.halfway.crossed"]),
   ...because("the session's own course and the track", [
     "cornerName.approaching",
     "race.finished",
