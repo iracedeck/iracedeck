@@ -22,7 +22,7 @@
  *
  * **Scheduling.** Ordinary `WEIGHT.NORMAL` news that cuts nothing and waits
  * its turn (`queueable`), since a mark is published once and a dropped one is
- * lost. All marks share one `family` and one `supersedeGroup`: a newer mark
+ * lost. The marks share one `family` and one `supersedeGroup`: a newer mark
  * makes the older one untrue, playing or waiting. A mark may wait longer than
  * the engine's default ({@link RACE_MARK_MAX_QUEUE_WAIT_MS}), because a car
  * alongside holds the radio for the spotter, and its speak-time gate drops it
@@ -35,7 +35,8 @@
  * flagged `atHalfway`, right after the halfway event. It stays quiet while the
  * halfway call is going to be made, which says the same number, and is called
  * like any other when that call is switched off or the voice has no line for it
- * (`isHalfwayCalled`).
+ * (`isHalfwayCalled`). So that nothing takes the number with it, the halfway call
+ * has a family of its own and is not dropped as a mark is.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type {
@@ -273,8 +274,24 @@ const halfwayOf = (e: SimEventOf<SimEventName>): HalfwayData => (e as SimEventOf
 /** How far off "about" may be, as a share of the number: "about fifty laps" holds with forty eight left. */
 const ABOUT = 0.1;
 
-/** How far the clock may have moved off the amount: its rounding, and the wait for the radio. */
-const HALFWAY_TIME_TOLERANCE_S = 60;
+/**
+ * How long the halfway call may wait for the radio. A time mark can be left to it
+ * up to half a minute after it was published, so it waits that much longer than
+ * a mark would have, and the two never go unsaid together.
+ */
+export const RACE_HALFWAY_MAX_QUEUE_WAIT_MS = RACE_MARK_MAX_QUEUE_WAIT_MS + 30_000;
+
+/** How far the clock may have moved off the published amount: half a minute of rounding, and the wait for the radio. */
+const HALFWAY_TIME_TOLERANCE_S = 30 + RACE_HALFWAY_MAX_QUEUE_WAIT_MS / 1000;
+
+/** What is left right now in the halfway event's unit, or `null` when it can't be read. */
+function leftNow(unit: HalfwayData["unit"], telemetry: TelemetryData | null): number | null {
+  if (unit === "laps") return resolveLapsRemaining(telemetry);
+
+  const seconds = resolveTimeRemainingS(telemetry);
+
+  return seconds === null ? null : Math.round(seconds / 60);
+}
 
 function stillAboutHalfway(deps: RaceMarkContractDeps): SpeakGate {
   return {
@@ -299,9 +316,10 @@ function stillAboutHalfway(deps: RaceMarkContractDeps): SpeakGate {
 }
 
 /**
- * The halfway contract, scheduled like the marks but for a cut: it is called
- * once per race and a mark may have been left to it, so a cut line comes back.
- * Its laps are read again when it does, where a mark's own number would be wrong.
+ * The halfway contract. It is called once per race and a mark may have been left
+ * to it, so unlike a mark it is not given up: a family and group of its own keep
+ * the next mark from replacing it, a cut line comes back, and it waits longer.
+ * What is left is read as it is spoken, so a late line still says the truth.
  */
 export function buildRaceHalfwayContract(deps: RaceMarkContractDeps): ScenarioContract {
   return {
@@ -311,7 +329,10 @@ export function buildRaceHalfwayContract(deps: RaceMarkContractDeps): ScenarioCo
       "The race is half done, by its laps or its clock, whichever ends it, while you are live in the car. Once per race.",
       stillAboutHalfway(deps),
     ),
+    family: "race-halfway",
+    supersedeGroup: "race-halfway",
     dropWhenCut: false,
+    maxQueueWaitMs: RACE_HALFWAY_MAX_QUEUE_WAIT_MS,
   };
 }
 
@@ -392,15 +413,17 @@ export function registerRaceMarksVocabulary(
     ({ event }) => {
       if (event?.event !== "race.halfway.crossed") return null;
 
-      // The laps are read as the line is spoken: an exact number must hold for a
-      // line that waited, and one replayed after a cut is not gated again.
-      const { unit, remaining } = halfwayOf(event);
-      const lapsNow = unit === "laps" ? resolveLapsRemaining(getLatestTelemetry()) : null;
-      const base = halfwayAmountBase({ unit, remaining: lapsNow ?? remaining });
+      // Read as the line is spoken: a line replayed after a cut is not gated
+      // again, and an exact lap count must hold for one that waited.
+      const published = halfwayOf(event);
+      const base = halfwayAmountBase({
+        unit: published.unit,
+        remaining: leftNow(published.unit, getLatestTelemetry()) ?? published.remaining,
+      });
 
       return base === null ? null : poolRef(RACE_HALFWAY_GROUP, base);
     },
-    `What is left at halfway, as one whole line from the race-halfway group: "We have eight laps left." for 2 to ${HALFWAY_EXACT_LAPS_MAX} laps, read as the line is spoken, and "We have about fifteen minutes left." for a time or more laps, the nearest amount recorded. Null when none is within ${ABOUT * 100} percent of it, such as under five minutes, so keep it in an optional clause.`,
+    `What is left at halfway, as one whole line from the race-halfway group: "We have eight laps left." for 2 to ${HALFWAY_EXACT_LAPS_MAX} laps, and "We have about fifteen minutes left." for a time or more laps, the nearest amount recorded. What is left is read as the line is spoken. Null when none is within ${ABOUT * 100} percent of it, such as under five minutes, so keep it in an optional clause.`,
     { draws: RACE_HALFWAY_CLIP_DRAWS },
   );
 }

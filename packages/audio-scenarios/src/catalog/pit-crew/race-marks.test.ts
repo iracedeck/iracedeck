@@ -49,6 +49,7 @@ import {
   RACE_HOURS_CLIP_DRAWS,
   RACE_LAPS_LEFT_CLIP_SOURCES,
   RACE_LAPS_LEFT_SCENARIO_IDS,
+  RACE_MARK_MAX_QUEUE_WAIT_MS,
   RACE_TIME_LEFT_CLIP_SOURCES,
   RACE_TIME_LEFT_SCENARIO_IDS,
   type RaceLapsLeftCalloutId,
@@ -600,14 +601,20 @@ describe("halfway contract (issue #1977)", () => {
   const lapsLeft = (laps: number): TelemetryData => ({ SessionLapsRemainEx: laps }) as TelemetryData;
   const timeLeft = (seconds: number): TelemetryData => ({ SessionTimeRemain: seconds }) as TelemetryData;
 
-  it("is scheduled like the marks it shares the radio with, but comes back after a cut", () => {
+  it("waits its turn like a mark, but in a family of its own, longer, and back after a cut", () => {
     const [lapMark] = buildRaceLapsLeftContracts(deps);
-    const { id, family, supersedeGroup, weight, queueable, dropWhenCut, maxQueueWaitMs } =
-      buildRaceHalfwayContract(deps);
+    const contract = buildRaceHalfwayContract(deps);
 
-    expect(id).toBe(RACE_HALFWAY_SCENARIO_ID);
-    expect(dropWhenCut).toBe(false);
-    expect(lapMark).toMatchObject({ family, supersedeGroup, weight, queueable, maxQueueWaitMs });
+    expect(contract).toMatchObject({
+      id: RACE_HALFWAY_SCENARIO_ID,
+      weight: lapMark.weight,
+      queueable: true,
+      dropWhenCut: false,
+      family: "race-halfway",
+      supersedeGroup: "race-halfway",
+    });
+    // A time mark left to this call comes up to 30 s after it.
+    expect(contract.maxQueueWaitMs).toBe(RACE_MARK_MAX_QUEUE_WAIT_MS + 30_000);
   });
 
   describe("spoken", () => {
@@ -669,6 +676,26 @@ describe("halfway contract (issue #1977)", () => {
       flush(audio);
 
       expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("laps-14")]);
+    });
+
+    it("says the time left as it is spoken after a cut, though time was added meanwhile", () => {
+      engine.defineScenario({
+        id: "test.alongside",
+        channel: AudioChannel.Voice,
+        bus: AudioBus.Voice,
+        base: "voice/{voice}",
+        weight: WEIGHT.PROXIMITY,
+        interrupt: true,
+        sequence: [{ clip: "test/chatter-01.mp3" }],
+      });
+      live = timeLeft(900);
+      halfway("minutes", 15);
+      audio._triggerChannelEnd(AudioChannel.SFX);
+      engine.fire("test.alongside");
+      live = timeLeft(1500);
+      flush(audio);
+
+      expect(voiceClipsPlayed().at(-1)).toBe(amountClip("about-minutes-25"));
     });
 
     it("says the opening line alone when there is no line for the amount", () => {
@@ -741,6 +768,15 @@ describe("halfway contract (issue #1977)", () => {
       reachMidpoint();
 
       expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("about-minutes-30")]);
+    });
+
+    it("is not replaced by the mark a lap later", () => {
+      register(true, ALL_SCRIPT);
+      halfway("laps", 11);
+      reach(10);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([OPENING, amountClip("laps-11"), clip(10)]);
     });
 
     it("plays only the mark while its switch is off", () => {

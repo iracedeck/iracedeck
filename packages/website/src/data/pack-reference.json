@@ -3522,7 +3522,7 @@
     },
     {
       "id": "pit-crew.race-halfway",
-      "family": "race-marks",
+      "family": "race-halfway",
       "event": "race.halfway.crossed",
       "description": "The race is half done, by its laps or its clock, whichever ends it, while you are live in the car. Once per race.",
       "frame": "radio",
@@ -6333,7 +6333,7 @@
       },
       {
         "name": "raceMarks.halfwayLeft",
-        "description": "What is left at halfway, as one whole line from the race-halfway group: \"We have eight laps left.\" for 2 to 30 laps, read as the line is spoken, and \"We have about fifteen minutes left.\" for a time or more laps, the nearest amount recorded. Null when none is within 10 percent of it, such as under five minutes, so keep it in an optional clause.",
+        "description": "What is left at halfway, as one whole line from the race-halfway group: \"We have eight laps left.\" for 2 to 30 laps, and \"We have about fifteen minutes left.\" for a time or more laps, the nearest amount recorded. What is left is read as the line is spoken. Null when none is within 10 percent of it, such as under five minutes, so keep it in an optional clause.",
         "usedBy": [
           "pit-crew.race-halfway"
         ]

@@ -80,9 +80,9 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 ## Race distance
 
-- `1975-laps-to-go-marks.md` — **Laps to go** (#1975): one contract per mark from a constant the translator shares, and retiring a callout with its setting, clips and event.
-- `1976-time-to-go-marks.md` — **Time to go** (#1976): extends #1975 — a uniform set under one opt-in is one contract with a var, not a contract each.
-- `1977-halfway.md` — **Halfway** (#1977): silences another family's mark on the same number only while it will really be said itself.
+- `1975-laps-to-go-marks.md` — **Laps to go** (#1975): one contract per mark from a constant the translator shares, and retiring a callout end to end; extended by #1976 and #1977.
+- `1976-time-to-go-marks.md` — **Time to go** (#1976): extends #1975 — a uniform set under one opt-in is one contract with a var; extended by #1977.
+- `1977-halfway.md` — **Halfway** (#1977): extends #1975 and #1976 — silences another family's mark on the same number only while it is really said.
 
 ## Opponents, gaps and traffic
 
