@@ -101,6 +101,10 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * `race-session` — that, and the session is a race (#1702). The enough-fuel
  * confirmation is the race countdown's closing line and is heard only there.
  *
+ * `oval-track` — the track is an oval (#934), by the translator's own test. The
+ * fuel lines say "pit" on an oval and "box" on a road course, so a button that
+ * auditions the oval wording would play the other one on any other session.
+ *
  * `translator-session-current` — the translator's latest tick is in the
  * session the mock is in (#1702). The two rules above classify the mock's
  * telemetry, but the fuel gate classifies the translator's (`getSessionClass()`
@@ -146,6 +150,7 @@ export type ShortcutPrecondition =
   | "race-preset-roster"
   | "session-classified"
   | "race-session"
+  | "oval-track"
   | "translator-session-current"
   | "before-final-lap"
   | "no-yellow-shown"
@@ -360,6 +365,13 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       'Apply the "race" or "race-oval" session preset first. "Enough fuel to finish" is the race countdown’s ' +
       "closing line, retracting the warnings before it, so the Race Engineer speaks it in a race only, and only " +
       'with "Fuel countdown: speak in Race" checked. In any other session it is silent.',
+  },
+  "oval-track": {
+    satisfied: (state) => isOvalTrack(state.sessionInfo),
+    reason:
+      'Apply the "race-oval" session preset first. This button auditions the oval wording ("pit" instead of "box"), ' +
+      "which the Race Engineer picks from the track (WeekendInfo.Category, then WeekendInfo.TrackType). On any other " +
+      "session the line would play its road-course wording.",
   },
   "before-final-lap": {
     // The fuel speak gate's own test, `!== true`: an unknown answer speaks.

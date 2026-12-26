@@ -122,6 +122,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `880-timed-race-coverage-estimate-positive-reassurance.md` — **Timed-race coverage + reassurance** (#880): estimate laps the sim doesn't give; speak a suppression as one positive line; leader bound superseded by #1405; extended by #936, #1702.
 - `1405-fuel-race-coverage-at-the-finish.md` — **Fuel coverage at the finish** (#1405): refines #866/#880 — one end-of-race crossing model with each consumer's own fallback; coverage judged on the raw tank; extended by #1702.
 - `1702-the-fuel-countdown-in-every-session.md` — **Fuel countdown in every session** (#1702): extends #838 — the first user-selectable session filter, on the Race Engineer side, and a qualifier field on `SessionClass`.
+- `934-oval-pit-wording.md` — **"Pit" on ovals** (#934): refines #838 — wording by track is a script `if` on `track.isOval`, not a contract.
 
 ## Incidents and damage
 

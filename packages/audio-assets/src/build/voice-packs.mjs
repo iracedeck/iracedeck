@@ -44,12 +44,12 @@
  * map (`@iracedeck/callout-script`'s `DRIVER_NAME_ALIASES`) serves the
  * spellings it no longer records: an older plugin lists only the names a voice
  * records, so its users who picked such a spelling would fall back to `driver`.
- * Both packs are at 3.11.0 for the start review's `startReview.*` names
- * (#1925) — before that 3.9.0 for the alias map, having dropped their Dominik,
- * Geoff and Kris clips (#1580), 3.7.0 because their `radio` frame
- * carries a `cut` tail (#1407), 3.6.0 for the rolling-start entries'
- * `rollingStart.*` names (#1167), and 3.5.0 for the start briefs'
- * `sessionStart.wetnessKnown` / `raceStart.wetnessKnown` (#1284).
+ * Both packs are at 3.12.0 for the fuel lines' `track.isOval` (#934) — before
+ * that 3.11.0 for the start review's `startReview.*` names (#1925), 3.9.0 for
+ * the alias map, having dropped their Dominik, Geoff and Kris clips (#1580),
+ * 3.7.0 because their `radio` frame carries a `cut` tail (#1407), 3.6.0 for
+ * the rolling-start entries' `rollingStart.*` names (#1167), and 3.5.0 for the
+ * start briefs' `sessionStart.wetnessKnown` / `raceStart.wetnessKnown` (#1284).
  * A pre-release of the named version counts as that version (`3.6.0-dev.0`
  * is offered a pack that needs `3.6.0`): `isVoicePackOfferable` strips the
  * suffix before comparing.
@@ -78,7 +78,7 @@ export const VOICE_PACKS = Object.freeze([
     description: "The Race Engineer voice iRaceDeck ships with.",
     author: "iRaceDeck",
     voices: Object.freeze(["default"]),
-    minPluginVersion: "3.11.0",
+    minPluginVersion: "3.12.0",
     bundled: false,
   }),
   Object.freeze({
@@ -88,7 +88,7 @@ export const VOICE_PACKS = Object.freeze([
     description: "Shawn in radio shorthand: shorter race-time calls, most of them the fact itself.",
     author: "iRaceDeck",
     voices: Object.freeze(["shawn"]),
-    minPluginVersion: "3.11.0",
+    minPluginVersion: "3.12.0",
     bundled: false,
   }),
 ]);

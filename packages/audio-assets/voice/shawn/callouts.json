@@ -940,10 +940,18 @@
       ]
     },
     "pit-crew.fuel-laps-left-box": {
-      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap.",
+      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap. The oval wording: Fuel → Pit this lap, oval.",
       "sequence": [
-        "pool:fuel/laps-left-box"
+        {
+          "if": "track.isOval",
+          "then": [
+            "pool:fuel/laps-left-box-oval"
+          ],
+          "else": [
+            "pool:fuel/laps-left-box"
+          ]
+        }
       ]
     },
     "pit-crew.fuel-laps-left-race-covered": {

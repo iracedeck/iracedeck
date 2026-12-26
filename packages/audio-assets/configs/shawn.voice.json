@@ -816,6 +816,10 @@
         "text": "You'll run out of fuel, box now."
       },
       {
+        "name": "laps-left-box-oval-01",
+        "text": "You'll run out of fuel, pit now."
+      },
+      {
         "name": "race-covered-01",
         "text": "We're good on fuel to the end."
       }
@@ -31579,9 +31583,15 @@
       "sequence": ["pool:fuel/laps-left-1"]
     },
     "pit-crew.fuel-laps-left-box": {
-      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap.",
-      "sequence": ["pool:fuel/laps-left-box"]
+      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap. The oval wording: Fuel → Pit this lap, oval.",
+      "sequence": [
+        {
+          "if": "track.isOval",
+          "then": ["pool:fuel/laps-left-box-oval"],
+          "else": ["pool:fuel/laps-left-box"]
+        }
+      ]
     },
     "pit-crew.fuel-laps-left-race-covered": {
       "comment": "Good news inside the last ten laps: the tank covers the rest of the race with a lap in hand. Spoken once per stint, at ordinary weight — good news never needs to cut anything.",

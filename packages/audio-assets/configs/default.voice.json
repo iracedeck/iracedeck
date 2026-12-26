@@ -1096,12 +1096,24 @@
         "text": "We're estimating only 1 more lap of fuel after completing this one. Plan to box."
       },
       {
+        "name": "laps-left-1-oval-01",
+        "text": "We're estimating only 1 more lap of fuel after completing this one. Plan to pit."
+      },
+      {
         "name": "laps-left-box-01",
         "text": "Box this lap for fuel. Box this lap."
       },
       {
+        "name": "laps-left-box-oval-01",
+        "text": "Pit this lap for fuel. Pit this lap."
+      },
+      {
         "name": "race-covered-01",
         "text": "We have enough fuel to finish the race. No need to box for fuel."
+      },
+      {
+        "name": "race-covered-oval-01",
+        "text": "We have enough fuel to finish the race. No need to pit for fuel."
       }
     ],
     "gap": [
@@ -31939,19 +31951,37 @@
       "sequence": ["pool:fuel/laps-left-2"]
     },
     "pit-crew.fuel-laps-left-1": {
-      "comment": "One lap of fuel left — critical: it cuts whatever is playing, because the next crossing is the box call.",
-      "test": "Harness → Scenario Shortcuts → Fuel → 1 lap of fuel left. In-sim: the estimate falls through one.",
-      "sequence": ["pool:fuel/laps-left-1"]
+      "comment": "One lap of fuel left — critical: it cuts whatever is playing, because the next crossing is the box call. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → 1 lap of fuel left. In-sim: the estimate falls through one. The oval wording: Fuel → 1 lap of fuel left, oval.",
+      "sequence": [
+        {
+          "if": "track.isOval",
+          "then": ["pool:fuel/laps-left-1-oval"],
+          "else": ["pool:fuel/laps-left-1"]
+        }
+      ]
     },
     "pit-crew.fuel-laps-left-box": {
-      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap.",
-      "sequence": ["pool:fuel/laps-left-box"]
+      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap. The oval wording: Fuel → Pit this lap, oval.",
+      "sequence": [
+        {
+          "if": "track.isOval",
+          "then": ["pool:fuel/laps-left-box-oval"],
+          "else": ["pool:fuel/laps-left-box"]
+        }
+      ]
     },
     "pit-crew.fuel-laps-left-race-covered": {
-      "comment": "Good news inside the last ten laps: the tank covers the rest of the race with a lap in hand. Spoken once per stint, at ordinary weight — good news never needs to cut anything.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Enough fuel to finish. In-sim: with ten or fewer laps to go in a race, carry more fuel than the remaining distance needs.",
-      "sequence": ["pool:fuel/race-covered"]
+      "comment": "Good news inside the last ten laps: the tank covers the rest of the race with a lap in hand. Spoken once per stint, at ordinary weight — good news never needs to cut anything. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Enough fuel to finish. In-sim: with ten or fewer laps to go in a race, carry more fuel than the remaining distance needs. The oval wording: Fuel → Enough fuel to finish, oval.",
+      "sequence": [
+        {
+          "if": "track.isOval",
+          "then": ["pool:fuel/race-covered-oval"],
+          "else": ["pool:fuel/race-covered"]
+        }
+      ]
     },
     "pit-crew.pit-status-in-progress": {
       "comment": "The crew has started working on the car. One of eight pit-status lines, each spoken once when iRacing's pit-service status changes to it; a newer status replaces the one still playing.",

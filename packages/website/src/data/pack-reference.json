@@ -1299,15 +1299,18 @@
       "speakGate": "Dropped if your own last lap started, or the session's checkered flag came out, while it waited for the radio.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "One lap of fuel left — critical: it cuts whatever is playing, because the next crossing is the box call.",
-      "test": "Harness → Scenario Shortcuts → Fuel → 1 lap of fuel left. In-sim: the estimate falls through one.",
+      "comment": "One lap of fuel left — critical: it cuts whatever is playing, because the next crossing is the box call. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → 1 lap of fuel left. In-sim: the estimate falls through one. The oval wording: Fuel → 1 lap of fuel left, oval.",
       "skip": false,
       "references": {
         "pools": [
-          "fuel/laps-left-1"
+          "fuel/laps-left-1",
+          "fuel/laps-left-1-oval"
         ],
         "vars": [],
-        "conds": [],
+        "conds": [
+          "track.isOval"
+        ],
         "cases": [],
         "includes": [],
         "frames": []
@@ -1569,15 +1572,18 @@
       "speakGate": "Dropped if your own last lap started, or the session's checkered flag came out, while it waited for the radio.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap.",
+      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap. The oval wording: Fuel → Pit this lap, oval.",
       "skip": false,
       "references": {
         "pools": [
-          "fuel/laps-left-box"
+          "fuel/laps-left-box",
+          "fuel/laps-left-box-oval"
         ],
         "vars": [],
-        "conds": [],
+        "conds": [
+          "track.isOval"
+        ],
         "cases": [],
         "includes": [],
         "frames": []
@@ -1596,15 +1602,18 @@
       "speakGate": "Dropped if your own last lap started, or the session's checkered flag came out, while it waited for the radio.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "Good news inside the last ten laps: the tank covers the rest of the race with a lap in hand. Spoken once per stint, at ordinary weight — good news never needs to cut anything.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Enough fuel to finish. In-sim: with ten or fewer laps to go in a race, carry more fuel than the remaining distance needs.",
+      "comment": "Good news inside the last ten laps: the tank covers the rest of the race with a lap in hand. Spoken once per stint, at ordinary weight — good news never needs to cut anything. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Enough fuel to finish. In-sim: with ten or fewer laps to go in a race, carry more fuel than the remaining distance needs. The oval wording: Fuel → Enough fuel to finish, oval.",
       "skip": false,
       "references": {
         "pools": [
-          "fuel/race-covered"
+          "fuel/race-covered",
+          "fuel/race-covered-oval"
         ],
         "vars": [],
-        "conds": [],
+        "conds": [
+          "track.isOval"
+        ],
         "cases": [],
         "includes": [],
         "frames": []
@@ -6343,7 +6352,11 @@
       {
         "name": "track.isOval",
         "description": "The track is an oval, paved or dirt. False on a road course, and while the track is not known.",
-        "usedBy": []
+        "usedBy": [
+          "pit-crew.fuel-laps-left-1",
+          "pit-crew.fuel-laps-left-box",
+          "pit-crew.fuel-laps-left-race-covered"
+        ]
       }
     ],
     "cases": [
@@ -31585,6 +31598,18 @@
           "playedBy": null
         },
         {
+          "base": "laps-left-1-oval",
+          "texts": [
+            "We're estimating only 1 more lap of fuel after completing this one. Plan to pit."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.fuel-laps-left-1"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
           "base": "laps-left-10",
           "texts": [
             "We're estimating that we have about 10 laps of fuel left after completing this lap."
@@ -31705,9 +31730,33 @@
           "playedBy": null
         },
         {
+          "base": "laps-left-box-oval",
+          "texts": [
+            "Pit this lap for fuel. Pit this lap."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.fuel-laps-left-box"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
           "base": "race-covered",
           "texts": [
             "We have enough fuel to finish the race. No need to box for fuel."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.fuel-laps-left-race-covered"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "race-covered-oval",
+          "texts": [
+            "We have enough fuel to finish the race. No need to pit for fuel."
           ],
           "takes": 1,
           "usedBy": [

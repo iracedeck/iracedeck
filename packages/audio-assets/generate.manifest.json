@@ -80042,6 +80042,38 @@
       "textPreview": "Gained places on pitted cars.",
       "generatedAt": "2026-12-07T18:35:16.931Z",
       "requestId": "VXFtARQQO4SF6oKN0Mw3"
+    },
+    "voice/default/fuel/laps-left-1-oval-01.mp3": {
+      "hash": "a9cc6e5acd7d8181",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're estimating only 1 more lap of fuel after completing this one. Plan to pit.",
+      "generatedAt": "2026-12-25T20:33:42.145Z",
+      "requestId": "eXvQeXIoVX91TYhlXwrq"
+    },
+    "voice/default/fuel/laps-left-box-oval-01.mp3": {
+      "hash": "df98ac4006975e50",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Pit this lap for fuel. Pit this lap.",
+      "generatedAt": "2026-12-25T20:33:43.023Z",
+      "requestId": "Td6RuAWN7NlRas1Bofte"
+    },
+    "voice/default/fuel/race-covered-oval-01.mp3": {
+      "hash": "7cbc727693f36345",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We have enough fuel to finish the race. No need to pit for fuel.",
+      "generatedAt": "2026-12-25T20:33:44.165Z",
+      "requestId": "tgq6UwAQxh71g3L6JjcV"
+    },
+    "voice/shawn/fuel/laps-left-box-oval-01.mp3": {
+      "hash": "a0b1069c2a97fd42",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "You'll run out of fuel, pit now.",
+      "generatedAt": "2026-12-25T20:33:45.187Z",
+      "requestId": "fh0IsvWD0MknZF9r7ImA"
     }
   }
 }

@@ -95,7 +95,8 @@ type ScenarioShortcutBase = {
    * session naming the player's car at the index its field writes it into,
    * and a connected mock SDK) and the Fuel buttons (a session the Race
    * Engineer can classify, a race for "Enough fuel to finish", and a
-   * connected mock SDK, issue #1702).
+   * connected mock SDK, issue #1702; an oval too for the three oval ones,
+   * issue #934).
    */
   requires?: readonly ShortcutPrecondition[];
 };
@@ -3628,6 +3629,10 @@ const FUEL_RACE_COVERED_REQUIRES: readonly ShortcutPrecondition[] = [
 const FUEL_SESSION_NOTE =
   'Heard in every session kind the "Speak in" toggles leave on (Race, Practice, Qualifying and Test, all on by default; here they are the "Fuel countdown: speak in …" checkboxes in Global Settings). Apply a session preset first ("practice", "testing", "qualifying", "lone-qualifying", "race" or "race-oval") and connect the mock SDK: with no session info the Race Engineer cannot tell which kind of session it is and speaks no fuel line.';
 
+/** What the three oval Fuel buttons' descriptions end on (issue #934). */
+const FUEL_OVAL_NOTE =
+  'Apply the "race-oval" session preset first and connect the mock SDK. To hear the road-course wording, apply "race" and press the button without "oval"; the wording follows the preset\'s track, so that button says "pit" too while "race-oval" is applied.';
+
 /**
  * Fuel burned per lap in {@link FUEL_COUNTDOWN_RUN}, in liters. Any positive
  * figure gives the same counts; this one is a plausible GT3 lap.
@@ -6296,6 +6301,36 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "fuel.lapsLeft.raceCovered",
     data: {},
     requires: FUEL_RACE_COVERED_REQUIRES,
+  },
+  // The oval wording of the three lines above that say "box" on a road course
+  // (issue #934). The same events: the track in the session preset is what the
+  // script branches on, so these differ only in requiring an oval.
+  {
+    id: "fuel-laps-left-1-oval",
+    category: "Fuel",
+    label: "1 lap of fuel left, oval",
+    description: `The one-lap warning on an oval: "Plan to pit." in place of "Plan to box." (Short callouts says the same line on both). ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.crossed",
+    data: { count: 1, lapsLeft: 1.4 },
+    requires: [...FUEL_COUNTDOWN_REQUIRES, "oval-track"],
+  },
+  {
+    id: "fuel-laps-left-box-oval",
+    category: "Fuel",
+    label: "Pit this lap, oval",
+    description: `The count-0 call on an oval: "Pit this lap for fuel. Pit this lap." in place of "Box this lap for fuel. Box this lap." ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.crossed",
+    data: { count: 0, lapsLeft: 0.4 },
+    requires: [...FUEL_COUNTDOWN_REQUIRES, "oval-track"],
+  },
+  {
+    id: "fuel-race-covered-oval",
+    category: "Fuel",
+    label: "Enough fuel to finish, oval",
+    description: `The enough-fuel confirmation on an oval: "No need to pit for fuel." in place of "No need to box for fuel." (Short callouts says the same line on both). A race line, like its road version. ${FUEL_OVAL_NOTE}`,
+    event: "fuel.lapsLeft.raceCovered",
+    data: {},
+    requires: [...FUEL_RACE_COVERED_REQUIRES, "oval-track"],
   },
   FUEL_COUNTDOWN_RUN,
 
