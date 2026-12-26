@@ -13,6 +13,8 @@ import { createIncidentAheadState, createTrafficArrivalState } from "../packages
 
 type Tick = { sessionTick: number | null; sessionTime: number; values: Record<string, unknown> };
 
+const paceArg = process.argv.find((a) => a.startsWith("--pace="));
+const pace = paceArg ? Number(paceArg.slice(7)) : null;
 const silent = { trace() {}, debug() {}, info() {}, warn() {}, error() {} } as never;
 const kmh = (mps: number | null | undefined): string => (mps == null ? "-" : (mps * 3.6).toFixed(0));
 
@@ -93,7 +95,10 @@ async function run(spec: string, freeze: { car: number; at: number; seconds: num
 
   const motion = createTrafficArrivalState();
   const states = new Map<number, ReturnType<typeof createIncidentAheadState>>();
-  const found = new Map<string, { car: number; since: number; at: number; pct: number; seenBy: string[] }>();
+  const found = new Map<
+    string,
+    { car: number; since: number; at: number; pct: number; seenBy: string[]; reported?: boolean }
+  >();
   const slowNow = new Map<number, { from: number; min: number; pct: number; surfaces: Set<number>; under30: number }>();
   const slow: Array<{
     car: number;
@@ -183,7 +188,7 @@ async function run(spec: string, freeze: { car: number; at: number; seconds: num
             playerCarIdx: me,
             playerInPits:
               surfaces[me] === 1 || (surfaces[me] === 2 && (v.CarIdxOnPitRoad as boolean[])?.[me] !== false),
-            paceCarIdx: null,
+            paceCarIdx: pace,
             roster: { spectators: new Set(), paceCars: new Set(), userIds: new Map() },
             trackLengthMeters: trackM,
             cornerMarkers: null,
@@ -222,6 +227,26 @@ async function run(spec: string, freeze: { car: number; at: number; seconds: num
       s.surfaces.add(surface);
       slowNow.set(i, s);
     });
+
+    // Who was told, and why the others were not, a second after each first publication.
+    for (const d of found.values()) {
+      if (d.reported || t < d.at + 1) continue;
+
+      d.reported = true;
+      console.log(
+        `one second after car ${d.car}'s publication at ${d.at.toFixed(1)}; each player as idx:distance/surface/CarIdxOnPitRoad/km/h/used:`,
+      );
+      console.log(
+        `  ${cars
+          .map((me) => {
+            const away = Math.round(((((d.pct - pcts[me]!) % 1) + 1) % 1) * trackM);
+            const flag = (v.CarIdxOnPitRoad as boolean[] | undefined)?.[me];
+
+            return `${me}:${away}/${surfaces[me]}/${flag === undefined ? "?" : flag ? "T" : "F"}/${kmh(speeds[me])}/${states.get(me)?.used[d.car] ? "told" : "-"}`;
+          })
+          .join(" ")}`,
+      );
+    }
 
     if (trace.length === 0 || t - trace.at(-1)!.t >= 1 || t < trace.at(-1)!.t)
       trace.push({ t, speed: speeds, surface: surfaces });
