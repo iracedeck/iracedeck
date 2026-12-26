@@ -6394,10 +6394,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: `race-halfway-${id}`,
     category: "Race Distance",
     label,
-    description: `The race is half done with ${remaining} ${unit} left. ${heard}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the session clock (SessionTimeRemain).`,
+    description: `The race is half done with ${remaining} ${unit} left. ${heard}. Heard in a race session with the car live on track, so apply the "race" session preset and the "hot-lap" telemetry preset first. Clears the lap count and the session clock (SessionLapsRemainEx, SessionTimeRemain).`,
     event: "race.halfway.crossed",
     data: { unit, remaining },
-    telemetryPatch: { SessionTimeRemain: null },
+    telemetryPatch: { SessionLapsRemainEx: null, SessionTimeRemain: null },
   })),
   {
     id: "race-time-left-30-at-halfway",
