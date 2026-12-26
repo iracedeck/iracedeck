@@ -4231,7 +4231,9 @@ describe("sim-events-iracing translator", () => {
      * Two validated laps (~2 L each), then the low-fuel mid-lap sample that
      * says "1 lap of fuel left" — the first test's recipe — with `beforeSample`
      * run against the live state just before the sample. `sessionType` picks
-     * the session (a race by default) and `sampleFlags` the `SessionFlags` of
+     * the session the sample is taken in (a race by default); the laps are
+     * driven in practice, since a qualifying lap never counts (issue #1081).
+     * And `sampleFlags` the `SessionFlags` of
      * the sample tick alone (issue #1702).
      */
     function sampleLowFuel(
@@ -4243,7 +4245,7 @@ describe("sim-events-iracing translator", () => {
       const handler = vi.fn();
       bus.subscribe("fuel.lapsLeft.crossed", handler);
       controller.__setSessionInfo({
-        SessionInfo: { Sessions: [{ SessionType: sessionType }] },
+        SessionInfo: { Sessions: [{ SessionType: "Practice" }] },
         DriverInfo: { DriverCarIdx: 0 },
       });
       initializeSimEventsIracing(bus, controller, createMockLogger(), {
@@ -4260,6 +4262,10 @@ describe("sim-events-iracing translator", () => {
       controller.__tick(telemetry({ Lap: 3, LapDistPct: 0.9, SessionTime: 170, FuelLevel: 60.2 }));
       controller.__tick(telemetry({ Lap: 4, LapDistPct: 0.05, SessionTime: 180, FuelLevel: 60 }));
       controller.__tick(telemetry({ Lap: 4, LapDistPct: 0.45, SessionTime: 200, FuelLevel: 5.0 }));
+      controller.__setSessionInfo({
+        SessionInfo: { Sessions: [{ SessionType: sessionType }] },
+        DriverInfo: { DriverCarIdx: 0 },
+      });
       beforeSample(liveState());
       controller.__tick(
         telemetry({ Lap: 4, LapDistPct: 0.55, SessionTime: 210, FuelLevel: 4.9, SessionFlags: sampleFlags }),

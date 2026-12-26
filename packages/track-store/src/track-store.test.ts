@@ -86,7 +86,7 @@ function sample(key: string, pct: number, at: number, overrides: Partial<PitLane
 }
 
 function windowKeys(file: TrackFile, landmark: PitLaneLandmarkName = "pitRoadStart"): string[] {
-  return (file.pitLane.landmarks[landmark]?.window ?? []).map((kept) => kept.key).sort();
+  return (file.pitLane!.landmarks[landmark]?.window ?? []).map((kept) => kept.key).sort();
 }
 
 function spyLogger(): ILogger & Record<"trace" | "debug" | "info" | "warn" | "error", ReturnType<typeof vi.fn>> {
@@ -192,7 +192,7 @@ describe("an absent file", () => {
       trackVersion: "2025.03.01.02",
       pitLane: { version: PIT_LANE_SECTION_VERSION, trackLength: "6.93 km", trackVersion: "2025.03.01.02" },
     });
-    expect(file.pitLane.landmarks.pitRoadStart).toMatchObject({ samples: 1, origin: "learned", pct: 0.1 });
+    expect(file.pitLane!.landmarks.pitRoadStart).toMatchObject({ samples: 1, origin: "learned", pct: 0.1 });
     expect(windowKeys(file)).toEqual(["1:0:5:pitRoadStart:3"]);
     expect(readdirSync(simDir)).toEqual(["track_101.json"]);
     expect(logger.info).toHaveBeenCalledWith(expect.stringContaining("created"));
@@ -219,7 +219,7 @@ describe("the debounce", () => {
     vi.advanceTimersByTime(1);
 
     expect(writes).toHaveLength(1);
-    expect(Object.keys(readFile().pitLane.landmarks).sort()).toEqual(["approachStart", "pitRoadEnd", "pitRoadStart"]);
+    expect(Object.keys(readFile().pitLane!.landmarks).sort()).toEqual(["approachStart", "pitRoadEnd", "pitRoadStart"]);
   });
 
   it("never waits past the max wait while samples keep coming", () => {
@@ -537,7 +537,7 @@ describe("an unreadable file", () => {
     vi.advanceTimersByTime(200);
 
     expect(windowKeys(readFile())).toEqual(["disk", "mine"]);
-    expect(readFile().pitLane.landmarks.pitRoadStart?.samples).toBe(2);
+    expect(readFile().pitLane!.landmarks.pitRoadStart?.samples).toBe(2);
   });
 
   it("keeps the sample for the next sample or the shutdown flush once the retries run out", () => {
@@ -641,6 +641,7 @@ describe("an unreadable file", () => {
 describe("a file from a newer build", () => {
   it.each([
     ["envelope", { version: TRACK_FILE_VERSION + 1 }],
+    // Nothing to write but the section that is not ours: see "one section never blocks the other".
     ["pit-lane section", { pitLane: { version: PIT_LANE_SECTION_VERSION + 1, somethingNew: [] } }],
   ])("(newer %s) is never read nor written, and warned about once", (_label, overrides) => {
     const text = writeTrackFile(overrides);
@@ -753,7 +754,7 @@ describe("a track the sim renamed", () => {
 
     expect(mismatchAsides()).toHaveLength(1);
     expect(windowKeys(readFile())).toEqual(["first", "second"]);
-    expect(readFile().pitLane.landmarks.pitRoadStart?.samples).toBe(2);
+    expect(readFile().pitLane!.landmarks.pitRoadStart?.samples).toBe(2);
     expect(logger.warn).toHaveBeenCalledOnce();
   });
 
@@ -934,10 +935,10 @@ describe("unknown keys", () => {
     const file = readFile() as TrackFile & { futureEnvelope: unknown };
 
     expect(file.futureEnvelope).toEqual({ keep: true });
-    expect(file.pitLane.futureSection).toBe(7);
-    expect(file.pitLane.landmarks.pitExitBlend2).toEqual({ notYetKnown: true });
-    expect(file.pitLane.landmarks.pitRoadStart?.futureRecord).toBe("y");
-    expect(file.pitLane.landmarks.pitRoadStart?.window.find((kept) => kept.key === "disk")).toMatchObject({
+    expect(file.pitLane!.futureSection).toBe(7);
+    expect(file.pitLane!.landmarks.pitExitBlend2).toEqual({ notYetKnown: true });
+    expect(file.pitLane!.landmarks.pitRoadStart?.futureRecord).toBe("y");
+    expect(file.pitLane!.landmarks.pitRoadStart?.window.find((kept) => kept.key === "disk")).toMatchObject({
       futureSample: "x",
     });
   });
@@ -1012,9 +1013,9 @@ describe("two processes sharing the folder", () => {
     const file = readFile();
 
     expect(windowKeys(file)).toEqual(["a1", "a2", "b1", "b2"]);
-    expect(file.pitLane.landmarks.pitRoadStart?.samples).toBe(4);
+    expect(file.pitLane!.landmarks.pitRoadStart?.samples).toBe(4);
     expect(windowKeys(file, "pitRoadEnd")).toEqual(["a3"]);
-    expect(file.pitLane.landmarks.pitRoadEnd?.samples).toBe(1);
+    expect(file.pitLane!.landmarks.pitRoadEnd?.samples).toBe(1);
   });
 
   it("count an edge both processes saw once", () => {
@@ -1026,7 +1027,7 @@ describe("two processes sharing the folder", () => {
     record(b, "shared", 0.1, T0 + 800);
     b.flushSync();
 
-    expect(readFile().pitLane.landmarks.pitRoadStart?.samples).toBe(1);
+    expect(readFile().pitLane!.landmarks.pitRoadStart?.samples).toBe(1);
   });
 
   it("heal a write that landed between the other's read and rename, at the settle check", () => {
@@ -1059,7 +1060,7 @@ describe("two processes sharing the folder", () => {
     vi.advanceTimersByTime(TRACK_STORE_WRITE_DEBOUNCE_MS);
 
     expect(windowKeys(readFile())).toEqual(["a1", "b1"]);
-    expect(readFile().pitLane.landmarks.pitRoadStart?.samples).toBe(2);
+    expect(readFile().pitLane!.landmarks.pitRoadStart?.samples).toBe(2);
   });
 
   it("heal the same race on the next write", () => {
@@ -1090,7 +1091,7 @@ describe("two processes sharing the folder", () => {
     a.flushSync();
 
     expect(windowKeys(readFile())).toEqual(["a1", "a2", "b1"]);
-    expect(readFile().pitLane.landmarks.pitRoadStart?.samples).toBe(3);
+    expect(readFile().pitLane!.landmarks.pitRoadStart?.samples).toBe(3);
   });
 
   it("settle check reads the file once after a write and writes nothing when nothing is missing", () => {
@@ -1163,7 +1164,7 @@ describe("two processes sharing the folder", () => {
     // The retried settle check saw the other length and left the file alone.
     expect(failReads).toBe(0);
     expect(readFile().trackLength).toBe("6.95 km");
-    expect(readFile().pitLane.trackLength).toBe("6.95 km");
+    expect(readFile().pitLane!.trackLength).toBe("6.95 km");
     expect(windowKeys(readFile())).toEqual(["b1", "b2"]);
   });
 
@@ -1227,9 +1228,9 @@ describe("a rebuilt track", () => {
     const file = readFile();
 
     expect(file.trackLength).toBe("6.95 km");
-    expect(file.pitLane.trackLength).toBe("6.95 km");
+    expect(file.pitLane!.trackLength).toBe("6.95 km");
     expect(windowKeys(file)).toEqual(["new1"]);
-    expect(file.pitLane.landmarks.pitRoadStart).toMatchObject({ samples: 1, previous: { pct: 0.1, samples: 2 } });
+    expect(file.pitLane!.landmarks.pitRoadStart).toMatchObject({ samples: 1, previous: { pct: 0.1, samples: 2 } });
   });
 
   it("drops this process's samples of the old geometry", () => {

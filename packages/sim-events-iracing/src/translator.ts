@@ -68,6 +68,8 @@ import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger"
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
+  type FuelHistoryIdentity,
+  type FuelLapsLoader,
   type PitLaneLandmarkLearner,
   type PitLaneLandmarkName,
   type PitLaneLandmarksLoader,
@@ -90,6 +92,7 @@ import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corn
 import { diffDamage } from "./diff/damage.js";
 import { createFastestLapJudge, diffFastestLap } from "./diff/fastest-lap.js";
 import { diffFlags } from "./diff/flags.js";
+import { resolveFuelHistoryIdentity, seedFuelLaps } from "./diff/fuel-history.js";
 import {
   createFuelReassuranceRearm,
   diffFuelLapsLeft,
@@ -503,6 +506,20 @@ type TranslatorInstance = {
     sessionNum: number | undefined;
     descriptor: SessionDescriptor | null;
   } | null;
+  /**
+   * The car and track `resolveFuelHistoryIdentity` last found (issue #1081),
+   * keyed on what it read, so the driver list is not searched on every tick:
+   * the session-info object, as {@link TranslatorInstance.pitLaneTrackMemo} is,
+   * and the tick's track, `null` on one it failed to resolve on. Dropped with
+   * that memo. `null` until first resolved.
+   */
+  fuelHistoryMemo: {
+    sessionInfo: Record<string, unknown> | null;
+    track: PitLaneTrackIdentity | null;
+    identity: FuelHistoryIdentity | null;
+  } | null;
+  /** The store's loader the fuel history is seeded from (issue #1081); `null` when none was given (start empty). */
+  loadFuelLaps: FuelLapsLoader | null;
   /** The store's loader the learner is seeded from (issue #1112); `null` when none was given (learn from empty). */
   loadPitLaneLandmarks: PitLaneLandmarksLoader | null;
   /** Scoped logger for the pit-lane landmark edge diagnostics (issue #1112), all at debug. */
@@ -703,6 +720,15 @@ export type SimEventsIracingOptions = SimEventsIracingSettingsOptions & {
    */
   loadPitLaneLandmarks?: PitLaneLandmarksLoader;
   /**
+   * The same store's reader of the fuel laps of a car at a track (issue
+   * #1081), which the fuel history starts from; `fuel.lapRecorded` is how they
+   * get there. Called from a live tick, once per car and track, and again
+   * after a session change, a restart or a disconnect. A throw or a `null`
+   * leaves the history empty. Default: no loader, so every session starts
+   * with no laps.
+   */
+  loadFuelLaps?: FuelLapsLoader;
+  /**
    * Run the rejoin detector (issue #1113): the `trafficRejoin` platform flag,
    * which no setting backs. The rejoin warnings do not ship (the spec's fourth
    * amendment, 2026-11-21): every plugin's committed `platform-features.json`
@@ -819,6 +845,8 @@ export function initializeSimEventsIracing(
     pitLaneLearner: createPitLaneLandmarkLearner(),
     pitZoneClips: createPitZoneClips(),
     pitLaneTrackMemo: null,
+    fuelHistoryMemo: null,
+    loadFuelLaps: options.loadFuelLaps ?? null,
     trafficClassMemo: null,
     sessionDescriptorMemo: null,
     loadPitLaneLandmarks: options.loadPitLaneLandmarks ?? null,
@@ -1121,16 +1149,21 @@ export function getTrackDirection(): TrackDirection {
 /**
  * Rolling fuel consumption statistics over the validated per-lap fuel history
  * (issue #465): the most recent valid lap's usage, the mean over the last
- * `windowLaps` valid laps, and how many laps actually contributed. Values are
+ * `windowLaps` valid laps, and how many laps actually contributed. The history
+ * starts from the laps stored for this car and track (issue #1081), so there
+ * are figures before the first live lap, `lastLap` included, and live laps
+ * then displace the oldest. Values are
  * liters — callers handle `DisplayUnits` formatting. Returns empty stats
  * (`samples: 0`) when the translator isn't initialized or no valid laps have
  * been recorded yet. Backed by `diffFuelLaps`, which gates out refuel /
- * out-lap / in-lap / towed laps so the average never ingests garbage.
+ * out-lap / in-lap / towed / caution / parade / cool-down / qualifying laps so the average
+ * never ingests garbage.
  *
  * The history survives replay/garage visits and stays readable after a
  * session change until the driver is back in the car (deferred wipe) — so the
  * previous session's consumption remains available for garage fuel planning.
- * Only a disconnect (or the diff's Lap-decrease fence) clears it immediately.
+ * A disconnect and the diff's session-restart fence clear it immediately. What
+ * was stored comes back on the first live tick after any of them.
  */
 export function getFuelStats(windowLaps: number): FuelStats {
   if (!instance) return { lastLap: null, avg: null, avgLapTime: null, samples: 0 };
@@ -1224,6 +1257,23 @@ function resolvePitLaneTrackMemoised(
   self.pitLaneTrackMemo = { sessionInfo, track };
 
   return track;
+}
+
+/** `resolveFuelHistoryIdentity` once per session-info object and track (issue #1081). See `fuelHistoryMemo`. */
+function resolveFuelHistoryMemoised(
+  self: TranslatorInstance,
+  sessionInfo: Record<string, unknown> | null,
+  track: PitLaneTrackIdentity | null,
+): FuelHistoryIdentity | null {
+  const memo = self.fuelHistoryMemo;
+
+  if (memo !== null && memo.sessionInfo === sessionInfo && memo.track === track) return memo.identity;
+
+  const identity = resolveFuelHistoryIdentity(sessionInfo, track);
+
+  self.fuelHistoryMemo = { sessionInfo, track, identity };
+
+  return identity;
 }
 
 /**
@@ -3314,6 +3364,7 @@ function handleDisconnect(self: TranslatorInstance): void {
   // The next connection may be at another track.
   self.pitZoneClips = createPitZoneClips();
   self.pitLaneTrackMemo = null;
+  self.fuelHistoryMemo = null;
 }
 
 /**
@@ -3629,6 +3680,7 @@ function resetPerSessionState(self: TranslatorInstance, telemetry: TelemetryData
   // changed.
   self.pitLaneLearner = createPitLaneLandmarkLearner();
   self.pitLaneTrackMemo = null;
+  self.fuelHistoryMemo = null;
 }
 
 /**
@@ -4645,7 +4697,9 @@ function handleLiveSteps(
     ),
   );
 
-  // Validated per-lap fuel history (issue #465) — tracker-only, no events.
+  // Validated per-lap fuel history (issue #465), each valid lap published for
+  // the store (#1081), whose laps then start the history: after the diff,
+  // which executes the deferred session wipe (`seedFuelLaps`).
   // Deliberately NOT race-gated: consumption stats are just as useful on a
   // practice long run. Read via `getFuelStats()`. A paused / frame-scrubbed
   // saved replay (`IsReplayPlaying === false` while `SimMode === "replay"`)
@@ -4654,7 +4708,13 @@ function handleLiveSteps(
   // session-restart fence on a backward scrub; since #1324 the guard above
   // treats every tick of a saved replay as a replay visit, with the same
   // `resumePartial` gap the entry edge sets.
-  steps.run("diffFuelLaps", () => diffFuelLaps(self.fuelLaps, telemetry));
+  steps.live("diffFuelLaps", pending, () =>
+    diffFuelLaps(self.fuelLaps, telemetry, { sessionType, subSessionId: readSubSessionId(sessionInfo) }, now, emit),
+  );
+  const fuelHistory = steps.value("resolveFuelHistoryIdentity", values, null, () =>
+    resolveFuelHistoryMemoised(self, sessionInfo, pitLaneTrack),
+  );
+  steps.run("seedFuelLaps", () => seedFuelLaps(self.fuelLaps, fuelHistory, self.loadFuelLaps, now, self.logger));
 
   steps.live("diffRadar", pending, () => diffRadar(self.state, telemetry, emit));
   // Sequenced deliberately AFTER `diffRadar` (issue #912). Both publish onto

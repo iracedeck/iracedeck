@@ -14,6 +14,7 @@
  * every timestamp an argument, and an outcome is returned for the caller to
  * log rather than a logger taken.
  */
+import { isLoadRetryDue, LOAD_RETRY_MAX_MS, LOAD_RETRY_MS, type LoadRetry, nextLoadRetry } from "./load-retry.js";
 import {
   applyTrackLength,
   foldSample,
@@ -50,28 +51,14 @@ export type PitLaneLandmarksLoader = (
   track: PitLaneTrackIdentity,
 ) => PitLaneSection | null | typeof PIT_LANE_SECTION_UNAVAILABLE;
 
-/**
- * The first wait before a loader that answered
- * {@link PIT_LANE_SECTION_UNAVAILABLE} is asked again, in milliseconds. Each
- * further unavailable answer in a row doubles it, up to
- * {@link PIT_LANE_LOAD_RETRY_MAX_MS}. A reasoned default: a scanner or a
- * backup holds a file for a moment, so the first retry comes soon, while a
- * file that stays locked is asked about at most once a minute.
- */
-export const PIT_LANE_LOAD_RETRY_MS = 5_000;
+/** The first wait before such a loader is asked again ({@link LOAD_RETRY_MS}, the back-off every load shares). */
+export const PIT_LANE_LOAD_RETRY_MS = LOAD_RETRY_MS;
 
-/** The longest wait between two asks of a loader that keeps answering {@link PIT_LANE_SECTION_UNAVAILABLE}. */
-export const PIT_LANE_LOAD_RETRY_MAX_MS = 60_000;
+/** The longest wait between two asks ({@link LOAD_RETRY_MAX_MS}). */
+export const PIT_LANE_LOAD_RETRY_MAX_MS = LOAD_RETRY_MAX_MS;
 
 /** A pending retry of a load the loader answered {@link PIT_LANE_SECTION_UNAVAILABLE} to. */
-export type PitLaneLoadRetry = {
-  /** How many asks in a row answered unavailable. */
-  attempts: number;
-  /** The `now` of the last ask, epoch ms. */
-  since: number;
-  /** How long after {@link since} the loader is asked again. */
-  delayMs: number;
-};
+export type PitLaneLoadRetry = LoadRetry;
 
 /**
  * The learned landmarks of the track in session. A translator holds one for
@@ -154,23 +141,6 @@ export type PitLaneLearnerLoad =
 const KEPT: PitLaneLearnerLoad = { kind: "kept" };
 
 /**
- * Whether a pending retry may ask the loader now: its delay has passed since
- * the last ask, or the clock went back before that ask (a wall-clock
- * adjustment, which would otherwise postpone the retry by as much). Never on
- * a `now` that is not a finite number.
- */
-function isRetryDue(retry: PitLaneLoadRetry, now: number): boolean {
-  if (!Number.isFinite(now)) return false;
-
-  return !Number.isFinite(retry.since) || now < retry.since || now - retry.since >= retry.delayMs;
-}
-
-/** The wait after the `attempt`th unavailable answer in a row (1-based): doubling, capped. */
-function retryDelayMs(attempt: number): number {
-  return Math.min(PIT_LANE_LOAD_RETRY_MAX_MS, PIT_LANE_LOAD_RETRY_MS * 2 ** Math.min(attempt - 1, 16));
-}
-
-/**
  * Fold the samples the learner accepted while its load was unavailable
  * (`waiting`'s windows) into the section the loader finally answered, oldest
  * first per landmark, each through {@link foldSample}: one the loaded section
@@ -232,7 +202,7 @@ export function loadPitLaneLandmarkLearner(
 
   const pending = learner.retry;
 
-  if (track === learner.track && (pending === null || !isRetryDue(pending, now))) return KEPT;
+  if (track === learner.track && (pending === null || !isLoadRetryDue(pending, now))) return KEPT;
 
   const key = pitLaneTrackKey(track);
   const sameIdentity = key === learner.key;
@@ -240,7 +210,7 @@ export function loadPitLaneLandmarkLearner(
   if (sameIdentity) {
     learner.track = track;
 
-    if (pending === null || !isRetryDue(pending, now)) return KEPT;
+    if (pending === null || !isLoadRetryDue(pending, now)) return KEPT;
   }
 
   // What the learner accepted while the store could not be read, kept across the retry.
@@ -253,15 +223,14 @@ export function loadPitLaneLandmarkLearner(
     const loaded = loader === null ? null : loader({ ...track });
 
     if (loaded === PIT_LANE_SECTION_UNAVAILABLE) {
-      const attempt = (retrying ? pending.attempts : 0) + 1;
-      const delayMs = retryDelayMs(attempt);
+      const retry = nextLoadRetry(retrying ? pending : null, now);
 
       learner.key = key;
       learner.track = track;
       learner.section = waiting ?? applyTrackLength(undefined, track.trackLength, track.trackLengthM);
-      learner.retry = { attempts: attempt, since: now, delayMs };
+      learner.retry = retry;
 
-      return { kind: "unavailable", attempt, retryInMs: delayMs };
+      return { kind: "unavailable", attempt: retry.attempts, retryInMs: retry.delayMs };
     }
 
     if (loaded === null) failure = { kind: "none" };

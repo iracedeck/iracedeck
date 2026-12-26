@@ -38,6 +38,7 @@ import { DAMAGE_EVENTS } from "./diff/damage.js";
 import { FASTEST_LAP_EVENTS } from "./diff/fastest-lap.js";
 import { FLAGS_EVENTS } from "./diff/flags.js";
 import { FUEL_LAPS_LEFT_EVENTS } from "./diff/fuel-laps-left.js";
+import { FUEL_LAPS_EVENTS } from "./diff/fuel-laps.js";
 import { GAPS_EVENTS } from "./diff/gaps.js";
 import { INCIDENTS_EVENTS } from "./diff/incidents.js";
 import { LAPS_EVENTS } from "./diff/laps.js";
@@ -124,7 +125,7 @@ const TEARDOWN_EVENTS = [
  * listed where it runs. A reorder of any diff call in `handleTick`, or a new
  * call that can publish, must update this table; `tick-order.test.ts` fails
  * until it does. Diffs that publish
- * nothing (`diffTireTemps`, `diffFuelLaps`) are not listed.
+ * nothing (`diffTireTemps`) are not listed.
  */
 export const TICK_ORDER: readonly TickStage[] = [
   // The live view left (#1759): first in its tick, on the tick the replay
@@ -232,6 +233,7 @@ export const TICK_ORDER: readonly TickStage[] = [
     reordersWith: "diffSectorStart",
   },
   { stage: "diffFuelLapsLeft", source: "diff/fuel-laps-left.ts", via: "pending", events: FUEL_LAPS_LEFT_EVENTS },
+  { stage: "diffFuelLaps", source: "diff/fuel-laps.ts", via: "pending", events: FUEL_LAPS_EVENTS },
   { stage: "diffRadar", source: "diff/radar.ts", via: "pending", events: RADAR_EVENTS },
   { stage: "diffPitSpeeding", source: "diff/pit-speeding.ts", via: "pending", events: PIT_SPEEDING_EVENTS },
   { stage: "diffTrackWetness", source: "diff/track-wetness.ts", via: "pending", events: TRACK_WETNESS_EVENTS },

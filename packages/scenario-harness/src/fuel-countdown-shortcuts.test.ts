@@ -202,14 +202,12 @@ describe("the Fuel buttons' preconditions (issue #1702)", () => {
 
     expect(fuel.sort()).toEqual([...COUNT_IDS, RACE_COVERED_ID, RUN_ID].sort());
 
-    for (const id of [...COUNT_IDS, RUN_ID]) {
-      expect(requiresOf(id), id).toEqual([
-        "session-classified",
-        "sdk-connected",
-        "translator-session-current",
-        "before-final-lap",
-      ]);
-    }
+    const countdown = ["session-classified", "sdk-connected", "translator-session-current", "before-final-lap"];
+
+    for (const id of COUNT_IDS) expect(requiresOf(id), id).toEqual(countdown);
+
+    // The run drives laps for the average, and qualifying laps never count (issue #1081).
+    expect(requiresOf(RUN_ID)).toEqual([...countdown, "not-qualifying"]);
 
     expect(requiresOf(RACE_COVERED_ID)).toEqual([
       "race-session",
@@ -302,7 +300,7 @@ describe("the Fuel buttons' preconditions (issue #1702)", () => {
   it.each(SESSION_PRESETS)(
     "permits the counts on every session preset, the reassurance on a race alone (%s)",
     (preset) => {
-      for (const id of [...COUNT_IDS, RUN_ID]) {
+      for (const id of preset.includes("qualifying") ? COUNT_IDS : [...COUNT_IDS, RUN_ID]) {
         expect(
           checkShortcutPreconditions(
             SCENARIO_SHORTCUTS.find((s) => s.id === id)?.requires,
@@ -686,12 +684,15 @@ describe("Fuel → Countdown through the translator (issue #1702)", () => {
     }
   });
 
-  it.each(SESSION_PRESETS)("publishes the same counts on any session preset (%s)", (preset) => {
+  it.each(SESSION_PRESETS)("publishes the same counts on any session preset it is not refused in (%s)", (preset) => {
     const { controller, events } = startTranslator(preset);
+    const refusal = checkShortcutPreconditions(requiresOf(RUN_ID), stateWith(readPreset("session", preset)));
 
     runSequence(controller, steps);
 
-    expect(countsOf(events)).toEqual(EXPECTED_COUNTS);
+    // Refused exactly where it would be silent: in qualifying, whose laps never count (issue #1081).
+    expect(refusal === null).toBe(!preset.includes("qualifying"));
+    expect(countsOf(events)).toEqual(refusal === null ? EXPECTED_COUNTS : []);
   });
 
   it.each(presetNames("telemetry"))("publishes the same counts from any telemetry preset (%s)", (preset) => {

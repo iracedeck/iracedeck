@@ -1,13 +1,13 @@
 /**
- * Phase 2 (#1112): the per-track store the learned pit-lane landmarks persist
- * in — one file per track under `%LOCALAPPDATA%\iRaceDeck\Track Data`, in a
+ * Phase 2 (#1112): the per-track store the learned pit-lane landmarks and the
+ * player's fuel laps (#1081) persist in — one file per track under `%LOCALAPPDATA%\iRaceDeck\Track Data`, in a
  * folder per sim, shared by every deck host — with its exit flush and the bus
- * subscription that feeds it.
+ * subscriptions that feed it.
  *
  * It runs before the sim phase because the translator takes the store's
- * reader when it is constructed (`loadPitLaneLandmarks`), and after the core
+ * readers when it is constructed (`loadPitLaneLandmarks`, `loadFuelLaps`), and after the core
  * phase because it needs the bus and a logger. Nothing reaches the file until
- * the translator accepts an edge on a live tick, which the host's connect at
+ * the translator accepts an edge or a lap on a live tick, which the host's connect at
  * the end of startup is what makes possible.
  */
 import { initializeTrackStore, resolveTrackDataDirectory } from "@iracedeck/track-store";
@@ -33,6 +33,12 @@ export function initTrackStore(core: Core): TrackData {
   // not read: the store folds the raw sample with the same model.
   core.bus.subscribe("pitLane.landmarkLearned", (ev) => {
     store.recordSample(ev.data);
+  });
+
+  // Every lap of the player's whose fuel use counts, for the next session in
+  // this car at this track (#1081).
+  core.bus.subscribe("fuel.lapRecorded", (ev) => {
+    store.recordFuelLap(ev.data);
   });
 
   return { store, directory };

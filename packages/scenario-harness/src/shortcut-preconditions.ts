@@ -106,7 +106,11 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * through the "Speak in" toggles, and a session it cannot classify (the mock
  * boots with no session info) speaks no fuel line at all.
  *
- * `race-session` — that, and the session is a race (#1702). The enough-fuel
+ * `not-qualifying` — the mock is not in a qualifying session (#1081). A
+ * qualifying lap never counts toward the fuel average, so a run that drives
+ * laps to build one would end with none and play nothing.
+ *
+ * `race-session` — classified, and the session is a race (#1702). The enough-fuel
  * confirmation is the race countdown's closing line and is heard only there.
  *
  * `translator-session-current` — the translator's latest tick is in the
@@ -154,6 +158,7 @@ export type ShortcutPrecondition =
   | "race-preset-roster"
   | "multi-class-roster"
   | "session-classified"
+  | "not-qualifying"
   | "race-session"
   | "translator-session-current"
   | "before-final-lap"
@@ -375,6 +380,13 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       'Test; here the "Fuel countdown: speak in …" checkboxes in Global Settings), so the Race Engineer reads which ' +
       "kind of session you are in (SessionInfo.Sessions[SessionNum].SessionType). The harness boots with no " +
       "session info, and in a session it cannot classify no fuel line is spoken at all.",
+  },
+  "not-qualifying": {
+    satisfied: (state) => classifyMockSession(state)?.category !== "qualifying",
+    reason:
+      'Apply the "practice", "testing" or "race" session preset first. This run drives laps so the translator can work ' +
+      "out your fuel use, and laps driven in qualifying never count toward it: the car runs light there. In a " +
+      "qualifying session there would be no estimate, and the whole run would be silent.",
   },
   "race-session": {
     satisfied: (state) => classifyMockSession(state)?.category === "race",
