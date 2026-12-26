@@ -235,10 +235,11 @@ function followSlowCars(
 
   function followCar(idx: number): void {
     const surface = surfaces![idx];
-    // The flag decides over a racing surface too: a car on pit road is no incident.
-    const onCircuit = onPitRoad?.[idx] !== true && isOnCircuitOrApproach(surface, onPitRoad?.[idx]);
+    // The flag decides over any surface: a car on pit road is no incident, out of the world or not.
+    const inPits = onPitRoad?.[idx] === true;
+    const onCircuit = !inPits && isOnCircuitOrApproach(surface, onPitRoad?.[idx]);
 
-    if (!onCircuit && surface !== TrkLoc.NotInWorld) {
+    if (inPits || (!onCircuit && surface !== TrkLoc.NotInWorld)) {
       driveOn(slice, idx);
 
       return;

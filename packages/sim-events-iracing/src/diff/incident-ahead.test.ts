@@ -493,6 +493,18 @@ describe("diffIncidentAhead: when it stays silent", () => {
     expect(run(6)).toEqual([]);
   });
 
+  it("takes a car on pit road as in the pits while it is out of the world too: its next stop is new", () => {
+    cars[PLAYER]!.speed = 10;
+    car(1, 1800, 0);
+    expect(run(4)).toHaveLength(1);
+    cars[1]!.surface = TrkLoc.NotInWorld;
+    telemetry = { CarIdxOnPitRoad: [false, true] };
+    run(INCIDENT_LINGER_S + 2);
+    cars[1]!.surface = TrkLoc.OnTrack;
+    telemetry = {};
+    expect(run(4)).toMatchObject([{ carIdx: 1 }]);
+  });
+
   it.each([Flags.Yellow, Flags.YellowWaving])("leaves an incident to the local yellow for good (%i)", (flag) => {
     cars[PLAYER]!.speed = 10;
     car(1, 1900, 0);
