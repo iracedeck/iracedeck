@@ -486,7 +486,11 @@ function isInRange({ distanceMeters, cornersAhead }: PlaceAhead): boolean {
   return distanceMeters <= INCIDENT_RANGE_M || (cornersAhead !== null && cornersAhead <= INCIDENT_RANGE_CORNERS);
 }
 
-/** The unpublished cars of the other incidents that stand in the corner of the one at `ahead`, and beyond it. */
+/**
+ * The unpublished cars of the other incidents that reach into the corner of
+ * the one at `ahead`, beyond it. Such an incident is taken whole, a car of it
+ * past the corner's end included, so no part of it is left to be called again.
+ */
 function alsoInCorner(
   slice: IncidentAheadState,
   incidents: readonly StoppedCar[][],
@@ -500,19 +504,17 @@ function alsoInCorner(
   const first = cars.find((car) => car.carIdx === carIdx)!;
   const reach = lapFractionAhead(playerPct, first.pct);
 
+  const isInCorner = ({ pct }: StoppedCar): boolean => {
+    const ahead = lapFractionAhead(playerPct, pct);
+
+    return ahead > reach && ahead <= 0.5 && cornerAt(pct, markers)?.startPct === corner.startPct;
+  };
+
   return incidents
     .filter((other) => other !== cars)
-    .flat()
-    .filter((car) => {
-      const ahead = lapFractionAhead(playerPct, car.pct);
-
-      return (
-        slice.used[car.carIdx] === undefined &&
-        ahead > reach &&
-        ahead <= 0.5 &&
-        cornerAt(car.pct, markers)?.startPct === corner.startPct
-      );
-    });
+    .map((other) => other.filter((car) => slice.used[car.carIdx] === undefined))
+    .filter((unpublished) => unpublished.some(isInCorner))
+    .flat();
 }
 
 /** The first of an incident's new cars ahead and its place, or null when all of its cars are behind. */

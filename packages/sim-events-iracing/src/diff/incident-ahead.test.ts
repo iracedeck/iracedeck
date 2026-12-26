@@ -479,6 +479,14 @@ describe("diffIncidentAhead: one call per corner", () => {
     expect(run(60)).toMatchObject([{ carIdx: 1, carCount: 2 }]);
   });
 
+  it("takes in the whole of an incident that runs on into the next corner", () => {
+    context = { cornerMarkers: [...MARKERS.slice(0, 4), { startPct: 0.5, name: "Turn 4b", slug: "turn-4b" }] };
+    car(1, 1950, 0);
+    car(2, 2400, 0);
+    car(3, 2550, 0);
+    expect(run(20)).toMatchObject([{ carIdx: 1, carCount: 3, corner: { slug: "turn-4" } }]);
+  });
+
   it("publishes two in different corners, however close", () => {
     car(1, 1650, 0);
     car(2, 1950, 0);
