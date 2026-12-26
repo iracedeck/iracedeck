@@ -33046,7 +33046,7 @@
         {
           "base": "license-a",
           "texts": [
-            "A licence,"
+            "\"A\" licence,"
           ],
           "takes": 1,
           "usedBy": [],
