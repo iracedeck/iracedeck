@@ -31429,12 +31429,8 @@
       },
       {
         "name": "license-a-01",
-        "text": "A licence,",
+        "text": "\"A\" licence,",
         "previous_request_ids": ["driver-rating/car-behind-01"]
-      },
-      {
-        "name": "irating-01",
-        "text": "iRating"
       }
     ],
     "safety-rating": [
@@ -31704,508 +31700,508 @@
     "irating": [
       {
         "name": "1",
-        "text": "one hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "2",
-        "text": "two hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "3",
-        "text": "three hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "4",
-        "text": "four hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "5",
-        "text": "five hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "6",
-        "text": "six hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "7",
-        "text": "seven hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "8",
-        "text": "eight hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "9",
-        "text": "nine hundred.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine hundred.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "10",
-        "text": "one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "11",
-        "text": "one point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "12",
-        "text": "one point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "13",
-        "text": "one point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "14",
-        "text": "one point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "15",
-        "text": "one point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "16",
-        "text": "one point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "17",
-        "text": "one point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "18",
-        "text": "one point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "19",
-        "text": "one point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating one point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "20",
-        "text": "two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "21",
-        "text": "two point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "22",
-        "text": "two point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "23",
-        "text": "two point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "24",
-        "text": "two point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "25",
-        "text": "two point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "26",
-        "text": "two point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "27",
-        "text": "two point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "28",
-        "text": "two point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "29",
-        "text": "two point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating two point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "30",
-        "text": "three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "31",
-        "text": "three point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "32",
-        "text": "three point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "33",
-        "text": "three point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "34",
-        "text": "three point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "35",
-        "text": "three point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "36",
-        "text": "three point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "37",
-        "text": "three point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "38",
-        "text": "three point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "39",
-        "text": "three point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating three point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "40",
-        "text": "four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "41",
-        "text": "four point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "42",
-        "text": "four point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "43",
-        "text": "four point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "44",
-        "text": "four point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "45",
-        "text": "four point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "46",
-        "text": "four point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "47",
-        "text": "four point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "48",
-        "text": "four point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "49",
-        "text": "four point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating four point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "50",
-        "text": "five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "51",
-        "text": "five point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "52",
-        "text": "five point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "53",
-        "text": "five point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "54",
-        "text": "five point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "55",
-        "text": "five point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "56",
-        "text": "five point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "57",
-        "text": "five point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "58",
-        "text": "five point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "59",
-        "text": "five point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating five point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "60",
-        "text": "six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "61",
-        "text": "six point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "62",
-        "text": "six point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "63",
-        "text": "six point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "64",
-        "text": "six point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "65",
-        "text": "six point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "66",
-        "text": "six point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "67",
-        "text": "six point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "68",
-        "text": "six point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "69",
-        "text": "six point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating six point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "70",
-        "text": "seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "71",
-        "text": "seven point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "72",
-        "text": "seven point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "73",
-        "text": "seven point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "74",
-        "text": "seven point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "75",
-        "text": "seven point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "76",
-        "text": "seven point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "77",
-        "text": "seven point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "78",
-        "text": "seven point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "79",
-        "text": "seven point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating seven point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "80",
-        "text": "eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "81",
-        "text": "eight point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "82",
-        "text": "eight point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "83",
-        "text": "eight point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "84",
-        "text": "eight point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "85",
-        "text": "eight point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "86",
-        "text": "eight point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "87",
-        "text": "eight point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "88",
-        "text": "eight point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "89",
-        "text": "eight point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating eight point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "90",
-        "text": "nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "91",
-        "text": "nine point one K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point one K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "92",
-        "text": "nine point two K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point two K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "93",
-        "text": "nine point three K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point three K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "94",
-        "text": "nine point four K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point four K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "95",
-        "text": "nine point five K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point five K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "96",
-        "text": "nine point six K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point six K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "97",
-        "text": "nine point seven K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point seven K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "98",
-        "text": "nine point eight K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point eight K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "99",
-        "text": "nine point nine K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating nine point nine K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "100",
-        "text": "ten K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating ten K.",
+        "previous_request_ids": ["safety-rating/31"]
       },
       {
         "name": "over-100",
-        "text": "over ten K.",
-        "previous_request_ids": ["driver-rating/irating-01"]
+        "text": "iRating over ten K.",
+        "previous_request_ids": ["safety-rating/31"]
       }
     ],
     "traffic": [
@@ -34395,10 +34391,9 @@
       ]
     },
     "closing-car-irating": {
-      "comment": "The driver's iRating at the end of either closing-car line, \"iRating four point four K.\" One optional clause wherever it is used, so the word never plays without its figure: closingCar.irating resolves to nothing when Add the driver's iRating is off or the driver has none.",
+      "comment": "The driver's iRating at the end of either closing-car line, \"iRating four point four K.\" One optional clause wherever it is used, one take per figure: closingCar.irating resolves to nothing when Add the driver's iRating is off or the driver has none.",
       "sequence": [
         "pause:150",
-        "pool:driver-rating/irating",
         "{{closingCar.irating}}"
       ]
     },
