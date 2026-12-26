@@ -147,6 +147,7 @@ vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffS
 vi.mock("./diff/gaps.js", async (io) => harness.spy(await io(), { diffGaps: 7 }));
 vi.mock("./diff/pit-box-countdown.js", async (io) => harness.spy(await io(), { diffPitBoxCountdown: 4 }));
 vi.mock("./diff/pit-lane-landmarks.js", async (io) => harness.spy(await io(), { diffPitLaneLandmarks: 6 }));
+vi.mock("./diff/incident-ahead.js", async (io) => harness.spy(await io(), { diffIncidentAhead: 4 }));
 vi.mock("./diff/sector-start.js", async (io) => harness.spy(await io(), { diffSectorStart: 6 }));
 vi.mock("./diff/traffic-rejoin.js", async (io) => harness.spy(await io(), { diffTrafficRejoin: 7 }));
 vi.mock("./diff/traffic-pit-exit.js", async (io) => harness.spy(await io(), { diffTrafficPitExit: 6 }));

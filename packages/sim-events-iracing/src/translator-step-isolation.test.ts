@@ -147,6 +147,7 @@ vi.mock("./diff/pit-lane-landmarks.js", async (io) =>
     resolvePitLaneTrackIdentity: null,
   }),
 );
+vi.mock("./diff/incident-ahead.js", async (io) => harness.spy(await io(), { diffIncidentAhead: 4 }));
 vi.mock("./diff/sector-start.js", async (io) => harness.spy(await io(), { diffSectorStart: 6 }));
 vi.mock("./diff/traffic-arrival.js", async (io) => harness.spy(await io(), { updateTrafficReferenceCurves: null }));
 vi.mock("./diff/traffic-rejoin.js", async (io) => harness.spy(await io(), { diffTrafficRejoin: 7 }));
