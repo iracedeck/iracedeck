@@ -172,10 +172,17 @@ export type Step =
  * `description` is one sentence for the pack reference ("Re-checked at
  * speak time: …"), in the sim's terms, held to the same rules as
  * `ScenarioContract.description`.
+ *
+ * `release` takes back what `admit` committed (issue #1199): called with the
+ * fire's event when a fire it admitted was cut and then lost its place in the
+ * queue, so the line will not be heard whole after all. Only for a claim that
+ * the callout's next event could make good; one that leaves it out keeps its
+ * claim, as a line the driver began to hear.
  */
 export type SpeakGate = {
   description: string;
   admit: VocabularyResolver<boolean>;
+  release?: (event: SimEventOf<SimEventName> | null) => void;
 };
 
 /**

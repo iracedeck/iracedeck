@@ -523,8 +523,8 @@
       "event": "closingCar.entered",
       "description": "In a race, the nearest car ahead or behind on the road comes within two seconds and its driver's safety rating is below 2.50; once until it has been away.",
       "frame": "radio",
-      "weight": 50,
-      "weightBand": "NORMAL",
+      "weight": 49,
+      "weightBand": null,
       "queueable": true,
       "interrupt": false,
       "speakGate": "The car is still the nearest one ahead of or behind you, in the same approach, and no full-course caution is out; speaking it marks the car as introduced for this approach.",
@@ -5695,7 +5695,7 @@
       },
       {
         "name": "closingCar.side",
-        "description": "Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead (\"Car ahead,\") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, which skips the whole line.",
+        "description": "Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead (\"Car ahead,\") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, or under a full-course caution, which skips the whole line.",
         "usedBy": [
           "pit-crew.closing-car-readout",
           "pit-crew.closing-car-warning"

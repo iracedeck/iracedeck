@@ -914,6 +914,58 @@ describe("the speak-time gate", () => {
     ]);
   });
 
+  it("is told when a line it admitted was cut and will not come back, and never of one still unheard (#1199)", () => {
+    const h = harness();
+    const released = vi.fn();
+    h.define({
+      id: "a",
+      weight: 10,
+      queueable: true,
+      supersedeGroup: "g",
+      speakGate: { ...gate(h, "a", true)!, release: released },
+    });
+    h.define({ id: "newer", weight: 10, queueable: true, supersedeGroup: "g" });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+
+    // Waiting unheard, and replaced: there is nothing to take back.
+    h.fire("cutter");
+    h.fire("a");
+    h.fire("newer");
+    expect(released).not.toHaveBeenCalled();
+    h.finish();
+    h.finish();
+
+    // Cut, waiting to come back, and replaced.
+    h.fire("a");
+    h.fire("cutter");
+    expect(released).not.toHaveBeenCalled();
+    h.fire("newer");
+    expect(released).toHaveBeenCalledTimes(1);
+  });
+
+  it("survives a release that throws, logging it", () => {
+    const h = harness();
+    const release = (): void => {
+      throw new Error("boom");
+    };
+    h.define({
+      id: "a",
+      weight: 10,
+      queueable: true,
+      supersedeGroup: "g",
+      speakGate: { ...gate(h, "a", true)!, release },
+    });
+    h.define({ id: "newer", weight: 10, queueable: true, supersedeGroup: "g" });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+
+    h.fire("a");
+    h.fire("cutter");
+    h.fire("newer");
+
+    expect(h.waiting()).toEqual(["newer"]);
+    expect(logged("error")).toEqual(['Scenario "a" speak-time gate release failed: boom']);
+  });
+
   it("is asked, for the first time, of a fire deferred before it expanded", () => {
     const h = harness();
     h.define({ id: "line" });

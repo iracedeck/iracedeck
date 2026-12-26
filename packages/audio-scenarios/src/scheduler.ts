@@ -842,7 +842,11 @@ export class Scheduler implements PlaybackListener {
     }
   }
 
-  /** One debug line per fire that left a queue without playing, naming why (issue #1185). */
+  /**
+   * One debug line per fire that left a queue without playing, naming why
+   * (issue #1185). One that had passed its gate — a cut line that will not
+   * come back — gives its claim up (`SpeakGate.release`, issue #1199).
+   */
   private logQueueDrops(drops: readonly QueueDrop<WaitingFire>[]): void {
     for (const { entry, reason } of drops) {
       const why =
@@ -856,6 +860,19 @@ export class Scheduler implements PlaybackListener {
                 ? "ended"
                 : reason.reason;
       this.logger.debug(`Scenario "${entry.id}" dropped — ${why}`);
+
+      if (entry.fire.admitted) this.releaseClaim(entry.fire);
+    }
+  }
+
+  /** Tells the fire's gate its line will not be heard whole. A release that throws is logged and costs only itself. */
+  private releaseClaim({ id, event }: WaitingFire): void {
+    try {
+      this.deps.contracts.get(id)?.raw.speakGate?.release?.(event);
+    } catch (err) {
+      this.logger.error(
+        `Scenario "${id}" speak-time gate release failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 

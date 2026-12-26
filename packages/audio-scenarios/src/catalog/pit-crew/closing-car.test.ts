@@ -13,6 +13,7 @@ import {
   type IEventBus,
   initializeEventBus,
 } from "@iracedeck/event-bus";
+import { SessionState } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +22,7 @@ import {
   _resetClosingCarIntroductions,
   buildClosingCarContracts,
   CLOSING_CAR_CLIP_SOURCES,
+  CLOSING_CAR_MAX_QUEUE_WAIT_MS,
   CLOSING_CAR_SCENARIO_IDS,
   closingCarBand,
   type ClosingCarDeps,
@@ -45,6 +47,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-ambient-pit.mp3",
     "test/blocker.mp3",
     "test/spotter.mp3",
+    "test/faster-class.mp3",
   ],
   ambientLoop: "sfx/IRD-ambient-pit.mp3",
   ticks: { open: "sfx/IRD-tick-open.mp3", close: "sfx/IRD-tick-close.mp3" },
@@ -204,6 +207,13 @@ describe("the closing-car lines", () => {
       interrupt: true,
       sequence: [{ clip: "test/spotter.mp3" }],
     } as never);
+    engine.defineScenario({
+      ...other,
+      id: "test.fasterClass",
+      weight: FASTER_CLASS_CONTRACTS[0].weight,
+      interrupt: FASTER_CLASS_CONTRACTS[0].interrupt,
+      sequence: [{ clip: "test/faster-class.mp3" }],
+    } as never);
     engine.setScripts(new Map([[VOICE, SCRIPT]]));
     fire = (id) => engine.fire(id);
   });
@@ -300,6 +310,16 @@ describe("the closing-car lines", () => {
     expect(say(offer())).not.toEqual([]);
   });
 
+  it("goes on after the leader's finish, while the player still races", () => {
+    bus.publish({
+      event: "closingCar.entered",
+      timestamp: 0,
+      telemetry: { IsOnTrack: true, SessionState: SessionState.Checkered } as never,
+      data: offer(),
+    });
+    expect(heard()).not.toEqual([]);
+  });
+
   it("is said with a car alongside: the spotter holds it back by itself", () => {
     gate = { ...PERMISSIVE_OVERTAKE_GATE, carsAlongside: true };
     expect(say(offer())).not.toEqual([]);
@@ -348,6 +368,53 @@ describe("the closing-car lines", () => {
       fire("test.spotter");
       neighbors = beside("behind", 99);
       expect(heard()).toEqual(["driver-rating/car-behind", "test/spotter"]);
+    });
+
+    it("comes back after a car alongside for twenty seconds, and not under a caution", () => {
+      publish(offer());
+      startSpeaking();
+      fire("test.spotter");
+      vi.advanceTimersByTime(20_000);
+      expect(heard()).toHaveLength(9);
+
+      publish(offer({ approachId: 4 }));
+      startSpeaking();
+      fire("test.spotter");
+      isUnderCaution = true;
+      expect(heard()).toEqual(["driver-rating/car-behind", "test/spotter"]);
+    });
+
+    it("keeps a cut car for its next offer when the car on the other side takes its place", () => {
+      const other = offer({ side: "ahead", carIdx: 8, approachId: 5 });
+
+      // The other car waits before the cut.
+      publish(offer());
+      startSpeaking();
+      publish(other);
+      fire("test.spotter");
+      expect(heard()).toHaveLength(9);
+      expect(say(offer())).toContain("driver-rating/car-behind");
+
+      // And the other way round: it is offered while the cut line waits.
+      publish(offer({ approachId: 6 }));
+      startSpeaking();
+      fire("test.spotter");
+      publish({ ...other, approachId: 7 });
+      expect(heard()).toHaveLength(9);
+      expect(say(offer({ approachId: 6 }))).toContain("driver-rating/car-behind");
+      expect(say(offer({ approachId: 6 }))).toEqual([]);
+    });
+
+    it("gives way to a faster-class call, which could not wait, and is said after it", () => {
+      publish(offer({ driver: rating({ safetyRatingHundredths: 160 }) }));
+      startSpeaking();
+      fire("test.fasterClass");
+
+      const said = heard();
+
+      expect(said.slice(0, 3)).toEqual(["driver-rating/car-behind", "test/faster-class", "driver-rating/car-behind"]);
+      expect(said).toContain("closing-car/low");
+      expect(CLOSING_CAR_MAX_QUEUE_WAIT_MS).toBeGreaterThan(20_000);
     });
   });
 

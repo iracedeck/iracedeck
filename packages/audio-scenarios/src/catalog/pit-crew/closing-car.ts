@@ -7,13 +7,17 @@
  *
  * **Once per approach.** Which approach a car was introduced in is remembered
  * here, and only by the `speakGate`, when a line takes the radio. A line that
- * never got that far leaves the car for the next offer. The remembered number
+ * never got that far leaves the car for the next offer, and so does one that
+ * was cut and then lost its place in the queue, to the car on the other side
+ * for example: the gate's `release` forgets the introduction. The remembered number
  * is never reused, so nothing is cleared.
  *
  * **It waits for everybody.** Both lines are queueable, cut nothing, and weigh
  * less than the spotter's focus floor, so neither talks over a car alongside.
- * One the spotter cuts is said again from the start once it is clear, unless
- * the car has gone. No `family`: two lines are about two cars, and the second
+ * The warning weighs less than an ordinary line too, so a faster-class call,
+ * which cannot wait it out, cuts it. A line that was cut is said again from
+ * the start, unless the car has gone; the wait is long enough to outlast a car
+ * alongside. No `family`: two lines are about two cars, and the second
  * must not cut the first.
  *
  * **One car, one introduction.** A car announced as a faster class
@@ -22,7 +26,8 @@
  *
  * **The side is read as it is spoken**, because the car may have passed while
  * the line waited; a car that is no longer the nearest on either side is not
- * introduced at all.
+ * introduced at all. The caution is asked there too: the engine asks a line's
+ * gate only once, and one that was cut may come back under a caution.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, CLOSING_CAR_CALLOUTS } from "@iracedeck/callout-settings";
@@ -34,14 +39,16 @@ import type {
   SessionClass,
   SimEventOf,
 } from "@iracedeck/event-bus";
+import { isLiveOnTrack } from "@iracedeck/iracing-sdk";
+import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { wasFasterClassCalled } from "./faster-class.js";
-import { createLiveRaceCar } from "./flag-alerts.js";
 import { type OvertakeGateResolver, racingMomentAllows } from "./overtake-gate.js";
+import { isRaceSession } from "./race-start.js";
 
 const RATING_GROUP = "driver-rating";
 const IRATING_GROUP = "irating";
@@ -49,6 +56,12 @@ const IRATING_GROUP = "irating";
 /** Below this many hundredths the driver is warned about; below {@link LOW_RATING}, more strongly. Niklas's values. */
 const CAREFUL_RATING = 250;
 const LOW_RATING = 200;
+
+/** Just below an ordinary line; see the module header. */
+const WARNING_WEIGHT = WEIGHT.NORMAL - 1;
+
+/** How long a line may wait, or come back after a cut. The car being still there is what keeps it true. */
+export const CLOSING_CAR_MAX_QUEUE_WAIT_MS = 30_000;
 
 /** The highest iRating said as a figure, in hundreds; above it is "over ten K". */
 const IRATING_MAX_HUNDREDS = 100;
@@ -143,7 +156,7 @@ const IRATING_DRAWS = drawsOf(IRATING_GROUP, [
 /** Registers what the closing-car script may name. Runs before the contracts are defined. */
 export function registerClosingCarVocabulary(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCase">,
-  { getRoadNeighbors, getIratingEnabled }: Pick<ClosingCarDeps, "getRoadNeighbors" | "getIratingEnabled">,
+  deps: Pick<ClosingCarDeps, "getRoadNeighbors" | "getUnderFullCourseCaution" | "getIratingEnabled">,
 ): void {
   const driverOf = (ctx: ScenarioContext): DriverRating | null => offerOf(ctx)?.driver ?? null;
 
@@ -151,11 +164,11 @@ export function registerClosingCarVocabulary(
     "closingCar.side",
     (ctx) => {
       const offer = offerOf(ctx);
-      const side = offer && sideNow(offer, getRoadNeighbors);
+      const side = offer && !deps.getUnderFullCourseCaution() ? sideNow(offer, deps.getRoadNeighbors) : null;
 
       return side && poolRef(RATING_GROUP, `car-${side}`);
     },
-    'Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead ("Car ahead,") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, which skips the whole line.',
+    'Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead ("Car ahead,") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, or under a full-course caution, which skips the whole line.',
     { draws: SIDE_DRAWS },
   );
 
@@ -193,7 +206,7 @@ export function registerClosingCarVocabulary(
   engine.defineVar(
     "closingCar.irating",
     (ctx) => {
-      const irating = getIratingEnabled() ? driverOf(ctx)?.irating : null;
+      const irating = deps.getIratingEnabled() ? driverOf(ctx)?.irating : null;
       const clip = irating ? iratingClip(irating) : null;
 
       return clip && poolRef(IRATING_GROUP, clip);
@@ -226,7 +239,6 @@ function isAnnouncedAsFasterClass(offer: ClosingCarEntered, side: GapSide | null
 type ClosingCarLine = "readout" | "warning";
 
 function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): ScenarioContract {
-  const isLiveRaceCar = createLiveRaceCar(deps.getSessionClass);
   const isReadout = line === "readout";
 
   /** Whether the line is this car's: not yet introduced, and in this line's band. */
@@ -240,9 +252,10 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
-    weight: isReadout ? WEIGHT.CHATTER : WEIGHT.NORMAL,
+    weight: isReadout ? WEIGHT.CHATTER : WARNING_WEIGHT,
     interrupt: false,
     queueable: true,
+    maxQueueWaitMs: CLOSING_CAR_MAX_QUEUE_WAIT_MS,
     description: isReadout
       ? "In a race, the nearest car ahead or behind on the road, unless announced as a faster class, comes within two seconds and its driver's safety rating is 2.50 or more; once until it has been away."
       : "In a race, the nearest car ahead or behind on the road comes within two seconds and its driver's safety rating is below 2.50; once until it has been away.",
@@ -255,7 +268,9 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
           isDue(offer) &&
           !(isReadout && isAnnouncedAsFasterClass(offer, offer.side)) &&
           racingMomentAllows(deps.getOvertakeGate()) &&
-          isLiveRaceCar(e) &&
+          isRaceSession(deps.getSessionClass()) &&
+          isLiveOnTrack(e.telemetry as TelemetryData | null) &&
+          // The player's own finish, not the leader's: the last lap is raced too.
           !deps.getRaceFinishedFired() &&
           !deps.getUnderFullCourseCaution()
         );
@@ -279,6 +294,11 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         introducedApproach.set(offer.carIdx, offer.approachId);
 
         return true;
+      },
+      release: (event) => {
+        const offer = offerOf({ event });
+
+        if (offer && introducedApproach.get(offer.carIdx) === offer.approachId) introducedApproach.delete(offer.carIdx);
       },
     },
   };
