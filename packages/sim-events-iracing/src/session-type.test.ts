@@ -1,7 +1,7 @@
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { classifySession, resolveSessionType } from "./session-type.js";
+import { classifySession, isLoneSession, resolveSessionType } from "./session-type.js";
 
 const WEEKEND = {
   SessionInfo: {
@@ -79,5 +79,15 @@ describe("classifySession", () => {
   it("hands back the same frozen value on every call", () => {
     expect(classifySession("Race")).toBe(classifySession("Heat Race"));
     expect(Object.isFrozen(classifySession("Practice"))).toBe(true);
+  });
+});
+
+describe("isLoneSession", () => {
+  it.each(["Lone Qualify", "Lone Practice"])("is true for %s", (sessionType) => {
+    expect(isLoneSession(sessionType)).toBe(true);
+  });
+
+  it.each(["Practice", "Open Qualify", "Offline Testing", "Race", ""])("is false for %j", (sessionType) => {
+    expect(isLoneSession(sessionType)).toBe(false);
   });
 });

@@ -27,6 +27,7 @@
 import { appendProgressSample, findNearestCarOnTrack, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
 import { classifySessionKind } from "../session-kind.js";
+import { isLoneSession } from "../session-type.js";
 import { createTrackGapsState, type GapNeighborState, type TrackGapSideState, type TrackGapsState } from "../state.js";
 import { classifyTrendChain, GAP_CHECKPOINT_STEP, readRoadGap, resetTrendChain, updateTrendChain } from "./gaps.js";
 import type { RoadTraces } from "./road-cars.js";
@@ -58,13 +59,12 @@ export const TRACK_GAP_ABSENCE_GRACE_S = 0.5;
 /**
  * Whether a session gets track-order gaps (issue #1515, spec Decision 1):
  * practice, warmup, testing and open qualifying, by `classifySessionKind`'s
- * table — and not the lone sessions, whose other cars are each on their own
- * run and not on the player's road (a Lone Qualify capture shows seven of
- * them `OnTrack` in telemetry). An allow-list on purpose: a race, a
+ * table — and not the lone sessions, whose other cars are not on the player's
+ * road (`isLoneSession`). An allow-list on purpose: a race, a
  * `"Heat Race"`, an empty or unknown session type all answer false.
  */
 export function isTrackGapSession(sessionType: string): boolean {
-  if (sessionType === "Lone Qualify" || sessionType === "Lone Practice") return false;
+  if (isLoneSession(sessionType)) return false;
 
   // Called after the replay guard, where no saved replay reaches, so the
   // `SimMode` half of the classifier has nothing to say.

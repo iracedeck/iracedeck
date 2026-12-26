@@ -80,8 +80,9 @@
  * standing rate is dropped, so it counts as moving at the next evaluation; the
  * window runs on and measures the new rate. A car with no usable rate counts as moving, the
  * cautious direction, since a car left out can never be a warning: on its
- * first readings, after a tick that found it off the racing surface or at no
- * lap position (a known gap: its record is forgotten, so its first position
+ * first readings, after a tick that found it off the circuit
+ * (`isOnCircuitOrApproach`: the approach zone before pit road counts, #1978)
+ * or at no lap position (a known gap: its record is forgotten, so its first position
  * back starts a fresh window), after a gap in its readings longer than
  * {@link TRAFFIC_MOTION_MAX_AGE_S}, after a jump faster than
  * {@link TRAFFIC_MOTION_MAX_PLAUSIBLE_MPS} (a tow, a reset; judged on every
@@ -103,7 +104,7 @@ import {
   type TrafficReferenceCurve,
 } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
-import { isRacingSurface } from "./track-surface.js";
+import { isOnCircuitOrApproach, isRacingSurface } from "./track-surface.js";
 
 /**
  * Bins per lap: 500, one per 0.002 of the lap (10–14 m on a 5–7 km road
@@ -181,7 +182,7 @@ export const TRAFFIC_MOTION_MAX_PLAUSIBLE_MPS = 150;
 /** The per-car arrays the arrival model reads, and the session clock its motion measurement runs on. */
 export type TrafficTelemetry = Pick<
   TelemetryData,
-  "CarIdxLapDistPct" | "CarIdxEstTime" | "CarIdxTrackSurface" | "CarIdxClass" | "SessionTime"
+  "CarIdxLapDistPct" | "CarIdxEstTime" | "CarIdxTrackSurface" | "CarIdxOnPitRoad" | "CarIdxClass" | "SessionTime"
 >;
 
 /**
@@ -459,9 +460,9 @@ function nextMotion(
  * a car read on the line a hair past 1 is that hair past 0) and a finite
  * non-negative `CarIdxEstTime` is a sample of its class's curve, the player's
  * car and the pace car included. Never a pit-lane car. A class gets its curve
- * with its first sample. Every car on the racing surface at a lap position is
- * also a reading of its progress (module header), on `SessionTime`; a tick
- * without one measures nothing. A car found off the racing surface or at no
+ * with its first sample. Every car on the circuit (`isOnCircuitOrApproach`) at
+ * a lap position is also a reading of its progress (module header), on
+ * `SessionTime`; a tick without one measures nothing. A car found off it or at no
  * lap position has its record forgotten, whatever the clock: its first
  * position back starts a fresh window. Writes the slice in place. The cars are
  * independent, so each is one unit of `runUnit` (#1559): a car whose unit
@@ -485,6 +486,7 @@ export function updateTrafficReferenceCurves(
   const pcts = telemetry.CarIdxLapDistPct;
   const estTimes = telemetry.CarIdxEstTime;
   const surfaces = telemetry.CarIdxTrackSurface;
+  const onPitRoad = telemetry.CarIdxOnPitRoad;
 
   if (!Array.isArray(pcts) || !Array.isArray(estTimes) || !Array.isArray(surfaces)) return;
 
@@ -496,12 +498,14 @@ export function updateTrafficReferenceCurves(
   let carIdx = 0;
   let motionRead: boolean;
   const unit = (): void => {
-    // A car off the racing surface (out of the world, in the pits) or at no
+    // A car off the circuit (out of the world, on pit road) or at no
     // lap position is a known gap in its readings: its record goes, so its
     // first position back starts a fresh window. Kept, a car measured standing
     // that came back and drove off would be measured against where it stood
     // before the gap, keep its standing rate, and be left out of the arrivals.
-    if (!isRacingSurface(surfaces[carIdx])) {
+    // The approach zone is no gap: a car crossing it is measured on (#1978),
+    // so one that stops there is seen, while it stays out of the curve below.
+    if (!isOnCircuitOrApproach(surfaces[carIdx], onPitRoad?.[carIdx])) {
       forgetMotion(slice, carIdx);
       motionRead = true;
 
@@ -531,6 +535,8 @@ export function updateTrafficReferenceCurves(
       slice.motion[carIdx] = nextMotion(slice.motion[carIdx], pct, sessionTime, trackLengthMeters);
 
     motionRead = true;
+
+    if (!isRacingSurface(surfaces[carIdx])) return;
 
     const estTime = estTimes[carIdx];
     const classId = isReferenceTime(estTime) ? resolveCarClassId(telemetry, classes, carIdx) : null;
@@ -572,11 +578,35 @@ function forgetMotionRate(slice: TrafficArrivalState, carIdx: number): void {
 }
 
 /**
- * Whether a car is known to be standing still (module header): its last rate,
- * no older than {@link TRAFFIC_MOTION_MAX_AGE_S}, times the track length, is
- * under {@link TRAFFIC_CRAWL_MPS} — a car going backwards included. Anything
- * not known — no reading yet, no rate, a stale one, no `SessionTime` or no
- * track length — is `false`: the car counts as moving, the cautious direction.
+ * How fast a car last went along the lap, in m/s (module header): its rate,
+ * no older than {@link TRAFFIC_MOTION_MAX_AGE_S}, times the track length.
+ * Negative for a car going backwards. `null` for anything not known: no
+ * reading yet, no rate, a stale one, no `SessionTime` or no track length.
+ */
+export function trafficCarSpeedMps(
+  slice: Readonly<TrafficArrivalState>,
+  carIdx: number,
+  sessionTime: number | null,
+  trackLengthMeters: number | null,
+): number | null {
+  if (sessionTime === null || trackLengthMeters === null || !(trackLengthMeters > 0)) return null;
+
+  const motion = slice.motion[carIdx];
+
+  if (motion === undefined || motion.rate === null || motion.rateAt === null) return null;
+
+  const age = sessionTime - motion.rateAt;
+
+  if (!(age >= 0) || age > TRAFFIC_MOTION_MAX_AGE_S) return null;
+
+  return motion.rate * trackLengthMeters;
+}
+
+/**
+ * Whether a car is known to be standing still (module header): its speed
+ * ({@link trafficCarSpeedMps}) is under {@link TRAFFIC_CRAWL_MPS}, a car going
+ * backwards included. A speed not known is `false`: the car counts as moving,
+ * the cautious direction.
  */
 export function isTrafficCarStationary(
   slice: Readonly<TrafficArrivalState>,
@@ -584,17 +614,9 @@ export function isTrafficCarStationary(
   sessionTime: number | null,
   trackLengthMeters: number | null,
 ): boolean {
-  if (sessionTime === null || trackLengthMeters === null || !(trackLengthMeters > 0)) return false;
+  const speed = trafficCarSpeedMps(slice, carIdx, sessionTime, trackLengthMeters);
 
-  const motion = slice.motion[carIdx];
-
-  if (motion === undefined || motion.rate === null || motion.rateAt === null) return false;
-
-  const age = sessionTime - motion.rateAt;
-
-  if (!(age >= 0) || age > TRAFFIC_MOTION_MAX_AGE_S) return false;
-
-  return motion.rate * trackLengthMeters < TRAFFIC_CRAWL_MPS;
+  return speed !== null && speed < TRAFFIC_CRAWL_MPS;
 }
 
 /**
