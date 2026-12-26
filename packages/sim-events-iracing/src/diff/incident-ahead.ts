@@ -49,6 +49,13 @@
  * keeps what was published, a longer one forgets it, and a clock that ran
  * backwards (the session restarted in place) starts everything again.
  *
+ * **Measured** over three recorded AI races of 30 cars, about 35 minutes of
+ * racing (2026-12-26), each car taken in turn as the player: four incidents,
+ * all of them cars that had left the track, and no corner taken slower than
+ * 30 km/h for two seconds. The index is a car's own, so its `CarIdxOnPitRoad`
+ * must be too: captures from before #1930 carry other cars' flags, and there a
+ * pit stop reads as an incident.
+ *
  * All times are `SessionTime`.
  */
 import type { IncidentAhead, SimEventName } from "@iracedeck/event-bus";
