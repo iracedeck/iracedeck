@@ -88,10 +88,13 @@ interface SwitchedDeck {
   /**
    * The profile the deck returns to: the one before its first automatic switch,
    * `undefined` when the plugin did not know it, or a later choice of the user's
-   * (`followWhileLeftOut`). Changed in place, so a record stays the one its
-   * switch wrote.
+   * (`followWhileLeftOut`).
    */
   previous: string | undefined;
+  /** Whether a switch of the deck has succeeded. */
+  moved: boolean;
+  /** Its switches still in flight: more than one when it was turned off and on meanwhile. */
+  pending: number;
 }
 
 /** The decks one pass gives a pair to. A deck belongs to the pass that marked it last. */
@@ -201,25 +204,30 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         continue;
       }
 
-      const known = switched.get(deck.id);
-      const record: SwitchedDeck = {
+      const record: SwitchedDeck = switched.get(deck.id) ?? {
         type: deck.type,
-        previous: known ? known.previous : deps.getCurrentProfile(deck.id),
+        previous: deps.getCurrentProfile(deck.id),
+        moved: false,
+        pending: 0,
       };
 
       switched.set(deck.id, record);
+      record.pending += 1;
 
       try {
         await deps.switchProfile(deck.id, manifestName, 0);
+        record.moved = true;
         logger.info("Deck switched to the session's profile");
         logger.debug(`Deck ${deck.id} switched to "${manifestName}"`);
       } catch (error) {
-        // A deck whose first switch failed was never moved: forget it, so the
-        // exit does not "return" it to a Default it never left. A record a later
-        // switch has written since (the deck was turned off and on) stays.
-        if (!known && switched.get(deck.id) === record) switched.delete(deck.id);
-
         logger.error(`Automatic profile switch failed: ${String(error)}`);
+      } finally {
+        record.pending -= 1;
+
+        // A deck whose every switch failed was never moved: forget it, so the
+        // exit does not "return" it to a Default it never left. After a reset
+        // the deck may have a newer session's record, which stays.
+        if (!record.moved && record.pending === 0 && switched.get(deck.id) === record) switched.delete(deck.id);
       }
     }
   };
