@@ -166,7 +166,7 @@ There are two contracts on `closingCar.entered`, split by band so that each opt-
 - `closingCar.license` (var): the licence, from `driver-rating/license-r` (spoken "Rookie licence") through `driver-rating/license-a`. It resolves to nothing when the letter was not recognised.
 - `closingCar.safetyRating` (var): the cut rating as one whole phrase, from the safety-rating group (safety-rating/31 is "safety rating three point one.").
 - `closingCar.band` (case, keys `plain`, `careful` and `low`): the band from decision 7.
-- `closingCar.irating` (var): the whole iRating figure as one clip, from the irating group (irating/44 is "four point four K."), as decision 12 says.
+- `closingCar.irating` (var): the iRating as one whole phrase, from the irating group (irating/44 is "iRating four point four K."), as decision 12 says.
 
 Each description names its group, which is how `descriptionNamesGroup` credits the lines to the var. The reference voice's script, with `comment` and `test` left out:
 
@@ -178,7 +178,7 @@ Each description names its group, which is how `descriptionNamesGroup` credits t
       { "optional": ["{{closingCar.license}}"] },
       "{{closingCar.safetyRating}}"
     ],
-    "closing-car-irating": ["pause:150", "pool:driver-rating/irating", "{{closingCar.irating}}"]
+    "closing-car-irating": ["pause:150", "{{closingCar.irating}}"]
   },
   "scenarios": {
     "pit-crew.closing-car-readout": {
@@ -208,14 +208,13 @@ Niklas chose whole phrases on 2026-12-26: they sound better than "safety rating"
 
 For #1199 alone, in `closing-car`: `careful` ("Be careful with that car.") and `low` ("Their safety rating is low. Watch out.").
 
-For the iRating (decision 12), 102 clips:
+For the iRating (decision 12), 101 clips:
 
-- `driver-rating/irating`: "iRating".
-- **`irating`**: a value group, named by the rounded figure in hundreds. `1` through `9` are "one hundred." through "nine hundred.", `10` through `100` are "one K.", "one point one K." and so on to "ten K.", and `over-100` is "over ten K.".
+- **`irating`**: a value group, named by the rounded figure in hundreds. `1` through `9` are "iRating one hundred." through "iRating nine hundred.", `10` through `100` are "iRating one K.", "iRating one point one K." and so on to "iRating ten K.", and `over-100` is "iRating over ten K.".
 
-Each figure is one take. Niklas ruled out "K" as a clip of its own, and on 2026-12-25 heard test clips of one take ("four point four K.") beside two ("four" and "point four K.", 30 clips in all) and chose one take. #1117 and #944 read the same group, so #1117's planned "K" clip is not made.
+Each is one take, the word included. Niklas ruled out "K" as a clip of its own, on 2026-12-25 chose one take per figure after hearing it beside two, and on 2026-12-26 asked for "iRating" in the same take, as with the safety rating. #1117 and #944 read the same group, so #1117's planned "K" clip is not made.
 
-That makes 161 new clips: 7 in `driver-rating` without "iRating", 50 in `safety-rating`, 2 in `closing-car` and these 102. Both first-party voices use the same ElevenLabs voice and settings, so a text they share is generated once and copied.
+That makes 160 new clips: 7 in `driver-rating`, 50 in `safety-rating`, 2 in `closing-car` and these 101. Both first-party voices use the same ElevenLabs voice and settings, so a text they share is generated once and copied.
 
 The phrase clips take the generator's `-01` suffix; `safety-rating` and `irating` are value groups and do not. Generation is scoped with `--group` after a dry run. The pack version is bumped, and `pack:voice default` and `generate:pack-reference` are run.
 
