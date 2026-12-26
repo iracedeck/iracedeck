@@ -10,7 +10,7 @@ import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import type { CalloutScript } from "@iracedeck/callout-script";
 import type { IEventBus, SimEventName, SimEventOf } from "@iracedeck/event-bus";
-import { Flags } from "@iracedeck/iracing-sdk";
+import { Flags, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -87,6 +87,8 @@ describe("the incident-ahead contract", () => {
     expect(c.interrupt).toBe(false);
     expect(c.queueable).toBe(true);
     expect(c.family).toBeUndefined();
+    expect(c.supersedeGroup).toBeNull();
+    expect(c.speakGate?.askAgainAfterCut).toBe(true);
     expect("sequence" in c).toBe(false);
   });
 });
@@ -103,6 +105,23 @@ describe("incidentStillAhead", () => {
   it("refuses once the player has passed the car, over the start/finish line too", () => {
     expect(admits(tick(0.31, 0.3))).toBe(false);
     expect(admits(tick(0.02, 0.97))).toBe(false);
+  });
+
+  it("judges by the place the car stopped at too, when it has driven on ahead of the player", () => {
+    const raised = { ...incidentEvent(), telemetry: tick(0.2, 0.3) } as IncidentEvent;
+
+    expect(admits(tick(0.29, 0.35), raised)).toBe(true);
+    expect(admits(tick(0.31, 0.35), raised)).toBe(false);
+  });
+
+  it("refuses when the only car there was towed or reached the pits, not while others may still stand there", () => {
+    const at = (key: string, value: unknown): TelemetryData =>
+      ({ ...tick(0.2, 0.3), [key]: Array.from({ length: 64 }, () => value) }) as unknown as TelemetryData;
+
+    expect(admits(at("CarIdxTrackSurface", TrkLoc.OffTrack))).toBe(true);
+    expect(admits(at("CarIdxTrackSurface", TrkLoc.NotInWorld))).toBe(false);
+    expect(admits(at("CarIdxOnPitRoad", true))).toBe(false);
+    expect(admits(at("CarIdxTrackSurface", TrkLoc.NotInWorld), incidentEvent({ carCount: 2 }))).toBe(true);
   });
 
   it.each([
@@ -168,6 +187,8 @@ describe("registerIncidentAheadVocabulary", () => {
     expect(named(ctxOf(incidentEvent()))).toBe(true);
     expect(named(ctxOf(incidentEvent({ corner: { name: "Raidillon", slug: "raidillon" } })))).toBe(false);
     expect(named(ctxOf(incidentEvent({ corner: null })))).toBe(false);
+    // The corner the player is in or has just left.
+    expect(named(ctxOf(incidentEvent({ cornersAhead: 0 })))).toBe(false);
     expect(named(ctxOf(null))).toBe(false);
   });
 
@@ -205,6 +226,7 @@ describe.each([
   };
 
   let audio: FakeAudio;
+  let engine: IScenarioEngine;
   let publish: (event: IncidentEvent) => void;
   let telemetry: TelemetryData | null;
 
@@ -224,7 +246,7 @@ describe.each([
     telemetry = null;
     audio = createFakeAudio();
 
-    const engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
+    engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
 
     registerIncidentAheadVocabulary(engine);
     engine.defineContract(buildIncidentAheadContract({ getLatestTelemetry: () => telemetry }));
@@ -247,16 +269,22 @@ describe.each([
     vi.clearAllMocks();
   });
 
+  function endChannels(): void {
+    audio._triggerChannelEnd(AudioChannel.Voice);
+    audio._triggerChannelEnd(AudioChannel.SFX);
+    audio._triggerChannelEnd(AudioChannel.Ambient);
+  }
+
+  function finishAll(): void {
+    for (let i = 0; i < 20; i++) endChannels();
+  }
+
   /** The voice clips one incident plays, the radio frame left out. */
   function spoken(overrides: Partial<IncidentData> = {}): string[] {
     audio._played.length = 0;
     publish({ ...incidentEvent(overrides), timestamp: Date.now() });
 
-    for (let i = 0; i < 10; i++) {
-      audio._triggerChannelEnd(AudioChannel.Voice);
-      audio._triggerChannelEnd(AudioChannel.SFX);
-      audio._triggerChannelEnd(AudioChannel.Ambient);
-    }
+    finishAll();
 
     return audio._played.map((p) => p.path).filter((path) => path.startsWith("voice/"));
   }
@@ -284,6 +312,34 @@ describe.each([
 
     telemetry = tick(0.2, 0.3);
     expect(spoken()).toEqual([IN_CORNER, EAU_ROUGE]);
+  });
+
+  /** Every voice clip played so far, in order. */
+  const voiceClips = (): string[] => audio._played.map((p) => p.path).filter((path) => path.startsWith("voice/"));
+
+  it("speaks two incidents that waited together, the nearer first", () => {
+    engine.playClips("test.line", [MULTIPLE], { weight: WEIGHT.SAFETY, whenBusy: "interrupt" });
+    publish(incidentEvent());
+    publish(incidentEvent({ carIdx: 9, corner: null, cornersAhead: null }));
+    finishAll();
+
+    expect(voiceClips()).toEqual([MULTIPLE, IN_CORNER, EAU_ROUGE, AHEAD]);
+  });
+
+  it.each([
+    ["replays a warning another line cut", 0, true],
+    ["drops a cut warning once a yellow is out", Flags.Yellow, false],
+  ])("%s", (_title, flags, replayed) => {
+    publish(incidentEvent());
+
+    // Past the radio-open tick, so the first clip is on the air.
+    for (let i = 0; i < 5 && !voiceClips().includes(IN_CORNER); i++) endChannels();
+
+    engine.playClips("test.spotter", [MULTIPLE], { weight: 120, whenBusy: "interrupt" });
+    telemetry = tick(0.2, 0.3, flags);
+    finishAll();
+
+    expect(voiceClips()).toEqual([IN_CORNER, MULTIPLE, ...(replayed ? [IN_CORNER, EAU_ROUGE] : [])]);
   });
 
   it("addresses exactly the family's clip sources and vocabulary, and says how to hear it", () => {

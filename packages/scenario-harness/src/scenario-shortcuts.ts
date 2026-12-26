@@ -6291,6 +6291,17 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     data: incidentAhead({ corner: { name: "Unrecorded", slug: "unrecorded-corner" } }),
   },
 
+  {
+    id: "incident-ahead-last-corner",
+    category: "Incident Ahead",
+    label: "Before the next corner",
+    description:
+      'A car stopped on the straight after the corner you just left, so naming that corner would point behind you: "Seems there\'s an incident ahead."',
+    requires: ["no-yellow-shown"],
+    event: "incidentAhead.raised",
+    data: incidentAhead({ cornersAhead: 0, corner: { name: "Eau Rouge", slug: "eau-rouge" } }),
+  },
+
   // ── Sector starts (issue #1573) ──
   // Fire the event directly, bypassing the practice/test gate and the lead
   // point sweep of the translator diff. The contract decides what is said:

@@ -157,7 +157,11 @@ export type Step =
  * would otherwise refuse its own claim and drop a line the driver had
  * already begun to hear. So a contract that is both `queueable` and gated
  * must tolerate its whole body being replayed on the strength of that one
- * answer.
+ * answer. A gate that claims nothing can ask for the opposite with
+ * `askAgainAfterCut` (issue #1979): a warning a spotter call cut off is
+ * replayed only while it is still true. Such a gate must be PURE; it is for a
+ * line replayed from the top, so it excludes `resumable`, whose tail would be
+ * dropped after the driver has heard its beginning.
  *
  * Code-owned on purpose: pacing is withheld from voice packs (#1064), and a
  * gate written as a script `if` holds only for a pack that keeps the `if`.
@@ -176,6 +180,8 @@ export type Step =
 export type SpeakGate = {
   description: string;
   admit: VocabularyResolver<boolean>;
+  /** Ask `admit` again of a fire an interrupt cut, before it replays (`false`, the default: it is not). */
+  askAgainAfterCut?: boolean;
 };
 
 /**
@@ -416,10 +422,13 @@ export type ScenarioContract = {
    * waits too or takes the bus at once (issue #1185). A line an interrupt
    * cut is the older fire: its stash yields to a waiting one of its group
    * and is dropped instead. Defaults
-   * to the contract id, so the same callout never stacks. Acts on WAITING
-   * fires only; `family` keeps acting on the playing one.
+   * to the contract id, so the same callout never stacks. `null` lets it
+   * stack (issue #1979): each fire is news of its own, two incidents on the
+   * road say, so none replaces another and all are heard, within the queue's
+   * cap and their own max wait. Acts on WAITING fires only; `family` keeps
+   * acting on the playing one.
    */
-  supersedeGroup?: string;
+  supersedeGroup?: string | null;
   /**
    * How long a deferred fire of this contract may wait before it is dropped
    * (issue #1185), counted from its due time. A cut fire keeps its due time

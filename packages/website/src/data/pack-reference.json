@@ -1684,7 +1684,7 @@
       "weightBand": "SAFETY",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "No yellow or caution flag is out and you have not passed the incident when the call comes to speak.",
+      "speakGate": "No yellow or caution flag is out, you have not passed the incident and its car has not been towed when the call comes to speak.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "A car has stopped or crashed on the road ahead and no yellow is out yet: \"Seems there's an incident in Eau Rouge.\", with \"Involving multiple cars.\" added when two or more cars are there. The line stays whole without the name: on a track without corner data, or for a corner the voice has no clip for, it is \"Seems there's an incident ahead.\" instead.",
@@ -6159,7 +6159,7 @@
       },
       {
         "name": "incidentAhead.cornerNamed",
-        "description": "The corner the incident is in is known and this voice has a clip for its name. False on a track without corner data; give that branch a line that needs no name.",
+        "description": "The incident is in a corner that is known, lies ahead of you and has a clip for its name in this voice. False on a track without corner data and for a car stopped before the next corner; give that branch a line that needs no name.",
         "usedBy": [
           "pit-crew.incident-ahead"
         ]

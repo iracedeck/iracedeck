@@ -136,6 +136,10 @@ export type SchedulerDeps = {
   playback: Pick<Playback, "takeBus" | "stepNext" | "cancelActiveFire">;
 };
 
+/** The group a contract's waiting fires replace each other in: its id by default, `null` when they stack (#1979). */
+const groupOf = (raw: ScenarioContract): string | null =>
+  raw.supersedeGroup === undefined ? raw.id : raw.supersedeGroup;
+
 /**
  * The scheduler's context state as `describeState` reports it (issue #1759):
  * whether fires are refused for a paused sim, the context generation, and
@@ -248,7 +252,7 @@ export class Scheduler implements PlaybackListener {
 
       if (wasActive) this.deps.playback.cancelActiveFire(bus);
 
-      if (state.schedule.queue.remove(scenarioId) !== null)
+      while (state.schedule.queue.remove(scenarioId) !== null)
         this.logger.debug(`Scenario "${scenarioId}" dropped — disabled`);
 
       // Disabling the in-flight scenario idled the bus — play whatever was
@@ -567,18 +571,21 @@ export class Scheduler implements PlaybackListener {
   // ── The line ends' two calls ──
 
   /**
-   * Remove a contract's waiting fire from a bus's queue and log the drop
+   * Remove a contract's waiting fires from a bus's queue and log each drop
    * with `reason` (an end, issue #1407). Returns whether one was waiting.
    * The queue is this module's; the line ends see no bus's schedule.
    */
   dropWaiting(bus: AudioBus, id: string, reason: QueueDropReason): boolean {
-    const waiting = this.buses.get(bus).schedule.queue.remove(id);
+    const { queue } = this.buses.get(bus).schedule;
+    let dropped = false;
 
-    if (waiting === null) return false;
+    // More than one only for a contract whose fires stack (`supersedeGroup: null`).
+    for (let waiting = queue.remove(id); waiting !== null; waiting = queue.remove(id)) {
+      this.logQueueDrops([{ entry: waiting, reason }]);
+      dropped = true;
+    }
 
-    this.logQueueDrops([{ entry: waiting, reason }]);
-
-    return true;
+    return dropped;
   }
 
   /** Drain a bus's queue now that a silent stop idled it (see `drainPending`). */
@@ -748,10 +755,11 @@ export class Scheduler implements PlaybackListener {
    * cleared it. Each is dropped, logged as superseded; their followers stay
    * as ordinary entries. Not called for an interrupt's stash coming back
    * (`admitted`): it is the older fire, and a newer one of its group would
-   * already have replaced it, or made it yield, in the queue.
+   * already have replaced it, or made it yield, in the queue. A contract
+   * whose fires stack (`supersedeGroup: null`) replaces none.
    */
   private supersedeWaitingOfGroup(state: BusView, entry: CompiledScenario): void {
-    this.logQueueDrops(state.schedule.queue.removeGroup(entry.raw.supersedeGroup ?? entry.raw.id, entry.raw.id));
+    this.logQueueDrops(state.schedule.queue.removeGroup(groupOf(entry.raw), entry.raw.id));
   }
 
   /**
@@ -825,7 +833,7 @@ export class Scheduler implements PlaybackListener {
       {
         id,
         weight,
-        group: raw?.supersedeGroup ?? id,
+        group: raw === undefined ? id : groupOf(raw),
         dueAt,
         maxWaitMs: raw?.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS,
         fire: { id, event, weight, resume, admitted, dueAt },
@@ -1103,7 +1111,9 @@ export class Scheduler implements PlaybackListener {
    * freshness fallback), and a non-`resumable` fire the cut stashed replays
    * whole with no resume at all — every one of those is the same fire, which
    * passed the gate once, so none is asked again. A contract that is both
-   * `queueable` and gated must be able to tolerate that.
+   * `queueable` and gated must be able to tolerate that, unless its gate
+   * sets `askAgainAfterCut` (issue #1979): that one claims nothing and is
+   * asked again.
    */
   private prepareOps(
     entry: CompiledScenario,
@@ -1119,10 +1129,13 @@ export class Scheduler implements PlaybackListener {
     // for every voice, whatever its script says. A fire that already passed
     // the gate — cut and stashed, resumed, or replayed whole — is the same
     // fire (and may have committed its claim there), so it is not asked
-    // again; a fire deferred before it expanded re-enters here and is.
+    // again unless the gate wants to be (`askAgainAfterCut`, issue #1979); a
+    // fire deferred before it expanded re-enters here and is.
     const gate = entry.raw.speakGate;
 
-    if (gate !== undefined && !admitted && !this.admits(gate, entry.raw.id, prepared.ctx)) {
+    const asked = !admitted || gate?.askAgainAfterCut === true;
+
+    if (gate !== undefined && asked && !this.admits(gate, entry.raw.id, prepared.ctx)) {
       this.logger.debug(`Scenario "${entry.raw.id}" skipped — speak-time gate: ${gate.description}`);
 
       return null;

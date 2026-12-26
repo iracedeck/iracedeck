@@ -547,6 +547,40 @@ describe("queue or drop", () => {
     expect(logged("debug")).toContain('Scenario "old" dropped — superseded by "new"');
   });
 
+  it("fires of a contract with a null group all wait and play in turn, and a disable drops every one", () => {
+    const h = harness();
+    h.define({ id: "a" });
+    const line = h.define({ id: "line", queueable: true, supersedeGroup: null });
+    h.fire("a");
+    h.fire("line");
+    h.fire("line");
+    expect(h.waiting()).toHaveLength(2);
+
+    h.finish();
+    expect(h.active()?.id).toBe("line");
+    expect(h.waiting()).toHaveLength(1);
+
+    h.fire("line");
+    expect(h.waiting()).toHaveLength(2);
+
+    line.enabled = false;
+    h.scheduler.cancelDisabled("line");
+    expect(h.waiting()).toHaveLength(0);
+  });
+
+  it("an end drops every waiting fire of a contract with a null group", () => {
+    const h = harness();
+    h.define({ id: "a" });
+    h.define({ id: "line", queueable: true, supersedeGroup: null });
+    h.fire("a");
+    h.fire("line");
+    h.fire("line");
+
+    expect(h.scheduler.dropWaiting(AudioBus.Voice, "line", { kind: "ended" })).toBe(true);
+    expect(h.waiting()).toHaveLength(0);
+    expect(h.scheduler.dropWaiting(AudioBus.Voice, "line", { kind: "ended" })).toBe(false);
+  });
+
   it("a follower waits behind its pending leader even on an idle bus", () => {
     const h = harness();
     h.define({ id: "a", pendingHoldMs: 300 });
@@ -912,6 +946,24 @@ describe("the speak-time gate", () => {
       ["takeBus", "b"],
       ["takeBus", "a"],
     ]);
+  });
+
+  it.each([true, false])("askAgainAfterCut asks again of a cut fire, which replays only if admitted (%s)", (still) => {
+    const h = harness();
+    let admits = true;
+    h.define({
+      id: "a",
+      weight: 10,
+      queueable: true,
+      speakGate: { description: "still true", admit: () => admits, askAgainAfterCut: true },
+    });
+    h.define({ id: "b", weight: 20, interrupt: true });
+    h.fire("a");
+    h.fire("b");
+    admits = still;
+    h.finish();
+
+    expect(h.active()?.id).toBe(still ? "a" : undefined);
   });
 
   it("is asked, for the first time, of a fire deferred before it expanded", () => {
