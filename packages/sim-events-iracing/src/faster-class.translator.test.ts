@@ -24,32 +24,42 @@ describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
     vi.useRealTimers();
   });
 
-  it.each(["Race", "Practice"])("calls the faster car twice as it catches the player in a %s", (sessionType) => {
-    const { drive, calls } = startThreeCarSession("traffic.fasterClassClosing", sessionType);
+  it.each(["Race", "Practice"])(
+    "calls the faster car from twenty seconds away until it is there in a %s",
+    (sessionType) => {
+      const { drive, calls } = startThreeCarSession("traffic.fasterClassClosing", sessionType);
 
-    drive(0, 110);
-    expect(calls).toEqual([
-      { carIdx: 1, approachId: expect.any(Number), call: "notice", seconds: 10, followers: [] },
-      { carIdx: 1, approachId: expect.any(Number), call: "followUp", seconds: 3, followers: [] },
-    ]);
-  });
+      drive(0, 100);
+      expect(calls).toMatchObject([
+        { carIdx: 1, call: "first", carsBetween: 1, followers: [], firstCallId: 1 },
+        { carIdx: 1, call: "update", carsBetween: 0, followers: [], firstCallId: 1 },
+        { carIdx: 1, call: "last", carsBetween: 0, followers: [], firstCallId: 1 },
+      ]);
+      // Alongside at 100 s: the first call at 80, 5 s behind and with the third car in between.
+      expect(calls[0]!.arrivalSeconds).toBeCloseTo(20, 0);
+      // About six, a moment later: it must stay due for a fifth of a second.
+      expect(calls[2]!.arrivalSeconds).toBeGreaterThan(5);
+      expect(calls[2]!.arrivalSeconds).toBeLessThanOrEqual(6);
+    },
+  );
 
   it("calls at the wired window", () => {
     const { drive, calls } = startThreeCarSession("traffic.fasterClassClosing", "Race", {
-      getFasterClassNoticeSeconds: () => 15,
+      getFasterClassNoticeSeconds: () => 25,
     });
 
-    drive(0, 80);
-    expect(calls).toEqual([{ carIdx: 1, approachId: expect.any(Number), call: "notice", seconds: 15, followers: [] }]);
+    drive(0, 72);
+    expect(calls).toMatchObject([{ carIdx: 1, call: "first" }]);
+    expect(calls[0]!.arrivalSeconds).toBeCloseTo(30, 0);
   });
 
   it("does not call a car again after a replay glance", () => {
     const { drive, calls } = startThreeCarSession("traffic.fasterClassClosing", "Race");
 
-    drive(0, 65);
+    drive(0, 85);
     expect(calls).toHaveLength(1);
-    drive(65, 67, { IsReplayPlaying: true, IsOnTrack: false });
-    drive(67, 84);
+    drive(85, 87, { IsReplayPlaying: true, IsOnTrack: false });
+    drive(87, 93);
     expect(calls).toHaveLength(1);
   });
 
@@ -83,8 +93,8 @@ describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
     const { drive, calls } = startThreeCarSession("traffic.fasterClassClosing", "Race");
 
     drive(0, 40);
-    drive(40, 65, { SessionState: SessionState.Checkered });
-    expect(calls).toEqual([{ carIdx: 1, approachId: expect.any(Number), call: "notice", seconds: 10, followers: [] }]);
+    drive(40, 85, { SessionState: SessionState.Checkered });
+    expect(calls).toMatchObject([{ carIdx: 1, call: "first" }]);
   });
 
   it("is silent once the player has finished", () => {

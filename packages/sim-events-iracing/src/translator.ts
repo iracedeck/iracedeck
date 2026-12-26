@@ -353,6 +353,8 @@ type TranslatorInstance = {
    * session change or a reconnect either.
    */
   lastRoadApproachId: number;
+  /** The last id handed to a first call about a faster class (issue #1119); never reused. */
+  lastFasterClassCallId: number;
   /**
    * Whether the last tick was out of the live car view, by the controller's
    * debounced replay state: the replay guard's edge, at which the state is
@@ -567,7 +569,7 @@ type TranslatorInstance = {
    */
   getTrafficPitExitMergeWarnSeconds: () => number;
   /**
-   * Live-read notice window of the faster-class call (issue #1119). Plugins
+   * Live-read notice of the faster-class calls (issue #1119). Plugins
    * wire it to `fasterClassNoticeSeconds` through
    * `sanitizeFasterClassNoticeSeconds`.
    */
@@ -589,6 +591,7 @@ type TranslatorInstance = {
   raceDistanceLogger: ILogger;
   /** Scoped logger for the incident-ahead diff (issue #1978): an info line per event and the numbers behind it at debug. */
   incidentAheadLogger: ILogger;
+  fasterClassLogger: ILogger;
   /** Scoped logger for the pit-stop position diff (issue #1756): its two info lines and the debug numbers behind them. */
   pitStopPositionLogger: ILogger;
   /**
@@ -685,8 +688,8 @@ export type SimEventsIracingSettingsOptions = {
    */
   getTrafficPitExitMergeWarnSeconds?: () => number;
   /**
-   * Live-read notice window (seconds) of the faster-class call (issue #1119):
-   * how far behind a closing car of a faster class is first called. Plugins
+   * Live-read notice (seconds) of the faster-class calls (issue #1119): how
+   * long before it arrives a car of a faster class is first called. Plugins
    * compose it from the `fasterClassNoticeSeconds` global setting via
    * `sanitizeFasterClassNoticeSeconds`. Default: a constant
    * {@link FASTER_CLASS_DEFAULT_NOTICE_SECONDS}.
@@ -826,6 +829,7 @@ export function initializeSimEventsIracing(
     pitSpeedLimitMps: 0,
     pitSpeedLimitKey: "",
     lastRoadApproachId: 0,
+    lastFasterClassCallId: 0,
     lastTickInReplay: false,
     liveViewLeft: false,
     simPaused: false,
@@ -867,6 +871,7 @@ export function initializeSimEventsIracing(
     startSettledLogger: logger.createScope("StartSettled"),
     raceDistanceLogger: logger.createScope("RaceDistance"),
     incidentAheadLogger: logger.createScope("IncidentAhead"),
+    fasterClassLogger: logger.createScope("FasterClass"),
     pitStopPositionLogger: logger.createScope("PitStopPosition"),
     replayRecorder: null,
     steps: new TickSteps({ boundary, prefix: "translator:" }),
@@ -4590,9 +4595,12 @@ function handleLiveSteps(
         finished: isRaceSession
           ? hasPlayerFinished(self.state, telemetry) || telemetry.SessionState === SessionState.CoolDown
           : isPostRace(telemetry),
+        carsAlongside: resolveRadarState(telemetry.CarLeftRight ?? CarLeftRight.Off) !== "clear",
         getNoticeSeconds: self.getFasterClassNoticeSeconds,
+        nextCallId: () => ++self.lastFasterClassCallId,
       },
       emit,
+      self.fasterClassLogger,
     );
   });
 

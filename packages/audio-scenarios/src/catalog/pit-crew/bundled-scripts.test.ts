@@ -74,7 +74,7 @@ import {
 } from "../../interpreter.js";
 import { declaredDrawReferences } from "../../reference/declared-draws.js";
 import { CLOSING_CAR_SCENARIO_IDS } from "./closing-car.js";
-import { FASTER_CLASS_NOTICE_SCENARIO_ID } from "./faster-class.js";
+import { FASTER_CLASS_FIRST_SCENARIO_ID, FASTER_CLASS_HELD_UP_SCENARIO_ID } from "./faster-class.js";
 import { FLAG_CLIP_SOURCES, FLAG_SCENARIO_IDS } from "./flag-alerts.js";
 import { GAP_SCENARIO_IDS } from "./gaps.js";
 import { registerPitCrew } from "./index.js";
@@ -133,7 +133,7 @@ function skippedIds(script: CalloutScript): string[] {
  * callouts migrated in #1065, the nine caution contracts of #1127 and the
  * tire-wear report of #1108 made 159, and the callouts added since brought it
  * to 168 (measured by #1376), the every-lap call (#1163) and the fastest lap
- * of the race (#1571) to 170, the sector-start call (#1573) to 171, and the three sector-comparison calls (#1572) to 174, and the seven approaching-traffic lines (#1113) to 181, and the pack line (#1113, amended 2026-11-18) to 182, and the merge warning (#1113, amended 2026-11-20) to 183; the two reassuring rejoin lines, "more than ten" and "Clear to rejoin.", were removed (#1113, amended 2026-11-20), so 181, and the places gained or lost in the pits (#1756) to 182, and the start review (#1925) to 183, and the pitted-cars line (#943) to 184; the calls about the race distance, the gaps and the cars closing on you, and the incident ahead (#1979), brought it to 208. Raise the literal to the new count in the same
+ * of the race (#1571) to 170, the sector-start call (#1573) to 171, and the three sector-comparison calls (#1572) to 174, and the seven approaching-traffic lines (#1113) to 181, and the pack line (#1113, amended 2026-11-18) to 182, and the merge warning (#1113, amended 2026-11-20) to 183; the two reassuring rejoin lines, "more than ten" and "Clear to rejoin.", were removed (#1113, amended 2026-11-20), so 181, and the places gained or lost in the pits (#1756) to 182, and the start review (#1925) to 183, and the pitted-cars line (#943) to 184; the calls about the race distance, the gaps and the cars closing on you, and the incident ahead (#1979), brought it to 210. Raise the literal to the new count in the same
  * change that adds a contract — it is only the vacuity floor for the
  * enumeration, so one left behind lets that many contracts drop out unseen;
  * the completeness checks below are what actually guard the catalog.
@@ -144,7 +144,7 @@ function skippedIds(script: CalloutScript): string[] {
  * dropped from the registration and from every script together — which an
  * up-to-date floor catches as well.
  */
-const CATALOG_FLOOR = 208;
+const CATALOG_FLOOR = 210;
 
 /**
  * How many distinct clip sources each voice's script addresses — `pool:<group>/<base>`
@@ -440,7 +440,8 @@ const NON_SPOTTER_DECLARING_SCENARIO_IDS: readonly string[] = [
   RACE_HALFWAY_SCENARIO_ID,
   RACE_TIME_LEFT_HOURLY_SCENARIO_ID,
   ...GAP_SCENARIO_IDS,
-  FASTER_CLASS_NOTICE_SCENARIO_ID,
+  FASTER_CLASS_FIRST_SCENARIO_ID,
+  FASTER_CLASS_HELD_UP_SCENARIO_ID,
   ...CLOSING_CAR_SCENARIO_IDS,
 ];
 
@@ -505,7 +506,7 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
       "closingCar.license",
       "closingCar.safetyRating",
       "closingCar.side",
-      "fasterClass.notice",
+      "fasterClass.arrival",
       "gap.lineIntro",
       "gap.thresholdIntro",
       "raceMarks.halfwayLeft",

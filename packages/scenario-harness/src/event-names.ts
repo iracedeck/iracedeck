@@ -145,13 +145,15 @@ export const EVENT_TEMPLATES = [
   {
     name: "traffic.fasterClassClosing",
     description:
-      "A car of a faster class is closing on you from behind (issue #1119): once within the notice window, once more at about three seconds. call: notice / followUp; seconds: how far behind it is, spoken on the notice; followers: the cars arriving with it, which make it a group",
+      "A car of a faster class is coming up behind (issue #1119). call: first (it is coming), update (fewer cars in between), heldUp (later than was said) or last (about to be there); arrivalSeconds: until it is with you; carsBetween: how many cars are on the road in between; followers: the cars arriving with it, which make it a group; firstCallId: which first call an update or heldUp belongs to, silent unless that one was spoken",
     data: {
       carIdx: 7,
       approachId: 1,
-      call: "notice",
-      seconds: 10,
+      call: "first",
+      arrivalSeconds: 20,
+      carsBetween: 2,
       followers: [],
+      firstCallId: 1,
     } satisfies SimEventMap["traffic.fasterClassClosing"]["data"],
   },
   {

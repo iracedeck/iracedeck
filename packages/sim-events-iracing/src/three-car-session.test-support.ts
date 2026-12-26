@@ -70,7 +70,7 @@ export function startThreeCarSession<E extends keyof SimEventMap>(
     from: number,
     to: number,
     extra: Partial<TelemetryData> = {},
-    positions: (t: number) => number[] = (t) => [0.5 + SLOW * t, 0.25 + FAST * t, 0.45 + SLOW * t],
+    positions: (t: number) => number[] = (t) => [0.5 + SLOW * t, 0.25 + FAST * t, 0.47 + SLOW * t],
   ): void {
     for (let t = from; t < to; t += 0.25) {
       vi.advanceTimersByTime(250);

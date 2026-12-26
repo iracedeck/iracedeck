@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { FASTER_CLASS_FOLLOW_UP_S } from "./faster-class.js";
-import { ROAD_FASTER_WINDOW_S } from "./road-cars.js";
 import * as trafficSettings from "./traffic-settings.js";
 import {
   FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
@@ -72,15 +70,12 @@ describe("approaching-traffic setting bounds (#1113)", () => {
     ]).toEqual([0, 1.5, 5]);
   });
 
-  it("give the faster-class notice its own range, clear of the follow-up's three seconds (#1119)", () => {
+  it("give the faster-class notice the range the calls can name (#1119)", () => {
     expect([
       FASTER_CLASS_NOTICE_MIN_SECONDS,
       FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
       FASTER_CLASS_NOTICE_MAX_SECONDS,
-    ]).toEqual([5, 10, 30]);
-    expect(FASTER_CLASS_NOTICE_MIN_SECONDS).toBeGreaterThan(FASTER_CLASS_FOLLOW_UP_S);
-    // A car further back than the reader lists would never reach the window.
-    expect(FASTER_CLASS_NOTICE_MAX_SECONDS).toBeLessThanOrEqual(ROAD_FASTER_WINDOW_S);
+    ]).toEqual([10, 15, 30]);
   });
 
   it("are the pit-exit window's two sides and the merge warning only: rejoin's bands and the call lead are fixed (amended 2026-11-11, 2026-11-20)", () => {
