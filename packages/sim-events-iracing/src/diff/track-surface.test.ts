@@ -1,7 +1,7 @@
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { isPitLaneSurface, isRacingSurface, playerInPitLane } from "./track-surface.js";
+import { isOnCircuitOrApproach, isPitLaneSurface, isRacingSurface, playerInPitLane } from "./track-surface.js";
 
 describe("isRacingSurface", () => {
   it("is true on the racing surface and beside it", () => {
@@ -19,6 +19,21 @@ describe("isRacingSurface", () => {
     expect(isRacingSurface(undefined)).toBe(false);
     expect(isRacingSurface(null)).toBe(false);
     expect(isRacingSurface("3")).toBe(false);
+  });
+});
+
+describe("isOnCircuitOrApproach (#1978)", () => {
+  it("takes the approach zone only with the flag saying the car is not on pit road", () => {
+    expect(isOnCircuitOrApproach(TrkLoc.AproachingPits, false)).toBe(true);
+    expect(isOnCircuitOrApproach(TrkLoc.AproachingPits, true)).toBe(false);
+    expect(isOnCircuitOrApproach(TrkLoc.AproachingPits, undefined)).toBe(false);
+  });
+
+  it("goes by the surface everywhere else", () => {
+    expect(isOnCircuitOrApproach(TrkLoc.OnTrack, true)).toBe(true);
+    expect(isOnCircuitOrApproach(TrkLoc.OffTrack, undefined)).toBe(true);
+    expect(isOnCircuitOrApproach(TrkLoc.InPitStall, false)).toBe(false);
+    expect(isOnCircuitOrApproach(TrkLoc.NotInWorld, false)).toBe(false);
   });
 });
 

@@ -1615,6 +1615,41 @@ export function resetTrafficArrivalMotion(slice: TrafficArrivalState): TrafficAr
   return { curves: slice.curves, motion: {} };
 }
 
+/** A car going slowly on the circuit (issue #1978). Times are `SessionTime`. */
+export type IncidentSlowCar = {
+  since: number;
+  /** When it was last read as slow; a car not read since keeps its place for a moment. */
+  lastSlowAt: number;
+  /** Where it was then, as a lap fraction. */
+  pct: number;
+  /** Whether it stood there before the player was in range: further on, while they were in the pits, or since before the wait ended. */
+  seenOutOfRange: boolean;
+};
+
+/**
+ * What the incident-ahead diff remembers (issue #1978, `diff/incident-ahead.ts`).
+ * Written by `diffIncidentAhead` alone. Recreated with the state at a session
+ * change and a disconnect; a replay glance keeps it whole, and the diff itself
+ * sees the gap in the ticks and decides what still holds.
+ */
+export type IncidentAheadState = {
+  /** The slow cars, by `CarIdx`. */
+  slow: Partial<Record<number, IncidentSlowCar>>;
+  /** The cars whose stop has been published, or is not to be, by `CarIdx`: where each was last read, and when. */
+  used: Partial<Record<number, { pct: number; at: number }>>;
+  /** Where that was: a lap fraction, and the `SessionTime` a used car was last there. */
+  places: Array<{ pct: number; lastActiveAt: number }>;
+  /** `SessionTime` before which no car's slowness counts; `null` before the first tick. */
+  notBefore: number | null;
+  /** `SessionTime` of the last tick, to see a gap by; `null` before the first. */
+  lastTickAt: number | null;
+};
+
+/** Nothing seen yet (issue #1978): the initial state. */
+export function createIncidentAheadState(): IncidentAheadState {
+  return { slow: {}, used: {}, places: [], notBefore: null, lastTickAt: null };
+}
+
 /**
  * The rejoin detector's state (issue #1113, spec decisions 2 and 3,
  * `diff/traffic-rejoin.ts`): one episode — the player stopped or crawling on
@@ -3326,6 +3361,10 @@ export type TranslatorState = {
    */
   trafficPitExit: TrafficPitExitState;
 
+  // ── Incident ahead (issue #1978) ───────────────────────────────────────
+  /** See {@link IncidentAheadState}. A replay glance keeps it whole. */
+  incidentAhead: IncidentAheadState;
+
   // ── Self-managed running order (issue #603) ─────────────────────────────
   /**
    * Per-car last-known good score (`CarIdxLapCompleted + CarIdxLapDistPct`) from
@@ -3904,6 +3943,7 @@ export function createInitialState(): TranslatorState {
     trafficArrival: createTrafficArrivalState(),
     trafficRejoin: createTrafficRejoinState(),
     trafficPitExit: createTrafficPitExitState(),
+    incidentAhead: createIncidentAheadState(),
 
     positionLastKnownScores: [],
     positionFrozen: new Set(),
