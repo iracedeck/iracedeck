@@ -80011,6 +80011,64 @@
       "generatedAt": "2026-12-07T18:35:16.931Z",
       "requestId": "VXFtARQQO4SF6oKN0Mw3"
     },
+    "voice/default/incident-ahead/in-corner-01.mp3": {
+      "hash": "68be17b1a35c01e2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Seems there's an incident in",
+      "generatedAt": "2026-12-26T09:37:07.993Z",
+      "requestId": "bGvcprI6IdcBvTjfBIPO"
+    },
+    "voice/default/incident-ahead/ahead-01.mp3": {
+      "hash": "b2582a2e2dd284f1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Seems there's an incident ahead.",
+      "generatedAt": "2026-12-26T09:37:09.030Z",
+      "requestId": "LeeUFOgLWIJcgaRuWYig"
+    },
+    "voice/default/incident-ahead/multiple-cars-01.mp3": {
+      "hash": "081f707100eff26b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Involving multiple cars.",
+      "generatedAt": "2026-12-26T09:37:10.045Z",
+      "requestId": "UBxKV7eSfge6WxhG9UrG",
+      "conditionedOn": {
+        "previous": [
+          "LeeUFOgLWIJcgaRuWYig"
+        ]
+      }
+    },
+    "voice/shawn/incident-ahead/in-corner-01.mp3": {
+      "hash": "afa0fb3c3a76055a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Incident in",
+      "generatedAt": "2026-12-26T09:37:10.790Z",
+      "requestId": "duLqCqNhgzSS6jM83alC"
+    },
+    "voice/shawn/incident-ahead/ahead-01.mp3": {
+      "hash": "cc2f96b844005325",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Incident ahead.",
+      "generatedAt": "2026-12-26T09:37:11.764Z",
+      "requestId": "WbOVcEhGlS8uLZB4F35e"
+    },
+    "voice/shawn/incident-ahead/multiple-cars-01.mp3": {
+      "hash": "9cb0c2d8473d1bb4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Multiple cars.",
+      "generatedAt": "2026-12-26T09:37:12.441Z",
+      "requestId": "yPBnPeoNdoDQwisBvL8L",
+      "conditionedOn": {
+        "previous": [
+          "WbOVcEhGlS8uLZB4F35e"
+        ]
+      }
+    },
     "voice/default/race-marks/laps-10-01.mp3": {
       "hash": "b3df101010b05efc",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",

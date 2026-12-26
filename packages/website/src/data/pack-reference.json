@@ -35094,6 +35094,47 @@
       ]
     },
     {
+      "group": "incident-ahead",
+      "lines": [
+        {
+          "base": "ahead",
+          "texts": [
+            "Seems there's an incident ahead."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.incident-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "in-corner",
+          "texts": [
+            "Seems there's an incident in"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.incident-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "multiple-cars",
+          "texts": [
+            "Involving multiple cars."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.incident-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        }
+      ]
+    },
+    {
       "group": "incidents",
       "lines": [
         {
