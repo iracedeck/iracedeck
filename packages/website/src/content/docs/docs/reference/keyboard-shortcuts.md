@@ -250,6 +250,7 @@ Next / Previous Car is available through the SDK as a switch to a given car, but
 
 | Action | Default Shortcut | Available via SDK | iRacing Setting |
 |--------|-----------------|-------------------|-----------------|
+| Pit Summary | - | No | Pit Summary |
 | Clear All Pit Checkboxes | - | Yes | - |
 | Request Windshield Tearoff | - | Yes | - |
 | Request Fuel | - | Yes | - |

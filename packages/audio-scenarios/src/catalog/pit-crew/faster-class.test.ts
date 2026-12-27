@@ -10,24 +10,21 @@ import { poolMemberPattern } from "../../interpreter.js";
 import { familyReferences } from "./family-references.test-util.js";
 import {
   _resetFasterClassCalls,
-  FASTER_CLASS_ARRIVAL_DRAWS,
   FASTER_CLASS_CLIP_SOURCES,
   FASTER_CLASS_CONTRACTS,
   FASTER_CLASS_SCENARIO_IDS,
   registerFasterClassVocabulary,
-  wasFasterClassCalled,
 } from "./faster-class.js";
 import { _resetBlueFlagSpoken, buildFlagAlerts } from "./flag-alerts.js";
 
 type Closing = TrafficFasterClassClosing;
 
-const [FIRST, UPDATE, HELD_UP, LAST] = FASTER_CLASS_CONTRACTS;
+const [FIRST, UPDATE, LAST] = FASTER_CLASS_CONTRACTS;
 
 /** A fire of the event, `waited` ms after it was published. */
 function contextOf(data: Partial<Closing> | null, waited = 0): ScenarioContext {
   const full: Closing | null = data && {
     carIdx: 7,
-    approachId: 3,
     call: "first",
     arrivalSeconds: 20,
     carsBetween: 0,
@@ -48,7 +45,6 @@ function contextOf(data: Partial<Closing> | null, waited = 0): ScenarioContext {
 const vocabulary = new Map<string, VocabularyResolver<unknown>>();
 
 registerFasterClassVocabulary({
-  defineVar: (name, resolve) => void vocabulary.set(name, resolve),
   defineCase: (name, resolve) => void vocabulary.set(name, resolve),
   defineCond: (name, resolve) => void vocabulary.set(name, resolve),
 });
@@ -71,7 +67,6 @@ describe("the faster-class contracts (issue #1119)", () => {
 
     expect(matching("first")).toEqual(["pit-crew.faster-class-first"]);
     expect(matching("update")).toEqual(["pit-crew.faster-class-update"]);
-    expect(matching("heldUp")).toEqual(["pit-crew.faster-class-held-up"]);
     expect(matching("last")).toEqual(["pit-crew.faster-class-last"]);
   });
 
@@ -97,35 +92,27 @@ describe("the faster-class contracts (issue #1119)", () => {
     expect(FASTER_CLASS_CONTRACTS.map((c) => c.supersedeGroup)).toEqual([
       "faster-class",
       "faster-class",
-      "faster-class",
       "faster-class-last",
     ]);
   });
 
-  it("say when a car arrives only with about ten seconds to go as it is heard", () => {
-    // Heard five seconds into the line, or two: 7.5 s rounds to ten.
-    expect(admits(FIRST, { arrivalSeconds: 15.5 }, 3000)).toBe(true);
-    expect(admits(FIRST, { arrivalSeconds: 15.5 }, 3001)).toBe(false);
-    expect(admits(HELD_UP, { call: "heldUp", arrivalSeconds: 12.5 }, 3000)).toBe(true);
-    expect(admits(HELD_UP, { call: "heldUp", arrivalSeconds: 12.5 }, 3001)).toBe(false);
+  it("make a first call only with ten seconds to go as it starts", () => {
+    expect(admits(FIRST, { arrivalSeconds: 13 }, 3000)).toBe(true);
+    expect(admits(FIRST, { arrivalSeconds: 13 }, 3001)).toBe(false);
   });
 
-  it("make an update and a held-up line only after a first call heard to its end", () => {
+  it("make an update only after a first call heard to its end", () => {
     const update = { call: "update", carsBetween: 1 } as const;
-    const heldUp = { call: "heldUp" } as const;
 
     expect(admits(UPDATE, update)).toBe(false);
-    expect(admits(HELD_UP, heldUp)).toBe(false);
 
     admits(FIRST, {});
     expect(admits(UPDATE, update)).toBe(true);
-    expect(admits(HELD_UP, heldUp)).toBe(true);
     // Of the same car, but called again since.
     expect(admits(UPDATE, { ...update, firstCallId: 2 })).toBe(false);
 
     FIRST.speakGate!.release!(contextOf({}).event);
     expect(admits(UPDATE, update)).toBe(false);
-    expect(admits(HELD_UP, heldUp)).toBe(false);
   });
 
   it("do not take a first call that came too late for one heard", () => {
@@ -155,52 +142,6 @@ describe("the faster-class contracts (issue #1119)", () => {
     expect(admits(LAST, last, 6000)).toBe(true);
     // The first call says more than the flag does.
     expect(admits(FIRST, {}, 1000)).toBe(true);
-  });
-});
-
-describe("what the rating readout asks (issue #1199)", () => {
-  it.each([
-    ["first", FIRST],
-    ["last", LAST],
-  ] as const)("remembers the car once the %s call is spoken, for that approach only", (call, contract) => {
-    const ctx = contextOf({ call });
-
-    contract.when!.where!(ctx.event as never);
-    expect(wasFasterClassCalled(7, 3)).toBe(false);
-
-    expect(contract.speakGate!.admit(ctx)).toBe(true);
-    expect(wasFasterClassCalled(7, 3)).toBe(true);
-    expect(wasFasterClassCalled(7, 4)).toBe(false);
-    expect(wasFasterClassCalled(8, 3)).toBe(false);
-  });
-
-  it("remembers every car of a group, and forgets those not called since when the line is lost", () => {
-    const follower = { carIdx: 8, approachId: 4 };
-    const group = contextOf({ followers: [follower] });
-
-    FIRST.speakGate!.admit(group);
-    expect(wasFasterClassCalled(7, 3)).toBe(true);
-    expect(wasFasterClassCalled(8, 4)).toBe(true);
-
-    LAST.speakGate!.admit(contextOf({ ...follower, call: "last" }));
-    FIRST.speakGate!.release!(group.event);
-    expect(wasFasterClassCalled(7, 3)).toBe(false);
-    expect(wasFasterClassCalled(8, 4)).toBe(true);
-  });
-
-  it("keeps a car whose first call was heard when the last one about it is cut", () => {
-    const last = contextOf({ call: "last" });
-
-    FIRST.speakGate!.admit(contextOf({}));
-    LAST.speakGate!.admit(last);
-    LAST.speakGate!.release!(last.event);
-    expect(wasFasterClassCalled(7, 3)).toBe(true);
-  });
-
-  it("does not remember a call that was dropped", () => {
-    expect(admits(FIRST, { arrivalSeconds: 9 })).toBe(false);
-    expect(admits(UPDATE, { call: "update", carsBetween: 1 })).toBe(false);
-    expect(wasFasterClassCalled(7, 3)).toBe(false);
   });
 });
 
@@ -294,30 +235,8 @@ describe("the bundled script", () => {
 });
 
 describe("the faster-class vocabulary", () => {
-  it("names the arrival for the moment it is heard, in fives from ten to thirty", () => {
-    const arrival = (call: Closing["call"], arrivalSeconds: number, waited = 0) =>
-      read("arrival", { call, arrivalSeconds }, waited);
-
-    expect(arrival("first", 20)).toBe("pool:faster-class/arrival-15");
-    expect(arrival("first", 20, 3000)).toBe("pool:faster-class/arrival-10");
-    expect(arrival("first", 12.5)).toBe("pool:faster-class/arrival-10");
-    expect(arrival("first", 12.4)).toBeNull();
-    expect(arrival("first", 35)).toBe("pool:faster-class/arrival-30");
-    expect(arrival("heldUp", 22)).toBe("pool:faster-class/arrival-20");
-    expect(arrival("heldUp", 40)).toBe("pool:faster-class/arrival-30");
-    expect(arrival("update", 20)).toBeNull();
-    expect(arrival("last", 6)).toBeNull();
-    expect(read("arrival", null)).toBeNull();
-  });
-
-  it("declares every pool the arrival can draw", () => {
-    const drawn = Array.from({ length: 40 }, (_, i) => read("arrival", { arrivalSeconds: 13 + i }));
-
-    expect(FASTER_CLASS_ARRIVAL_DRAWS.map(({ group, base }) => `pool:${group}/${base}`)).toEqual([...new Set(drawn)]);
-  });
-
   it("tells one car from a group, and how many cars are in between", () => {
-    expect([[], [{ carIdx: 8, approachId: 4 }]].map((followers) => read("cars", { followers }))).toEqual([
+    expect([[], [8]].map((followers) => read("cars", { followers }))).toEqual([
       "one",
       "several",
     ]);

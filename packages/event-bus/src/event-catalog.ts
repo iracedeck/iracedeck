@@ -811,6 +811,39 @@ export type PitLaneLandmarkLearned = {
   summary: PitLaneLandmarkSummary;
 };
 
+/** The car a fuel lap was driven in (issue #1081). Same shape as track-data's. */
+export type FuelCarIdentity = {
+  /** The sim's id of the car. */
+  carId: number;
+  /** The sim's own name of the car, for whoever reads what is stored. */
+  carPath: string;
+};
+
+/** One lap's fuel use (issue #1081), fit for an average. Same shape as track-data's `FuelHistoryLap`. */
+export type RecordedFuelLap = {
+  /** The sim's id of the subsession; `0` offline. */
+  subSessionId: number;
+  /** The session within it. */
+  sessionNum: number;
+  /** The sim's number of the lap. */
+  lap: number;
+  /** ISO wall-clock time the lap ended. */
+  endedAt: string;
+  /** The kind of session, or `null` for one the translator does not know. Never qualifying or a replay. */
+  sessionKind: Exclude<SessionKind, "qualifying" | "replay"> | null;
+  /** Fuel used, liters. */
+  fuelUsed: number;
+  /** Lap time, seconds. */
+  lapTime: number;
+};
+
+/** Payload of `fuel.lapRecorded` (issue #1081). */
+export type FuelLapRecorded = {
+  track: PitLaneTrackIdentity;
+  car: FuelCarIdentity;
+  lap: RecordedFuelLap;
+};
+
 /**
  * The Race Engineer's warning on rejoining the track from a stop (issue
  * #1113, amended 2026-11-11 and 2026-11-20): the fixed band the nearest
@@ -935,32 +968,20 @@ export type IncidentAhead = {
 
 /**
  * What a faster-class call says (issue #1119): the car is coming (`first`),
- * fewer cars are in between (`update`), it will be later than was said
- * (`heldUp`), or it is about to be there (`last`).
+ * fewer cars are in between (`update`), or it is about to be there (`last`).
  */
-export type TrafficFasterClassCall = "first" | "update" | "heldUp" | "last";
-
-/** How long before its figure is heard a first call starts: the driver's notice is right at the figure. */
-export const TRAFFIC_FASTER_CLASS_FIRST_CALL_LEAD_SECONDS = 5;
-
-/** The smallest arrival, in whole seconds, a call names; also the driver's shortest notice. */
-export const TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS = 10;
-
-/** The largest; also the driver's longest notice. */
-export const TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS = 30;
+export type TrafficFasterClassCall = "first" | "update" | "last";
 
 /** Payload of `traffic.fasterClassClosing` (issue #1119). */
 export type TrafficFasterClassClosing = {
   carIdx: number;
-  /** The car's approach, as `closingCar.entered` numbers it. */
-  approachId: number;
   call: TrafficFasterClassCall;
-  /** Estimated seconds from the event until the car is with the player, to a tenth. */
+  /** Estimated seconds from the event until the car is with the player, to a tenth: a rough guide, not a figure to name. */
   arrivalSeconds: number;
   /** The cars on the road between the player and this one, of any class. */
   carsBetween: number;
   /** The other faster-class cars arriving with this one, nearest first; empty when the car comes alone. */
-  followers: { carIdx: number; approachId: number }[];
+  followers: number[];
   /**
    * The first call about this car: the event's own on a `first`, null when none
    * was made. Never reused while the translator lives, so a consumer can tell
@@ -992,6 +1013,10 @@ export type ClosingCarEntered = {
    * Never reused while the translator lives, so a consumer may remember it.
    */
   approachId: number;
+  /** Whether the car is of the player's class; also true when either class is unknown. */
+  isOwnClass: boolean;
+  /** Whether the gap has been shrinking; false until that has been measured. */
+  isClosing: boolean;
   /** Null for an AI car and for a rating that cannot be read. */
   driver: DriverRating | null;
   /** The gap on the road (s) at emission. */
@@ -1103,10 +1128,9 @@ export type SimEventMap = {
   "traffic.pitExit": SimEvent<"traffic.pitExit", TrafficPitExit>;
   /**
    * A car of a faster class is coming up behind the player on the road (issue
-   * #1119): once before it arrives, by the driver's notice, for it and the cars
-   * arriving with it; again when fewer cars are in between or it will be later
-   * than was said; and once as it gets there, whether or not it was called
-   * before. Not again for the same car until it has passed, or has stayed out
+   * #1119): once before it arrives, by the driver's notice or two seconds
+   * behind, for it and the cars arriving with it; again when fewer cars are in
+   * between; and once as it gets there, whether or not it was called before. Not again for the same car until it has passed, or has stayed out
    * of reach for a full lap. Never while the player is on pit road or barely
    * moving, before the green or under a full-course caution and in the lap
    * after either, or once the player has finished. From live, in-car telemetry
@@ -2230,6 +2254,14 @@ export type SimEventMap = {
    * callout.
    */
   "fuel.lapsLeft.raceCovered": SimEvent<"fuel.lapsLeft.raceCovered", EmptySimEventPayload>;
+  /**
+   * The player completed a lap whose fuel use counts (issue #1081): a full
+   * lap at racing pace, so no out-lap, in-lap, tow, full-course caution,
+   * parade or cool-down lap, and never one in qualifying. From live, in-car telemetry
+   * only. The track store keeps it for the next session in this car at this
+   * track. Nothing speaks on this event.
+   */
+  "fuel.lapRecorded": SimEvent<"fuel.lapRecorded", FuelLapRecorded>;
   /**
    * Track-wetness state changed (issue #526). Emitted on every step change in
    * the sim's track-wetness state. `from`/`to` carry the canonical

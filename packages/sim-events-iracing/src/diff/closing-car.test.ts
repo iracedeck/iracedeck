@@ -20,7 +20,7 @@ function driver() {
   let time = 100;
 
   const carOf = (side: RoadCar["side"], input: CarInput | undefined): RoadCar | null =>
-    input ? { side, trend: null, approachId: input.carIdx, leaderCrawling: false, ...input } : null;
+    input ? { side, trend: null, approachId: input.carIdx, isOwnClass: true, leaderCrawling: false, ...input } : null;
 
   /** `ticks` ticks of the same field; returns the cars published in them, as "<side> <carIdx>". */
   function run(ticks: number, { ahead, behind, racing = true }: Field): string[] {
@@ -50,7 +50,24 @@ describe("diffClosingCar (issue #1199)", () => {
     const { run, offers } = driver();
 
     run(STABLE, { behind: { carIdx: 7, gapSeconds: 1.9, approachId: 42 } });
-    expect(offers).toEqual([{ side: "behind", carIdx: 7, approachId: 42, driver: RATING, gapSeconds: 1.9 }]);
+    expect(offers).toEqual([
+      {
+        side: "behind",
+        carIdx: 7,
+        approachId: 42,
+        isOwnClass: true,
+        isClosing: false,
+        driver: RATING,
+        gapSeconds: 1.9,
+      },
+    ]);
+  });
+
+  it("says whether the car is of another class, and whether it is closing", () => {
+    const { run, offers } = driver();
+
+    run(STABLE, { ahead: { carIdx: 8, gapSeconds: 1, isOwnClass: false, trend: "closing" } });
+    expect(offers).toMatchObject([{ carIdx: 8, isOwnClass: false, isClosing: true }]);
   });
 
   it("publishes a car without a rating, too", () => {

@@ -12,9 +12,8 @@ import {
   type DriverRating,
   type IEventBus,
   initializeEventBus,
-  type SimEventOf,
 } from "@iracedeck/event-bus";
-import { SessionState } from "@iracedeck/iracing-sdk";
+import { type GapTrendDirection, SessionState } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,14 +25,14 @@ import {
   CLOSING_CAR_DRAWS,
   CLOSING_CAR_MAX_QUEUE_WAIT_MS,
   CLOSING_CAR_SCENARIO_IDS,
-  closingCarBand,
   type ClosingCarDeps,
   iratingClip,
+  isWarnedAbout,
   registerClosingCarVocabulary,
   type RoadNeighbors,
   safetyRatingClip,
 } from "./closing-car.js";
-import { _resetFasterClassCalls, FASTER_CLASS_CONTRACTS } from "./faster-class.js";
+import { FASTER_CLASS_CONTRACTS } from "./faster-class.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
 
 const VOICE = "luca";
@@ -76,27 +75,27 @@ const offer = (overrides: Partial<ClosingCarEntered> = {}): ClosingCarEntered =>
   side: "behind",
   carIdx: 7,
   approachId: 3,
+  isOwnClass: true,
+  isClosing: true,
   driver: rating(),
   gapSeconds: 1.8,
   ...overrides,
 });
 
-const beside = (side: "ahead" | "behind", approachId = 3): RoadNeighbors => ({
+const beside = (side: "ahead" | "behind", approachId = 3, trend: GapTrendDirection | null = null): RoadNeighbors => ({
   ahead: null,
   behind: null,
-  [side]: { approachId },
+  [side]: { approachId, trend },
 });
 
-describe("closingCarBand", () => {
+describe("isWarnedAbout", () => {
   it.each([
-    [499, "plain"],
-    [250, "plain"],
-    [249, "careful"],
-    [200, "careful"],
-    [199, "low"],
-    [1, "low"],
-  ])("judges %i hundredths as %s", (safetyRatingHundredths, band) => {
-    expect(closingCarBand(rating({ safetyRatingHundredths }))).toBe(band);
+    [499, false],
+    [195, false],
+    [194, true],
+    [1, true],
+  ])("judges %i hundredths as %s", (safetyRatingHundredths, warned) => {
+    expect(isWarnedAbout(rating({ safetyRatingHundredths }))).toBe(warned);
   });
 });
 
@@ -171,24 +170,6 @@ describe("the closing-car lines", () => {
     return heard();
   }
 
-  /** The first faster-class call about the car is spoken. */
-  function announceAsFasterClass(carIdx: number, approachId: number): SimEventOf<"traffic.fasterClassClosing"> {
-    const data = {
-      carIdx,
-      approachId,
-      call: "first",
-      arrivalSeconds: 20,
-      carsBetween: 0,
-      followers: [],
-      firstCallId: 1,
-    };
-    const event = { event: "traffic.fasterClassClosing", timestamp: 0, telemetry: null, data };
-
-    FASTER_CLASS_CONTRACTS[0].speakGate!.admit({ event, data, telemetry: null, now: 0, vars: {} } as never);
-
-    return event as never;
-  }
-
   /** The radio frame's opening tick ends and the line's first clip starts. */
   function startSpeaking(): void {
     audio._triggerChannelEnd(AudioChannel.SFX);
@@ -250,7 +231,6 @@ describe("the closing-car lines", () => {
     _resetAudioScenarios();
     _resetEventBus();
     _resetClosingCarIntroductions();
-    _resetFasterClassCalls();
   });
 
   it("reads out the side, the license, the rating and the iRating", () => {
@@ -263,14 +243,16 @@ describe("the closing-car lines", () => {
   });
 
   it("puts the warning before the iRating", () => {
-    expect(say(offer({ side: "ahead", driver: rating({ safetyRatingHundredths: 230, irating: 600 }) }))).toEqual([
+    expect(say(offer({ side: "ahead", driver: rating({ safetyRatingHundredths: 194, irating: 600 }) }))).toEqual([
       "driver-rating/car-ahead",
       "driver-rating/license-b",
-      "safety-rating/23",
+      "safety-rating/19",
       "closing-car/careful",
       "irating/6",
     ]);
-    expect(say(offer({ approachId: 4, driver: rating({ safetyRatingHundredths: 199 }) }))).toContain("closing-car/low");
+    expect(say(offer({ approachId: 4, driver: rating({ safetyRatingHundredths: 195 }) }))).not.toContain(
+      "closing-car/careful",
+    );
   });
 
   it("leaves out an unknown license and keeps the rest", () => {
@@ -466,57 +448,64 @@ describe("the closing-car lines", () => {
       const said = heard();
 
       expect(said.slice(0, 3)).toEqual(["driver-rating/car-behind", "test/faster-class", "driver-rating/car-behind"]);
-      expect(said).toContain("closing-car/low");
+      expect(said).toContain("closing-car/careful");
       expect(CLOSING_CAR_MAX_QUEUE_WAIT_MS).toBeGreaterThan(20_000);
     });
   });
 
-  describe("a car announced as a faster class (epic #1973)", () => {
-    let notice: ReturnType<typeof announceAsFasterClass>;
+  describe("a car of another class (epic #1973)", () => {
+    const other = (overrides: Partial<ClosingCarEntered> = {}): ClosingCarEntered =>
+      offer({ isOwnClass: false, side: "ahead", ...overrides });
+    const LOW = rating({ safetyRatingHundredths: 160 });
 
-    beforeEach(() => {
-      notice = announceAsFasterClass(7, 3);
+    it.each([
+      ["behind, closing", { side: "behind", isClosing: true }],
+      ["behind, not closing", { side: "behind", isClosing: false }],
+      ["ahead, not being caught", { isClosing: false }],
+    ] as const)("gets neither line %s", (_name, where) => {
+      expect(say(other(where))).toEqual([]);
+      expect(say(other({ ...where, driver: LOW }))).toEqual([]);
     });
 
-    it("gets no readout while it is behind, and does once it has passed", () => {
-      expect(say(offer())).toEqual([]);
-      expect(say(offer({ side: "ahead" }))).not.toEqual([]);
+    it("gets both ahead, while the player is catching it", () => {
+      expect(say(other())).toContain("driver-rating/car-ahead");
+      expect(say(other({ approachId: 4, driver: LOW }))).toContain("closing-car/careful");
     });
 
-    it("still gets the warning", () => {
-      expect(say(offer({ driver: rating({ safetyRatingHundredths: 160 }) }))).toContain("closing-car/low");
+    it("is judged where it is when the line is said, and offered again if that was too early", () => {
+      const sayAfterWaiting = (now: RoadNeighbors): string[] => {
+        neighbors = beside("ahead", 3, "closing");
+        fire("test.blocker");
+        publish(other());
+        neighbors = now;
+
+        return heard().slice(1);
+      };
+
+      expect(sayAfterWaiting(beside("behind", 3, "closing"))).toEqual([]);
+      expect(sayAfterWaiting(beside("ahead", 3, "opening"))).toEqual([]);
+      expect(sayAfterWaiting(beside("ahead", 3, "closing"))).toHaveLength(4);
     });
 
-    it("gets the readout after all when the call was cut short, unless another call followed", () => {
-      const release = FASTER_CLASS_CONTRACTS[0].speakGate!.release!;
-      const second = announceAsFasterClass(7, 3);
+    it("comes back after a cut while it is ahead and not pulling away", () => {
+      const sayCut = (approachId: number, side: "ahead" | "behind", trend: GapTrendDirection = "steady"): string[] => {
+        neighbors = beside("ahead", approachId, "closing");
+        publish(other({ approachId }));
+        startSpeaking();
+        fire("test.spotter");
+        neighbors = beside(side, approachId, trend);
 
-      release(notice);
-      expect(say(offer())).toEqual([]);
+        return heard().slice(2);
+      };
 
-      release(second);
-      expect(say(offer())).not.toEqual([]);
-    });
-
-    it("gets the readout in its next approach", () => {
-      expect(say(offer({ approachId: 4 }))).not.toEqual([]);
+      expect(sayCut(3, "ahead")).toHaveLength(4);
+      expect(sayCut(4, "behind")).toEqual([]);
+      expect(sayCut(5, "ahead", "opening")).toEqual([]);
     });
   });
 
-  it("does not bring a readout back that the faster-class call about its car cut", () => {
-    publish(offer());
-    startSpeaking();
-    announceAsFasterClass(7, 3);
-    fire("test.fasterClass");
-
-    expect(heard()).toEqual(["driver-rating/car-behind", "test/faster-class"]);
-  });
-
-  it("drops a readout that was waiting when the faster-class call was made", () => {
-    fire("test.blocker");
-    publish(offer());
-    announceAsFasterClass(7, 3);
-
-    expect(heard()).toEqual(["test/blocker"]);
+  it("introduces a car of the player's own class whether or not it is closing", () => {
+    expect(say(offer({ isClosing: false }))).not.toEqual([]);
+    expect(say(offer({ side: "ahead", approachId: 4, isClosing: false }))).not.toEqual([]);
   });
 });

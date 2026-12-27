@@ -1,4 +1,4 @@
-import { migrateLegacyActionToMode } from "@iracedeck/deck-core";
+import { assembleIcon, migrateLegacyActionToMode } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import {
   isFastRepairAvailable,
   isFastRepairOn,
   isWindshieldOn,
+  PIT_QUICK_ACTIONS_GLOBAL_KEYS,
   PitQuickActions,
   PitQuickActionsSettings,
   type PitQuickActionTelemetryState,
@@ -23,12 +24,14 @@ const {
   mockPitFastRepair,
   mockPitClearFastRepair,
   mockGetCommands,
+  mockTapBinding,
 } = vi.hoisted(() => ({
   mockPitClear: vi.fn(() => true),
   mockPitWindshield: vi.fn(() => true),
   mockPitClearWindshield: vi.fn(() => true),
   mockPitFastRepair: vi.fn(() => true),
   mockPitClearFastRepair: vi.fn(() => true),
+  mockTapBinding: vi.fn(async () => true),
   mockGetCommands: vi.fn(() => ({
     pit: {
       clear: mockPitClear,
@@ -47,6 +50,10 @@ vi.mock("@iracedeck/iracing-sdk", () => ({
 
 vi.mock("@iracedeck/icons/pit-quick-actions/clear-all-checkboxes.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">{{mainLabel}} {{subLabel}}</svg>',
+}));
+
+vi.mock("@iracedeck/icons/pit-quick-actions/pit-summary.svg", () => ({
+  default: '<svg xmlns="http://www.w3.org/2000/svg">pit-summary-graphic</svg>',
 }));
 
 // Dynamic SVG templates (pit-quick-actions-fast-repair.svg, pit-quick-actions-windshield.svg)
@@ -90,6 +97,8 @@ vi.mock("@iracedeck/deck-core", async () => ({
     updateKeyImage = vi.fn();
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
+    tapBinding = mockTapBinding;
+    isBindingMissing = vi.fn(() => false);
   },
   // The REAL migration and its gate (#1794), which the action's migration writes through.
   migrateLegacyActionToMode: (await import("@iracedeck/deck-core/testing")).migrateLegacyActionToMode,
@@ -309,6 +318,69 @@ describe("PitQuickActions", () => {
       const decoded = decodeURIComponent(result);
 
       expect(decoded).toContain("status-na");
+    });
+  });
+
+  describe("Pit Summary (#1970)", () => {
+    const SDK_MODES = ["clear-all-checkboxes", "windshield-tearoff", "request-fast-repair"] as const;
+    const BINDING = PIT_QUICK_ACTIONS_GLOBAL_KEYS["pit-summary"];
+    let action: PitQuickActions;
+
+    beforeEach(() => {
+      action = new PitQuickActions();
+      // Every binding is unset, so a mode that asked for one would show the warning.
+      vi.mocked(action["isBindingMissing"]).mockImplementation((key) => key !== undefined);
+    });
+
+    it("keeps its binding key, a stored setting", () => {
+      expect(BINDING).toBe("pitQuickActionsPitSummary");
+    });
+
+    it.each(["onKeyDown", "onDialDown"] as const)(
+      "taps its binding once on %s and sends no SDK command",
+      async (on) => {
+        await action[on](fakeEvent("a1", { mode: "pit-summary" }) as never);
+
+        expect(mockTapBinding.mock.calls).toEqual([[BINDING]]);
+        expect(mockGetCommands).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(SDK_MODES)("taps no binding for %s", async (mode) => {
+      mockTelemetry(action, { PitSvFlags: 0 });
+      await action.onKeyDown(fakeEvent("a1", { mode }) as never);
+
+      expect(mockTapBinding).not.toHaveBeenCalled();
+      expect(mockGetCommands).toHaveBeenCalledOnce();
+    });
+
+    it("draws its own icon and title, with no status bar", async () => {
+      mockTelemetry(action, { PitSvFlags: 0x0060 });
+      await action.onWillAppear(fakeEvent("a1", { mode: "pit-summary" }) as never);
+
+      const image = decodeURIComponent(vi.mocked(action["setKeyImage"]).mock.lastCall?.[1] as string);
+      expect(image).toContain("pit-summary-graphic");
+      expect(image).toContain("PIT\nSUMMARY");
+      expect(image).not.toContain("status-");
+    });
+
+    it("shows the missing-binding warning until the key is set", async () => {
+      await action.onWillAppear(fakeEvent("a1", { mode: "pit-summary" }) as never);
+
+      expect(action["isBindingMissing"]).toHaveBeenLastCalledWith(BINDING);
+      expect(vi.mocked(assembleIcon)).toHaveBeenLastCalledWith(expect.objectContaining({ bindingMissing: true }));
+
+      vi.mocked(action["isBindingMissing"]).mockReturnValue(false);
+      const regenerate = vi.mocked(action["setRegenerateCallback"]).mock.lastCall?.[1] as () => string;
+      regenerate();
+
+      expect(vi.mocked(assembleIcon)).toHaveBeenLastCalledWith(expect.objectContaining({ bindingMissing: false }));
+    });
+
+    it.each(SDK_MODES)("never asks for a binding for %s", async (mode) => {
+      await action.onWillAppear(fakeEvent("a1", { mode }) as never);
+
+      expect(vi.mocked(action["isBindingMissing"]).mock.calls).toEqual([[undefined]]);
     });
   });
 

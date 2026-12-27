@@ -13,11 +13,6 @@
  * lines name them (`diff/traffic-rejoin.ts`). Nor has the pit-exit call's
  * lead, a constant of the detector (`TRAFFIC_PIT_EXIT_CALL_LEAD_S`).
  */
-import {
-  TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS,
-  TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS,
-} from "@iracedeck/event-bus";
-
 import { coerceSettingNumber } from "./setting-number.js";
 
 /** Pit exit: a car reaching the end of the exit blend up to this long BEFORE the player counts as traffic (s). */
@@ -40,12 +35,12 @@ export const TRAFFIC_PIT_EXIT_MERGE_WARN_MIN_SECONDS = 0;
 export const TRAFFIC_PIT_EXIT_MERGE_WARN_MAX_SECONDS = 5;
 
 /**
- * Faster class approaching (issue #1119): how long (s) before it arrives a car
- * of a faster class is first called. The range is what the calls can name.
+ * Faster class approaching (issue #1119): how long (s) before its last call a car
+ * of a faster class is first called, as estimated.
  */
 export const FASTER_CLASS_DEFAULT_NOTICE_SECONDS = 15;
-export const FASTER_CLASS_NOTICE_MIN_SECONDS = TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS;
-export const FASTER_CLASS_NOTICE_MAX_SECONDS = TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS;
+export const FASTER_CLASS_NOTICE_MIN_SECONDS = 10;
+export const FASTER_CLASS_NOTICE_MAX_SECONDS = 30;
 
 /**
  * Clamp a raw setting to `[min, max]`; a missing or unparseable one is

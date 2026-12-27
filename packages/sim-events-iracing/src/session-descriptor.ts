@@ -189,11 +189,30 @@ export function resolveScheduledLimits(session: Record<string, unknown> | null |
 }
 
 /**
- * The player's car and its class: the `DriverInfo.Drivers` entry whose
- * `CarIdx` is `DriverCarIdx` (`resolvePlayerCarIdx`), its `CarID` and
- * `CarScreenName` under {@link IRACING_SIM_ID}, and its `CarClassShortName`.
- * No car and an empty class when there is no player car: no `DriverCarIdx`, no
- * entry for it, an entry marked `IsSpectator` (spectating) or `CarIsPaceCar`.
+ * The player's own `DriverInfo.Drivers` entry: the one whose `CarIdx` is
+ * `DriverCarIdx` (`resolvePlayerCarIdx`). `null` when the player has no car: no
+ * `DriverCarIdx`, no entry for it, an entry marked `IsSpectator` (spectating)
+ * or `CarIsPaceCar`.
+ */
+export function findPlayerDriver(sessionInfo: Record<string, unknown> | null): Record<string, unknown> | null {
+  const carIdx = resolvePlayerCarIdx(sessionInfo);
+  const drivers = readSection(sessionInfo, "DriverInfo")?.Drivers;
+
+  if (carIdx === null || !Array.isArray(drivers)) return null;
+
+  const entry = drivers.find(
+    (driver): driver is Record<string, unknown> =>
+      driver !== null && typeof driver === "object" && (driver as Record<string, unknown>).CarIdx === carIdx,
+  );
+
+  return entry === undefined || entry.IsSpectator === 1 || entry.CarIsPaceCar === 1 ? null : entry;
+}
+
+/**
+ * The player's car and its class, from their driver entry
+ * ({@link findPlayerDriver}): its `CarID` and `CarScreenName` under
+ * {@link IRACING_SIM_ID}, and its `CarClassShortName`. No car and an empty
+ * class when the player has none.
  * The class is read even when the car's id or name is unreadable, which leaves
  * the car `null`.
  */
@@ -201,18 +220,9 @@ export function resolvePlayerCar(sessionInfo: Record<string, unknown> | null): {
   car: CarIdentity | null;
   carClass: string;
 } {
-  const none = { car: null, carClass: "" };
-  const carIdx = resolvePlayerCarIdx(sessionInfo);
-  const drivers = readSection(sessionInfo, "DriverInfo")?.Drivers;
+  const entry = findPlayerDriver(sessionInfo);
 
-  if (carIdx === null || !Array.isArray(drivers)) return none;
-
-  const entry = drivers.find(
-    (driver): driver is Record<string, unknown> =>
-      driver !== null && typeof driver === "object" && (driver as Record<string, unknown>).CarIdx === carIdx,
-  );
-
-  if (entry === undefined || entry.IsSpectator === 1 || entry.CarIsPaceCar === 1) return none;
+  if (entry === null) return { car: null, carClass: "" };
 
   const carId = readWholeNumber(entry.CarID);
   const carName = scalarText(entry.CarScreenName);

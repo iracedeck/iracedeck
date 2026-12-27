@@ -138,6 +138,8 @@ export const EVENT_TEMPLATES = [
       side: "behind",
       carIdx: 12,
       approachId: 1,
+      isOwnClass: true,
+      isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     } satisfies SimEventMap["closingCar.entered"]["data"],
@@ -145,10 +147,9 @@ export const EVENT_TEMPLATES = [
   {
     name: "traffic.fasterClassClosing",
     description:
-      "A car of a faster class is coming up behind (issue #1119). call: first (it is coming), update (fewer cars in between), heldUp (later than was said) or last (about to be there); arrivalSeconds: until it is with you; carsBetween: how many cars are on the road in between; followers: the cars arriving with it, which make it a group; firstCallId: which first call an update or heldUp belongs to, silent unless that one was spoken",
+      "A car of a faster class is coming up behind (issue #1119). call: first (it is coming), update (fewer cars in between) or last (about to be there); arrivalSeconds: until it is with you; carsBetween: how many cars are on the road in between; followers: the cars arriving with it, which make it a group; firstCallId: which first call an update belongs to, silent unless that one was spoken",
     data: {
       carIdx: 7,
-      approachId: 1,
       call: "first",
       arrivalSeconds: 20,
       carsBetween: 2,
@@ -609,6 +610,33 @@ export const EVENT_TEMPLATES = [
     name: "fuel.lapsLeft.raceCovered",
     description: `The tank covers what's left of the race (issue #880) — fires once per stint, inside the race's last 10 laps. A race line: heard in a race session only. ${FUEL_SESSION_GATE_NOTE}`,
     data: {},
+  },
+  {
+    name: "fuel.lapRecorded",
+    description:
+      "The player completed a lap whose fuel use counts (issue #1081) — the track store keeps it per car and track; no callout",
+    // Checked against the catalog: this payload is a contract the store folds.
+    data: {
+      track: {
+        sim: "iracing",
+        trackId: 324,
+        trackName: "tsukuba 2kfull",
+        trackConfigName: "2000 Full",
+        trackVersion: "2025.09.30.01",
+        trackLength: "2.05 km",
+        trackLengthM: 2050,
+      },
+      car: { carId: 67, carPath: "mx5 mx52016" },
+      lap: {
+        subSessionId: 0,
+        sessionNum: 0,
+        lap: 7,
+        endedAt: "2026-12-25T18:04:11.512Z",
+        sessionKind: "practice",
+        fuelUsed: 1.183,
+        lapTime: 62.41,
+      },
+    } satisfies SimEventMap["fuel.lapRecorded"]["data"],
   },
   {
     name: "telemetryReadout.requested",

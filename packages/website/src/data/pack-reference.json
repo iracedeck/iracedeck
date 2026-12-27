@@ -484,16 +484,16 @@
       "id": "pit-crew.closing-car-readout",
       "family": null,
       "event": "closingCar.entered",
-      "description": "In a race, the nearest car ahead or behind on the road, unless announced as a faster class, comes within two seconds and its driver's safety rating is 2.50 or more; once until it has been away.",
+      "description": "In a race, the nearest car on the road is within two seconds, its driver rated 1.95 or more: your own class on either side, another class only ahead while you catch it; once until it has been away.",
       "frame": "radio",
       "weight": 10,
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "The car is still the nearest ahead of or behind you, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
+      "speakGate": "The car is still nearest on a side where it is worth a rating, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, any class and any lap, and its driver's safety rating is 2.50 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away, and not for a car just announced as a faster class. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away. A car of another class only counts ahead of you, while you are catching it. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
       "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
       "skip": false,
       "references": {
@@ -517,22 +517,21 @@
       "id": "pit-crew.closing-car-warning",
       "family": null,
       "event": "closingCar.entered",
-      "description": "In a race, the nearest car ahead or behind on the road comes within two seconds and its driver's safety rating is below 2.50; once until it has been away.",
+      "description": "In a race, the nearest car on the road is within two seconds, its driver rated below 1.95: your own class on either side, another class only ahead while you catch it; once until it has been away.",
       "frame": "radio",
       "weight": 49,
       "weightBand": null,
       "queueable": true,
       "interrupt": false,
-      "speakGate": "The car is still the nearest ahead of or behind you, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
+      "speakGate": "The car is still nearest on a side where it is worth a rating, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "The same for a driver whose safety rating is below 2.50, with a warning before the iRating: \"Be careful with that car.\" from 2.00 to 2.49 and \"Their safety rating is low. Watch out.\" below that. It is said for a car already announced as a faster class too, since the rating is news. It waits for the radio and for the spotter like the readout, ahead of it.",
-      "test": "Harness → Closing Car → C license, 2.30, ahead, and A license, 1.60, behind. In-sim: as the readout, with a driver rated below 2.50.",
+      "comment": "The same for a driver whose safety rating is below 1.95, with a warning before the iRating: \"Be careful with that car.\" It waits for the radio and for the spotter like the readout, ahead of it.",
+      "test": "Harness → Closing Car → A license, 1.60, behind. In-sim: as the readout, with a driver rated below 1.95.",
       "skip": false,
       "references": {
         "pools": [
-          "closing-car/careful",
-          "closing-car/low"
+          "closing-car/careful"
         ],
         "vars": [
           "closingCar.irating",
@@ -541,15 +540,7 @@
           "closingCar.side"
         ],
         "conds": [],
-        "cases": [
-          {
-            "name": "closingCar.band",
-            "keys": [
-              "careful",
-              "low"
-            ]
-          }
-        ],
+        "cases": [],
         "includes": [
           "closing-car-identity",
           "closing-car-irating"
@@ -615,16 +606,16 @@
       "id": "pit-crew.faster-class-first",
       "family": null,
       "event": "traffic.fasterClassClosing",
-      "description": "A car of a faster class, or several together, will reach you in about the seconds you set as notice; once per car until it has passed, stayed away for a lap or fallen far back.",
+      "description": "A car of a faster class, or several together, is catching you and is two seconds behind, or about your notice from being right behind; once per car until it has passed or stayed away for a lap.",
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
       "queueable": true,
       "interrupt": true,
-      "speakGate": "Dropped if less than about ten seconds would be left when you hear the time.",
+      "speakGate": "Dropped if the car would be with you in less than about ten seconds.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car approaching. Two cars in between. With us in about fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "comment": "A car of a faster class is catching you: that it is coming and how many cars are in between (nothing when there are none), \"Faster car approaching. Two cars in between.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. It names no time, since that can only be guessed at. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
       "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
       "skip": false,
       "references": {
@@ -636,9 +627,7 @@
           "faster-class/first",
           "faster-class/first-group"
         ],
-        "vars": [
-          "fasterClass.arrival"
-        ],
+        "vars": [],
         "conds": [],
         "cases": [
           {
@@ -657,35 +646,6 @@
             ]
           }
         ],
-        "includes": [],
-        "frames": []
-      }
-    },
-    {
-      "id": "pit-crew.faster-class-held-up",
-      "family": null,
-      "event": "traffic.fasterClassClosing",
-      "description": "The faster car will be with you at least eight seconds later than you were told; twice per car at most.",
-      "frame": "radio",
-      "weight": 50,
-      "weightBand": "NORMAL",
-      "queueable": true,
-      "interrupt": true,
-      "speakGate": "Dropped if you did not hear the first call about the car to its end, or if less than about ten seconds would be left when you hear the time.",
-      "endsOn": null,
-      "base": "voice/{voice}",
-      "comment": "The car will be with you later than you were told, by eight seconds or more: \"They've lost time. With us in about twenty seconds.\" It names no number of cars.",
-      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
-      "skip": false,
-      "references": {
-        "pools": [
-          "faster-class/lost-time"
-        ],
-        "vars": [
-          "fasterClass.arrival"
-        ],
-        "conds": [],
-        "cases": [],
         "includes": [],
         "frames": []
       }
@@ -729,7 +689,7 @@
       "id": "pit-crew.faster-class-update",
       "family": null,
       "event": "traffic.fasterClassClosing",
-      "description": "Fewer cars are in between you and the faster car than you were last told, for at least a second and a half; nobody in between is called only while the car is ten seconds or more away.",
+      "description": "Fewer cars are in between you and the faster car than you were last told, for at least a second and a half; nobody in between is called only when the last call is at least four seconds away.",
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
@@ -6338,7 +6298,7 @@
       },
       {
         "name": "closingCar.safetyRating",
-        "description": "The driver's safety rating as one whole phrase, drawn from the safety-rating group and named in tenths: safety-rating/31 is \"safety rating three point one.\", safety-rating/6 is \"safety rating zero point six.\" Cut, never rounded, so 2.49 is two point four and always sounds as low as closingCar.band judges it.",
+        "description": "The driver's safety rating as one whole phrase, drawn from the safety-rating group and named in tenths: safety-rating/31 is \"safety rating three point one.\", safety-rating/6 is \"safety rating zero point six.\" Cut, never rounded, so 2.49 is two point four.",
         "usedBy": [
           "pit-crew.closing-car-readout",
           "pit-crew.closing-car-warning"
@@ -6357,14 +6317,6 @@
         "description": "The name of the corner the driver is approaching, drawn from the corner-names group (one clip per corner, named by its slug — corner-names/eau-rouge, corner-names/turn-5). Nothing when the voice has no clip for that corner, which skips the callout rather than half-saying it.",
         "usedBy": [
           "pit-crew.corner-name-approaching"
-        ]
-      },
-      {
-        "name": "fasterClass.arrival",
-        "description": "In how many seconds the faster car is with you, as estimated for the moment you hear it: ten to thirty, in steps of five, drawn from the faster-class group's pool for that number (faster-class/arrival-15). Nothing on an update and on the last call, which name no time.",
-        "usedBy": [
-          "pit-crew.faster-class-first",
-          "pit-crew.faster-class-held-up"
         ]
       },
       {
@@ -6988,7 +6940,7 @@
       },
       {
         "name": "fasterClass.firstCallHeard",
-        "description": "You have heard the first call about this car. Always true on an update and on a held-up line. On the last call it is false for a car that was close when the engineer first saw it, so that line can name what is coming.",
+        "description": "You have heard the first call about this car. Always true on an update. On the last call it is false for a car that was close when the engineer first saw it, so that line can name what is coming.",
         "usedBy": []
       },
       {
@@ -7268,18 +7220,6 @@
         "usedBy": [
           "pit-crew.caution-lineup-changed",
           "pit-crew.caution-one-to-go"
-        ]
-      },
-      {
-        "name": "closingCar.band",
-        "description": "How the driver's safety rating is judged, by its exact value.",
-        "keys": {
-          "plain": "The safety rating is 2.50 or more.",
-          "careful": "The safety rating is from 2.00 to 2.49.",
-          "low": "The safety rating is below 2.00."
-        },
-        "usedBy": [
-          "pit-crew.closing-car-warning"
         ]
       },
       {
@@ -27897,18 +27837,6 @@
           ],
           "viaVar": [],
           "playedBy": null
-        },
-        {
-          "base": "low",
-          "texts": [
-            "Their safety rating is low. Watch out."
-          ],
-          "takes": 1,
-          "usedBy": [
-            "pit-crew.closing-car-warning"
-          ],
-          "viaVar": [],
-          "playedBy": null
         }
       ]
     },
@@ -33736,66 +33664,6 @@
       "group": "faster-class",
       "lines": [
         {
-          "base": "arrival-10",
-          "texts": [
-            "With us in about ten seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.arrival"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "arrival-15",
-          "texts": [
-            "With us in about fifteen seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.arrival"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "arrival-20",
-          "texts": [
-            "With us in about twenty seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.arrival"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "arrival-25",
-          "texts": [
-            "With us in about twenty five seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.arrival"
-          ],
-          "playedBy": null
-        },
-        {
-          "base": "arrival-30",
-          "texts": [
-            "With us in about thirty seconds."
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [
-            "fasterClass.arrival"
-          ],
-          "playedBy": null
-        },
-        {
           "base": "between-none",
           "texts": [
             "No cars in between now."
@@ -33910,18 +33778,6 @@
           "takes": 3,
           "usedBy": [
             "pit-crew.faster-class-last"
-          ],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "lost-time",
-          "texts": [
-            "They've lost time."
-          ],
-          "takes": 1,
-          "usedBy": [
-            "pit-crew.faster-class-held-up"
           ],
           "viaVar": [],
           "playedBy": null

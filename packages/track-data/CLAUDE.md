@@ -1,13 +1,16 @@
 # @iracedeck/track-data
 
-Two kinds of track data, kept apart. Zero runtime dependencies, and no IO: nothing here reads a file or the clock.
+Three kinds of track data, kept apart. Zero runtime dependencies, and no IO: nothing here reads a file or the clock.
 
 - **Corner markers** — bundled from Lovely Sim Racing, keyed by `WeekendInfo.TrackName` (`corner-data.ts`, `corners.iracing.ts`, `normalize.ts`).
 - **Pit-lane landmarks** — the pure model of the four pit-lane positions learned from live telemetry (`pit-lane-landmarks.ts`, #1112), and the sim-neutral learner over it (`pit-lane-learner.ts`). Learned values are not Lovely data and carry none of its licence terms.
+- **Fuel laps** — the pure model of the player's fuel use per car at a track (`fuel-history.ts`, #1081), and when a translator asks the store for it (`fuel-history-seed.ts`).
+
+`load-retry.ts` is the back-off both loads share while the store cannot read a file.
 
 ## License
 
-The corner data is CC BY-NC-SA 4.0 and used with permission (#888). Attribution is a condition of that grant: the credits in `CORNER_DATA_ATTRIBUTION` (`src/attribution.ts`, whose comment lists the grant's terms) are never removed from the Property Inspector or the website docs. The grant covers the corner markers only; never mix learned landmarks into the Lovely snapshot or its attribution.
+The corner data is CC BY-NC-SA 4.0 and used with permission (#888). Attribution is a condition of that grant: the credits in `CORNER_DATA_ATTRIBUTION` (`src/attribution.ts`, whose comment lists the grant's terms) are never removed from the Property Inspector or the website docs. The grant covers the corner markers only; never mix learned landmarks or fuel laps into the Lovely snapshot or its attribution.
 
 ## Refreshing the data
 
@@ -38,3 +41,12 @@ Everything about learning that is not reading telemetry lives here, so a second 
 - **Seeds need no logic of their own.** A seeded landmark ships as an ordinary record with `origin: "seeded"` and a synthetic window (keys `seed:<n>`, old `at` values), so it publishes under the ordinary rule and local samples displace it oldest-first; the origin is kept on fold.
 - **The upload is a projection, not the file.** The later shared upload drops `window[].key` and coarsens or drops `window[].at`, since together they identify the session and the driver; the local file keeps them only for the two-process merge (duplicate detection and ordering).
 - **The constants are reasoned defaults, to be tuned on captures**, not settings.
+
+## Fuel laps
+
+Design: `docs/superpowers/specs/2026-09-01-issue-1081-fuel-history-persistence.md`. A translator decides whether a lap may count; this module says what a stored lap is and which are kept.
+
+- **`foldFuelLap(section, car, lap)`** is the only way a lap enters the section: refused when malformed, a duplicate (same `subSessionId`, `sessionNum` and `lap`, ended within `FUEL_LAP_DUPLICATE_WINDOW_MS`; an offline subsession is always 0, so the numbers alone repeat) or older than every lap of a full history. Each car keeps its `FUEL_HISTORY_CAP` newest laps by `endedAt`, which is also the live tracker's buffer length (`FUEL_LAP_HISTORY_CAP` is derived from it). Changing the cap needs a `FUEL_SECTION_VERSION` bump.
+- **Cars are keyed by the sim's car id**; `carPath` is kept for whoever reads or re-keys the file. `sessionKind` is stored and never read, so a later version can prefer race laps without discarding history. Unknown keys are kept at every level.
+- **`loadFuelHistorySeed(seed, identity, loader, now)`** asks the loader once per car and track. A translator replaces the seed (`createFuelHistorySeed`) whenever it clears its history, and the next call loads again. The translator reports each lap it publishes with `noteRecordedFuelLap`, so a load that a retry answers leaves those out: they are in its history already.
+- **It is personal driving data and never leaves the machine**: the later shared upload is a projection of the pit-lane section alone.

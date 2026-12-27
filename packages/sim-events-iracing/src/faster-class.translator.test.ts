@@ -35,8 +35,8 @@ describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
         { carIdx: 1, call: "update", carsBetween: 0, followers: [], firstCallId: 1 },
         { carIdx: 1, call: "last", carsBetween: 0, followers: [], firstCallId: 1 },
       ]);
-      // Alongside at 100 s: the first call at 80, 5 s behind and with the third car in between.
-      expect(calls[0]!.arrivalSeconds).toBeCloseTo(20, 0);
+      // Alongside at 100 s: the first call a little before 80, 5 s behind and with the third car in between.
+      expect(calls[0]!.arrivalSeconds).toBeCloseTo(20.7, 0);
       // About six, a moment later: it must stay due for a fifth of a second.
       expect(calls[2]!.arrivalSeconds).toBeGreaterThan(5);
       expect(calls[2]!.arrivalSeconds).toBeLessThanOrEqual(6);
@@ -50,7 +50,7 @@ describe("traffic.fasterClassClosing through handleTick (issue #1119)", () => {
 
     drive(0, 72);
     expect(calls).toMatchObject([{ carIdx: 1, call: "first" }]);
-    expect(calls[0]!.arrivalSeconds).toBeCloseTo(30, 0);
+    expect(calls[0]!.arrivalSeconds).toBeCloseTo(30.7, 0);
   });
 
   it("does not call a car again after a replay glance", () => {

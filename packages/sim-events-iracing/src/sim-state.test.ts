@@ -269,6 +269,9 @@ function validLap(lapNumber: number, fuelUsed: number, lapTime: number): FuelLap
     isInLap: false,
     wasTowed: false,
     wasCaution: false,
+    wasPreGreen: false,
+    isPostRaceLap: false,
+    isQualifyingLap: false,
   };
 }
 
@@ -602,14 +605,17 @@ describe("readSimState — the laps-of-fuel-left figure", () => {
   });
 
   it("explains a suppressed Lone Qualify warning by the session's own lap counter (issue #1702)", () => {
-    const { controller } = start({
-      SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Lone Qualify" }] },
+    const session = (SessionType: string) => ({
+      SessionInfo: { Sessions: [{ SessionNum: 0, SessionType }] },
       DriverInfo: { DriverCarIdx: 0 },
     });
+    const { controller } = start(session("Practice"));
     // A lap counter and a running clock: only the counter is compared.
     const limits = { SessionLapsRemainEx: 3, SessionTimeRemain: 400 };
 
+    // Driven in practice: a qualifying lap never counts (issue #1081).
     driveTwoValidLaps(controller, limits);
+    controller.__setSessionInfo(session("Lone Qualify"));
     controller.__tick(telemetry({ Lap: 4, LapDistPct: 0.55, SessionTime: 210, FuelLevel: 20, ...limits }));
 
     // Count 9 is inside the spoken band, but 20 / 1.95 = 10.3 laps cover the

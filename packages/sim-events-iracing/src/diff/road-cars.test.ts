@@ -298,6 +298,18 @@ describe("stepRoadCars: faster classes behind", () => {
     expect(road.live?.fasterBehind[0]?.classClosingRate).toBeCloseTo(12 / 88, 5);
   });
 
+  it("tells the player's own class from another, on either side", () => {
+    const cars = [steady(0.5), steady(0.53), steady(0.46)];
+    const ownClass = (...classes: number[]): (boolean | undefined)[] => {
+      const { live } = new Road({ cars, classes }).to(20);
+
+      return [live?.ahead?.isOwnClass, live?.behind?.isOwnClass];
+    };
+
+    expect(ownClass(SLOW, SLOW, FAST)).toEqual([true, false]);
+    expect(ownClass(SLOW, FAST, SLOW)).toEqual([false, true]);
+  });
+
   it("has none when the player drives the fastest class", () => {
     const road = new Road({ cars: [steady(0.5), steady(0.45)], classes: [FAST, SLOW] }).to(20);
 
