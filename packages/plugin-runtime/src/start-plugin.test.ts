@@ -103,6 +103,7 @@ function expectedOrder(withExtension: boolean): string[] {
     // 2 initTrackStore (#1112)
     "initializeTrackStore",
     "initializeEventBus().subscribe", // pitLane.landmarkLearned
+    "initializeEventBus().subscribe", // fuel.lapRecorded
     // 3 initSim
     "createIracingTranslatorOptions", // the six settings-backed options, built by the wiring (#1378)
     "initializeSimEventsIracing",
@@ -618,6 +619,7 @@ describe("startPlugin (#1349)", () => {
     expect(translatorOptions).toHaveLength(1);
     expect(Object.keys(translatorOptions[0]).sort()).toEqual([
       "getFuelLapsLeftMarginLaps",
+      "loadFuelLaps",
       "loadPitLaneLandmarks",
       "trafficRejoin",
     ]);

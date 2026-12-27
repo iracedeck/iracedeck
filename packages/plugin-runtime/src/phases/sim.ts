@@ -61,15 +61,17 @@ export function initSim(core: Core, trackData: TrackData): Sim {
   // settings-backed options — the fuel margin, the corner lead, the gap
   // threshold and consistency gate, the opponent-flag opt-ins and range —
   // are built by the Race Engineer's wiring (#1378), so the scenario harness
-  // runs the same ones. Beside them, the pit-lane landmark learner's reader
-  // (#1112): the translator does no file IO, so it seeds each track's learned
-  // landmarks from the track store the previous phase built, at the first live
-  // tick of a track and again after a session change or a disconnect. And the
+  // runs the same ones. Beside them, the track store's two readers: the
+  // translator does no file IO, so it seeds each track's learned pit-lane
+  // landmarks (#1112) and each car's fuel laps there (#1081) from the store the
+  // previous phase built, at the first live tick of a track and again after a
+  // session change or a disconnect. And the
   // rejoin detector's development flag (#1113): off in every release build, so
   // it never runs there.
   initializeSimEventsIracing(core.bus, core.controller, core.adapter.createLogger("SimEventsIracing"), {
     ...createIracingTranslatorOptions(),
     loadPitLaneLandmarks: (track) => trackData.store.load(track),
+    loadFuelLaps: (track, car) => trackData.store.loadFuelLaps(track, car),
     trafficRejoin: core.features.trafficRejoin === true,
   });
 
