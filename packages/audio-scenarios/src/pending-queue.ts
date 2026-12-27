@@ -155,15 +155,20 @@ export class PendingQueue<F> {
   ordered(): readonly QueuedFire<F>[] {
     const out: QueuedFire<F>[] = [];
     const visit = (e: QueuedFire<F>): void => {
-      // A follower of two waiting fires of one contract (a `null` group) is listed once.
       if (out.includes(e)) return;
 
       out.push(e);
+
+      // Two waiting fires of one contract (a `null` group) are both leaders: a follower comes after the last of them.
+      if (this.entries.some((x) => x.id === e.id && !out.includes(x))) return;
 
       for (const f of this.entries.filter((x) => x.after === e.id).sort((a, b) => a.seq - b.seq)) visit(f);
     };
 
     for (const root of this.roots().sort(byPriority)) visit(root);
+
+    // Only a `queueBehind` cycle leaves any out: a leader that waits behind its own follower.
+    for (const rest of [...this.entries].sort(byPriority)) visit(rest);
 
     return out;
   }
@@ -343,9 +348,11 @@ export class PendingQueue<F> {
     return false;
   }
 
-  /** Remove one entry; its followers become roots. */
+  /** Remove one entry; its followers become roots, unless another fire of its contract still waits for them to follow. */
   private removeEntry(e: QueuedFire<F>): void {
     this.entries = this.entries.filter((x) => x !== e);
+
+    if (this.has(e.id)) return;
 
     for (const f of this.entries) if (f.after === e.id) f.after = null;
   }

@@ -1128,7 +1128,7 @@ export type SimEventMap = {
   "traffic.pitExit": SimEvent<"traffic.pitExit", TrafficPitExit>;
   /**
    * A car of a faster class is coming up behind the player on the road (issue
-   * #1119): once before it arrives, by the driver's notice or two seconds
+   * #1119): once before it arrives, by the driver's notice or three seconds
    * behind, for it and the cars arriving with it; again when fewer cars are in
    * between; and once as it gets there, whether or not it was called before. Not again for the same car until it has passed, or has stayed out
    * of reach for a full lap. Never while the player is on pit road or barely
