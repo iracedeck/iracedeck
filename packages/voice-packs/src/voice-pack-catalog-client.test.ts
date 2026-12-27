@@ -104,6 +104,29 @@ describe("fetchVoicePackCatalog", () => {
     });
   });
 
+  describe("where the answer came from, after redirects (#2099)", () => {
+    const from = (finalUrl: string) => {
+      const response = new Response(JSON.stringify(BODY));
+      Object.defineProperty(response, "url", { value: finalUrl });
+
+      return { response, fetchImpl: vi.fn(async () => response) as unknown as typeof fetch };
+    };
+
+    it("refuses a catalog an https address redirected to http for, unread", async () => {
+      const { response, fetchImpl } = from("http://cdn.example.test/voice-catalog.json");
+
+      expect(await fetchVoicePackCatalog({ fetchImpl })).toEqual({ status: "unknown" });
+      expect(response.bodyUsed).toBe(true);
+    });
+
+    it.each([
+      [VOICE_PACK_CATALOG_URL, "https://cdn.example.test/voice-catalog.json"],
+      ["http://127.0.0.1:8080/voice-catalog.json", "http://127.0.0.1:8080/voice-catalog.json"],
+    ])("reads %s answered from %s", async (url, finalUrl) => {
+      expect((await fetchVoicePackCatalog({ url, fetchImpl: from(finalUrl).fetchImpl })).status).toBe("ok");
+    });
+  });
+
   it("tells a 404 apart, as an address with no catalog", async () => {
     expect(await fetchVoicePackCatalog({ fetchImpl: respondWith(BODY, { status: 404 }) })).toEqual({
       status: "not-found",

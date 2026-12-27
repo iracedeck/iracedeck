@@ -104,6 +104,16 @@ export async function fetchVoicePackCatalog(
       headers: etag === undefined ? undefined : { "If-None-Match": etag },
     });
 
+    // The address asked for is https (or loopback, for the development override),
+    // but `fetch` follows redirects and GitHub always answers with one (#2099).
+    // This document names the hash every archive is checked against, so it is held
+    // to what the downloader holds an archive to. `url` is empty only on a test double.
+    if (url.startsWith("https:") && !(response.url || url).startsWith("https:")) {
+      await response.body?.cancel().catch(() => undefined);
+
+      return { status: "unknown" };
+    }
+
     // Checked before `response.ok`: a 304 is not in the 200–299 range `ok`
     // reports, and it carries no body worth (or safe) reading as JSON.
     if (response.status === 304) return { status: "not-modified" };

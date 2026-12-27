@@ -15,7 +15,11 @@ export {
   type VoiceScriptRead,
 } from "./voice-pack-scanner.js";
 export { VOICE_PACK_PROVENANCE_FILE } from "./voice-pack-constants.js";
-export { preReleaseVoicePackCatalogUrl, resolveVoicePackCatalogUrl } from "./voice-pack-catalog-base.js";
+export {
+  preReleaseVoicePackCatalogUrl,
+  resolveVoicePackCatalogUrl,
+  voicePackCatalogOverrideUrl,
+} from "./voice-pack-catalog-base.js";
 export {
   isVoicePackOfferable,
   parseVoicePackCatalog,

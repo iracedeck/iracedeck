@@ -70,13 +70,16 @@ function isAcceptableBase(url: URL): boolean {
 }
 
 /**
- * The URL to fetch the catalog from, given the raw override value.
+ * The catalog URL the raw override value names, or `undefined` when there is no
+ * override or it is unusable — which an https address equal to the published
+ * one is not (#2099): a pre-release asks its own release first, so naming the
+ * public catalog is then a real choice.
  *
  * Never throws, and never returns anything but a URL under a base that passed
  * {@link isAcceptableBase}. Anything unusable — not a URL, wrong scheme,
  * plaintext to a real host, or carrying a query or fragment — is ignored with a
- * WARN and the published base is used instead. Warn rather than debug because a
- * silently ignored override is a worse debugging experience than no override.
+ * WARN. Warn rather than debug because a silently ignored override is a worse
+ * debugging experience than no override.
  *
  * Only the known filename is ever joined on. A base may legitimately carry a
  * path (`http://127.0.0.1:8080/fixtures`) and may or may not end in a slash, so
@@ -84,11 +87,10 @@ function isAcceptableBase(url: URL): boolean {
  * query or fragment is refused rather than merged, so the value cannot smuggle
  * a different file or append parameters to the request.
  */
-export function resolveVoicePackCatalogUrl(p: { base?: string | undefined; logger?: ILogger } = {}): string {
+export function voicePackCatalogOverrideUrl(p: { base?: string | undefined; logger?: ILogger }): string | undefined {
   const { base, logger } = p;
-  const fallback = `${VOICE_PACK_CATALOG_DEFAULT_BASE}/${VOICE_PACK_CATALOG_FILENAME}`;
 
-  if (typeof base !== "string" || base.trim() === "") return fallback;
+  if (typeof base !== "string" || base.trim() === "") return undefined;
 
   let url: URL;
 
@@ -97,19 +99,19 @@ export function resolveVoicePackCatalogUrl(p: { base?: string | undefined; logge
   } catch {
     logger?.warn("Voice pack catalog override ignored: not a URL");
 
-    return fallback;
+    return undefined;
   }
 
   if (!isAcceptableBase(url)) {
     logger?.warn("Voice pack catalog override ignored: must be https, or http to localhost");
 
-    return fallback;
+    return undefined;
   }
 
   if (url.search !== "" || url.hash !== "") {
     logger?.warn("Voice pack catalog override ignored: must not carry a query or fragment");
 
-    return fallback;
+    return undefined;
   }
 
   // Built from origin + path only, so nothing from the value survives into the
@@ -117,4 +119,9 @@ export function resolveVoicePackCatalogUrl(p: { base?: string | undefined; logge
   const path = url.pathname.replace(/\/+$/, "");
 
   return `${url.origin}${path}/${VOICE_PACK_CATALOG_FILENAME}`;
+}
+
+/** The override's URL, or the published one when there is no usable override. */
+export function resolveVoicePackCatalogUrl(p: { base?: string | undefined; logger?: ILogger } = {}): string {
+  return voicePackCatalogOverrideUrl(p) ?? `${VOICE_PACK_CATALOG_DEFAULT_BASE}/${VOICE_PACK_CATALOG_FILENAME}`;
 }

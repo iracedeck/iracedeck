@@ -771,6 +771,14 @@ describe("where a pre-release asks for its catalog (#2099)", () => {
     expect(asked()).toEqual([`${base}/voice-catalog.json`]);
   });
 
+  it("asks the public catalog alone when the override names it", async () => {
+    const { fetchImpl, asked } = servers({ [OWN]: {}, [PUBLIC]: {} });
+
+    await dev({ fetchImpl, getDevBaseUrl: () => "https://iracedeck.com" }).get();
+
+    expect(asked()).toEqual([PUBLIC]);
+  });
+
   it("still asks its own release first when the override is unusable", async () => {
     const { fetchImpl, asked } = servers({ [OWN]: {}, [PUBLIC]: {} });
 

@@ -139,7 +139,8 @@ export class DevBaseUrl extends HTMLElement {
     note.textContent = state.accepted
       ? "A development override is set, so voice packs are listed from here instead of iracedeck.com. " +
         "Remove _devBaseUrl from the settings file to go back to the published catalog."
-      : `The _devBaseUrl override was rejected, so voice packs are listed from the published catalog above. ` +
+      : `The _devBaseUrl override was rejected, so voice packs are listed as if it were not set: from the published ` +
+        `catalog above, or in a pre-release version from its own release on GitHub first. ` +
         `It must be https, or http to localhost or 127.0.0.1, and carry no query or fragment. ` +
         `Rejected value: ${truncateValue(value)}`;
     this.appendChild(note);

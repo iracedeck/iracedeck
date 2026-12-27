@@ -38,7 +38,7 @@
 import type { VoicePackCatalogState, VoicePackOffer, VoicePackOfferVerdict } from "@iracedeck/app-constants";
 import type { ILogger } from "@iracedeck/logger";
 
-import { preReleaseVoicePackCatalogUrl, resolveVoicePackCatalogUrl } from "./voice-pack-catalog-base.js";
+import { preReleaseVoicePackCatalogUrl, voicePackCatalogOverrideUrl } from "./voice-pack-catalog-base.js";
 import {
   fetchVoicePackCatalog,
   VOICE_PACK_CATALOG_URL,
@@ -203,10 +203,13 @@ export function createVoicePackCatalogService(deps: VoicePackCatalogServiceDeps)
   function catalogAddresses(): string[] {
     if (url !== undefined) return [url];
 
-    const resolved = resolveVoicePackCatalogUrl({ base: getDevBaseUrl?.(), logger });
-    const own = resolved === VOICE_PACK_CATALOG_URL ? preReleaseVoicePackCatalogUrl(getPluginVersion()) : undefined;
+    const override = voicePackCatalogOverrideUrl({ base: getDevBaseUrl?.(), logger });
 
-    return own === undefined ? [resolved] : [own, resolved];
+    if (override !== undefined) return [override];
+
+    const own = preReleaseVoicePackCatalogUrl(getPluginVersion());
+
+    return own === undefined ? [VOICE_PACK_CATALOG_URL] : [own, VOICE_PACK_CATALOG_URL];
   }
 
   /**
