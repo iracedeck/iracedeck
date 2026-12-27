@@ -41,8 +41,9 @@ permissions:
   contents: read
 
 jobs:
+  # On Linux, the one platform whose bytes match the committed entries (#2088).
   pack:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
@@ -80,12 +81,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Only the audio pipeline (and what it depends on) is needed to pack a
-      # voice — not the plugins or the native addons. The build populates the
-      # radio-filter/encode cache the packer reads, so a packed clip is
-      # byte-identical to a shipped one.
-      - name: Build audio assets
-        run: pnpm exec turbo run build --filter=@iracedeck/audio-assets
+      # The packer needs only the callout-script grammar built — not the plugins
+      # or the native addons. It processes the clips itself.
+      - name: Build the callout-script grammar
+        run: pnpm exec turbo run build --filter=@iracedeck/callout-script
 
       - name: Pack, verify, and publish when asked
         env:

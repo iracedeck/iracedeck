@@ -14,6 +14,7 @@ import {
 } from "@iracedeck/callout-script";
 import { createVoicePackFileSystem, scanVoicePacks, VoicePackCatalogEntrySchema } from "@iracedeck/voice-packs";
 import { unzipSync } from "fflate";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -1142,6 +1143,40 @@ describe("packVoice", () => {
       }),
     ).rejects.toThrow(/pack "testvoice": voice "testvoice" is listed more than once in voices/);
     expect(existsSync(path.join(outDir, "testvoice"))).toBe(false);
+  });
+});
+
+describe("the platform guard (#2088)", () => {
+  // The real script in a child that believes it is on Windows. The id is no
+  // pack, so a run the guard lets through stops at once instead of encoding.
+  // A plain Node child gets none of Vitest's source aliases: it loads the
+  // built `@iracedeck/callout-script`, so the packages must have been built.
+  const runOnWindows = (...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      [
+        "--import",
+        'data:text/javascript,Object.defineProperty(process,"platform",{value:"win32"})',
+        url.fileURLToPath(new URL("../scripts/pack-voice.mjs", import.meta.url)),
+        "no-such-pack",
+        ...args,
+      ],
+      { encoding: "utf8" },
+    );
+
+  it("refuses to write the committed files off Linux, before it looks at a pack", () => {
+    const { status, stderr } = runOnWindows();
+
+    expect(status).toBe(1);
+    expect(stderr).toMatch(/linux x64 only.*--no-catalog or --stage-only/);
+    expect(stderr).not.toContain("no-such-pack");
+  });
+
+  it.each(["--no-catalog", "--stage-only"])("lets %s run anywhere", (flag) => {
+    const { stderr } = runOnWindows(flag);
+
+    expect(stderr).not.toContain("linux x64 only");
+    expect(stderr).toContain("no-such-pack");
   });
 });
 

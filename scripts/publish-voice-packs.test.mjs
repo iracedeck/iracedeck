@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -172,6 +173,20 @@ async function failure(promise) {
 const RELEASE_MISSING = { view: { ok: false, stdout: "", stderr: "release not found" } };
 const releaseWith = (assets, { isDraft = false } = {}) => ({
   view: { ok: true, stdout: JSON.stringify({ assets, isDraft }) },
+});
+
+describe("the platform guard (#2088)", () => {
+  it("refuses to run off Linux, before it packs anything", () => {
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ["--import", 'data:text/javascript,Object.defineProperty(process,"platform",{value:"win32"})', scriptPath],
+      { encoding: "utf8" },
+    );
+
+    expect(status).toBe(1);
+    expect(stderr).toContain("linux x64 only");
+    expect(stdout).toBe("");
+  });
 });
 
 describe("parseArgs", () => {

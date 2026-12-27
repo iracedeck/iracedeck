@@ -242,7 +242,7 @@ describe("PIPELINE_IDENTITY — the cache key and the record's pipeline digest",
   it("changes the cache key with the ffmpeg-static version, as with the filter and the encode args", () => {
     const current = pipelineCacheKey();
 
-    expect(current).toBe(pipelineIdentityHash().slice(0, 8));
+    expect(current).toBe(`${pipelineIdentityHash().slice(0, 8)}-${process.platform}-${process.arch}`);
     expect(pipelineCacheKey({ ...PIPELINE_IDENTITY, ffmpegStatic: "0.0.0-other" })).not.toBe(current);
     expect(pipelineCacheKey({ ...PIPELINE_IDENTITY, filter: `${PIPELINE_IDENTITY.filter},volume=0dB` })).not.toBe(
       current,
@@ -250,6 +250,16 @@ describe("PIPELINE_IDENTITY — the cache key and the record's pipeline digest",
     expect(pipelineCacheKey({ ...PIPELINE_IDENTITY, encodeArgs: [...PIPELINE_IDENTITY.encodeArgs, "-q"] })).not.toBe(
       current,
     );
+  });
+
+  // #2088: one checkout can be used from Windows and from WSL, whose ffmpeg
+  // builds give different bytes, so neither may serve the other's clips.
+  it("keeps each platform's clips in a cache of their own, under the same pipeline identity", () => {
+    const linux = pipelineCacheKey(PIPELINE_IDENTITY, { platform: "linux", arch: "x64" });
+    const windows = pipelineCacheKey(PIPELINE_IDENTITY, { platform: "win32", arch: "x64" });
+
+    expect(linux).not.toBe(windows);
+    expect(linux.slice(0, 8)).toBe(windows.slice(0, 8));
   });
 
   // #1657: the normalization is a pipeline input like the filter, so a new

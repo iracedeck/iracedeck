@@ -77,8 +77,14 @@ export declare const PIPELINE_IDENTITY: Readonly<PipelineIdentity>;
 /** The sha-256 (hex) of `identity` as sorted-key JSON — the pack record's `inputs.pipeline`. */
 export declare function pipelineIdentityHash(identity?: PipelineIdentity): string;
 
-/** The processed-clip cache directory name under `.cache/`: the first eight hex digits of `pipelineIdentityHash`. */
-export declare function pipelineCacheKey(identity?: PipelineIdentity): string;
+/**
+ * The processed-clip cache directory name under `.cache/`: the first eight hex digits of `pipelineIdentityHash`, then
+ * the host's platform and architecture, since ffmpeg's bytes differ per platform (#2088).
+ */
+export declare function pipelineCacheKey(
+  identity?: PipelineIdentity,
+  host?: { platform: string; arch: string },
+): string;
 
 /**
  * The integrated loudness an `ebur128` summary in ffmpeg's stderr reports
@@ -182,13 +188,6 @@ export declare function processAndCopyAudioAssetsPlugin(options: { sdPlugin: str
   name: string;
   generateBundle: () => Promise<void>;
 };
-
-export type PrebuildAudioAssetCacheOptions = {
-  logger?: (message: string) => void;
-  warn?: LoudnessWarn;
-};
-
-export declare function prebuildAudioAssetCache(options?: PrebuildAudioAssetCacheOptions): Promise<void>;
 
 export declare function wipeProcessedCache(): Promise<void>;
 

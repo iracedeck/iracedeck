@@ -130,7 +130,6 @@ const SKIP_DIRS = new Set(["node_modules", "dist", ".turbo"]);
 // `rollup -c` would otherwise shrink check B to nothing while it stayed green.
 const EXPECTED_WALKED_TASKS = [
   "//#generate:changelog-data",
-  "@iracedeck/audio-assets#build",
   "@iracedeck/audio-native#build",
   "@iracedeck/iracing-native#build",
   "@iracedeck/iracing-plugin-mirabox#build",

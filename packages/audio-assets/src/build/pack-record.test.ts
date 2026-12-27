@@ -337,7 +337,7 @@ describe("the record file", () => {
       released: { version: "1.2.3", sha256: SHA_A },
     });
 
-    expect(Object.keys(record)).toEqual(["id", "version", "sha256", "inputs", "released"]);
+    expect(Object.keys(record)).toEqual(["id", "version", "sha256", "packedOn", "inputs", "released"]);
     expect(Object.keys(record.inputs)).toEqual(["pipeline", "archiveFormat", "manifest", "voices"]);
     expect(Object.keys(record.inputs.voices.testvoice!)).toEqual(["clips", "clipsSha256", "script"]);
 
@@ -545,6 +545,34 @@ describe("checkPackRecords", () => {
 
       expect(parts(missing)).toEqual(["entry"]);
       expect(missing[0]!.message).toBe("testvoice: no catalog/testvoice.json");
+    });
+  });
+
+  // #2088: ffmpeg's bytes differ per platform, and the release packs on Linux.
+  describe("rule 2 — the platform the archive was made on", () => {
+    it("refuses a record that does not say, naming the platform to pack on", () => {
+      const { roots, writeRecord } = fixture();
+      writeRecord({ packedOn: undefined });
+
+      const problems = checkPackRecords({ packs: [PACK], ...roots });
+
+      expect(parts(problems)).toEqual(["packedOn"]);
+      expect(problems[0]!.fix).toContain("on linux-x64, run `pnpm");
+    });
+
+    it("refuses one made on another platform", () => {
+      const { roots, writeRecord } = fixture();
+      writeRecord({ packedOn: { platform: "win32-x64", sha256: SHA_A } });
+
+      expect(parts(checkPackRecords({ packs: [PACK], ...roots }))).toEqual(["packedOn"]);
+    });
+
+    it("refuses what git merges from a branch whose packer predates the field: a new archive, the old packedOn", () => {
+      const { roots, writeRecord, writeEntry } = fixture();
+      writeRecord({ sha256: SHA_B });
+      writeEntry(SHA_B);
+
+      expect(parts(checkPackRecords({ packs: [PACK], ...roots }))).toEqual(["packedOn"]);
     });
   });
 
@@ -761,7 +789,11 @@ describe("checkPackRecords", () => {
     it("fails a changed sha256 under the released version — entry and record agreeing with each other is not enough", () => {
       const { roots, writeRecord, writeEntry } = fixture();
 
-      writeRecord({ sha256: SHA_B, released: { version: "1.2.3", sha256: SHA_A } });
+      writeRecord({
+        packedOn: { platform: "linux-x64", sha256: SHA_B },
+        sha256: SHA_B,
+        released: { version: "1.2.3", sha256: SHA_A },
+      });
       writeEntry(SHA_B);
 
       const problems = checkPackRecords({ packs: [PACK], ...roots });
