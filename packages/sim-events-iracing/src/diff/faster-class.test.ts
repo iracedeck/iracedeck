@@ -4,13 +4,16 @@ import { silentLogger } from "@iracedeck/logger";
 import { describe, expect, it, vi } from "vitest";
 
 import { createFasterClassState, type RoadCar } from "../state.js";
-import { diffFasterClass, FASTER_CLASS_MAX_SLIPS, type FasterClassContext } from "./faster-class.js";
+import { diffFasterClass, type FasterClassContext } from "./faster-class.js";
 
 const LAP = 90;
 const PLAYER = 0;
 
 /** The faster class gains a second in ten, so a car this many seconds from arriving is a tenth of that behind. */
 const RATE = 0.1;
+
+/** Twice that pace, where the driver's notice comes before the car is three seconds behind. */
+const QUICK = 0.2;
 
 type CarInput = {
   carIdx: number;
@@ -22,7 +25,7 @@ type CarInput = {
 };
 
 /** Drives the diff on scripted cars and collects what it publishes. */
-function driver(noticeSeconds = 15, logger: ILogger = silentLogger) {
+function driver(noticeSeconds = 15, logger: ILogger = silentLogger, rate = RATE) {
   const slice = createFasterClassState();
   const calls: string[] = [];
   const at: number[] = [];
@@ -41,7 +44,7 @@ function driver(noticeSeconds = 15, logger: ILogger = silentLogger) {
     const player = 0.5;
     const dists = [player];
 
-    for (const { carIdx, eta } of cars ?? []) dists[carIdx] = player - (eta * RATE) / LAP;
+    for (const { carIdx, eta } of cars ?? []) dists[carIdx] = player - (eta * rate) / LAP;
 
     for (const [carIdx, ahead] of Object.entries(places)) dists[Number(carIdx)] = (player + ahead + 1) % 1;
 
@@ -56,11 +59,12 @@ function driver(noticeSeconds = 15, logger: ILogger = silentLogger) {
           cars?.map(({ carIdx, eta, between = 0, trend = "closing", leaderCrawling = false }) => ({
             carIdx,
             side: "behind",
-            gapSeconds: eta * RATE,
+            gapSeconds: eta * rate,
             trend,
             approachId: carIdx,
+            isOwnClass: false,
             leaderCrawling,
-            classClosingRate: RATE,
+            classClosingRate: rate,
             carsBetween: between,
           })) ?? null,
         playerLapTime: LAP,
@@ -76,9 +80,13 @@ function driver(noticeSeconds = 15, logger: ILogger = silentLogger) {
         at.push(t);
         ids.push(firstCallId);
         calls.push(
-          [carIdx, call, Math.round(arrivalSeconds), `between ${carsBetween}`, ...followers.map((i) => `+${i}`)].join(
-            " ",
-          ),
+          [
+            carIdx,
+            call,
+            Math.round(arrivalSeconds),
+            `between ${carsBetween}`,
+            ...followers.map((follower) => `+${follower}`),
+          ].join(" "),
         );
       },
       logger,
@@ -108,11 +116,12 @@ function driver(noticeSeconds = 15, logger: ILogger = silentLogger) {
 
 describe("diffFasterClass (issue #1119)", () => {
   it("calls a car once ahead of the notice and once as it gets there", () => {
-    const { approach, calls, at, ids } = driver();
+    const { approach, calls, at, ids } = driver(15, silentLogger, QUICK);
 
     approach(0, 60);
-    expect(calls).toEqual(["1 first 20 between 0", "1 last 7 between 0"]);
-    expect(at[0]).toBeCloseTo(40, 0);
+    expect(calls).toEqual(["1 first 21 between 0", "1 last 6 between 0"]);
+    // The notice before the last call.
+    expect(at[1]! - at[0]!).toBeCloseTo(15, 0);
     expect(ids).toEqual([1, 1]);
   });
 
@@ -120,7 +129,7 @@ describe("diffFasterClass (issue #1119)", () => {
     const { approach, calls } = driver(25);
 
     approach(0, 40, 25, { between: 2 });
-    expect(calls).toEqual(["1 first 30 between 2"]);
+    expect(calls).toEqual(["1 first 32 between 2"]);
   });
 
   it.each(["steady", "opening", null] as const)("makes no first call about a car whose trend is %s", (trend) => {
@@ -138,15 +147,56 @@ describe("diffFasterClass (issue #1119)", () => {
     expect(ids).toEqual([null]);
   });
 
+  describe("a car that gains slowly", () => {
+    const behind = (gapSeconds: number): FasterClassContext["fasterBehind"] => [
+      {
+        carIdx: 1,
+        side: "behind",
+        gapSeconds,
+        trend: "closing",
+        approachId: 1,
+        isOwnClass: false,
+        leaderCrawling: false,
+        carsBetween: 0,
+        classClosingRate: 0.02,
+      },
+    ];
+
+    it("is called three seconds behind, long before the notice", () => {
+      const { tick, calls } = driver();
+
+      tick(0, null, { fasterBehind: behind(3.05) });
+      expect(calls).toEqual([]);
+      tick(1, null, { fasterBehind: behind(2.99) });
+      expect(calls).toEqual(["1 first 150 between 0"]);
+    });
+
+    it("is not called again for hovering at the distance of its first call", () => {
+      const { tick, calls } = driver();
+
+      // Called, then half a second further back for longer than a lap, then closing again.
+      for (let t = 0; t <= LAP + 20; t++) tick(t, null, { fasterBehind: behind(t > 5 && t < LAP + 10 ? 3.5 : 2.9) });
+
+      expect(calls).toHaveLength(1);
+    });
+
+    it("gets no first call once it is so close that the last one would follow at once", () => {
+      const { tick, calls } = driver();
+
+      tick(0, null, { fasterBehind: behind(1.15) });
+      expect(calls).toEqual([]);
+    });
+  });
+
   describe("the estimate", () => {
     it("takes the mean of the classes' pace and the closing measured, once there is enough of it", () => {
-      const { run, calls, at } = driver();
+      const { run, calls, at } = driver(25, silentLogger, QUICK);
 
-      // Two seconds behind and closing at half its class's pace: 20 s away by the class, 27 with the measured part.
-      run(0, 60, (t) => [{ carIdx: 1, eta: 30 - t / 2 }]);
-      expect(calls[0]).toBe("1 first 20 between 0");
-      // By the class's pace alone that would have been at 20 s.
-      expect(at[0]).toBeCloseTo(30, 0);
+      // Closing at half its class's pace, so at three quarters of it by the mean.
+      run(0, 60, (t) => [{ carIdx: 1, eta: 45 - t / 2 }]);
+      expect(calls[0]).toBe("1 first 31 between 0");
+      // By the class's pace alone that would have been at 28 s.
+      expect(at[0]).toBeCloseTo(43.5, 0);
     });
 
     it("never takes a car slower than a quarter of its class's pace", () => {
@@ -155,8 +205,8 @@ describe("diffFasterClass (issue #1119)", () => {
       // It lost 0.84 s in fifteen, more than half of what its class gains in that time.
       for (let t = 0; t <= 15; t++) tick(t, [{ carIdx: 1, eta: 0.1 + t * 0.56 }], { finished: true });
 
-      tick(15.4, [{ carIdx: 1, eta: 8.5 }]);
-      expect(calls).toEqual(["1 first 34 between 0"]);
+      tick(15.4, [{ carIdx: 1, eta: 15 }]);
+      expect(calls).toEqual(["1 first 60 between 0"]);
     });
 
     it("measures afresh after a hole in the gaps", () => {
@@ -181,8 +231,8 @@ describe("diffFasterClass (issue #1119)", () => {
       const { run, calls, at } = driver(25);
 
       run(0, 12, (t) => [{ carIdx: 1, eta: 30 - t, between: t < 1 ? 3 : t < 4 ? 2 : 1 }]);
-      expect(calls).toEqual(["1 first 30 between 3", "1 update 23 between 1"]);
-      expect(at[1]).toBeCloseTo(6.7, 1);
+      expect(calls).toEqual(["1 first 30 between 3", "1 update 25 between 1"]);
+      expect(at[1]).toBeCloseTo(5.5, 0);
     });
 
     it("says nothing about a swap that did not last, a number going up, or one still above three", () => {
@@ -193,7 +243,7 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual(["1 first 30 between 6"]);
     });
 
-    it("says that nobody is in between only with ten seconds to go", () => {
+    it("says that nobody is in between only with four seconds to the last call", () => {
       const emptyFrom = (clearAt: number): string[] => {
         const { run, calls } = driver(25);
 
@@ -203,51 +253,57 @@ describe("diffFasterClass (issue #1119)", () => {
       };
 
       expect(emptyFrom(10)).toEqual(["1 first 30 between 1", "1 update 19 between 0"]);
-      expect(emptyFrom(19.5)).toEqual(["1 first 30 between 1"]);
+      // Eleven seconds from arriving, and four from its last call.
+      expect(emptyFrom(17)).toHaveLength(2);
+      expect(emptyFrom(18)).toEqual(["1 first 30 between 1"]);
     });
   });
 
-  describe("a car held up", () => {
-    /** Coming as its class does, then stuck at the same distance from `stuckAt` on. */
-    const stuck =
-      (eta: number, stuckAt: number, extra: Partial<CarInput> = {}) =>
-      (t: number): CarInput[] => [{ carIdx: 1, eta: eta - Math.min(t, stuckAt), ...extra }];
+  describe("a called car that falls back", () => {
+    const spun = { carIdx: 1, eta: 120, trend: "opening" } as const;
 
-    it("is called when it will be eight seconds later than was said, twice at most", () => {
-      const { run, calls, at } = driver();
-
-      run(0, 80, stuck(20, 3));
-      expect(calls[0]).toBe("1 first 20 between 0");
-      expect(calls.slice(1).map((call) => call.split(" ")[1])).toEqual(["heldUp", "heldUp"]);
-      expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(8.9);
-      expect(at[2]! - at[1]!).toBeGreaterThanOrEqual(8.9);
-    });
-
-    it("gets a new first call when it is back from further off than a figure can name", () => {
-      const { run, calls, ids } = driver();
-
-      run(0, 5, (t) => [{ carIdx: 1, eta: 20 - t }]);
-      run(5, 15, () => [{ carIdx: 1, eta: 40, trend: "opening" }]);
-      // Clear of the first approach's measurements.
-      run(60, 90, (t) => [{ carIdx: 1, eta: 100 - t }]);
-      expect(calls).toEqual(["1 first 20 between 0", "1 first 20 between 0"]);
-      expect(ids).toEqual([1, 2]);
-    });
-
-    it("is not called twice for a first call from further off than a figure can name", () => {
-      const { run, calls } = driver(30);
-
-      run(0, 40, (t) => [{ carIdx: 1, eta: 50 - t * 0.9 }]);
-      expect(calls.filter((call) => call.includes("first"))).toHaveLength(1);
-    });
-
-    it("does not get one for a moment further off", () => {
+    it("is not talked about any more", () => {
       const { run, calls } = driver();
 
-      run(0, 5, (t) => [{ carIdx: 1, eta: 20 - t }]);
-      run(5, 9, () => [{ carIdx: 1, eta: 40 }]);
-      run(9, 12, (t) => [{ carIdx: 1, eta: 20 - t }]);
-      expect(calls).toEqual(["1 first 20 between 0"]);
+      run(0, 2, () => [{ carIdx: 1, eta: 20, between: 2 }]);
+      run(2, 8, () => [{ ...spun, between: 2 }]);
+      run(8, 30, () => [{ ...spun, between: 0 }]);
+      expect(calls).toEqual(["1 first 20 between 2"]);
+    });
+
+    it("leaves its call to no car that passes it", () => {
+      const { run, calls } = driver();
+
+      run(0, 2, () => [{ carIdx: 1, eta: 20 }]);
+      run(2, 10, () => [spun, { carIdx: 2, eta: 130 }]);
+      run(10, 12, () => [{ carIdx: 2, eta: 110 }, spun]);
+      run(12, 14, () => [{ carIdx: 2, eta: 19 }, spun]);
+      expect(calls.map((call) => call.slice(0, 7))).toEqual(["1 first", "2 first"]);
+    });
+
+    it("does not silence an update about another car still coming", () => {
+      const { tick, calls } = driver();
+      const car = (carIdx: number, gapSeconds: number, carsBetween: number, trend: RoadCar["trend"] = "closing") => ({
+        carIdx,
+        side: "behind" as const,
+        gapSeconds,
+        trend,
+        approachId: carIdx,
+        isOwnClass: false,
+        leaderCrawling: false,
+        carsBetween,
+        classClosingRate: carIdx === 1 ? 0.02 : 0.5,
+      });
+      const second = (t: number, ...cars: ReturnType<typeof car>[]): void => tick(t, null, { fasterBehind: cars });
+
+      second(0, car(1, 1.9, 1));
+      second(6, car(1, 1.9, 1), car(2, 6, 3));
+      expect(calls).toEqual([expect.stringMatching(/^1 first/), expect.stringMatching(/^2 first/)]);
+
+      // Car 2 spins.
+      for (let t = 7; t < 20; t++) second(t, car(1, 1.8, t < 15 ? 1 : 0), car(2, 25, 3, "opening"));
+
+      expect(calls.slice(2)).toEqual([expect.stringMatching(/^1 update .* 0$/)]);
     });
   });
 
@@ -278,6 +334,7 @@ describe("diffFasterClass (issue #1119)", () => {
             gapSeconds: 1,
             trend: "opening",
             approachId: 1,
+            isOwnClass: false,
             leaderCrawling: false,
             carsBetween: 0,
             ...fast,
@@ -299,16 +356,75 @@ describe("diffFasterClass (issue #1119)", () => {
         gapSeconds,
         trend: "closing" as const,
         approachId: carIdx,
+        isOwnClass: false,
         leaderCrawling: false,
         carsBetween: 0,
         classClosingRate,
       });
       const scene = (gap: number) => ({ fasterBehind: [car(1, gap, 0.01), car(2, 5, 0.25)] });
 
-      tick(0, null, scene(0.76));
+      tick(0, null, scene(0.74));
       expect(calls).toEqual([]);
-      tick(1, null, scene(0.77));
+      tick(1, null, scene(0.76));
       expect(calls).toEqual(["2 first 20 between 0"]);
+    });
+
+    it("holds back the first call of a car right behind one too close for its own", () => {
+      const { tick, calls } = driver();
+      const car = (carIdx: number, gapSeconds: number, carsBetween: number) => ({
+        carIdx,
+        side: "behind" as const,
+        gapSeconds,
+        trend: "closing" as const,
+        approachId: carIdx,
+        isOwnClass: false,
+        leaderCrawling: false,
+        carsBetween,
+        classClosingRate: 0.02,
+      });
+
+      // The last call of car 1 is fifteen seconds away; it would be taken as about car 2.
+      tick(0, null, { fasterBehind: [car(1, 1, 0), car(2, 1.9, 1)] });
+      expect(calls).toEqual([]);
+      tick(15, null, { fasterBehind: [car(1, 0.69, 0), car(2, 1.6, 1)] });
+      expect(calls).toEqual([expect.stringMatching(/^1 last .* \+2$/)]);
+      tick(25, null, { fasterBehind: [car(2, 1.4, 0)] });
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toMatch(/^2 first/);
+    });
+
+    it("holds back another car's first call while its own waits, also with its trend not known", () => {
+      const { tick, calls } = driver();
+      const scene = (eta: number) => [
+        { carIdx: 1, eta, trend: null },
+        { carIdx: 2, eta: 29 },
+      ];
+
+      // Car 1 comes nearer and is due, but the spotter is talking about a car alongside.
+      for (let t = 0; t < 5; t++) tick(t, [{ carIdx: 1, eta: 12 - t, trend: null }]);
+
+      tick(5, scene(6), { carsAlongside: true });
+      expect(calls).toEqual([]);
+      tick(6, scene(6));
+      expect(calls).toEqual([expect.stringMatching(/^1 last/)]);
+    });
+
+    it("does not hold back a car that arrives before the slow one ahead of it has its last call", () => {
+      const { tick, calls } = driver();
+      const car = (carIdx: number, gapSeconds: number, classClosingRate: number) => ({
+        carIdx,
+        side: "behind" as const,
+        gapSeconds,
+        trend: "closing" as const,
+        approachId: carIdx,
+        isOwnClass: false,
+        leaderCrawling: false,
+        carsBetween: 0,
+        classClosingRate,
+      });
+
+      tick(0, null, { fasterBehind: [car(1, 1.1, 0.005), car(2, 3.5, 0.2)] });
+      expect(calls).toEqual([expect.stringMatching(/^2 first/)]);
     });
 
     it("must be due afresh after a hole in the gaps", () => {
@@ -371,11 +487,10 @@ describe("diffFasterClass (issue #1119)", () => {
 
   describe("arming again", () => {
     it("does not repeat for a car hovering around the notice, or following at the same distance", () => {
-      const { run, calls } = driver();
+      const { run, calls } = driver(15, silentLogger, QUICK);
 
       run(0, 400, (t) => [{ carIdx: 1, eta: 16 + 6 * Math.sin(t / 10) }]);
-      // Its arrival swings from ten seconds to far more than a figure can name, which counts as slipping.
-      expect(calls.filter((call) => call.includes("first"))).toHaveLength(FASTER_CLASS_MAX_SLIPS);
+      expect(calls).toEqual([expect.stringMatching(/^1 first/)]);
 
       const following = driver();
 
@@ -440,7 +555,7 @@ describe("diffFasterClass (issue #1119)", () => {
         ].filter(({ eta }) => eta > 0),
       );
       expect(calls).toEqual([
-        "1 first 20 between 0 +2 +3",
+        "1 first 25 between 0 +2 +3",
         "1 last 7 between 0 +2 +3",
         "2 last 7 between 0 +3",
         "3 last 7 between 0",
@@ -457,7 +572,7 @@ describe("diffFasterClass (issue #1119)", () => {
           { carIdx: 2, eta: 124 - t },
         ].filter(({ eta }) => eta > 0),
       );
-      expect(calls.filter((call) => call.includes("first"))).toEqual(["1 first 20 between 0 +2"]);
+      expect(calls.filter((call) => call.includes("first"))).toEqual(["1 first 30 between 0 +2"]);
     });
 
     it("goes on about the group when another of its cars takes the lead", () => {
@@ -471,7 +586,7 @@ describe("diffFasterClass (issue #1119)", () => {
         { carIdx: 2, eta: 29 - t, between: 1 },
         { carIdx: 1, eta: 31 - t, between: 2 },
       ]);
-      expect(calls).toEqual(["1 first 30 between 2 +2", "2 update 22 between 1 +1"]);
+      expect(calls).toEqual(["1 first 30 between 2 +2", "2 update 23 between 1 +1"]);
     });
 
     it("goes on about the car it called while one that had its last call sits behind the player", () => {
@@ -512,7 +627,7 @@ describe("diffFasterClass (issue #1119)", () => {
 
       const second = calls.findIndex((call) => call.startsWith("2 first"));
 
-      expect(at[second]).toBeCloseTo(56, 0);
+      expect(at[second]).toBeCloseTo(52.6, 0);
       expect(calls.slice(second)).toEqual([
         expect.stringMatching(/between 3$/),
         expect.stringMatching(/^2 update .* 2$/),
@@ -537,7 +652,7 @@ describe("diffFasterClass (issue #1119)", () => {
         { carIdx: 5, eta: 30 - t, between: 2 },
         { carIdx: 3, eta: 32 - t, between: 3 },
       ]);
-      expect(calls).toEqual(["5 first 30 between 2 +3", "9 update 21 between 1 +5 +3"]);
+      expect(calls).toEqual(["5 first 30 between 2 +3", "9 update 22 between 1 +5 +3"]);
     });
 
     it("leaves a car that is not closing out of the group, and ends it at a longer gap", () => {
@@ -552,14 +667,14 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual(["1 first 18 between 0 +3"]);
     });
 
-    it("tells a follower's cars in between and delays to nobody", () => {
+    it("tells a follower's cars in between to nobody", () => {
       const { tick, run, calls } = driver();
 
       tick(0, [
         { carIdx: 1, eta: 14 },
         { carIdx: 2, eta: 20, between: 1 },
       ]);
-      // The first has gone into the pits; the second is much later than the first was called for.
+      // The first has gone into the pits; the second has nobody in between any more.
       run(7, 30, () => [{ carIdx: 2, eta: 25, between: 0 }]);
       expect(calls).toEqual(["1 first 14 between 0 +2"]);
     });

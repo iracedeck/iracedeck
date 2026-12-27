@@ -211,12 +211,12 @@ describe("checkShortcutPreconditions", () => {
     expect(refusal).toContain("race");
   });
 
-  it("refuses an overtake or gap shortcut while the mock SDK is disconnected, naming the toggle (#1349)", () => {
+  it("refuses an overtake, gap or closing-car shortcut while the mock SDK is disconnected, naming the toggle (#1349)", () => {
     // The gate these buttons set the car up for reads the translator's latest
     // telemetry, which a disconnected translator never receives: the line
     // would be refused by its own gate while the button looked as if it ran.
     // A session preset does not help, so this holds with one applied.
-    expect(GATED_SHORTCUT_IDS).toHaveLength(14);
+    expect(GATED_SHORTCUT_IDS).toHaveLength(17);
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), {
@@ -234,7 +234,7 @@ describe("checkShortcutPreconditions", () => {
     }
   });
 
-  it("permits an overtake or gap shortcut once the mock SDK is connected, with no session preset but for the two retirement ones (#1874)", () => {
+  it("permits an overtake, gap or closing-car shortcut once the mock SDK is connected, with no session preset but for the two retirement ones (#1874)", () => {
     const retirement = ["overtake-gained-retirement", "overtake-gained-class-retirement"];
 
     for (const id of GATED_SHORTCUT_IDS) {
@@ -730,7 +730,7 @@ describe("POST /api/shortcut/start", () => {
     }
   });
 
-  it("refuses an overtake or gap shortcut with the reason while the mock SDK is disconnected (#1349)", async () => {
+  it("refuses an overtake, gap or closing-car shortcut with the reason while the mock SDK is disconnected (#1349)", async () => {
     // The harness boots disconnected, so this is the first press of the day.
     for (const id of GATED_SHORTCUT_IDS) {
       applyPresetFor(id);
@@ -742,7 +742,7 @@ describe("POST /api/shortcut/start", () => {
     }
   });
 
-  it("permits an overtake or gap shortcut once the mock SDK is connected", async () => {
+  it("permits an overtake, gap or closing-car shortcut once the mock SDK is connected", async () => {
     controller.setConnected(true);
 
     for (const id of GATED_SHORTCUT_IDS) {
