@@ -1011,6 +1011,33 @@ describe("the speak-time gate", () => {
     expect(order).toEqual(["released", "asked"]);
   });
 
+  it("is told of a line that resumes after a clip that did not start, and not of one that replays whole (#1119)", () => {
+    const h = harness();
+    const released = vi.fn();
+    h.define({
+      id: "a",
+      weight: 10,
+      queueable: true,
+      resumable: true,
+      speakGate: { ...gate(h, "a", true)!, release: released },
+    });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+    h.opsFor.set("a", [play("one.mp3"), play("two.mp3")]);
+
+    for (const generation of [1, 0]) {
+      h.fire("a");
+      // The second clip is in flight.
+      Object.assign(h.active()!, { index: 2, bodyRefused: true });
+      h.fire("cutter");
+      // A changed pack makes the first line replay whole.
+      h.generation += generation;
+      h.finish();
+      expect(h.active()!.sourceStart).toBe(generation === 1 ? 0 : 1);
+      h.finish();
+      expect(released).toHaveBeenCalledTimes(generation === 1 ? 0 : 1);
+    }
+  });
+
   it("is told of a line cut in its close when one of its clips did not start (#1119)", () => {
     const h = harness();
     const released = vi.fn();

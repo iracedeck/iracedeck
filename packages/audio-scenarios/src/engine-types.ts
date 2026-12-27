@@ -98,6 +98,8 @@ export type ResumeState = {
    */
   voice: string | null;
   generation: number;
+  /** `ActiveFire.bodyRefused` of the part already played, which a resume does not play again. */
+  bodyRefused?: boolean;
 };
 
 /**

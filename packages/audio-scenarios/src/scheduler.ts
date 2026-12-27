@@ -1287,6 +1287,7 @@ export class Scheduler implements PlaybackListener {
       cutTail: prepared.cutTail,
       ended: false,
       heardBefore: admitted === "heard",
+      bodyRefused: plan.kind === "resume" ? resume?.bodyRefused : undefined,
     });
 
     // A callout heard (#1814): told once per fire, the first time it takes
