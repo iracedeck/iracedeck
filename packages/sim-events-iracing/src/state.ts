@@ -630,6 +630,60 @@ export type RaceDistanceSide = {
   changedTicks: number;
 };
 
+/** One followed pace car: which, where it was first seen, and whether it has driven off from there. */
+export type FollowedPaceCar = {
+  carIdx: number | null;
+  parkedPct: number;
+  moved: boolean;
+};
+
+/** The start behind several pace cars. */
+export type StartPaceCarState = {
+  /** A rolling start with several pace cars is under way, up to the player's own green. */
+  active: boolean;
+  /** The player's own pace car. */
+  own: FollowedPaceCar;
+  /** The first class's pace car, whose place marks where the green is held. */
+  first: FollowedPaceCar;
+  /** How far (laps) the player's pace car still has to the mark; `null` until `GreenHeld` rises. */
+  toMark: number | null;
+  /** The player's pace car's lap distance on the last tick it was read, for {@link StartPaceCarState.toMark}. */
+  lastPct: number;
+  /** The green is held for the player's class. */
+  held: boolean;
+  /** The player's own green has been shown. */
+  greenSeen: boolean;
+  /** Whether the last live tick was in `ParadeLaps`; `null` before the first, and after a replay. */
+  wasParade: boolean | null;
+  /** The player's pace car driving off is still to be reported. */
+  driveOffDue: boolean;
+};
+
+const unfollowed = (): FollowedPaceCar => ({ carIdx: null, parkedPct: 0, moved: false });
+
+export function createStartPaceCarState(): StartPaceCarState {
+  return {
+    active: false,
+    own: unfollowed(),
+    first: unfollowed(),
+    toMark: null,
+    lastPct: 0,
+    held: false,
+    greenSeen: false,
+    wasParade: null,
+    driveOffDue: false,
+  };
+}
+
+/**
+ * Across a replay glance the start is still the same start, so it is kept. A
+ * drive-off still to be reported is not: the pace car may have left meanwhile,
+ * and a late "pace car's moving" is worse than none.
+ */
+export function resetStartPaceCarForReplay(slice: StartPaceCarState): StartPaceCarState {
+  return { ...slice, wasParade: null, driveOffDue: false };
+}
+
 /**
  * What the race distance diff remembers (issue #1974, epic #939,
  * `diff/race-distance.ts`): how far each limit has come down, and whether
@@ -2635,8 +2689,8 @@ export type TranslatorState = {
   // ── Full-course caution (issue #1127) ───────────────────────────────────
   /** Whether the caution diff has seeded its baselines. The first tick never emits. */
   cautionInitialized: boolean;
-  /** Previous-tick pace-car track surface, for the deployed/off edges. `null` until seeded. */
-  cautionPaceCarSurface: number | null;
+  /** Previous-tick pace-car track surface, for the deployed/off edges, and which pace car it was: another one's is no baseline. `null` until seeded. */
+  cautionPaceCarSurface: { carIdx: number | null; surface: number } | null;
   /**
    * Where the current caution has got to. `"none"` when no full-course caution
    * is out. Deliberately NOT seeded from nothing on the diff's first tick — the
@@ -2984,6 +3038,10 @@ export type TranslatorState = {
    * timelines' lineups would be worse.
    */
   rollingStartFollowCarIdx: number | null;
+
+  // ── Start behind several pace cars (issue #ISSUE) ─────────────────────────
+  /** See {@link StartPaceCarState}. Kept across a replay glance by `resetStartPaceCarForReplay`. */
+  startPaceCar: StartPaceCarState;
 
   // ── Pit window open/closed (issue #655) ─────────────────────────────────
   /**
@@ -3958,6 +4016,7 @@ export function createInitialState(): TranslatorState {
     paceLapPaceCarIdx: null,
     onePaceLapToGoFired: false,
 
+    startPaceCar: createStartPaceCarState(),
     rollingStartInitialized: false,
     lastInParadeLaps: false,
 

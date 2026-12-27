@@ -143,15 +143,15 @@ const NO_NEIGHBORS: StandingsNeighbors = { aheadIdx: -1, behindIdx: -1, leaderId
  * `positions` is the 1-based overall rank array indexed by carIdx (`0` =
  * unclassified) — always the canonical live order per
  * `.claude/rules/race-positions.md`, never a local recomputation. Class
- * membership comes from `CarIdxClass`. `excludeIdx` removes the pace car
- * explicitly — the canonical order itself carries no pace-car filter, so
+ * membership comes from `CarIdxClass`. `excluded` removes the pace
+ * cars explicitly — the canonical order itself carries no pace-car filter, so
  * relying on class-id conventions alone is not a guarantee (issue #933).
  */
 export function resolveClassNeighbors(
   positions: readonly number[],
   carIdxClass: number[] | undefined,
   carIdx: number,
-  excludeIdx?: number | null,
+  excluded?: ReadonlySet<number>,
 ): StandingsNeighbors {
   if (!Array.isArray(carIdxClass)) return { ...NO_NEIGHBORS };
 
@@ -173,7 +173,7 @@ export function resolveClassNeighbors(
   let leaderRank = myRank;
 
   for (let i = 0; i < positions.length; i++) {
-    if (i === carIdx || i === excludeIdx) continue;
+    if (i === carIdx || excluded?.has(i)) continue;
 
     const rank = positions[i];
 

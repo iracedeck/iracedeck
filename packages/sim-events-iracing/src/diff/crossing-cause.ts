@@ -85,8 +85,8 @@ export type CrossingFacts = {
 
 /** Which cars can be a crossing at all. */
 export type CrossingScreen = {
-  /** The pace car's index, never a crossing; `null` when unknown. */
-  readonly paceCarIdx: number | null;
+  /** The pace cars (`resolvePaceCars`), never a crossing. */
+  readonly paceCars: ReadonlySet<number>;
   /** `CarIdxClass`, read by the class screen in a multi-class race. */
   readonly carClasses: readonly number[] | undefined;
   /** Whether the race has more than one class: the class screen applies only then. */
@@ -184,7 +184,7 @@ export function carsThatChangedSides(
   const count = Math.min(previousOrder.length, order.length);
 
   for (let carIdx = 0; carIdx < count; carIdx++) {
-    if (carIdx === playerCarIdx || carIdx === screen.paceCarIdx) continue;
+    if (carIdx === playerCarIdx || screen.paceCars.has(carIdx)) continue;
 
     runUnit<never>(noEmit, () => {
       const previousRank = previousOrder[carIdx];
@@ -224,7 +224,7 @@ export function carsAheadUnrankedIn(
   if (!isRanked(playerRank)) return [];
 
   return order.flatMap((rank, carIdx) => {
-    if (carIdx === screen.paceCarIdx || !isRanked(rank) || rank >= playerRank) return [];
+    if (screen.paceCars.has(carIdx) || !isRanked(rank) || rank >= playerRank) return [];
 
     if (isRanked(otherOrder[carIdx])) return [];
 

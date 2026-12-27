@@ -126,7 +126,7 @@ describe("classifyCrossing (#943)", () => {
 describe("a car crossed on its way into the pits (#1728)", () => {
   const ORDER_BEFORE = [2, 0, 0, 1, 0, 0, 0, 0];
   const ORDER_AFTER = [1, 0, 0, 2, 0, 0, 0, 0];
-  const screen: CrossingScreen = { paceCarIdx: null, carClasses: undefined, isMultiClass: false };
+  const screen: CrossingScreen = { paceCars: new Set(), carClasses: undefined, isMultiClass: false };
   const approaching = (): CarPitPlaceTick => ({ ...viewOf("circuit"), approaching: [CAR] });
 
   it("is racing, and awaits its pit entry", () => {
@@ -224,7 +224,7 @@ describe("a car crossed on its way into the pits (#1728)", () => {
 describe("carsAheadUnrankedIn (#1990)", () => {
   /** Ranks by carIdx, the player car 0. */
   const PLAYER_THIRD = [3, 1, 2, 4];
-  const screen: CrossingScreen = { paceCarIdx: null, carClasses: undefined, isMultiClass: false };
+  const screen: CrossingScreen = { paceCars: new Set(), carClasses: undefined, isMultiClass: false };
 
   it("names the cars ahead that the other order does not rank, or is too short to hold", () => {
     expect(carsAheadUnrankedIn([1, 0, 2, 0], PLAYER_THIRD, 0, screen)).toEqual([1]);
@@ -235,7 +235,7 @@ describe("carsAheadUnrankedIn (#1990)", () => {
   it("leaves out the pace car, and a car of another class in a multi-class race", () => {
     const carClasses = [10, 20, 10, 10];
 
-    expect(carsAheadUnrankedIn([1, 0, 0, 0], PLAYER_THIRD, 0, { ...screen, paceCarIdx: 1 })).toEqual([2]);
+    expect(carsAheadUnrankedIn([1, 0, 0, 0], PLAYER_THIRD, 0, { ...screen, paceCars: new Set([1]) })).toEqual([2]);
     expect(carsAheadUnrankedIn([1, 0, 0, 0], PLAYER_THIRD, 0, { ...screen, carClasses, isMultiClass: true })).toEqual([
       2,
     ]);
@@ -249,7 +249,7 @@ describe("carsAheadUnrankedIn (#1990)", () => {
 describe("detectCrossings (#943)", () => {
   const PLAYER = 0;
   const PACE = 7;
-  const screen: CrossingScreen = { paceCarIdx: null, carClasses: undefined, isMultiClass: false };
+  const screen: CrossingScreen = { paceCars: new Set(), carClasses: undefined, isMultiClass: false };
 
   /** An order from the car indices in rank order; a car not listed is unranked (`0`). */
   function order(...carsInRankOrder: number[]): number[] {
@@ -339,7 +339,7 @@ describe("detectCrossings (#943)", () => {
     const previous = order(PACE, CAR, PLAYER);
     const current = order(PLAYER, PACE, CAR);
 
-    expect(detectCrossings(previous, current, PLAYER, { ...screen, paceCarIdx: PACE }, facts())).toEqual([
+    expect(detectCrossings(previous, current, PLAYER, { ...screen, paceCars: new Set([PACE]) }, facts())).toEqual([
       { carIdx: CAR, direction: "gained", cause: "racing" },
     ]);
     // The control: without its index the pace car is a crossing like any car.
@@ -372,7 +372,7 @@ describe("detectCrossings (#943)", () => {
     // A hole: the class of car 2 cannot be read.
     delete classes[2];
 
-    const multi: CrossingScreen = { paceCarIdx: null, carClasses: classes, isMultiClass: true };
+    const multi: CrossingScreen = { paceCars: new Set(), carClasses: classes, isMultiClass: true };
 
     expect(detectCrossings(previous, current, PLAYER, multi, facts()).map((c) => c.carIdx)).toEqual([CAR]);
   });
@@ -382,7 +382,7 @@ describe("detectCrossings (#943)", () => {
 
     classes[1] = -1;
 
-    const single: CrossingScreen = { paceCarIdx: null, carClasses: classes, isMultiClass: false };
+    const single: CrossingScreen = { paceCars: new Set(), carClasses: classes, isMultiClass: false };
     const crossings = detectCrossings(order(1, CAR, PLAYER), order(PLAYER, 1, CAR), PLAYER, single, facts());
 
     expect(crossings.map((c) => c.carIdx)).toEqual([1, CAR]);

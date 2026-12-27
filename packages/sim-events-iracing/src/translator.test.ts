@@ -8976,6 +8976,149 @@ describe("sim-events-iracing translator", () => {
     });
   });
 
+  describe("a multi-class rolling start behind four pace cars (issue #ISSUE)", () => {
+    // The two captured ticks fix the cars, their classes and rows, and where
+    // each class is parked; the drive between them is modelled: each class
+    // leaves in turn at 18 m/s, and the session's own moments are the log's.
+    const { sessionInfo, ticks } = JSON.parse(
+      readFileSync(new URL("./diff/__fixtures__/rolling-start-multiclass-20261227.json", import.meta.url), "utf8"),
+    ) as { sessionInfo: Record<string, unknown>; ticks: Record<string, number[]>[] };
+    const LAP_M = 3773.9;
+    const PITS_PCT = 0.885;
+    const widen = (slots: number[]): number[] => [
+      ...slots.slice(0, 15),
+      ...new Array<number>(49).fill(-1),
+      ...slots.slice(15),
+    ];
+    const parked = widen(ticks[0]!.CarIdxLapDistPct!);
+    // Where each class was when the first snapshot was taken is where it is
+    // parked, so the first class starts from there too.
+    const LEAVES: Record<number, number> = { 4108: 130, 4012: 142, 4015: 154, 74: 166 };
+    const classes = widen(ticks[0]!.CarIdxClass!);
+    const PACE_CLASS: Record<number, number> = { 64: 4108, 65: 4012, 66: 4015, 67: 74 };
+
+    function run(playerCarIdx: number, seconds: readonly number[]): [number, string][] {
+      const controller = createMockController();
+      const bus = getEventBus();
+      const published: [number, string][] = [];
+      let now = 0;
+
+      for (const event of [
+        "rollingStart.pace-car-moving.raised",
+        "rollingStart.lineup.changed",
+        "flag.one-pace-lap-to-go.raised",
+        "flag.green-held.raised",
+        "paceCar.off",
+        "startLight.start-go.raised",
+      ] as const) {
+        bus.subscribe(event, () => published.push([now, event]));
+      }
+
+      initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+      controller.__setSessionInfo({
+        ...sessionInfo,
+        DriverInfo: { ...(sessionInfo.DriverInfo as object), DriverCarIdx: playerCarIdx },
+      });
+
+      const pctAt = (carIdx: number): number => {
+        const from = parked[carIdx]!;
+        const leaves = LEAVES[PACE_CLASS[carIdx] ?? classes[carIdx]!];
+
+        return from < 0 || leaves === undefined ? from : from + (Math.max(0, now - leaves) * 18) / LAP_M;
+      };
+
+      for (now of seconds) {
+        const greenHeld = pctAt(64) >= 0.843;
+        const own = pctAt(playerCarIdx);
+        const green = own >= 0.995;
+        const racing = pctAt(1) >= 0.995;
+        const pct = parked.map((_, carIdx) => pctAt(carIdx) % 1);
+
+        controller.__tick(
+          telemetry({
+            SessionNum: 2,
+            SessionTime: now,
+            SessionState: now < 129 ? SessionState.Warmup : racing ? SessionState.Racing : SessionState.ParadeLaps,
+            SessionFlags:
+              Flags.Servicible |
+              (green ? Flags.StartGo | Flags.Green : Flags.StartHidden) |
+              Flags.OneLapToGreen |
+              (greenHeld ? Flags.GreenHeld : 0),
+            PaceMode: PaceMode.DoubleFileStart,
+            PlayerCarIdx: playerCarIdx,
+            LapDistPct: own % 1,
+            CarIdxLapDistPct: pct,
+            CarIdxPaceLine: widen(ticks[0]!.CarIdxPaceLine!),
+            CarIdxPaceRow: widen(ticks[0]!.CarIdxPaceRow!),
+            CarIdxClass: classes,
+            CarIdxTrackSurface: pct.map((value, carIdx) =>
+              value < 0
+                ? TrkLoc.NotInWorld
+                : carIdx >= 64 && pctAt(carIdx) >= PITS_PCT
+                  ? TrkLoc.AproachingPits
+                  : TrkLoc.OnTrack,
+            ),
+          } as Partial<TelemetryData>),
+        );
+      }
+
+      return published;
+    }
+
+    const seconds = Array.from({ length: 1000 }, (_, i) => 127 + i / 4);
+
+    it("times every start call by the player's own pace car, and gives the last class the first one's notice", () => {
+      const events = run(14, seconds);
+
+      expect(events.map(([, event]) => event)).toEqual([
+        "rollingStart.pace-car-moving.raised",
+        "flag.green-held.raised",
+        "paceCar.off",
+        "startLight.start-go.raised",
+      ]);
+
+      const [moving, held, off, go] = events.map(([t]) => t) as [number, number, number, number];
+
+      // His pace car leaves at 166 s, 37 s after the parade laps begin.
+      expect(moving).toBeGreaterThan(166);
+      expect(moving).toBeLessThan(167);
+      // The mark, then the pits, then his green, each as far apart as for the first class.
+      const [, firstHeld, firstOff, firstGo] = (_resetSimEventsIracing(), run(1, seconds)).map(([t]) => t) as [
+        number,
+        number,
+        number,
+        number,
+      ];
+
+      expect(off - held).toBeCloseTo(firstOff - firstHeld, -1);
+      expect(Math.abs(go - held - (firstGo - firstHeld))).toBeLessThan(3);
+      expect(held - firstHeld).toBeGreaterThan(30);
+    });
+
+    it("keeps the formation running past the first class's green, until the green is held for the player", () => {
+      const formationAfter = (until: number): boolean => {
+        _resetSimEventsIracing();
+        run(
+          14,
+          seconds.filter((t) => t <= until),
+        );
+
+        return isRollingStartFormation();
+      };
+      const heldAt = run(14, seconds).find(([, event]) => event === "flag.green-held.raised")![0];
+
+      expect(formationAfter(heldAt - 1)).toBe(true);
+      expect(formationAfter(heldAt)).toBe(false);
+    });
+
+    it("names no number for any of the pace cars", () => {
+      run(14, seconds.slice(0, 4));
+
+      expect([64, 65, 66, 67].map((carIdx) => getCarNumber(carIdx))).toEqual([null, null, null, null]);
+      expect(getCarNumber(12)).toBe("5");
+    });
+  });
+
   describe("caution catch-up (issue #1168)", () => {
     const PLAYER = 6;
     const PACE = 64;

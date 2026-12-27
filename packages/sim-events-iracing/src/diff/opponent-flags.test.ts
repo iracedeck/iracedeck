@@ -91,7 +91,7 @@ function run(state: TranslatorState, telemetry: MutableField, now: number, opts:
     telemetry as never,
     "sessionInfo" in opts ? (opts.sessionInfo ?? null) : SESSION_INFO,
     opts.player ?? PLAYER,
-    opts.pace ?? null,
+    new Set(opts.pace === null || opts.pace === undefined ? [] : [opts.pace]),
     opts.isRace ?? true,
     opts.preGreen ?? false,
     opts.postRace ?? false,

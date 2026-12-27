@@ -147,7 +147,8 @@ import {
 } from "./diff/opponent-flags.js";
 import { diffOpponentPit } from "./diff/opponent-pit.js";
 import { diffOvertakes } from "./diff/overtakes.js";
-import { diffPaceLaps, resolvePaceCarIdx } from "./diff/pace-laps.js";
+import { resolvePaceCarIdx, resolvePaceCars } from "./diff/pace-cars.js";
+import { diffPaceLaps } from "./diff/pace-laps.js";
 import { type PaceLineup, resolvePaceLineup } from "./diff/pace-lineup.js";
 import { diffPitApproach } from "./diff/pit-approach.js";
 import { diffPitBoxCountdown } from "./diff/pit-box-countdown.js";
@@ -175,6 +176,7 @@ import { diffSectorTimes } from "./diff/sector-times.js";
 import { type StallVisit, updateStallVisit } from "./diff/stall-visit.js";
 import { stepStartGrid } from "./diff/start-grid.js";
 import { diffStartCountdown, diffStartLights } from "./diff/start-lights.js";
+import { isGreenHeldForPlayer, startPaceCarIdx, stepStartPaceCar } from "./diff/start-pace-car.js";
 import { diffStartSettled } from "./diff/start-settled.js";
 import { diffTireTemps, readTireTempsLeavingCar } from "./diff/tire-temps.js";
 import { diffTireWear } from "./diff/tire-wear.js";
@@ -239,6 +241,7 @@ import {
   resetRaceDistanceForReplay,
   resetRoadCarsForReplay,
   resetSectorTimesForReplay,
+  resetStartPaceCarForReplay,
   resetTrafficArrivalMotion,
   type RoadCars,
   type RollingStartFormation,
@@ -270,7 +273,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 83 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 85 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -1911,7 +1914,7 @@ export function getCarNumber(carIdx: number): string | null {
 
   const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
 
-  if (carIdx === resolvePaceCarIdx(sessionInfo)) return null;
+  if (resolvePaceCars(sessionInfo).has(carIdx)) return null;
 
   return getCarNumberFromSessionInfo(sessionInfo, carIdx);
 }
@@ -2337,7 +2340,12 @@ export function getPaceLineup(): PaceLineup | null {
   // for why identity is a sound key here. One expansion asks up to five times.
   if (memo !== null && memo.telemetry === telemetry && memo.sessionInfo === sessionInfo) return memo.lineup;
 
-  const lineup = resolvePaceLineup(telemetry, sessionInfo, isOvalTrack(sessionInfo));
+  const lineup = resolvePaceLineup(
+    telemetry,
+    sessionInfo,
+    isOvalTrack(sessionInfo),
+    startPaceCarIdx(instance.state.startPaceCar),
+  );
 
   instance.paceLineupMemo = { telemetry, sessionInfo, lineup };
 
@@ -3596,6 +3604,7 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // `lastInParadeLaps`, `rollingStartFollowCarIdx`) are pointedly NOT
     // preserved: the cue must not re-fire on the way back, and a change of the
     // car ahead is never announced across two timelines' lineups.
+    startPaceCar: resetStartPaceCarForReplay(self.state.startPaceCar),
     rollingStartFormationId: self.state.rollingStartFormationId,
     rollingStartFirstFollowCarIdx: self.state.rollingStartFirstFollowCarIdx,
     // …and whether the one-to-green lap's position call is still owed, for
@@ -4242,12 +4251,21 @@ function handleLiveSteps(
   const trackType = steps.value("resolveTrackType", values, TrackType.Unknown, () => resolveTrackType(sessionInfo));
   // Read once for the tick (#1559): `diffLaps`, the two opponent diffs,
   // `diffFastestLap` and `diffOvertakes` take the multi-class flag, and the two
-  // opponent diffs, `diffFastestLap` and the two gap diffs the pace car.
+  // opponent diffs, `diffFastestLap` and the two gap diffs the pace cars.
   const isMultiClass = steps.value<boolean | null>("resolveIsMultiClass", values, null, () =>
     resolveIsMultiClass(sessionInfo),
   );
   const paceCarIdx = steps.value<number | null>("resolvePaceCarIdx", values, null, () =>
     resolvePaceCarIdx(sessionInfo),
+  );
+
+  const paceCars = steps.value<ReadonlySet<number>>("resolvePaceCars", values, new Set(), () =>
+    resolvePaceCars(sessionInfo),
+  );
+  // Which pace car the player follows at a multi-class rolling start, and
+  // whether the green is held for his class: ahead of every diff that asks.
+  const startPaceCar = steps.fallbackValue("stepStartPaceCar", null, () =>
+    stepStartPaceCar(self.state.startPaceCar, telemetry, sessionInfo, playerCarIdx, trackLengthMeters),
   );
 
   // Diff modules. Their emits are flushed in call order at the end of the
@@ -4298,6 +4316,7 @@ function handleLiveSteps(
       // And the second: any green re-opens the leader's white (issue #936).
       createLeaderWhiteRearm(self.state),
       self.state.cautionPhase !== "none",
+      isGreenHeldForPlayer(startPaceCar, telemetry),
     ),
   );
   // Lap completion (issue #555). Runs alongside diffLifecycle since they
@@ -4396,11 +4415,13 @@ function handleLiveSteps(
   // Rolling-start "one pace lap to go" (issue #657) — a start/finish-crossing
   // heuristic, NOT iRacing's `OneLapToGreen` edge. Reads `sessionInfo` for the
   // standing-start guard, beside the other formation diffs.
-  steps.live("diffPaceLaps", pending, () => diffPaceLaps(self.state, telemetry, sessionInfo, emit));
+  steps.live("diffPaceLaps", pending, () => diffPaceLaps(self.state, telemetry, sessionInfo, emit, startPaceCar));
   // Rolling-start "pace car is moving" (issue #660) — fires at the ParadeLaps
   // ENTRY edge (field released into the formation lap), unlike diffPaceLaps
   // which fires later after a start/finish crossing completes the first pace lap.
-  steps.live("diffRollingStart", pending, () => diffRollingStart(self.state, telemetry, sessionInfo, emit));
+  steps.live("diffRollingStart", pending, () =>
+    diffRollingStart(self.state, telemetry, sessionInfo, emit, startPaceCar),
+  );
   // Pit window open/closed (issue #655) — emits `pitsOpen.changed` on a real
   // `PitsOpen` boolean transition. `isRaceSession` keeps it out of practice /
   // qualifying; a paused or frame-scrubbed saved replay, which reads
@@ -4540,7 +4561,8 @@ function handleLiveSteps(
       isRaceSession,
       sessionTypeRead: sessionType !== "",
       playerCarIdx,
-      paceCarIdx,
+      paceCars,
+      ownPaceCarIdx: startPaceCar?.carIdx ?? null,
       isMultiClass,
       trackLengthMeters,
       trackSectors,
@@ -4555,15 +4577,7 @@ function handleLiveSteps(
   // for `getTrackGaps()`. Its gate and `diffGaps`' are disjoint, so only one
   // of the two stores grows in a session. Publishes no event.
   steps.run("diffTrackGaps", () =>
-    diffTrackGaps(
-      self.state.trackGaps,
-      telemetry,
-      sessionType,
-      sessionInfo,
-      playerCarIdx,
-      paceCarIdx,
-      trackLengthMeters,
-    ),
+    diffTrackGaps(self.state.trackGaps, telemetry, sessionType, sessionInfo, playerCarIdx, paceCars, trackLengthMeters),
   );
   // Pit-box count-in (issue #600). Reuses the cached `trackLengthMeters` to
   // convert the LapDistPct→box gap into meters; the box itself comes from
@@ -4594,7 +4608,7 @@ function handleLiveSteps(
       self.state.pitLaneLandmarks,
       self.pitLaneLearner,
       telemetry,
-      paceCarIdx,
+      paceCars,
       readSubSessionId(sessionInfo),
       now,
       emit,
@@ -4915,7 +4929,9 @@ type OrderStepValues = {
   /** Whether the session type was read this tick; `isRaceSession` is `false` when it was not (#1461). */
   sessionTypeRead: boolean;
   playerCarIdx: number;
-  paceCarIdx: number | null;
+  paceCars: ReadonlySet<number>;
+  /** The pace car the player follows at a start behind several; `null` otherwise. */
+  ownPaceCarIdx: number | null;
   isMultiClass: boolean | null;
   trackLengthMeters: number | null;
   /** The track's sector starts this tick (`resolveTrackSectorsCached`); `null` = none. */
@@ -4956,7 +4972,8 @@ function handleOrderSteps(
     isRaceSession,
     sessionTypeRead,
     playerCarIdx,
-    paceCarIdx,
+    paceCars,
+    ownPaceCarIdx,
     isMultiClass,
     trackLengthMeters,
     trackSectors,
@@ -5012,7 +5029,11 @@ function handleOrderSteps(
   // disconnect (`handleDisconnect`) or a session change
   // (`resetPerSessionState`), and both recreate the state whole.
   steps.live("diffCaution", pending, () =>
-    diffCaution(self.state, telemetry, sessionInfo, canonicalPositions, emit, { now, trackLengthMeters }),
+    diffCaution(self.state, telemetry, sessionInfo, canonicalPositions, emit, {
+      now,
+      trackLengthMeters,
+      startPaceCarIdx: ownPaceCarIdx,
+    }),
   );
 
   // The pit-place tracker (issue #1926): every car's place relative to the pit
@@ -5053,7 +5074,7 @@ function handleOrderSteps(
       carPitPlaces,
       telemetry,
       playerCarIdx,
-      paceCarIdx,
+      paceCars,
       isRaceSession,
       isPreGreen(telemetry),
       isPostRace(telemetry),
@@ -5085,7 +5106,7 @@ function handleOrderSteps(
       telemetry,
       sessionInfo,
       playerCarIdx,
-      paceCarIdx,
+      paceCars,
       isRaceSession,
       isMultiClass,
       canonicalPositions,
@@ -5112,7 +5133,7 @@ function handleOrderSteps(
       telemetry,
       sessionInfo,
       playerCarIdx,
-      paceCarIdx,
+      paceCars,
       isRaceSession,
       isPreGreen(telemetry),
       isPostRace(telemetry),
@@ -5165,7 +5186,7 @@ function handleOrderSteps(
   // race-start seed reads the player's starting slot from it. A throw hands
   // on `null`, never a stale view; the seed then seeds live.
   const startGrid = steps.fallbackValue("stepStartGrid", null, () =>
-    stepStartGrid(self.state.startGrid, telemetry, canonicalPositions, orderSource, paceCarIdx),
+    stepStartGrid(self.state.startGrid, telemetry, canonicalPositions, orderSource, paceCars),
   );
 
   // The player's pit visit (issue #1756): the stop window opens on the
@@ -5232,7 +5253,7 @@ function handleOrderSteps(
       {
         positionFrozen: self.state.positionFrozen,
         positionJustReleased: self.state.positionJustReleased,
-        paceCarIdx,
+        paceCars,
         orderSource,
         startGrid,
         heldForPitStop,
@@ -5307,7 +5328,7 @@ function handleOrderSteps(
       telemetry,
       carProgressTick,
       playerCarIdx,
-      paceCarIdx,
+      paceCars,
       canonicalPositions,
       self.getGapAlertThresholdSeconds,
       emit,

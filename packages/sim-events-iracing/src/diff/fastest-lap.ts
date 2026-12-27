@@ -264,7 +264,7 @@ export function diffFastestLap(
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
   playerCarIdx: number,
-  paceCarIdx: number | null,
+  paceCars: ReadonlySet<number>,
   isRaceSession: boolean,
   isMultiClass: boolean | null,
   positions: readonly number[],
@@ -304,7 +304,7 @@ export function diffFastestLap(
 
   if (!best || !completed || !carClasses || typeof playerClass !== "number") return;
 
-  const inClass = (carIdx: number): boolean => carIdx !== paceCarIdx && carClasses[carIdx] === playerClass;
+  const inClass = (carIdx: number): boolean => !paceCars.has(carIdx) && carClasses[carIdx] === playerClass;
 
   // Seed: the first eligible tick of a connect or a session (the first seed,
   // which reads the player's car too), or the first live tick after a replay

@@ -13,10 +13,19 @@
  * each button the way the UI does. What is asserted is the clips the engine
  * hands the Voice channel, in order.
  */
-import { SessionState } from "@iracedeck/iracing-sdk";
+import { Flags, hasFlag, SessionState } from "@iracedeck/iracing-sdk";
 import { describe, expect, it, vi } from "vitest";
 
 import { type ClipDurations, shortcutOf, useHeardRig } from "./heard-rig.test-util.js";
+import { MULTI_CLASS_OWN_PACE_CAR_IDX } from "./rolling-start-grid.js";
+import type { TelemetryStep } from "./scenario-shortcuts.js";
+
+/** Where a step puts one car on the lap, if it moves the cars at all. */
+function lapDistOf(step: TelemetryStep, carIdx: number): number | undefined {
+  const perCar = step.patch.CarIdxLapDistPct;
+
+  return Array.isArray(perCar) ? perCar[carIdx] : undefined;
+}
 
 /**
  * The longest take of each pool these buttons draw on in the reference voice,
@@ -125,6 +134,44 @@ describe("what the rolling-start buttons are heard to say (issue #1167)", () => 
     press("rolling-start-formation");
 
     expect(heard()).toHaveLength(9);
+  });
+
+  it("the multi-class start speaks each call at the player's own pace car's moment, and none at the first class's", () => {
+    boot("race-multi-class-start");
+
+    const steps = shortcutOf("rolling-start-multi-class").telemetrySequence ?? [];
+    const own = [
+      (step: TelemetryStep) => step.patch.Speed === 20,
+      (step: TelemetryStep) => lapDistOf(step, MULTI_CLASS_OWN_PACE_CAR_IDX) === 0.86,
+      (step: TelemetryStep) => lapDistOf(step, MULTI_CLASS_OWN_PACE_CAR_IDX) === 0.9,
+      (step: TelemetryStep) => hasFlag(Number(step.patch.SessionFlags ?? 0), Flags.StartGo),
+    ].map((is) => steps.findIndex(is));
+    const heardOver = (from: number, to: number): string[] => {
+      apply(steps.slice(from, to));
+
+      return heardAndCleared();
+    };
+
+    expect(own.every((index, i) => index > (own[i - 1] ?? 0))).toBe(true);
+    expect(heardOver(0, own[0])).toEqual([]);
+    // One pace lap, so no "One lap to green"; and silence through the first
+    // class's green held, pace car off and Racing.
+    expect(heardOver(own[0], own[1])).toEqual(["rolling-start/pace-car-moving-behind", "car-number/16"]);
+    expect(heardOver(own[1], own[2])).toEqual(["flags/green-held"]);
+    expect(heardOver(own[2], own[3])).toEqual(["caution/pace-car-off"]);
+    expect(heardOver(own[3], steps.length)).toEqual(["start-lights/start-go"]);
+  });
+
+  it("the multi-class start is heard whole on a second press", () => {
+    boot("race-multi-class-start");
+    press("rolling-start-multi-class");
+
+    const first = heardAndCleared();
+
+    press("rolling-start-multi-class");
+
+    expect(heard()).toEqual(first);
+    expect(first).toHaveLength(5);
   });
 
   it("control: the same three events published by hand with NO formation running are silent — the old buttons", () => {

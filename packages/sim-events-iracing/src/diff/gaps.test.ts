@@ -46,7 +46,7 @@ function diffGaps(
   telemetry: TelemetryData,
   isRaceSession: boolean,
   playerCarIdx: number,
-  paceCarIdx: number | null,
+  paceCars: ReadonlySet<number>,
   frozenPositions: readonly number[] | null,
   ...rest: Parameters<typeof diffGapsStep> extends [unknown, unknown, unknown, unknown, unknown, unknown, ...infer R]
     ? R
@@ -64,7 +64,7 @@ function diffGaps(
       stepLiveProgress(state.liveProgress, telemetry),
     ),
     playerCarIdx,
-    paceCarIdx,
+    paceCars,
     frozenPositions,
     ...rest,
   );
@@ -150,7 +150,7 @@ function run(
       tick(p * lapTime, [p, p + aheadGap / lapTime, p - behindGap / lapTime], opts.overrides),
       true,
       PLAYER,
-      null,
+      new Set<number>(),
       [2, 1, 3],
       () => opts.thresholdS ?? GAP_DEFAULT_ALERT_THRESHOLD_S,
       emit,
@@ -215,7 +215,7 @@ describe("diffGaps — live gaps", () => {
     const { emit } = collect();
 
     // Single tick — no history at all.
-    diffGaps(state, tick(90, [1.0, 1.02, 0.98]), true, PLAYER, null, [2, 1, 3], () => 1.0, emit);
+    diffGaps(state, tick(90, [1.0, 1.02, 0.98]), true, PLAYER, new Set<number>(), [2, 1, 3], () => 1.0, emit);
 
     expect(state.gapLiveAhead?.gapSeconds).toBeNull();
   });
@@ -234,7 +234,7 @@ describe("diffGaps — live gaps", () => {
     const { emit } = collect();
 
     run(state, emit, { fromLap: 1, toLap: 1.5, aheadGapS: 2, behindGapS: 2 });
-    diffGaps(state, tick(200, [1.5, 1.52, 1.48]), false, PLAYER, null, [2, 1, 3], () => 1.0, emit);
+    diffGaps(state, tick(200, [1.5, 1.52, 1.48]), false, PLAYER, new Set<number>(), [2, 1, 3], () => 1.0, emit);
 
     expect(state.gapLiveAhead).toBeNull();
     expect(state.gapLiveBehind).toBeNull();
@@ -244,8 +244,8 @@ describe("diffGaps — live gaps", () => {
     const state = createInitialState();
     const { emit } = collect();
 
-    // paceCarIdx = AHEAD → the ahead slot must be empty (no other class car ahead).
-    diffGaps(state, tick(90, [1.0, 1.02, 0.98]), true, PLAYER, AHEAD, [2, 1, 3], () => 1.0, emit);
+    // paceCars = AHEAD → the ahead slot must be empty (no other class car ahead).
+    diffGaps(state, tick(90, [1.0, 1.02, 0.98]), true, PLAYER, new Set([AHEAD]), [2, 1, 3], () => 1.0, emit);
 
     expect(state.gapAheadIdx).toBe(-1);
     expect(state.gapBehindIdx).toBe(BEHIND);
@@ -281,7 +281,7 @@ describe("diffGaps — live gaps", () => {
         tick(t, [playerStop, playerStop + 3 / lapTime + advance, playerStop - 6 / lapTime + advance]),
         true,
         PLAYER,
-        null,
+        new Set<number>(),
         [2, 1, 3],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,
@@ -348,7 +348,7 @@ describe("diffGaps — live gaps", () => {
       { ...base, CarIdxLapDistPct: [pct[0]!, Number.NaN, pct[2]!] } as unknown as TelemetryData,
       true,
       PLAYER,
-      null,
+      new Set<number>(),
       [2, 1, 3],
       () => GAP_DEFAULT_ALERT_THRESHOLD_S,
       emit,
@@ -380,7 +380,7 @@ describe("diffGaps — live gaps", () => {
       tick(3 * lapTime + 30, [2.5, 3 + 6 / lapTime, 3 - 20 / lapTime]),
       true,
       PLAYER,
-      null,
+      new Set<number>(),
       [2, 1, 3],
       () => GAP_DEFAULT_ALERT_THRESHOLD_S,
       emit,
@@ -431,7 +431,7 @@ describe("diffGaps — live gaps", () => {
         { ...base, SessionTime: sessionTime } as unknown as TelemetryData,
         true,
         PLAYER,
-        null,
+        new Set<number>(),
         [2, 1, 3],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,
@@ -470,7 +470,7 @@ describe("diffGaps — live gaps", () => {
     expect(state.gapLapRateWindowAhead.length).toBeGreaterThan(0);
 
     // Swap the ahead neighbor: the order now ranks car 2 directly ahead.
-    diffGaps(state, tick(200, [2.2, 2.25, 2.22]), true, PLAYER, null, [2, 3, 1], () => 1.0, emit);
+    diffGaps(state, tick(200, [2.2, 2.25, 2.22]), true, PLAYER, new Set<number>(), [2, 3, 1], () => 1.0, emit);
 
     expect(state.gapAheadIdx).toBe(BEHIND);
     expect(state.gapRateEmaAhead).toBeNull();
@@ -691,7 +691,7 @@ describe("diffGaps — relevance events (issue #933 follow-up)", () => {
         tick(p * lapTime, [p, p + 30 / lapTime, p - glitchGap / lapTime]),
         true,
         PLAYER,
-        null,
+        new Set<number>(),
         [2, 1, 3],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,
@@ -852,7 +852,7 @@ function runTrack(opts: {
       tick(100 + t, [player, leader, behind]),
       true,
       PLAYER,
-      null,
+      new Set<number>(),
       [2, 1, 3],
       () => GAP_DEFAULT_ALERT_THRESHOLD_S,
       (event) => events.push({ event, playerProgress: player }),
@@ -1053,7 +1053,7 @@ describe("diffGaps — lap-scale trend calls (issue #1285)", () => {
         tick(startT + dt, [player, leader, player - 30 / lapTime]),
         true,
         PLAYER,
-        null,
+        new Set<number>(),
         [2, 1, 3],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,
@@ -1128,7 +1128,7 @@ describe("diffGaps — lap-scale trend calls (issue #1285)", () => {
         tick(t0 + tau, [playerAt(tau), aheadAt(tau), 2.5 + (tau - 30) / lapTime]),
         true,
         PLAYER,
-        null,
+        new Set<number>(),
         [2, 1, 3],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,
@@ -1181,7 +1181,7 @@ describe("diffGaps — lap-scale trend calls (issue #1285)", () => {
         { ...base, CarIdxLapCompleted: lc, CarIdxLapDistPct: pct } as unknown as TelemetryData,
         true,
         PLAYER,
-        null,
+        new Set<number>(),
         [2, 1, 3],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,
@@ -1215,7 +1215,7 @@ describe("diffGaps — lap-scale trend calls (issue #1285)", () => {
         { ...base, CarIdxLapCompleted: lc } as unknown as TelemetryData,
         true,
         PLAYER,
-        null,
+        new Set<number>(),
         [2, 1, 3],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,
@@ -1809,7 +1809,7 @@ describe("diffGaps — full-course caution (issue #1171)", () => {
       tick(4.6 * lapTime + 30, [4.2, 4.6 + 4 / lapTime, 4.6 - 30 / lapTime]),
       true,
       PLAYER,
-      null,
+      new Set<number>(),
       [2, 1, 3],
       () => GAP_DEFAULT_ALERT_THRESHOLD_S,
       emit,
@@ -1839,7 +1839,7 @@ describe("diffGaps — full-course caution (issue #1171)", () => {
       tick(5.6 * lapTime + 30, [5.2, 5.6 + 4 / lapTime, 5.6 - 30 / lapTime]),
       true,
       PLAYER,
-      null,
+      new Set<number>(),
       [2, 1, 3],
       () => GAP_DEFAULT_ALERT_THRESHOLD_S,
       emit,
@@ -2019,7 +2019,7 @@ describe("diffGaps — a lap counter and a lap fraction that disagree at the lin
         desynced = true;
       }
 
-      diffGaps(state, telemetry, true, PLAYER, null, [2, 1, 3], () => GAP_DEFAULT_ALERT_THRESHOLD_S, emit);
+      diffGaps(state, telemetry, true, PLAYER, new Set<number>(), [2, 1, 3], () => GAP_DEFAULT_ALERT_THRESHOLD_S, emit);
 
       if (desynced) readings.push({ ahead: state.gapLiveAhead, behind: state.gapLiveBehind });
     }
@@ -2049,7 +2049,7 @@ describe("diffGaps — a lap counter and a lap fraction that disagree at the lin
 });
 
 describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
-  const args = [PLAYER, null, [2, 1, 3], () => GAP_DEFAULT_ALERT_THRESHOLD_S] as const;
+  const args = [PLAYER, new Set<number>(), [2, 1, 3], () => GAP_DEFAULT_ALERT_THRESHOLD_S] as const;
 
   it("returns the neighbours and the class leader it resolved from the canonical order", () => {
     const state = createInitialState();
@@ -2073,7 +2073,16 @@ describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
     const telemetry = tick(180, [2, 2.02, 1.97, 2.5, 2.6], { CarIdxClass: [10, 10, 10, 20, 10] });
 
     expect(
-      diffGaps(state, telemetry, true, PLAYER, 4, [4, 3, 5, 2, 1], () => GAP_DEFAULT_ALERT_THRESHOLD_S, emit),
+      diffGaps(
+        state,
+        telemetry,
+        true,
+        PLAYER,
+        new Set([4]),
+        [4, 3, 5, 2, 1],
+        () => GAP_DEFAULT_ALERT_THRESHOLD_S,
+        emit,
+      ),
     ).toEqual({ aheadIdx: AHEAD, behindIdx: BEHIND, leaderIdx: AHEAD });
   });
 
@@ -2087,7 +2096,7 @@ describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
         tick(180, [2, 1.98, 1.97]),
         true,
         PLAYER,
-        null,
+        new Set<number>(),
         [1, 2, 3],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,

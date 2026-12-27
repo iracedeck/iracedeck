@@ -435,7 +435,7 @@ export const GAPS_EVENTS = ["gap.thresholdCrossed", "gap.trendChanged"] as const
  * Per-tick gap tracking. Called from the translator's `handleTick` after the
  * frozen positions are computed (the same canonical array `diffOvertakes`
  * consumes) and right after the progress step, whose result it is handed.
- * `paceCarIdx` is excluded from neighbor resolution explicitly — the
+ * `paceCars` is excluded from neighbor resolution explicitly — the
  * canonical order has no pace-car filter of its own.
  *
  * @returns the class neighbours and class leader it resolved from the
@@ -459,7 +459,7 @@ export function diffGaps(
    */
   progressTick: CarProgressTick | null,
   playerCarIdx: number,
-  paceCarIdx: number | null,
+  paceCars: ReadonlySet<number>,
   frozenPositions: readonly number[] | null,
   getThresholdSeconds: () => number,
   emit: EmitFn<(typeof GAPS_EVENTS)[number]>,
@@ -550,7 +550,7 @@ export function diffGaps(
     frozenPositions,
     telemetry.CarIdxClass as number[] | undefined,
     playerCarIdx,
-    paceCarIdx,
+    paceCars,
   );
 
   if (neighbors.aheadIdx !== state.gapAheadIdx) {

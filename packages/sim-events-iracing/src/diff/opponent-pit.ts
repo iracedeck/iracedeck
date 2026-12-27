@@ -184,7 +184,7 @@ export function diffOpponentPit(
   view: CarPitPlaceTick | null,
   telemetry: TelemetryData,
   playerCarIdx: number,
-  paceCarIdx: number | null,
+  paceCars: ReadonlySet<number>,
   isRaceSession: boolean,
   preGreen: boolean,
   postRace: boolean,
@@ -229,7 +229,7 @@ export function diffOpponentPit(
       const count = view.current.length;
 
       for (let carIdx = 0; carIdx < count; carIdx++) {
-        if (carIdx === playerCarIdx || carIdx === paceCarIdx) continue;
+        if (carIdx === playerCarIdx || paceCars.has(carIdx)) continue;
 
         if (enteredPitLane(view, carIdx) || (retry !== null && retry.includes(carIdx))) (edges ??= []).push(carIdx);
       }

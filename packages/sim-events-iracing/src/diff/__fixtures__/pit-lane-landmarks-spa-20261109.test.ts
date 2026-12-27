@@ -87,7 +87,7 @@ function replay(): { learner: PitLaneLandmarkLearner; learned: Learned[]; debug:
       slice,
       learner,
       telemetryAt(tick),
-      null,
+      new Set(),
       fixture.WeekendInfo.SubSessionID,
       WALL_EPOCH + Math.round(tick.t * 1000),
       (ev) => events.push(ev),

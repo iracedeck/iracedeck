@@ -194,6 +194,7 @@ From there the green lead-in takes over — **Green held**, *"Pace car's off."* 
 
 When you hear less, or nothing:
 
+- **A multi-class start goes by your own pace car.** When each class has a pace car of its own, he follows the one just ahead of you as the formation begins. The other classes' pace cars are never called, and the first car of your class in each line is told there is only the pace car ahead. iRacing holds the green once, for the first class, so yours counts as held when your pace car reaches the same place on the track, which gives you the same notice.
 - **A standing start has no formation.** None of this is spoken there, and the [Start Lights](#start-lights) gantry lines and countdown are unchanged.
 - **A formation of one pace lap never hears "One lap to green".** It has no earlier lap for the call to follow, so the pace car pulling away is the only formation call before the green is held. (The engineer assumes a rolling start runs at most two pace laps.)
 - **Where iRacing publishes no formation order, there is no car to name.** The same goes for a car ahead that the session cannot name. The pace-car call then falls back to one of five general lines — *"Pace car's rolling. Time to go, get moving and follow the car ahead."* and four more — and *"One lap to green."* is spoken plain.

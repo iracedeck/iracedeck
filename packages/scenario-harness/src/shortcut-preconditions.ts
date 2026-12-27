@@ -30,6 +30,7 @@ import {
   type PaceLineup,
   parseTrackLengthMeters,
   resolveIsMultiClass,
+  resolvePaceCars,
   resolvePaceLineup,
   resolvePlayerCarIdx,
   resolveSessionType,
@@ -41,6 +42,7 @@ import {
   FORMATION_PACE_ROW,
   FORMATION_SESSION_STATE,
   FORMATION_TRACK_SURFACE,
+  MULTI_CLASS_OWN_PACE_CAR_IDX,
 } from "./rolling-start-grid.js";
 import { RACE_PRESET_PLAYER_CAR_IDX } from "./scenario-shortcuts.js";
 import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
@@ -99,6 +101,11 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * "race-multi-class" preset has it (#1874). The class retirement button seeds
  * each car's class for it, and its line says the place in class only when the
  * driver list has more than one.
+ *
+ * `multi-class-start-roster` — that roster with a pace car for each class, as
+ * the "race-multi-class-start" preset has it (#ISSUE): with one pace car the
+ * translator goes by the first class's moments, the opposite of what the
+ * multi-class start button auditions, and outside a race it makes no call.
  *
  * `session-classified` — the Race Engineer can tell what kind of session the
  * mock is in (#1702): practice, test, qualifying or race, as
@@ -161,6 +168,7 @@ export type ShortcutPrecondition =
   | "traffic-player-car"
   | "race-preset-roster"
   | "multi-class-roster"
+  | "multi-class-start-roster"
   | "session-classified"
   | "not-qualifying"
   | "race-session"
@@ -376,6 +384,18 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       `roster, your car at index ${RACE_PRESET_PLAYER_CAR_IDX}, and its line speaks your place in class. The Race ` +
       "Engineer reads whether the race has classes from the driver list (DriverInfo.Drivers[].CarClassID), and in a " +
       "single-class session it would say your overall position instead.",
+  },
+  "multi-class-start-roster": {
+    satisfied: (state) =>
+      classifyMockSession(state)?.category === "race" &&
+      resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX &&
+      resolvePaceCars(state.sessionInfo).has(MULTI_CLASS_OWN_PACE_CAR_IDX) &&
+      resolvePaceCars(state.sessionInfo).size === 2,
+    reason:
+      'Apply the "race-multi-class-start" session preset first. This button forms up two classes behind a pace car each, ' +
+      "indexed for that roster, and the Race Engineer finds the pace cars in the driver list " +
+      "(DriverInfo.Drivers[].CarIsPaceCar). With only one listed he would speak at the first class's moments, and " +
+      "outside a race he makes no formation call.",
   },
   "session-classified": {
     satisfied: (state) => classifyMockSession(state) !== null,

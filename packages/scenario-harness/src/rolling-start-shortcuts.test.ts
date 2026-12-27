@@ -69,6 +69,7 @@ const SESSION_PRESETS = presetNames("session");
 const FORMATION = "rolling-start-formation";
 const PACE_CAR = "rolling-start-pace-car-moving";
 const LINEUP_CHANGED = "rolling-start-lineup-changed";
+const MULTI_CLASS = "rolling-start-multi-class";
 const ONE_LAP = "flag-one-lap-to-green";
 
 /** `SessionFlags` as racing with no flag shown: pit service open, start lights hidden. */
@@ -245,7 +246,7 @@ describe("the rolling-start shortcuts (issue #1167)", () => {
   it("keeps the whole formation first in its group, and no button under the old label", () => {
     const rollingStart = SCENARIO_SHORTCUTS.filter((s) => s.category === "Rolling Start").map((s) => s.id);
 
-    expect(rollingStart).toEqual([FORMATION, PACE_CAR, LINEUP_CHANGED]);
+    expect(rollingStart).toEqual([FORMATION, PACE_CAR, LINEUP_CHANGED, MULTI_CLASS]);
     expect(SCENARIO_SHORTCUTS.some((s) => s.label === "One Pace Lap to Go")).toBe(false);
   });
 
