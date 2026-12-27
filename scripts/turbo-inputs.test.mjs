@@ -1902,7 +1902,7 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
     });
 
     it("positive control: reports a dependency edge, and a <NONEXISTENT> task, the model and turbo disagree on", () => {
-      const id = "@iracedeck/website#build";
+      const id = "@iracedeck/iracing-plugin-stream-deck#build";
       const violations = compare(
         doctored((dry) => {
           const task = dryTaskOf(dry, id);

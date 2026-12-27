@@ -31,12 +31,118 @@ permissions:
   contents: read
 
 jobs:
+  # The shards below build only what the suite reads, so this is the one place a
+  # pull request proves that the plugins and the website still build (#2089).
+  build:
+    name: Build everything
+    runs-on: ubuntu-latest
+    env:
+      # Turbo reads TURBO_CACHE_DIR, and so do the cache steps and
+      # scripts/prune-turbo-cache.mjs, so the path restored, the path turbo
+      # writes and the path saved cannot disagree.
+      TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo/cache
+    steps:
+      # Two commits deep, for the comparison the next step makes.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # A pull request that changes only specs has nothing here to check, and a
+      # push that does never starts this workflow (#2089).
+      - name: Ask whether anything but specs changed
+        id: scope
+        run: node scripts/spec-only-change.mjs
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.run != 'false'
+        with:
+          version: 12.6.0
+
+      - uses: actions/setup-node@v7
+        if: steps.scope.outputs.run != 'false'
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - run: pnpm install
+        if: steps.scope.outputs.run != 'false'
+
+      # Turbo's cache persists between runs (#1492). Only a push to master or
+      # release/* saves it, and only a PR run reads it. GitHub lets a PR run
+      # restore what its base branch saved, and it would look in the PR's own
+      # scope first: a PR that saved a cache of its own would keep restoring
+      # that one after a rebase onto a newer master, and its entries would
+      # crowd master's out of the repository's 10 GB. So PR runs save nothing,
+      # and every PR run starts from the newest master cache; only what the PR
+      # changed rebuilds. A cache entry cannot be overwritten, so every save
+      # gets a new key and a restore takes the newest one under the prefix.
+      # The runner's OS and architecture are in the key because a build's
+      # outputs depend on them while turbo's hashes do not: the plugins'
+      # `bin/` npm install fetches platform binaries.
+      - name: Restore the turbo cache
+        if: steps.scope.outputs.run != 'false' && github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TURBO_CACHE_DIR }}
+          key: turbo-tests-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            turbo-tests-${{ runner.os }}-${{ runner.arch }}-
+
+      # Everything the PR did not touch is a hit, which is only correct while
+      # every task's declared inputs cover what it reads: scripts/turbo-inputs.test.mjs
+      # guards that (#1491). On a push to master or release/*, nothing was
+      # restored and this step only writes, so the post-merge check stays a full
+      # build of the merged tree (#1070) and a stale hit a PR got away with shows
+      # red there. The website goes first, while only the packages turbo.json
+      # names for it exist: that is how a deploy builds it, and a package missing
+      # from the list fails here instead of there (#1390, #1458).
+      - name: Build the website from only its own packages
+        if: steps.scope.outputs.run != 'false'
+        run: pnpm exec turbo run build --filter=@iracedeck/website
+        env:
+          TURBO_CACHE: ${{ github.event_name == 'pull_request' && 'local:rw' || 'local:w' }}
+          TURBO_RUN_SUMMARY: 'true'
+
+      # Reads too, on a push as well: the cache then holds only what the step
+      # above has just built, and without it that would all be built twice. Each
+      # run's summary names the task hashes it used, which is what the prune
+      # below keeps.
+      - name: Build the rest
+        if: steps.scope.outputs.run != 'false'
+        run: pnpm build
+        env:
+          TURBO_CACHE: local:rw
+          TURBO_RUN_SUMMARY: 'true'
+
+      # A push run saves, and restores nothing, so the cache holds only what
+      # this job built; the prune keeps it that way should a restore ever be
+      # added, and it refuses, skipping the save, when none of the build's
+      # hashes has an entry in TURBO_CACHE_DIR: turbo writing somewhere else
+      # would otherwise save an empty cache unnoticed. Both steps run only
+      # after a successful build: a failed turbo run's summary lists only the
+      # tasks it reached. A refusal is housekeeping, not a test result, so
+      # `continue-on-error` keeps it from turning the required check red; the
+      # step's outcome stays `failure` and the save is skipped.
+      - name: Prune the turbo cache to this build
+        id: prune
+        if: steps.scope.outputs.run != 'false' && github.event_name != 'pull_request'
+        continue-on-error: true
+        run: node scripts/prune-turbo-cache.mjs
+
+      - name: Save the turbo cache
+        if: steps.scope.outputs.run != 'false' && github.event_name != 'pull_request' && steps.prune.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TURBO_CACHE_DIR }}
+          key: turbo-tests-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+
   # The suite runs in three shards (#1492). Vitest splits by file count, not by
   # duration, so the balance is worth re-checking when the suite grows. Each
-  # shard builds for itself rather than downloading one build job's output: on
-  # a warm PR run a mostly-cached build is shorter than an extra job's setup,
-  # upload and download, and it keeps no job-to-job contract over hundreds of
-  # MB. The shards are named apart from the gate below.
+  # shard builds for itself, and only what the suite reads (#2089), rather than
+  # downloading the build job's output: that would make it wait for the whole
+  # build, and keep a job-to-job contract over hundreds of MB. The shards are
+  # named apart from the gate below.
   test:
     name: Test shard ${{ matrix.shard }}/3
     runs-on: ubuntu-latest
@@ -52,35 +158,35 @@ jobs:
       # writes and the path saved cannot disagree.
       TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo/cache
     steps:
+      # Two commits deep, for the comparison the next step makes.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      # A pull request that changes only specs has nothing here to check, and a
+      # push that does never starts this workflow (#2089).
+      - name: Ask whether anything but specs changed
+        id: scope
+        run: node scripts/spec-only-change.mjs
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.run != 'false'
         with:
           version: 12.6.0
 
       - uses: actions/setup-node@v7
+        if: steps.scope.outputs.run != 'false'
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
 
       - run: pnpm install
+        if: steps.scope.outputs.run != 'false'
 
-      # Turbo's cache persists between runs (#1492). Only a push to master or
-      # release/* saves it, and only a PR run reads it. GitHub lets a PR run
-      # restore what its base branch saved, and it would look in the PR's own
-      # scope first: a PR that saved a cache of its own would keep restoring
-      # that one after a rebase onto a newer master, and its entries would
-      # crowd master's out of the repository's 10 GB. So PR runs save nothing,
-      # and every PR run starts from the newest master cache; only what the PR
-      # changed rebuilds. A cache entry cannot be overwritten, so every save
-      # gets a new key and a restore takes the newest one under the prefix.
-      # The runner's OS and architecture are in the key because a build's
-      # outputs depend on them while turbo's hashes do not: the plugins'
-      # `bin/` npm install fetches platform binaries.
+      # The cache the build job of a push saved; see there.
       - name: Restore the turbo cache
-        if: github.event_name == 'pull_request'
+        if: steps.scope.outputs.run != 'false' && github.event_name == 'pull_request'
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
@@ -88,70 +194,43 @@ jobs:
           restore-keys: |
             turbo-tests-${{ runner.os }}-${{ runner.arch }}-
 
-      # On a PR, turbo only reads the cache: everything the PR did not touch
-      # is a hit, and nothing is written, since nothing is saved. That is only
-      # correct while every task's declared inputs cover what it reads, which
-      # scripts/turbo-inputs.test.mjs guards (#1491). On a push to master or
-      # release/*, turbo only writes: every task runs, so the post-merge check
-      # stays a full build of the merged tree (#1070) and a stale hit a PR got
-      # away with shows red there. The env var rather than a flag keeps
-      # `pnpm build` the developer's command. The run summary names every
-      # task hash the build used, which is what the prune below keeps.
-      - name: Build
-        run: pnpm build
+      # Reads the cache on a PR and only writes on a push, as the build job
+      # does and for the same reasons. A test that needs a package this does not
+      # build fails here and passes on a machine that has built everything: name
+      # it in the script.
+      - name: Build what the suite reads
+        if: steps.scope.outputs.run != 'false'
+        run: node scripts/build-for-tests.mjs
         env:
           TURBO_CACHE: ${{ github.event_name == 'pull_request' && 'local:r' || 'local:w' }}
-          TURBO_RUN_SUMMARY: 'true'
-
-      # A push run saves, from shard 1 alone since all three would race for
-      # one key. A push run restores nothing, so the cache holds only what this
-      # build wrote; the prune keeps it that way should a restore ever be
-      # added, and it refuses, skipping the save, when none of the build's
-      # hashes has an entry in TURBO_CACHE_DIR: turbo writing somewhere else
-      # would otherwise save an empty cache unnoticed. Both steps run before
-      # the tests, so a red test does not discard a good build, and only after
-      # a successful build: a failed turbo run's summary lists only the tasks
-      # it reached. A refusal is housekeeping, not a test result, so
-      # `continue-on-error` keeps it from turning the required check red; the
-      # step's outcome stays `failure` and the save is skipped.
-      - name: Prune the turbo cache to this build
-        id: prune
-        if: matrix.shard == 1 && github.event_name != 'pull_request'
-        continue-on-error: true
-        run: node scripts/prune-turbo-cache.mjs
-
-      - name: Save the turbo cache
-        if: matrix.shard == 1 && github.event_name != 'pull_request' && steps.prune.outcome == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ env.TURBO_CACHE_DIR }}
-          key: turbo-tests-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # The root script keeps `--configLoader native`; pnpm appends the flag.
       - run: pnpm test --shard=${{ matrix.shard }}/3
+        if: steps.scope.outputs.run != 'false'
 
   # The `Protect master` ruleset requires a check named exactly `Run tests`,
   # and matrix jobs get suffixed names, so this job is that check: it passes
-  # only when every shard passed. `if: always()` is load-bearing. Without it a
-  # failed or cancelled shard makes this job SKIPPED, and GitHub treats a
-  # skipped required check as satisfied — a red shard would merge. With it the
-  # job always runs and fails on any result but success: failure, cancelled
-  # and skipped alike. It also runs, and fails, on a run cancelled because a
-  # newer push superseded it (cancel-superseded.yml). That red sits on an old
-  # head, unless the PR is force-pushed back to that earlier commit, which
-  # leaves it on the current head beside a green rerun; re-run the
-  # cancelled workflow if the merge gate then refuses. Do not narrow this to
-  # `!cancelled()`: a cancelled run at the current head would then leave this
-  # check skipped, which counts as passing.
+  # only when the build and every shard passed. `if: always()` is
+  # load-bearing. Without it a failed or cancelled shard makes this job
+  # SKIPPED, and GitHub treats a skipped required check as satisfied — a red
+  # shard would merge. With it the job always runs and fails on any result but
+  # success: failure, cancelled and skipped alike. It also runs, and fails, on
+  # a run cancelled because a newer push superseded it
+  # (cancel-superseded.yml). That red sits on an old head, unless the PR is
+  # force-pushed back to that earlier commit, which leaves it on the current
+  # head beside a green rerun; re-run the cancelled workflow if the merge gate
+  # then refuses. Do not narrow this to `!cancelled()`: a cancelled run at the
+  # current head would then leave this check skipped, which counts as passing.
   gate:
     name: Run tests
-    needs: test
+    needs: [build, test]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Every shard passed
+      - name: The build and every shard passed
         env:
-          RESULT: ${{ needs.test.result }}
+          BUILD: ${{ needs.build.result }}
+          SHARDS: ${{ needs.test.result }}
         run: |
-          echo "test shards: $RESULT"
-          test "$RESULT" = success
+          echo "build: $BUILD, test shards: $SHARDS"
+          test "$BUILD" = success && test "$SHARDS" = success

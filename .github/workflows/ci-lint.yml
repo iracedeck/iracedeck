@@ -35,19 +35,31 @@ jobs:
     name: ESLint check
     runs-on: ubuntu-latest
     steps:
+      # Two commits deep, for the comparison the next step makes.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      # A pull request that changes only specs has nothing here to check, and a
+      # push that does never starts this workflow (#2089).
+      - name: Ask whether anything but specs changed
+        id: scope
+        run: node scripts/spec-only-change.mjs
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.run != 'false'
         with:
           version: 12.6.0
 
       - uses: actions/setup-node@v7
+        if: steps.scope.outputs.run != 'false'
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
 
       - run: pnpm install
+        if: steps.scope.outputs.run != 'false'
 
       - run: pnpm lint
+        if: steps.scope.outputs.run != 'false'
