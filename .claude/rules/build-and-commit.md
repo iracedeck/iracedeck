@@ -162,7 +162,7 @@ The labeler runs when a PR is opened or its title is edited. If you change the P
 
 Release notes categories are configured in `.github/release.yml`.
 
-One more PR label is set by hand, at `gh pr create`: `no-coderabbit`, on a PR whose every file is Claude-facing prose, so CodeRabbit skips it (`@.claude/rules/code-review.md`).
+One more PR label is set by hand, at `gh pr create`: `no-coderabbit`, on a PR whose every file is Claude-facing prose, which gets no CodeRabbit review and stays out of the release notes (`@.claude/rules/code-review.md`).
 
 Issues
 

@@ -62,7 +62,7 @@ The manual-test gate stands: Niklas tests what he can see or hear before the PR 
 gh api repos/iracedeck/iracedeck/pulls -f title="<type>(<scope>): <description> (#<n>)" -f head=<branch> -f base=master -F body=@<file>
 ```
 
-Add `no-coderabbit` in the same step as opening, when the branch qualifies (`code-review.md`), with `gh api repos/iracedeck/iracedeck/issues/<pr>/labels -f "labels[]=no-coderabbit"`. The review on open may start before the label lands, so open such a PR as a draft (`-F draft=true`), label it, then `gh api -X POST repos/iracedeck/iracedeck/pulls/<pr>/ccr/ready_for_review`.
+Add `no-coderabbit` in the same step as opening, when the branch qualifies (`code-review.md`), with `gh api repos/iracedeck/iracedeck/issues/<pr>/labels -f "labels[]=no-coderabbit"`. On any other PR, ask for the first review once it is open, since CodeRabbit starts none by itself: `gh api repos/iracedeck/iracedeck/issues/<pr>/comments -f body="@coderabbitai review"`. All threads share the review allowance, so where the coordinator hands out the reviews, wait for its go before asking.
 
 ## 5. The merge
 

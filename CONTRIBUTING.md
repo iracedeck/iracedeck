@@ -101,7 +101,7 @@ If users can see your change, the website describes it, in the same pull request
 1. **Title it `<type>(<scope>): <description> (#<issue>)`**, for example `feat(iracing-actions): add Fuel Calculator action (#123)`. Pull requests are squash-merged, so the title becomes the commit on `master`, and its type (`feat`, `improve`, `fix`, `perf`, `refactor`, `docs`, `ci`, `chore`) decides where the change appears in the release notes.
 2. **Fill in the pull request template**: the issue it fixes (`Fixes #123`), what changed, how to test it, and the checklist.
 3. **Keep it focused**: one issue, one pull request.
-4. **Answer the review.** [CodeRabbit](https://coderabbit.ai) reviews every pull request when it opens. Fix each finding that holds, and reply with your reasoning where one doesn't; after pushing a round of fixes, comment `@coderabbitai review` once to ask for another pass.
+4. **Ask for the review, then answer it.** [CodeRabbit](https://coderabbit.ai) reviews a pull request only when asked, so comment `@coderabbitai review` once yours is ready. Fix each finding that holds, and reply with your reasoning where one doesn't; after pushing a round of fixes, comment `@coderabbitai review` once to ask for another pass.
 5. **Testing and merging are the maintainer's.** [@niklam](https://github.com/niklam) tests the change and merges it once the review is resolved and every check is green.
 
 ## Working with Claude Code
