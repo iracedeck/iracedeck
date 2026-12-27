@@ -26,9 +26,35 @@ As a car arrives, the driver hears what matters about it once: that a faster cla
    - **A stop is not a gap.** A car's time standing, crawling or on pit road never counts as distance to the car behind it, and the trend starts again after it.
    - **An approach ends** when the car is more than 10 s away and at least 3 s further than the closest it came, so a car hovering around ten seconds stays one approach. It also ends when either car has been off the road (a tow, a disconnect, the garage) and when someone else drives the car. It survives a look at the replay. The id may change several times while a car falls away; only a change matters.
    - **Known limit:** outside a race, a racing line that clips the pit approach (#1728) blanks the gaps for a few seconds.
-4. **One car, one introduction** (approved by Niklas on 2026-12-22). A car already announced as faster class, and not yet past, does not get the normal rating readout. The warning for a low rating is still spoken.
-5. **Neither call waits for the other's opt-in.** With #1119's call switched off, nothing was announced, so the rating readout is spoken as usual. What counts is that the line was spoken, not that the car qualified.
-6. **Several faster cars arriving together are called once, as a group** (Niklas, 2026-12-26). The group is the first car and every closing faster car behind it, each within about three seconds of the one ahead. The line says "Faster cars approaching.", with when the first car arrives. All of them count as called, so none gets a notice of its own, nor #1199's ordinary readout while it is behind. A car that joins later, within three seconds behind one already called, gets no first call unless the car it follows drops out. The last call is per car, as #1119's spec says.
+4. **Who gets a rating call** (Niklas, 2026-12-27, below). A car behind only when it is in the player's own class. A car of another class only ahead, while the player is catching it.
+5. **Neither call depends on the other.** What the faster-class call has said does not decide whether a rating is spoken, nor does its opt-in.
+6. **Several faster cars arriving together are called once, as a group** (Niklas, 2026-12-26). The group is the first car and every closing faster car behind it, each within about three seconds of the one ahead. The line says "Faster cars approaching.", with the cars in between. All of them count as called, so none gets a notice of its own. A car that joins later, within three seconds behind one already called, gets no first call unless the car it follows drops out. The last call is per car, as #1119's spec says.
+
+## After the first online race (approved by Niklas on 2026-12-27)
+
+Niklas drove both calls in an online multiclass race. This section goes before anything the two issues' own specs say otherwise.
+
+**Faster cars (#1119)**
+
+- **No time is spoken.** The class lap times said the faster cars gain about one second a lap, and they really gained four to five, so any number would be a guess. "They've lost time." goes too. The estimate now only decides when to call.
+- **First call:** when a closing car is two seconds behind, or earlier when the notice setting says so. The notice counts to the last call. Then the cars in between, and each time they get fewer.
+- **Last call:** as before, within 0.7 seconds or about six seconds before the car arrives.
+- **A car already within 1.2 seconds** gets only the last call.
+- **A called car that falls back,** after a spin for example, is not talked about any more, and a car passing it gets its own first call.
+
+The recording of the race gives the timing:
+
+| Approach | First call | Last call | Time between | In the race |
+| --- | --- | --- | --- | --- |
+| Race, Toyota | 1.8 s behind | 0.7 s behind | 14 s | 2.7 s |
+| Race, BMW | 2.0 s behind | 0.7 s behind | 24 s | 0.8 s |
+| Practice, BMW (from the log) | 1.6 s behind | 0.7 s behind | 39 s | 39 s |
+
+**Ratings (#1199)**
+
+- Who gets one is decision 4. The class of a car ahead is not spoken here; that is #2064.
+- "Be careful with that car." comes below a safety rating of 1.95.
+- "Their safety rating is low. Watch out." is dropped. It was for ratings below 2.00, so the new limit leaves it no range of its own.
 
 ## Rejected
 
@@ -43,5 +69,5 @@ As a car arrives, the driver hears what matters about it once: that a faster cla
 ## Testing
 
 - #1981: tests on the recorded Monza race with two classes, a gap across the start/finish line, a lapped car, and a car that pits and returns.
-- The calls: as their own specs say, plus the shared rule: a faster-class car with a good rating gets no readout, one with a low rating gets the warning, and with #1119's call off both are spoken.
+- The calls: as their own specs say, plus the rating rule: a car of another class gets neither line behind, nor ahead unless the player is catching it. The recording of 2026-12-27 is replayed through the real code for the timing of the faster-class calls.
 - By hand: a multiclass race, being caught by a faster class.
