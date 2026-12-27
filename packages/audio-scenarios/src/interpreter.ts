@@ -686,7 +686,7 @@ class ScenarioEngine implements IScenarioEngine {
       buses,
       {
         busTaken: (bus) => this.scheduler.busTaken(bus),
-        fireFinished: (bus, id) => this.scheduler.fireFinished(bus, id),
+        fireFinished: (bus, fire) => this.scheduler.fireFinished(bus, fire),
       },
       { pools: this.poolStore },
     );

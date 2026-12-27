@@ -5,7 +5,7 @@
  * what of the settings may leave the machine. Design:
  * docs/superpowers/specs/2026-10-10-issue-1387-snapshot-plugin-state.md.
  */
-import { PI_WARNINGS_KEY, VOICE_PACKS_KEY } from "@iracedeck/app-constants";
+import { PI_WARNINGS_KEY, PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY, VOICE_PACKS_KEY } from "@iracedeck/app-constants";
 import { z } from "zod";
 
 import { FUEL_MARGIN_DEFAULT_MIGRATED_KEY } from "./global-settings-migrations.js";
@@ -162,6 +162,9 @@ const KEPT_INTERNAL_KEY_READERS: ReadonlyMap<string, KeptInternalKeyReader> = ne
   [FUEL_MARGIN_DEFAULT_MIGRATED_KEY, readStoredVersionMarker],
 ]);
 
+/** What the snapshot records for each deck left out of the profile switch (#1969), in place of its id and name. */
+const LEFT_OUT_DECK = "deck";
+
 /** Internal keys the snapshot keeps. Everything else starting with `_` is dropped. */
 export const SNAPSHOT_KEPT_INTERNAL_KEYS: readonly string[] = [...KEPT_INTERNAL_KEY_READERS.keys()];
 
@@ -198,7 +201,10 @@ export const SNAPSHOT_KEPT_INTERNAL_KEYS: readonly string[] = [...KEPT_INTERNAL_
  *
  * The rule reads top-level keys only. A value under an ordinary key is returned
  * whole, whatever its own keys are called, and is never parsed: a key binding
- * is a JSON string too, and the snapshot shows it as the settings hold it.
+ * is a JSON string too, and the snapshot shows it as the settings hold it. The
+ * one exception is `profileAutoSwitchExcludedDecks` (#1969), which holds the
+ * machine's device ids and names: each entry becomes {@link LEFT_OUT_DECK}, so
+ * the snapshot shows how many decks are left out and not which.
  *
  * Synchronous and side-effect-free, as every snapshot reader is: it returns a
  * new top-level object and never mutates what it reads. The values under
@@ -218,6 +224,11 @@ export function readSettingsForSnapshot(
   const kept: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(settings)) {
+    if (key === PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY) {
+      kept[key] = Array.isArray(value) ? value.map(() => LEFT_OUT_DECK) : [];
+      continue;
+    }
+
     if (!key.startsWith(INTERNAL_KEY_PREFIX)) {
       kept[key] = value;
       continue;

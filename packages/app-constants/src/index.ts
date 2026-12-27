@@ -97,9 +97,11 @@ export { DEFAULT_PRESS_SOUND_MODE, PRESS_SOUND_KEY, PRESS_SOUND_MODES, type Pres
 // Automatic profile switching by session kind (issue #1111)
 export {
   PROFILE_AUTO_SWITCH_ENABLED_KEY,
+  PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY,
   PROFILE_FOR_SESSION_KIND_KEYS,
   PROFILE_SWITCH_SESSION_KIND_LABELS,
   PROFILE_SWITCH_SESSION_KINDS,
+  type ProfileAutoSwitchExcludedDeck,
   type ProfileSwitchSessionKind,
 } from "./profile-auto-switch.js";
 

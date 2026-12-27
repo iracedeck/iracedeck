@@ -98,6 +98,8 @@ export type ResumeState = {
    */
   voice: string | null;
   generation: number;
+  /** `ActiveFire.bodyRefused` of the part already played, which a resume does not play again. */
+  bodyRefused?: boolean;
 };
 
 /**
@@ -298,6 +300,18 @@ export type ActiveFire = {
    * never stashes it: an ended line is never re-queued.
    */
   ended: boolean;
+  /**
+   * `true` for a fire that replays after its line was heard in full once
+   * (`WaitingFire.admitted` was `"heard"`): a cut of the replay does not
+   * take back what its gate committed.
+   */
+  heardBefore?: boolean;
+  /**
+   * `true` once a body clip of this play did not start (the audio engine was
+   * not ready, the device or the file failed): the line was not heard whole,
+   * so what its gate committed is taken back (`speakGate.release`).
+   */
+  bodyRefused?: boolean;
   /**
    * Run once when the fire leaves the bus, whether it finished or was cut
    * (`settle`). Only the imperative plays set it: the frame preview (issue

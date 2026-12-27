@@ -1,12 +1,19 @@
+import manifestJson from "@iracedeck/audio-assets/manifest.json" with { type: "json" };
+import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" with { type: "json" };
+import type { CalloutScript } from "@iracedeck/callout-script";
 import type { TrafficFasterClassClosing } from "@iracedeck/event-bus";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { ScenarioContext, VocabularyResolver } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
+import { poolMemberPattern } from "../../interpreter.js";
+import { familyReferences } from "./family-references.test-util.js";
 import {
   _resetFasterClassCalls,
   FASTER_CLASS_ARRIVAL_DRAWS,
+  FASTER_CLASS_CLIP_SOURCES,
   FASTER_CLASS_CONTRACTS,
+  FASTER_CLASS_SCENARIO_IDS,
   registerFasterClassVocabulary,
   wasFasterClassCalled,
 } from "./faster-class.js";
@@ -230,11 +237,59 @@ describe("the last call (issue #1119)", () => {
     expect(admits(LAST, last, 6000)).toBe(true);
   });
 
+  it("still counts it when two more are cut, the later one admitted before the earlier is released", () => {
+    const [second, third] = [raised(1500), raised(2000)];
+
+    blue.speakGate!.admit(raised(1000));
+    blue.speakGate!.admit(second);
+    blue.speakGate!.admit(third);
+    blue.speakGate!.release!(second.event);
+    blue.speakGate!.release!(third.event);
+    expect(admits(LAST, last, 5999)).toBe(false);
+    expect(admits(LAST, last, 6000)).toBe(true);
+  });
+
+  it("still counts it when both were fired without an event", () => {
+    blue.speakGate!.admit(contextOf(null, 0));
+    blue.speakGate!.admit(contextOf(null, 500));
+    blue.speakGate!.release!(null);
+    expect(admits(LAST, last, 4999)).toBe(false);
+    expect(admits(LAST, last, 5000)).toBe(true);
+  });
+
   it("is dropped once the car would be beside the driver as it is said", () => {
     const last = { call: "last", arrivalSeconds: 3 } as const;
 
     expect(admits(LAST, last, 2000)).toBe(true);
     expect(admits(LAST, last, 2001)).toBe(false);
+  });
+});
+
+/** The faster-class part of the bundled script. */
+const SCRIPT: CalloutScript = {
+  ...(defaultScript as unknown as CalloutScript),
+  fragments: {},
+  scenarios: Object.fromEntries(
+    Object.entries((defaultScript as unknown as CalloutScript).scenarios).filter(([id]) =>
+      FASTER_CLASS_SCENARIO_IDS.includes(id),
+    ),
+  ),
+};
+
+describe("the bundled script", () => {
+  it("addresses exactly the published clip sources, and every one has a clip", () => {
+    const sources = FASTER_CLASS_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort();
+
+    expect([...familyReferences(SCRIPT).pools].sort()).toEqual(sources);
+
+    for (const { group, base } of FASTER_CLASS_CLIP_SOURCES) {
+      const pattern = poolMemberPattern(group, base);
+
+      expect(
+        manifestJson.clips.some((clip) => pattern.exec(clip)?.[1] === "default"),
+        `${group}/${base}`,
+      ).toBe(true);
+    }
   });
 });
 

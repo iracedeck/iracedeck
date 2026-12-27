@@ -34,9 +34,11 @@
  * A car that joins later, within the same distance behind one already called,
  * is held back rather than called. It is judged again each tick, so it is
  * called after all if the car it follows drops out. When it takes the lead of
- * the group, the first call already made counts as its own. The last call is
- * per car, except right after another one: a car that passes one already called
- * as right behind is news.
+ * the group, the first call already made counts as its own. If the car it
+ * passes has had its last call, there is nothing to take over: it is new.
+ * The last call is per car, but one that comes due within
+ * {@link FASTER_CLASS_LAST_CALL_REPEAT_S} of another is covered by that one, for
+ * good.
  *
  * **After slow running** the calls wait for a lap of the player's class, as the
  * gap calls do. The gap is a crossing time, so it shrinks for every car as the
@@ -229,15 +231,20 @@ export function diffFasterClass(
   /** Another car's last call is due before a first one would be over. */
   const isLastCallNear = (self: FasterCarBehind): boolean =>
     fasterBehind.some((car) => {
-      const { carIdx, trend } = car;
+      const { carIdx, trend, gapSeconds } = car;
       const memory = slice.cars[carIdx];
+      const { arrivalSeconds, closingRate } = approaches.get(carIdx)!;
+      const dueIn = Math.min(
+        arrivalSeconds - FASTER_CLASS_LAST_CALL_S,
+        (gapSeconds - FASTER_CLASS_LAST_CALL_GAP_S) / closingRate,
+      );
 
       return (
         car !== self &&
         memory !== undefined &&
         !memory.lastCalled &&
         trend === "closing" &&
-        approaches.get(carIdx)!.arrivalSeconds <= FASTER_CLASS_LAST_CALL_S + FASTER_CLASS_FIRST_CALL_SPACING_S
+        dueIn <= FASTER_CLASS_FIRST_CALL_SPACING_S
       );
     });
 
@@ -509,7 +516,10 @@ function remember(slice: FasterClassState, car: FasterCarBehind, firstCallFrom: 
   const memory = (slice.cars[car.carIdx] ??= newCarMemory(now));
   const { gapSeconds } = car;
 
-  if (memory.gap !== null && now - memory.gap.at > TRACE_HOLE_S) memory.trace = [];
+  // What happened in a hole is unknown, so nothing is measured or held across it.
+  if (memory.gap !== null && now - memory.gap.at > TRACE_HOLE_S) {
+    amend(memory, { trace: [], due: null, fewer: null, awaySince: null });
+  }
 
   memory.gap = { seconds: gapSeconds, at: now };
   memory.trace = memory.trace.filter(({ at }) => now - at <= FASTER_CLASS_MEASURE_S);
