@@ -123,7 +123,7 @@ function calloutEnabledFields(): { [K in CalloutSettingKey]: ReturnType<typeof c
 }
 
 /**
- * The raw value of a pit-exit traffic slider (`trafficPitExit*Seconds`)
+ * The raw value of a traffic slider (`trafficPitExit*Seconds`, `fasterClassNoticeSeconds`)
  * that may reach `z.coerce.number()`: a finite number, or a non-blank string
  * that reads as one, passed through unchanged; anything else — `null`, a
  * blank string, a boolean, an array, an object, a non-finite number — is
@@ -154,7 +154,7 @@ export const GlobalSettingsSchema = z
      *
      * Default: false, for everyone (Niklas, 2026-11-02). It replaces the
      * retired `disableWhenDisconnected`, whose value deliberately does not
-     * carry over (see `cleanupRetiredDisconnectedSetting`). Uses the standard
+     * carry over (see `cleanupRetiredSettings`). Uses the standard
      * string/boolean coercion (#896) so a persisted string value can't abort
      * the whole settings parse.
      */
@@ -511,6 +511,14 @@ export const GlobalSettingsSchema = z
       z.coerce.number().min(0).max(5).default(1.5).catch(1.5),
     ),
     /**
+     * How long (seconds) before it arrives a car of a faster class is first
+     * called (issue #1119). The default and range are the translator's
+     * `FASTER_CLASS_*` constants (`diff/traffic-settings.ts`), and the settings
+     * window's slider a third copy, held together by the tests that hold the
+     * pit-exit sliders above. Read live; no migration.
+     */
+    fasterClassNoticeSeconds: z.preprocess(pitExitWindowInput, z.coerce.number().min(10).max(30).default(15).catch(15)),
+    /**
      * Safety margin in laps subtracted from the raw laps-of-fuel-left
      * estimate before the Race Engineer derives the spoken count (issue
      * #838). Range 0.0–3.0 in 0.1 steps, default 0 (#1679): rounding the
@@ -767,6 +775,22 @@ export const GlobalSettingsSchema = z
     profileForSessionKindQualifying: z.string().default("").catch(""),
     profileForSessionKindRace: z.string().default("").catch(""),
     profileForSessionKindReplay: z.string().default("").catch(""),
+    /**
+     * The decks the automatic profile switch leaves alone (issue #1969), empty
+     * by default so every deck switches, a new one included. The name is kept
+     * to show a deck that is unplugged. The key name is
+     * `PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY` in `@iracedeck/app-constants`; a
+     * test holds the two equal. It holds device ids and names, so the usage
+     * data never reports it (a list never is) and the Telemetry Snapshot
+     * records only how many there are (`snapshot-settings.ts`).
+     *
+     * `.catch([])` like every plain-value field here (#896): a damaged value
+     * drops this choice alone.
+     */
+    profileAutoSwitchExcludedDecks: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .default([])
+      .catch([]),
     // Every Race Engineer callout opt-in (#1350): declared in @iracedeck/callout-settings.
     ...calloutEnabledFields(),
   })

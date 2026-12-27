@@ -50,8 +50,10 @@ import { OVERTAKE_HOLD_MS } from "./diff/overtakes.js";
 import { updatePositionTracking } from "./diff/race-finish.js";
 import { calculateCanonicalRacePositions, type CanonicalRaceOrder } from "./race-order.js";
 import type { TranslatorState } from "./state.js";
+import { isOvalTrack } from "./track-type.js";
 import {
   _resetSimEventsIracing,
+  getCarNumber,
   getCautionEpisode,
   getCautionGap,
   getCautionPhase,
@@ -67,6 +69,7 @@ import {
   getPaceLineup,
   getPlayerInPitLane,
   getPlayerInPitStall,
+  getPlayerOnOvalTrack,
   getQualifyingInvalidationSnapshot,
   getRaceFinishResult,
   getRaceStartConditions,
@@ -379,6 +382,67 @@ describe("sim-events-iracing translator", () => {
       expect(getLiveCarPosition(63)).toBeNull(); // not in the order
       expect(getLiveCarPosition(-1)).toBeNull();
       expect(getLiveCarPosition(1.5)).toBeNull();
+    });
+  });
+
+  describe("getCarNumber (issue #1172)", () => {
+    function start(sessionInfo: Record<string, unknown> | null): void {
+      const controller = createMockController();
+
+      controller.__setSessionInfo(sessionInfo);
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+    }
+
+    it("spells each car as the session does: quoted, leading zeros kept, or unquoted (#869)", () => {
+      start({
+        DriverInfo: {
+          DriverCarIdx: 1,
+          Drivers: [
+            { CarIdx: 1, CarNumber: "9" },
+            { CarIdx: 2, CarNumber: "09" },
+            { CarIdx: 3, CarNumber: '"009"' },
+            { CarIdx: 4, CarNumber: 42 },
+          ],
+        },
+      });
+
+      expect([1, 2, 3, 4].map(getCarNumber)).toEqual(["9", "09", "009", "42"]);
+    });
+
+    it("answers null for the pace car, however the session marks it", () => {
+      const Drivers = [
+        { CarIdx: 0, CarNumber: "0", CarIsPaceCar: 1 },
+        { CarIdx: 1, CarNumber: "0" },
+      ];
+
+      start({ DriverInfo: { PaceCarIdx: 0, Drivers } });
+      expect(getCarNumber(0)).toBeNull();
+      expect(getCarNumber(1), "a racing car may be number 0").toBe("0");
+
+      _resetSimEventsIracing();
+      start({ DriverInfo: { PaceCarIdx: -1, Drivers } });
+      expect(getCarNumber(0)).toBeNull();
+    });
+
+    it("answers null for a blank number, a car the session does not list, no session info and no translator", () => {
+      start({
+        DriverInfo: {
+          Drivers: [
+            { CarIdx: 1, CarNumber: "" },
+            { CarIdx: 2, CarNumber: null },
+          ],
+        },
+      });
+      expect(getCarNumber(1)).toBeNull();
+      expect(getCarNumber(2)).toBeNull();
+      expect(getCarNumber(7)).toBeNull();
+
+      _resetSimEventsIracing();
+      start(null);
+      expect(getCarNumber(1)).toBeNull();
+
+      _resetSimEventsIracing();
+      expect(getCarNumber(1)).toBeNull();
     });
   });
 
@@ -1929,6 +1993,33 @@ describe("sim-events-iracing translator", () => {
 
       controller.__tick(telemetry({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.AproachingPits }));
       expect(getPlayerInPitStall(), "no flag, any other surface").toBe(false);
+    });
+  });
+
+  describe("getPlayerOnOvalTrack (issue #934)", () => {
+    it("is null with no translator and with no session info", () => {
+      expect(getPlayerOnOvalTrack()).toBeNull();
+
+      const controller = createMockController();
+      controller.getSessionInfo = () => null;
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      expect(getPlayerOnOvalTrack()).toBeNull();
+    });
+
+    it.each([
+      ["Oval", true],
+      ["DirtOval", true],
+      ["Road", false],
+      ["DirtRoad", false],
+    ])("answers for the %s category, live and as isOvalTrack does", (category, expected) => {
+      const sessionInfo = { WeekendInfo: { Category: category } };
+      const controller = createMockController();
+      controller.getSessionInfo = () => null;
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      controller.getSessionInfo = () => sessionInfo as never;
+
+      expect(getPlayerOnOvalTrack()).toBe(expected);
+      expect(getPlayerOnOvalTrack()).toBe(isOvalTrack(sessionInfo));
     });
   });
 

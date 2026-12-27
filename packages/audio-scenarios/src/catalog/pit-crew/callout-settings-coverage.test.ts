@@ -5,6 +5,7 @@ import {
   CAUTION_CALLOUTS,
   CORNER_NAME_CALLOUTS,
   DAMAGE_CALLOUTS,
+  FASTER_CLASS_CALLOUTS,
   FASTEST_LAP_CALLOUTS,
   FLAG_CALLOUTS,
   FUEL_CALLOUTS,
@@ -23,8 +24,11 @@ import {
   POSITION_CALLOUTS,
   QUALIFYING_INVALIDATION_CALLOUTS,
   RACE_END_CALLOUTS,
+  RACE_HALFWAY_CALLOUTS,
+  RACE_LAPS_LEFT_CALLOUTS,
   RACE_START_CALLOUTS,
   RACE_STATUS_CALLOUTS,
+  RACE_TIME_LEFT_CALLOUTS,
   ROLLING_START_CALLOUTS,
   SECTOR_COMPARISON_CALLOUTS,
   SECTOR_START_CALLOUTS,
@@ -37,6 +41,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { SCENARIO_ID_TO_CORNER_NAME_ID } from "./corner-name.js";
+import { SCENARIO_ID_TO_FASTER_CLASS_ID } from "./faster-class.js";
 import { SCENARIO_ID_TO_FASTEST_LAP_ID } from "./fastest-lap.js";
 import { SCENARIO_ID_TO_GAP_ID } from "./gaps.js";
 import {
@@ -63,6 +68,11 @@ import { SCENARIO_ID_TO_PIT_LIMITER_ID } from "./pit-limiter.js";
 import { SCENARIO_ID_TO_POSITION_ID } from "./position.js";
 import { SCENARIO_ID_TO_QUALIFYING_INVALIDATION_ID } from "./qualifying-invalidation.js";
 import { SCENARIO_ID_TO_RACE_END_ID } from "./race-end.js";
+import {
+  SCENARIO_ID_TO_RACE_HALFWAY_ID,
+  SCENARIO_ID_TO_RACE_LAPS_LEFT_ID,
+  SCENARIO_ID_TO_RACE_TIME_LEFT_ID,
+} from "./race-marks.js";
 import { SCENARIO_ID_TO_RACE_START_ID } from "./race-start.js";
 import { SCENARIO_ID_TO_RACE_STATUS_ID } from "./race-status.js";
 import { SCENARIO_ID_TO_PIT_READBACK_ID } from "./readback.js";
@@ -207,6 +217,9 @@ const GATED: readonly GatedFamily[] = [
     family: QUALIFYING_INVALIDATION_CALLOUTS,
   },
   { name: "race-end", scenarios: SCENARIO_ID_TO_RACE_END_ID, family: RACE_END_CALLOUTS },
+  { name: "race-halfway", scenarios: SCENARIO_ID_TO_RACE_HALFWAY_ID, family: RACE_HALFWAY_CALLOUTS },
+  { name: "race-laps-left", scenarios: SCENARIO_ID_TO_RACE_LAPS_LEFT_ID, family: RACE_LAPS_LEFT_CALLOUTS },
+  { name: "race-time-left", scenarios: SCENARIO_ID_TO_RACE_TIME_LEFT_ID, family: RACE_TIME_LEFT_CALLOUTS },
   { name: "race-start", scenarios: SCENARIO_ID_TO_RACE_START_ID, family: RACE_START_CALLOUTS },
   { name: "race-status", scenarios: SCENARIO_ID_TO_RACE_STATUS_ID, family: RACE_STATUS_CALLOUTS },
   { name: "rolling-start", scenarios: SCENARIO_ID_TO_ROLLING_START_ID, family: ROLLING_START_CALLOUTS },
@@ -220,6 +233,7 @@ const GATED: readonly GatedFamily[] = [
   { name: "start-light", scenarios: SCENARIO_ID_TO_START_LIGHT_ID, family: START_LIGHT_CALLOUTS },
   { name: "tire-wear", scenarios: SCENARIO_ID_TO_TIRE_WEAR_ID, family: TIRE_WEAR_CALLOUTS },
   { name: "track-conditions", scenarios: SCENARIO_ID_TO_TRACK_CONDITIONS_ID, family: TRACK_CONDITIONS_CALLOUTS },
+  { name: "faster-class", scenarios: SCENARIO_ID_TO_FASTER_CLASS_ID, family: FASTER_CLASS_CALLOUTS },
   { name: "traffic", scenarios: SCENARIO_ID_TO_TRAFFIC_ID, family: TRAFFIC_CALLOUTS },
 ];
 

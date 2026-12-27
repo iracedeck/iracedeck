@@ -58,7 +58,7 @@ export {
 // marker-free deletion of the retired disableWhenDisconnected key (#1599) and
 // the once-only move of the old fuel margin default (#1679)
 export {
-  cleanupRetiredDisconnectedSetting,
+  cleanupRetiredSettings,
   FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
   migrateFuelMarginDefault,
   migrateGlobalSettingsKeys,

@@ -4,6 +4,7 @@ import { CAUTION_CALLOUTS } from "./families/caution.js";
 import { CORNER_NAME_CALLOUTS } from "./families/corner-name.js";
 import { CORNER_NAMES_TOGGLE_CALLOUTS } from "./families/corner-names-toggle.js";
 import { DAMAGE_CALLOUTS } from "./families/damage.js";
+import { FASTER_CLASS_CALLOUTS } from "./families/faster-class.js";
 import { FASTEST_LAP_CALLOUTS } from "./families/fastest-lap.js";
 import { FLAG_CALLOUTS } from "./families/flag.js";
 import { FUEL_COUNTDOWN_SESSION_CALLOUTS } from "./families/fuel-countdown-sessions.js";
@@ -27,8 +28,11 @@ import { POSITION_CALLOUTS } from "./families/position.js";
 import { QUALIFYING_INVALIDATION_CALLOUTS } from "./families/qualifying-invalidation.js";
 import { RACE_END_CALLOUTS } from "./families/race-end.js";
 import { RACE_ENGINEER_TOGGLE_CALLOUTS } from "./families/race-engineer-toggle.js";
+import { RACE_HALFWAY_CALLOUTS } from "./families/race-halfway.js";
+import { RACE_LAPS_LEFT_CALLOUTS } from "./families/race-laps-left.js";
 import { RACE_START_CALLOUTS } from "./families/race-start.js";
 import { RACE_STATUS_CALLOUTS } from "./families/race-status.js";
+import { RACE_TIME_LEFT_CALLOUTS } from "./families/race-time-left.js";
 import { PIT_READBACK_CALLOUTS } from "./families/readback.js";
 import { ROLLING_START_CALLOUTS } from "./families/rolling-start.js";
 import { SECTOR_COMPARISON_CALLOUTS } from "./families/sector-comparison.js";
@@ -164,6 +168,13 @@ export const CALLOUT_PI_SECTIONS = [
         families: [RACE_START_CALLOUTS, RACE_STATUS_CALLOUTS, RACE_END_CALLOUTS],
       },
       {
+        id: "race-distance",
+        title: "Race Distance",
+        description:
+          "In a race, the engineer tells you how many laps or how much time is left, whichever ends the race, once at halfway and at each mark you switch on.",
+        families: [RACE_HALFWAY_CALLOUTS, RACE_LAPS_LEFT_CALLOUTS, RACE_TIME_LEFT_CALLOUTS],
+      },
+      {
         id: "position",
         title: "Position",
         description:
@@ -195,8 +206,8 @@ export const CALLOUT_PI_SECTIONS = [
         id: "traffic",
         title: "Traffic",
         description:
-          "As you near the end of pit road, the engineer tells you whether a car on track will meet you where you join, and warns you of one as you merge.",
-        families: [TRAFFIC_CALLOUTS],
+          "On track, the engineer warns you when a car of a faster class is catching you, and as you leave the pits whether a car will meet you where you join.",
+        families: [FASTER_CLASS_CALLOUTS, TRAFFIC_CALLOUTS],
       },
       {
         id: "lap-time",

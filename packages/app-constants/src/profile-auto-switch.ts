@@ -30,6 +30,19 @@ export const PROFILE_FOR_SESSION_KIND_KEYS = {
   replay: "profileForSessionKindReplay",
 } as const satisfies Readonly<Record<ProfileSwitchSessionKind, string>>;
 
+/**
+ * The global setting that lists the decks automatic switching leaves alone
+ * (issue #1969), as {@link ProfileAutoSwitchExcludedDeck} entries. It stores the
+ * exclusions, not the inclusions, so a new deck switches without a migration.
+ */
+export const PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY = "profileAutoSwitchExcludedDecks";
+
+/** A deck left out of automatic switching. The name shows the deck while it is unplugged. */
+export interface ProfileAutoSwitchExcludedDeck {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** The row label the settings window shows for each session kind. */
 export const PROFILE_SWITCH_SESSION_KIND_LABELS: Readonly<Record<ProfileSwitchSessionKind, string>> = {
   test: "Test",

@@ -114,11 +114,17 @@ describe("global-profile-auto-switch.ejs (#1111)", () => {
   it("explains when it switches, that nothing switches until a row is picked, and why only bundled profiles", () => {
     const text = html.replace(/\s+/g, " ");
 
-    expect(text).toContain("switches every connected Stream Deck to the profile you pick below for the session type");
-    expect(text).toContain("switches it back to the profile it was on when iRacing closes");
+    expect(text).toContain("switches your Stream Decks to the profile you pick below for the session type");
+    expect(text).toContain("switches each back to the profile it was on when iRacing closes");
     expect(text).toContain("Nothing switches until you pick a profile for at least one session type.");
     expect(text).toContain("the Stream Deck app doesn't let a plugin switch to profiles you made yourself");
     expect(text).toContain("edit it in the Stream Deck app");
+  });
+
+  it("lists the decks under the session rows, with the device types a bundled profile exists for (#1969)", () => {
+    expect(html).toContain('<ird-auto-switch-decks device-types="2,0,13"></ird-auto-switch-decks>');
+    expect(html.indexOf("<ird-auto-switch-decks")).toBeGreaterThan(html.lastIndexOf("<sdpi-select"));
+    expect(html.replace(/\s+/g, " ")).toContain("Switch Profile keys still work on it.");
   });
 
   it("keeps the rows enabled while the toggle is off — no disabled attribute, no gating script", () => {

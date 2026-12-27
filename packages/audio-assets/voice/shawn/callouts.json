@@ -241,20 +241,6 @@
         "pool:flags/green-held"
       ]
     },
-    "pit-crew.flag-ten-to-go": {
-      "comment": "Ten laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Ten to Go, with the race session preset and the hot-lap telemetry preset. In-sim: ten laps remaining in an oval race.",
-      "sequence": [
-        "pool:flags/ten-to-go"
-      ]
-    },
-    "pit-crew.flag-five-to-go": {
-      "comment": "Five laps to go. Race-only, live in the car.",
-      "test": "Harness → Flags → Five to Go, with the race session preset and the hot-lap telemetry preset. In-sim: five laps remaining in an oval race.",
-      "sequence": [
-        "pool:flags/five-to-go"
-      ]
-    },
     "pit-crew.flag-yellow-waving": {
       "comment": "A waving yellow — a fresh incident right ahead, more urgent than the standing yellow. Repeats at most once per 30 seconds while the incident persists.",
       "test": "Harness → Flags → Yellow Waving. In-sim: approach a sector where a car has just crashed or spun.",
@@ -940,10 +926,18 @@
       ]
     },
     "pit-crew.fuel-laps-left-box": {
-      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction.",
-      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap.",
+      "comment": "The tank will not cover another full lap — box this lap for fuel. Critical and interrupting: nothing in flight is worth more than this instruction. On an oval he says \"pit\" instead of \"box\".",
+      "test": "Harness → Scenario Shortcuts → Fuel → Box this lap. In-sim: keep running until the estimate falls below one lap. The oval wording: Fuel → Pit this lap, oval.",
       "sequence": [
-        "pool:fuel/laps-left-box"
+        {
+          "if": "track.isOval",
+          "then": [
+            "pool:fuel/laps-left-box-oval"
+          ],
+          "else": [
+            "pool:fuel/laps-left-box"
+          ]
+        }
       ]
     },
     "pit-crew.fuel-laps-left-race-covered": {
@@ -1395,18 +1389,36 @@
       ]
     },
     "pit-crew.gap-trend": {
-      "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The line is chosen by side and direction; the live gap readout follows through the gap-readout fragment. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
-      "test": "Harness → Gaps → Trend: closing on car ahead, Trend: car ahead pulling away, Trend: car behind gaining or Trend: dropping the car behind — the seconds clause needs a live gap, so drive the harness session with cars around you. In-sim: race with a car a few seconds ahead and close on it lap after lap.",
+      "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The line is chosen by side and direction, and names the car by number: a lead-in that stops before the number, then the number. A car whose number the session cannot spell gets the line that says the car ahead or the car behind instead. The live gap readout follows through the gap-readout fragment. The branch with the number is not optional, because a readout must never play without its line. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
+      "test": "Harness → Gaps → Trend: closing on car ahead, Trend: car ahead pulling away, Trend: car behind gaining or Trend: dropping the car behind — the seconds clause needs a live gap, so drive the harness session with cars around you. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). With the practice preset no car can be named, so the numberless line plays. In-sim: race with a car a few seconds ahead and close on it lap after lap.",
       "sequence": [
-        "{{gap.line}}",
+        {
+          "if": "gap.hasCarNumber",
+          "then": [
+            "{{gap.lineIntro}}",
+            "{{gap.carNumber}}"
+          ],
+          "else": [
+            "{{gap.line}}"
+          ]
+        },
         "@gap-readout"
       ]
     },
     "pit-crew.gap-threshold": {
-      "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold — we have caught the car ahead, or the car behind is right with us — then the live gap through the same gap-readout fragment. Shares the trend line's cooldown.",
-      "test": "Harness → Gaps → Caught the car ahead (threshold) or Car behind within threshold, with a live gap for the seconds clause. In-sim: close to within the configured gap threshold of the car ahead.",
+      "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold — we have caught the car ahead, or the car behind is right with us — then the live gap through the same gap-readout fragment. It names the car by number, as the trend line does, with the same numberless line to fall back on. Shares the trend line's cooldown.",
+      "test": "Harness → Gaps → Caught the car ahead (threshold) or Car behind within threshold, with a live gap for the seconds clause. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). With the practice preset no car can be named, so the numberless line plays. In-sim: close to within the configured gap threshold of the car ahead.",
       "sequence": [
-        "{{gap.thresholdLine}}",
+        {
+          "if": "gap.hasCarNumber",
+          "then": [
+            "{{gap.thresholdIntro}}",
+            "{{gap.carNumber}}"
+          ],
+          "else": [
+            "{{gap.thresholdLine}}"
+          ]
+        },
         "@gap-readout"
       ]
     },
@@ -1424,6 +1436,158 @@
             "{{raceStatus.number}}"
           ]
         }
+      ]
+    },
+    "pit-crew.race-halfway": {
+      "comment": "The race is half done, by its laps or its clock, whichever ends it: the opening line, then how much is left, exact up to thirty laps and about for more laps or a time. The amount is optional because the opening line is a whole sentence of its own, and a race with no recorded amount close enough, such as one with under five minutes left at halfway, has no line for it. A laps- or time-to-go mark on the same number stays quiet while this call is on.",
+      "test": "Harness → Race Distance → Halfway, 15 laps left, with the race session preset and the hot-lap telemetry preset. In-sim: reach the middle of a race.",
+      "sequence": [
+        "pool:race-marks/halfway",
+        {
+          "optional": [
+            "{{raceMarks.halfwayLeft}}"
+          ]
+        }
+      ]
+    },
+    "pit-crew.race-laps-left-400": {
+      "comment": "Four hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 400 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 400 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-400"
+      ]
+    },
+    "pit-crew.race-laps-left-300": {
+      "comment": "Three hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 300 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 300 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-300"
+      ]
+    },
+    "pit-crew.race-laps-left-200": {
+      "comment": "Two hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 200 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 200 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-200"
+      ]
+    },
+    "pit-crew.race-laps-left-100": {
+      "comment": "One hundred laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 100 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 100 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-100"
+      ]
+    },
+    "pit-crew.race-laps-left-50": {
+      "comment": "Fifty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 50 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 50 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-50"
+      ]
+    },
+    "pit-crew.race-laps-left-25": {
+      "comment": "Twenty five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 25 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 25 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-25"
+      ]
+    },
+    "pit-crew.race-laps-left-20": {
+      "comment": "Twenty laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 20 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 20 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-20"
+      ]
+    },
+    "pit-crew.race-laps-left-15": {
+      "comment": "Fifteen laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 15 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 15 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-15"
+      ]
+    },
+    "pit-crew.race-laps-left-10": {
+      "comment": "Ten laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 10 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 10 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-10"
+      ]
+    },
+    "pit-crew.race-laps-left-5": {
+      "comment": "Five laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 5 laps to go, with the race session preset and the hot-lap telemetry preset. In-sim: the leader starts a lap with 5 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-5"
+      ]
+    },
+    "pit-crew.race-laps-left-3": {
+      "comment": "Three laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 3 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 3 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-3"
+      ]
+    },
+    "pit-crew.race-laps-left-2": {
+      "comment": "Two laps to go in a race that ends on its lap count, counted from the leader.",
+      "test": "Harness → Race Distance → 2 laps to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the leader starts a lap with 2 laps to go in a lap race.",
+      "sequence": [
+        "pool:race-marks/laps-2"
+      ]
+    },
+    "pit-crew.race-time-left-hourly": {
+      "comment": "A full number of hours to go, from twenty three down to one, in a race that ends on time.",
+      "test": "Harness → Race Distance → 3 hours to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches a full hour in a timed race.",
+      "sequence": [
+        "{{raceMarks.hoursToGo}}"
+      ]
+    },
+    "pit-crew.race-time-left-50": {
+      "comment": "Fifty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 50 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 50 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-50"
+      ]
+    },
+    "pit-crew.race-time-left-40": {
+      "comment": "Forty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 40 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 40 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-40"
+      ]
+    },
+    "pit-crew.race-time-left-30": {
+      "comment": "Thirty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 30 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 30 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-30"
+      ]
+    },
+    "pit-crew.race-time-left-20": {
+      "comment": "Twenty minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 20 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 20 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-20"
+      ]
+    },
+    "pit-crew.race-time-left-15": {
+      "comment": "Fifteen minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 15 minutes to go, with the race session preset and the hot-lap telemetry preset, and its switch on (it ships off). In-sim: the race clock reaches 15 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-15"
+      ]
+    },
+    "pit-crew.race-time-left-10": {
+      "comment": "Ten minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 10 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 10 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-10"
+      ]
+    },
+    "pit-crew.race-time-left-5": {
+      "comment": "Five minutes to go in a race that ends on time.",
+      "test": "Harness → Race Distance → 5 minutes to go, with the race session preset and the hot-lap telemetry preset. In-sim: the race clock reaches 5 minutes in a timed race.",
+      "sequence": [
+        "pool:race-marks/minutes-5"
       ]
     },
     "pit-crew.toggle-fuel-on": {
@@ -2072,6 +2236,99 @@
       "test": "Harness → Radar → Clear (after Left or Right); the still-there reminder repeats on its own while a side stays occupied. In-sim: hold a car alongside for a few seconds, then let it go.",
       "sequence": [
         "{{spotterClip}}"
+      ]
+    },
+    "pit-crew.faster-class-first": {
+      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car. Two cars between. Fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
+      "sequence": [
+        {
+          "case": "fasterClass.cars",
+          "of": {
+            "several": [
+              "pool:faster-class/first-group"
+            ],
+            "default": [
+              "pool:faster-class/first"
+            ]
+          }
+        },
+        {
+          "case": "fasterClass.carsBetween",
+          "of": {
+            "one": [
+              "pool:faster-class/between-one"
+            ],
+            "two": [
+              "pool:faster-class/between-two"
+            ],
+            "three": [
+              "pool:faster-class/between-three"
+            ],
+            "several": [
+              "pool:faster-class/between-several"
+            ],
+            "default": []
+          }
+        },
+        "{{fasterClass.arrival}}"
+      ]
+    },
+    "pit-crew.faster-class-update": {
+      "comment": "A car in between has been passed: only the new number, \"One car.\" Four or more are all \"several\", so a change among them is not called.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, one car in between. In-sim: after a first call that named cars in between, let the faster car pass one of them.",
+      "sequence": [
+        {
+          "case": "fasterClass.carsBetween",
+          "of": {
+            "none": [
+              "pool:faster-class/now-none"
+            ],
+            "one": [
+              "pool:faster-class/now-one"
+            ],
+            "two": [
+              "pool:faster-class/now-two"
+            ],
+            "three": [
+              "pool:faster-class/now-three"
+            ],
+            "default": []
+          }
+        }
+      ]
+    },
+    "pit-crew.faster-class-held-up": {
+      "comment": "The car will be with you later than you were told, by eight seconds or more: \"Lost time. Twenty seconds.\" It names no number of cars.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
+      "sequence": [
+        "pool:faster-class/lost-time",
+        "{{fasterClass.arrival}}"
+      ]
+    },
+    "pit-crew.faster-class-last": {
+      "comment": "The faster car is about to be with you: \"Right with us.\" Without a first call before it, the line says what is coming: \"Faster car, right with us.\" It comes also when there was no first call, and is dropped when the Blue callout was spoken in the last five seconds.",
+      "test": "Harness → Traffic → Faster class, right behind. In-sim: keep a steady pace until the faster car is right behind you.",
+      "sequence": [
+        {
+          "if": "fasterClass.firstCallHeard",
+          "then": [
+            "pool:faster-class/last"
+          ],
+          "else": [
+            {
+              "case": "fasterClass.cars",
+              "of": {
+                "several": [
+                  "pool:faster-class/last-group"
+                ],
+                "default": [
+                  "pool:faster-class/last-unannounced"
+                ]
+              }
+            }
+          ]
+        }
       ]
     },
     "pit-crew.traffic-rejoin-right-behind": {

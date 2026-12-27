@@ -130,6 +130,19 @@ export const EVENT_TEMPLATES = [
     data: {} satisfies SimEventMap["traffic.rejoinTowed"]["data"],
   },
   {
+    name: "traffic.fasterClassClosing",
+    description:
+      "A car of a faster class is coming up behind (issue #1119). call: first (it is coming), update (fewer cars in between), heldUp (later than was said) or last (about to be there); arrivalSeconds: until it is with you; carsBetween: how many cars are on the road in between; followers: the cars arriving with it, which make it a group; firstCallId: which first call an update or heldUp belongs to, silent unless that one was spoken",
+    data: {
+      carIdx: 7,
+      call: "first",
+      arrivalSeconds: 20,
+      carsBetween: 2,
+      followers: [],
+      firstCallId: 1,
+    } satisfies SimEventMap["traffic.fasterClassClosing"]["data"],
+  },
+  {
     name: "incidentAhead.raised",
     description:
       "A car has stopped or crashed on the road ahead (issue #1978): the first car you reach, how many are there, " +
@@ -234,8 +247,6 @@ export const EVENT_TEMPLATES = [
     data: {},
   },
   { name: "flag.green-held.raised", description: "Green held (green imminent; pace car may still be out)", data: {} },
-  { name: "flag.ten-to-go.raised", description: "Ten laps to go", data: {} },
-  { name: "flag.five-to-go.raised", description: "Five laps to go", data: {} },
   { name: "flag.disqualify.raised", description: "Disqualified", data: {} },
   { name: "flag.furled.raised", description: "Furled black flag (warning)", data: {} },
   { name: "flag.furled.cleared", description: "Furled black flag cleared", data: {} },

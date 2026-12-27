@@ -4,6 +4,7 @@ import {
   PI_WARNINGS_KEY,
   PRESS_SOUND_MODES,
   PROFILE_AUTO_SWITCH_ENABLED_KEY,
+  PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY,
   PROFILE_FOR_SESSION_KIND_KEYS,
   PROFILE_SWITCH_SESSION_KINDS,
   USAGE_DATA_ENABLED_KEY,
@@ -590,6 +591,26 @@ describe("gap callout settings (issue #933)", () => {
   });
 });
 
+describe("faster class approaching settings (issue #1119)", () => {
+  const read = (value: unknown): unknown =>
+    GlobalSettingsSchema.parse({ fasterClassNoticeSeconds: value }).fasterClassNoticeSeconds;
+
+  it("defaults the opt-in on and the notice to 15 s", () => {
+    const parsed = GlobalSettingsSchema.parse({});
+
+    expect(parsed.calloutEnabledFasterClassApproaching).toBe(true);
+    expect(parsed.fasterClassNoticeSeconds).toBe(15);
+  });
+
+  it("keeps both ends of its range and coerces a numeric string", () => {
+    expect([read(10), read(30), read("20")]).toEqual([10, 30, 20]);
+  });
+
+  it.each([9, 31, "junk", "", null, true, []])("reads %j as the default", (value) => {
+    expect(read(value)).toBe(15);
+  });
+});
+
 describe("approaching-traffic settings (issue #1113)", () => {
   const FIELDS = [
     { key: "trafficPitExitBeforeSeconds", min: 0, max: 10, fallback: 2 },
@@ -1153,6 +1174,34 @@ describe("profileAutoSwitchEnabled (issue #1111)", () => {
       const parsed = GlobalSettingsSchema.parse({ profileAutoSwitchEnabled: value, driverName: "nick" });
 
       expect(parsed.profileAutoSwitchEnabled).toBe(false);
+      expect(parsed.driverName).toBe("nick");
+    }
+  });
+});
+
+describe("profileAutoSwitchExcludedDecks (issue #1969)", () => {
+  const parse = (value: unknown) =>
+    GlobalSettingsSchema.parse({ [PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY]: value, driverName: "nick" });
+
+  it("is the key app-constants names", () => {
+    expect(Object.keys(GlobalSettingsSchema.shape)).toContain(PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY);
+  });
+
+  it("defaults to no deck left out", () => {
+    expect(GlobalSettingsSchema.parse({}).profileAutoSwitchExcludedDecks).toEqual([]);
+  });
+
+  it("keeps each left-out deck's id and name", () => {
+    const decks = [{ id: "deck-1", name: "Streaming deck" }];
+
+    expect(parse(decks).profileAutoSwitchExcludedDecks).toEqual(decks);
+  });
+
+  it("reads a damaged value as empty and leaves the other settings alone (issue #896)", () => {
+    for (const value of ["deck-1", 1, null, { id: "deck-1" }, ["deck-1"], [{ id: "deck-1" }], [{ id: 1, name: "x" }]]) {
+      const parsed = parse(value);
+
+      expect(parsed.profileAutoSwitchExcludedDecks).toEqual([]);
       expect(parsed.driverName).toBe("nick");
     }
   });

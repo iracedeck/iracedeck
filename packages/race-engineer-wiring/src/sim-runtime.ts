@@ -24,6 +24,7 @@ import {
   type CautionEpisode,
   type CautionGap,
   type CautionPhase,
+  getCarNumber,
   getCautionEpisode,
   getCautionGap,
   getCautionPhase,
@@ -37,6 +38,7 @@ import {
   getPaceLineup,
   getPlayerInPitLane,
   getPlayerInPitStall,
+  getPlayerOnOvalTrack,
   getQualifyingInvalidationSnapshot,
   getRaceStartConditions,
   getReadbackSnapshot,
@@ -68,6 +70,8 @@ import {
  * nothing for a caller that wires no reader.
  */
 export interface SimRuntime {
+  /** One car's number exactly as the session spells it (#1172); `null` when the session cannot name the car, for the pace car, and with no translator. */
+  getCarNumber(carIdx: number): string | null;
   /** WHICH caution is out (#1286): an id that never repeats plus its first readable follow car; `null` outside one. */
   getCautionEpisode(): CautionEpisode | null;
   /** The gap to the car you line up behind under caution, and whether closing it is warranted (#1168); `null` while the player holds no pace row. */
@@ -108,6 +112,8 @@ export interface SimRuntime {
   getTrackDirection(): TrackDirection;
   /** Whether the car needs a repair, debounced by the translator (#1138); `null` before the first damage read. */
   isDamageRepairNeeded(): boolean | null;
+  /** Whether the session is on an oval, dirt ovals included, by the test the caution lanes use (#934); `null` with no translator or no session info. */
+  isOvalTrack(): boolean | null;
   /** Whether the pit-service toggle confirmations may speak right now (#476). */
   isPitActionsAllowed(): boolean;
   /** Whether the player has started their own last lap of the session — true from that lap's start (which the session's chequered flag being out also implies) until the session changes; `null` before the first tick, with no translator, or while the session type has not been read yet and its chequered flag is not out (once read it is kept through a failed read, #1773) — the flag answers `true` on its own (#1702). */
@@ -127,13 +133,14 @@ export interface SimRuntime {
 /**
  * The iRacing translator's getters, the one implementation of
  * {@link SimRuntime}. The translator itself is initialised by the caller
- * first. Three members' translator names differ: `isStandingStart`, over the
+ * first. Four members' translator names differ: `isStandingStart`, over the
  * translator's `getStandingStart`, `isPlayerInPitLane`, over its
- * `getPlayerInPitLane`, and `isPlayerInPitStall`, over its
- * `getPlayerInPitStall`.
+ * `getPlayerInPitLane`, `isPlayerInPitStall`, over its `getPlayerInPitStall`,
+ * and `isOvalTrack`, over its `getPlayerOnOvalTrack`.
  */
 export function createIracingSimRuntime(): SimRuntime {
   return {
+    getCarNumber,
     getCautionEpisode,
     getCautionGap,
     getCautionPhase,
@@ -154,6 +161,7 @@ export function createIracingSimRuntime(): SimRuntime {
     getSessionStartConditions,
     getTrackDirection,
     isDamageRepairNeeded,
+    isOvalTrack: getPlayerOnOvalTrack,
     isPitActionsAllowed,
     isPlayerFinalLapStarted,
     isPlayerInPitLane: getPlayerInPitLane,

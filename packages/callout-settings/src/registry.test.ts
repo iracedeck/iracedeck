@@ -130,7 +130,7 @@ describe("Callouts card sections (#1700)", () => {
     expect(CALLOUT_PI_SECTIONS.map((s) => [s.id, s.groups.map((g) => g.id)])).toEqual([
       ["session-and-start", ["telemetry-connect", "session-start", "setup-warning", "start-lights", "rolling-start"]],
       ["flags-and-incidents", ["flags", "caution", "opponent-flags", "incidents", "qualifying"]],
-      ["racing", ["race", "position", "overtakes", "gaps", "spotter", "traffic", "lap-time"]],
+      ["racing", ["race", "race-distance", "position", "overtakes", "gaps", "spotter", "traffic", "lap-time"]],
       [
         "pit-stops",
         [
@@ -197,7 +197,7 @@ describe("Lap Time group (#1163, #1571)", () => {
 });
 
 describe("Traffic group (#1113)", () => {
-  it("renders the rejoin and pit-exit opt-ins under its own heading, right after Spotter", () => {
+  it("renders the faster-class, rejoin and pit-exit opt-ins under its own heading, right after Spotter", () => {
     const ids = CALLOUT_PI_GROUPS.map((g) => g.id);
     const group = CALLOUT_PI_GROUPS.find((g) => g.id === "traffic");
     const rows = group?.families.flatMap((f: CalloutFamily) => Object.values(f.callouts));
@@ -205,6 +205,7 @@ describe("Traffic group (#1113)", () => {
     expect(ids.indexOf("traffic")).toBe(ids.indexOf("spotter") + 1);
     expect(group?.title).toBe("Traffic");
     expect(rows?.map((e) => [e.key, e.label])).toEqual([
+      ["calloutEnabledFasterClassApproaching", "Faster class approaching"],
       ["calloutEnabledTrafficRejoin", "Traffic when rejoining (experimental)"],
       ["calloutEnabledTrafficPitExit", "Traffic at pit exit"],
     ]);

@@ -5,6 +5,9 @@ import {
   CORNER_CALLOUT_DEFAULT_LEAD_SECONDS,
   CORNER_CALLOUT_LEAD_MAX_SECONDS,
   CORNER_CALLOUT_LEAD_MIN_SECONDS,
+  FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
+  FASTER_CLASS_NOTICE_MAX_SECONDS,
+  FASTER_CLASS_NOTICE_MIN_SECONDS,
   FUEL_CALLOUT_DEFAULT_MARGIN_LAPS,
   FUEL_CALLOUT_MARGIN_MAX_LAPS,
   FUEL_CALLOUT_MARGIN_MIN_LAPS,
@@ -18,6 +21,7 @@ import {
   OPPONENT_FLAG_RANGE_MAX_SECONDS,
   OPPONENT_FLAG_RANGE_MIN_SECONDS,
   sanitizeCornerCalloutLeadSeconds,
+  sanitizeFasterClassNoticeSeconds,
   sanitizeFuelCalloutMarginLaps,
   sanitizeGapAlertThresholdSeconds,
   sanitizeGapMinChangeSeconds,
@@ -159,6 +163,14 @@ const NUMERIC_OPTIONS: readonly NumericOptionRow[] = [
     fallback: TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS,
     min: TRAFFIC_PIT_EXIT_MERGE_WARN_MIN_SECONDS,
     max: TRAFFIC_PIT_EXIT_MERGE_WARN_MAX_SECONDS,
+  },
+  {
+    option: "getFasterClassNoticeSeconds",
+    key: "fasterClassNoticeSeconds",
+    sanitize: sanitizeFasterClassNoticeSeconds,
+    fallback: FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
+    min: FASTER_CLASS_NOTICE_MIN_SECONDS,
+    max: FASTER_CLASS_NOTICE_MAX_SECONDS,
   },
 ];
 

@@ -31,6 +31,7 @@ import { getScenarioEngine, isAudioScenariosInitialized, type ScenarioEngineStat
 import { isStatePartError, readStatePart, type StatePartError } from "../../state-part.js";
 import { readBackgroundTestDebugState } from "./background-test.js";
 import { readCautionDebugState } from "./caution.js";
+import { readFasterClassDebugState } from "./faster-class.js";
 import { readFlagAlertsDebugState } from "./flag-alerts.js";
 import { readGapsDebugState } from "./gaps.js";
 import { readIncidentsDebugState } from "./incidents.js";
@@ -40,6 +41,7 @@ import { readPitExitCueDebugState } from "./pit-exit-cue-engine.js";
 import { readPitSpeedingDebugState } from "./pit-speeding-engine.js";
 import { readPositionReadoutDebugState } from "./position-readout.js";
 import { readQualifyingInvalidationDebugState } from "./qualifying-invalidation.js";
+import { readRaceMarksDebugState } from "./race-marks.js";
 import { readRadarDebugState } from "./radar-engine.js";
 import { readRollingStartDebugState } from "./rolling-start.js";
 import { readSectorComparisonDebugState } from "./sector-comparison.js";
@@ -55,6 +57,7 @@ function readFamilies() {
   return {
     backgroundTest: readStatePart(() => readBackgroundTestDebugState()),
     caution: readStatePart(() => readCautionDebugState()),
+    fasterClass: readStatePart(() => readFasterClassDebugState()),
     flagAlerts: readStatePart(() => readFlagAlertsDebugState()),
     gaps: readStatePart(() => readGapsDebugState()),
     incidents: readStatePart(() => readIncidentsDebugState()),
@@ -64,6 +67,7 @@ function readFamilies() {
     pitSpeeding: readStatePart(() => readPitSpeedingDebugState()),
     positionReadout: readStatePart(() => readPositionReadoutDebugState()),
     qualifyingInvalidation: readStatePart(() => readQualifyingInvalidationDebugState()),
+    raceMarks: readStatePart(() => readRaceMarksDebugState()),
     radar: readStatePart(() => readRadarDebugState()),
     rollingStart: readStatePart(() => readRollingStartDebugState()),
     sectorComparison: readStatePart(() => readSectorComparisonDebugState()),

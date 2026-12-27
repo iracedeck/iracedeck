@@ -154,7 +154,7 @@ describe("stepRoadCars: the gap", () => {
       classes: [SLOW, FAST],
     }).to(20);
 
-    expect(live?.fasterBehind).toEqual([live?.behind]);
+    expect(live?.fasterBehind).toMatchObject([live!.behind!]);
     expect(live?.behind?.gapSeconds).toBeCloseTo(8, 2);
   });
 
@@ -266,6 +266,36 @@ describe("stepRoadCars: faster classes behind", () => {
 
     expect(faster(TrkLoc.OffTrack)).toBe(1);
     expect(faster(TrkLoc.AproachingPits)).toBe(0);
+  });
+
+  it("counts the cars in between, of any class, and none in the pit lane, out of the world or further back", () => {
+    const back =
+      (pos: number, extra: Partial<NonNullable<CarAt>> = {}): CarFn =>
+      (t) => ({ pos: pos + V * t, ...extra });
+    const cars = [
+      steady(0.5),
+      back(0.4),
+      back(0.45),
+      back(0.46, { surface: TrkLoc.OffTrack }),
+      back(0.47, { surface: TrkLoc.AproachingPits, pitRoad: true }),
+      () => null,
+      back(0.35),
+      back(0.55),
+    ];
+    const road = new Road({ cars, classes: [SLOW, FAST, SLOW, SLOW, SLOW, SLOW, FAST, SLOW] }).to(20);
+
+    expect(road.live?.fasterBehind.map((car) => [car.carIdx, car.carsBetween])).toEqual([
+      [1, 2],
+      [6, 3],
+    ]);
+  });
+
+  it("counts them across the line, and gives what the class gains", () => {
+    // At 20 s the player is past the line and the other two short of it.
+    const road = new Road({ cars: [steady(0.85), steady(0.7), steady(0.75)], classes: [SLOW, FAST, SLOW] }).to(20);
+
+    expect(road.live?.fasterBehind).toMatchObject([{ carIdx: 1, carsBetween: 1 }]);
+    expect(road.live?.fasterBehind[0]?.classClosingRate).toBeCloseTo(12 / 88, 5);
   });
 
   it("has none when the player drives the fastest class", () => {

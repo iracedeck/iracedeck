@@ -9,7 +9,7 @@ import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BusTable, type ExecOp, type WaitingFire } from "./engine-types.js";
+import { type ActiveFireView, BusTable, type ExecOp, type WaitingFire } from "./engine-types.js";
 import type { AudioAssetsManifest } from "./manifest.js";
 import { PendingQueue } from "./pending-queue.js";
 import { type FireStart, opLabel, Playback, type PlaybackListener } from "./playback.js";
@@ -59,6 +59,8 @@ type Harness = {
   playback: Playback;
   buses: BusTable;
   events: Event[];
+  /** The fire last reported finished. */
+  finished: ActiveFireView | null;
   /** The complete callback each channel's last play registered. */
   callbacks: Map<AudioChannel, () => void>;
   /** Fire the complete callback a channel's last play registered, as the mixer would at the clip's end. */
@@ -81,6 +83,7 @@ function harness(): Harness {
     playback: undefined as unknown as Playback,
     buses,
     events,
+    finished: null,
     callbacks,
     complete(channel) {
       const cb = callbacks.get(channel);
@@ -118,7 +121,10 @@ function harness(): Harness {
   });
   const listener: PlaybackListener = {
     busTaken: (bus) => events.push(["busTaken", bus, { activeId: activeId(bus) }]),
-    fireFinished: (bus, id) => events.push(["fireFinished", bus, id, { activeId: activeId(bus) }]),
+    fireFinished: (bus, fire) => {
+      h.finished = fire;
+      events.push(["fireFinished", bus, fire.id, { activeId: activeId(bus) }]);
+    },
   };
   h.playback = new Playback(audio, logger, buses, listener, { pools: { currentManifest: () => h.manifest } });
 
@@ -311,6 +317,20 @@ describe("stepNext", () => {
       ["play", AudioChannel.Voice, "b.mp3", false],
     ]);
   });
+
+  it.each(["failing", "throwing"] as const)(
+    "notes a %s clip of the line itself, not one of its frame (#1119)",
+    (how) => {
+      const h = harness();
+      h[how].add("a.mp3");
+
+      run(h, start([{ ...play("a.mp3"), frame: "open" }]));
+      expect(h.finished!.bodyRefused).toBeUndefined();
+
+      run(h, start([play("a.mp3")]));
+      expect(h.finished!.bodyRefused).toBe(true);
+    },
+  );
 
   it("logs and advances when a step throws", () => {
     const h = harness();
