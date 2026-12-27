@@ -513,6 +513,16 @@ describe("the multi-class-start-roster precondition (issue #ISSUE)", () => {
   });
 });
 
+describe("the multi-class-start-roster precondition outside a race", () => {
+  it("refuses the same roster in practice", () => {
+    const race = readSessionPreset("race-multi-class-start");
+    const practice = { ...race, SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Practice" }] } };
+
+    expect(checkShortcutPreconditions(["multi-class-start-roster"], connectedWith(race))).toBeNull();
+    expect(checkShortcutPreconditions(["multi-class-start-roster"], connectedWith(practice))).not.toBeNull();
+  });
+});
+
 describe("the position-readout-free precondition (issue #1952)", () => {
   it("refuses inside the shared position window, saying how long to wait, and permits outside it", () => {
     const race = connectedWith(readSessionPreset("race"));

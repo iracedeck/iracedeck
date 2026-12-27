@@ -27,8 +27,9 @@
  * the track; the player's own reaching it is his moment, which gives him the
  * notice the first class had. The first pace car is found as the player's is,
  * from the first car of the lineup. A pace car that heads for the pits before
- * the mark holds the green at once, and so does anything that leaves the mark
- * unreadable: a call at iRacing's own moment beats none.
+ * the mark holds the green at once, and so does a mark that cannot be read when
+ * the bit rises: a call at iRacing's own moment beats none. Once the mark is
+ * set, a pace car missing from the world for a tick is waited for.
  *
  * **The start lasts until the player's own green**, which is after the session
  * has gone to `Racing` for the first class.

@@ -105,7 +105,7 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * `multi-class-start-roster` — that roster with a pace car for each class, as
  * the "race-multi-class-start" preset has it (#ISSUE): with one pace car the
  * translator goes by the first class's moments, the opposite of what the
- * multi-class start button auditions.
+ * multi-class start button auditions, and outside a race it makes no call.
  *
  * `session-classified` — the Race Engineer can tell what kind of session the
  * mock is in (#1702): practice, test, qualifying or race, as
@@ -387,13 +387,15 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
   },
   "multi-class-start-roster": {
     satisfied: (state) =>
+      classifyMockSession(state)?.category === "race" &&
       resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX &&
       resolvePaceCars(state.sessionInfo).has(MULTI_CLASS_OWN_PACE_CAR_IDX) &&
       resolvePaceCars(state.sessionInfo).size === 2,
     reason:
       'Apply the "race-multi-class-start" session preset first. This button forms up two classes behind a pace car each, ' +
       "indexed for that roster, and the Race Engineer finds the pace cars in the driver list " +
-      "(DriverInfo.Drivers[].CarIsPaceCar). With only one listed he would speak at the first class's moments.",
+      "(DriverInfo.Drivers[].CarIsPaceCar). With only one listed he would speak at the first class's moments, and " +
+      "outside a race he makes no formation call.",
   },
   "session-classified": {
     satisfied: (state) => classifyMockSession(state) !== null,
