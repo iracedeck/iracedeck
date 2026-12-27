@@ -24,14 +24,15 @@ The **usual speed** is the median per bin over the last 5 passes. It is known fr
 
 ### 2. What counts as pitting
 
-Judged on every tick of an open approach episode, at a track whose zone is known to be clipped:
+Judged on every tick of an open approach episode, at a track whose zone is known to be clipped. One sign counts (amended 2026-12-27):
 
-- **Slowing where the player normally speeds up:** over the last 15 m the car lost at least 1.5 m/s, and over the same bins the usual speed does not fall.
-- **Clearly slower than usual:** the car is at least 10 % below the usual speed of its bin, has fallen at least 5 percentage points further behind it than it was at the start of the stretch, and has not gained speed over the last 15 m.
+- **Slowing hard where the player normally speeds up:** over the last 15 m the car lost at least 3 m/s (11 km/h), and over the same bins the usual speed does not fall.
 
-The last two clauses narrow Niklas's rule. A slow exit from the last corner is far below the usual speed too, but that car is speeding up. And on a cool-down lap the whole lap is slow, not this stretch.
+A slow exit from the last corner is far below the usual speed, but that car is speeding up. On a cool-down lap, and on a lift to save fuel, the car loses speed far more gently than for a stop.
 
-The run-up is part of the stretch so that a car that braked before the zone is recognised on its first tick in it. Nothing is ever called before the zone.
+This narrows Niklas's rule, which also named a pace significantly lower than usual. That was a second sign here until it was replayed against the practice recording (decision 6): it recognised no stop that hard slowing missed, and it made the only false call. Niklas chose hard slowing alone.
+
+The run-up is part of the stretch so that a car that is braking as it reaches the zone is recognised on its first tick in it. Nothing is ever called before the zone.
 
 ### 3. When he doesn't judge
 
@@ -63,7 +64,16 @@ If the guess was wrong, the driver hears one mistaken readback. #2034 cuts it sh
 
 ### 6. The numbers come from recordings
 
-1.5 m/s, 10 %, 5 points, 15 m, 30 m and 3 s are starting values. Before they are committed they are replayed against the recorded Oran Park race (two of Niklas's stops) and one new practice recording there: at least five stops, five laps close behind another car, five laps lifting to save fuel, two cool-down laps and a few slow exits from the last corner. They hold when no lap without a stop is called, and every stop made with a clear road is called at least 1 s before the pit-road line. If no values meet both, the first wins and the second is reported to Niklas.
+The slowing in decision 2 is set from two of Niklas's recordings at Oran Park, where the pit-road line is 82 m into the zone: a race on 25 December 2026 (four stops) and a practice on 27 December (six stops, a lift-and-coast lap, a slow lap and two messy exits from the last corner).
+
+| Most speed lost over 15 m | m/s |
+| --- | --- |
+| The ten stops, in the zone | 6.2 to 11.6 |
+| The lift-and-coast lap, anywhere in the stretch | 1.0 |
+
+At 3 m/s every stop is called 2.1 to 3.7 s before the line, and no lap without a stop is called in either recording. That is three times the lift and half the gentlest stop. A lower one gains little: 1.5 m/s calls the practice stops at most 0.1 s earlier.
+
+30 m and 3 s in decision 3 are still starting values: the practice had no other cars, and the race recording lacks `CarDistAhead`. They are replayed against a recording with laps close behind another car before they are committed. They hold when no lap without a stop is called and every stop made with a clear road is called at least 1 s before the pit-road line. If no values meet both, the first wins and the second is reported to Niklas.
 
 ### 7. No early call before the first racing lap is done (added 2026-12-27)
 
@@ -77,7 +87,8 @@ When the usual speed is known and the player entered the zone at least 10 % belo
 
 ## Rejected
 
-- **Pedals.** A driver lifts and brakes for traffic and mistakes too, and the two signs above already show it in speed, without a rule per car.
+- **Pedals.** A driver lifts and brakes for traffic and mistakes too, and the sign above already shows it in speed, without a rule per car.
+- **A pace clearly below usual as a second sign.** It added no stop and made the only false call (decisions 2 and 6).
 - **Saving the usual speed per car and track.** It is known after two laps, and a saved one from another setup, weather or fuel load would mislead on exactly those two.
 - **The best or the average lap as the usual speed.** The best makes every worn-tire lap look slow, and one bad lap moves an average of five.
 - **Judging at every track.** Elsewhere the zone's edge already calls earlier than any judgement could.
@@ -85,10 +96,11 @@ When the usual speed is known and the player entered the zone at least 10 % belo
 
 ## Accepted gaps
 
-- A sudden big lift in the zone with a clear road, to save fuel, is called as a pit entry.
+- Hard braking in the zone on a clear road, for whatever reason, is called as a pit entry. A lift is not.
+- A driver who coasts into the pits, without braking before the line, is called at the line.
 - A stop in the first two laps, close behind another car or under caution is called at the line, as today.
 - A driver who enters the pits flat out until the line is called at the line.
-- A driver who runs wide into the zone while slowing, on a clear road and after lap 1, is called as pitting. At an ordinary track the zone's edge calls it, at a clipped one the pace does: at Paul Ricard the speed fell from the usual 160 km/h to 24 % below the usual speed within the stretch, just as it does for a stop. There, only the car 27 m ahead and the missing usual speed would have held the call. #2034 cuts such a readback short.
+- A driver who runs wide into the zone while slowing, on a clear road and after lap 1, is called as pitting. At an ordinary track the zone's edge calls it, at a clipped one hard slowing does: at Paul Ricard the speed fell from the usual 160 km/h to 24 % below the usual speed within the stretch, just as it does for a stop. There, only the car 27 m ahead and the missing usual speed would have held the call. #2034 cuts such a readback short.
 
 ## Out of scope
 
@@ -98,8 +110,8 @@ When the usual speed is known and the player entered the zone at least 10 % belo
 
 ## Testing
 
-- **Unit:** each sign alone and at its limit; a slow exit that speeds up; a cool-down lap; every row of the table in decision 3, its 3 s included; one pass is not enough, two are; a discarded pass; a long approach entered and never counted as a pass; a landmark that moves; the median following a slower pace; a stretch across the start/finish line; no landmark, no track length, no speed; a tow; a replay glance; a changed car, track and connection; one call per entry; an ordinary track unchanged.
-- **Recordings:** both Oran Park recordings cut into fixtures and replayed as in decision 6.
+- **Unit:** the sign at its limit, and where the usual speed falls too; a slow exit that speeds up; a cool-down lap; a lift and coast; every row of the table in decision 3, its 3 s included; one pass is not enough, two are; a discarded pass; a long approach entered and never counted as a pass; a landmark that moves; the median following a slower pace; a stretch across the start/finish line; no landmark, no track length, no speed; a tow; a replay glance; a changed car, track and connection; one call per entry; an ordinary track unchanged.
+- **Recordings:** both Oran Park recordings cut into fixtures and replayed as in decision 6, and one with laps close behind another car.
 - **The Paul Ricard pass** as a fixture: silent on lap 1, and it does not settle the session. The same pass on a later lap at an ordinary track is called, and still does not settle the session once the usual speed is known. A stop at the end of lap 1 is called at the pit-road line.
 - **Scenario harness:** four buttons at a clipped track: a pit entry (the readback opens with the limiter reminder), a normal lap, a lap behind traffic and a slow corner exit (all three silent). Each drives the usual laps first.
 - **By hand (Niklas):** at Oran Park, two normal laps, a stop with the limiter reminder in time, then laps in traffic with no call.
