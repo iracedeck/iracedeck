@@ -17,3 +17,5 @@ issue #1119 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/
 **Hand off to a flag at speak time.** The last call is dropped when the blue-flag line was spoken in the last five seconds. What counts is that it was heard, not that the flag is shown, so the blue flag's own `speakGate` always admits and records the moment (`wasBlueFlagSpokenWithin`), and a blue line cut before it was heard takes the moment back (#1199). Never wait for the flag itself: some sessions do not show it at all.
 
 **Wait a lap after slow running.** The gap is a crossing time, so it shrinks for every car while the field speeds up at a start or a restart, which reads as closing. The calls therefore begin a lap of the player's class later, as the gap calls do.
+
+*Later:* #1199 refined this: no arrival time is spoken, a two-second floor for the first call, and a blue-flag line cut unheard no longer counts (`1199-closing-car-safety-rating.md`).
