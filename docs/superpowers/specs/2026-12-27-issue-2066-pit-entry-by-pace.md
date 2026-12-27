@@ -1,0 +1,93 @@
+> **Issue:** [#2066](https://github.com/iracedeck/iracedeck/issues/2066) · **Related:** #476, #1112, #1201, #1728, #2034, #2067 · **Supersedes:** _none_ · **Superseded by:** _none_
+>
+> Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
+
+# Recognise a real pit entry by how the player drives
+
+## The problem
+
+Where the racing line runs through the pit approach zone, `pitLane.approaching` waits for its confirmation (#1728): the pit-road line, or 100 m into a longer zone. At Oran Park the zone is 82 m, so the readback starts at the line and its limiter reminder is lost on every stop.
+
+The #1728 spec rejected speed as a tell: "a car slowing for the pit lane and a car lifting through traffic look alike, and nothing measures the difference yet." This spec replaces that one rejection. The traffic case is answered by not judging at all with a car close by, and the difference is measured before the constants are committed. The rest of that spec stands.
+
+Niklas, 2026-12-27: "If the car is slowing down while usually we accelerate through it, or the pace is significantly lower than when pacing through it, we SHOULD assume we're entering the pits."
+
+## Decisions
+
+### 1. The stretch, and the player's usual speed along it
+
+The stretch runs from 150 m before the learned `approachStart` landmark (#1112) to 100 m after it (`PIT_APPROACH_CONFIRM_M`, where the distance confirms anyway), wrap-aware. It is cut into bins of 5 m by lap fraction. With no published landmark or no track length there is no stretch, and nothing is judged. At a clipped track that landmark is learned from the clips too (#1728, *Out of scope*), so it lies where the racing line meets the zone and can move as cars are added. The stretch is therefore fixed when its first pass is recorded, and the passes start over if the landmark moves by more than 5 m.
+
+A **pass** is one drive along the whole stretch without pitting, whether or not the car touched the zone. It counts once the car has been on the racing surface for 5 s after the stretch (#1728's settle time). The 5 s run on the track, never in the zone, since some approaches go on for another 400 m. It keeps the speed in each bin. A pass is thrown away when its approach was confirmed as an entry, when anything in decision 3 held during it, when it began within 20 s of leaving pit road, or when the car was moved rather than driven.
+
+The **usual speed** is the median per bin over the last 5 passes. It is known from 2 passes on. Following the latest laps is what keeps worn tires, rain, damage and steady fuel saving from reading as a pit stop.
+
+### 2. What counts as pitting
+
+Judged on every tick of an open approach episode, at a track whose zone is known to be clipped:
+
+- **Slowing where the player normally speeds up:** over the last 15 m the car lost at least 1.5 m/s, and over the same bins the usual speed does not fall.
+- **Clearly slower than usual:** the car is at least 10 % below the usual speed of its bin, has fallen at least 5 percentage points further behind it than it was at the start of the stretch, and has not gained speed over the last 15 m.
+
+The last two clauses narrow Niklas's rule. A slow exit from the last corner is far below the usual speed too, but that car is speeding up. And on a cool-down lap the whole lap is slow, not this stretch.
+
+The run-up is part of the stretch so that a car that braked before the zone is recognised on its first tick in it. Nothing is ever called before the zone.
+
+### 3. When he doesn't judge
+
+If any of these is true now, or was within the last 3 s, the call waits for the confirmation as today:
+
+| Held by | Read from |
+| --- | --- |
+| A car alongside, or one ahead within 30 m | `CarLeftRight`, `CarDistAhead` |
+| Blue flag, any yellow or caution, the checkered flag | `SessionFlags` |
+| Before the green, and after the finish | `SessionState` |
+| Off track, or a new incident | `PlayerTrackSurface`, `PlayerCarMyIncidentCount` |
+| A value above that is missing | |
+
+A clear road is a value, not a missing one: `CarLeftRight` reads `Off` (0), and `CarDistAhead` 500000 with no car ahead (Niklas's recordings of 2026-12-27).
+
+`CarDistAhead` is the nearest car in any lane, so following another car into the pits also waits. That costs an early reminder, never a false call, and every doubtful case is settled that way.
+
+### 4. Only the call is early
+
+The judgement feeds the same path as the call at the zone's edge (`calledAtZone` in `diff/pit-approach.ts`): one call per entry, the same 10 s cooldown, no second call at the line. The 20 s wait after leaving pit road stays. Everything else that depends on the entry, and every other car's, still waits for the confirmation. `pitLane.approaching` keeps its name and payload.
+
+If the guess was wrong, the driver hears one mistaken readback. #2034 cuts it short once it ships, and needs no change for this.
+
+### 5. Where the code goes
+
+- `diff/pit-entry-pace.ts` in `sim-events-iracing`: the bins, the passes, the usual speed and the judgement, as pure functions over a memory object. It hands `diffPitApproach` one same-tick boolean, and runs directly before it.
+- The memory lives on the translator beside `pitZoneClips`, not in `TranslatorState`, so a session change and a replay glance keep it: a practice teaches the race that follows on the same connection. Another track, another car or a disconnect empties it.
+- It records at every track, not only at clipped ones, so that the usual speed is there when the track turns out to be clipped. It judges only at clipped ones.
+
+### 6. The numbers come from recordings
+
+1.5 m/s, 10 %, 5 points, 15 m, 30 m and 3 s are starting values. Before they are committed they are replayed against the recorded Oran Park race (two of Niklas's stops) and one new practice recording there: at least five stops, five laps close behind another car, five laps lifting to save fuel, two cool-down laps and a few slow exits from the last corner. They hold when no lap without a stop is called, and every stop made with a clear road is called at least 1 s before the pit-road line. If no values meet both, the first wins and the second is reported to Niklas.
+
+## Rejected
+
+- **Pedals.** A driver lifts and brakes for traffic and mistakes too, and the two signs above already show it in speed, without a rule per car.
+- **Saving the usual speed per car and track.** It is known after two laps, and a saved one from another setup, weather or fuel load would mislead on exactly those two.
+- **The best or the average lap as the usual speed.** The best makes every worn-tire lap look slow, and one bad lap moves an average of five.
+- **Judging at every track.** Elsewhere the zone's edge already calls earlier than any judgement could.
+- **Judging other cars.** iRacing gives no speed for them, and their calls lose nothing at the line.
+
+## Accepted gaps
+
+- A sudden big lift in the zone with a clear road, to save fuel, is called as a pit entry.
+- A stop in the first two laps, close behind another car or under caution is called at the line, as today.
+- A driver who enters the pits flat out until the line is called at the line.
+
+## Out of scope
+
+- Remembering which tracks are clipped (#2067), which ships with or after this.
+- Dirt ovals, where the car never reads the zone.
+- The readback's wording and length. No new clip, setting or event.
+
+## Testing
+
+- **Unit:** each sign alone and at its limit; a slow exit that speeds up; a cool-down lap; every row of the table in decision 3, its 3 s included; one pass is not enough, two are; a discarded pass; a long approach entered and never counted as a pass; a landmark that moves; the median following a slower pace; a stretch across the start/finish line; no landmark, no track length, no speed; a tow; a replay glance; a changed car, track and connection; one call per entry; an ordinary track unchanged.
+- **Recordings:** both Oran Park recordings cut into fixtures and replayed as in decision 6.
+- **Scenario harness:** four buttons at a clipped track: a pit entry (the readback opens with the limiter reminder), a normal lap, a lap behind traffic and a slow corner exit (all three silent). Each drives the usual laps first.
+- **By hand (Niklas):** at Oran Park, two normal laps, a stop with the limiter reminder in time, then laps in traffic with no call.
