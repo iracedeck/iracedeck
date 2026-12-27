@@ -162,7 +162,7 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
   fasterClassContract(
     "first",
     "first",
-    "A car of a faster class, or several together, is catching you and is two seconds behind, or about your notice from being right behind; once per car until it has passed or stayed away for a lap.",
+    "A car of a faster class, or several together, is catching you and is three seconds behind, or about your notice from being right behind; once per car until it has passed or stayed away for a lap.",
     {
       description: "Dropped if the car would be with you in less than about ten seconds.",
       admit: (ctx) => {
