@@ -220,8 +220,13 @@ function reachedMark(
 
   const pct = telemetry.CarIdxLapDistPct![own]!;
 
-  slice.toMark -= forwardLaps(slice.lastPct, pct);
-  slice.lastPct = pct;
+  const driven = forwardLaps(slice.lastPct, pct);
+
+  // Measured from the furthest reading, so a step back is not driven twice.
+  if (driven > 0) {
+    slice.toMark -= driven;
+    slice.lastPct = pct;
+  }
 
   return slice.toMark <= 0;
 }

@@ -260,6 +260,24 @@ describe("the green held for the player's class", () => {
     expect(step(slice, at(parked, { 67: 0.6 }))?.greenHeld).toBe(false);
   });
 
+  it("is not brought closer by a reading that goes back and forth", () => {
+    const slice = rolling();
+
+    step(slice, at(held, { 64: FIRST_PCT }));
+    step(slice, at(held, { 67: 0.8 }));
+
+    const toMark = slice.toMark;
+
+    expect(toMark).toBeGreaterThan(0);
+
+    for (let i = 0; i < 20; i++) {
+      step(slice, at(held, { 67: 0.75 }));
+      step(slice, at(held, { 67: 0.8 }));
+    }
+
+    expect(slice).toMatchObject({ toMark, held: false });
+  });
+
   it("never comes with or after his own green", () => {
     const slice = rolling();
     const flags = Flags.GreenHeld | Flags.Green;
