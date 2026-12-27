@@ -1,6 +1,8 @@
 > **Issue:** [#1119](https://github.com/niklam/iracedeck/issues/1119) · **Supersedes:** _none_ · **Superseded by:** in part by `2026-12-22-issue-1973-cars-closing-on-you.md`
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
+>
+> **Amended on 2026-12-27:** where they differ, *After the first online race* in `2026-12-22-issue-1973-cars-closing-on-you.md` goes before this spec: no time is spoken, there is no held-up line, and the first call comes two seconds behind at the latest.
 
 # Race Engineer: faster-class car closing from behind
 
