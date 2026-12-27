@@ -89,9 +89,9 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936, refined by #1728.
 - `936-opponent-penalty-flags-leader-s-final.md` — **Opponent penalty flags + leader's final lap** (#936): a store/policy split, a per-episode announce, an absorb-only crossing marker; window and wording superseded by #1274.
 - `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload.
-- `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572.
+- `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572 and #1172.
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
-- `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): #1127's pattern; the numbered branch is required.
+- `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): refines #933 with #1127's pattern; the numbered branch is required.
 - `1113-approaching-traffic-on-a-rejoin-and.md` — **Traffic on a rejoin and at pit exit** (#1113): a class-consistent arrival model, bands that alert rather than instruct, sentence pools; the rejoin half is behind a dev flag.
 - `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): a number worked out when it is heard; a follow-up tied to its first call by id.
 - `1199-closing-car-safety-rating.md` — **Closing car's rating** (#1199): offered until heard, remembered by approach id; the side read live.
@@ -126,12 +126,12 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 ## Fuel
 
-- `838-laps-of-fuel-left-estimation-callouts.md` — **Laps of fuel left** (#838): a continuous estimate as once-per-stint crossings with a margin and refuel re-arm; a numeric setting read through a live closure; refined by #866, extended by #1702.
+- `838-laps-of-fuel-left-estimation-callouts.md` — **Laps of fuel left** (#838): a continuous estimate as once-per-stint crossings with a margin and refuel re-arm; a numeric setting read through a live closure; refined by #866, #934, extended by #1702.
 - `866-estimate-vs-race-length-gating-on.md` — **Fuel vs race length** (#866): refines #838 — suppress a pit call the race can't use, layered by what each format knows; its post-margin comparison superseded by #1405; extended by #880, #1702.
-- `880-timed-race-coverage-estimate-positive-reassurance.md` — **Timed-race coverage + reassurance** (#880): estimate laps the sim doesn't give; speak a suppression as one positive line; leader bound superseded by #1405; extended by #936, #1702.
+- `880-timed-race-coverage-estimate-positive-reassurance.md` — **Timed-race coverage + reassurance** (#880): estimate laps the sim doesn't give; speak a suppression as one positive line; leader bound superseded by #1405; refined by #934, extended by #936, #1702.
 - `1405-fuel-race-coverage-at-the-finish.md` — **Fuel coverage at the finish** (#1405): refines #866/#880 — one end-of-race crossing model with each consumer's own fallback; coverage judged on the raw tank; extended by #1702.
 - `1702-the-fuel-countdown-in-every-session.md` — **Fuel countdown in every session** (#1702): extends #838 — the first user-selectable session filter, on the Race Engineer side, and a qualifier field on `SessionClass`.
-- `934-oval-pit-wording.md` — **"Pit" on ovals** (#934): refines #838 — wording by track is a script `if` on `track.isOval`, not a contract.
+- `934-oval-pit-wording.md` — **"Pit" on ovals** (#934): refines #838, #880 — wording by track is a script `if` on `track.isOval`, not a contract.
 
 ## Incidents and damage
 

@@ -61,7 +61,7 @@ export function buildResumeState(
 
   if (sourceIndex >= active.sourceOps.length) return undefined;
 
-  return { ops: active.sourceOps, index: sourceIndex, voice, generation };
+  return { ops: active.sourceOps, index: sourceIndex, voice, generation, bodyRefused: active.bodyRefused };
 }
 
 /**

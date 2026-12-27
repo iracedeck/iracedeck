@@ -295,6 +295,37 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual(["1 last 6 between 0"]);
     });
 
+    it("holds back another car's first call when it is due by the gap, long before the car arrives", () => {
+      const { tick, calls } = driver();
+      const car = (carIdx: number, gapSeconds: number, classClosingRate: number) => ({
+        carIdx,
+        side: "behind" as const,
+        gapSeconds,
+        trend: "closing" as const,
+        approachId: carIdx,
+        leaderCrawling: false,
+        carsBetween: 0,
+        classClosingRate,
+      });
+      const scene = (gap: number) => ({ fasterBehind: [car(1, gap, 0.01), car(2, 5, 0.25)] });
+
+      tick(0, null, scene(0.76));
+      expect(calls).toEqual([]);
+      tick(1, null, scene(0.77));
+      expect(calls).toEqual(["2 first 20 between 0"]);
+    });
+
+    it("must be due afresh after a hole in the gaps", () => {
+      const { tickOnce, calls } = driver();
+      const close = [{ carIdx: 1, eta: 5 }];
+
+      tickOnce(0, close);
+      tickOnce(3, close);
+      expect(calls).toEqual([]);
+      tickOnce(3.2, close);
+      expect(calls).toEqual(["1 last 5 between 0"]);
+    });
+
     it("is not made on one bad reading of the gap, near or far", () => {
       const { run, tickOnce, calls } = driver();
 
