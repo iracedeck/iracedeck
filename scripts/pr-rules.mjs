@@ -55,7 +55,7 @@ export function prProblems({ title, body, messages = [], files, base, added = []
   if (!isPrTitle(title)) problems.push(prTitleProblem(title));
   const specs = files.filter((f) => f.startsWith(SPEC_DIR));
   if (!specs.length) {
-    // Anywhere in the title: CodeRabbit skips a PR by that text wherever it stands (`.coderabbit.yaml`).
+    // Anywhere in the title: `.coderabbit.yaml` tells a spec pull request by that text wherever it stands.
     if (/docs\(specs\):/i.test(title ?? ""))
       problems.push('"docs(specs):" in a title marks a spec pull request, and this one changes no spec.');
     return problems;
