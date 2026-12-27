@@ -39,6 +39,7 @@ import { z } from "zod";
 
 import { type DayAggregate, DayAggregateSchema } from "./day-aggregate.js";
 import { emptyQueue, type QueuedSession, type UsageQueue } from "./queue.js";
+import { WARNING_ERROR_KIND } from "./recorder.js";
 import { type OpenSession, OpenSessionSchema } from "./session-capture.js";
 import { createTraitTallies, type TraitTallies, TraitTalliesSchema } from "./trait-tallies.js";
 import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
@@ -260,12 +261,25 @@ function reportsIn<T>(value: unknown, schema: z.ZodType<T>): { kept: T[]; droppe
   return { kept, dropped: value.length - kept.length };
 }
 
+/** Whether an error of this kind counts once a day (`UsageRecorder.boundaryReport`). */
+function isOncePerDay(kind: string): boolean {
+  return kind.includes(":") && !kind.startsWith(`${WARNING_ERROR_KIND}:`);
+}
+
 /**
- * Without the callouts the summary leaves out ({@link WITHHELD_CALLOUTS}): 3.11
- * counted them, so a day or a report it saved may still hold some (#1883).
+ * What an earlier version counted, by today's rules (#1883): 3.11 counted the
+ * callouts the summary now leaves out ({@link WITHHELD_CALLOUTS}), and every
+ * throw of an error with a sub key, which now counts once a day. A warning's
+ * kind has the same shape and still counts each time.
  */
-function withoutWithheld<T extends { callouts: ReadonlyArray<{ callout: string }> }>(counts: T): T {
-  return { ...counts, callouts: counts.callouts.filter(({ callout }) => !WITHHELD_CALLOUTS.has(callout)) };
+function byTodaysRules<
+  T extends { callouts: ReadonlyArray<{ callout: string }>; errors: ReadonlyArray<{ kind: string; count: number }> },
+>(counts: T): T {
+  return {
+    ...counts,
+    callouts: counts.callouts.filter(({ callout }) => !WITHHELD_CALLOUTS.has(callout)),
+    errors: counts.errors.map((entry) => (isOncePerDay(entry.kind) ? { ...entry, count: 1 } : entry)),
+  };
 }
 
 /**
@@ -281,7 +295,6 @@ export function parseUsageFile(raw: Record<string, unknown>, today: string): Par
   const dropped: string[] = [];
   const queueRaw = raw.queue !== null && typeof raw.queue === "object" ? (raw.queue as Record<string, unknown>) : {};
   const installReports = reportsIn<InstallReportV1>(queueRaw.installReports, InstallReportV1Schema);
-  const day = field(raw, "today", DayAggregateSchema.nullable(), null, dropped);
   const sessionReports = reportsIn<QueuedSession>(queueRaw.sessionReports, StoredQueuedSessionSchema);
 
   const state: UsageState = {
@@ -289,9 +302,9 @@ export function parseUsageFile(raw: Record<string, unknown>, today: string): Par
     // Entry by entry: one bad id must not cost Delete my data the others.
     retiredIds: pruneRetiredIds(entriesOf(raw, "retiredIds", RetiredIdSchema, dropped), today),
     pendingErase: [...new Set(entriesOf(raw, "pendingErase", InstallIdSchema, dropped))],
-    today: day === null ? null : withoutWithheld(day),
+    today: field(raw, "today", DayAggregateSchema.transform(byTodaysRules).nullable(), null, dropped),
     openSession: field(raw, "openSession", OpenSessionSchema.nullable(), null, dropped),
-    queue: { installReports: installReports.kept.map(withoutWithheld), sessionReports: sessionReports.kept },
+    queue: { installReports: installReports.kept.map(byTodaysRules), sessionReports: sessionReports.kept },
     traits: field(raw, "traits", TraitTalliesSchema, createTraitTallies(), dropped),
     lastSent: field(raw, "lastSent", LastSentSchema.nullable(), null, dropped),
     stoppedForVersion: field(raw, "stoppedForVersion", z.string().nullable(), null, dropped),

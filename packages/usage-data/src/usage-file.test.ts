@@ -201,24 +201,33 @@ describe("parseUsageFile", () => {
 
     const file = (): Record<string, unknown> => serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
 
-    it("leaves the withheld callouts it counted out of the day and the queued summaries, and keeps the others", () => {
+    it("brings the day and the queued summaries to the rules of now: no withheld callout, an error with a sub key once", () => {
       const callouts = [
         { callout: "pit-crew.pit-status-complete", length: "20-45m", count: 2 },
         { callout: "spotter.clear", length: "20-45m", count: 3 },
       ];
+      const errors = [
+        { kind: "event-bus:incident.occurred", count: 4 },
+        { kind: "settings", count: 2 },
+        { kind: "warning:other", count: 3 },
+      ];
+      const counted = { callouts: [callouts[1]], errors: [{ ...errors[0], count: 1 }, errors[1], errors[2]] };
       const saved = file() as { today: object; queue: { installReports: object[]; sessionReports: unknown[] } };
       const parsed = parseUsageFile(
         {
           ...saved,
-          today: { ...saved.today, callouts },
-          queue: { ...saved.queue, installReports: saved.queue.installReports.map((r) => ({ ...r, callouts })) },
+          today: { ...saved.today, callouts, errors },
+          queue: {
+            ...saved.queue,
+            installReports: saved.queue.installReports.map((r) => ({ ...r, callouts, errors })),
+          },
         },
         TODAY,
       );
 
       expect(parsed.kind === "ok" && [parsed.droppedReports, parsed.droppedFields]).toEqual([0, []]);
-      expect(parsed.kind === "ok" && parsed.state.today?.callouts).toEqual([callouts[1]]);
-      expect(parsed.kind === "ok" && parsed.state.queue.installReports.map((r) => r.callouts)).toEqual([[callouts[1]]]);
+      expect(parsed.kind === "ok" && parsed.state.today).toMatchObject(counted);
+      expect(parsed.kind === "ok" && parsed.state.queue.installReports).toMatchObject([counted]);
     });
 
     it("lifts a queued one to schema 2 with null race events, as it is read", () => {
