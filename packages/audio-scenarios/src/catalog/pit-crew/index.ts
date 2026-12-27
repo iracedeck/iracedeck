@@ -88,6 +88,7 @@ import {
   CAUTION_CALLOUTS,
   CORNER_NAME_CALLOUTS,
   DAMAGE_CALLOUTS,
+  FASTER_CLASS_CALLOUTS,
   FASTEST_LAP_CALLOUTS,
   FLAG_CALLOUTS,
   FUEL_CALLOUTS,
@@ -151,6 +152,11 @@ import {
   SCENARIO_ID_TO_CORNER_NAME_ID,
 } from "./corner-name.js";
 import { buildDamageContracts } from "./damage-alerts.js";
+import {
+  FASTER_CLASS_CONTRACTS,
+  registerFasterClassVocabulary,
+  SCENARIO_ID_TO_FASTER_CLASS_ID,
+} from "./faster-class.js";
 import { buildFastestLap, SCENARIO_ID_TO_FASTEST_LAP_ID } from "./fastest-lap.js";
 import { buildFlagAlerts } from "./flag-alerts.js";
 import {
@@ -345,6 +351,15 @@ export {
 export { LIMITER_ON_CLIP, readLimiterCueDebugState } from "./limiter-cue-engine.js";
 export { PIT_EXIT_CLIP, readPitExitCueDebugState } from "./pit-exit-cue-engine.js";
 export { LIMITER_MISSING_DELAY_MS, type PitLimiterCalloutId, PIT_LIMITER_SCENARIO_IDS } from "./pit-limiter.js";
+export {
+  FASTER_CLASS_ARRIVAL_DRAWS,
+  FASTER_CLASS_CLIP_SOURCES,
+  FASTER_CLASS_CONTRACTS,
+  FASTER_CLASS_SCENARIO_IDS,
+  type FasterClassCalloutId,
+  registerFasterClassVocabulary,
+  SCENARIO_ID_TO_FASTER_CLASS_ID,
+} from "./faster-class.js";
 export {
   readTrafficDebugState,
   registerTrafficVocabulary,
@@ -1387,6 +1402,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // `rejoin` gates the four rejoin lines, `pit-exit` the two pit-exit ones and
   // the merge warning (issue #1113). A build without the `trafficRejoin`
   // development flag keeps every rejoin line silent, its opt-in unread.
+  const getFasterClassCalloutEnabled = enabledIn(FASTER_CLASS_CALLOUTS);
   const getTrafficOptIn = enabledIn(TRAFFIC_CALLOUTS);
   const getTrafficCalloutEnabled = (id: TrafficCalloutId): boolean =>
     (id !== "rejoin" || d.getTrafficRejoinAvailable()) && getTrafficOptIn(id);
@@ -1733,6 +1749,25 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(c, SCENARIO_ID_TO_TRAFFIC_ID, getTrafficCalloutEnabled, "traffic callout", logger),
+      ),
+    );
+  }
+
+  // Faster class approaching (issue #1119): four calls, one opt-in for all.
+  // Their gates drop an update whose first call was not heard, and the last
+  // call when the blue-flag callout has just been spoken.
+  registerFasterClassVocabulary(engine);
+
+  for (const c of FASTER_CLASS_CONTRACTS) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(
+          c,
+          SCENARIO_ID_TO_FASTER_CLASS_ID,
+          getFasterClassCalloutEnabled,
+          "faster-class callout",
+          logger,
+        ),
       ),
     );
   }

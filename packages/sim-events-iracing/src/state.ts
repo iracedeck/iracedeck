@@ -316,6 +316,16 @@ export type RoadCar = {
   leaderCrawling: boolean;
 };
 
+/** A car of a faster class coming up behind (issue #1119). */
+export type FasterCarBehind = RoadCar & {
+  /** Always measured: a car without a gap is not listed. */
+  gapSeconds: number;
+  /** How much its class gains on the player's (s per s driven), from the two reference laps. */
+  classClosingRate: number;
+  /** The cars on the road between it and the player, of any class; none in the pit lane counts. */
+  carsBetween: number;
+};
+
 /** The cars around the player on the road (issue #1981). */
 export type RoadCars = {
   /** The nearest car ahead on the racing surface; null = none within half a lap. */
@@ -323,7 +333,7 @@ export type RoadCars = {
   /** The nearest car behind on the racing surface; null = none within half a lap. */
   behind: RoadCar | null;
   /** Every faster-class car up to `ROAD_FASTER_WINDOW_S` behind, or half a lap where that is less, nearest first. */
-  fasterBehind: readonly RoadCar[];
+  fasterBehind: readonly FasterCarBehind[];
 };
 
 /** What the cars-around-you step remembers about one car (issue #1981). */
@@ -394,6 +404,73 @@ export function resetRoadCarsForReplay(slice: RoadCarsState): RoadCarsState {
     ...createRoadCarsState(),
     backFromReplay: true,
     cars: slice.cars.map((car) => car && createRoadCarMemory(car.approachId, car.closest, car.userId)),
+  };
+}
+
+/** What the faster-class call remembers about one car (issue #1119). */
+export type FasterClassCarMemory = {
+  /** The first call that covered it, on its own or in a group; null = none was made. */
+  firstCallId: number | null;
+  /** Whether its last call was made, or one just before it that covered it. */
+  lastCalled: boolean;
+  /** What the driver was last told: when it arrives (`SessionTime`) and how many cars are in between. Null for a follower. */
+  said: { arrivesAt: number; carsBetween: number } | null;
+  /** The smaller number of cars in between now, and the `SessionTime` since when; null = not fewer than said. */
+  fewer: { count: number; since: number } | null;
+  /** The first or last call that is due, and the `SessionTime` since when; null = neither. */
+  due: { call: "first" | "last"; since: number } | null;
+  /** How often it was called as held up, or forgotten because it was too far off. */
+  slips: number;
+  /** `SessionTime` since when its arrival has been too far off to name; null = it is not. */
+  awaySince: number | null;
+  /** `SessionTime` when it was last near enough to be called. */
+  lastWithinAt: number;
+  /** Whether it was just behind the player when last placed, so that being just ahead next is a pass. */
+  wasBehind: boolean;
+  /** Whether its first call was left out because a car just ahead of it had been called: it belongs to that group. */
+  held: boolean;
+  /** Its last measured gap (s) behind the player and the `SessionTime` of it, which bridge a tick without one. */
+  gap: { seconds: number; at: number } | null;
+  /** Its gaps over the last half minute, about one a second, oldest first. */
+  trace: { seconds: number; at: number }[];
+};
+
+/**
+ * The faster-class cars met on this approach (issue #1119,
+ * `diff/faster-class.ts`). Kept over a replay glance, so a car already called
+ * is not called again after it. A garage visit looks the same until the player
+ * is back on pit road, which forgets the cars (`backFromReplay`).
+ */
+export type FasterClassState = {
+  /** Per car, sparse-indexed by carIdx; undefined = not met. */
+  cars: (FasterClassCarMemory | undefined)[];
+  /** `SessionTime` of the last tick judged, which tells a restarted session's clock; null = none yet. */
+  lastTickAt: number | null;
+  /** `SessionTime` of the last call about any car; null = none yet. */
+  lastCallAt: number | null;
+  /** The same of the last "right behind" call. */
+  lastLastCallAt: number | null;
+  /** `SessionTime` until which only a last call is made: the line before is still being said. */
+  quietUntil: number;
+  /** `SessionTime` when the field last ran at pace speed; null = not seen to. */
+  slowRunningAt: number | null;
+  /** Whether it did on the last tick judged: when it stopped unseen, the first tick back counts as slow too. */
+  slowOnLastTick: boolean;
+  /** Set by the wipe a replay glance and a garage visit make, until the first tick back. */
+  backFromReplay: boolean;
+};
+
+/** No faster-class car met (issue #1119). */
+export function createFasterClassState(): FasterClassState {
+  return {
+    cars: [],
+    lastTickAt: null,
+    lastCallAt: null,
+    lastLastCallAt: null,
+    quietUntil: 0,
+    slowRunningAt: null,
+    slowOnLastTick: false,
+    backFromReplay: false,
   };
 }
 
@@ -3337,6 +3414,8 @@ export type TranslatorState = {
   // ── The cars around the player on the road (issue #1981) ───────────────
   /** See {@link RoadCarsState}. A replay glance keeps the approaches ({@link resetRoadCarsForReplay}). */
   roadCars: RoadCarsState;
+  /** See {@link FasterClassState}. Reset per session and at a disconnect; kept over a replay glance. */
+  fasterClass: FasterClassState;
 
   // ── Pit-lane landmarks (issue #1112) ───────────────────────────────────
   /** See {@link PitLaneLandmarksState}. Wiped with the rest of the state on a replay glance. */
@@ -3938,6 +4017,7 @@ export function createInitialState(): TranslatorState {
 
     trackGaps: createTrackGapsState(),
     roadCars: createRoadCarsState(),
+    fasterClass: createFasterClassState(),
 
     pitLaneLandmarks: createPitLaneLandmarksState(),
     trafficArrival: createTrafficArrivalState(),

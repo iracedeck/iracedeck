@@ -20,7 +20,7 @@ import type { AudioBus, IAudioService } from "@iracedeck/audio-service";
 import { AudioChannel } from "@iracedeck/audio-service";
 import type { ILogger } from "@iracedeck/logger";
 
-import type { ActiveFire, ExecOp, TransportTable } from "./engine-types.js";
+import type { ActiveFire, ActiveFireView, ExecOp, TransportTable } from "./engine-types.js";
 import type { PoolStore } from "./pool-store.js";
 
 /**
@@ -36,11 +36,11 @@ export type PlaybackListener = {
    */
   busTaken(bus: AudioBus): void;
   /**
-   * The fire `id` ran off the end of its ops and left `bus`: it is no longer
+   * `fire` ran off the end of its ops and left `bus`: it is no longer
    * the active fire and its `onSettled` has run. The scheduler holds the
    * drain for the contract's `pendingHoldMs`, else drains.
    */
-  fireFinished(bus: AudioBus, id: string): void;
+  fireFinished(bus: AudioBus, fire: ActiveFireView): void;
 };
 
 /**
@@ -63,6 +63,8 @@ export type FireStart = Pick<
   | "dueAt"
   | "cutTail"
   | "ended"
+  | "heardBefore"
+  | "bodyRefused"
   | "onSettled"
 >;
 
@@ -71,6 +73,11 @@ export type PlaybackDeps = {
   /** The live manifest, for the ambient loop (`setManifest` swaps it). */
   pools: Pick<PoolStore, "currentManifest">;
 };
+
+/** Records that a clip of the line itself did not start; one of its frame costs the driver no words. */
+function noteRefused(fire: ActiveFire, op: ExecOp): void {
+  if (op.kind === "play" && op.frame === undefined) fire.bodyRefused = true;
+}
 
 export class Playback {
   constructor(
@@ -106,6 +113,8 @@ export class Playback {
       dueAt: start.dueAt,
       cutTail: start.cutTail,
       ended: start.ended,
+      heardBefore: start.heardBefore,
+      bodyRefused: start.bodyRefused,
       onSettled: start.onSettled,
     };
   }
@@ -121,7 +130,7 @@ export class Playback {
     if (!fire || fire.cancelled) return;
 
     if (fire.index >= fire.ops.length) {
-      this.finishFire(fire.id, fire.bus);
+      this.finishFire(fire);
 
       return;
     }
@@ -138,6 +147,7 @@ export class Playback {
 
         if (!ok) {
           this.logger.warn(`Failed to play ${op.path} on channel ${op.channel}; advancing`);
+          noteRefused(fire, op);
           this.stepNext(bus);
         }
 
@@ -172,6 +182,7 @@ export class Playback {
       }
     } catch (err) {
       this.logger.error(`Scenario "${fire.id}" step threw: ${err instanceof Error ? err.message : String(err)}`);
+      noteRefused(fire, op);
       this.stepNext(bus);
     }
   }
@@ -182,16 +193,11 @@ export class Playback {
    * drains — in that order, so a caller's completion callback sees the bus
    * idle and runs before whatever the scheduler starts next.
    */
-  private finishFire(scenarioId: string, bus: AudioBus): void {
-    const state = this.buses.get(bus);
+  private finishFire(fire: ActiveFire): void {
+    this.buses.get(fire.bus).transport.active = null;
+    this.settle(fire);
 
-    if (state.transport.active?.id === scenarioId) {
-      const finished = state.transport.active;
-      state.transport.active = null;
-      this.settle(finished);
-    }
-
-    this.listener.fireFinished(bus, scenarioId);
+    this.listener.fireFinished(fire.bus, fire);
   }
 
   /**

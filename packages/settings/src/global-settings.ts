@@ -123,7 +123,7 @@ function calloutEnabledFields(): { [K in CalloutSettingKey]: ReturnType<typeof c
 }
 
 /**
- * The raw value of a pit-exit traffic slider (`trafficPitExit*Seconds`)
+ * The raw value of a traffic slider (`trafficPitExit*Seconds`, `fasterClassNoticeSeconds`)
  * that may reach `z.coerce.number()`: a finite number, or a non-blank string
  * that reads as one, passed through unchanged; anything else — `null`, a
  * blank string, a boolean, an array, an object, a non-finite number — is
@@ -510,6 +510,14 @@ export const GlobalSettingsSchema = z
       pitExitWindowInput,
       z.coerce.number().min(0).max(5).default(1.5).catch(1.5),
     ),
+    /**
+     * How long (seconds) before it arrives a car of a faster class is first
+     * called (issue #1119). The default and range are the translator's
+     * `FASTER_CLASS_*` constants (`diff/traffic-settings.ts`), and the settings
+     * window's slider a third copy, held together by the tests that hold the
+     * pit-exit sliders above. Read live; no migration.
+     */
+    fasterClassNoticeSeconds: z.preprocess(pitExitWindowInput, z.coerce.number().min(10).max(30).default(15).catch(15)),
     /**
      * Safety margin in laps subtracted from the raw laps-of-fuel-left
      * estimate before the Race Engineer derives the spoken count (issue

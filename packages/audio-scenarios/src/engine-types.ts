@@ -67,8 +67,10 @@ export type WaitingFire = {
    * whole, is not asked again, and a claiming gate is never asked to refuse
    * its own claim. An explicit flag rather than `resume !== undefined`:
    * a non-`resumable` fire is stashed without a resume and replays whole.
+   * `"heard"` when it was cut in its frame's close, after its last clip
+   * (issue #1199): its gate's claim then stands even if it never comes back.
    */
-  admitted: boolean;
+  admitted: boolean | "heard";
   /**
    * When the fire was due: the moment it was first offered to its bus
    * (issue #1681), whether it was deferred then or took the bus. The max wait
@@ -96,6 +98,8 @@ export type ResumeState = {
    */
   voice: string | null;
   generation: number;
+  /** `ActiveFire.bodyRefused` of the part already played, which a resume does not play again. */
+  bodyRefused?: boolean;
 };
 
 /**
@@ -296,6 +300,18 @@ export type ActiveFire = {
    * never stashes it: an ended line is never re-queued.
    */
   ended: boolean;
+  /**
+   * `true` for a fire that replays after its line was heard in full once
+   * (`WaitingFire.admitted` was `"heard"`): a cut of the replay does not
+   * take back what its gate committed.
+   */
+  heardBefore?: boolean;
+  /**
+   * `true` once a body clip of this play did not start (the audio engine was
+   * not ready, the device or the file failed): the line was not heard whole,
+   * so what its gate committed is taken back (`speakGate.release`).
+   */
+  bodyRefused?: boolean;
   /**
    * Run once when the fire leaves the bus, whether it finished or was cut
    * (`settle`). Only the imperative plays set it: the frame preview (issue

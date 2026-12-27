@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import * as trafficSettings from "./traffic-settings.js";
 import {
+  FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
+  FASTER_CLASS_NOTICE_MAX_SECONDS,
+  FASTER_CLASS_NOTICE_MIN_SECONDS,
+  sanitizeFasterClassNoticeSeconds,
   sanitizeTrafficPitExitAfterSeconds,
   sanitizeTrafficPitExitBeforeSeconds,
   sanitizeTrafficPitExitMergeWarnSeconds,
@@ -38,6 +42,13 @@ const SETTINGS = [
     max: TRAFFIC_PIT_EXIT_MERGE_WARN_MAX_SECONDS,
     fallback: TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS,
   },
+  {
+    name: "faster-class notice",
+    sanitize: sanitizeFasterClassNoticeSeconds,
+    min: FASTER_CLASS_NOTICE_MIN_SECONDS,
+    max: FASTER_CLASS_NOTICE_MAX_SECONDS,
+    fallback: FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
+  },
 ] as const;
 
 describe("approaching-traffic setting bounds (#1113)", () => {
@@ -59,8 +70,20 @@ describe("approaching-traffic setting bounds (#1113)", () => {
     ]).toEqual([0, 1.5, 5]);
   });
 
+  it("give the faster-class notice the range the calls can name (#1119)", () => {
+    expect([
+      FASTER_CLASS_NOTICE_MIN_SECONDS,
+      FASTER_CLASS_DEFAULT_NOTICE_SECONDS,
+      FASTER_CLASS_NOTICE_MAX_SECONDS,
+    ]).toEqual([10, 15, 30]);
+  });
+
   it("are the pit-exit window's two sides and the merge warning only: rejoin's bands and the call lead are fixed (amended 2026-11-11, 2026-11-20)", () => {
-    expect(Object.keys(trafficSettings).sort()).toEqual([
+    expect(
+      Object.keys(trafficSettings)
+        .filter((name) => /pit_?exit/i.test(name))
+        .sort(),
+    ).toEqual([
       "TRAFFIC_DEFAULT_PIT_EXIT_AFTER_SECONDS",
       "TRAFFIC_DEFAULT_PIT_EXIT_BEFORE_SECONDS",
       "TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS",
@@ -110,7 +133,7 @@ describe.each(SETTINGS)("the $name sanitizer (#1113)", ({ sanitize, min, max, fa
   });
 
   it("keeps a numeric string with spaces round it", () => {
-    expect(sanitize(" 1 ")).toBe(1);
+    expect(sanitize(` ${max - 1} `)).toBe(max - 1);
   });
 });
 

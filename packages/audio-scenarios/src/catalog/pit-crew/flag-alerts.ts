@@ -79,7 +79,7 @@ import {
 } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
-import type { ScenarioContract } from "../../dsl.js";
+import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import { isRaceSession, sessionCategoryOf } from "./race-start.js";
@@ -225,6 +225,21 @@ export function flagContract(id: string): ScenarioContract {
   };
 }
 
+/** How long a blue-flag line is remembered: longer than anyone asks back ({@link wasBlueFlagSpokenWithin}). */
+const BLUE_FLAG_MEMORY_MS = 60_000;
+
+/**
+ * When the latest blue-flag lines took the radio, on the engine's clock
+ * (#1119). More than the last one, as a line cut before it was heard takes
+ * only its own time back, and the next is admitted before that.
+ */
+let blueFlagLines: readonly { at: number; event: ScenarioContext["event"] }[] = [];
+
+/** When the blue-flag line last took the radio, or null. */
+function blueFlagSpokenAt(): number | null {
+  return blueFlagLines.at(-1)?.at ?? null;
+}
+
 const YELLOW_LOCAL: ScenarioContract = {
   ...flagContract("yellow-local"),
   description:
@@ -278,6 +293,24 @@ const BLUE: ScenarioContract = {
   description:
     "A faster car is closing to lap you and iRacing shows you the blue flag, in any session; a blue shown together with the green at a start is ignored.",
   when: { event: "flag.blue.raised" },
+  speakGate: {
+    description: "Always spoken once it reaches the radio; speaking it silences a faster class call due just after it.",
+    // The claim, not a check: only this moment knows that the line was heard.
+    admit: (ctx) => {
+      blueFlagLines = [
+        ...blueFlagLines.filter(({ at }) => ctx.now - at < BLUE_FLAG_MEMORY_MS),
+        { at: ctx.now, event: ctx.event },
+      ];
+
+      return true;
+    },
+    release: (event) => {
+      // Only the latest: two fires without an event look the same, and the first was heard.
+      const cut = blueFlagLines.findLastIndex((line) => line.event === event);
+
+      blueFlagLines = blueFlagLines.filter((_, i) => i !== cut);
+    },
+  },
 };
 
 const WHITE: ScenarioContract = {
@@ -452,10 +485,22 @@ export function _getFurledRaisedSpoken(): boolean {
 /**
  * This file's module state, for the Telemetry Snapshot (issue #1387): whether
  * the furled-flag line reached the speaker and its cleared line is still
- * owed. A pure read.
+ * owed, and when the blue-flag line last did. A pure read.
  */
-export function readFlagAlertsDebugState(): { furledRaisedSpoken: boolean } {
-  return { furledRaisedSpoken };
+export function readFlagAlertsDebugState(): { furledRaisedSpoken: boolean; blueFlagSpokenAt: number | null } {
+  return { furledRaisedSpoken, blueFlagSpokenAt: blueFlagSpokenAt() };
+}
+
+/** Whether the blue-flag line took the radio in the last `ms` (#1119): the faster-class last call would repeat it. */
+export function wasBlueFlagSpokenWithin(ms: number, now: number): boolean {
+  const at = blueFlagSpokenAt();
+
+  return at !== null && now >= at && now - at < ms;
+}
+
+/** @internal Exported for test isolation only. */
+export function _resetBlueFlagSpoken(): void {
+  blueFlagLines = [];
 }
 
 // Live `Furled`-bit read for the speak-time gates. `fallbackWhenUnknown`
