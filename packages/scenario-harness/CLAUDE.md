@@ -57,7 +57,7 @@ Use the harness for gating and content alike: that scenarios register and fire, 
 
 `presets/telemetry/*.json` and `presets/session/*.json`; the filename is the preset name. Dropping a valid JSON file in registers it at the next boot; a malformed one is skipped silently (`loadPresets` in `src/server.ts`).
 
-- **A session preset that changes the track or the roster gets its own `TrackID`**, because the translator caches corner markers and track length under `${TrackID}|${SessionNum}` and a shared id keeps the previous track's.
+- **A session preset with another track, or another `WeekendInfo`, gets its own `TrackID`**, because the translator caches corner markers and track length under `${TrackID}|${SessionNum}` and a shared id keeps the previous track's.
 - Every race preset carries a `WeekendInfo.TrackLength` (#1168): a caution gap is a lap fraction times it.
 - `race-oval` is `race` with an oval's `WeekendInfo`, for the caution shortcuts, whose pace arrays are indexed for that 18-car roster. The inside/outside lane wording needs it: a lane is named only when the field is double file on an oval.
 - `race-multi-class` (#1874) splits that roster into two classes, for the readouts that say the place in class; `race-multi-class-start` (#2074) has the player's class behind a second pace car. `race-car-numbers` (#1172) renumbers the Gaps buttons' cars `09` and `105`. `testing` is an `"Offline Testing"` session (#1702).

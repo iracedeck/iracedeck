@@ -125,7 +125,7 @@ Three subtleties there are load-bearing and must survive any edit:
 | `settings-write-funnel` | every plugin-side settings write to `ContextSettings` (#1794) |
 | `resvg-lazy-load` | `@resvg/resvg-js` to its one lazy load, so a blocked binary cannot kill the plugin before it can log (#1694) |
 
-The two workflow tests run steps extracted from the YAML through `lib/workflow-step-runner.mjs`, with Git's own bash (on Windows a bare `bash` can be WSL's). The source guards share one scanner, `lib/member-use-scan.mjs`; its `isTestFile` is held equal to `eslint.config.js`'s `tests()`. An allow-list in any of these fails when an entry goes stale.
+The two workflow tests run steps extracted from the YAML through `lib/workflow-step-runner.mjs`, with Git's own bash (on Windows a bare `bash` can be WSL's). The source guards share one scanner, `lib/member-use-scan.mjs`; its `isTestFile` is held equal to `eslint.config.js`'s `tests()`. The two allow-lists of `readme-feature-counts` fail when an entry goes stale; `ECOSYSTEM_SPECIFIC_ACTIONS` and `resvg-lazy-load`'s `ALLOWED` do not, so take a dead entry off them by hand.
 
 ## Structure
 
