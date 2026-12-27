@@ -513,6 +513,25 @@ describe("the multi-class-start-roster precondition (issue #2074)", () => {
   });
 });
 
+describe("the multi-class-start-roster precondition's pace cars", () => {
+  it("asks for the two the grid moves, by index", () => {
+    const race = readSessionPreset("race-multi-class-start");
+    const refusalFor = (paceCars: number[]): string | null => {
+      const Drivers = paceCars.map((CarIdx) => ({ CarIdx, CarIsPaceCar: 1 }));
+
+      return checkShortcutPreconditions(
+        ["multi-class-start-roster"],
+        connectedWith({ ...race, DriverInfo: { DriverCarIdx: 7, Drivers } }),
+      );
+    };
+
+    expect(refusalFor([0, 18])).toBeNull();
+    expect(refusalFor([1, 18])).not.toBeNull();
+    expect(refusalFor([0, 17])).not.toBeNull();
+    expect(refusalFor([0, 17, 18])).not.toBeNull();
+  });
+});
+
 describe("the multi-class-start-roster precondition outside a race", () => {
   it.each(["Practice", "Heat Race"])("refuses the same roster in a %s", (SessionType) => {
     const race = readSessionPreset("race-multi-class-start");

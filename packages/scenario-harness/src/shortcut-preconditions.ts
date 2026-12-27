@@ -38,6 +38,7 @@ import {
 
 import {
   FORMATION_LAP_DIST_PCT,
+  FORMATION_PACE_CAR_IDX,
   FORMATION_PACE_LINE,
   FORMATION_PACE_ROW,
   FORMATION_SESSION_STATE,
@@ -390,6 +391,7 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       // As the lineup reader asks it: a Heat Race is no grid to it.
       resolveSessionType(state.sessionInfo, state.telemetry) === "Race" &&
       resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX &&
+      resolvePaceCars(state.sessionInfo).has(FORMATION_PACE_CAR_IDX) &&
       resolvePaceCars(state.sessionInfo).has(MULTI_CLASS_OWN_PACE_CAR_IDX) &&
       resolvePaceCars(state.sessionInfo).size === 2,
     reason:

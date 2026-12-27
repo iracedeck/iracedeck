@@ -2928,7 +2928,8 @@ export type TranslatorState = {
   paceLapSourceCarIdx: number | null;
   /**
    * The pace car's `CarIdx` as resolved from session YAML at the formation's
-   * entry edge (issue #773), `null` when unresolvable. Kept separate from
+   * entry edge (issue #773), `null` when unresolvable; at a start behind
+   * several, the player's own as soon as it is known (#2074). Kept separate from
    * `paceLapSourceCarIdx` so a mid-parade downgrade to the player can
    * re-acquire the pace car when its telemetry returns valid.
    */
@@ -2937,6 +2938,8 @@ export type TranslatorState = {
    * Once-per-formation latch for `flag.one-pace-lap-to-go.raised`. Set when the
    * cue fires; cleared (with the rest of the pace-lap state) on any
    * non-ParadeLaps tick, so the next session's formation re-arms cleanly.
+   * Behind several pace cars the formation runs on through `Racing`, and so
+   * does the latch (#2074).
    */
   onePaceLapToGoFired: boolean;
 
@@ -2953,7 +2956,9 @@ export type TranslatorState = {
    * `isRollingStartFormation()` is that not being `null`). Opened on the
    * `ParadeLaps` entry edge of a rolling start, or adopted silently when the
    * rolling-start diff's first tick finds one running; closed when the session
-   * leaves `ParadeLaps` or `GreenHeld` or `Green` is set. Taken from a
+   * leaves `ParadeLaps` or `GreenHeld` or `Green` is set. Behind several pace
+   * cars it runs on through `Racing` until the green is held for the player's
+   * class or his own green shows (#2074). Taken from a
    * module-level counter in `diff/rolling-start.ts` that no state reset
    * touches, so an id a consumer remembers from one formation can never match
    * a later one.
