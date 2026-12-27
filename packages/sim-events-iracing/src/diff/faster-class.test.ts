@@ -393,6 +393,22 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls[1]).toMatch(/^2 first/);
     });
 
+    it("holds back another car's first call while its own waits, also with its trend not known", () => {
+      const { tick, calls } = driver();
+      const scene = (eta: number) => [
+        { carIdx: 1, eta, trend: null },
+        { carIdx: 2, eta: 29 },
+      ];
+
+      // Car 1 comes nearer and is due, but the spotter is talking about a car alongside.
+      for (let t = 0; t < 5; t++) tick(t, [{ carIdx: 1, eta: 12 - t, trend: null }]);
+
+      tick(5, scene(6), { carsAlongside: true });
+      expect(calls).toEqual([]);
+      tick(6, scene(6));
+      expect(calls).toEqual([expect.stringMatching(/^1 last/)]);
+    });
+
     it("does not hold back a car that arrives before the slow one ahead of it has its last call", () => {
       const { tick, calls } = driver();
       const car = (carIdx: number, gapSeconds: number, classClosingRate: number) => ({
