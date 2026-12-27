@@ -24,20 +24,14 @@ const RACE_ENGINEER_PACKAGE = "audio-scenarios";
 const RACE_ENGINEER_BUDGET = 250_000;
 const RACE_ENGINEER_FLOOR = 15_000;
 
-// The soft ceiling `.claude/CLAUDE.md` states for a package CLAUDE.md: an overview, not a
-// record of every decision. Files already above it when the ceiling was set are named here,
-// each one a debt to trim, with a cap it may not grow past: its size then plus the branches
-// in flight, rounded up. A debt only ever shrinks: lower its cap when you trim it, never raise
-// it. A new file above the ceiling fails, and so does a name here whose file has come back
-// under the ceiling (take it off the list).
-const PACKAGE_CLAUDE_MD_CEILING = 40_000;
-const OVER_CEILING = new Map([
-  ["audio-assets", 72_000],
-  ["deck-core", 64_000],
-  ["iracing-actions", 48_000],
-  ["replay-engine", 55_000],
-  ["scenario-harness", 75_000],
-]);
+// The ceiling `.claude/CLAUDE.md` states for a package CLAUDE.md: an overview, not a record of
+// every decision. `scripts/CLAUDE.md` is held to it too: it loads whole for every task that
+// touches a script, exactly as a package's does. No file is above it since #1872, which trimmed
+// the five that were when it was set (#1745), so there is no list of exceptions: a file that
+// crosses it is trimmed in the change that crosses it, by cutting what restates a spec, a rule
+// or the code.
+const CLAUDE_MD_CEILING = 40_000;
+const SCRIPTS_CLAUDE_MD = "scripts/CLAUDE.md";
 
 /**
  * The `paths` globs of a rule, or null when it has none (it loads in every session). Only the
@@ -177,27 +171,18 @@ describe("on-demand instruction load", () => {
     ).toBeLessThanOrEqual(RACE_ENGINEER_BUDGET - RACE_ENGINEER_FLOOR);
   });
 
-  it(`holds every package CLAUDE.md to the ${PACKAGE_CLAUDE_MD_CEILING}-char soft ceiling, except the named debts`, () => {
-    // Every CLAUDE.md under a package, a nested one too (it loads for its subtree). A debt is
-    // named by its package; a nested file is named by its path and has no debt to draw on.
-    const sizes = packageFiles
-      .filter((f) => posix.basename(f) === "CLAUDE.md")
-      .map((f) => ({
-        pkg: /^packages\/[^/]+\/CLAUDE\.md$/.test(f) ? f.split("/")[1] : f,
-        size: textOf(f).length,
-      }));
-    const over = sizes.filter((s) => s.size > PACKAGE_CLAUDE_MD_CEILING);
-    const unlisted = over.filter((s) => !OVER_CEILING.has(s.pkg)).map((s) => `${s.pkg} (${s.size})`);
-    expect(
-      unlisted,
-      `over the ${PACKAGE_CLAUDE_MD_CEILING}-char ceiling: trim what restates a spec or the code`,
-    ).toEqual([]);
-    const grown = over
-      .filter((s) => OVER_CEILING.has(s.pkg) && s.size > OVER_CEILING.get(s.pkg))
-      .map((s) => `${s.pkg} (${s.size} > ${OVER_CEILING.get(s.pkg)})`);
-    expect(grown, "a listed debt grew past its cap: trim what restates a spec or the code").toEqual([]);
-    const stale = [...OVER_CEILING.keys()].filter((pkg) => !over.some((s) => s.pkg === pkg));
-    expect(stale, "back under the ceiling (or gone): remove from OVER_CEILING").toEqual([]);
+  it(`holds every package CLAUDE.md, and the scripts one, to the ${CLAUDE_MD_CEILING}-char ceiling`, () => {
+    // Every CLAUDE.md under a package, a nested one too (it loads for its subtree).
+    const files = [...packageFiles.filter((f) => posix.basename(f) === "CLAUDE.md"), SCRIPTS_CLAUDE_MD];
+    // Positive control: with no exceptions listed, an empty walk would pass.
+    expect(files).toContain(`packages/${RACE_ENGINEER_PACKAGE}/CLAUDE.md`);
+    const over = files
+      .map((name) => ({ name, size: textOf(name).length }))
+      .filter((f) => f.size > CLAUDE_MD_CEILING)
+      .map((f) => `${f.name} (${f.size})`);
+    expect(over, `over the ${CLAUDE_MD_CEILING}-char ceiling: trim what restates a spec, a rule or the code`).toEqual(
+      [],
+    );
   });
 
   it("finds nothing in .claude/rules but top-level rule files", () => {
