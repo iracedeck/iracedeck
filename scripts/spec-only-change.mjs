@@ -2,8 +2,9 @@
  * Whether a CI run has anything to check (#2089). Each job of the four CI
  * workflows runs this straight after the checkout and skips its other steps on
  * `run=false`, which a pull request that changes nothing but specs gets. No
- * step reads a spec, and the *PR title and specs* check, which does, always
- * runs. A push that changes only specs starts none of these workflows (#1466);
+ * step reads a spec but the test that scans every file for raw control bytes, so
+ * a spec that has one gets a full run, whose test names the line. The *PR title
+ * and specs* check always runs. A push that changes only specs starts none of these workflows (#1466);
  * a pull request cannot do the same, because a required check that never
  * starts blocks the merge.
  *
@@ -21,6 +22,8 @@ import { appendFileSync } from "node:fs";
 import path from "node:path";
 import url from "node:url";
 
+import { findControlBytes } from "./lib/control-bytes.mjs";
+
 /** The `paths-ignore` of the four workflows, `docs/superpowers/specs/**.md`. */
 const SPEC = /^docs\/superpowers\/specs\/.+\.md$/;
 
@@ -29,16 +32,24 @@ export function isSpecOnly(files) {
   return files.length > 0 && files.every((file) => SPEC.test(file));
 }
 
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+
 /**
  * Every path the merge commit checked out in `cwd` changes against its first
  * parent, a renamed file under both its names. Throws when HEAD is no merge or
- * the parent was not fetched.
+ * the parent was not fetched. `filter` is git's `--diff-filter`.
  */
-export function filesOfMerge(cwd) {
-  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+export function filesOfMerge(cwd, filter = "") {
+  git(cwd, "rev-parse", "--verify", "--quiet", "HEAD^2^{commit}");
+  return git(cwd, "diff", "--name-only", "--no-renames", `--diff-filter=${filter}`, "-z", "HEAD^1", "HEAD")
+    .toString("utf8")
+    .split("\0")
+    .filter(Boolean);
+}
 
-  git("rev-parse", "--verify", "--quiet", "HEAD^2^{commit}");
-  return git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD").split("\0").filter(Boolean);
+/** The files the merge adds or changes that hold a raw control byte. */
+function filesWithControlBytes(cwd) {
+  return filesOfMerge(cwd, "d").filter((file) => findControlBytes(git(cwd, "show", `HEAD:${file}`)).length > 0);
 }
 
 /** Whether the run has work to do, and why. */
@@ -46,15 +57,18 @@ export function decide({ event, cwd }) {
   if (event !== "pull_request") return { run: true, reason: `a ${event || "local"} run checks everything` };
 
   let files;
+  let offenders;
   try {
     files = filesOfMerge(cwd);
+    if (!isSpecOnly(files)) return { run: true, reason: "more than specs change" };
+    offenders = filesWithControlBytes(cwd);
   } catch (err) {
     return { run: true, reason: `cannot tell what changed, so everything runs: ${String(err.message).trim()}` };
   }
 
-  return isSpecOnly(files)
-    ? { run: false, reason: `only specs change: ${files.join(", ")}` }
-    : { run: true, reason: "more than specs change" };
+  return offenders.length > 0
+    ? { run: true, reason: `only specs change, but there is a raw control byte in ${offenders.join(", ")}` }
+    : { run: false, reason: `only specs change: ${files.join(", ")}` };
 }
 
 if (process.argv[1] && import.meta.url === url.pathToFileURL(path.resolve(process.argv[1])).href) {

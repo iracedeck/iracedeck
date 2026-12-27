@@ -119,9 +119,10 @@ jobs:
       # this job built; the prune keeps it that way should a restore ever be
       # added, and it refuses, skipping the save, when none of the build's
       # hashes has an entry in TURBO_CACHE_DIR: turbo writing somewhere else
-      # would otherwise save an empty cache unnoticed. Both steps run only
-      # after a successful build: a failed turbo run's summary lists only the
-      # tasks it reached. A refusal is housekeeping, not a test result, so
+      # would otherwise save an empty cache unnoticed. Both steps run before
+      # the tests, so a red test does not discard a good build, and only after
+      # a successful build: a failed turbo run's summary lists only the tasks
+      # it reached. A refusal is housekeeping, not a test result, so
       # `continue-on-error` keeps it from turning the required check red; the
       # step's outcome stays `failure` and the save is skipped.
       - name: Prune the turbo cache to this build
@@ -136,6 +137,21 @@ jobs:
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
           key: turbo-tests-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # The tests that read what the plugins and the website build. They pass
+      # over output that is missing, as it is in the shards below; the variable
+      # makes them fail over it here. The last one checks more of the tree the
+      # more of it has been generated.
+      - name: Test the built plugins and website
+        if: steps.scope.outputs.run != 'false'
+        run: >-
+          pnpm test
+          packages/pi-components/src/build/settings-window-no-third-party.test.ts
+          scripts/lib/settings-window-capture/tabs.test.mjs
+          scripts/plugin-session-icon.test.mjs
+          scripts/turbo-inputs.test.mjs
+        env:
+          IRACEDECK_FULL_BUILD: '1'
 
   # The suite runs in three shards (#1492). Vitest splits by file count, not by
   # duration, so the balance is worth re-checking when the suite grows. Each

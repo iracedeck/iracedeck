@@ -136,14 +136,14 @@ describe("the built Settings window pages", () => {
 
     it("loads nothing from another site but the allow-listed image", () => {
       if (!existsSync(builtPage)) {
-        // CI builds before it tests (`ci-test.yml`), so a page missing there is
-        // a moved path or a broken discovery, and passing would hide it.
-        // Anywhere else the plugin has not been built in this checkout; the
-        // source scan above still ran.
+        // The run that follows CI's full build (`ci-test.yml`, #2089) says so in
+        // this variable: a page missing there is a moved path or a broken
+        // discovery, and passing would hide it. Anywhere else the plugin has
+        // not been built in this checkout; the source scan above still ran.
         expect(
-          process.env.CI,
-          `${builtPage} is missing, and CI builds before it tests: the page moved, or plugin discovery broke`,
-        ).toBeFalsy();
+          process.env.IRACEDECK_FULL_BUILD,
+          `${builtPage} is missing after a full build: the page moved, or plugin discovery broke`,
+        ).toBeUndefined();
 
         return;
       }

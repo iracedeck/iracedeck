@@ -42,6 +42,7 @@ describe("spec-only-change on a pull request's merge commit (#2089)", () => {
       mixed: { [`${SPECS}/new.md`]: "new\n", "scripts/a.mjs": "code\n" },
       deleted: { [`${SPECS}/old.md`]: null },
       moved: { "scripts/a.mjs": null, [`${SPECS}/a.md`]: "a file long enough for git to call it renamed\n" },
+      bytes: { [`${SPECS}/new.md`]: "a \x01 byte\n" },
       empty: {},
     };
     shas = fx.writeHistory(
@@ -80,6 +81,10 @@ describe("spec-only-change on a pull request's merge commit (#2089)", () => {
 
   it.each(["mixed", "moved", "empty"])("runs everything for any other change (%s)", (name) => {
     expect(decideAt(name)).toMatchObject({ run: true, reason: "more than specs change" });
+  });
+
+  it("runs everything for a spec with a raw control byte, which only the test suite would report", () => {
+    expect(decideAt("bytes")).toMatchObject({ run: true, reason: expect.stringContaining(`${SPECS}/new.md`) });
   });
 
   it("runs everything when HEAD is not a merge, or its parents were not fetched", () => {
@@ -145,6 +150,21 @@ describe("the CI workflows ask first (#2089)", () => {
       expect(conditions[0], step.name ?? step.run ?? step.uses).toBe(CONDITION);
       expect(step.if).not.toContain("||");
     }
+  });
+
+  it("the build job runs every test that asks for a full build, and says it is one", () => {
+    const { build, test } = readWorkflow(".github/workflows/ci-test.yml").jobs;
+    const { stdout } = spawnSync("git", ["grep", "-l", "process.env.IRACEDECK_FULL_BUILD", "--", "*.test.*"], {
+      cwd: path.resolve(import.meta.dirname, ".."),
+      encoding: "utf8",
+    });
+    const asking = stdout.split("\n").filter((file) => file && file !== "scripts/spec-only-change.test.mjs");
+    const step = build.steps.find(({ env }) => env?.IRACEDECK_FULL_BUILD);
+
+    expect(asking.length).toBeGreaterThanOrEqual(3);
+    expect(step.run.split(" ")).toEqual(expect.arrayContaining(asking));
+    expect(build.steps.indexOf(step)).toBeGreaterThan(build.steps.findIndex(({ run }) => run === "pnpm build"));
+    expect(JSON.stringify(test)).not.toContain("IRACEDECK_FULL_BUILD");
   });
 
   it("Run tests needs the build and the shards, and runs whatever became of them", () => {
