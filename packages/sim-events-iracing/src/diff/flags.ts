@@ -360,10 +360,10 @@ export function diffFlags(
   rearmFuelReassurance: () => void = () => {},
   rearmLeaderWhite: () => void = () => {},
   cautionOut = false,
-  greenHeldForPlayer = true,
+  greenHeldForPlayer = hasFlag(telemetry.SessionFlags ?? 0, Flags.GreenHeld),
 ): void {
-  // Held for another class, the green is not held for the player yet (`diff/start-pace-car.ts`).
-  const sessionFlags = (telemetry.SessionFlags ?? 0) & (greenHeldForPlayer ? ~0 : ~Flags.GreenHeld);
+  // The bit as it stands for the player's own class (`diff/start-pace-car.ts`).
+  const sessionFlags = ((telemetry.SessionFlags ?? 0) & ~Flags.GreenHeld) | (greenHeldForPlayer ? Flags.GreenHeld : 0);
   // The episode marker is read BEFORE this tick can set it, so the tick that
   // first flies a caution bit still raises its line and only the ticks after it
   // are the pickup (issue #1127). It is set further down, in the yellow-cleared

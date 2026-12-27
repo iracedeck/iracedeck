@@ -33,7 +33,15 @@
  * **The start lasts until the player's own green**, which is after the session
  * has gone to `Racing` for the first class.
  */
-import { carInWorld, Flags, forwardGapMeters, hasFlag, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
+import {
+  carInWorld,
+  Flags,
+  forwardGapMeters,
+  hasFlag,
+  SessionState,
+  type TelemetryData,
+  TrkLoc,
+} from "@iracedeck/iracing-sdk";
 
 import { resolveStandingStart } from "../start-lights.js";
 import { createStartPaceCarState, type FollowedPaceCar, type StartPaceCarState } from "../state.js";
@@ -89,8 +97,12 @@ function nearestPaceCarAhead(
   return nearest;
 }
 
-/** The first car of the lineup that is in the world: the lowest row, line 0 before line 1. */
-function firstInLineup(telemetry: TelemetryData, inWorld: (carIdx: number) => boolean): number | null {
+/** The first car of the lineup that is in the world and `matches`: the lowest row, line 0 before line 1. */
+function firstInLineup(
+  telemetry: TelemetryData,
+  inWorld: (carIdx: number) => boolean,
+  matches: (carIdx: number) => boolean = () => true,
+): number | null {
   const lines = telemetry.CarIdxPaceLine;
   const rows = telemetry.CarIdxPaceRow;
 
@@ -103,7 +115,15 @@ function firstInLineup(telemetry: TelemetryData, inWorld: (carIdx: number) => bo
     const line = lines[carIdx];
     const row = rows[carIdx];
 
-    if (typeof line !== "number" || typeof row !== "number" || line < 0 || row < 0 || !inWorld(carIdx)) continue;
+    if (
+      typeof line !== "number" ||
+      typeof row !== "number" ||
+      line < 0 ||
+      row < 0 ||
+      !inWorld(carIdx) ||
+      !matches(carIdx)
+    )
+      continue;
 
     const key = 2 * row + line;
 
@@ -114,6 +134,52 @@ function firstInLineup(telemetry: TelemetryData, inWorld: (carIdx: number) => bo
   }
 
   return first;
+}
+
+/**
+ * The car whose nearest pace car ahead is the player's: himself in the lineup,
+ * the first of his class when he starts from the pit lane, where his place
+ * beside the grid says nothing about his class.
+ */
+function carToLookFrom(
+  telemetry: TelemetryData,
+  playerCarIdx: number,
+  inWorld: (carIdx: number) => boolean,
+): number | null {
+  const row = telemetry.CarIdxPaceRow?.[playerCarIdx];
+
+  if (typeof row !== "number" || row >= 0) return playerCarIdx;
+
+  const carClass = telemetry.CarIdxClass?.[playerCarIdx];
+
+  return carClass === undefined
+    ? playerCarIdx
+    : (firstInLineup(telemetry, inWorld, (carIdx) => telemetry.CarIdxClass?.[carIdx] === carClass) ?? playerCarIdx);
+}
+
+/**
+ * Whether the start is over, asked outside `ParadeLaps`: the session is not
+ * racing either, or the player's green has come. A green that came while he
+ * watched a replay is known by its absence on the tick back, or by his pace
+ * car being parked again.
+ */
+function isOver(
+  slice: StartPaceCarState,
+  telemetry: TelemetryData,
+  sessionState: SessionState,
+  greenHeld: boolean,
+  firstTickBack: boolean,
+  inWorld: (carIdx: number) => boolean,
+): boolean {
+  if (sessionState !== SessionState.Racing) return true;
+
+  if (greenHeld) return false;
+
+  const own = slice.own.carIdx;
+  const parkedAgain =
+    slice.held && own !== null && (!inWorld(own) || telemetry.CarIdxTrackSurface?.[own] === TrkLoc.InPitStall);
+
+  return slice.greenSeen || parkedAgain || (firstTickBack && !hasFlag(telemetry.SessionFlags ?? 0, Flags.Green));
 }
 
 /** Follow the pace car nearest ahead of `carIdx` until it has driven off, then keep it. */
@@ -202,35 +268,40 @@ export function stepStartPaceCar(
 ): StartPaceCarTick | null {
   const sessionState = telemetry.SessionState ?? SessionState.Invalid;
 
-  const greenHeld = hasFlag(telemetry.SessionFlags ?? 0, Flags.GreenHeld);
-  const seen = slice.seeded;
-
-  slice.seeded = true;
-
   // A state iRacing has not reported is no news.
-  if (sessionState === SessionState.Invalid) return tickOf(slice, greenHeld, false);
+  if (sessionState === SessionState.Invalid) return tickOf(slice, false);
 
+  const greenHeld = hasFlag(telemetry.SessionFlags ?? 0, Flags.GreenHeld);
   const paceCars = resolvePaceCars(sessionInfo);
   const inParade = sessionState === SessionState.ParadeLaps;
+  const wasParade = slice.wasParade;
+
+  slice.wasParade = inParade;
+
+  const inWorld = carInWorld(telemetry);
 
   if (!slice.active) {
     if (!inParade || paceCars.size < 2 || playerCarIdx < 0 || resolveStandingStart(sessionInfo)) return null;
 
-    // A start already running on the first tick is taken over silently.
-    Object.assign(slice, createStartPaceCarState(), { active: true, seeded: true, driveOffDue: seen });
-  } else if (!inParade && (sessionState !== SessionState.Racing || (!greenHeld && (slice.greenSeen || slice.held)))) {
-    Object.assign(slice, createStartPaceCarState(), { seeded: true });
+    // Only the entry is a start seen to begin. One already running when it can
+    // first be read is taken over silently.
+    Object.assign(slice, createStartPaceCarState(), {
+      active: true,
+      wasParade: true,
+      driveOffDue: wasParade === false,
+    });
+  } else if (!inParade && isOver(slice, telemetry, sessionState, greenHeld, wasParade === null, inWorld)) {
+    Object.assign(slice, createStartPaceCarState(), { wasParade: false });
 
     return null;
   }
 
-  const inWorld = carInWorld(telemetry);
   const movedPct =
     trackLengthMeters !== null && trackLengthMeters > 0
       ? START_PACE_CAR_MOVED_M / trackLengthMeters
       : START_PACE_CAR_MOVED_PCT;
 
-  follow(slice.own, playerCarIdx, telemetry, paceCars, inWorld, movedPct);
+  follow(slice.own, carToLookFrom(telemetry, playerCarIdx, inWorld), telemetry, paceCars, inWorld, movedPct);
 
   if (!slice.first.moved) {
     follow(slice.first, firstInLineup(telemetry, inWorld), telemetry, paceCars, inWorld, movedPct);
@@ -246,12 +317,14 @@ export function stepStartPaceCar(
 
   if (hasFlag(telemetry.SessionFlags ?? 0, Flags.Green)) slice.greenSeen = true;
 
-  // From his green on there is nothing left to hold for him.
-  if (greenHeld && !slice.held && !slice.greenSeen) slice.held = reachedMark(slice, telemetry, inWorld);
+  // From his green on there is nothing left to hold for him. Once the bit has
+  // set the mark it is not asked again: it speaks for the first class.
+  if ((greenHeld || slice.toMark !== null) && !slice.held && !slice.greenSeen)
+    slice.held = reachedMark(slice, telemetry, inWorld);
 
-  return tickOf(slice, greenHeld, droveOff);
+  return tickOf(slice, droveOff);
 }
 
-function tickOf(slice: StartPaceCarState, greenHeld: boolean, droveOff: boolean): StartPaceCarTick | null {
-  return slice.active ? { carIdx: slice.own.carIdx, droveOff, greenHeld: greenHeld && slice.held } : null;
+function tickOf(slice: StartPaceCarState, droveOff: boolean): StartPaceCarTick | null {
+  return slice.active ? { carIdx: slice.own.carIdx, droveOff, greenHeld: slice.held } : null;
 }

@@ -634,8 +634,8 @@ export type StartPaceCarState = {
   held: boolean;
   /** The player's own green has been shown. */
   greenSeen: boolean;
-  /** A live tick has been read, so a start that begins is one that was seen to begin. */
-  seeded: boolean;
+  /** Whether the last live tick was in `ParadeLaps`; `null` before the first, and after a replay. */
+  wasParade: boolean | null;
   /** The player's pace car driving off is still to be reported. */
   driveOffDue: boolean;
 };
@@ -651,7 +651,7 @@ export function createStartPaceCarState(): StartPaceCarState {
     lastPct: 0,
     held: false,
     greenSeen: false,
-    seeded: false,
+    wasParade: null,
     driveOffDue: false,
   };
 }
@@ -662,7 +662,7 @@ export function createStartPaceCarState(): StartPaceCarState {
  * and a late "pace car's moving" is worse than none.
  */
 export function resetStartPaceCarForReplay(slice: StartPaceCarState): StartPaceCarState {
-  return { ...slice, seeded: false, driveOffDue: false };
+  return { ...slice, wasParade: null, driveOffDue: false };
 }
 
 /**
