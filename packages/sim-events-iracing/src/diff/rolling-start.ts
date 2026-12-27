@@ -91,7 +91,7 @@
  * carries nothing; the callout reads the lineup live when it speaks.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { Flags, hasFlag, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { carInWorld, Flags, hasFlag, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import { resolveStandingStart } from "../start-lights.js";
 import type { TranslatorState } from "../state.js";
@@ -134,6 +134,10 @@ function diffFormationLineup(
   emit: EmitFn<(typeof ROLLING_START_EVENTS)[number]>,
 ): void {
   if (state.rollingStartFormationId === null) return;
+
+  // Which car is ahead may turn on where his pace car is, so a tick that cannot
+  // read it is no news either.
+  if (start !== null && start.carIdx !== null && !carInWorld(telemetry)(start.carIdx)) return;
 
   // Only the follow car is read, and it does not depend on the track being an
   // oval — that argument decides the lane's name alone — so the track category

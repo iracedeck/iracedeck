@@ -178,13 +178,15 @@ function follow(
   followed.moved = forwardLaps(followed.parkedPct, pct) >= movedPct;
 }
 
-/** Laps driven from one lap distance to a later one; a step back is none. */
+/**
+ * Laps driven from one lap distance to a later one. Taken round the lap, so a
+ * reading just below 0 is the line; nearly a whole lap is a small step back,
+ * which is none.
+ */
 function forwardLaps(from: number, to: number): number {
-  const delta = to - from;
+  const delta = (((to - from) % 1) + 1) % 1;
 
-  if (delta >= 0) return delta;
-
-  return delta <= -0.5 ? delta + 1 : 0;
+  return delta > 0.9 ? 0 : delta;
 }
 
 /** Whether the player's pace car is at the first one's mark, or cannot be waited for. */

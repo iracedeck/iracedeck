@@ -105,6 +105,21 @@ describe("the player's pace car", () => {
     expect(slice.own.moved).toBe(true);
   });
 
+  it("has not driven off by jitter over the line", () => {
+    for (const [from, to] of [
+      [-0.00004, 0.99999],
+      [0.99999, -0.00004],
+      [0.0001, 0.9999],
+    ] as const) {
+      const slice = createStartPaceCarState();
+      const field = { [PLAYER]: 0.98, 11: 0.99, 12: 0.99 };
+
+      step(slice, at(parked, { ...field, 67: from }));
+      step(slice, at(parked, { ...field, 67: to }));
+      expect(slice.own, `${from} to ${to}`).toMatchObject({ carIdx: 67, moved: false });
+    }
+  });
+
   it("reports driving off once, on a start that was seen to begin", () => {
     const moving = at(parked, { 67: 0.047 });
     const slice = createStartPaceCarState();
