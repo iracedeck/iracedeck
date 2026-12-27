@@ -270,7 +270,7 @@ function isSettling(since: number | null, sessionTime: number): boolean {
  *
  * @param slice - The per-car baselines, written in place.
  * @param learner - The loaded track; track-data's `learnPitLaneLandmarks` replaces (never mutates) its section on an accepted sample.
- * @param paceCarIdx - The pace car, which never teaches a landmark; `null` when unknown.
+ * @param paceCars - The pace cars (`resolvePaceCars`), which never teach a landmark.
  * @param subSessionId - `WeekendInfo.SubSessionID` for the sample keys (`readSubSessionId`); `null`, unreadable, learns nothing.
  * @param now - The wall clock, epoch ms: each sample's `at`, and the folded records' `updatedAt`.
  * @param runUnit - Runs each car as a unit (#1559): the translator's step runner, so one car's throw costs that car only. Defaults to {@link runUnitsDirectly}, which catches nothing
@@ -280,7 +280,7 @@ export function diffPitLaneLandmarks(
   slice: PitLaneLandmarksState,
   learner: PitLaneLandmarkLearner,
   telemetry: TelemetryData,
-  paceCarIdx: number | null,
+  paceCars: ReadonlySet<number>,
   subSessionId: number | null,
   now: number,
   emit: EmitFn<(typeof PIT_LANE_LANDMARKS_EVENTS)[number]>,
@@ -311,7 +311,7 @@ export function diffPitLaneLandmarks(
   // The car the unit below reads, set by the loop: one closure per tick.
   let i = 0;
   const unit = (unitEmit: EmitFn<(typeof PIT_LANE_LANDMARKS_EVENTS)[number]>): void => {
-    if (i === paceCarIdx) return;
+    if (paceCars.has(i)) return;
 
     const surface = surfaces[i] ?? TrkLoc.NotInWorld;
     const onPitRoad = i === playerCarIdx && playerOnPitRoad !== null ? playerOnPitRoad : onPitRoads[i] === true;

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { createRoadCarsState, resetRoadCarsForReplay, type RoadCar, type RoadCars } from "../state.js";
-import { resolvePaceCarIdx } from "./pace-laps.js";
+import { resolvePaceCarIdx } from "./pace-cars.js";
 import { ROAD_APPROACH_RELEASE_S, ROAD_FASTER_WINDOW_S, stepRoadCars } from "./road-cars.js";
 import { resolveRoadRoster } from "./road-roster.js";
 import { isPitLaneSurface } from "./track-surface.js";

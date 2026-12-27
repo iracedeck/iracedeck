@@ -1,0 +1,380 @@
+{
+  "sessionInfo": {
+    "WeekendInfo": {
+      "TrackName": "paulricard east",
+      "Category": "SportsCar",
+      "TrackType": "road course",
+      "TrackLength": "3.7739 km",
+      "NumCarClasses": 4,
+      "WeekendOptions": {
+        "NumStarters": 44,
+        "StartingGrid": "2x2 inline pole on left",
+        "StandingStart": 0,
+        "ShortParadeLap": 0,
+        "Restarts": "double file lapped cars behind"
+      }
+    },
+    "SessionInfo": {
+      "Sessions": [
+        {
+          "SessionNum": 0,
+          "SessionType": "Practice"
+        },
+        {
+          "SessionNum": 1,
+          "SessionType": "Lone Qualify"
+        },
+        {
+          "SessionNum": 2,
+          "SessionType": "Race"
+        }
+      ]
+    },
+    "DriverInfo": {
+      "DriverCarIdx": 14,
+      "PaceCarIdx": 67,
+      "Drivers": [
+        {
+          "CarIdx": 0,
+          "CarNumber": "2",
+          "CarClassID": 4108,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 1,
+          "CarNumber": "13",
+          "CarClassID": 4108,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 2,
+          "CarNumber": "14",
+          "CarClassID": 4108,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 3,
+          "CarNumber": "1",
+          "CarClassID": 4012,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 4,
+          "CarNumber": "7",
+          "CarClassID": 4012,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 5,
+          "CarNumber": "8",
+          "CarClassID": 4012,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 6,
+          "CarNumber": "9",
+          "CarClassID": 4012,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 7,
+          "CarNumber": "11",
+          "CarClassID": 4012,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 8,
+          "CarNumber": "12",
+          "CarClassID": 4012,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 9,
+          "CarNumber": "3",
+          "CarClassID": 4015,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 10,
+          "CarNumber": "15",
+          "CarClassID": 4015,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 11,
+          "CarNumber": "4",
+          "CarClassID": 74,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 12,
+          "CarNumber": "5",
+          "CarClassID": 74,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 13,
+          "CarNumber": "6",
+          "CarClassID": 74,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 14,
+          "CarNumber": "10",
+          "CarClassID": 74,
+          "CarIsPaceCar": 0
+        },
+        {
+          "CarIdx": 64,
+          "CarNumber": "0",
+          "CarClassID": 11,
+          "CarIsPaceCar": 1
+        },
+        {
+          "CarIdx": 65,
+          "CarNumber": "0",
+          "CarClassID": 11,
+          "CarIsPaceCar": 1
+        },
+        {
+          "CarIdx": 66,
+          "CarNumber": "0",
+          "CarClassID": 11,
+          "CarIsPaceCar": 1
+        },
+        {
+          "CarIdx": 67,
+          "CarNumber": "0",
+          "CarClassID": 11,
+          "CarIsPaceCar": 1
+        }
+      ]
+    }
+  },
+  "ticks": [
+    {
+      "t": 152.17,
+      "SessionFlags": 537133568,
+      "SessionState": 3,
+      "PaceMode": 1,
+      "CarIdxPaceLine": [
+        0,
+        1,
+        0,
+        1,
+        -1,
+        0,
+        -1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "CarIdxPaceRow": [
+        0,
+        0,
+        1,
+        2,
+        -1,
+        3,
+        -1,
+        3,
+        2,
+        4,
+        4,
+        5,
+        5,
+        6,
+        6,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.13775,
+        0.13861,
+        0.13333,
+        0.08718,
+        0.0608,
+        0.05613,
+        0.04987,
+        0.08429,
+        0.0809,
+        0.0474,
+        0.0474,
+        0.0421,
+        0.04211,
+        0.03945,
+        0.03946,
+        0.13971,
+        0.092,
+        0.05004,
+        0.04475
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        3,
+        1,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "CarIdxClass": [
+        4108,
+        4108,
+        4108,
+        4012,
+        4012,
+        4012,
+        4012,
+        4012,
+        4012,
+        4015,
+        4015,
+        74,
+        74,
+        74,
+        74,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "SessionNum": 2
+    },
+    {
+      "t": 297.1,
+      "SessionFlags": 537134592,
+      "SessionState": 3,
+      "PaceMode": 1,
+      "CarIdxPaceLine": [
+        0,
+        1,
+        0,
+        1,
+        -1,
+        0,
+        -1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "CarIdxPaceRow": [
+        0,
+        0,
+        1,
+        2,
+        -1,
+        3,
+        -1,
+        3,
+        2,
+        4,
+        4,
+        5,
+        5,
+        6,
+        6,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.89155,
+        0.8972,
+        0.88103,
+        0.81911,
+        0.0608,
+        0.81337,
+        0.04987,
+        0.81395,
+        0.81761,
+        0.74049,
+        0.74134,
+        0.6816,
+        0.67214,
+        0.67424,
+        0.66838,
+        0.89308,
+        0.82188,
+        0.74665,
+        0.6848
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        3,
+        1,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        3,
+        3,
+        3
+      ],
+      "CarIdxClass": [
+        4108,
+        4108,
+        4108,
+        4012,
+        4012,
+        4012,
+        4012,
+        4012,
+        4012,
+        4015,
+        4015,
+        74,
+        74,
+        74,
+        74,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "SessionNum": 2
+    }
+  ]
+}

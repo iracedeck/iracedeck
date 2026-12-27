@@ -529,7 +529,7 @@ export function diffOpponentFlags(
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
   playerCarIdx: number,
-  paceCarIdx: number | null,
+  paceCars: ReadonlySet<number>,
   isRaceSession: boolean,
   preGreen: boolean,
   postRace: boolean,
@@ -654,7 +654,7 @@ export function diffOpponentFlags(
   const qualify = (): void => {
     actions.length = 0;
 
-    if (i === playerCarIdx || i === paceCarIdx) return;
+    if (i === playerCarIdx || paceCars.has(i)) return;
 
     // Only an effectively-active flag whose episode has not announced yet is
     // pending — skip the qualification (and its gap lookup) for everyone else.

@@ -209,7 +209,7 @@ import {
 
 import { isQualifyingGridPhase } from "../race-order.js";
 import { resolveSessionType } from "../session-type.js";
-import { resolvePaceCarIdx } from "./pace-laps.js";
+import { resolvePaceCarIdx } from "./pace-cars.js";
 
 /**
  * Which frame of reference a tick's pace rows are numbered in — where the
@@ -629,11 +629,15 @@ function resolveAnchor(
  * field has lined up without (a car in the pits during the re-form holds no
  * row). Returning `null` is what makes a `lineupPosition: null` in a payload
  * mean "the field is not lined up" rather than "we forgot".
+ *
+ * `startPaceCarIdx` is the player's own pace car at a start behind several
+ * (`diff/start-pace-car.ts`), one per class; `null` everywhere else.
  */
 export function resolvePaceLineup(
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
   isOval: boolean,
+  startPaceCarIdx: number | null = null,
 ): PaceLineup | null {
   const lines = telemetry.CarIdxPaceLine;
   const rows = telemetry.CarIdxPaceRow;
@@ -664,9 +668,18 @@ export function resolvePaceLineup(
 
   if (!doubleFile && isOffTheField(population, myLine)) return withheld(paceFlags);
 
-  const aheadCarIdx = carAheadInLine(index, playerCarIdx);
+  const inLineAheadCarIdx = carAheadInLine(index, playerCarIdx);
+  // The first car of a class in its line has its own pace car ahead of it, and
+  // only then the last car of the class before.
+  const classes = telemetry.CarIdxClass;
+  const behindOwnPaceCar =
+    startPaceCarIdx !== null &&
+    inLineAheadCarIdx !== null &&
+    Array.isArray(classes) &&
+    classes[inLineAheadCarIdx] !== classes[playerCarIdx];
+  const aheadCarIdx = behindOwnPaceCar ? null : inLineAheadCarIdx;
   const followsPaceCar = aheadCarIdx === null || aheadCarIdx === paceCarIdx;
-  const followCarIdx = aheadCarIdx ?? paceCarIdx;
+  const followCarIdx = aheadCarIdx ?? startPaceCarIdx ?? paceCarIdx;
   // Read here, from the same tick as the rows it frames, and handed to nothing
   // but the count: the walk above and the lane below do not depend on it.
   const anchor = resolveAnchor(telemetry, sessionInfo, lines, rows, paceCarIdx);

@@ -1879,3 +1879,37 @@ describe("indexPaceLines / carAheadInLine — the follow rule read off one index
     expect(carAheadInLine(index, 500)).toBeNull();
   });
 });
+
+describe("a start with a pace car for each class", () => {
+  const { sessionInfo, ticks } = JSON.parse(
+    readFileSync(new URL("./__fixtures__/rolling-start-multiclass-20261227.json", import.meta.url), "utf8"),
+  ) as { sessionInfo: Record<string, unknown>; ticks: Record<string, number[]>[] };
+  const telemetry = ticks[0] as unknown as TelemetryData;
+  const lineupOf = (playerCarIdx: number, startPaceCarIdx: number | null) =>
+    resolvePaceLineup(
+      telemetry,
+      {
+        ...sessionInfo,
+        DriverInfo: { ...(sessionInfo.DriverInfo as Record<string, unknown>), DriverCarIdx: playerCarIdx },
+      },
+      false,
+      startPaceCarIdx,
+    );
+
+  it.each([
+    ["the first class's outside car", 1, 64],
+    ["the second class's outside car", 3, 65],
+    ["the last class's inside car", 11, 67],
+    ["the last class's outside car", 12, 67],
+  ])("puts %s behind its own pace car", (_name, player, paceCar) => {
+    expect(lineupOf(player, paceCar)).toMatchObject({ followCarIdx: paceCar, followsPaceCar: true, isLeader: false });
+  });
+
+  it("puts everyone else behind the car ahead in the line", () => {
+    expect(lineupOf(14, 67)).toMatchObject({ followCarIdx: 12, followCarNumber: "5", followsPaceCar: false });
+  });
+
+  it("goes by the line alone without a pace car of the class's own", () => {
+    expect(lineupOf(12, null)).toMatchObject({ followCarIdx: 10, followsPaceCar: false });
+  });
+});

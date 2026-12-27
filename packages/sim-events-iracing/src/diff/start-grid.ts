@@ -73,7 +73,7 @@ export type StartGridView = {
  *
  * @param order - The tick's canonical order (`race-positions.md`), the grid when `orderSource` is `"grid"`
  * @param orderSource - Which source `order` came from, as `race-order.ts` chose it
- * @param paceCarIdx - The pace car's index, `null` when unknown
+ * @param paceCars - The pace cars (`resolvePaceCars`)
  * @returns The record's view, or `null` before any grid tick
  */
 export function stepStartGrid(
@@ -81,7 +81,7 @@ export function stepStartGrid(
   telemetry: TelemetryData,
   order: readonly number[],
   orderSource: CanonicalOrderSource,
-  paceCarIdx: number | null,
+  paceCars: ReadonlySet<number>,
 ): StartGridView | null {
   if (orderSource === "grid") {
     const inWorld = carInWorld(telemetry);
@@ -90,7 +90,7 @@ export function stepStartGrid(
 
     for (let carIdx = 0; carIdx < order.length; carIdx++) {
       starters[carIdx] =
-        (order[carIdx] ?? 0) > 0 && carIdx !== paceCarIdx && inWorld(carIdx) && isRacingSurface(surfaces?.[carIdx]);
+        (order[carIdx] ?? 0) > 0 && !paceCars.has(carIdx) && inWorld(carIdx) && isRacingSurface(surfaces?.[carIdx]);
     }
 
     slice.grid = order;

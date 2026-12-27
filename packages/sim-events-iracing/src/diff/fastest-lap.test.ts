@@ -77,7 +77,7 @@ function run(slice: FastestLapState, field: Field, opts: RunOptions = {}): Pendi
     field as unknown as TelemetryData,
     opts.sessionInfo === undefined ? SESSION_INFO : opts.sessionInfo,
     opts.player ?? PLAYER,
-    opts.pace === undefined ? PACE : opts.pace,
+    new Set(opts.pace === undefined ? [PACE] : opts.pace === null ? [] : [opts.pace]),
     opts.isRace ?? true,
     opts.multi === undefined ? false : opts.multi,
     opts.positions ?? POSITIONS,

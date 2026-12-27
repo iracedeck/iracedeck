@@ -10,7 +10,8 @@ import { Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/irac
 import { describe, expect, it } from "vitest";
 
 import { createInitialState, type TranslatorState } from "../state.js";
-import { diffPaceLaps, resolvePaceCarIdx } from "./pace-laps.js";
+import { resolvePaceCarIdx } from "./pace-cars.js";
+import { diffPaceLaps } from "./pace-laps.js";
 import type { PendingEvent } from "./types.js";
 
 /** Rolling start (StandingStart not set). */

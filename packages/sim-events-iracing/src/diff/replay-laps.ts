@@ -68,7 +68,7 @@
  *   the car is the open part, and this gate is unchanged.
  * - **Session change** (`SessionNum` or `SessionUniqueID` moves) re-seeds; the
  *   store starts a new session record from the events' identity.
- * - **The pace car is skipped** (`resolvePaceCarIdx`), and so is a car the
+ * - **A pace car is skipped** (`resolvePaceCars`), and so is a car the
  *   session YAML cannot name: the record is verified by `carNumberRaw` at
  *   lookup, so an entry without one could never answer.
  * - **Each car is a unit** (#1559): its lap time and crossing run through the
@@ -83,7 +83,7 @@ import { getCarNumberRawFromSessionInfo, type TelemetryData } from "@iracedeck/i
 
 import type { ReplayLapTimeWait, ReplayRecorderState } from "../replay-recorder-state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
-import { resolvePaceCarIdx } from "./pace-laps.js";
+import { resolvePaceCars } from "./pace-cars.js";
 import { resolveReplayRecordTick, resolveSubSessionId } from "./replay-record-gate.js";
 import type { EmitFn } from "./types.js";
 
@@ -165,7 +165,7 @@ export function diffReplayLaps(
   const waits = state.replayLapsTimeWait;
   // Resolved on the first crossing of the tick, not per tick: a roster scan
   // for a field that crosses the line once a lap is wasted on the other 59 ticks.
-  let identity: { subSessionId: number; paceCarIdx: number | null } | null = null;
+  let identity: { subSessionId: number; paceCars: ReadonlySet<number> } | null = null;
 
   // The car the unit below reads, set by the loop: one closure per tick rather
   // than one per car.
@@ -189,7 +189,7 @@ export function diffReplayLaps(
     // lands on a crossing tick is still read against the pre-crossing baseline.
     if (wait !== null) {
       if (typeof timeS === "number" && timeS > 0 && timeS !== wait.baselineS) {
-        identity ??= { subSessionId: resolveSubSessionId(sessionInfo), paceCarIdx: resolvePaceCarIdx(sessionInfo) };
+        identity ??= { subSessionId: resolveSubSessionId(sessionInfo), paceCars: resolvePaceCars(sessionInfo) };
         carEmit({
           event: "replay.lapTimed",
           data: {
@@ -217,9 +217,8 @@ export function diffReplayLaps(
       writeWait = true;
 
       if (crossing) {
-        identity ??= { subSessionId: resolveSubSessionId(sessionInfo), paceCarIdx: resolvePaceCarIdx(sessionInfo) };
-        const carNumberRaw =
-          carIdx === identity.paceCarIdx ? null : getCarNumberRawFromSessionInfo(sessionInfo, carIdx);
+        identity ??= { subSessionId: resolveSubSessionId(sessionInfo), paceCars: resolvePaceCars(sessionInfo) };
+        const carNumberRaw = identity.paceCars.has(carIdx) ? null : getCarNumberRawFromSessionInfo(sessionInfo, carIdx);
 
         if (carNumberRaw !== null) {
           carEmit({

@@ -80,7 +80,7 @@
  */
 import { carInWorld, forwardGapMeters, type TelemetryData } from "@iracedeck/iracing-sdk";
 
-import { resolvePaceCarIdx } from "./pace-laps.js";
+import { resolvePaceCarIdx, resolvePaceCars } from "./pace-cars.js";
 import {
   carAheadInLine,
   indexPaceLines,
@@ -171,6 +171,7 @@ export function measureCautionGap(
   const surfaces = telemetry.CarIdxTrackSurface as unknown;
   const playerCarIdx = resolvePlayerCarIdx(sessionInfo);
   const paceCarIdx = resolvePaceCarIdx(sessionInfo);
+  const paceCars = resolvePaceCars(sessionInfo);
 
   // Per-car pit state from the track surface, not `CarIdxOnPitRoad` (module
   // comment). A surface that cannot be read is not a track surface.
@@ -198,13 +199,13 @@ export function measureCautionGap(
 
     for (let carIdx = 0; carIdx < rows.length; carIdx++) {
       // The player's own pair is the one being judged; the pace car follows nobody.
-      if (carIdx === playerCarIdx || carIdx === paceCarIdx) continue;
+      if (carIdx === playerCarIdx || paceCars.has(carIdx)) continue;
 
       const aheadCarIdx = carAheadInLine(index, carIdx);
 
       // Nobody ahead in the line, or the pace car: this line's pair with the
       // pace car, which is kept at twice the spacing and has its own reference.
-      if (aheadCarIdx === null || aheadCarIdx === paceCarIdx) continue;
+      if (aheadCarIdx === null || paceCars.has(aheadCarIdx)) continue;
 
       if (!onTrackSurface(carIdx) || !onTrackSurface(aheadCarIdx)) continue;
 

@@ -17,7 +17,7 @@ import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import { createTrackGapsState, type TrackGapsState } from "../state.js";
-import { resolvePaceCarIdx } from "./pace-laps.js";
+import { resolvePaceCars } from "./pace-cars.js";
 import { diffTrackGaps, isTrackGapSession, TRACK_GAP_ABSENCE_GRACE_S } from "./track-gaps.js";
 
 const PLAYER = 0;
@@ -78,7 +78,7 @@ function run(store: TrackGapsState, cars: CarFn[], t0: number, t1: number, opts:
 
   const sessionInfo = opts.sessionInfo ?? { DriverInfo: { Drivers: [] } };
   // As `handleTick` does, once for both gap diffs.
-  const paceCarIdx = resolvePaceCarIdx(sessionInfo);
+  const paceCars = resolvePaceCars(sessionInfo);
 
   for (let k = 0; k <= steps; k++) {
     const t = t0 + k * DT;
@@ -89,7 +89,7 @@ function run(store: TrackGapsState, cars: CarFn[], t0: number, t1: number, opts:
       opts.sessionType ?? "Practice",
       sessionInfo,
       PLAYER,
-      paceCarIdx,
+      paceCars,
       opts.trackLengthMeters === undefined ? TRACK_M : opts.trackLengthMeters,
     );
   }

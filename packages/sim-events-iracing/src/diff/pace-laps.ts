@@ -51,6 +51,8 @@ import { Flags, hasFlag, SessionState, type TelemetryData } from "@iracedeck/ira
 
 import { resolveStandingStart } from "../start-lights.js";
 import type { TranslatorState } from "../state.js";
+import { resolvePaceCarIdx } from "./pace-cars.js";
+import { isGreenHeldForPlayer, type StartPaceCarTick } from "./start-pace-car.js";
 import { isPitLaneSurface } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
 
@@ -77,34 +79,6 @@ function isValidDist(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-/**
- * Resolve the pace car's `CarIdx` from session YAML (issue #773). Prefers the
- * direct `DriverInfo.PaceCarIdx` field, falls back to scanning
- * `DriverInfo.Drivers` for `CarIsPaceCar === 1`, and returns `null` when
- * neither resolves — the caller then tracks the player instead.
- *
- * @internal Exported for testing.
- */
-export function resolvePaceCarIdx(sessionInfo: Record<string, unknown> | null): number | null {
-  const driverInfo = sessionInfo?.DriverInfo as Record<string, unknown> | undefined;
-
-  const direct = driverInfo?.PaceCarIdx;
-
-  if (typeof direct === "number" && Number.isInteger(direct) && direct >= 0) return direct;
-
-  const drivers = driverInfo?.Drivers;
-
-  if (Array.isArray(drivers)) {
-    for (const driver of drivers as Array<Record<string, unknown> | null>) {
-      if (driver?.CarIsPaceCar === 1 && typeof driver.CarIdx === "number" && driver.CarIdx >= 0) {
-        return driver.CarIdx;
-      }
-    }
-  }
-
-  return null;
-}
-
 /** The events {@link diffPaceLaps} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const PACE_LAPS_EVENTS = ["flag.one-pace-lap-to-go.raised"] as const satisfies readonly SimEventName[];
 
@@ -113,6 +87,7 @@ export function diffPaceLaps(
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
   emit: EmitFn<(typeof PACE_LAPS_EVENTS)[number]>,
+  start: StartPaceCarTick | null = null,
 ): void {
   const sessionState = typeof telemetry.SessionState === "number" ? telemetry.SessionState : SessionState.Invalid;
   const inParade = sessionState === SessionState.ParadeLaps;
@@ -144,6 +119,10 @@ export function diffPaceLaps(
   if (!state.lastTickInParadeLaps) {
     state.paceLapPaceCarIdx = resolvePaceCarIdx(sessionInfo);
   }
+
+  // Behind several pace cars, the player's own (`diff/start-pace-car.ts`). It
+  // may settle a few ticks in; the source flip below re-anchors on it.
+  state.paceLapPaceCarIdx = start?.carIdx ?? state.paceLapPaceCarIdx;
 
   // The pace car is a usable crossing source this tick when it reports a
   // valid distance AND is on the racing surface. The pit gate reads
@@ -249,7 +228,7 @@ export function diffPaceLaps(
   if (!hasFlag(sessionFlags, Flags.OneLapToGreen)) return;
 
   if (
-    hasFlag(sessionFlags, Flags.GreenHeld) ||
+    isGreenHeldForPlayer(start, telemetry) ||
     hasFlag(sessionFlags, Flags.StartGo) ||
     hasFlag(sessionFlags, Flags.Green)
   ) {

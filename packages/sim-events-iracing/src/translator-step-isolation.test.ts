@@ -104,7 +104,11 @@ vi.mock("./diff/laps.js", async (io) => harness.spy(await io(), { diffLaps: 6 })
 vi.mock("./diff/limiter.js", async (io) => harness.spy(await io(), { diffLimiter: 4 }));
 vi.mock("./diff/pit-lane.js", async (io) => harness.spy(await io(), { diffPitLane: 2 }));
 vi.mock("./diff/pit-approach.js", async (io) => harness.spy(await io(), { diffPitApproach: 6 }));
-vi.mock("./diff/pace-laps.js", async (io) => harness.spy(await io(), { diffPaceLaps: 3, resolvePaceCarIdx: null }));
+vi.mock("./diff/pace-laps.js", async (io) => harness.spy(await io(), { diffPaceLaps: 3 }));
+vi.mock("./diff/pace-cars.js", async (io) =>
+  harness.spy(await io(), { resolvePaceCarIdx: null, resolvePaceCars: null }),
+);
+vi.mock("./diff/start-pace-car.js", async (io) => harness.spy(await io(), { stepStartPaceCar: null }));
 vi.mock("./diff/rolling-start.js", async (io) => harness.spy(await io(), { diffRollingStart: 3 }));
 vi.mock("./diff/pits-open.js", async (io) => harness.spy(await io(), { diffPitsOpen: 3 }));
 vi.mock("./diff/toggles.js", async (io) => harness.spy(await io(), { diffToggles: 3 }));
@@ -452,6 +456,8 @@ describe("every step, made to throw in turn (#1559)", () => {
     { throwing: "seedPitLaneLandmarkLearner", ids: ["seedPitLaneLandmarkLearner"], skipped: [] },
     // Only the tick's own read: `diffCaution` and the recorder resolve the pace car themselves.
     { throwing: "resolvePaceCarIdx", ids: ["resolvePaceCarIdx"], skipped: [], firstCallOnly: true },
+    { throwing: "resolvePaceCars", ids: ["resolvePaceCars"], skipped: [], firstCallOnly: true },
+    { throwing: "stepStartPaceCar", ids: ["stepStartPaceCar"], skipped: [] },
     { throwing: "updateStallVisit", ids: ["updateStallVisit"], skipped: ["diffTireWear"] },
     { throwing: "updatePositionTracking", ids: ["updatePositionTracking"], skipped: ORDER_CONSUMERS },
     // In a race the leader flag reads the order first, then the order itself.
