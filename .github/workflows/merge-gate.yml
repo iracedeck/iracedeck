@@ -52,12 +52,30 @@ jobs:
       group: merge-gate
       queue: max
     steps:
-      - uses: actions/checkout@v7
-        with:
+      # Every other run waits for this one, so a checkout that hangs is cut short and tried once more
+      # (#2083): it takes seconds, and one hung until the job's own limit.
+      - id: checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &master
           ref: master
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+
+      # The step's limit stops the action and not the git it started, which could still write to the folder.
+      - if: steps.checkout.outcome != 'success'
+        run: |
+          pkill -KILL git || true
+          find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+
+      # Longer, for a checkout that was slow and not stuck.
+      - if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@v7
+        timeout-minutes: 4
+        with: *master
 
       - uses: actions/setup-node@v7
         with:
