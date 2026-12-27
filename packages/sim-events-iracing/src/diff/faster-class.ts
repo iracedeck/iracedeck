@@ -75,8 +75,16 @@ export const FASTER_CLASS_MEASURE_MIN_S = 15;
 /** The slowest closing assumed, as a share of the class difference (module header). */
 export const FASTER_CLASS_MIN_RATE_SHARE = 0.25;
 
-/** A closing car this close (s) gets its first call whatever its estimate: 13 and 24 s before the last call in the race of 2026-12-27. */
-export const FASTER_CLASS_FIRST_CALL_GAP_S = 2;
+/**
+ * A closing car this close (s) gets its first call whatever its estimate. The
+ * sim's blue flag comes at about 1.5 s, and this is well ahead of it (Niklas,
+ * 2026-12-27, after a race with 2 s). Only a class gaining about a seventh of
+ * a second or more per second reaches the default notice from further back.
+ */
+export const FASTER_CLASS_FIRST_CALL_GAP_S = 3;
+
+/** A car this close (s) is within reach however slowly it gains: beyond the first call, so that one hovering there stays called. */
+export const FASTER_CLASS_REACH_GAP_S = 4;
 
 /** A car closer than this (s) gets the last call only: that would follow a first one within seconds. */
 export const FASTER_CLASS_FIRST_CALL_MIN_GAP_S = 1.2;
@@ -485,8 +493,7 @@ function remember(slice: FasterClassState, car: FasterCarBehind, notice: number,
     (gapSeconds - FASTER_CLASS_LAST_CALL_GAP_S) / closingRate,
   );
 
-  // A car right behind is within reach however slowly it gains.
-  if (lastCallIn <= notice || gapSeconds <= FASTER_CLASS_GROUP_S) memory.lastWithinAt = now;
+  if (lastCallIn <= notice || gapSeconds <= FASTER_CLASS_REACH_GAP_S) memory.lastWithinAt = now;
 
   if (memory.lastWithinAt === now || car.trend === "closing") memory.comingAt = now;
 

@@ -606,7 +606,7 @@
       "id": "pit-crew.faster-class-first",
       "family": null,
       "event": "traffic.fasterClassClosing",
-      "description": "A car of a faster class, or several together, is catching you and is two seconds behind, or about your notice from being right behind; once per car until it has passed or stayed away for a lap.",
+      "description": "A car of a faster class, or several together, is catching you and is three seconds behind, or about your notice from being right behind; once per car until it has passed or stayed away for a lap.",
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
