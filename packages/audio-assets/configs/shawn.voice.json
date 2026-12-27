@@ -31263,45 +31263,6 @@
         "text": "No cars between."
       },
       {
-        "name": "arrival-10-01",
-        "text": "Ten seconds.",
-        "previous_request_ids": [
-          "faster-class/first-01"
-        ]
-      },
-      {
-        "name": "arrival-15-01",
-        "text": "Fifteen seconds.",
-        "previous_request_ids": [
-          "faster-class/first-01"
-        ]
-      },
-      {
-        "name": "arrival-20-01",
-        "text": "Twenty seconds.",
-        "previous_request_ids": [
-          "faster-class/first-01"
-        ]
-      },
-      {
-        "name": "arrival-25-01",
-        "text": "Twenty five seconds.",
-        "previous_request_ids": [
-          "faster-class/first-01"
-        ]
-      },
-      {
-        "name": "arrival-30-01",
-        "text": "Thirty seconds.",
-        "previous_request_ids": [
-          "faster-class/first-01"
-        ]
-      },
-      {
-        "name": "lost-time-01",
-        "text": "Lost time."
-      },
-      {
         "name": "last-01",
         "text": "Right with us."
       },
@@ -31629,11 +31590,6 @@
       {
         "name": "careful-01",
         "text": "Careful with that one.",
-        "previous_request_ids": ["lap-time-tenths/3"]
-      },
-      {
-        "name": "low-01",
-        "text": "Low safety rating. Watch out.",
         "previous_request_ids": ["lap-time-tenths/3"]
       }
     ],
@@ -34084,7 +34040,7 @@
       "sequence": ["{{spotterClip}}"]
     },
     "pit-crew.closing-car-readout": {
-      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, any class and any lap, and its driver's safety rating is 2.50 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away, and not for a car just announced as a faster class. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away. A car of another class only counts ahead of you, while you are catching it. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
       "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
       "sequence": [
         "@closing-car-identity",
@@ -34096,21 +34052,11 @@
       ]
     },
     "pit-crew.closing-car-warning": {
-      "comment": "The same for a driver whose safety rating is below 2.50, with a warning before the iRating: \"Careful with that one.\" from 2.00 to 2.49 and \"Low safety rating. Watch out.\" below that. It is said for a car already announced as a faster class too, since the rating is news. It waits for the radio and for the spotter like the readout, ahead of it.",
-      "test": "Harness → Closing Car → C license, 2.30, ahead, and A license, 1.60, behind. In-sim: as the readout, with a driver rated below 2.50.",
+      "comment": "The same for a driver whose safety rating is below 1.95, with a warning before the iRating: \"Careful with that one.\" It waits for the radio and for the spotter like the readout, ahead of it.",
+      "test": "Harness → Closing Car → A license, 1.60, behind. In-sim: as the readout, with a driver rated below 1.95.",
       "sequence": [
         "@closing-car-identity",
-        {
-          "case": "closingCar.band",
-          "of": {
-            "careful": [
-              "pool:closing-car/careful"
-            ],
-            "low": [
-              "pool:closing-car/low"
-            ]
-          }
-        },
+        "pool:closing-car/careful",
         {
           "optional": [
             "@closing-car-irating"
@@ -34119,7 +34065,7 @@
       ]
     },
     "pit-crew.faster-class-first": {
-      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car. Two cars between. Fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "comment": "A car of a faster class is catching you: that it is coming and how many cars are in between (nothing when there are none), \"Faster car. Two cars between.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. It names no time, since that can only be guessed at. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
       "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
       "sequence": [
         {
@@ -34150,8 +34096,7 @@
             ],
             "default": []
           }
-        },
-        "{{fasterClass.arrival}}"
+        }
       ]
     },
     "pit-crew.faster-class-update": {
@@ -34176,14 +34121,6 @@
             "default": []
           }
         }
-      ]
-    },
-    "pit-crew.faster-class-held-up": {
-      "comment": "The car will be with you later than you were told, by eight seconds or more: \"Lost time. Twenty seconds.\" It names no number of cars.",
-      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
-      "sequence": [
-        "pool:faster-class/lost-time",
-        "{{fasterClass.arrival}}"
       ]
     },
     "pit-crew.faster-class-last": {

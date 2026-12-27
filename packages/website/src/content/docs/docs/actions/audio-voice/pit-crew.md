@@ -793,49 +793,46 @@ Two callout opt-ins live under **Race Engineer Callouts → Spotter** in the Set
 
 ## Faster class approaching
 
-In a session with more than one class, the engineer tells you when a car of a faster class is catching you: when it will be with you, how many cars are in between, and when it is right behind you.
+In a session with more than one class, the engineer tells you when a car of a faster class is catching you: that it is coming, how many cars are in between, and when it is right behind you.
 
 | When | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
-| The car is coming | *"Faster car approaching. Two cars in between. With us in about fifteen seconds."* | *"Faster car. Two cars between. Fifteen seconds."* |
-| Nobody is in between | *"Faster car approaching. With us in about fifteen seconds."* | *"Faster car. Fifteen seconds."* |
-| Several arrive together | *"Faster cars approaching. With us in about fifteen seconds."* | *"Faster cars. Fifteen seconds."* |
+| The car is coming | *"Faster car approaching. Two cars in between."* | *"Faster car. Two cars between."* |
+| Nobody is in between | *"Faster car approaching."* | *"Faster car."* |
+| Several arrive together | *"Faster cars approaching."* | *"Faster cars."* |
 | It has passed a car in between | *"One car in between."* | *"One car."* |
-| It will be later than you were told | *"They've lost time. With us in about twenty seconds."* | *"Lost time. Twenty seconds."* |
 | It is about to be with you | *"Faster car right behind us."* | *"Right with us."* |
 
-The first call comes so that the car is **Faster class notice** seconds away when you hear the number, 15 unless you change it. A car the engineer first sees with less than about twelve seconds to go, as after your pit stop, gets only the last call. That one comes about six seconds before the car arrives, or when it is within 0.7 seconds of you.
+The first call comes when the car is closing on you and is two seconds behind, or about the **Faster class notice** away from being right behind you, whichever is first. The notice is 15 seconds unless you change it. A car that is already closer than 1.2 seconds, as after your pit stop, gets only the last call. That one comes when the car is within 0.7 seconds of you, or about six seconds before it reaches you.
 
-The number is an estimate, rounded to five seconds and never below ten or above thirty. It comes from how much faster the car's class is, by the two classes' reference laps in iRacing, and from how fast the car has closed on you over the last half minute. A mistake or a slow car in the way can make it several seconds wrong, and it is less certain the closer the two classes are in pace. Where they are only a few percent apart, the car sits right behind you long before it can pass, and you mostly hear just the last call.
+The engineer names no time. How soon a car arrives can only be estimated, from the two classes' reference laps in iRacing and from how fast the car has closed on you over the last half minute, and in a real race that can be far off. The closer the classes are in pace, the less the notice counts: such a car is called two seconds behind you, and can then need half a minute to get past.
 
 A faster class is one with a shorter reference lap than yours. The gap is measured on the road, so a car counts whether it is lapping you or racing its own class for position.
 
-- **Cars in between.** Every car on the track between you and the faster car counts, whatever its class. Cars in the pit lane do not. From four up the engineer says *"Several cars in between."* The number is called again only when it goes down, and *"No cars in between now."* only while the car is still ten seconds or more away.
-- **Later than you were told.** The engineer says so when the car has lost eight seconds or more, twice at most. If it falls back more than thirty seconds he says nothing, and he can make the first call again when it returns.
-- **Once per car.** Apart from that, a car is not called again until it has passed you or has stayed away for a full lap.
+- **Cars in between.** Every car on the track between you and the faster car counts, whatever its class. Cars in the pit lane do not. From four up the engineer says *"Several cars in between."* The number is called again only when it goes down, and *"No cars in between now."* only with some seconds to go before it is right behind you.
+- **Once per car.** A car is not called again until it has passed you or has stayed away for a full lap.
 - **Cars close together.** Faster cars within about three seconds of the one ahead are one group with one first call, about when the first of them arrives. Each gets a last call of its own, unless the engineer has made one in the last five seconds.
 - **Next to other calls.** The last call waits while a car is beside you, which is the spotter's to call, and is left out when the engineer has called the blue flag in the last five seconds.
 - **When the calls are silent.** On pit road, when you are stopped or crawling, before the start of a race and in the first lap after it, under a full-course caution and in the lap after the restart, and once you have finished. In a single-class session nothing is ever called.
 
-The calls cut in over background lines such as a gap call, which the engineer picks up again afterwards. They wait up to four seconds for any other line to finish. A first call that would then leave less than about ten seconds when you hear the number is dropped, and so is everything that refers to it.
+The calls cut in over background lines such as a gap call, which the engineer picks up again afterwards. They wait up to four seconds for any other line to finish. A first call that would then leave less than about ten seconds before the car arrives is dropped, and so is every update to it.
 
 The **Faster class approaching** opt-in, on by default, and the **Faster class notice** slider are under **Race Engineer Callouts → Traffic** in the Settings window.
 
 ## Closing cars (races)
 
-In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's license and safety rating, and their iRating. Below a safety rating of 2.50 he adds a warning.
+In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning.
 
 | Safety rating | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
-| 2.50 and above | *"Car behind, B license, safety rating three point one. iRating four point four K."* | the same |
-| 2.00 to 2.49 | *"Car ahead, C license, safety rating two point three. Be careful with that car. iRating six hundred."* | *"… Careful with that one. …"* |
-| Below 2.00 | *"Car behind, A license, safety rating one point six. Their safety rating is low. Watch out. iRating two K."* | *"… Low safety rating. Watch out. …"* |
+| 1.95 and above | *"Car behind, B license, safety rating three point one. iRating four point four K."* | the same |
+| Below 1.95 | *"Car behind, A license, safety rating one point six. Be careful with that car. iRating two K."* | *"… Careful with that one. …"* |
 
-The car is the nearest one ahead of or behind you on the road, whatever its class and however many laps apart you are. The safety rating is cut to one decimal, so 2.49 is "two point four", and the iRating is rounded to the nearest hundred. A license other than Rookie, D, C, B or A is left out of the line, and so is an iRating iRacing doesn't show.
+The car is the nearest one ahead of or behind you on the road, however many laps apart you are. The safety rating is cut to one decimal, so 2.49 is "two point four", and the iRating is rounded to the nearest hundred. A license other than Rookie, D, C, B or A is left out of the line, and so is an iRating iRacing doesn't show.
 
 - **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than ten seconds away, or when a team car changes driver. On a lap under about 20 seconds no car gets that far, so each is announced once.
 - **It waits for the spotter.** The line never talks over the spotter or any other call. If the spotter cuts it off, the engineer says it again afterwards, unless the car is no longer the nearest one ahead or behind. If the car has passed you in the meantime, he names the side it is on now.
-- **A car of a faster class** that he has already called, on its own or in a group (see [Faster class approaching](#faster-class-approaching)) gets no ordinary readout while it is behind you. The warning for a low safety rating is still spoken.
+- **Cars of another class** are only announced ahead of you, and only while you are catching them. About one behind you, that it is coming is what matters, which [Faster class approaching](#faster-class-approaching) tells you.
 - **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once the race is over, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. AI drivers have no rating, so they are never announced.
 
 Three opt-ins live under **Race Engineer Callouts → Closing Cars** in the Settings window, all on by default.
@@ -1067,8 +1064,8 @@ Under **Corner Names and Sectors**, three callouts are toggleable, all enabled b
 
 Under **Closing Cars**, three opt-ins are enabled by default (see [Closing cars (races)](#closing-cars-races) above for the full behavior):
 
-- **Safety rating readout** (`calloutEnabledClosingCarReadout`) — the line for a driver with a safety rating of 2.50 or more.
-- **Low safety rating warning** (`calloutEnabledClosingCarWarning`) — the line with a warning, for a driver below 2.50.
+- **Safety rating readout** (`calloutEnabledClosingCarReadout`) — the line for a driver with a safety rating of 1.95 or more.
+- **Low safety rating warning** (`calloutEnabledClosingCarWarning`) — the line with a warning, for a driver below 1.95.
 - **Add the driver's iRating** (`calloutEnabledClosingCarIrating`) — the iRating at the end of either line.
 
 Under **Spotter**, two callouts are toggleable, both enabled by default (see [Spotter (side-awareness calls)](#spotter-side-awareness-calls) above for the full behavior):
@@ -1080,7 +1077,7 @@ Under **Spotter**, two callouts are toggleable, both enabled by default (see [Sp
 Under **Traffic**, two callouts are toggleable, both enabled by default, with four sliders below them (see [Faster class approaching](#faster-class-approaching) and [Traffic at the pit exit](#traffic-at-the-pit-exit) above for the full behavior). The sliders are read live, so a change applies to the next call:
 
 - **Faster class approaching** (`calloutEnabledFasterClassApproaching`) — every call about a car of a faster class catching you.
-- **Faster class notice (s)** (`fasterClassNoticeSeconds`, 10–30 in steps of 5, default 15) — how long before the car reaches you the engineer first calls it.
+- **Faster class notice (s)** (`fasterClassNoticeSeconds`, 10–30 in steps of 5, default 15) — how long before the car is right behind you the engineer first calls it, as an estimate. A car two seconds behind you is called in any case.
 - **Traffic at pit exit** (`calloutEnabledTrafficPitExit`) — the traffic or clear call about three seconds before the end of pit road, and the *"Watch for cars."* merge warning in the exit lane.
 - **Pit exit window before you (s)** (`trafficPitExitBeforeSeconds`, 0–10, default 2) — a car reaching the point where the pit exit joins the track up to this long before you counts as traffic; 0 ignores cars that get there first.
 - **Pit exit window after you (s)** (`trafficPitExitAfterSeconds`, 0–15, default 4) — a car reaching the point where the pit exit joins the track up to this long after you counts as traffic; 0 ignores cars that get there after you.

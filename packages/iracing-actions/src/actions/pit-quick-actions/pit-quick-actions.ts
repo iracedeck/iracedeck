@@ -22,6 +22,7 @@ import {
 } from "@iracedeck/deck-core";
 import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
 import clearAllCheckboxesIconSvg from "@iracedeck/icons/pit-quick-actions/clear-all-checkboxes.svg";
+import pitSummaryIconSvg from "@iracedeck/icons/pit-quick-actions/pit-summary.svg";
 import { hasFlag, PitSvFlags, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
@@ -31,27 +32,57 @@ import windshieldTemplate from "../../../icons/pit-quick-actions-windshield.svg"
 import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../../icons/status-bar.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 
-type PitQuickActionType = "clear-all-checkboxes" | "windshield-tearoff" | "request-fast-repair";
+const PIT_QUICK_ACTION_TYPES = [
+  "clear-all-checkboxes",
+  "windshield-tearoff",
+  "request-fast-repair",
+  "pit-summary",
+] as const;
+
+type PitQuickActionType = (typeof PIT_QUICK_ACTION_TYPES)[number];
 
 /**
- * Standalone SVG templates for static pit quick action modes (imported from @iracedeck/icons).
- * Telemetry-aware modes (windshield-tearoff, request-fast-repair) use the dynamic template instead.
+ * Modes with telemetry-driven dynamic icons, drawn from the dynamic templates.
+ * Keep in sync with getTelemetryState() and buildStateKey().
  */
-const STATIC_ACTION_ICONS: Partial<Record<PitQuickActionType, string>> = {
-  "clear-all-checkboxes": clearAllCheckboxesIconSvg,
+type TelemetryAwareActionType = "windshield-tearoff" | "request-fast-repair";
+
+const TELEMETRY_AWARE_ACTIONS: ReadonlySet<PitQuickActionType> = new Set<TelemetryAwareActionType>([
+  "windshield-tearoff",
+  "request-fast-repair",
+]);
+
+function isTelemetryAware(actionType: PitQuickActionType): actionType is TelemetryAwareActionType {
+  return TELEMETRY_AWARE_ACTIONS.has(actionType);
+}
+
+/** Icon (from @iracedeck/icons) and default title of each mode whose key looks the same in every state. */
+const STATIC_ACTIONS: Readonly<
+  Record<Exclude<PitQuickActionType, TelemetryAwareActionType>, { iconSvg: string; title: string }>
+> = {
+  "clear-all-checkboxes": { iconSvg: clearAllCheckboxesIconSvg, title: "PIT\nCLEAR ALL" },
+  "pit-summary": { iconSvg: pitSummaryIconSvg, title: "PIT\nSUMMARY" },
 };
 
 /**
- * Actions that use telemetry-driven dynamic icons.
- * Keep in sync with getTelemetryState() and buildStateKey().
+ * @internal Exported for testing
+ *
+ * Global key binding of each mode iRacing offers no SDK command for (#1970).
  */
-const TELEMETRY_AWARE_ACTIONS = new Set<PitQuickActionType>(["windshield-tearoff", "request-fast-repair"]);
+export const PIT_QUICK_ACTIONS_GLOBAL_KEYS = {
+  "pit-summary": "pitQuickActionsPitSummary",
+} as const satisfies Partial<Record<PitQuickActionType, string>>;
+
+/** The binding a mode needs, or undefined for a mode that uses the SDK. */
+function bindingKeyFor(actionType: PitQuickActionType): string | undefined {
+  return actionType === "pit-summary" ? PIT_QUICK_ACTIONS_GLOBAL_KEYS[actionType] : undefined;
+}
 
 /**
  * @internal Exported for testing
  */
 export const PitQuickActionsSettings = CommonSettings.extend({
-  mode: z.enum(["clear-all-checkboxes", "windshield-tearoff", "request-fast-repair"]).default("clear-all-checkboxes"),
+  mode: z.enum(PIT_QUICK_ACTION_TYPES).default("clear-all-checkboxes"),
 });
 
 export type PitQuickActionsSettings = z.infer<typeof PitQuickActionsSettings>;
@@ -125,20 +156,21 @@ function pitQuickActionDynamicIcon(
 export function generatePitQuickActionsSvg(
   settings: PitQuickActionsSettings,
   telemetryState?: PitQuickActionTelemetryState,
+  bindingMissing = false,
 ): string {
   const { mode: actionType } = settings;
 
-  // Static mode: clear-all-checkboxes (no telemetry)
-  if (!TELEMETRY_AWARE_ACTIONS.has(actionType)) {
-    const iconSvg = STATIC_ACTION_ICONS[actionType] ?? STATIC_ACTION_ICONS["clear-all-checkboxes"]!;
+  // Static modes (no telemetry)
+  if (!isTelemetryAware(actionType)) {
+    const { iconSvg, title: defaultTitle } = STATIC_ACTIONS[actionType];
     const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-    const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, "PIT\nCLEAR ALL");
+    const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
 
     const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
 
     const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
 
-    return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic });
+    return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic, bindingMissing });
   }
 
   // Dynamic telemetry-driven modes — each has its own template with <desc> defaults
@@ -199,7 +231,9 @@ export function generatePitQuickActionsSvg(
 /**
  * Pit Quick Actions
  * Provides quick pit stop toggles (clear all, windshield tearoff, fast repair)
- * via iRacing SDK commands. Toggle modes show live ON/OFF status via telemetry.
+ * via iRacing SDK commands, and Pit Summary via a key binding. The tearoff and
+ * fast repair modes show live ON/OFF status via telemetry; nothing in telemetry
+ * says whether the pit summary is showing, so its key has no state (#1970).
  */
 export const PIT_QUICK_ACTIONS_UUID = "com.iracedeck.sd.core.pit-quick-actions" as const;
 
@@ -248,13 +282,13 @@ export class PitQuickActions extends SimIRacingAction<PitQuickActionsSettings> {
   override async onKeyDown(ev: IDeckKeyDownEvent<PitQuickActionsSettings>): Promise<void> {
     this.logger.info("Key down received");
     const settings = this.parseSettings(ev.payload.settings);
-    this.executeAction(settings.mode);
+    await this.executeAction(settings.mode);
   }
 
   override async onDialDown(ev: IDeckDialDownEvent<PitQuickActionsSettings>): Promise<void> {
     this.logger.info("Dial down received");
     const settings = this.parseSettings(ev.payload.settings);
-    this.executeAction(settings.mode);
+    await this.executeAction(settings.mode);
   }
 
   private parseSettings(settings: unknown): PitQuickActionsSettings {
@@ -263,7 +297,15 @@ export class PitQuickActions extends SimIRacingAction<PitQuickActionsSettings> {
     return parseKeepingValidFields(PitQuickActionsSettings, migrated, debugDroppedFields(this.logger));
   }
 
-  private executeAction(actionType: PitQuickActionType): void {
+  private async executeAction(actionType: PitQuickActionType): Promise<void> {
+    const bindingKey = bindingKeyFor(actionType);
+
+    if (bindingKey) {
+      await this.tapBinding(bindingKey);
+
+      return;
+    }
+
     const pit = getCommands().pit;
 
     switch (actionType) {
@@ -344,14 +386,15 @@ export class PitQuickActions extends SimIRacingAction<PitQuickActionsSettings> {
   ): Promise<void> {
     const telemetry = this.sdkController.getCurrentTelemetry();
     const telemetryState = this.getTelemetryState(telemetry, settings.mode);
-    const svgDataUri = generatePitQuickActionsSvg(settings, telemetryState);
+    const bindingKey = bindingKeyFor(settings.mode);
+    const svgDataUri = generatePitQuickActionsSvg(settings, telemetryState, this.isBindingMissing(bindingKey));
     await ev.action.setTitle("");
     await this.setKeyImage(ev, svgDataUri);
     this.setRegenerateCallback(ev.action.id, () => {
       const currentTelemetry = this.sdkController.getCurrentTelemetry();
       const currentState = this.getTelemetryState(currentTelemetry, settings.mode);
 
-      return generatePitQuickActionsSvg(settings, currentState);
+      return generatePitQuickActionsSvg(settings, currentState, this.isBindingMissing(bindingKey));
     });
     const stateKey = this.buildStateKey(settings, telemetryState);
     this.lastState.set(ev.action.id, stateKey);

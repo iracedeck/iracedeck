@@ -37,6 +37,8 @@ describe("closingCar.entered through handleTick (issue #1199)", () => {
       side: "behind",
       carIdx: 2,
       approachId: expect.any(Number),
+      isOwnClass: true,
+      isClosing: false,
       driver: { licenseClass: "b", safetyRatingHundredths: 291, irating: 1853 },
       gapSeconds: expect.closeTo(1, 1),
     });

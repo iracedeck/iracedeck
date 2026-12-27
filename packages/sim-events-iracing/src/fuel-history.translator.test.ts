@@ -373,6 +373,19 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     expect(getFuelStats(5)).toMatchObject({ lastLap: 7, samples: 1 });
   });
 
+  it("publishes a lap with the track details of the tick it completes on", () => {
+    init();
+    driveLap(1, 1000, 2);
+
+    const corrected = sessionInfo(MX5);
+    corrected.WeekendInfo.TrackLength = "2.10 km";
+    controller.__tick(tick({ Lap: 2, LapDistPct: 0.9, SessionTime: 1179, FuelLevel: 46 }));
+    controller.sessionInfo = corrected;
+    controller.__tick(tick({ Lap: 3, LapDistPct: 0.05, SessionTime: 1180, FuelLevel: 45 }));
+
+    expect(events.map((ev) => ev.data.track.trackLength)).toEqual(["2.05 km", "2.10 km"]);
+  });
+
   it("clears on a disconnect and asks again on the next connection", () => {
     const load = vi.fn<FuelLapsLoader>(() => [storedLap(1, 2)]);
     init(load);

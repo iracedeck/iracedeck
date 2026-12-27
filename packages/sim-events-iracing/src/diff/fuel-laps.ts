@@ -431,6 +431,8 @@ function publishLap(
     return;
   }
 
+  // This tick's reading where there is one: a track's name or length can be corrected mid-session.
+  const current = session.identity ?? identity;
   const kind = classifySessionKind(session.sessionType, undefined);
 
   const recorded: RecordedFuelLap = {
@@ -447,7 +449,7 @@ function publishLap(
   noteRecordedFuelLap(t.seed, recorded);
   emit({
     event: "fuel.lapRecorded",
-    data: { track: { ...identity.track }, car: { ...identity.car }, lap: recorded },
+    data: { track: { ...current.track }, car: { ...current.car }, lap: recorded },
   });
 }
 

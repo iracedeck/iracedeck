@@ -3320,6 +3320,13 @@
     },
     "request-fast-repair": {
       "method": "api"
+    },
+    "pit-summary": {
+      "method": "keybind",
+      "binding": {
+        "scope": "global",
+        "key": "pitQuickActionsPitSummary"
+      }
     }
   },
   "replay-control": {

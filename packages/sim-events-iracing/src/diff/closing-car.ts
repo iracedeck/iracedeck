@@ -2,7 +2,8 @@
  * A car about to be beside the player in a race (issue #1199, epic #1973):
  * publishes `closingCar.entered` for the nearest car on each side once it is
  * within two seconds on the road, with what the driver list says about its
- * driver. Any class, any lap. Spec:
+ * driver. Any lap, and any class: the payload says whether it is the player's
+ * own and whether the gap is closing. Spec:
  * `2026-09-21-issue-1199-closing-car-safety-rating.md`.
  *
  * **It measures nothing.** Which car is nearest, how far it is and its approach
@@ -69,6 +70,8 @@ export function diffClosingCar(
         side,
         carIdx: car.carIdx,
         approachId: car.approachId,
+        isOwnClass: car.isOwnClass,
+        isClosing: car.trend === "closing",
         driver: ratings.get(car.carIdx) ?? null,
         gapSeconds: car.gapSeconds,
       },

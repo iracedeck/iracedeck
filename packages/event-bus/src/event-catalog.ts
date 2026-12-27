@@ -968,32 +968,20 @@ export type IncidentAhead = {
 
 /**
  * What a faster-class call says (issue #1119): the car is coming (`first`),
- * fewer cars are in between (`update`), it will be later than was said
- * (`heldUp`), or it is about to be there (`last`).
+ * fewer cars are in between (`update`), or it is about to be there (`last`).
  */
-export type TrafficFasterClassCall = "first" | "update" | "heldUp" | "last";
-
-/** How long before its figure is heard a first call starts: the driver's notice is right at the figure. */
-export const TRAFFIC_FASTER_CLASS_FIRST_CALL_LEAD_SECONDS = 5;
-
-/** The smallest arrival, in whole seconds, a call names; also the driver's shortest notice. */
-export const TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS = 10;
-
-/** The largest; also the driver's longest notice. */
-export const TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS = 30;
+export type TrafficFasterClassCall = "first" | "update" | "last";
 
 /** Payload of `traffic.fasterClassClosing` (issue #1119). */
 export type TrafficFasterClassClosing = {
   carIdx: number;
-  /** The car's approach, as `closingCar.entered` numbers it. */
-  approachId: number;
   call: TrafficFasterClassCall;
-  /** Estimated seconds from the event until the car is with the player, to a tenth. */
+  /** Estimated seconds from the event until the car is with the player, to a tenth: a rough guide, not a figure to name. */
   arrivalSeconds: number;
   /** The cars on the road between the player and this one, of any class. */
   carsBetween: number;
   /** The other faster-class cars arriving with this one, nearest first; empty when the car comes alone. */
-  followers: { carIdx: number; approachId: number }[];
+  followers: number[];
   /**
    * The first call about this car: the event's own on a `first`, null when none
    * was made. Never reused while the translator lives, so a consumer can tell
@@ -1025,6 +1013,10 @@ export type ClosingCarEntered = {
    * Never reused while the translator lives, so a consumer may remember it.
    */
   approachId: number;
+  /** Whether the car is of the player's class; also true when either class is unknown. */
+  isOwnClass: boolean;
+  /** Whether the gap has been shrinking; false until that has been measured. */
+  isClosing: boolean;
   /** Null for an AI car and for a rating that cannot be read. */
   driver: DriverRating | null;
   /** The gap on the road (s) at emission. */
@@ -1136,10 +1128,9 @@ export type SimEventMap = {
   "traffic.pitExit": SimEvent<"traffic.pitExit", TrafficPitExit>;
   /**
    * A car of a faster class is coming up behind the player on the road (issue
-   * #1119): once before it arrives, by the driver's notice, for it and the cars
-   * arriving with it; again when fewer cars are in between or it will be later
-   * than was said; and once as it gets there, whether or not it was called
-   * before. Not again for the same car until it has passed, or has stayed out
+   * #1119): once before it arrives, by the driver's notice or two seconds
+   * behind, for it and the cars arriving with it; again when fewer cars are in
+   * between; and once as it gets there, whether or not it was called before. Not again for the same car until it has passed, or has stayed out
    * of reach for a full lap. Never while the player is on pit road or barely
    * moving, before the green or under a full-course caution and in the lap
    * after either, or once the player has finished. From live, in-car telemetry

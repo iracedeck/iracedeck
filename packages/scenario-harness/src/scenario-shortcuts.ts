@@ -5005,11 +5005,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Traffic",
     label: "Faster class, first call",
     description:
-      'A car of a faster class will be with you in about twenty seconds, with two cars in between: "Faster car approaching. Two cars in between. With us in about fifteen seconds." The figure is for the moment you hear it. Cuts a background line in flight, a gap call for example, and waits up to 4 s behind any other.',
+      'A car of a faster class is catching you, with two cars in between: "Faster car approaching. Two cars in between." Cuts a background line in flight, a gap call for example, and waits up to 4 s behind any other.',
     event: "traffic.fasterClassClosing",
     data: {
       carIdx: 7,
-      approachId: 1,
       call: "first",
       arrivalSeconds: 20,
       carsBetween: 2,
@@ -5021,7 +5020,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "traffic-faster-class-first-alone",
     category: "Traffic",
     label: "Faster class, nobody in between",
-    description: 'The same with nobody in between: "Faster car approaching. With us in about fifteen seconds."',
+    description: 'The same with nobody in between: "Faster car approaching."',
     event: "traffic.fasterClassClosing",
     data: { carIdx: 7, call: "first", arrivalSeconds: 20, carsBetween: 0, followers: [], firstCallId: 1 },
   },
@@ -5030,18 +5029,14 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Traffic",
     label: "Faster class, a group",
     description:
-      'Three cars of a faster class arrive together, with five cars in between: "Faster cars approaching. Several cars in between. With us in about twenty five seconds."',
+      'Three cars of a faster class arrive together, with five cars in between: "Faster cars approaching. Several cars in between."',
     event: "traffic.fasterClassClosing",
     data: {
       carIdx: 7,
-      approachId: 1,
       call: "first",
       arrivalSeconds: 30,
       carsBetween: 5,
-      followers: [
-        { carIdx: 8, approachId: 1 },
-        { carIdx: 9, approachId: 1 },
-      ],
+      followers: [8, 9],
       firstCallId: 1,
     },
   },
@@ -5054,7 +5049,6 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "traffic.fasterClassClosing",
     data: {
       carIdx: 7,
-      approachId: 1,
       call: "update",
       arrivalSeconds: 14,
       carsBetween: 1,
@@ -5071,26 +5065,8 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "traffic.fasterClassClosing",
     data: {
       carIdx: 7,
-      approachId: 1,
       call: "update",
       arrivalSeconds: 12,
-      carsBetween: 0,
-      followers: [],
-      firstCallId: 1,
-    },
-  },
-  {
-    id: "traffic-faster-class-held-up",
-    category: "Traffic",
-    label: "Faster class, held up",
-    description:
-      'The faster car will be later than you were told: "They\'ve lost time. With us in about twenty seconds." Silent unless the first call was spoken to its end before.',
-    event: "traffic.fasterClassClosing",
-    data: {
-      carIdx: 7,
-      approachId: 1,
-      call: "heldUp",
-      arrivalSeconds: 22,
       carsBetween: 0,
       followers: [],
       firstCallId: 1,
@@ -5103,7 +5079,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The faster car is about to be with you: "Faster car right behind us." Dropped if the Blue line was spoken in the last five seconds.',
     event: "traffic.fasterClassClosing",
-    data: { carIdx: 7, approachId: 1, call: "last", arrivalSeconds: 6, carsBetween: 0, followers: [], firstCallId: 1 },
+    data: { carIdx: 7, call: "last", arrivalSeconds: 6, carsBetween: 0, followers: [], firstCallId: 1 },
   },
   {
     id: "traffic-faster-class-last-group",
@@ -5113,11 +5089,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "traffic.fasterClassClosing",
     data: {
       carIdx: 7,
-      approachId: 1,
       call: "last",
       arrivalSeconds: 6,
       carsBetween: 0,
-      followers: [{ carIdx: 8, approachId: 1 }],
+      followers: [8],
       firstCallId: 1,
     },
   },
@@ -5130,7 +5105,6 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "traffic.fasterClassClosing",
     data: {
       carIdx: 7,
-      approachId: 1,
       call: "last",
       arrivalSeconds: 6,
       carsBetween: 0,
@@ -5140,8 +5114,8 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   },
   // `closingCar.entered` directly (issue #1199): when a car is offered is the
   // translator's, tested there. The server stamps a fresh `approachId` on each
-  // publish, so every press is a new approach. The three are the issue's own
-  // examples, one per band.
+  // publish, so every press is a new approach. The first two are the
+  // issue's own examples, one per line; the others are about another class.
   atRacingSpeed({
     id: "closing-car-readout",
     category: "Closing Car",
@@ -5153,6 +5127,8 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       side: "behind",
       carIdx: 12,
       approachId: 1,
+      isOwnClass: true,
+      isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     },
@@ -5160,33 +5136,54 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   atRacingSpeed({
     id: "closing-car-careful",
     category: "Closing Car",
-    label: "C license, 2.30, ahead",
-    description:
-      '"Car ahead, C license, safety rating two point three. Be careful with that car. iRating six hundred." The warning for a rating from 2.00 to 2.49. The iRating is left out while Add the driver\'s iRating is off.',
-    event: "closingCar.entered",
-    data: {
-      side: "ahead",
-      carIdx: 12,
-      approachId: 1,
-      driver: { licenseClass: "c", safetyRatingHundredths: 230, irating: 600 },
-      gapSeconds: 1.8,
-    },
-  }),
-  atRacingSpeed({
-    id: "closing-car-low",
-    category: "Closing Car",
     label: "A license, 1.60, behind",
     description:
-      '"Car behind, A license, safety rating one point six. Their safety rating is low. Watch out. iRating two K." The warning for a rating below 2.00. The iRating is left out while Add the driver\'s iRating is off.',
+      '"Car behind, A license, safety rating one point six. Be careful with that car. iRating two K." The warning for a rating below 1.95. The iRating is left out while Add the driver\'s iRating is off.',
     event: "closingCar.entered",
     data: {
       side: "behind",
       carIdx: 12,
       approachId: 1,
+      isOwnClass: true,
+      isClosing: true,
       driver: { licenseClass: "a", safetyRatingHundredths: 160, irating: 1960 },
       gapSeconds: 1.8,
     },
   }),
+  atRacingSpeed({
+    id: "closing-car-other-class-ahead",
+    category: "Closing Car",
+    label: "Another class, ahead, being caught",
+    description:
+      '"Car ahead, B license, safety rating three point one. iRating four point four K." A car of another class is only introduced ahead, while you are catching it.',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: false,
+      isClosing: true,
+      driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
+      gapSeconds: 1.8,
+    },
+  }),
+  // Refused by class before the overtake gate is read, so it needs no speed.
+  {
+    id: "closing-car-other-class-behind",
+    category: "Closing Car",
+    label: "Another class, behind: silent",
+    description: "Nothing is said: about a car of another class behind you, the faster-class calls say what matters.",
+    event: "closingCar.entered",
+    data: {
+      side: "behind",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: false,
+      isClosing: true,
+      driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
+      gapSeconds: 1.8,
+    },
+  },
   // The rejoin detector itself (issue #1113): a field of three cars in two
   // classes driven through the translator, so the verdicts, the numbers and
   // when each is said are the detector's decisions, not a payload. The pit

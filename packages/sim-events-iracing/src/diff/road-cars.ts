@@ -387,6 +387,7 @@ function measureCar(
     gapSeconds: reading.gapSeconds,
     trend: followTrend(car, side, reading, player, player.inPitLane || player.stopped || stopped),
     approachId: car.approachId,
+    isOwnClass: isOwnClass(idx, telemetry, context),
     leaderCrawling: reading.etaReading,
   };
 }
@@ -563,6 +564,14 @@ function countBetween(
 
     return reach !== null && behind !== null && behind > 0 && behind < reach;
   }).length;
+}
+
+/** Whether a car is of the player's class; true when either is unknown, as in a session without classes. */
+function isOwnClass(idx: number, telemetry: TelemetryData, { classes, playerCarIdx }: RoadCarsContext): boolean {
+  const own = resolveCarClassId(telemetry, classes, playerCarIdx);
+  const other = resolveCarClassId(telemetry, classes, idx);
+
+  return own === null || other === null || own === other;
 }
 
 /** The reference lap (s) of a car's class; undefined when either is unknown. */
