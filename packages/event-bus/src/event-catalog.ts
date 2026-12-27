@@ -947,18 +947,21 @@ export type TrafficPitExit = {
   seconds?: number;
 };
 
+/** An incident the player reaches in less than this (s) is not worth a call: the line would end beside it (issue #1979). */
+export const INCIDENT_AHEAD_MIN_SECONDS = 3;
+
 /** Payload of `incidentAhead.raised` (issue #1978). */
 export type IncidentAhead = {
   /** The car the player reaches first, of those not published before. */
   carIdx: number;
-  /** How many cars are stopped or nearly stopped there. */
+  /** How many cars are stopped or nearly stopped there, those further on in the same corner included. */
   carCount: number;
   /** From the player to that car along the track, in whole meters. */
   distanceMeters: number;
   /** How many corners start between the player and that car; `null` when the track's corners are not known. */
   cornersAhead: number | null;
-  /** The corner that car is in or past; `null` when the track's corners are not known. */
-  corner: { name: string; slug: string } | null;
+  /** The corner that car is in or past, and where on the lap it starts (0 to 1); `null` when the track's corners are not known. */
+  corner: { name: string; slug: string; startPct: number } | null;
   /** `crash`: seen to happen within the player's range. `entered-range`: it was already there when the player came up to it. */
   trigger: "crash" | "entered-range";
 };
@@ -1105,8 +1108,9 @@ export type SimEventMap = {
   /**
    * A car has stopped or crashed on the road ahead (issue #1978). iRacing does
    * not report it: it is worked out from a car on the circuit going slower than
-   * about 30 km/h for two seconds. Cars close together are one incident,
-   * published once, when it is within range ahead of the player. Not while the
+   * about 30 km/h for two seconds. Cars close together, and those in one corner
+   * at the same time, are one incident, published once, when it is within range
+   * ahead of the player and at least three seconds away. Not while the
    * player is slow too, before the green, under a full-course caution, after
    * the race or in a lone session. A local yellow uses it up unpublished. From
    * live, in-car telemetry only.

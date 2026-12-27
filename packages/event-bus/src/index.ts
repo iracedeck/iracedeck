@@ -80,6 +80,7 @@ export type {
 } from "./event-catalog.js";
 export {
   OpponentPenaltyFlag,
+  INCIDENT_AHEAD_MIN_SECONDS,
   RACE_LAPS_REMAINING_MARKS,
   RACE_TIME_REMAINING_MARKS,
   TrackWetness,

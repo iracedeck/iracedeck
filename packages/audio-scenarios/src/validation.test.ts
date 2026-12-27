@@ -299,7 +299,7 @@ describe("validateScenario", () => {
   });
 
   describe("the bounded queue's fields (issue #1185)", () => {
-    function defineQueued(extra: { supersedeGroup?: string; maxQueueWaitMs?: number }): void {
+    function defineQueued(extra: { supersedeGroup?: string | null; maxQueueWaitMs?: number }): void {
       engine.defineScenario({
         id: "queued",
         channel: AudioChannel.Voice,
@@ -316,17 +316,23 @@ describe("validateScenario", () => {
       expect(errorLogs).toEqual([]);
     });
 
+    it("accepts a null supersedeGroup, whose fires stack (issue #1979)", () => {
+      defineQueued({ supersedeGroup: null });
+
+      expect(errorLogs).toEqual([]);
+    });
+
     it("flags an empty supersedeGroup", () => {
       defineQueued({ supersedeGroup: "" });
 
-      expect(errorLogs.join("\n")).toContain('supersedeGroup must be a non-empty string (got "")');
+      expect(errorLogs.join("\n")).toContain('supersedeGroup must be a non-empty string or null (got "")');
       expect(errorLogs.join("\n")).toContain("disabled");
     });
 
     it("flags a supersedeGroup that is not a string", () => {
       defineQueued({ supersedeGroup: 7 as unknown as string });
 
-      expect(errorLogs.join("\n")).toContain("supersedeGroup must be a non-empty string (got 7)");
+      expect(errorLogs.join("\n")).toContain("supersedeGroup must be a non-empty string or null (got 7)");
     });
 
     it.each([
