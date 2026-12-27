@@ -811,13 +811,12 @@ The **Faster class approaching** opt-in, on by default, and the **Faster class n
 
 ## Closing cars (races)
 
-In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's license and safety rating, and their iRating. Below a safety rating of 2.50 he adds a warning.
+In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning.
 
 | Safety rating | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
-| 2.50 and above | *"Car behind, B license, safety rating three point one. iRating four point four K."* | the same |
-| 2.00 to 2.49 | *"Car ahead, C license, safety rating two point three. Be careful with that car. iRating six hundred."* | *"… Careful with that one. …"* |
-| Below 2.00 | *"Car behind, A license, safety rating one point six. Their safety rating is low. Watch out. iRating two K."* | *"… Low safety rating. Watch out. …"* |
+| 1.95 and above | *"Car behind, B license, safety rating three point one. iRating four point four K."* | the same |
+| Below 1.95 | *"Car behind, A license, safety rating one point six. Be careful with that car. iRating two K."* | *"… Careful with that one. …"* |
 
 The car is the nearest one ahead of or behind you on the road, whatever its class and however many laps apart you are. The safety rating is cut to one decimal, so 2.49 is "two point four", and the iRating is rounded to the nearest hundred. A license other than Rookie, D, C, B or A is left out of the line, and so is an iRating iRacing doesn't show.
 
@@ -1051,8 +1050,8 @@ Under **Corner Names and Sectors**, three callouts are toggleable, all enabled b
 
 Under **Closing Cars**, three opt-ins are enabled by default (see [Closing cars (races)](#closing-cars-races) above for the full behavior):
 
-- **Safety rating readout** (`calloutEnabledClosingCarReadout`) — the line for a driver with a safety rating of 2.50 or more.
-- **Low safety rating warning** (`calloutEnabledClosingCarWarning`) — the line with a warning, for a driver below 2.50.
+- **Safety rating readout** (`calloutEnabledClosingCarReadout`) — the line for a driver with a safety rating of 1.95 or more.
+- **Low safety rating warning** (`calloutEnabledClosingCarWarning`) — the line with a warning, for a driver below 1.95.
 - **Add the driver's iRating** (`calloutEnabledClosingCarIrating`) — the iRating at the end of either line.
 
 Under **Spotter**, two callouts are toggleable, both enabled by default (see [Spotter (side-awareness calls)](#spotter-side-awareness-calls) above for the full behavior):

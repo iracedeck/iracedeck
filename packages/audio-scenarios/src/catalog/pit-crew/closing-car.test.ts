@@ -26,9 +26,9 @@ import {
   CLOSING_CAR_DRAWS,
   CLOSING_CAR_MAX_QUEUE_WAIT_MS,
   CLOSING_CAR_SCENARIO_IDS,
-  closingCarBand,
   type ClosingCarDeps,
   iratingClip,
+  isWarnedAbout,
   registerClosingCarVocabulary,
   type RoadNeighbors,
   safetyRatingClip,
@@ -87,16 +87,14 @@ const beside = (side: "ahead" | "behind", approachId = 3): RoadNeighbors => ({
   [side]: { approachId },
 });
 
-describe("closingCarBand", () => {
+describe("isWarnedAbout", () => {
   it.each([
-    [499, "plain"],
-    [250, "plain"],
-    [249, "careful"],
-    [200, "careful"],
-    [199, "low"],
-    [1, "low"],
-  ])("judges %i hundredths as %s", (safetyRatingHundredths, band) => {
-    expect(closingCarBand(rating({ safetyRatingHundredths }))).toBe(band);
+    [499, false],
+    [195, false],
+    [194, true],
+    [1, true],
+  ])("judges %i hundredths as %s", (safetyRatingHundredths, warned) => {
+    expect(isWarnedAbout(rating({ safetyRatingHundredths }))).toBe(warned);
   });
 });
 
@@ -263,14 +261,16 @@ describe("the closing-car lines", () => {
   });
 
   it("puts the warning before the iRating", () => {
-    expect(say(offer({ side: "ahead", driver: rating({ safetyRatingHundredths: 230, irating: 600 }) }))).toEqual([
+    expect(say(offer({ side: "ahead", driver: rating({ safetyRatingHundredths: 194, irating: 600 }) }))).toEqual([
       "driver-rating/car-ahead",
       "driver-rating/license-b",
-      "safety-rating/23",
+      "safety-rating/19",
       "closing-car/careful",
       "irating/6",
     ]);
-    expect(say(offer({ approachId: 4, driver: rating({ safetyRatingHundredths: 199 }) }))).toContain("closing-car/low");
+    expect(say(offer({ approachId: 4, driver: rating({ safetyRatingHundredths: 195 }) }))).not.toContain(
+      "closing-car/careful",
+    );
   });
 
   it("leaves out an unknown license and keeps the rest", () => {
@@ -466,7 +466,7 @@ describe("the closing-car lines", () => {
       const said = heard();
 
       expect(said.slice(0, 3)).toEqual(["driver-rating/car-behind", "test/faster-class", "driver-rating/car-behind"]);
-      expect(said).toContain("closing-car/low");
+      expect(said).toContain("closing-car/careful");
       expect(CLOSING_CAR_MAX_QUEUE_WAIT_MS).toBeGreaterThan(20_000);
     });
   });
@@ -484,7 +484,7 @@ describe("the closing-car lines", () => {
     });
 
     it("still gets the warning", () => {
-      expect(say(offer({ driver: rating({ safetyRatingHundredths: 160 }) }))).toContain("closing-car/low");
+      expect(say(offer({ driver: rating({ safetyRatingHundredths: 160 }) }))).toContain("closing-car/careful");
     });
 
     it("gets the readout after all when the call was cut short, unless another call followed", () => {

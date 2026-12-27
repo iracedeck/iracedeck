@@ -82522,19 +82522,6 @@
         ]
       }
     },
-    "voice/default/closing-car/low-01.mp3": {
-      "hash": "bd3fd64bfb3bee77",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Their safety rating is low. Watch out.",
-      "generatedAt": "2026-12-26T08:14:13.323Z",
-      "requestId": "eJ6ULfqYBLb4e2SHA5bf",
-      "conditionedOn": {
-        "previous": [
-          "azMwS3vNSdxefrmK8mRD"
-        ]
-      }
-    },
     "voice/shawn/closing-car/careful-01.mp3": {
       "hash": "19ee1392a1bd571e",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -82542,19 +82529,6 @@
       "textPreview": "Careful with that one.",
       "generatedAt": "2026-12-26T08:14:14.245Z",
       "requestId": "b4PG6yIqoAgHsOi6XRTo",
-      "conditionedOn": {
-        "previous": [
-          "azMwS3vNSdxefrmK8mRD"
-        ]
-      }
-    },
-    "voice/shawn/closing-car/low-01.mp3": {
-      "hash": "faefc754c6f1df85",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Low safety rating. Watch out.",
-      "generatedAt": "2026-12-26T08:14:15.430Z",
-      "requestId": "USG9bKKGmXl85QN2yO5S",
       "conditionedOn": {
         "previous": [
           "azMwS3vNSdxefrmK8mRD"

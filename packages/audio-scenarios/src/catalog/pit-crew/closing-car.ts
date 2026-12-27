@@ -1,7 +1,7 @@
 /**
  * The driver of a car closing on you (issue #1199, epic #1973): their license
  * and safety rating, said once as the car comes within two seconds on the
- * road in a race, with a warning below 2.5 and the iRating at the end. The
+ * road in a race, with a warning below 1.95 and the iRating at the end. The
  * translator offers the car (`diff/closing-car.ts`) and goes on offering it
  * while it is near; this family decides whether to say it.
  *
@@ -58,9 +58,8 @@ const RATING_GROUP = "driver-rating";
 const SAFETY_RATING_GROUP = "safety-rating";
 const IRATING_GROUP = "irating";
 
-/** Below this many hundredths the driver is warned about; below {@link LOW_RATING}, more strongly. Niklas's values. */
-const CAREFUL_RATING = 250;
-const LOW_RATING = 200;
+/** Below this many hundredths the driver is warned about. Niklas's value (2026-12-27). */
+const WARNING_RATING = 195;
 
 /** Just below an ordinary line; see the module header. */
 const WARNING_WEIGHT = WEIGHT.NORMAL - 1;
@@ -73,9 +72,6 @@ const SAFETY_RATING_MAX_TENTHS = 49;
 
 /** The highest iRating said as a figure, in hundreds; above it is "over ten K". */
 const IRATING_MAX_HUNDREDS = 100;
-
-/** How a driver's safety rating is judged. */
-export type ClosingCarBand = "plain" | "careful" | "low";
 
 /** The nearest car on each side on the road, as far as this family asks. */
 export type RoadNeighbors = Readonly<Record<GapSide, { readonly approachId: number } | null>>;
@@ -116,11 +112,9 @@ function offerOf(ctx: Pick<ScenarioContext, "event">): ClosingCarEntered | null 
   return ctx.event?.event === "closingCar.entered" ? (ctx.event as SimEventOf<"closingCar.entered">).data : null;
 }
 
-/** The band a safety rating falls in, by its exact value: 2.49 is a warning. */
-export function closingCarBand({ safetyRatingHundredths }: DriverRating): ClosingCarBand {
-  if (safetyRatingHundredths < LOW_RATING) return "low";
-
-  return safetyRatingHundredths < CAREFUL_RATING ? "careful" : "plain";
+/** Whether a driver is warned about, by the exact safety rating and not the figure spoken. */
+export function isWarnedAbout({ safetyRatingHundredths }: DriverRating): boolean {
+  return safetyRatingHundredths < WARNING_RATING;
 }
 
 /** The clip name of a safety rating: the rating in tenths, cut and not rounded; null above the scale. */
@@ -186,7 +180,7 @@ const IRATING_DRAWS = drawsOf(IRATING_GROUP, [
 
 /** Registers what the closing-car script may name. Runs before the contracts are defined. */
 export function registerClosingCarVocabulary(
-  engine: Pick<IScenarioEngine, "defineVar" | "defineCase">,
+  engine: Pick<IScenarioEngine, "defineVar">,
   deps: Pick<ClosingCarDeps, "getRoadNeighbors" | "getIratingEnabled">,
 ): void {
   const driverOf = (ctx: ScenarioContext): DriverRating | null => offerOf(ctx)?.driver ?? null;
@@ -222,7 +216,7 @@ export function registerClosingCarVocabulary(
 
       return clip && poolRef(SAFETY_RATING_GROUP, clip);
     },
-    'The driver\'s safety rating as one whole phrase, drawn from the safety-rating group and named in tenths: safety-rating/31 is "safety rating three point one.", safety-rating/6 is "safety rating zero point six." Cut, never rounded, so 2.49 is two point four and always sounds as low as closingCar.band judges it.',
+    'The driver\'s safety rating as one whole phrase, drawn from the safety-rating group and named in tenths: safety-rating/31 is "safety rating three point one.", safety-rating/6 is "safety rating zero point six." Cut, never rounded, so 2.49 is two point four.',
     { draws: SAFETY_RATING_DRAWS },
   );
 
@@ -237,21 +231,6 @@ export function registerClosingCarVocabulary(
     'The driver\'s iRating to the nearest hundred as one whole phrase, drawn from the irating group and named in hundreds: irating/6 is "iRating six hundred.", irating/44 is "iRating four point four K.", irating/100 is "iRating ten K." and irating/over-100 anything above. Nothing when the driver list has none or you have switched the iRating off, so keep it in an optional clause.',
     { draws: IRATING_DRAWS },
   );
-
-  engine.defineCase(
-    "closingCar.band",
-    (ctx) => {
-      const driver = driverOf(ctx);
-
-      return driver && closingCarBand(driver);
-    },
-    {
-      plain: "The safety rating is 2.50 or more.",
-      careful: "The safety rating is from 2.00 to 2.49.",
-      low: "The safety rating is below 2.00.",
-    },
-    "How the driver's safety rating is judged, by its exact value.",
-  );
 }
 
 /** Whether the car was already announced as a faster class and has not passed yet. */
@@ -264,11 +243,11 @@ type ClosingCarLine = "readout" | "warning";
 function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): ScenarioContract {
   const isReadout = line === "readout";
 
-  /** Whether the line is this car's: not yet introduced, and in this line's band. */
+  /** Whether the line is this car's: not yet introduced, and this line's to say. */
   const isDue = (offer: ClosingCarEntered): boolean =>
     introducedApproach.get(offer.carIdx) !== offer.approachId &&
     offer.driver !== null &&
-    (closingCarBand(offer.driver) === "plain") === isReadout;
+    isWarnedAbout(offer.driver) !== isReadout;
 
   return {
     id: `pit-crew.closing-car-${line}`,
@@ -280,8 +259,8 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
     queueable: true,
     maxQueueWaitMs: CLOSING_CAR_MAX_QUEUE_WAIT_MS,
     description: isReadout
-      ? "In a race, the nearest car ahead or behind on the road, unless announced as a faster class, comes within two seconds and its driver's safety rating is 2.50 or more; once until it has been away."
-      : "In a race, the nearest car ahead or behind on the road comes within two seconds and its driver's safety rating is below 2.50; once until it has been away.",
+      ? "In a race, the nearest car ahead or behind on the road, unless announced as a faster class, comes within two seconds and its driver's safety rating is 1.95 or more; once until it has been away."
+      : "In a race, the nearest car ahead or behind on the road comes within two seconds and its driver's safety rating is below 1.95; once until it has been away.",
     when: {
       event: "closingCar.entered",
       where: (e) => {
@@ -358,7 +337,7 @@ export const SCENARIO_ID_TO_CLOSING_CAR_ID: Record<(typeof CLOSING_CAR_SCENARIO_
 
 /** The pools the bundled script addresses by name; the rest are {@link CLOSING_CAR_DRAWS}. */
 export const CLOSING_CAR_CLIP_SOURCES: readonly VarDraw[] = [
-  ...drawsOf("closing-car", ["careful", "low"]),
+  ...drawsOf("closing-car", ["careful"]),
 ];
 
 /** Every pool the family's vars draw from. */

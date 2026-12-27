@@ -5125,8 +5125,8 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   },
   // `closingCar.entered` directly (issue #1199): when a car is offered is the
   // translator's, tested there. The server stamps a fresh `approachId` on each
-  // publish, so every press is a new approach. The three are the issue's own
-  // examples, one per band.
+  // publish, so every press is a new approach. The two are the issue's own
+  // examples, one per line.
   atRacingSpeed({
     id: "closing-car-readout",
     category: "Closing Car",
@@ -5145,24 +5145,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   atRacingSpeed({
     id: "closing-car-careful",
     category: "Closing Car",
-    label: "C license, 2.30, ahead",
-    description:
-      '"Car ahead, C license, safety rating two point three. Be careful with that car. iRating six hundred." The warning for a rating from 2.00 to 2.49. The iRating is left out while Add the driver\'s iRating is off.',
-    event: "closingCar.entered",
-    data: {
-      side: "ahead",
-      carIdx: 12,
-      approachId: 1,
-      driver: { licenseClass: "c", safetyRatingHundredths: 230, irating: 600 },
-      gapSeconds: 1.8,
-    },
-  }),
-  atRacingSpeed({
-    id: "closing-car-low",
-    category: "Closing Car",
     label: "A license, 1.60, behind",
     description:
-      '"Car behind, A license, safety rating one point six. Their safety rating is low. Watch out. iRating two K." The warning for a rating below 2.00. The iRating is left out while Add the driver\'s iRating is off.',
+      '"Car behind, A license, safety rating one point six. Be careful with that car. iRating two K." The warning for a rating below 1.95. The iRating is left out while Add the driver\'s iRating is off.',
     event: "closingCar.entered",
     data: {
       side: "behind",
