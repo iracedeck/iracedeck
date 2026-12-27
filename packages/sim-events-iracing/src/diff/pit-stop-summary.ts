@@ -20,7 +20,10 @@
  * its box and cleared while it was still there. iRacing clears them one by one
  * as each tire is done, or all together a second after the car stops; both are
  * in the committed captures. So this says that tire service began. The
- * `…TiresUsed` counters do not move at a stop (#1108).
+ * `…TiresUsed` counters do not move at a stop (#1108). A driver who
+ * takes a request back in the box reads as a change too, which is rare and
+ * accepted; `PitstopActive` may tell the two apart, but the capture with all
+ * four cleared together does not hold it.
  *
  * **Fuel.** `FuelLevel` rose by {@link REFUEL_MIN_RISE_LITRES} in the box. The
  * request flag cannot say it, since it is cleared when a driver takes the
