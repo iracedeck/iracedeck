@@ -797,7 +797,7 @@ The engineer names no time. How soon a car arrives can only be estimated, from t
 
 A faster class is one with a shorter reference lap than yours. The gap is measured on the road, so a car counts whether it is lapping you or racing its own class for position.
 
-- **Cars in between.** Every car on the track between you and the faster car counts, whatever its class. Cars in the pit lane do not. From four up the engineer says *"Several cars in between."* The number is called again only when it goes down, and *"No cars in between now."* only while the car is still ten seconds or more away.
+- **Cars in between.** Every car on the track between you and the faster car counts, whatever its class. Cars in the pit lane do not. From four up the engineer says *"Several cars in between."* The number is called again only when it goes down, and *"No cars in between now."* only with some seconds to go before it is right behind you.
 - **Once per car.** A car is not called again until it has passed you or has stayed away for a full lap.
 - **Cars close together.** Faster cars within about three seconds of the one ahead are one group with one first call, about when the first of them arrives. Each gets a last call of its own, unless the engineer has made one in the last five seconds.
 - **Next to other calls.** The last call waits while a car is beside you, which is the spotter's to call, and is left out when the engineer has called the blue flag in the last five seconds.

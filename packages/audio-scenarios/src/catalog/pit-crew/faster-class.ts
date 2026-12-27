@@ -184,7 +184,7 @@ export const FASTER_CLASS_CONTRACTS: readonly ScenarioContract[] = [
   fasterClassContract(
     "update",
     "update",
-    "Fewer cars are in between you and the faster car than you were last told, for at least a second and a half; nobody in between is called only while the car is ten seconds or more away.",
+    "Fewer cars are in between you and the faster car than you were last told, for at least a second and a half; nobody in between is called only when the last call is at least four seconds away.",
     {
       description:
         "Dropped if you did not hear the first call about the car to its end, or if nobody is in between any more and it would be with you in less than ten seconds.",

@@ -104,8 +104,8 @@ export const FASTER_CLASS_FEWER_HOLD_S = 1.5;
 /** From this many cars in between the call says "several", so a change above it is not worth a call. */
 export const FASTER_CLASS_SEVERAL = 4;
 
-/** "Nobody in between" is only worth saying with this long (s) to go: the last call follows otherwise. */
-export const FASTER_CLASS_NONE_BETWEEN_MIN_S = 10;
+/** "Nobody in between" is only worth saying with this long (s) to the last call, which says as much. */
+export const FASTER_CLASS_NONE_BETWEEN_MIN_S = 4;
 
 /** The least time (s) from a first call, the longest line, to any other: it is not made with a last one due sooner. */
 export const FASTER_CLASS_FIRST_CALL_SPACING_S = 5;
@@ -216,7 +216,11 @@ export function diffFasterClass(
     );
   };
 
-  /** Another car's last call is due before a first one would be over. */
+  /**
+   * Another car's last call is due before a first one would be over, or that
+   * car is just ahead of this one and too close for a first call itself: the
+   * driver would take its last call as about this one.
+   */
   const isLastCallNear = (self: FasterCarBehind): boolean =>
     fasterBehind.some((car) => {
       const memory = slice.cars[car.carIdx];
@@ -226,7 +230,10 @@ export function diffFasterClass(
         memory !== undefined &&
         !memory.lastCalled &&
         car.trend === "closing" &&
-        approaches.get(car.carIdx)!.lastCallIn < FASTER_CLASS_FIRST_CALL_SPACING_S
+        (approaches.get(car.carIdx)!.lastCallIn < FASTER_CLASS_FIRST_CALL_SPACING_S ||
+          (memory.firstCallId === null &&
+            car.gapSeconds < FASTER_CLASS_FIRST_CALL_MIN_GAP_S &&
+            self.gapSeconds - car.gapSeconds <= FASTER_CLASS_GROUP_S))
       );
     });
 
@@ -276,7 +283,7 @@ export function diffFasterClass(
       // Only about the car of the latest first call: the driver takes "one car in between" as about that one.
       memory.firstCallId === toldId &&
       now >= slice.quietUntil &&
-      isFewerWorthSaying(memory, approach.arrivalSeconds, now)
+      isFewerWorthSaying(memory, approach.lastCallIn, now)
     ) {
       memory.said = { carsBetween: car.carsBetween };
       memory.fewer = null;
@@ -305,12 +312,12 @@ function followDue(memory: FasterClassCarMemory, call: "first" | "last" | null, 
 }
 
 /** Whether the cars in between have been fewer than was said for long enough, and the number is worth a call. */
-function isFewerWorthSaying({ fewer }: FasterClassCarMemory, arrivalSeconds: number, now: number): boolean {
+function isFewerWorthSaying({ fewer }: FasterClassCarMemory, lastCallIn: number, now: number): boolean {
   if (fewer === null || now - fewer.since < FASTER_CLASS_FEWER_HOLD_S || fewer.count >= FASTER_CLASS_SEVERAL) {
     return false;
   }
 
-  return fewer.count > 0 || arrivalSeconds >= FASTER_CLASS_NONE_BETWEEN_MIN_S;
+  return fewer.count > 0 || lastCallIn >= FASTER_CLASS_NONE_BETWEEN_MIN_S;
 }
 
 /** Follows how long the cars in between have been fewer than was last said. */

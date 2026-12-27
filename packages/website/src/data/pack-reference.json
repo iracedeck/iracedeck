@@ -689,7 +689,7 @@
       "id": "pit-crew.faster-class-update",
       "family": null,
       "event": "traffic.fasterClassClosing",
-      "description": "Fewer cars are in between you and the faster car than you were last told, for at least a second and a half; nobody in between is called only while the car is ten seconds or more away.",
+      "description": "Fewer cars are in between you and the faster car than you were last told, for at least a second and a half; nobody in between is called only when the last call is at least four seconds away.",
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",

@@ -231,7 +231,7 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual(["1 first 30 between 6"]);
     });
 
-    it("says that nobody is in between only with ten seconds to go", () => {
+    it("says that nobody is in between only with four seconds to the last call", () => {
       const emptyFrom = (clearAt: number): string[] => {
         const { run, calls } = driver(25);
 
@@ -241,7 +241,9 @@ describe("diffFasterClass (issue #1119)", () => {
       };
 
       expect(emptyFrom(10)).toEqual(["1 first 30 between 1", "1 update 19 between 0"]);
-      expect(emptyFrom(19.5)).toEqual(["1 first 30 between 1"]);
+      // Eleven seconds from arriving, and four from its last call.
+      expect(emptyFrom(17)).toHaveLength(2);
+      expect(emptyFrom(18)).toEqual(["1 first 30 between 1"]);
     });
   });
 
@@ -305,6 +307,30 @@ describe("diffFasterClass (issue #1119)", () => {
       expect(calls).toEqual([]);
       tick(1, null, scene(0.76));
       expect(calls).toEqual(["2 first 20 between 0"]);
+    });
+
+    it("holds back the first call of a car right behind one too close for its own", () => {
+      const { tick, calls } = driver();
+      const car = (carIdx: number, gapSeconds: number, carsBetween: number) => ({
+        carIdx,
+        side: "behind" as const,
+        gapSeconds,
+        trend: "closing" as const,
+        approachId: carIdx,
+        isOwnClass: false,
+        leaderCrawling: false,
+        carsBetween,
+        classClosingRate: 0.02,
+      });
+
+      // The last call of car 1 is fifteen seconds away; it would be taken as about car 2.
+      tick(0, null, { fasterBehind: [car(1, 1, 0), car(2, 1.9, 1)] });
+      expect(calls).toEqual([]);
+      tick(15, null, { fasterBehind: [car(1, 0.69, 0), car(2, 1.6, 1)] });
+      expect(calls).toEqual([expect.stringMatching(/^1 last .* \+2$/)]);
+      tick(25, null, { fasterBehind: [car(2, 1.4, 0)] });
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toMatch(/^2 first/);
     });
 
     it("must be due afresh after a hole in the gaps", () => {
