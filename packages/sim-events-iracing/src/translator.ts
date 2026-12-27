@@ -4664,7 +4664,7 @@ function handleLiveSteps(
         fasterBehind: self.state.roadCars.live?.fasterBehind ?? null,
         playerLapTime: playerClass === null ? null : (trafficClasses?.lapTimeByClass[playerClass] ?? null),
         slowRunning: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)),
-        playerOnPitRoad: telemetry.OnPitRoad === true || telemetry.PlayerCarInPitStall === true,
+        playerOnPitRoad: telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry),
         // The chequered state covers the field from the leader's finish; the
         // player races on to their own.
         finished: isRaceSession

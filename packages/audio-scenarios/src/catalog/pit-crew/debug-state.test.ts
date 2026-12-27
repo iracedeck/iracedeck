@@ -127,6 +127,7 @@ const FAMILY_KEYS = [
   "pitSpeeding",
   "positionReadout",
   "qualifyingInvalidation",
+  "raceMarks",
   "radar",
   "rollingStart",
   "sectorComparison",
@@ -156,6 +157,7 @@ const UNTOUCHED_FAMILIES = {
     pendingPosition: null,
   },
   qualifyingInvalidation: { lastAnnounced: null, approvedBurstTimestamp: null },
+  raceMarks: { halfwayCalled: false },
   radar: {
     registered: false,
     enabled: false,

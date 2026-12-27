@@ -225,10 +225,13 @@ export function flagContract(id: string): ScenarioContract {
   };
 }
 
+/** How long a blue-flag line is remembered: longer than anyone asks back ({@link wasBlueFlagSpokenWithin}). */
+const BLUE_FLAG_MEMORY_MS = 60_000;
+
 /**
- * When the last blue-flag line took the radio, on the engine's clock, and the
- * one before it (#1119): a line cut before it was heard takes only its own
- * time back (#1199).
+ * When the latest blue-flag lines took the radio, on the engine's clock
+ * (#1119). More than the last one, as a line cut before it was heard takes
+ * only its own time back, and the next is admitted before that.
  */
 let blueFlagLines: readonly { at: number; event: ScenarioContext["event"] }[] = [];
 
@@ -294,12 +297,18 @@ const BLUE: ScenarioContract = {
     description: "Always spoken once it reaches the radio; speaking it silences a faster class call due just after it.",
     // The claim, not a check: only this moment knows that the line was heard.
     admit: (ctx) => {
-      blueFlagLines = [...blueFlagLines.slice(-1), { at: ctx.now, event: ctx.event }];
+      blueFlagLines = [
+        ...blueFlagLines.filter(({ at }) => ctx.now - at < BLUE_FLAG_MEMORY_MS),
+        { at: ctx.now, event: ctx.event },
+      ];
 
       return true;
     },
     release: (event) => {
-      blueFlagLines = blueFlagLines.filter((line) => line.event !== event);
+      // Only the latest: two fires without an event look the same, and the first was heard.
+      const cut = blueFlagLines.findLastIndex((line) => line.event === event);
+
+      blueFlagLines = blueFlagLines.filter((_, i) => i !== cut);
     },
   },
 };
