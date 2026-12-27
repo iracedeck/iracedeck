@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
   workflow_call:
 
+# Only the jobs that write to a GitHub release ask for more.
 permissions:
-  contents: write
+  contents: read
 
 # All three plugins share one build pipeline (install → build → prune) that
 # produces every plugin's self-contained bin/ folder in a single pass, so the
@@ -27,6 +28,8 @@ permissions:
 jobs:
   voice-packs:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
 
@@ -212,6 +215,8 @@ jobs:
     needs: [voice-packs, build-and-pack]
     if: startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download the Stream Deck plugin
         uses: actions/download-artifact@v8
