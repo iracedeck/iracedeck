@@ -127,14 +127,14 @@ describe("where voice packs are made (#2088)", () => {
       );
     const publishStep = stepNamed(release, "voice-packs", "Publish voice packs").step;
     const attachStep = stepNamed(release, "attach", ATTACH_STEP).step;
-    const download = stepNamed(release, "attach", "Download the voice packs of a dev build").step;
-    const attachPacks = stepNamed(release, "attach", "Attach the voice packs of a dev build").step;
+    const download = stepNamed(release, "attach", "Download the voice packs of a pre-release").step;
+    const attachPacks = stepNamed(release, "attach", "Attach the voice packs of a pre-release").step;
 
     it.each([
       ["v3.12.0-dev.1", { publish: "", prerelease: true, packs: true }],
       ["v3.12.0-dev", { publish: "", prerelease: true, packs: true }],
-      ["v3.12.0-dev1", { publish: "--publish", prerelease: true, packs: false }],
-      ["v3.12.0-rc.1", { publish: "--publish", prerelease: true, packs: false }],
+      ["v3.12.0-dev1", { publish: "--publish", prerelease: true, packs: true }],
+      ["v3.12.0-rc.1", { publish: "--publish", prerelease: true, packs: true }],
       ["v3.12.0", { publish: "--publish", prerelease: false, packs: false }],
     ])("%s", (tag, expected) => {
       expect({
@@ -146,7 +146,17 @@ describe("where voice packs are made (#2088)", () => {
       expect(download.if).toBe(attachPacks.if);
     });
 
-    it("attaches every pack archive the voice-packs job uploaded, to a pre-release", () => {
+    it("writes the pre-release catalog after the packs, naming the tag being released (#2099)", () => {
+      const catalog = stepNamed(release, "voice-packs", "Write the pre-release voice catalog");
+
+      expect(catalog.step.if).toBeUndefined();
+      expect(catalog.index).toBeGreaterThan(stepNamed(release, "voice-packs", "Publish voice packs").index);
+      expect(evaluate(catalog.step.env.RELEASE_TAG, "v3.12.0-dev.1")).toBe("v3.12.0-dev.1");
+      expect(catalog.step.run).not.toContain("${{");
+      expect(catalog.step.run).toContain('${RELEASE_TAG:+--tag "$RELEASE_TAG"}');
+    });
+
+    it("attaches every pack archive, then their catalog, to a pre-release", () => {
       const upload = stepNamed(release, "voice-packs", "Upload voice-pack artifact").step;
 
       expect(download.with).toEqual({ name: upload.with.name, path: "packed/voice-packs" });
@@ -154,6 +164,7 @@ describe("where voice packs are made (#2088)", () => {
       expect(attachPacks.with).toEqual({
         prerelease: true,
         fail_on_unmatched_files: true,
+        preserve_order: true,
         files: upload.with.path,
       });
     });

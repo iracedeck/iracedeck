@@ -45,9 +45,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The packer needs only the callout-script grammar built.
-      - name: Build the callout-script grammar
-        run: pnpm exec turbo run build --filter=@iracedeck/callout-script
+      # The packer needs only the callout-script grammar built, the pre-release
+      # catalog below the rest of what voice-packs depends on.
+      - name: Build what the voice-pack scripts load
+        run: pnpm exec turbo run build --filter=@iracedeck/voice-packs^...
 
       # Every published voice is packed and checked against its committed
       # catalog entry on every run; the archive is attached to its
@@ -61,6 +62,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/publish-voice-packs.mjs ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && !contains(format('{0}.', github.ref_name), '-dev.') && '--publish' || '' }}
 
+      # A pre-release plugin takes its voices from the catalog on its own release
+      # (#2099), since only a stable release updates the website's. Made on every
+      # run of a pre-release version, a dry run included; a stable version gets none.
+      - name: Write the pre-release voice catalog
+        env:
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && github.ref_name || '' }}
+        run: pnpm exec tsx scripts/pre-release-voice-catalog.mjs --archives packed/voice-packs --out packed/voice-packs/voice-catalog.json ${RELEASE_TAG:+--tag "$RELEASE_TAG"}
+
       # `always()`: the run whose archive is worth inspecting is the one where
       # the runner did NOT reproduce the committed bytes, and that run fails.
       - name: Upload voice-pack artifact
@@ -68,7 +77,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: voice-packs
-          path: packed/voice-packs/*.zip
+          path: |
+            packed/voice-packs/*.zip
+            packed/voice-packs/voice-catalog.json
           if-no-files-found: ignore
 
   build-and-pack:
@@ -242,22 +253,27 @@ jobs:
           name: iracing-plugin-ulanzi
           path: packed
 
-      # A -dev build's packs are published nowhere else (#2089). Before the
-      # plugins, so whoever can download a plugin can download its voices.
-      - name: Download the voice packs of a dev build
-        if: contains(format('{0}.', github.ref_name), '-dev.')
+      # What a pre-release plugin installs its voices from (#2099); a -dev build's
+      # packs are published nowhere else (#2089). The zips before the catalog that
+      # names them, and both before the plugins, so whoever can download a plugin
+      # can download its voices.
+      - name: Download the voice packs of a pre-release
+        if: contains(github.ref_name, '-')
         uses: actions/download-artifact@v8
         with:
           name: voice-packs
           path: packed/voice-packs
 
-      - name: Attach the voice packs of a dev build
-        if: contains(format('{0}.', github.ref_name), '-dev.')
+      - name: Attach the voice packs of a pre-release
+        if: contains(github.ref_name, '-')
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           prerelease: true
           fail_on_unmatched_files: true
-          files: packed/voice-packs/*.zip
+          preserve_order: true
+          files: |
+            packed/voice-packs/*.zip
+            packed/voice-packs/voice-catalog.json
 
       - name: Attach plugins to GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
