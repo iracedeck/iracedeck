@@ -10,6 +10,9 @@
  */
 export const PACK_PLATFORM = Object.freeze({ platform: "linux", arch: "x64" });
 
+/** `PACK_PLATFORM` as the pack record spells it. */
+export const PACK_PLATFORM_NAME = `${PACK_PLATFORM.platform}-${PACK_PLATFORM.arch}`;
+
 /**
  * Why a committed pack cannot be made on `host`, or `null` when it can.
  *

@@ -22,7 +22,6 @@ import path from "node:path";
 
 import { audioAssetsPath } from "./index.mjs";
 import { installedPackageVersion } from "./installed-version.mjs";
-import { PACK_PLATFORM } from "./pack-platform.mjs";
 import { VOICE_PACKS } from "./voice-packs.mjs";
 
 export { serializeSortedJson, sortKeysDeep } from "./stable-json.mjs";
@@ -145,12 +144,6 @@ export const ZIP_ENTRY_OPTIONS = Object.freeze({ level: 9, mtime: ZIP_ENTRY_MTIM
  * whose JSON form (`toISOString`) depends on the machine's time zone. The pack
  * record hashes this as `inputs.archiveFormat`.
  *
- * And the platform packs are made on (#2088) — the constant, never the host's,
- * so every machine computes the same digest. The bytes depend on it through
- * ffmpeg, and a record written before the rule, or by a branch without it, has
- * a digest without it and so reads as stale until the pack is made again on
- * that platform.
- *
  * Changing how the archive is built in a way this does not capture (the entry
  * order, say) is covered by the packer's own determinism test and by the
  * publish step, as it always was.
@@ -159,7 +152,6 @@ export function archiveFormatIdentity() {
   const { level, os, attrs } = ZIP_ENTRY_OPTIONS;
 
   return {
-    packedOn: `${PACK_PLATFORM.platform}-${PACK_PLATFORM.arch}`,
     fflate: installedPackageVersion("fflate", import.meta.url),
     zipEntryOptions: { level, mtime: [...ZIP_ENTRY_MTIME_FIELDS], os, attrs },
   };

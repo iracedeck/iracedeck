@@ -337,7 +337,7 @@ describe("the record file", () => {
       released: { version: "1.2.3", sha256: SHA_A },
     });
 
-    expect(Object.keys(record)).toEqual(["id", "version", "sha256", "inputs", "released"]);
+    expect(Object.keys(record)).toEqual(["id", "version", "sha256", "packedOn", "inputs", "released"]);
     expect(Object.keys(record.inputs)).toEqual(["pipeline", "archiveFormat", "manifest", "voices"]);
     expect(Object.keys(record.inputs.voices.testvoice!)).toEqual(["clips", "clipsSha256", "script"]);
 
@@ -548,6 +548,34 @@ describe("checkPackRecords", () => {
     });
   });
 
+  // #2088: ffmpeg's bytes differ per platform, and the release packs on Linux.
+  describe("rule 2 — the platform the archive was made on", () => {
+    it("refuses a record that does not say, naming the platform to pack on", () => {
+      const { roots, writeRecord } = fixture();
+      writeRecord({ packedOn: undefined });
+
+      const problems = checkPackRecords({ packs: [PACK], ...roots });
+
+      expect(parts(problems)).toEqual(["packedOn"]);
+      expect(problems[0]!.fix).toContain("on linux-x64, run `pnpm");
+    });
+
+    it("refuses one made on another platform", () => {
+      const { roots, writeRecord } = fixture();
+      writeRecord({ packedOn: { platform: "win32-x64", sha256: SHA_A } });
+
+      expect(parts(checkPackRecords({ packs: [PACK], ...roots }))).toEqual(["packedOn"]);
+    });
+
+    it("refuses what git merges from a branch whose packer predates the field: a new archive, the old packedOn", () => {
+      const { roots, writeRecord, writeEntry } = fixture();
+      writeRecord({ sha256: SHA_B });
+      writeEntry(SHA_B);
+
+      expect(parts(checkPackRecords({ packs: [PACK], ...roots }))).toEqual(["packedOn"]);
+    });
+  });
+
   describe("rule 3 — freshness", () => {
     it("fails a changed clip, naming the voice's clips with both counts, and asks for a re-pack without a bump when the version is not released", () => {
       const { roots, voiceDir } = fixture();
@@ -625,7 +653,7 @@ describe("checkPackRecords", () => {
       expect(parts(problems)).toEqual(["inputs.pipeline", "inputs.archiveFormat", "inputs.manifest"]);
       expect(problems.map((problem) => problem.message)).toEqual([
         "testvoice: the encode pipeline (filter chain, encode args, loudness normalization, trailing-silence trim or ffmpeg-static version) changed since catalog/testvoice.json was packed",
-        "testvoice: the archive format (fflate version, zip entry options or the platform packs are made on) changed since catalog/testvoice.json was packed",
+        "testvoice: the archive format (fflate version or zip entry options) changed since catalog/testvoice.json was packed",
         "testvoice: voice-pack.json (the pack's version, label or author, or a voice's label) changed since catalog/testvoice.json was packed",
       ]);
       // One fix, three times — `formatPackRecordProblems` prints it once.
@@ -761,7 +789,11 @@ describe("checkPackRecords", () => {
     it("fails a changed sha256 under the released version — entry and record agreeing with each other is not enough", () => {
       const { roots, writeRecord, writeEntry } = fixture();
 
-      writeRecord({ sha256: SHA_B, released: { version: "1.2.3", sha256: SHA_A } });
+      writeRecord({
+        packedOn: { platform: "linux-x64", sha256: SHA_B },
+        sha256: SHA_B,
+        released: { version: "1.2.3", sha256: SHA_A },
+      });
       writeEntry(SHA_B);
 
       const problems = checkPackRecords({ packs: [PACK], ...roots });

@@ -48,6 +48,7 @@ import {
   serializeSortedJson,
   VOICE_ROOT,
 } from "./pack-format.mjs";
+import { PACK_PLATFORM_NAME } from "./pack-platform.mjs";
 import { VOICE_PACKS } from "./voice-packs.mjs";
 
 /** Where the committed records live: one `<id>.json` per published pack, beside `catalog/`. */
@@ -79,6 +80,15 @@ const PackInputsSchema = z.strictObject({
   voices: z.record(z.string(), VoiceInputsSchema),
 });
 
+/**
+ * Which platform made the archive, naming the archive by its sha-256 (#2088).
+ * The digest repeats the record's own on purpose: a branch whose packer
+ * predates the field changes only the record's `sha256`, and git merges that
+ * beside this line without a conflict. The two then disagree, which rule 2
+ * reports.
+ */
+const PackedOnSchema = z.strictObject({ platform: z.string(), sha256: sha256Hex });
+
 const ReleasedSchema = z.strictObject({ version: canonicalVersion, sha256: sha256Hex });
 
 /**
@@ -89,6 +99,8 @@ export const PackRecordSchema = z.strictObject({
   id: z.string(),
   version: canonicalVersion,
   sha256: sha256Hex,
+  // Optional to READ, so a record without it gets rule 2's message and its fix.
+  packedOn: PackedOnSchema.optional(),
   inputs: PackInputsSchema,
   released: ReleasedSchema.optional(),
 });
@@ -111,7 +123,7 @@ export const PackRecordSchema = z.strictObject({
  * @typedef {object} PackRecordProblem — one thing wrong with one pack's record
  * @property {string} pack — the pack id (a stray record's file stem, or `pack-records` for the directory itself)
  * @property {string} part — what is wrong. Rule 1: `record` (missing or unreadable), `registry` (a stray file,
- *   or the records directory is not one). Rule 2: `id`, `version`, `sha256`, `entry` (missing or unreadable).
+ *   or the records directory is not one). Rule 2: `id`, `version`, `sha256`, `packedOn`, `entry` (missing or unreadable).
  *   Rule 4: `released`. Rule 3: `inputs` (could not be computed), `inputs.pipeline`, `inputs.archiveFormat`,
  *   `inputs.manifest`, `voices.<id>` (a voice in only one of the two), `voices.<id>.clips`, `voices.<id>.script`.
  * @property {string} message — what differs, naming the pack and the file, for example
@@ -240,6 +252,7 @@ export function computePackInputs(pack, roots = {}) {
 
 /**
  * The record object in the spec's field order — `id`, `version`, `sha256`,
+ * `packedOn` (always `PACK_PLATFORM`: a run that commits is refused elsewhere),
  * `inputs` (pipeline, archiveFormat, manifest, voices in the pack's order),
  * then `released` when there is one — so the committed file reads the way the
  * spec does and two writers produce the same bytes.
@@ -253,6 +266,7 @@ export function buildPackRecord(pack, { sha256, inputs, released }) {
     id: pack.id,
     version: pack.version,
     sha256,
+    packedOn: { platform: PACK_PLATFORM_NAME, sha256 },
     inputs: {
       pipeline: inputs.pipeline,
       archiveFormat: inputs.archiveFormat,
@@ -430,7 +444,7 @@ function diffInputs(pack, recorded, now) {
   if (recorded.archiveFormat !== now.archiveFormat) {
     diffs.push({
       part: "inputs.archiveFormat",
-      message: `${pack.id}: the archive format (fflate version, zip entry options or the platform packs are made on) changed ${since}`,
+      message: `${pack.id}: the archive format (fflate version or zip entry options) changed ${since}`,
     });
   }
 
@@ -510,7 +524,8 @@ export function isRecordsDirLitter(entry) {
  *    does not publish.
  * 2. Consistency — the record's `id` and `version` equal the definition's and
  *    its `sha256` equals the catalog entry's. One run writes both files, so a
- *    disagreement means one was edited by hand or left out of the commit.
+ *    disagreement means one was edited by hand or left out of the commit. And
+ *    its `packedOn` names this very archive as made on `PACK_PLATFORM` (#2088).
  * 3. Freshness — the recomputed inputs deep-equal the record's. Each part that
  *    differs is one problem, and the fix is worded by rule 4: a released
  *    version is bumped before the re-pack, one not released yet is re-packed.
@@ -609,6 +624,13 @@ export function checkPackRecords(options = {}) {
         "sha256",
         `${pack.id}: ${recordFile} records sha256 ${record.sha256}, but ${entryFile} has ${entrySha256}`,
         bothFiles,
+      );
+    } else if (record.packedOn?.platform !== PACK_PLATFORM_NAME || record.packedOn.sha256 !== record.sha256) {
+      problem(
+        "packedOn",
+        `${pack.id}: ${recordFile} does not say that this archive was made on ${PACK_PLATFORM_NAME}, the one platform ` +
+          "whose bytes the release can make again",
+        `the pack was made elsewhere, or by a branch older than that rule; on ${PACK_PLATFORM_NAME}, ${repack}`,
       );
     }
 

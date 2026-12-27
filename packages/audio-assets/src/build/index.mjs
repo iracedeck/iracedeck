@@ -13,7 +13,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -25,6 +24,7 @@ import url from "node:url";
 
 import { RADIO_ENGINEER_FILTER, VOICE_LOUDNESS_NORMALIZATION, VOICE_TAIL_TRIM } from "../presets.mjs";
 import { installedPackageManifest, installedPackageVersion } from "./installed-version.mjs";
+import { renameWithRetry } from "./rename-with-retry.mjs";
 import { serializeSortedJson } from "./stable-json.mjs";
 import { BUNDLED_VOICE_IDS } from "./voice-packs.mjs";
 
@@ -67,9 +67,11 @@ export const SHIPPED_FOLDERS = new Set(["voice", "sfx"]);
 //
 // Cross-process contention on the shared cache does not arise in a build: no
 // voice is bundled, so the parallel plugin builds never touch the cache
-// (#2088), and only the packer, `stage:dev-voices` and the harness write it.
-// This in-process lock is the residual guard for the harness UI and for
-// single-process watcher rebuilds.
+// (#2088). The packer, `stage:dev-voices` and the harness write it, and two of
+// those started at once on a cold cache do meet there: they write the same
+// bytes, and `renameWithRetry` rides out a file the other has open.
+// This in-process lock is the guard for the harness UI and for single-process
+// watcher rebuilds.
 let cacheLock = Promise.resolve();
 function withCacheLock(operation) {
   // `.then(fn, fn)` makes the queue continue even if a prior operation
@@ -849,7 +851,7 @@ let tempInvocationCounter = 0;
  * where `warning` says what was wrong with the reading (silence, or a gain
  * past the clamp) for the caller to report under the clip's name, or is `null`.
  *
- * ffmpeg's output is written to a `.tmp` file and only `renameSync`'d onto
+ * ffmpeg's output is written to a `.tmp` file and only renamed onto
  * `cachedPath` once it succeeds, so a failed or killed encode can never leave a
  * partial file at the path `cacheIsFresh` trusts. All three temp files carry a
  * per-invocation suffix (the counter above) and are cleaned up unconditionally.
@@ -891,7 +893,7 @@ async function processClipIntoCache(ffmpegPath, sourcePath, cachedPath, filterCh
       `volume=${formatGainDb(gainDb, normalization)}dB,${filterChain}`,
     );
     rmSync(digestPath, { force: true });
-    renameSync(outputTmpPath, cachedPath);
+    await renameWithRetry(outputTmpPath, cachedPath);
     writeFileSync(digestPath, digest, "utf-8");
 
     return { measuredLufs, gainDb, warning };
