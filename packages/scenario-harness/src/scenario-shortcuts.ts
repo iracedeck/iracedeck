@@ -387,6 +387,14 @@ function incidentAhead(overrides: Partial<IncidentAhead>): IncidentAhead {
   };
 }
 
+/**
+ * The player before the corners the incident buttons name, which start at 0.15
+ * to 0.3 of the lap: a corner already reached is not named, and the hot-lap
+ * preset has the player past them all. A tick, since the line reads the
+ * translator's latest one.
+ */
+const BEFORE_THE_INCIDENT_CORNERS: TelemetryStep = { patch: { LapDistPct: 0.05 }, tick: true };
+
 const ALL_FOUR_TIRES = ["LF", "RF", "LR", "RR"] as const;
 
 function tireSet(name: string, label: string, tires: readonly string[]): BusEventShortcut {
@@ -6454,6 +6462,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     label: "Named corner",
     description: 'One car stopped in a corner with a recorded name: "Seems there\'s an incident in Eau Rouge."',
     requires: ["no-yellow-shown"],
+    telemetrySequence: [BEFORE_THE_INCIDENT_CORNERS],
     event: "incidentAhead.raised",
     data: incidentAhead({ corner: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.15 } }),
   },
@@ -6463,6 +6472,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     label: "Named corner, several cars",
     description: 'Three cars in a corner: "Seems there\'s an incident in Turn five. Involving multiple cars."',
     requires: ["no-yellow-shown"],
+    telemetrySequence: [BEFORE_THE_INCIDENT_CORNERS],
     event: "incidentAhead.raised",
     data: incidentAhead({ carCount: 3, corner: { name: "Turn 5", slug: "turn-5", startPct: 0.3 } }),
   },
@@ -6490,6 +6500,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     label: "Corner without a clip",
     description: 'A corner the voice has no name clip for still warns: "Seems there\'s an incident ahead."',
     requires: ["no-yellow-shown"],
+    telemetrySequence: [BEFORE_THE_INCIDENT_CORNERS],
     event: "incidentAhead.raised",
     data: incidentAhead({ corner: { name: "Unrecorded", slug: "unrecorded-corner", startPct: 0.2 } }),
   },
