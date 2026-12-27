@@ -35,7 +35,7 @@ A track is **known to be clipped** when the section holds, from the last 12 mont
 - **12 months**, so that a wrong mark fades, while a track that really is clipped is renewed on every visit. The player's newest 5 clips are kept and the newest 5 of other cars, one per car and session, so that one car clipping every lap can't push the rest out. Clips are still added once a track is known.
 - **No counting of clips against pit entries.** In the recorded Oran Park race other cars entered the pits 187 times and clipped the zone twice, so a rate would unmark the very track this is for.
 
-What counts as a clip is #1728's rule, unchanged.
+What counts as a clip is #1728's rule, with one condition for the file (amended 2026-12-27): a clip by the player is saved only when the usual speed (#2066) is known and the player entered the zone at less than 10 % below it. Nobody's clip is saved before the player has completed the first racing lap. Without this, two mistakes within 12 months would mark an ordinary track, as the one at Paul Ricard East on 27 December 2026 would have begun to.
 
 ### 2. When it is forgotten
 
@@ -65,6 +65,7 @@ It is shared by every deck host on the computer, as the rest of the file is. It 
 - The very first visit can still have one mistaken call, and a second visit too if the first had only one pass and no other cars clipped the zone.
 - A player who calls off two stops at an ordinary track within 12 months marks it until they are that old. #2066 then makes the call once the usual speed is known, and in traffic or on the first laps it comes at the line.
 - A track not visited for 12 months is learned again.
+- A visit of two or three laps saves nothing from the player's own driving.
 
 ## Out of scope
 
@@ -76,6 +77,6 @@ It is shared by every deck host on the computer, as the rest of the file is. It 
 
 - **`track-data`:** the known rule in each combination, 12 months and one car in two sessions included; the cap; duplicates from two hosts, one across the start/finish line included; offline sessions a week apart; a changed length; unknown keys and a newer version kept; a malformed section.
 - **`track-store`:** store and load; two processes merging, and two at different track lengths; a file without the section; an older build's write keeping it; an unreadable file; the other two sections untouched.
-- **`sim-events-iracing`:** a known track is silent on the first pass; an unknown one calls once and then not; one clip isn't known at the next connection, two are; a late load; a change of track, and of length alone; a replay publishes nothing.
+- **`sim-events-iracing`:** a known track is silent on the first pass; an unknown one calls once and then not; one clip isn't known at the next connection, two are; a late load; a change of track, and of length alone; a replay publishes nothing; a slow clip, a clip on the first racing lap and one before the usual speed is known are not saved.
 - **Scenario harness:** the event's entry in `event-names.ts`, and a button that starts at a known track, where the first pass is silent.
 - **By hand (Niklas):** two passes at Oran Park, restart iRacing, and a silent first pass.

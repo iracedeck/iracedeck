@@ -59,11 +59,21 @@ If the guess was wrong, the driver hears one mistaken readback. #2034 cuts it sh
 
 - `diff/pit-entry-pace.ts` in `sim-events-iracing`: the bins, the passes, the usual speed and the judgement, as pure functions over a memory object. It hands `diffPitApproach` one same-tick boolean, and runs directly before it.
 - The memory lives on the translator beside `pitZoneClips`, not in `TranslatorState`, so a session change and a replay glance keep it: a practice teaches the race that follows on the same connection. Another track, another car or a disconnect empties it.
-- It records at every track, not only at clipped ones, so that the usual speed is there when the track turns out to be clipped. It judges only at clipped ones.
+- It records at every track, not only at clipped ones, so that the usual speed is there when the track turns out to be clipped. It judges only at clipped ones. Decision 7 needs no recording and holds at every track.
 
 ### 6. The numbers come from recordings
 
 1.5 m/s, 10 %, 5 points, 15 m, 30 m and 3 s are starting values. Before they are committed they are replayed against the recorded Oran Park race (two of Niklas's stops) and one new practice recording there: at least five stops, five laps close behind another car, five laps lifting to save fuel, two cool-down laps and a few slow exits from the last corner. They hold when no lap without a stop is called, and every stop made with a clear road is called at least 1 s before the pit-road line. If no values meet both, the first wins and the second is reported to Niklas.
+
+### 7. No early call before the first racing lap is done (added 2026-12-27)
+
+In a race, until the player has completed the first racing lap, the call waits for the confirmation at every track, as it does at a clipped one.
+
+At Paul Ricard East on 27 December 2026 the player ran wide while braking on lap 1, touched the pit entry zone for 1.0 s and 15 m, and heard the readback. The zone is not on the racing line there: none of the other 29 passes in that day's two races touched it. Lap 1 is where cars are pushed wide, and hardly anyone pits at the end of it. The cost: whoever does gets no early limiter reminder.
+
+### 8. A clip at a clearly slower pace is a mistake, not the racing line (added 2026-12-27)
+
+When the usual speed is known and the player entered the zone at least 10 % below it, the clip does not settle the session as clipped (`recordPitZoneClips`), and neither does any car's clip before the player has completed the first racing lap. Without this, one mistake at an ordinary track takes the limiter reminder away for the rest of the session. While the usual speed is not known, one clip settles it as #1728 decided.
 
 ## Rejected
 
@@ -78,6 +88,7 @@ If the guess was wrong, the driver hears one mistaken readback. #2034 cuts it sh
 - A sudden big lift in the zone with a clear road, to save fuel, is called as a pit entry.
 - A stop in the first two laps, close behind another car or under caution is called at the line, as today.
 - A driver who enters the pits flat out until the line is called at the line.
+- A driver who runs wide into the zone while slowing, on a clear road and after lap 1, is called as pitting. At an ordinary track the zone's edge calls it, at a clipped one the pace does: at Paul Ricard the speed fell from the usual 160 km/h to 24 % below the usual speed within the stretch, just as it does for a stop. There, only the car 27 m ahead and the missing usual speed would have held the call. #2034 cuts such a readback short.
 
 ## Out of scope
 
@@ -89,5 +100,6 @@ If the guess was wrong, the driver hears one mistaken readback. #2034 cuts it sh
 
 - **Unit:** each sign alone and at its limit; a slow exit that speeds up; a cool-down lap; every row of the table in decision 3, its 3 s included; one pass is not enough, two are; a discarded pass; a long approach entered and never counted as a pass; a landmark that moves; the median following a slower pace; a stretch across the start/finish line; no landmark, no track length, no speed; a tow; a replay glance; a changed car, track and connection; one call per entry; an ordinary track unchanged.
 - **Recordings:** both Oran Park recordings cut into fixtures and replayed as in decision 6.
+- **The Paul Ricard pass** as a fixture: silent on lap 1, and it does not settle the session. The same pass on a later lap at an ordinary track is called, and still does not settle the session once the usual speed is known. A stop at the end of lap 1 is called at the pit-road line.
 - **Scenario harness:** four buttons at a clipped track: a pit entry (the readback opens with the limiter reminder), a normal lap, a lap behind traffic and a slow corner exit (all three silent). Each drives the usual laps first.
 - **By hand (Niklas):** at Oran Park, two normal laps, a stop with the limiter reminder in time, then laps in traffic with no call.
