@@ -123,6 +123,7 @@ Three subtleties there are load-bearing and must survive any edit:
 | `readme-feature-counts` | the counts in `README.md`, the website and `docs/index.md` to the manifest and the templates (#1271, `lib/feature-counts.mjs`) |
 | `deck-image-funnel` | every key and dial draw to `BaseAction` (#1670) |
 | `settings-write-funnel` | every plugin-side settings write to `ContextSettings` (#1794) |
+| `sim-use-list` | every file of `iracing-actions` and `audio-scenarios` that imports an iRacing package to a named list; a new one needs a reason (#2077, `lib/sim-use-list.mjs`) |
 | `resvg-lazy-load` | `@resvg/resvg-js` to its one lazy load, so a blocked binary cannot kill the plugin before it can log (#1694) |
 
 The two workflow tests run steps extracted from the YAML through `lib/workflow-step-runner.mjs`, with Git's own bash (on Windows a bare `bash` can be WSL's). The source guards share one scanner, `lib/member-use-scan.mjs`; its `isTestFile` is held equal to `eslint.config.js`'s `tests()`. The two allow-lists of `readme-feature-counts` fail when an entry goes stale; `ECOSYSTEM_SPECIFIC_ACTIONS` and `resvg-lazy-load`'s `ALLOWED` do not, so take a dead entry off them by hand.
