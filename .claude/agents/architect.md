@@ -19,6 +19,7 @@ Your brief names either a spec path, or a worktree with its base (`git -C <tree>
 ## What to judge
 
 - The seams: the `@iracedeck/event-bus` catalog, `IDeckPlatformAdapter` / `SettingsHost`, `SimConnection` / `SimRuntime`, a new package, a new edge in the internal dependency graph, an import crossing the sim boundary.
+- A spec's *Sim boundary* section, against `.claude/rules/sim-agnostic.md`: neutral logic placed in an iRacing package is a finding.
 - Whether each seam the change touches gets better, stays as good, or gets worse, and for whom: a second sim, a fourth deck host, the next person in the file.
 - Responsibilities, not size. A god module holds several unrelated responsibilities or shares state across unrelated concerns; a large file that stays in one domain is cohesive.
 

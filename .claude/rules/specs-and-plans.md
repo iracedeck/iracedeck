@@ -54,12 +54,13 @@ A spec covering several issues is named for the primary one and lists the rest i
 
 ## Required sections
 
-Beyond the header block, two sections are checked when a commit adds a spec (#1193):
+Beyond the header block, three sections are checked when a commit adds a spec (#1193, #2077):
 
 - **Out of scope** (or `Non-goals`) — what the decision deliberately does not cover.
 - **Testing** (or `Verification`) — how the thing is proven, by hand as well as by suite.
+- **Sim boundary** — what is sim-neutral and in which package, what is iRacing-only, and why (`sim-agnostic.md`). One line when it touches no sim.
 
-The heading must **be** the section's name, not mention it: `## Testing & verification` passes, `## Test position` does not (#1391). Both had faded to 17 % and 70 % of specs once the spec became a filing-time record, and both are worth keeping. **Forward-only**: amending an existing spec is untouched and nothing is backfilled. The accepted spellings and the grammar the hook reads are in `spec-sections.md`, which loads with the specs and the hook scripts.
+The heading must **be** the section's name, not mention it: `## Testing & verification` passes, `## Test position` does not (#1391). The first two had faded to 17 % and 70 % of specs before they were checked. **Forward-only**: amending an existing spec is untouched and nothing is backfilled. The accepted spellings and the grammar the hook reads are in `spec-sections.md`, which loads with the specs and the hook scripts.
 
 ## Specs commit to `master`, and never inside a feature branch
 
