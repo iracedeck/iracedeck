@@ -70,14 +70,17 @@ export function parseArgs(argv) {
 /**
  * Refuse a tag whose release is not the one the plugin asks for its voices. The
  * address is the plugin's own answer, not `v` plus the version: it leaves out
- * build metadata (`3.12.0-dev.1+abc`), and a tag that keeps it is refused.
+ * build metadata (`3.12.0-dev.1+abc`), and a tag that keeps it is refused. So is
+ * a stable one's, whose metadata may hold the `-` the workflow knows a
+ * pre-release by.
  *
  * @param {string} version — the plugin version the release carries
  * @param {string} tag
  */
 export function assertReleaseTag(version, tag) {
   const catalogUrl = preReleaseVoicePackCatalogUrl(version);
-  const expected = catalogUrl === undefined ? `v${version}` : new URL(".", catalogUrl).pathname.split("/").at(-2);
+  const expected =
+    catalogUrl === undefined ? `v${version.split("+")[0]}` : new URL(".", catalogUrl).pathname.split("/").at(-2);
 
   if (tag !== expected) {
     throw new Error(

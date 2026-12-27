@@ -116,6 +116,7 @@ describe("assertReleaseTag", () => {
     ["3.12.0", "v3.12.1"],
     // The plugin's address drops build metadata, so this release would never be asked.
     ["3.12.0-dev.1+abc", "v3.12.0-dev.1+abc"],
+    ["3.12.0+build-linux", "v3.12.0+build-linux"],
     ["3.12.0", ""],
   ])("refuses %s released as %j", (version, tag) => {
     expect(() => assertReleaseTag(version, tag)).toThrow(/looks for its voices/);
