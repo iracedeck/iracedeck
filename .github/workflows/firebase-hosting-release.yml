@@ -376,14 +376,13 @@ jobs:
             } catch {
               return { error: `the fetch of ${MASTER} left no commit in FETCH_HEAD` };
             }
-            let tree;
             try {
-              tree = git("rev-parse", "--verify", "--quiet", `${sha}:${dir}`).trim();
-            } catch {
-              return { error: `master (${sha}) has no ${dir} at all, which shows a moved catalog as much as a withdrawn pack` };
-            }
-            try {
-              const type = git("cat-file", "-t", tree).trim();
+              // `<mode> <type> <object>\t<path>`, read from the parent directory: asking
+              // for the object itself would fetch it when it is a file.
+              const entry = git("ls-tree", "--full-tree", "-z", sha, "--", dir);
+              if (entry === "")
+                return { error: `master (${sha}) has no ${dir} at all, which shows a moved catalog as much as a withdrawn pack` };
+              const [, type, tree] = entry.split("\t", 1)[0].split(" ");
               if (type !== "tree") return { error: `master's ${dir} (${sha}) is a ${type}, not a directory` };
               const names = git("ls-tree", "-z", "--name-only", tree).split("\0").filter(Boolean);
               return { sha, names: new Set(names) };
