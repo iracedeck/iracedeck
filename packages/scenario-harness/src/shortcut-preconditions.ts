@@ -387,7 +387,8 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
   },
   "multi-class-start-roster": {
     satisfied: (state) =>
-      classifyMockSession(state)?.category === "race" &&
+      // As the lineup reader asks it: a Heat Race is no grid to it.
+      resolveSessionType(state.sessionInfo, state.telemetry) === "Race" &&
       resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX &&
       resolvePaceCars(state.sessionInfo).has(MULTI_CLASS_OWN_PACE_CAR_IDX) &&
       resolvePaceCars(state.sessionInfo).size === 2,

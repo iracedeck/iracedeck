@@ -514,12 +514,12 @@ describe("the multi-class-start-roster precondition (issue #2074)", () => {
 });
 
 describe("the multi-class-start-roster precondition outside a race", () => {
-  it("refuses the same roster in practice", () => {
+  it.each(["Practice", "Heat Race"])("refuses the same roster in a %s", (SessionType) => {
     const race = readSessionPreset("race-multi-class-start");
-    const practice = { ...race, SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Practice" }] } };
+    const other = { ...race, SessionInfo: { Sessions: [{ SessionNum: 0, SessionType }] } };
 
     expect(checkShortcutPreconditions(["multi-class-start-roster"], connectedWith(race))).toBeNull();
-    expect(checkShortcutPreconditions(["multi-class-start-roster"], connectedWith(practice))).not.toBeNull();
+    expect(checkShortcutPreconditions(["multi-class-start-roster"], connectedWith(other))).not.toBeNull();
   });
 });
 
