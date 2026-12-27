@@ -20,5 +20,11 @@ export const VOICE_PACK_DEV_BASE_URL_KEY = "_devBaseUrl";
 /** The published origin. */
 export const VOICE_PACK_CATALOG_DEFAULT_BASE = "https://iracedeck.com";
 
+/**
+ * Where a GitHub release's files are downloaded from; the tag and the file name
+ * follow. A pre-release plugin finds its own release's catalog under it (#2099).
+ */
+export const RELEASE_DOWNLOAD_BASE = "https://github.com/iracedeck/iracedeck/releases/download";
+
 /** The one filename this feature ever asks for. */
 export const VOICE_PACK_CATALOG_FILENAME = "voice-catalog.json";

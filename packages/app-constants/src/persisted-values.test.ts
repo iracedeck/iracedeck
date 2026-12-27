@@ -22,6 +22,7 @@ import {
   PRESS_SOUND_MODES,
   PRIVACY_PANE,
   PROFILE_CAPTURE_STATUS_KEY,
+  RELEASE_DOWNLOAD_BASE,
   REPLAY_INCIDENT_MARKER_LEVELS,
   REPLAY_JUMP_PLAYBACK_MODES,
   SETTINGS_WINDOW_HTML,
@@ -75,6 +76,7 @@ describe("app-constants persisted and run-scoped values (spec #1351)", () => {
   it("keeps the voice-pack catalog's published location", () => {
     expect(VOICE_PACK_CATALOG_DEFAULT_BASE).toBe("https://iracedeck.com");
     expect(VOICE_PACK_CATALOG_FILENAME).toBe("voice-catalog.json");
+    expect(RELEASE_DOWNLOAD_BASE).toBe("https://github.com/iracedeck/iracedeck/releases/download");
   });
 
   it("keeps the settings-window page name and warning ids", () => {

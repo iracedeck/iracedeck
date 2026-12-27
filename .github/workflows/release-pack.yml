@@ -45,9 +45,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The packer needs only the callout-script grammar built.
-      - name: Build the callout-script grammar
-        run: pnpm exec turbo run build --filter=@iracedeck/callout-script
+      # The packer needs only the callout-script grammar built, the pre-release
+      # catalog below the rest of what voice-packs depends on.
+      - name: Build what the voice-pack scripts load
+        run: pnpm exec turbo run build --filter=@iracedeck/voice-packs^...
+
+      # Before the publish below, which cannot be undone: a plugin looks for its
+      # voices on the release named after its version (#2099).
+      - name: Check the tag is the plugin's version
+        if: startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-')
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: pnpm exec tsx scripts/pre-release-voice-catalog.mjs --tag "$RELEASE_TAG"
 
       # Every published voice is packed and checked against its committed
       # catalog entry on every run; the archive is attached to its
@@ -61,6 +70,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/publish-voice-packs.mjs ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && !contains(format('{0}.', github.ref_name), '-dev.') && '--publish' || '' }}
 
+      # A pre-release plugin takes its voices from the catalog on its own release
+      # (#2099), since only a stable release updates the website's. Made on every
+      # run of a pre-release version, a dry run included; a stable version gets none.
+      - name: Write the pre-release voice catalog
+        env:
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && github.ref_name || '' }}
+        run: pnpm exec tsx scripts/pre-release-voice-catalog.mjs --archives packed/voice-packs --out packed/voice-packs/voice-catalog.json ${RELEASE_TAG:+--tag "$RELEASE_TAG"}
+
       # `always()`: the run whose archive is worth inspecting is the one where
       # the runner did NOT reproduce the committed bytes, and that run fails.
       - name: Upload voice-pack artifact
@@ -68,7 +85,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: voice-packs
-          path: packed/voice-packs/*.zip
+          path: |
+            packed/voice-packs/*.zip
+            packed/voice-packs/voice-catalog.json
           if-no-files-found: ignore
 
   build-and-pack:
@@ -242,22 +261,46 @@ jobs:
           name: iracing-plugin-ulanzi
           path: packed
 
-      # A -dev build's packs are published nowhere else (#2089). Before the
-      # plugins, so whoever can download a plugin can download its voices.
-      - name: Download the voice packs of a dev build
-        if: contains(format('{0}.', github.ref_name), '-dev.')
+      # What a pre-release plugin installs its voices from (#2099); a -dev build's
+      # packs are published nowhere else (#2089). The zips before the catalog that
+      # names them, and both before the plugins, so whoever can download a plugin
+      # can download its voices.
+      - name: Download the voice packs of a pre-release
+        if: contains(github.ref_name, '-')
         uses: actions/download-artifact@v8
         with:
           name: voice-packs
           path: packed/voice-packs
 
-      - name: Attach the voice packs of a dev build
-        if: contains(format('{0}.', github.ref_name), '-dev.')
+      - name: Attach the voice packs of a pre-release
+        if: contains(github.ref_name, '-')
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           prerelease: true
           fail_on_unmatched_files: true
-          files: packed/voice-packs/*.zip
+          preserve_order: true
+          # A re-run would delete each file before uploading it again, and a
+          # plugin that asks for its catalog in between takes the 404 to mean
+          # there is none and goes back to the public voices.
+          overwrite_files: false
+          files: |
+            packed/voice-packs/*.zip
+            packed/voice-packs/voice-catalog.json
+
+      # A file already there is kept, so what is there has to be what this run
+      # made: a failed upload can leave a broken one behind.
+      - name: Check the attached voice packs of a pre-release
+        if: contains(github.ref_name, '-')
+        env:
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}
+        run: |
+          for file in packed/voice-packs/*; do
+            name=$(basename "$file")
+            if ! curl -fsSL --retry 5 --retry-all-errors --max-time 300 -o attached "$RELEASE_URL/$name" || ! cmp "$file" attached; then
+              echo "::error::$RELEASE_URL/$name is not the file this run made. Delete it from the release, then re-run this job."
+              exit 1
+            fi
+          done
 
       - name: Attach plugins to GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6

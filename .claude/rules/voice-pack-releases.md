@@ -6,6 +6,7 @@ paths:
   - "scripts/publish-voice-packs*"
   - "scripts/seal-voice-packs*"
   - "scripts/voice-pack-*"
+  - "scripts/pre-release-voice-catalog*"
   - "scripts/website-voice-catalog-json*"
   - "packages/audio-assets/catalog/**"
   - "packages/audio-assets/pack-records/**"
@@ -18,6 +19,10 @@ How voice-pack archives are published and how every website deploy checks the vo
 ## Publishing the archives (#1116)
 
 **Voice-pack archives are published by the tag workflow, never by hand** (#1116). `scripts/publish-voice-packs.mjs` packs every published voice, verifies it against its committed `catalog/<id>.json`, and attaches it to its `voices-<id>-<version>` release with `--latest=false`. A mismatch fails the job before anything ships: in `release-pack.yml` the packs have a job of their own beside the plugin build, and the `attach` job waits for both. **Both workflows pack on Linux, and committed entries are made there too** (#2088), because ffmpeg's bytes differ per platform; `pack:voice` refuses to write an entry anywhere else (`audio-assets/CLAUDE.md`). Its `pack-records/<id>.json` (#1667, `audio-assets/CLAUDE.md`) makes a stale entry fail `pnpm test` first; the `before:bump` hook refuses a stale record with a clean tree, and on a version with no `dev` prerelease identifier seals every pack's version as released in the `chore(release)` commit, after the fold. A between-releases publish needs `pnpm seal:voice-packs <id>` committed to `master`; `--publish` refuses an unsealed pack. Run the *Publish voice packs* workflow with `publish` off as a dry run before tagging a release that changes a pack.
+
+## A pre-release carries its own catalog (#2099)
+
+**A tag with a dash (`-dev`, `-rc`) attaches `voice-catalog.json` and the pack zips to its own GitHub release**, and a plugin with a pre-release version reads that catalog before the website's, which only a stable release updates. `scripts/pre-release-voice-catalog.mjs` writes it from the committed entries with each `url` pointing at the same release; it refuses a tag that is not the plugin's version, and a zip that is missing or not its entry's bytes. The tag is checked before anything is published. A re-run never replaces a file already on the release, since a plugin asking in the gap would take the 404 for "no catalog"; the `attach` job instead downloads what is attached and refuses to attach the plugins unless it is this run's bytes. The file name and address are a contract with every pre-release already installed: deleting such a release, or its catalog, sends its testers back to the public voices.
 
 ## A pack shipped between releases
 

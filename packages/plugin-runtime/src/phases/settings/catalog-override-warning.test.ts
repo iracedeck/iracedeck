@@ -1,6 +1,5 @@
 import { VOICE_PACK_DEV_BASE_URL_KEY } from "@iracedeck/app-constants";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
-import { VOICE_PACK_CATALOG_URL } from "@iracedeck/voice-packs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { callLog, implement, resetRecorder } from "../../test-support/recorder.js";
@@ -32,13 +31,13 @@ describe("warnIfCatalogOverride (#1100, #1377)", () => {
     warnIfCatalogOverride(log);
 
     expect(log.warnings).toEqual([]);
-    expect(callLog).not.toContain("resolveVoicePackCatalogUrl");
+    expect(callLog).not.toContain("voicePackCatalogOverrideUrl");
   });
 
   it("names the effective url when the override is active", () => {
     withOverride("https://dev.example.test/voices");
     const bases: unknown[] = [];
-    implement("resolveVoicePackCatalogUrl", (p) => {
+    implement("voicePackCatalogOverrideUrl", (p) => {
       bases.push((p as { base: unknown }).base);
 
       return "https://dev.example.test/voices/catalog.json";
@@ -51,13 +50,13 @@ describe("warnIfCatalogOverride (#1100, #1377)", () => {
     expect(log.warnings).toEqual(["Voice pack catalog override active: https://dev.example.test/voices/catalog.json"]);
   });
 
-  it("never calls a rejected override active: it resolved back to the published catalog", () => {
+  it("never calls a rejected override active", () => {
     withOverride("ftp://nope");
-    implement("resolveVoicePackCatalogUrl", () => VOICE_PACK_CATALOG_URL);
+    implement("voicePackCatalogOverrideUrl", () => undefined);
     const log = logger();
 
     warnIfCatalogOverride(log);
 
-    expect(log.warnings).toEqual(["Voice pack catalog override is set but has no effect; using the published catalog"]);
+    expect(log.warnings).toEqual(["Voice pack catalog override is set but has no effect"]);
   });
 });

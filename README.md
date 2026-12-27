@@ -293,7 +293,9 @@ The changelog is written by hand, not generated from commits: each user-facing P
 2. At the same time, on Linux, packs every published Race Engineer voice pack and checks it against its committed catalog entry (see below)
 3. Once both have passed, attaches each packed plugin to the GitHub Release, marked as a pre-release when the tag has a pre-release part
 
-A `-dev` tag (`v3.12.0-dev.1`) is for a tester: its voice packs are made and checked but not published, since publishing freezes a pack version. They are attached to that same release instead. A `-rc` or stable tag publishes them.
+A `-dev` tag (`v3.12.0-dev.1`) is for a tester: its voice packs are made and checked but not published, since publishing freezes a pack version. A `-rc` or stable tag publishes them.
+
+Both kinds of pre-release (`-dev` and `-rc`) carry the pack archives and a `voice-catalog.json` that names them, attached before the plugins. A plugin with a pre-release version installs its voices from there, because the website's catalog only changes with a stable release; the tester just installs the plugin. The tag must be `v` followed by the version in `package.json`, or the run fails: the plugin looks for its voices on the release with that name. A dry run (*Release - Build Plugins*, dispatched by hand) makes the same catalog and leaves it in the `voice-packs` artifact.
 
 ### Voice packs (CI)
 

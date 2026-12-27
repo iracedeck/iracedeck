@@ -697,3 +697,148 @@ describe("createVoicePackCatalogService and the dev base override (#1100)", () =
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("where a pre-release asks for its catalog (#2099)", () => {
+  const PUBLIC = "https://iracedeck.com/voice-catalog.json";
+  const OWN = "https://github.com/iracedeck/iracedeck/releases/download/v3.12.0-dev.0/voice-catalog.json";
+
+  type Answer = { status?: number; sha?: string; etag?: string } | "timeout";
+
+  /** One server per address, each answer replaceable between calls. */
+  function servers(answers: Record<string, Answer>) {
+    const fetchImpl = vi.fn(async (input: string, init?: RequestInit) => {
+      const answer = answers[input];
+
+      if (answer === undefined || answer === "timeout") throw new TypeError("fetch failed");
+
+      const { status = 200, sha = SHA_A, etag } = answer;
+      const sent = (init?.headers as Record<string, string> | undefined)?.["If-None-Match"];
+
+      if (etag !== undefined && sent === etag) return new Response(null, { status: 304 });
+
+      return new Response(
+        status === 200 ? JSON.stringify({ schema: 1, packs: [pack("luca", { sha256: sha })] }) : null,
+        {
+          status,
+          headers: etag === undefined ? undefined : { ETag: etag },
+        },
+      );
+    });
+    const asked = () => fetchImpl.mock.calls.map(([input]) => input);
+    const etags = () =>
+      fetchImpl.mock.calls.map(([, init]) => (init?.headers as Record<string, string> | undefined)?.["If-None-Match"]);
+
+    return { fetchImpl: fetchImpl as unknown as typeof fetch, asked, etags };
+  }
+
+  const dev = (overrides: Partial<VoicePackCatalogServiceDeps>) =>
+    service({ getPluginVersion: () => "3.12.0-dev.0", successTtlMs: 0, failureTtlMs: 0, ...overrides });
+
+  it("asks only its own release when that has a catalog", async () => {
+    const { fetchImpl, asked } = servers({ [OWN]: { sha: SHA_B }, [PUBLIC]: {} });
+
+    expect((await dev({ fetchImpl }).entry("luca"))?.sha256).toBe(SHA_B);
+    expect(asked()).toEqual([OWN]);
+  });
+
+  it("asks the public catalog when its release has none, as a local build does", async () => {
+    const { fetchImpl, asked } = servers({ [OWN]: { status: 404 }, [PUBLIC]: { sha: SHA_A } });
+
+    expect((await dev({ fetchImpl }).entry("luca"))?.sha256).toBe(SHA_A);
+    expect(asked()).toEqual([OWN, PUBLIC]);
+  });
+
+  it.each<[string, Answer]>([
+    ["a dropped connection", "timeout"],
+    ["a 503", { status: 503 }],
+    ["a 403", { status: 403 }],
+  ])("never takes the public catalog's older voices because of %s", async (_label, answer) => {
+    const { fetchImpl, asked } = servers({ [OWN]: answer, [PUBLIC]: {} });
+
+    expect(await dev({ fetchImpl }).get()).toEqual({ state: "unknown" });
+    expect(asked()).toEqual([OWN]);
+  });
+
+  it("asks a stable version's one address, even after a 404 from it", async () => {
+    const { fetchImpl, asked } = servers({ [PUBLIC]: { status: 404 }, [OWN]: {} });
+
+    expect(await dev({ fetchImpl, getPluginVersion: () => "3.12.0" }).get()).toEqual({ state: "unknown" });
+    expect(asked()).toEqual([PUBLIC]);
+  });
+
+  it("asks a usable override and nothing else", async () => {
+    const base = "https://staging.example.com";
+    const { fetchImpl, asked } = servers({ [`${base}/voice-catalog.json`]: { status: 404 }, [OWN]: {}, [PUBLIC]: {} });
+
+    expect(await dev({ fetchImpl, getDevBaseUrl: () => base }).get()).toEqual({ state: "unknown" });
+    expect(asked()).toEqual([`${base}/voice-catalog.json`]);
+  });
+
+  it("asks the public catalog alone when the override names it", async () => {
+    const { fetchImpl, asked } = servers({ [OWN]: {}, [PUBLIC]: {} });
+
+    await dev({ fetchImpl, getDevBaseUrl: () => "https://iracedeck.com" }).get();
+
+    expect(asked()).toEqual([PUBLIC]);
+  });
+
+  it("still asks its own release first when the override is unusable", async () => {
+    const { fetchImpl, asked } = servers({ [OWN]: {}, [PUBLIC]: {} });
+
+    await dev({ fetchImpl, getDevBaseUrl: () => "http://example.com" }).get();
+
+    expect(asked()).toEqual([OWN]);
+  });
+
+  it("sends an ETag only to the address that issued it", async () => {
+    // Both servers use one ETag, so a crossed one would come back as a 304 and
+    // pass the public catalog's entries off as the pre-release's.
+    const answers: Record<string, Answer> = { [OWN]: { status: 404 }, [PUBLIC]: { sha: SHA_A, etag: '"v1"' } };
+    const { fetchImpl, asked, etags } = servers(answers);
+    const svc = dev({ fetchImpl });
+
+    await svc.get();
+    await svc.get();
+    answers[OWN] = { sha: SHA_B, etag: '"v1"' };
+
+    expect((await svc.entry("luca"))?.sha256).toBe(SHA_B);
+    expect((await svc.entry("luca"))?.sha256).toBe(SHA_B);
+    expect(asked()).toEqual([OWN, PUBLIC, OWN, PUBLIC, OWN, OWN]);
+    expect(etags()).toEqual([undefined, undefined, undefined, '"v1"', undefined, '"v1"']);
+  });
+
+  it("does not take a 304 nobody asked for as renewing the other address's entries", async () => {
+    const answers: Record<string, Answer> = { [OWN]: { status: 404 }, [PUBLIC]: { etag: '"v1"' } };
+    let at = 1_000;
+    const { fetchImpl } = servers(answers);
+    const svc = dev({ fetchImpl, now: () => at });
+
+    await svc.get();
+    answers[OWN] = { status: 304 };
+    at = 2_000;
+
+    expect(await svc.get()).toMatchObject({ state: "ok", checkedAt: 1_000 });
+  });
+
+  it("keeps its voices when its release cannot be reached later", async () => {
+    const answers: Record<string, Answer> = { [OWN]: { sha: SHA_B }, [PUBLIC]: { sha: SHA_A } };
+    const { fetchImpl } = servers(answers);
+    const svc = dev({ fetchImpl });
+
+    await svc.get();
+    answers[OWN] = "timeout";
+
+    expect((await svc.entry("luca"))?.sha256).toBe(SHA_B);
+  });
+
+  it("says once that the catalog is the pre-release's own", async () => {
+    const info = vi.fn();
+    const { fetchImpl } = servers({ [OWN]: {}, [PUBLIC]: {} });
+    const svc = dev({ fetchImpl, logger: { ...logger, info } as typeof logger });
+
+    await svc.get();
+    await svc.get();
+
+    expect(info.mock.calls).toEqual([["Voice pack catalog: using this pre-release's own"]]);
+  });
+});
