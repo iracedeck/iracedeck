@@ -500,7 +500,7 @@ describe("the multi-class-roster precondition (issue #1874)", () => {
   });
 });
 
-describe("the multi-class-start-roster precondition (issue #ISSUE)", () => {
+describe("the multi-class-start-roster precondition (issue #2074)", () => {
   it.each(SESSION_PRESETS)("lets the multi-class start run only where each class has its pace car (%s)", (preset) => {
     const refusal = checkShortcutPreconditions(
       requiresOf("rolling-start-multi-class"),

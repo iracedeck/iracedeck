@@ -103,7 +103,7 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * driver list has more than one.
  *
  * `multi-class-start-roster` — that roster with a pace car for each class, as
- * the "race-multi-class-start" preset has it (#ISSUE): with one pace car the
+ * the "race-multi-class-start" preset has it (#2074): with one pace car the
  * translator goes by the first class's moments, the opposite of what the
  * multi-class start button auditions, and outside a race it makes no call.
  *

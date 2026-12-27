@@ -2964,7 +2964,7 @@ export type TranslatorState = {
    */
   rollingStartFollowCarIdx: number | null;
 
-  // ── Start behind several pace cars (issue #ISSUE) ─────────────────────────
+  // ── Start behind several pace cars (issue #2074) ─────────────────────────
   /** See {@link StartPaceCarState}. Kept across a replay glance by `resetStartPaceCarForReplay`. */
   startPaceCar: StartPaceCarState;
 

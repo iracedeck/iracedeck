@@ -3327,7 +3327,7 @@ const ROLLING_START_FORMATION_SHORTCUT: TelemetrySequenceShortcut = {
 const MULTI_CLASS_QUIET_MS = 4000;
 
 /**
- * A multi-class rolling start behind one pace car per class (issue #ISSUE),
+ * A multi-class rolling start behind one pace car per class (issue #2074),
  * modelled on the 2026-12-27 capture: every moment comes twice, first for the
  * first class and then for the player's, and only his is spoken. The session
  * has one `ParadeLaps` entry, one `GreenHeld` and one `Racing`, all timed by

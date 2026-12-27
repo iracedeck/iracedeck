@@ -42,7 +42,7 @@ import {
  * "Pit-lane landmarks (issue #1112)" (`pitLaneLandmarks`),
  * "Car progress (issue #1572)" (`carProgress`),
  * "Start grid (issue #1758)" (`startGrid`),
- * "Start behind several pace cars (issue #ISSUE)" (`startPaceCar`),
+ * "Start behind several pace cars (issue #2074)" (`startPaceCar`),
  * "Start settled (issue #1924)" (`startSettled`),
  * "Race distance (issue #1974)" (`raceDistance`),
  * "How the car reached its stall (issues #1108, #254)" (`stallVisit`),

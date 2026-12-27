@@ -8895,7 +8895,7 @@ describe("sim-events-iracing translator", () => {
     });
   });
 
-  describe("a multi-class rolling start behind four pace cars (issue #ISSUE)", () => {
+  describe("a multi-class rolling start behind four pace cars (issue #2074)", () => {
     // The two captured ticks fix the cars, their classes and rows, and where
     // each class is parked; the drive between them is modelled: each class
     // leaves in turn at 18 m/s, and the session's own moments are the log's.
