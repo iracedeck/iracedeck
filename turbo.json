@@ -229,7 +229,6 @@
       "dependsOn": [
         "@iracedeck/deck-core#build",
         "@iracedeck/icon-composer#build",
-        "@iracedeck/iracing-sdk#build",
         "@iracedeck/voice-packs#build"
       ],
       "env": ["PUBLIC_IRACEDECK_VERSION"],
