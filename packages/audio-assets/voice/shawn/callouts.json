@@ -1155,6 +1155,28 @@
         }
       ]
     },
+    "pit-crew.incident-ahead": {
+      "comment": "A car has stopped or crashed on the road ahead and no yellow is out yet: \"Incident in Eau Rouge.\", with \"Multiple cars.\" added when two or more cars are there. The line stays whole without the name: on a track without corner data, or for a corner the voice has no clip for, it is \"Incident ahead.\" instead.",
+      "test": "Harness → Incident Ahead → Named corner (or No corner name, Several cars). In-sim: drive up to a car that has stopped on or beside the track, before the yellow shows.",
+      "sequence": [
+        {
+          "if": "incidentAhead.cornerNamed",
+          "then": [
+            "pool:incident-ahead/in-corner",
+            "{{incidentAhead.corner}}"
+          ],
+          "else": [
+            "pool:incident-ahead/ahead"
+          ]
+        },
+        {
+          "if": "incidentAhead.multipleCars",
+          "then": [
+            "pool:incident-ahead/multiple-cars"
+          ]
+        }
+      ]
+    },
     "pit-crew.opponent-flag-furled-ahead": {
       "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been given a slowdown penalty (the furled black flag), named by its car number: the number clip, which already says \"car\", then the ahead tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line. Every opponent-flag line queues behind a busier one rather than cutting it, because each describes a different car.",
       "test": "Harness → Opponent Flags → Car 42 ahead: slowdown. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, picks up a slowdown penalty during a race.",
@@ -2238,8 +2260,33 @@
         "{{spotterClip}}"
       ]
     },
+    "pit-crew.closing-car-readout": {
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away. A car of another class only counts ahead of you, while you are catching it. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
+      "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
+      "sequence": [
+        "@closing-car-identity",
+        {
+          "optional": [
+            "@closing-car-irating"
+          ]
+        }
+      ]
+    },
+    "pit-crew.closing-car-warning": {
+      "comment": "The same for a driver whose safety rating is below 1.95, with a warning before the iRating: \"Careful with that one.\" It waits for the radio and for the spotter like the readout, ahead of it.",
+      "test": "Harness → Closing Car → A license, 1.60, behind. In-sim: as the readout, with a driver rated below 1.95.",
+      "sequence": [
+        "@closing-car-identity",
+        "pool:closing-car/careful",
+        {
+          "optional": [
+            "@closing-car-irating"
+          ]
+        }
+      ]
+    },
     "pit-crew.faster-class-first": {
-      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car. Two cars between. Fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "comment": "A car of a faster class is catching you: that it is coming and how many cars are in between (nothing when there are none), \"Faster car. Two cars between.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. It names no time, since that can only be guessed at. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
       "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
       "sequence": [
         {
@@ -2270,8 +2317,7 @@
             ],
             "default": []
           }
-        },
-        "{{fasterClass.arrival}}"
+        }
       ]
     },
     "pit-crew.faster-class-update": {
@@ -2296,14 +2342,6 @@
             "default": []
           }
         }
-      ]
-    },
-    "pit-crew.faster-class-held-up": {
-      "comment": "The car will be with you later than you were told, by eight seconds or more: \"Lost time. Twenty seconds.\" It names no number of cars.",
-      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
-      "sequence": [
-        "pool:faster-class/lost-time",
-        "{{fasterClass.arrival}}"
       ]
     },
     "pit-crew.faster-class-last": {
@@ -2628,6 +2666,25 @@
             "pool:pit-readback/windshield-on"
           ]
         }
+      ]
+    },
+    "closing-car-identity": {
+      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the license and the safety rating, one take per figure. The side comes first because it aborts the whole line once the car has gone. The license is optional: a license iRacing prints as anything but R, D, C, B or A leaves it out.",
+      "sequence": [
+        "{{closingCar.side}}",
+        {
+          "optional": [
+            "{{closingCar.license}}"
+          ]
+        },
+        "{{closingCar.safetyRating}}"
+      ]
+    },
+    "closing-car-irating": {
+      "comment": "The driver's iRating at the end of either closing-car line, \"iRating four point four K.\" One optional clause wherever it is used, one take per figure: closingCar.irating resolves to nothing when Add the driver's iRating is off or the driver has none.",
+      "sequence": [
+        "pause:150",
+        "{{closingCar.irating}}"
       ]
     },
     "gap-readout": {

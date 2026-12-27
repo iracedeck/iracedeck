@@ -4,6 +4,7 @@ import { CALLOUT_PI_GROUPS, type RegisteredCalloutPiGroup } from "./pi-groups.js
 export * from "./define.js";
 export { AUTO_FUEL_CALLOUTS } from "./families/auto-fuel.js";
 export { CAUTION_CALLOUTS } from "./families/caution.js";
+export { CLOSING_CAR_CALLOUTS } from "./families/closing-car.js";
 export { CORNER_NAMES_TOGGLE_CALLOUTS } from "./families/corner-names-toggle.js";
 export { CORNER_NAME_CALLOUTS } from "./families/corner-name.js";
 export { DAMAGE_CALLOUTS } from "./families/damage.js";
@@ -13,6 +14,7 @@ export { FLAG_CALLOUTS } from "./families/flag.js";
 export { FUEL_CALLOUTS } from "./families/fuel.js";
 export { FUEL_COUNTDOWN_SESSION_CALLOUTS } from "./families/fuel-countdown-sessions.js";
 export { GAP_CALLOUTS } from "./families/gaps.js";
+export { INCIDENT_AHEAD_CALLOUTS } from "./families/incident-ahead.js";
 export { INCIDENT_CALLOUTS } from "./families/incident.js";
 export { LAP_TIME_CALLOUTS } from "./families/lap-time.js";
 export { LIMITER_CUE_CALLOUTS } from "./families/limiter-cue.js";

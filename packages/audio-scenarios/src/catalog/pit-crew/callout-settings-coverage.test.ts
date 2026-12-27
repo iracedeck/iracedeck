@@ -3,6 +3,7 @@ import {
   CALLOUT_SETTING_KEYS,
   type CalloutFamily,
   CAUTION_CALLOUTS,
+  CLOSING_CAR_CALLOUTS,
   CORNER_NAME_CALLOUTS,
   DAMAGE_CALLOUTS,
   FASTER_CLASS_CALLOUTS,
@@ -10,6 +11,7 @@ import {
   FLAG_CALLOUTS,
   FUEL_CALLOUTS,
   GAP_CALLOUTS,
+  INCIDENT_AHEAD_CALLOUTS,
   INCIDENT_CALLOUTS,
   LAP_TIME_CALLOUTS,
   NO_LIMITER_CALLOUTS,
@@ -40,10 +42,12 @@ import {
 } from "@iracedeck/callout-settings";
 import { describe, expect, it } from "vitest";
 
+import { SCENARIO_ID_TO_CLOSING_CAR_ID } from "./closing-car.js";
 import { SCENARIO_ID_TO_CORNER_NAME_ID } from "./corner-name.js";
 import { SCENARIO_ID_TO_FASTER_CLASS_ID } from "./faster-class.js";
 import { SCENARIO_ID_TO_FASTEST_LAP_ID } from "./fastest-lap.js";
 import { SCENARIO_ID_TO_GAP_ID } from "./gaps.js";
+import { SCENARIO_ID_TO_INCIDENT_AHEAD_ID } from "./incident-ahead.js";
 import {
   SCENARIO_ID_TO_AUTO_FUEL_ID,
   SCENARIO_ID_TO_CAUTION_ID,
@@ -94,6 +98,8 @@ interface GatedFamily {
   readonly name: string;
   readonly scenarios: Readonly<Record<string, string>>;
   readonly family: CalloutFamily;
+  /** The family's opt-ins that are a clause of another line, read by a var, and so reached by no scenario. */
+  readonly clauses?: readonly string[];
 }
 
 /** What {@link scenarioMapCoverage} needs of a row: its name, to report it, and its map, to match it. */
@@ -199,6 +205,7 @@ const GATED: readonly GatedFamily[] = [
   { name: "flag", scenarios: SCENARIO_ID_TO_FLAG_ID, family: FLAG_CALLOUTS },
   { name: "fuel", scenarios: SCENARIO_ID_TO_FUEL_ID, family: FUEL_CALLOUTS },
   { name: "gap", scenarios: SCENARIO_ID_TO_GAP_ID, family: GAP_CALLOUTS },
+  { name: "incident-ahead", scenarios: SCENARIO_ID_TO_INCIDENT_AHEAD_ID, family: INCIDENT_AHEAD_CALLOUTS },
   { name: "incident", scenarios: SCENARIO_ID_TO_INCIDENT_ID, family: INCIDENT_CALLOUTS },
   { name: "lap-time", scenarios: SCENARIO_ID_TO_LAP_TIME_ID, family: LAP_TIME_CALLOUTS },
   { name: "no-limiter", scenarios: SCENARIO_ID_TO_NO_LIMITER_ID, family: NO_LIMITER_CALLOUTS },
@@ -233,11 +240,12 @@ const GATED: readonly GatedFamily[] = [
   { name: "start-light", scenarios: SCENARIO_ID_TO_START_LIGHT_ID, family: START_LIGHT_CALLOUTS },
   { name: "tire-wear", scenarios: SCENARIO_ID_TO_TIRE_WEAR_ID, family: TIRE_WEAR_CALLOUTS },
   { name: "track-conditions", scenarios: SCENARIO_ID_TO_TRACK_CONDITIONS_ID, family: TRACK_CONDITIONS_CALLOUTS },
+  { name: "closing-car", scenarios: SCENARIO_ID_TO_CLOSING_CAR_ID, family: CLOSING_CAR_CALLOUTS, clauses: ["irating"] },
   { name: "faster-class", scenarios: SCENARIO_ID_TO_FASTER_CLASS_ID, family: FASTER_CLASS_CALLOUTS },
   { name: "traffic", scenarios: SCENARIO_ID_TO_TRAFFIC_ID, family: TRAFFIC_CALLOUTS },
 ];
 
-describe.each(GATED)("$name scenarios", ({ scenarios, family }) => {
+describe.each(GATED)("$name scenarios", ({ scenarios, family, clauses = [] }) => {
   it("resolve every scenario id to a registry key", () => {
     for (const id of Object.values(scenarios)) {
       expect(CALLOUT_SETTING_KEYS).toContain(family.callouts[id]?.key);
@@ -245,7 +253,7 @@ describe.each(GATED)("$name scenarios", ({ scenarios, family }) => {
   });
 
   it("reach every callout id of the family", () => {
-    expect(new Set(Object.values(scenarios))).toEqual(new Set(Object.keys(family.callouts)));
+    expect(new Set([...Object.values(scenarios), ...clauses])).toEqual(new Set(Object.keys(family.callouts)));
   });
 });
 

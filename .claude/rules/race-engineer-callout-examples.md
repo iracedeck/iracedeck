@@ -93,7 +93,8 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
 - `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): refines #933 with #1127's pattern; the numbered branch is required.
 - `1113-approaching-traffic-on-a-rejoin-and.md` — **Traffic on a rejoin and at pit exit** (#1113): a class-consistent arrival model, bands that alert rather than instruct, sentence pools; the rejoin half is behind a dev flag.
-- `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): a number worked out when it is heard; a follow-up tied to its first call by id.
+- `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): no number that is only a guess; a follow-up tied to its first call by id; refined by #1199.
+- `1199-closing-car-safety-rating.md` — **Closing car's rating** (#1199): refines #1119 — offered until heard, remembered by approach id; the side read live.
 
 ## Lap times, sectors and corner names
 
@@ -140,6 +141,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `938-incident-value-announcements.md` — **Incident value announcements** (#938): validate the sim model with a full-rate capture, then speak the authoritative table value instead of reconstructing deltas; refined by #1122.
 - `1122-the-incident-count-bounds-the-incident.md` — **Incident count bounds the type** (#1122): refines #938 — a signal that cannot lie (the count) checks one that can (the type byte); extended by #1211.
 - `1211-incident-and-damage-lines-wait-for.md` — **Incident and damage lines wait** (#1211, #1288): one-shot edges queue, a speak-time freshness gate per kind of news, order from a translator hold plus `queueBehind`; refined by #1185.
+- `1979-incident-ahead.md` — **Incident ahead** (#1979): when a name inside a sentence may be missing, branch on whether the voice recorded it (`recordedBases`).
 
 ## Scheduling and delivery: weights, interrupts, the queue and speak-time gates
 

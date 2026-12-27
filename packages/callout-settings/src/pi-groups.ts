@@ -1,6 +1,7 @@
 import type { CalloutFamily } from "./define.js";
 import { AUTO_FUEL_CALLOUTS } from "./families/auto-fuel.js";
 import { CAUTION_CALLOUTS } from "./families/caution.js";
+import { CLOSING_CAR_CALLOUTS } from "./families/closing-car.js";
 import { CORNER_NAME_CALLOUTS } from "./families/corner-name.js";
 import { CORNER_NAMES_TOGGLE_CALLOUTS } from "./families/corner-names-toggle.js";
 import { DAMAGE_CALLOUTS } from "./families/damage.js";
@@ -10,6 +11,7 @@ import { FLAG_CALLOUTS } from "./families/flag.js";
 import { FUEL_COUNTDOWN_SESSION_CALLOUTS } from "./families/fuel-countdown-sessions.js";
 import { FUEL_CALLOUTS } from "./families/fuel.js";
 import { GAP_CALLOUTS } from "./families/gaps.js";
+import { INCIDENT_AHEAD_CALLOUTS } from "./families/incident-ahead.js";
 import { INCIDENT_CALLOUTS } from "./families/incident.js";
 import { LAP_TIME_CALLOUTS } from "./families/lap-time.js";
 import { LIMITER_CUE_CALLOUTS } from "./families/limiter-cue.js";
@@ -134,6 +136,13 @@ export const CALLOUT_PI_SECTIONS = [
         families: [CAUTION_CALLOUTS],
       },
       {
+        id: "incident-ahead",
+        title: "Incident Ahead",
+        description:
+          "When a car has crashed or stopped on the road ahead and no yellow flag is out yet, the engineer warns you and names the corner if known.",
+        families: [INCIDENT_AHEAD_CALLOUTS],
+      },
+      {
         id: "opponent-flags",
         title: "Opponent Flags",
         description:
@@ -194,6 +203,13 @@ export const CALLOUT_PI_SECTIONS = [
         description:
           "In a race, the engineer tells you when the gap to the car ahead or behind starts closing or opening, and in which sectors you gain or lose time.",
         families: [GAP_CALLOUTS, SECTOR_COMPARISON_CALLOUTS],
+      },
+      {
+        id: "closing-cars",
+        title: "Closing Cars",
+        description:
+          "In a race, when a car comes within two seconds of you, the engineer tells you its driver's license and safety rating, and warns you when that is low.",
+        families: [CLOSING_CAR_CALLOUTS],
       },
       {
         id: "spotter",

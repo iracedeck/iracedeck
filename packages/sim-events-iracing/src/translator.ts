@@ -57,6 +57,7 @@ import {
   readSubSessionId,
   type ReplayState,
   resolveBindingLimit,
+  resolveDriverRatings,
   resolveLapsRemaining,
   resolveTimeRemainingS,
   SessionState,
@@ -88,6 +89,7 @@ import {
 } from "./diff/car-progress.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-gap.js";
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
+import { diffClosingCar } from "./diff/closing-car.js";
 import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corner-name.js";
 import { diffDamage } from "./diff/damage.js";
 import { diffFasterClass } from "./diff/faster-class.js";
@@ -110,7 +112,13 @@ import {
   type FuelLapTracker,
   type FuelStats,
 } from "./diff/fuel-laps.js";
-import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, readPairGap } from "./diff/gaps.js";
+import {
+  diffGaps,
+  GAP_DEFAULT_ALERT_THRESHOLD_S,
+  GAP_DEFAULT_MIN_CHANGE_S,
+  isStartOrRestartLap,
+  readPairGap,
+} from "./diff/gaps.js";
 import { diffIncidentAhead } from "./diff/incident-ahead.js";
 import { COLLISION_CAR_VALUE_PAVEMENT, diffIncidents, resolveCollisionCarValue } from "./diff/incidents.js";
 import { diffLaps, tookChequeredAt } from "./diff/laps.js";
@@ -255,7 +263,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 81 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 82 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -2071,8 +2079,6 @@ function liveProgressFor(self: TranslatorInstance, telemetry: TelemetryData): Pr
  * side and every faster-class car coming up behind, any class and any lap, in
  * a race past the green and in the sessions {@link getTrackGaps} answers in.
  * Road order, never a race position. `null` when the player is not on the road.
- *
- * @internal Exported for testing. A call that reads it outside the translator adds a `SimRuntime` member (`CLAUDE.md`).
  */
 export function getRoadCars(): RoadCars | null {
   return instance && instance.latestTelemetry ? instance.state.roadCars.live : null;
@@ -4647,6 +4653,31 @@ function handleLiveSteps(
       },
       emit,
       self.fasterClassLogger,
+    );
+  });
+
+  // The car about to be beside the player (issue #1199): the same measurement,
+  // after the faster class, whose call for one car comes before this one's.
+  steps.live("diffClosingCar", pending, () => {
+    const playerProgress = carProgressTick?.progress[playerCarIdx] ?? null;
+
+    diffClosingCar(
+      self.state.closingCar,
+      telemetry,
+      {
+        roadCars: self.state.roadCars.live,
+        racing:
+          isRaceSession &&
+          !isPreGreen(telemetry) &&
+          telemetry.SessionState !== SessionState.CoolDown &&
+          !hasPlayerFinished(self.state, telemetry) &&
+          self.state.cautionPhase === "none" &&
+          telemetry.PlayerTrackSurface === TrkLoc.OnTrack &&
+          playerProgress !== null &&
+          !isStartOrRestartLap(self.state, telemetry, playerProgress),
+        ratings: resolveDriverRatings(sessionInfo),
+      },
+      emit,
     );
   });
 

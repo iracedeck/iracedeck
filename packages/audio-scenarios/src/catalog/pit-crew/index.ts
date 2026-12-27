@@ -86,6 +86,7 @@ import {
   calloutKey,
   type CalloutSettingKey,
   CAUTION_CALLOUTS,
+  CLOSING_CAR_CALLOUTS,
   CORNER_NAME_CALLOUTS,
   DAMAGE_CALLOUTS,
   FASTER_CLASS_CALLOUTS,
@@ -94,6 +95,7 @@ import {
   FUEL_CALLOUTS,
   FUEL_COUNTDOWN_SESSION_CALLOUTS,
   GAP_CALLOUTS,
+  INCIDENT_AHEAD_CALLOUTS,
   INCIDENT_CALLOUTS,
   LAP_TIME_CALLOUTS,
   LIMITER_CUE_CALLOUTS,
@@ -146,6 +148,12 @@ import {
   type UnderCautionResolver,
 } from "./caution.js";
 import {
+  buildClosingCarContracts,
+  registerClosingCarVocabulary,
+  type RoadNeighborsResolver,
+  SCENARIO_ID_TO_CLOSING_CAR_ID,
+} from "./closing-car.js";
+import {
   buildCornerNameContract,
   type CornerNameSnapshotResolver,
   registerCornerNameVocabulary,
@@ -173,6 +181,11 @@ import {
   registerGapVocabulary,
   SCENARIO_ID_TO_GAP_ID,
 } from "./gaps.js";
+import {
+  buildIncidentAheadContract,
+  registerIncidentAheadVocabulary,
+  SCENARIO_ID_TO_INCIDENT_AHEAD_ID,
+} from "./incident-ahead.js";
 import { INCIDENT_CONTRACTS, registerIncidentVocabulary } from "./incidents.js";
 import { type LapOwnerResolver, playerLapOwner } from "./lap-announcement.js";
 import {
@@ -352,7 +365,6 @@ export { LIMITER_ON_CLIP, readLimiterCueDebugState } from "./limiter-cue-engine.
 export { PIT_EXIT_CLIP, readPitExitCueDebugState } from "./pit-exit-cue-engine.js";
 export { LIMITER_MISSING_DELAY_MS, type PitLimiterCalloutId, PIT_LIMITER_SCENARIO_IDS } from "./pit-limiter.js";
 export {
-  FASTER_CLASS_ARRIVAL_DRAWS,
   FASTER_CLASS_CLIP_SOURCES,
   FASTER_CLASS_CONTRACTS,
   FASTER_CLASS_SCENARIO_IDS,
@@ -360,6 +372,16 @@ export {
   registerFasterClassVocabulary,
   SCENARIO_ID_TO_FASTER_CLASS_ID,
 } from "./faster-class.js";
+export {
+  buildClosingCarContracts,
+  CLOSING_CAR_CLIP_SOURCES,
+  CLOSING_CAR_SCENARIO_IDS,
+  type ClosingCarCalloutId,
+  registerClosingCarVocabulary,
+  type RoadNeighbors,
+  type RoadNeighborsResolver,
+  SCENARIO_ID_TO_CLOSING_CAR_ID,
+} from "./closing-car.js";
 export {
   readTrafficDebugState,
   registerTrafficVocabulary,
@@ -472,6 +494,14 @@ export {
   type RollingStartContractDeps,
   type RollingStartFormationResolver,
 } from "./rolling-start.js";
+export {
+  buildIncidentAheadContract,
+  INCIDENT_AHEAD_CLIP_SOURCES,
+  INCIDENT_AHEAD_SCENARIO_IDS,
+  type IncidentAheadCalloutId,
+  type IncidentAheadDeps,
+  registerIncidentAheadVocabulary,
+} from "./incident-ahead.js";
 export {
   OPPONENT_FLAG_CLIP_SOURCES,
   OPPONENT_FLAG_CONTRACTS,
@@ -1081,6 +1111,11 @@ export type PitCrewDeps = {
   // live-at-speak-time pattern). Default `() => null` skips the readout
   // clause — a safe stub for tests.
   getLiveGaps?: LiveGapsResolver;
+  // The nearest car on each side on the road (issue #1199). Plugins wire
+  // `getRoadCars()` from the translator; the closing-car lines ask it at speak
+  // time where the car is now. Default `() => undefined`: nobody can say, so
+  // the event is taken at its word, as in the harness.
+  getRoadNeighbors?: RoadNeighborsResolver;
   // One car's number as the session spells it (issue #1172). Plugins wire
   // `getCarNumber()` from the translator, through the SDK's own session-info
   // reader; the gap callouts ask it at speak time for the car their event
@@ -1265,6 +1300,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getLiveCarPosition: () => null,
   getGapCooldownMs: () => GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   getLiveGaps: () => null,
+  getRoadNeighbors: () => undefined,
   getCarNumber: () => null,
   getPaceLineup: () => null,
   getUnderFullCourseCaution: () => false,
@@ -1348,6 +1384,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   const getPitStatusCalloutEnabled = enabledIn(PIT_STATUS_CALLOUTS);
   const getTrackConditionsCalloutEnabled = enabledIn(TRACK_CONDITIONS_CALLOUTS);
   const getIncidentCalloutEnabled = enabledIn(INCIDENT_CALLOUTS);
+  const getIncidentAheadCalloutEnabled = enabledIn(INCIDENT_AHEAD_CALLOUTS);
   const getSessionStartCalloutEnabled = enabledIn(SESSION_START_CALLOUTS);
   const getLapTimeCalloutEnabled = enabledIn(LAP_TIME_CALLOUTS);
   const getFastestLapCalloutEnabled = enabledIn(FASTEST_LAP_CALLOUTS);
@@ -1403,6 +1440,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // the merge warning (issue #1113). A build without the `trafficRejoin`
   // development flag keeps every rejoin line silent, its opt-in unread.
   const getFasterClassCalloutEnabled = enabledIn(FASTER_CLASS_CALLOUTS);
+  const getClosingCarCalloutEnabled = enabledIn(CLOSING_CAR_CALLOUTS);
   const getTrafficOptIn = enabledIn(TRAFFIC_CALLOUTS);
   const getTrafficCalloutEnabled = (id: TrafficCalloutId): boolean =>
     (id !== "rejoin" || d.getTrafficRejoinAvailable()) && getTrafficOptIn(id);
@@ -1772,6 +1810,34 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     );
   }
 
+  // The driver of a car closing on you (issue #1199): the readout and the
+  // warning, one opt-in each; the third opt-in is the iRating clause's, read
+  // by its var. No `family`: the lines are about different cars.
+  const closingCarDeps = {
+    getRoadNeighbors: d.getRoadNeighbors,
+    getSessionClass: d.getSessionClass,
+    getRaceFinishedFired: d.getRaceFinishedFired,
+    getUnderFullCourseCaution: d.getUnderFullCourseCaution,
+    getOvertakeGate: d.getOvertakeGate,
+    getIratingEnabled: () => getClosingCarCalloutEnabled("irating"),
+  };
+
+  registerClosingCarVocabulary(engine, closingCarDeps);
+
+  for (const c of buildClosingCarContracts(closingCarDeps)) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(
+          c,
+          SCENARIO_ID_TO_CLOSING_CAR_ID,
+          getClosingCarCalloutEnabled,
+          "closing-car callout",
+          logger,
+        ),
+      ),
+    );
+  }
+
   // Opponent-flag family (issue #936; scripted since #1065; reworked for
   // #1274). One contract per flag × relation (ahead/behind) so every line is
   // individually harness-firable, all at normal weight; both diff triggers
@@ -1801,6 +1867,23 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           ),
     );
   }
+
+  // Incident ahead (issue #1979): one line about a stopped or crashed car on
+  // the road ahead. Family-less and queueable, as the event is raised once per
+  // incident; its speak-time gate drops it once a yellow is out or the player
+  // has passed the car.
+  registerIncidentAheadVocabulary(engine, d);
+  engine.defineContract(
+    wrapWithMaster(
+      wrapCalloutScenario(
+        buildIncidentAheadContract(d),
+        SCENARIO_ID_TO_INCIDENT_AHEAD_ID,
+        getIncidentAheadCalloutEnabled,
+        "incident-ahead callout",
+        logger,
+      ),
+    ),
+  );
 
   // Rolling-start formation (issues #660, #1167; scripted since #1065): the
   // pace car pulling away, the last of two pace laps and a change to the car

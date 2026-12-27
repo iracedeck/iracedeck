@@ -309,6 +309,8 @@ export type RoadCar = {
    * exceptions. Never reused while the translator lives.
    */
   approachId: number;
+  /** Whether the car is of the player's class; also true when either class is unknown. */
+  isOwnClass: boolean;
   /**
    * The front car of the two is stopped or crawling, so `gapSeconds` is the
    * time the one behind needs to reach it at its pace now.
@@ -413,18 +415,16 @@ export type FasterClassCarMemory = {
   firstCallId: number | null;
   /** Whether its last call was made, or one just before it that covered it. */
   lastCalled: boolean;
-  /** What the driver was last told: when it arrives (`SessionTime`) and how many cars are in between. Null for a follower. */
-  said: { arrivesAt: number; carsBetween: number } | null;
+  /** What the driver was last told: how many cars are in between. Null for a follower. */
+  said: { carsBetween: number } | null;
   /** The smaller number of cars in between now, and the `SessionTime` since when; null = not fewer than said. */
   fewer: { count: number; since: number } | null;
   /** The first or last call that is due, and the `SessionTime` since when; null = neither. */
   due: { call: "first" | "last"; since: number } | null;
-  /** How often it was called as held up, or forgotten because it was too far off. */
-  slips: number;
-  /** `SessionTime` since when its arrival has been too far off to name; null = it is not. */
-  awaySince: number | null;
   /** `SessionTime` when it was last near enough to be called. */
   lastWithinAt: number;
+  /** When it was last on its way: within reach, or closing from further back (`SessionTime`, s). */
+  comingAt: number;
   /** Whether it was just behind the player when last placed, so that being just ahead next is a pass. */
   wasBehind: boolean;
   /** Whether its first call was left out because a car just ahead of it had been called: it belongs to that group. */
@@ -446,9 +446,7 @@ export type FasterClassState = {
   cars: (FasterClassCarMemory | undefined)[];
   /** `SessionTime` of the last tick judged, which tells a restarted session's clock; null = none yet. */
   lastTickAt: number | null;
-  /** `SessionTime` of the last call about any car; null = none yet. */
-  lastCallAt: number | null;
-  /** The same of the last "right behind" call. */
+  /** `SessionTime` of the last "right behind" call; null = none yet. */
   lastLastCallAt: number | null;
   /** `SessionTime` until which only a last call is made: the line before is still being said. */
   quietUntil: number;
@@ -465,13 +463,34 @@ export function createFasterClassState(): FasterClassState {
   return {
     cars: [],
     lastTickAt: null,
-    lastCallAt: null,
     lastLastCallAt: null,
     quietUntil: 0,
     slowRunningAt: null,
     slowOnLastTick: false,
     backFromReplay: false,
   };
+}
+
+/** One side of the closing-car step: the nearest car there and what has been offered about it (issue #1199). */
+export type ClosingCarSide = {
+  /** The nearest car's approach; null = none. */
+  approachId: number | null;
+  /** Its gap (s) on the last tick; null = unknown. */
+  gapSeconds: number | null;
+  /** Consecutive ticks it has been close, without a jump in the gap. */
+  closeTicks: number;
+  /** `SessionTime` when it was last published; null = not yet. */
+  offeredAt: number | null;
+};
+
+/** The nearest car on each side, as `diff/closing-car.ts` follows it (issue #1199). */
+export type ClosingCarState = { ahead: ClosingCarSide; behind: ClosingCarSide };
+
+/** No car near yet (issue #1199). */
+export function createClosingCarState(): ClosingCarState {
+  const side = (): ClosingCarSide => ({ approachId: null, gapSeconds: null, closeTicks: 0, offeredAt: null });
+
+  return { ahead: side(), behind: side() };
 }
 
 /**
@@ -1716,6 +1735,8 @@ export type IncidentAheadState = {
   used: Partial<Record<number, { pct: number; at: number }>>;
   /** Where that was: a lap fraction, and the `SessionTime` a used car was last there. */
   places: Array<{ pct: number; lastActiveAt: number }>;
+  /** The corners an incident was just published in: where each starts on the lap, and the `SessionTime` of the call. */
+  calledCorners: Array<{ startPct: number; at: number }>;
   /** `SessionTime` before which no car's slowness counts; `null` before the first tick. */
   notBefore: number | null;
   /** `SessionTime` of the last tick, to see a gap by; `null` before the first. */
@@ -1724,7 +1745,7 @@ export type IncidentAheadState = {
 
 /** Nothing seen yet (issue #1978): the initial state. */
 export function createIncidentAheadState(): IncidentAheadState {
-  return { slow: {}, used: {}, places: [], notBefore: null, lastTickAt: null };
+  return { slow: {}, used: {}, places: [], calledCorners: [], notBefore: null, lastTickAt: null };
 }
 
 /**
@@ -3416,6 +3437,8 @@ export type TranslatorState = {
   roadCars: RoadCarsState;
   /** See {@link FasterClassState}. Reset per session and at a disconnect; kept over a replay glance. */
   fasterClass: FasterClassState;
+  /** See {@link ClosingCarState}. Wiped with the rest of the state on a replay glance. */
+  closingCar: ClosingCarState;
 
   // ── Pit-lane landmarks (issue #1112) ───────────────────────────────────
   /** See {@link PitLaneLandmarksState}. Wiped with the rest of the state on a replay glance. */
@@ -4018,6 +4041,7 @@ export function createInitialState(): TranslatorState {
     trackGaps: createTrackGapsState(),
     roadCars: createRoadCarsState(),
     fasterClass: createFasterClassState(),
+    closingCar: createClosingCarState(),
 
     pitLaneLandmarks: createPitLaneLandmarksState(),
     trafficArrival: createTrafficArrivalState(),

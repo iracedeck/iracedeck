@@ -333,7 +333,7 @@ describe("incident ahead (#1978)", () => {
       carCount: number;
       distanceMeters: number;
       cornersAhead: number | null;
-      corner: { name: string; slug: string } | null;
+      corner: { name: string; slug: string; startPct: number } | null;
       trigger: "crash" | "entered-range";
     }>();
   });
