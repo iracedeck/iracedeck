@@ -335,6 +335,26 @@ describe("PendingQueue (issue #1185)", () => {
     expect(q.hasLeaderFor("tire", 1001)).toBe(false);
   });
 
+  it("lists a follower after every waiting fire of its leader's contract (issue #1979)", () => {
+    const q = new PendingQueue<string>(relations({ b: ["a"] }));
+    q.offer(input("a", 50, 0, { group: null }), 0);
+    q.offer(input("a", 50, 1, { group: null }), 1);
+    const r = q.offer(input("b", 70, 2), 2);
+
+    expect(r.position).toBe(3);
+    expect(ids(q)).toEqual(["a", "a", "b"]);
+    expect([q.next(2), q.next(2), q.next(2)].map(({ entry }) => entry?.id)).toEqual(["a", "a", "b"]);
+  });
+
+  it("loses no entry when a second fire of a contract waits behind its own follower", () => {
+    const q = new PendingQueue<string>(relations({ a: ["b"], b: ["a"] }));
+    q.offer(input("a", 50, 0, { group: null }), 0);
+    q.offer(input("b", 50, 1), 1);
+    q.offer(input("a", 50, 2, { group: null }), 2);
+
+    expect([...ids(q)].sort()).toEqual(["a", "a", "b"]);
+  });
+
   it("never links into a cycle", () => {
     const q = new PendingQueue<string>(relations({ a: ["b"], b: ["a"] }));
     q.offer(input("a", 50), 0);

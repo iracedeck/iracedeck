@@ -304,8 +304,8 @@ export type ScenarioEngineState = {
     waiting: Array<{
       id: string;
       weight: number;
-      /** The supersede group; the contract id when it declares none. */
-      group: string;
+      /** The supersede group; the contract id when it declares none, `null` when its fires stack. */
+      group: string | null;
       /**
        * `Date.now()` when the fire was due: first offered to its bus (issue
        * #1681). A line an interrupt cut keeps the one it played with, so this

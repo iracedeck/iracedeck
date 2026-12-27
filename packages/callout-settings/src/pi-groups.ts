@@ -11,6 +11,7 @@ import { FLAG_CALLOUTS } from "./families/flag.js";
 import { FUEL_COUNTDOWN_SESSION_CALLOUTS } from "./families/fuel-countdown-sessions.js";
 import { FUEL_CALLOUTS } from "./families/fuel.js";
 import { GAP_CALLOUTS } from "./families/gaps.js";
+import { INCIDENT_AHEAD_CALLOUTS } from "./families/incident-ahead.js";
 import { INCIDENT_CALLOUTS } from "./families/incident.js";
 import { LAP_TIME_CALLOUTS } from "./families/lap-time.js";
 import { LIMITER_CUE_CALLOUTS } from "./families/limiter-cue.js";
@@ -133,6 +134,13 @@ export const CALLOUT_PI_SECTIONS = [
         description:
           "During a full-course caution in a race, the engineer talks you through it: the car to follow, the pace car, the laps to green and the restart.",
         families: [CAUTION_CALLOUTS],
+      },
+      {
+        id: "incident-ahead",
+        title: "Incident Ahead",
+        description:
+          "When a car has crashed or stopped on the road ahead and no yellow flag is out yet, the engineer warns you and names the corner if known.",
+        families: [INCIDENT_AHEAD_CALLOUTS],
       },
       {
         id: "opponent-flags",
