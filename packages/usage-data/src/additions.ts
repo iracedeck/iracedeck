@@ -19,13 +19,26 @@ export interface UsageDataAddition extends UsageDataAdditionNotice {
   readonly text: string;
   /**
    * The envelope's key paths it covers, as `schemaKeyPaths` spells them, such
-   * as `sessionReports.refuelStops`; a new object is named with every key in it.
+   * as `sessionReports.raceEvents`; a new object is named with every key in it.
    */
   readonly fields: readonly string[];
 }
 
 /** Every addition, newest first: the order both places show them in. */
-export const USAGE_DATA_ADDITIONS: readonly UsageDataAddition[] = Object.freeze([]);
+export const USAGE_DATA_ADDITIONS: readonly UsageDataAddition[] = Object.freeze([
+  {
+    version: "3.12.0",
+    text: "For races, the session note says how many stops took fuel, how many changed tires, and roughly how many 1x, 2x and 4x incidents you had.",
+    fields: [
+      "sessionReports.raceEvents",
+      "sessionReports.raceEvents.refuelStops",
+      "sessionReports.raceEvents.tireStops",
+      "sessionReports.raceEvents.incidents1x",
+      "sessionReports.raceEvents.incidents2x",
+      "sessionReports.raceEvents.incidents4x",
+    ],
+  },
+]);
 
 /**
  * The additions newer than `askedVersion`, the version the user last answered

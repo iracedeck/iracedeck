@@ -1602,7 +1602,7 @@ describe("the incident-and-damage sequences behind a held Voice bus (issue #1211
   const COLLISION_EVENTS: Published[] = [
     { event: "radar.changed", data: { from: "clear", to: "left" } },
     { event: "incident.scored", data: { delta: 4 } },
-    { event: "incident.occurred", data: { delta: 4, points: 4, type: "collision-car" } },
+    { event: "incident.occurred", data: { delta: 4, points: 4, type: "collision-car", replaces: null } },
     { event: "damage.repairNeeded.raised", data: {} },
     { event: "radar.changed", data: { from: "left", to: "clear" } },
   ];
@@ -1680,10 +1680,10 @@ describe("the incident-and-damage sequences behind a held Voice bus (issue #1211
 
     expect(watched(events)).toEqual([
       { event: "incident.scored", data: { delta: 1 } },
-      { event: "incident.occurred", data: { delta: 1, points: 1, type: "off-track" } },
+      { event: "incident.occurred", data: { delta: 1, points: 1, type: "off-track", replaces: null } },
       { event: "incident.scored", data: { delta: 1 } },
       // Two points — the sequence's total (#938) — though the count moved +1.
-      { event: "incident.occurred", data: { delta: 1, points: 2, type: "collision-world" } },
+      { event: "incident.occurred", data: { delta: 1, points: 2, type: "collision-world", replaces: 1 } },
       { event: "damage.repairNeeded.raised", data: {} },
     ]);
     expect(unwatched(events)).toEqual([]);
@@ -1790,6 +1790,7 @@ describe('the "Crash into a full-course caution" shortcut (issue #1185)', () => 
       delta: 4,
       points: 4,
       type: "collision-car",
+      replaces: null,
     });
     // The field re-forms behind car 7, as in "Caution → lineup change".
     expect(events.find((e) => e.event === "caution.lineup.changed")?.data).toMatchObject({

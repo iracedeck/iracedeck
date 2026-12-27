@@ -134,6 +134,17 @@ describe("updateStallVisit — a visit the car drove into", () => {
     expect(state.driveIn).toBe(false);
   });
 
+  it.each(["IsOnTrack", "PlayerTrackSurface"])("is still a drive-in when the entry tick lacks %s (#1883)", (field) => {
+    const state = createStallVisitState();
+
+    step(state, onCircuit());
+    step(state, onPitRoad(), [{ event: "pitLane.entered", data: {} }]);
+
+    const entry = inStall({ [field]: undefined, PlayerCarInPitStall: true });
+
+    expect(step(state, entry, [{ event: "pitStall.entered", data: {} }]).driveIn).toBe(true);
+  });
+
   it("is still a drive-in after running wide off the circuit before the lane", () => {
     const state = createStallVisitState();
 

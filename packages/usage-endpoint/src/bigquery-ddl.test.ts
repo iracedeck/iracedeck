@@ -6,13 +6,13 @@
  * columns equal, name for name and type for type, to what `rows.ts` maps a
  * report onto.
  */
-import { InstallReportV1Schema, SessionReportV1Schema } from "@iracedeck/usage-report";
+import { InstallReportV1Schema, SessionReportV1Schema, SessionReportV2Schema } from "@iracedeck/usage-report";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { DATE_COLUMNS, toErasureRow, toInstallRow, toSessionRow, USAGE_TABLES } from "./rows.js";
-import { INSTALL_ID, installReport, sessionReport } from "./test-fixtures.js";
+import { INSTALL_ID, installReport, sessionReport, sessionReportV2 } from "./test-fixtures.js";
 
 const BIGQUERY_DIR = join(import.meta.dirname, "..", "bigquery");
 const SCHEMA_SQL = readFileSync(join(BIGQUERY_DIR, "schema.sql"), "utf8");
@@ -91,6 +91,21 @@ function parseColumns(text: string): Column[] {
   });
 }
 
+/** Each `ALTER TABLE` of the DDL: the table and the columns it adds, every one with `IF NOT EXISTS`. */
+function parseAddedColumns(sql: string): Array<{ table: string; columns: Column[] }> {
+  return [...stripComments(sql).matchAll(/ALTER TABLE `usage\.(\w+)`([\s\S]*?);/g)].map(([, table, body]) => ({
+    table,
+    columns: splitTopLevel(body).flatMap((clause) => {
+      const [, definition] = /^ADD COLUMN IF NOT EXISTS\s+([\s\S]+)$/.exec(clause) ?? [];
+
+      if (!definition) throw new Error(`cannot read ALTER TABLE clause: ${clause}`);
+
+      return parseColumns(definition);
+    }),
+  }));
+}
+
+/** Every table as the whole file leaves it: created, then with its added columns. */
 function parseTables(sql: string): Map<string, Table> {
   const tables = new Map<string, Table>();
   const pattern =
@@ -105,6 +120,14 @@ function parseTables(sql: string): Map<string, Table> {
       clusterBy: clusterBy ? clusterBy.split(",").map((column) => column.trim()) : [],
       options,
     });
+  }
+
+  for (const { table, columns } of parseAddedColumns(sql)) {
+    const target = tables.get(table);
+
+    if (!target) throw new Error(`ALTER TABLE names no table of the file: ${table}`);
+
+    target.columns.push(...columns);
   }
 
   return tables;
@@ -247,11 +270,11 @@ const SPLIT_FIELDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The session report's fields as the table's columns: nested objects flattened
+ * The newest session report's fields as the table's columns: nested objects flattened
  * as `<field>_<key>`, a {@link SPLIT_FIELDS} field as its columns.
  */
 function sessionReportColumns(): string[] {
-  const shape = (SessionReportV1Schema._zod.def as unknown as ZodDef).shape ?? {};
+  const shape = (SessionReportV2Schema._zod.def as unknown as ZodDef).shape ?? {};
 
   return Object.entries(shape).flatMap(([key, schema]) => {
     const split = SPLIT_FIELDS[key];
@@ -375,6 +398,37 @@ describe("bigquery/schema.sql", () => {
     expect(columnMisfits(table("session_reports").columns, nullCar)).toEqual([]);
     expect(columnMisfits(table("session_reports").columns, lapsOnly)).toEqual([]);
     expect(columnMisfits(table("session_reports").columns, notDriven)).toEqual([]);
+  });
+
+  it("session_reports takes a schema 2 race's row and a schema 2 session without race events (#1883)", () => {
+    const race = toSessionRow(2, SessionReportV2Schema.parse(sessionReportV2()));
+    const practice = toSessionRow(
+      2,
+      SessionReportV2Schema.parse(sessionReportV2({ kind: "practice", raceEvents: null })),
+    );
+
+    expect(race).toMatchObject({ race_events_refuel_stops: "1", race_events_incidents4x: null });
+    expect(columnMisfits(table("session_reports").columns, race)).toEqual([]);
+    expect(columnMisfits(table("session_reports").columns, practice)).toEqual([]);
+  });
+
+  it("adds the race events as nullable columns, so the live table takes them and a schema 1 row fits (#1883)", () => {
+    const added = parseAddedColumns(SCHEMA_SQL);
+
+    expect(added.map(({ table }) => table)).toEqual(["session_reports"]);
+    expect(added[0].columns).toEqual(
+      ["refuel_stops", "tire_stops", "incidents1x", "incidents2x", "incidents4x"].map((name) => ({
+        name: `race_events_${name}`,
+        type: { kind: "scalar", name: "STRING", required: false },
+      })),
+    );
+  });
+
+  it("creates each view after the columns it selects are added: SELECT * is fixed when a view is created", () => {
+    const sql = stripComments(SCHEMA_SQL);
+
+    expect(sql.lastIndexOf("ALTER TABLE")).toBeGreaterThan(-1);
+    expect(sql.indexOf("CREATE OR REPLACE VIEW")).toBeGreaterThan(sql.lastIndexOf("ALTER TABLE"));
   });
 
   it("session_reports' columns are the session report's fields, flattened, and its schema version", () => {

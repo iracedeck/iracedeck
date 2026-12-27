@@ -117,6 +117,7 @@ vi.mock("./diff/pit-status.js", async (io) => harness.spy(await io(), { diffPitS
 vi.mock("./diff/pit-readback.js", async (io) => harness.spy(await io(), { diffPitReadback: 3 }));
 vi.mock("./diff/stall-visit.js", async (io) => harness.spy(await io(), { updateStallVisit: null }));
 vi.mock("./diff/tire-wear.js", async (io) => harness.spy(await io(), { diffTireWear: 2 }));
+vi.mock("./diff/pit-stop-summary.js", async (io) => harness.spy(await io(), { diffPitStopSummary: 2 }));
 vi.mock("./diff/tire-temps.js", async (io) =>
   harness.spy(await io(), { diffTireTemps: null, readTireTempsLeavingCar: null }),
 );
@@ -459,7 +460,7 @@ describe("every step, made to throw in turn (#1559)", () => {
     { throwing: "resolvePaceCarIdx", ids: ["resolvePaceCarIdx"], skipped: [], firstCallOnly: true },
     { throwing: "resolvePaceCars", ids: ["resolvePaceCars"], skipped: [], firstCallOnly: true },
     { throwing: "stepStartPaceCar", ids: ["stepStartPaceCar"], skipped: [] },
-    { throwing: "updateStallVisit", ids: ["updateStallVisit"], skipped: ["diffTireWear"] },
+    { throwing: "updateStallVisit", ids: ["updateStallVisit"], skipped: ["diffTireWear", "diffPitStopSummary"] },
     { throwing: "updatePositionTracking", ids: ["updatePositionTracking"], skipped: ORDER_CONSUMERS },
     // In a race the leader flag reads the order first, then the order itself.
     {

@@ -4,7 +4,7 @@ import {
   MAX_INSTALL_REPORTS,
   MAX_SESSION_REPORTS,
   sessionWeekWindow,
-  UsageEnvelopeV1Schema,
+  UsageEnvelopeV2Schema,
 } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
 
@@ -134,7 +134,7 @@ describe("packEnvelope", () => {
 
     expect(packed.envelope.installReports.map((r) => r.date)).toEqual(["2026-11-27", "2026-11-29"]);
     expect(packed.envelope.sessionReports).toHaveLength(3);
-    expect(UsageEnvelopeV1Schema.safeParse(packed.envelope).success).toBe(true);
+    expect(UsageEnvelopeV2Schema.safeParse(packed.envelope).success).toBe(true);
     expect(packed.bytes).toBe(encoded(packed.envelope));
   });
 
@@ -152,7 +152,7 @@ describe("packEnvelope", () => {
     expect(new Set(packed.envelope.installReports.map((r) => r.installId))).toEqual(new Set([ID_A]));
     expect(packed.envelope.installReports).toHaveLength(2);
     // Positive control: the envelope schema itself refuses the mix the packer avoided.
-    expect(UsageEnvelopeV1Schema.safeParse({ ...packed.envelope, installReports: queue.installReports }).success).toBe(
+    expect(UsageEnvelopeV2Schema.safeParse({ ...packed.envelope, installReports: queue.installReports }).success).toBe(
       false,
     );
   });
@@ -171,7 +171,7 @@ describe("packEnvelope", () => {
   it("stops exactly at the byte limit, and the rest waits", () => {
     const queue: UsageQueue = { installReports: [], sessionReports: sessions(4) };
     const twoFit = encoded({
-      schema: 1,
+      schema: 2,
       installReports: [],
       sessionReports: queue.sessionReports.slice(0, 2).map((s) => s.report),
     });
@@ -184,7 +184,7 @@ describe("packEnvelope", () => {
     const big = [1, 2, 3, 4].map((i) => aSealedReport(addDays(TODAY, -i), ID_A, 1000));
     const queue: UsageQueue = { installReports: big, sessionReports: sessions(5) };
     const total = encoded({
-      schema: 1,
+      schema: 2,
       installReports: big,
       sessionReports: queue.sessionReports.map((s) => s.report),
     });
@@ -208,7 +208,7 @@ describe("packEnvelope", () => {
     const queue: UsageQueue = { installReports: [aSealedReport("2026-11-29", ID_A)], sessionReports: sessions(3) };
     const packed = packEnvelope(
       queue,
-      encoded({ schema: 1, installReports: queue.installReports, sessionReports: [queue.sessionReports[0].report] }),
+      encoded({ schema: 2, installReports: queue.installReports, sessionReports: [queue.sessionReports[0].report] }),
     )!;
 
     expect(removeSent(queue, packed)).toEqual({ installReports: [], sessionReports: queue.sessionReports.slice(1) });

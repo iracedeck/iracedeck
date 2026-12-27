@@ -50,7 +50,7 @@ import {
   reportableValues,
   REPORTED_MINUTES_STEP,
   SIM_ID_PATTERN,
-  USAGE_SCHEMA_VERSION,
+  USAGE_REPORT_SCHEMA_VERSION,
   VOICE_PACK_CUSTOM,
   VoicePackSchema,
 } from "@iracedeck/usage-report";
@@ -312,7 +312,7 @@ export function buildInstallReport(aggregate: DayAggregate, inputs: SealInputs):
 /** The encoded size of `report` alone in an envelope, as the sender packs it. */
 export function envelopeBytes(report: InstallReportV1): number {
   return Buffer.byteLength(
-    JSON.stringify({ schema: USAGE_SCHEMA_VERSION, installReports: [report], sessionReports: [] }),
+    JSON.stringify({ schema: USAGE_REPORT_SCHEMA_VERSION, installReports: [report], sessionReports: [] }),
     "utf8",
   );
 }

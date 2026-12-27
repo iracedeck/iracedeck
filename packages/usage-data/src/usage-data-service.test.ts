@@ -11,7 +11,8 @@ import {
   type InstallReportV1,
   InstallReportV1Schema,
   MAX_ERASE_INSTALL_IDS,
-  UsageEnvelopeV1Schema,
+  UsageEnvelopeV2Schema,
+  UsageEraseRequestSchema,
 } from "@iracedeck/usage-report";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -171,7 +172,8 @@ function harness(options: HarnessOptions = {}): Harness {
     random: () => options.random ?? 0,
     settings,
     store,
-    ...(options.additions === undefined ? {} : { additions: options.additions }),
+    // None unless a test names some, so the shipped list never decides a test about something else.
+    additions: options.additions ?? [],
     ...(options.loadAttempts === undefined ? {} : { loadAttempts: options.loadAttempts }),
   });
   const h: Harness = {
@@ -1104,11 +1106,28 @@ describe("sending (§5.6)", () => {
     const [envelope] = h.fetch.reports();
 
     expect(h.fetch.requests[0].url).toBe("https://iracedeck.com/api/usage/report");
-    expect(UsageEnvelopeV1Schema.safeParse(envelope).success).toBe(true);
+    expect(UsageEnvelopeV2Schema.safeParse(envelope).success).toBe(true);
     expect(envelope.installReports.map((r) => r.date)).toEqual([YESTERDAY]);
     expect(h.file().queue.installReports).toEqual([]);
     expect(h.file().lastSent).toEqual({ date: TODAY, envelope });
     expect(h.file().nextSendAt).toBe(Date.parse("2026-12-01T00:00:00Z"));
+  });
+
+  it("sends a session report 3.11 queued as schema 2, and takes it off the queue once accepted (#1883)", async () => {
+    const { raceEvents: _, ...report } = aSessionReport();
+    const file = serializeUsageFile({ ...createUsageState(), installId: ID_A }) as unknown as Record<string, unknown>;
+    const h = harness({
+      settings: ON,
+      rawFile: { ...file, queue: { installReports: [], sessionReports: [{ queuedOn: TODAY, report }] } },
+    });
+
+    await h.start();
+    await h.firstCheck();
+
+    expect(h.fetch.reports()).toEqual([
+      { schema: 2, installReports: [], sessionReports: [{ ...report, raceEvents: null }] },
+    ]);
+    expect(h.file().queue.sessionReports).toEqual([]);
   });
 
   it.each([
@@ -1481,7 +1500,7 @@ describe("seal and send now, the development switch", () => {
     const [envelope] = h.fetch.reports();
 
     expect(h.fetch.requests.map((r) => r.url)).toEqual([`${DEV_SERVER}/api/usage/report`]);
-    expect(UsageEnvelopeV1Schema.safeParse(envelope).success).toBe(true);
+    expect(UsageEnvelopeV2Schema.safeParse(envelope).success).toBe(true);
     expect(sentDates(h)).toEqual([[TODAY]]);
     expect(envelope.installReports[0].installId).toBe(ID_A);
     expect(calloutsIn(h, 0)).toBe(2);
@@ -1527,7 +1546,7 @@ describe("seal and send now, the development switch", () => {
     expect([0, 1, 2].map((i) => calloutsIn(h, i))).toEqual([1, 2, 3]);
     expect(h.file().queue.installReports).toEqual([]);
 
-    for (const envelope of h.fetch.reports()) expect(UsageEnvelopeV1Schema.safeParse(envelope).success).toBe(true);
+    for (const envelope of h.fetch.reports()) expect(UsageEnvelopeV2Schema.safeParse(envelope).success).toBe(true);
   });
 
   it("an idle day is not sent again when only its minutes moved: the endpoint takes four reports a day", async () => {
@@ -1937,6 +1956,9 @@ describe("opt-out, reset and delete (§5.7)", () => {
 
     expect(h.fetch.requests.map((r) => r.url)).toEqual(["https://iracedeck.com/api/usage/erase"]);
     expect(h.fetch.erases()).toEqual([[ID_A, ID_B]]);
+    // The erase request has a version of its own, which the session report's did not move (#1883).
+    expect(h.fetch.requests[0].body).toMatchObject({ schema: 1 });
+    expect(UsageEraseRequestSchema.safeParse(h.fetch.requests[0].body).success).toBe(true);
     expect(h.file()).toMatchObject({
       pendingErase: [],
       retiredIds: [],
@@ -2760,7 +2782,7 @@ describe("preview (§6.2)", () => {
     expect((preview.lastSent?.envelope as { installReports: Array<{ date: string }> }).installReports[0].date).toBe(
       "2026-11-28",
     );
-    expect(UsageEnvelopeV1Schema.safeParse(preview.nextSend).success).toBe(true);
+    expect(UsageEnvelopeV2Schema.safeParse(preview.nextSend).success).toBe(true);
     expect((preview.nextSend as { installReports: Array<{ date: string }> }).installReports.map((r) => r.date)).toEqual(
       [
         TODAY,

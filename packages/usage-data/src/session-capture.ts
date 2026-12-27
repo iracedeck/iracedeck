@@ -25,6 +25,14 @@
  * {@link UsageRecorder.sessionLength}, which this class sets on open and
  * clears on close (spec §1).
  *
+ * **Race events (#1883).** While a race is open and usage data is on, the
+ * player's own pit stops and incidents are counted on the open session
+ * ({@link RaceCountsSchema}), as plain numbers that survive a crash with it;
+ * {@link finishSession} turns them into the note's ranges, and into `null` for
+ * any other session. They are facts of the race, not usage counts, and the
+ * callouts about them are never counted on the install aggregate
+ * (`withheld-callouts.ts`). Counting starts when the capture does.
+ *
  * **Reporting.** A session is reported when it lasted at least two minutes
  * and, if live (not a replay), the player's car was on track at some sample.
  * Driven time is reported in minutes rounded up to a multiple of five
@@ -46,16 +54,19 @@ import {
   type DrivenMinutes,
   drivenMinutesOf,
   type EventType,
+  incidentRangeOf,
   isInDateWindow,
   NO_SESSION,
   OTHER,
+  type RaceEvents,
   scheduledLapsOf,
   scheduledLengthKey,
   scheduledMinutesOf,
   type SessionLengthKey,
-  type SessionReportV1,
-  SessionReportV1Schema,
+  type SessionReportV2,
+  SessionReportV2Schema,
   sessionWeekWindow,
+  stopRangeOf,
   truncateUncontrolled,
   type WireSessionKind,
 } from "@iracedeck/usage-report";
@@ -63,7 +74,7 @@ import { z } from "zod";
 
 import type { UsageRecorder } from "./recorder.js";
 import { type Clock, isoWeekMonday, utcDateOf } from "./time.js";
-import type { UsageSim } from "./types.js";
+import type { UsageIncident, UsagePitStop, UsageRaceFacts, UsageSim } from "./types.js";
 
 /** Ticks are sampled at most this often. */
 export const SAMPLE_INTERVAL_MS = 1_000;
@@ -130,6 +141,65 @@ const DescriptorSchema = z
   })
   .strict();
 
+const CountSchema = z.number().int().min(0);
+
+/** The player's own stops and incidents since the session opened (#1883). */
+const RaceCountsSchema = z
+  .object({
+    /** Stops that took fuel; null when the sim cannot say, or once a stop's readings did not, for the rest of the race. */
+    refuelStops: CountSchema.nullable(),
+    /** Stops that changed tires; null as above. */
+    tireStops: CountSchema.nullable(),
+    /** The incidents at their last value; null, all three, when the sim cannot say. */
+    incidents1x: CountSchema.nullable(),
+    incidents2x: CountSchema.nullable(),
+    incidents4x: CountSchema.nullable(),
+  })
+  .strict();
+
+type RaceCounts = z.output<typeof RaceCountsSchema>;
+
+/** The counts a race opens with: zero for what the sim reports, null for what it cannot. */
+function noRaceCounts({ incidents, refuelling, tires }: UsageRaceFacts): RaceCounts {
+  const from = (reported: boolean): number | null => (reported ? 0 : null);
+
+  return {
+    refuelStops: from(refuelling),
+    tireStops: from(tires),
+    incidents1x: from(incidents),
+    incidents2x: from(incidents),
+    incidents4x: from(incidents),
+  };
+}
+
+/** A count changed by `by`, one that cannot be told staying so. */
+const plus = (count: number | null, by: number): number | null => (count === null ? null : count + by);
+
+/** A count as its range, one that cannot be told staying null. */
+const asRange = <R>(count: number | null, rangeOf: (count: number) => R): R | null =>
+  count === null ? null : rangeOf(count);
+
+/** The count an incident of `points` goes to; null for a value the note has no field for. */
+function incidentCountOf(points: number | null): "incidents1x" | "incidents2x" | "incidents4x" | null {
+  switch (points) {
+    case 1:
+      return "incidents1x";
+    case 2:
+      return "incidents2x";
+    case 4:
+      return "incidents4x";
+    default:
+      return null;
+  }
+}
+
+/** A stop count after one more stop, which did it, did not, or did not say. */
+function afterStop(count: number | null, did: boolean | null): number | null {
+  if (count === null || did === null) return null;
+
+  return did ? count + 1 : count;
+}
+
 export const OpenSessionSchema = z
   .object({
     /** The descriptor as last sampled. */
@@ -142,6 +212,8 @@ export const OpenSessionSchema = z
     drivenMs: z.number().min(0),
     /** Whether any sample found the player's car on track. */
     everOnTrack: z.boolean(),
+    /** The race events counted so far; absent from a session a version before 3.12 saved. */
+    raceCounts: RaceCountsSchema.optional(),
   })
   .strict();
 
@@ -152,7 +224,7 @@ export type SessionCloseReason = "session-changed" | "disconnected" | "sim-termi
 
 /** What became of a closed session. */
 export type SessionOutcome =
-  | { readonly kind: "reported"; readonly report: SessionReportV1 }
+  | { readonly kind: "reported"; readonly report: SessionReportV2 }
   | { readonly kind: "too-short" }
   | { readonly kind: "never-on-track" }
   | { readonly kind: "invalid"; readonly issue: string }
@@ -171,6 +243,19 @@ function drivenOf(session: OpenSession): DrivenMinutes {
   if (session.descriptor.kind === "replay") return DRIVEN_NONE;
 
   return drivenMinutesOf(session.drivenMs / 1000);
+}
+
+/** A race's counts as the note's ranges; null for any other session, and for one saved before they were counted. */
+function raceEventsOf({ descriptor, raceCounts }: OpenSession): RaceEvents | null {
+  if (descriptor.kind !== "race" || raceCounts === undefined) return null;
+
+  return {
+    refuelStops: asRange(raceCounts.refuelStops, stopRangeOf),
+    tireStops: asRange(raceCounts.tireStops, stopRangeOf),
+    incidents1x: asRange(raceCounts.incidents1x, incidentRangeOf),
+    incidents2x: asRange(raceCounts.incidents2x, incidentRangeOf),
+    incidents4x: asRange(raceCounts.incidents4x, incidentRangeOf),
+  };
 }
 
 /**
@@ -200,9 +285,10 @@ export function finishSession(session: OpenSession, endedAt: number): SessionOut
     },
     car: descriptor.car === null ? null : { id: String(descriptor.car.carId) },
     carClass: uncontrolledForWire(descriptor.carClass),
+    raceEvents: raceEventsOf(session),
   };
 
-  const parsed = SessionReportV1Schema.safeParse(candidate);
+  const parsed = SessionReportV2Schema.safeParse(candidate);
 
   if (!parsed.success) {
     return { kind: "invalid", issue: parsed.error.issues.map((issue) => issue.path.join(".")).join(", ") };
@@ -245,7 +331,7 @@ export interface SessionCaptureOptions {
   /** Counts under the session length key; tallies each reported session. */
   readonly recorder: UsageRecorder;
   /** Told of each reported session; the service queues it. A throw is contained. */
-  readonly onReport?: (report: SessionReportV1) => void;
+  readonly onReport?: (report: SessionReportV2) => void;
   readonly logger?: ILogger;
 }
 
@@ -253,11 +339,13 @@ export class SessionCapture {
   private readonly sim: UsageSim;
   private readonly clock: Clock;
   private readonly recorder: UsageRecorder;
-  private readonly onReport: ((report: SessionReportV1) => void) | undefined;
+  private readonly onReport: ((report: SessionReportV2) => void) | undefined;
   private readonly logger: ILogger;
 
   private session: OpenSession | null = null;
   private nextSampleAt = 0;
+  /** The points of the last incident seen in the open session; null before the first. */
+  private lastIncident: number | null = null;
 
   constructor(options: SessionCaptureOptions) {
     this.sim = options.sim;
@@ -285,6 +373,8 @@ export class SessionCapture {
     const stops = [
       this.sim.onTick(() => this.onTick()),
       this.sim.onSessionChanged(() => this.guard(() => this.close("session-changed", this.clock.now()))),
+      this.sim.onIncident((incident) => this.guard(() => this.countIncident(incident))),
+      this.sim.onPitStop((stop) => this.guard(() => this.countPitStop(stop))),
       this.sim.onSimTerminated(() => this.guard(() => this.close("sim-terminated", this.clock.now()))),
     ];
 
@@ -328,6 +418,49 @@ export class SessionCapture {
     this.nextSampleAt = 0;
   }
 
+  /**
+   * The open race's counts; null while usage data is off or anything but a race
+   * is open. A session whose kind the sim has not said yet may turn out to be a
+   * race, so it counts too; `raceEventsOf` asks the kind again at the end.
+   */
+  private raceCounts(): RaceCounts | null {
+    if (!this.recorder.enabled || this.session === null) return null;
+
+    const { kind } = this.session.descriptor;
+
+    return kind === "race" || kind === null ? (this.session.raceCounts ?? null) : null;
+  }
+
+  private countPitStop(stop: UsagePitStop): void {
+    const counts = this.raceCounts();
+
+    if (counts === null) return;
+
+    counts.refuelStops = afterStop(counts.refuelStops, stop.refuelled);
+    counts.tireStops = afterStop(counts.tireStops, stop.tiresChanged);
+  }
+
+  /**
+   * Count an incident at its value. One that grew worse takes back what was
+   * counted for it before, but only when that step is the last incident seen
+   * here: an earlier step from before the capture was never counted, and taking
+   * it back would remove another incident.
+   */
+  private countIncident({ points, replaces }: UsageIncident): void {
+    const counts = this.raceCounts();
+
+    if (counts === null) return;
+
+    const before = incidentCountOf(replaces);
+    const now = incidentCountOf(points);
+
+    if (before !== null && replaces === this.lastIncident) counts[before] = plus(counts[before], -1);
+
+    if (now !== null) counts[now] = plus(counts[now], 1);
+
+    this.lastIncident = points;
+  }
+
   private onTick(): void {
     if (!this.recorder.enabled) return;
 
@@ -365,7 +498,9 @@ export class SessionCapture {
         lastSampleAt: now,
         drivenMs: 0,
         everOnTrack: onTrack,
+        raceCounts: noRaceCounts(this.sim.raceFacts),
       };
+      this.lastIncident = null;
       this.recorder.noteSim(descriptor.sim);
       this.recorder.sessionLength = this.lengthKey;
 

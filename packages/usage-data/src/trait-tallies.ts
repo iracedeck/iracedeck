@@ -33,7 +33,7 @@ import {
   LENGTH_BUCKETS,
   type LengthBucket,
   scheduledLengthOf,
-  type SessionReportV1,
+  type SessionReportV2,
   type Traits,
 } from "@iracedeck/usage-report";
 import { z } from "zod";
@@ -130,7 +130,7 @@ const RACE_LENGTH_OF_BUCKET: Readonly<Record<LengthBucket, keyof TraitDay["raceL
 const isBucket = (value: string): value is LengthBucket => (LENGTH_BUCKETS as readonly string[]).includes(value);
 
 /** The race-length class of a reported race, or null when it has no length bucket. */
-function raceLengthOf(report: SessionReportV1): keyof TraitDay["raceLength"] | null {
+function raceLengthOf(report: SessionReportV2): keyof TraitDay["raceLength"] | null {
   const scheduled = scheduledLengthOf(report.scheduled);
 
   if (isBucket(scheduled)) return RACE_LENGTH_OF_BUCKET[scheduled];
@@ -156,7 +156,7 @@ export function pruneTraitTallies(tallies: TraitTallies, asOf: string): TraitTal
  * than the window ending on `date` dropped. Pure: returns new tallies. A
  * replay is not counted.
  */
-export function tallySession(tallies: TraitTallies, date: string, report: SessionReportV1): TraitTallies {
+export function tallySession(tallies: TraitTallies, date: string, report: SessionReportV2): TraitTallies {
   const pruned = pruneTraitTallies(tallies, date);
 
   if (report.kind === "replay") return pruned;

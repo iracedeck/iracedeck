@@ -1,8 +1,8 @@
-import { InstallReportV1Schema, SessionReportV1Schema } from "@iracedeck/usage-report";
+import { InstallReportV1Schema, SessionReportV1Schema, SessionReportV2Schema } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
 
 import { toErasureRow, toInstallRow, toSessionRow } from "./rows.js";
-import { INSTALL_ID, installReport, sessionReport, YESTERDAY } from "./test-fixtures.js";
+import { INSTALL_ID, installReport, sessionReport, sessionReportV2, YESTERDAY } from "./test-fixtures.js";
 
 describe("toInstallRow", () => {
   it("maps every field of the install report onto its column", () => {
@@ -79,6 +79,34 @@ describe("toSessionRow", () => {
       track_config: "",
       car_id: "67",
       car_class: "GT3",
+      race_events_refuel_stops: null,
+      race_events_tire_stops: null,
+      race_events_incidents1x: null,
+      race_events_incidents2x: null,
+      race_events_incidents4x: null,
+    });
+  });
+
+  it("writes a schema 2 race's events onto their columns, the rest as schema 1's (#1883)", () => {
+    const v1 = toSessionRow(1, SessionReportV1Schema.parse(sessionReport()));
+
+    expect(toSessionRow(2, SessionReportV2Schema.parse(sessionReportV2()))).toEqual({
+      ...v1,
+      schema: 2,
+      race_events_refuel_stops: "1",
+      race_events_tire_stops: "none",
+      race_events_incidents1x: "3+",
+      race_events_incidents2x: "1-2",
+      race_events_incidents4x: null,
+    });
+  });
+
+  it("writes a schema 2 session without race events as five nulls", () => {
+    const report = SessionReportV2Schema.parse(sessionReportV2({ kind: "practice", raceEvents: null }));
+
+    expect(toSessionRow(2, report)).toEqual({
+      ...toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ kind: "practice" }))),
+      schema: 2,
     });
   });
 

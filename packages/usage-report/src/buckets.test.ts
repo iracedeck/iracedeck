@@ -4,11 +4,13 @@ import {
   bucketSeconds,
   drivenBucketOf,
   drivenMinutesOf,
+  incidentRangeOf,
   roundScheduledMinutes,
   scheduledLapsOf,
   scheduledLengthKey,
   scheduledLengthOf,
   scheduledMinutesOf,
+  stopRangeOf,
 } from "./buckets.js";
 import { DrivenMinutesSchema, ScheduledLapsSchema, ScheduledMinutesSchema } from "./fields.js";
 import {
@@ -262,5 +264,18 @@ describe("scheduledLapsOf (#1933)", () => {
       expect(scheduledLapsOf(limits) !== null, String(scheduledLaps)).toBe(scheduledMinutesOf(limits) === "laps-only");
       expect(ScheduledLapsSchema.safeParse(scheduledLapsOf(limits)).success).toBe(true);
     }
+  });
+});
+
+describe("the ranges of a race's stops and incidents (#1883)", () => {
+  it.each([
+    [0, "none", "none"],
+    [1, "1", "1-2"],
+    [2, "2", "1-2"],
+    [3, "3+", "3+"],
+    [40, "3+", "3+"],
+  ])("%d reads %s stops and %s incidents", (count, stops, incidents) => {
+    expect(stopRangeOf(count)).toBe(stops);
+    expect(incidentRangeOf(count)).toBe(incidents);
   });
 });

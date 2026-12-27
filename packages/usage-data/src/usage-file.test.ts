@@ -29,7 +29,7 @@ function aFullState(): UsageState {
     pendingErase: [ID_C],
     today: createDayAggregate(TODAY),
     queue: { installReports: [report], sessionReports: [{ queuedOn: "2026-11-29", report: aSessionReport() }] },
-    lastSent: { date: "2026-11-28", envelope: { schema: 1, installReports: [], sessionReports: [aSessionReport()] } },
+    lastSent: { date: "2026-11-28", envelope: { schema: 2, installReports: [], sessionReports: [aSessionReport()] } },
     stoppedForVersion: "3.11.0",
     nextSendAt: Date.parse("2026-12-01T00:00:00Z"),
   };
@@ -191,6 +191,97 @@ describe("parseUsageFile", () => {
     expect(parsed.kind === "ok" && parsed.state.queue.sessionReports).toHaveLength(1);
   });
 
+  describe("what 3.11 saved: schema 1 session reports (#1883)", () => {
+    /** A race's report as 3.11 wrote it. */
+    function schema1Report(): Record<string, unknown> {
+      const { raceEvents: _, ...report } = aSessionReport();
+
+      return report;
+    }
+
+    const file = (): Record<string, unknown> => serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
+
+    it("brings the day and the queued summaries to the rules of now: no withheld callout, an error with a sub key once", () => {
+      const callouts = [
+        { callout: "pit-crew.pit-status-complete", length: "20-45m", count: 2 },
+        { callout: "spotter.clear", length: "20-45m", count: 3 },
+      ];
+      const errors = [
+        { kind: "event-bus:incident.occurred", count: 4 },
+        { kind: "settings", count: 2 },
+        { kind: "warning:other", count: 3 },
+      ];
+      const counted = { callouts: [callouts[1]], errors: [{ ...errors[0], count: 1 }, errors[1], errors[2]] };
+      const saved = file() as { today: object; queue: { installReports: object[]; sessionReports: unknown[] } };
+      const parsed = parseUsageFile(
+        {
+          ...saved,
+          today: { ...saved.today, callouts, errors },
+          queue: {
+            ...saved.queue,
+            installReports: saved.queue.installReports.map((r) => ({ ...r, callouts, errors })),
+          },
+        },
+        TODAY,
+      );
+
+      expect(parsed.kind === "ok" && [parsed.droppedReports, parsed.droppedFields]).toEqual([0, []]);
+      expect(parsed.kind === "ok" && parsed.state.today).toMatchObject(counted);
+      expect(parsed.kind === "ok" && parsed.state.queue.installReports).toMatchObject([counted]);
+    });
+
+    it("lifts a queued one to schema 2 with null race events, as it is read", () => {
+      const parsed = parseUsageFile(
+        { ...file(), queue: { installReports: [], sessionReports: [{ queuedOn: TODAY, report: schema1Report() }] } },
+        TODAY,
+      );
+
+      expect(parsed.kind === "ok" && parsed.droppedReports).toBe(0);
+      expect(parsed.kind === "ok" && parsed.state.queue.sessionReports).toEqual([
+        { queuedOn: TODAY, report: { ...schema1Report(), raceEvents: null } },
+      ]);
+    });
+
+    it("keeps a last sent envelope of schema 1 as it was sent", () => {
+      const lastSent = {
+        date: "2026-11-28",
+        envelope: { schema: 1, installReports: [], sessionReports: [schema1Report()] },
+      };
+      const parsed = parseUsageFile({ ...file(), lastSent }, TODAY);
+
+      expect(parsed.kind === "ok" && parsed.droppedFields).toEqual([]);
+      expect(parsed.kind === "ok" && parsed.state.lastSent).toEqual(lastSent);
+    });
+
+    it("keeps an open session without race counts, and one with them", () => {
+      const openSession = {
+        descriptor: {
+          sim: "iracing",
+          kind: "race",
+          eventType: "official",
+          team: false,
+          scheduledSeconds: 1800,
+          scheduledLaps: null,
+          track: { sim: "iracing", trackId: 341, trackName: "adelaide", trackConfigName: "" },
+          trackDisplayName: "Adelaide Street Circuit",
+          car: null,
+          carClass: "",
+        },
+        openedAt: 1,
+        lastSampleAt: 2,
+        drivenMs: 1,
+        everOnTrack: true,
+      };
+      const raceCounts = { refuelStops: null, tireStops: 1, incidents1x: 2, incidents2x: 0, incidents4x: 0 };
+
+      for (const session of [openSession, { ...openSession, raceCounts }]) {
+        const parsed = parseUsageFile({ ...file(), openSession: session }, TODAY);
+
+        expect(parsed.kind === "ok" && parsed.state.openSession).toEqual(session);
+      }
+    });
+  });
+
   it("drops trait tallies whose day could not come from tallying its sessions", () => {
     const record = {
       date: "2026-11-29",
@@ -217,7 +308,7 @@ describe("parseUsageFile", () => {
         lastSent: {
           date: "2026-11-28",
           envelope: {
-            schema: 1,
+            schema: 2,
             installReports: [aSealedReport("2026-11-27", ID_A)],
             sessionReports: [aSessionReport()],
           },

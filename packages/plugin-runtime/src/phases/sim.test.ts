@@ -200,11 +200,19 @@ describe("initSim", () => {
         "getUnitSystem",
         "isConnected",
         "isPlayerOnTrack",
+        "onIncident",
+        "onPitStop",
         "onSessionChanged",
         "onSimTerminated",
         "onTick",
+        "raceFacts",
       ]);
-      expect(callLog.filter((n) => /Descriptor|OnTrack|Telemetry|Connection|session\.changed/.test(n))).toEqual([]);
+      expect(sim.usage.raceFacts).toEqual({ incidents: true, refuelling: true, tires: true });
+      expect(
+        callLog.filter((n) =>
+          /Descriptor|OnTrack|Telemetry|Connection|session\.changed|incident\.|pitStop\.completed/.test(n),
+        ),
+      ).toEqual([]);
     });
 
     it("reads the session descriptor and the on-track state from the translator", () => {
@@ -270,6 +278,31 @@ describe("initSim", () => {
       expect(subscriptions.map(([name]) => name)).toEqual(["session.changed"]);
       subscriptions[0][1]({ name: "session.changed", payload: { from: 1, to: 2 } });
       expect(calls).toEqual([[]]);
+    });
+
+    it.each([
+      ["onIncident", ["incident.occurred", "incident.unannounced"], { points: 4, replaces: 1 }],
+      ["onPitStop", ["pitStop.completed"], { refuelled: true, tiresChanged: null }],
+    ] as const)("%s follows the bus's %j, handing on the payload (#1883)", (member, names, data) => {
+      const handlers = new Map<string, (event: unknown) => void>();
+      const bus = {
+        subscribe: (event: string, handler: (event: unknown) => void) => {
+          handlers.set(event, handler);
+
+          return () => handlers.delete(event);
+        },
+      };
+      const sim = createUsageSim({ bus: bus as never, controller: undefined as never });
+      const heard: unknown[] = [];
+      const off = sim[member]((payload: unknown) => heard.push(payload));
+
+      expect([...handlers.keys()]).toEqual(names);
+
+      for (const [event, handler] of handlers) handler({ event, data });
+
+      expect(heard).toEqual(names.map(() => data));
+      off();
+      expect(handlers.size).toBe(0);
     });
 
     it.each([

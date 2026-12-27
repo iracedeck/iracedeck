@@ -108,6 +108,17 @@ OPTIONS (
   description = 'Session reports, anonymous: no id, timestamp or count of any kind. Never joined to install_reports.'
 );
 
+-- Schema 2 (#1883): roughly how a race went for the player. Closed ranges, never
+-- a number: 'none', '1', '2' or '3+' stops, and 'none', '1-2' or '3+' incidents.
+-- Null when the sim did not say, for a session that is not a race and for a
+-- schema 1 row. Apply before the endpoint that writes them is deployed.
+ALTER TABLE `usage.session_reports`
+  ADD COLUMN IF NOT EXISTS race_events_refuel_stops STRING,
+  ADD COLUMN IF NOT EXISTS race_events_tire_stops STRING,
+  ADD COLUMN IF NOT EXISTS race_events_incidents1x STRING,
+  ADD COLUMN IF NOT EXISTS race_events_incidents2x STRING,
+  ADD COLUMN IF NOT EXISTS race_events_incidents4x STRING;
+
 -- One tombstone per erased install id; the scheduled erase (erase.sql) deletes
 -- the id's install rows two days later, and the views hide them at once.
 CREATE TABLE IF NOT EXISTS `usage.erasures` (

@@ -29,16 +29,20 @@ import {
   type InstallReportV1,
   InstallReportV1Schema,
   SessionReportV1Schema,
-  type UsageEnvelopeV1,
-  UsageEnvelopeV1Schema,
+  type SessionReportV2,
+  SessionReportV2Schema,
+  type UsageEnvelope,
+  UsageEnvelopeSchema,
 } from "@iracedeck/usage-report";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 
 import { type DayAggregate, DayAggregateSchema } from "./day-aggregate.js";
 import { emptyQueue, type QueuedSession, type UsageQueue } from "./queue.js";
+import { WARNING_ERROR_KIND } from "./recorder.js";
 import { type OpenSession, OpenSessionSchema } from "./session-capture.js";
 import { createTraitTallies, type TraitTallies, TraitTalliesSchema } from "./trait-tallies.js";
+import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
 
 /** The usage file's name, in the settings file's folder. */
 export const USAGE_DATA_FILE_NAME = "usage-data.json";
@@ -73,9 +77,25 @@ const RetiredIdSchema = z.object({ id: InstallIdSchema, retiredOn: DateSchema })
 /** An id no longer reported under, remembered so Delete my data can still erase it (spec §5.1). */
 export type RetiredId = z.output<typeof RetiredIdSchema>;
 
-const QueuedSessionSchema = z.object({ queuedOn: DateSchema, report: SessionReportV1Schema }).strict();
+const QueuedSessionSchema = z.object({ queuedOn: DateSchema, report: SessionReportV2Schema }).strict();
 
-const LastSentSchema = z.object({ date: DateSchema, envelope: UsageEnvelopeV1Schema }).strict();
+/** A session report 3.11 queued (schema 1), as the version this client sends: what its race held was never recorded (#1883). */
+const LiftedSessionReportSchema = SessionReportV1Schema.transform((report): SessionReportV2 => ({
+  ...report,
+  raceEvents: null,
+}));
+
+/**
+ * A queued session as a stored file may hold it. Lifted here, as the file is
+ * read, and never while an envelope is packed: a sent note is taken off the
+ * queue by identity (`removeSent`), which a copy made at packing would defeat.
+ */
+const StoredQueuedSessionSchema = z
+  .object({ queuedOn: DateSchema, report: z.union([SessionReportV2Schema, LiftedSessionReportSchema]) })
+  .strict();
+
+/** In either envelope version: it is shown as it was sent, never sent again. */
+const LastSentSchema = z.object({ date: DateSchema, envelope: UsageEnvelopeSchema }).strict();
 
 /** The file as it is written. Every field is also read on its own (see the module comment). */
 export const UsageFileSchema = z
@@ -111,7 +131,7 @@ export interface UsageState {
   openSession: OpenSession | null;
   queue: UsageQueue;
   traits: TraitTallies;
-  lastSent: { readonly date: string; readonly envelope: UsageEnvelopeV1 } | null;
+  lastSent: { readonly date: string; readonly envelope: UsageEnvelope } | null;
   stoppedForVersion: string | null;
   nextSendAt: number | null;
 }
@@ -241,6 +261,27 @@ function reportsIn<T>(value: unknown, schema: z.ZodType<T>): { kept: T[]; droppe
   return { kept, dropped: value.length - kept.length };
 }
 
+/** Whether an error of this kind counts once a day (`UsageRecorder.boundaryReport`). */
+function isOncePerDay(kind: string): boolean {
+  return kind.includes(":") && !kind.startsWith(`${WARNING_ERROR_KIND}:`);
+}
+
+/**
+ * What an earlier version counted, by today's rules (#1883): 3.11 counted the
+ * callouts the summary now leaves out ({@link WITHHELD_CALLOUTS}), and every
+ * throw of an error with a sub key, which now counts once a day. A warning's
+ * kind has the same shape and still counts each time.
+ */
+function byTodaysRules<
+  T extends { callouts: ReadonlyArray<{ callout: string }>; errors: ReadonlyArray<{ kind: string; count: number }> },
+>(counts: T): T {
+  return {
+    ...counts,
+    callouts: counts.callouts.filter(({ callout }) => !WITHHELD_CALLOUTS.has(callout)),
+    errors: counts.errors.map((entry) => (isOncePerDay(entry.kind) ? { ...entry, count: 1 } : entry)),
+  };
+}
+
 /**
  * Read a stored file (one {@link usageFileProblem} accepted) into state,
  * every field on its own. Retired ids past their keep time are dropped as of
@@ -254,16 +295,16 @@ export function parseUsageFile(raw: Record<string, unknown>, today: string): Par
   const dropped: string[] = [];
   const queueRaw = raw.queue !== null && typeof raw.queue === "object" ? (raw.queue as Record<string, unknown>) : {};
   const installReports = reportsIn<InstallReportV1>(queueRaw.installReports, InstallReportV1Schema);
-  const sessionReports = reportsIn<QueuedSession>(queueRaw.sessionReports, QueuedSessionSchema);
+  const sessionReports = reportsIn<QueuedSession>(queueRaw.sessionReports, StoredQueuedSessionSchema);
 
   const state: UsageState = {
     installId: field(raw, "installId", InstallIdSchema.nullable(), null, dropped),
     // Entry by entry: one bad id must not cost Delete my data the others.
     retiredIds: pruneRetiredIds(entriesOf(raw, "retiredIds", RetiredIdSchema, dropped), today),
     pendingErase: [...new Set(entriesOf(raw, "pendingErase", InstallIdSchema, dropped))],
-    today: field(raw, "today", DayAggregateSchema.nullable(), null, dropped),
+    today: field(raw, "today", DayAggregateSchema.transform(byTodaysRules).nullable(), null, dropped),
     openSession: field(raw, "openSession", OpenSessionSchema.nullable(), null, dropped),
-    queue: { installReports: installReports.kept, sessionReports: sessionReports.kept },
+    queue: { installReports: installReports.kept.map(byTodaysRules), sessionReports: sessionReports.kept },
     traits: field(raw, "traits", TraitTalliesSchema, createTraitTallies(), dropped),
     lastSent: field(raw, "lastSent", LastSentSchema.nullable(), null, dropped),
     stoppedForVersion: field(raw, "stoppedForVersion", z.string().nullable(), null, dropped),

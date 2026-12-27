@@ -10,7 +10,14 @@ import {
   UsageEraseRequestSchema,
   UsageResponseSchema,
 } from "./envelope.js";
-import { AN_INSTALL_ID, validEnvelope, validInstallReport, validSessionReport } from "./test-fixtures.js";
+import {
+  AN_INSTALL_ID,
+  validEnvelope,
+  validEnvelopeV2,
+  validInstallReport,
+  validSessionReport,
+  validSessionReportV2,
+} from "./test-fixtures.js";
 
 const parses = (envelope: unknown): boolean => UsageEnvelopeSchema.safeParse(envelope).success;
 
@@ -32,8 +39,9 @@ describe("UsageEnvelopeSchema", () => {
     expect(parses({ schema: 1, installReports: [], sessionReports: [] })).toBe(true);
   });
 
-  it.each([2, 0, "1", undefined])("refuses schema %j", (schema) => {
+  it.each([3, 0, "1", undefined])("refuses schema %j", (schema) => {
     expect(parses({ ...validEnvelope(), schema })).toBe(false);
+    expect(parses({ ...validEnvelopeV2(), schema })).toBe(false);
   });
 
   it("refuses an unknown key", () => {
@@ -92,6 +100,35 @@ describe("UsageEnvelopeSchema", () => {
       schema: 1,
       installReports: Array.from({ length: MAX_INSTALL_REPORTS }, (_, index) => reportForDay(index)),
       sessionReports: Array.from({ length: MAX_SESSION_REPORTS }, () => validSessionReport()),
+    };
+
+    expect(parses(envelope)).toBe(true);
+    expect(new TextEncoder().encode(JSON.stringify(envelope)).length).toBeLessThan(ENVELOPE_PACKING_BYTES);
+  });
+});
+
+describe("UsageEnvelopeSchema, schema 2 (#1883)", () => {
+  it("accepts the valid fixture and returns it unchanged", () => {
+    expect(UsageEnvelopeSchema.parse(validEnvelopeV2())).toEqual(validEnvelopeV2());
+  });
+
+  it("refuses a session report of the other version, either way round", () => {
+    expect(parses({ ...validEnvelopeV2(), sessionReports: [validSessionReport()] })).toBe(false);
+    expect(parses({ ...validEnvelope(), sessionReports: [validSessionReportV2()] })).toBe(false);
+  });
+
+  it("refuses an unknown key and a second install, as schema 1 does", () => {
+    const other = { ...reportForDay(1), installId: uuid(7) };
+
+    expect(parses({ ...validEnvelopeV2(), requestId: "abc" })).toBe(false);
+    expect(parses({ ...validEnvelopeV2(), installReports: [reportForDay(0), other] })).toBe(false);
+  });
+
+  it("fits a full envelope of typical reports inside the packing size", () => {
+    const envelope = {
+      schema: 2,
+      installReports: Array.from({ length: MAX_INSTALL_REPORTS }, (_, index) => reportForDay(index)),
+      sessionReports: Array.from({ length: MAX_SESSION_REPORTS }, () => validSessionReportV2()),
     };
 
     expect(parses(envelope)).toBe(true);

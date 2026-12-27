@@ -21,7 +21,7 @@ import { EngineWarnings, IncidentFlags, type TelemetryData, TrkLoc } from "@irac
 import { describe, expect, it } from "vitest";
 
 import { createInitialState, type TranslatorState } from "../state.js";
-import { DAMAGE_DEBOUNCE_MS, DAMAGE_INCIDENT_GRACE_MS, diffDamage } from "./damage.js";
+import { DAMAGE_DEBOUNCE_MS, DAMAGE_INCIDENT_GRACE_MS, diffDamage as diffDamageStep } from "./damage.js";
 import { diffIncidents, INCIDENT_BURST_QUIET_MS } from "./incidents.js";
 import type { EmitFn, PendingEvent } from "./types.js";
 
@@ -30,6 +30,11 @@ function tick(overrides: Partial<TelemetryData> = {}): TelemetryData {
     EngineWarnings: 0,
     ...overrides,
   } as unknown as TelemetryData;
+}
+
+/** `diffDamage` as the translator calls it: told whether an incident burst is open. */
+function diffDamage(state: TranslatorState, telemetry: TelemetryData, now: number, emit: EmitFn<SimEventName>): void {
+  diffDamageStep(state, telemetry, now, emit, state.incidents.burstFirstAt > 0);
 }
 
 function collect(): { events: PendingEvent[]; emit: (e: PendingEvent) => void } {
@@ -253,7 +258,7 @@ describe("diffDamage — held behind an incident burst (issue #1211)", () => {
       tickEvents.push(e);
       all.push(e);
     };
-    diffIncidents(state, telemetry, now, emit);
+    diffIncidents(state.incidents, telemetry, now, emit);
     diffDamage(state, telemetry, now, emit);
 
     return tickEvents.map((e) => e.event);
