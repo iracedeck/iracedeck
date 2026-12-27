@@ -27,6 +27,14 @@ export function validSessionReport(): Record<string, unknown> {
   };
 }
 
+/** A race's schema 2 session report. */
+export function validSessionReportV2(): Record<string, unknown> {
+  return {
+    ...validSessionReport(),
+    raceEvents: { refuelStops: "1", tireStops: "none", incidents1x: "3+", incidents2x: "1-2", incidents4x: null },
+  };
+}
+
 export function validInstallReport(): Record<string, unknown> {
   return {
     installId: AN_INSTALL_ID,
@@ -95,6 +103,10 @@ export function validInstallReport(): Record<string, unknown> {
 
 export function validEnvelope(): Record<string, unknown> {
   return { schema: 1, installReports: [validInstallReport()], sessionReports: [validSessionReport()] };
+}
+
+export function validEnvelopeV2(): Record<string, unknown> {
+  return { schema: 2, installReports: [validInstallReport()], sessionReports: [validSessionReportV2()] };
 }
 
 /** Every plain object reachable from `value` (array entries included), with its path, the root first. */

@@ -40,7 +40,7 @@ import {
   type ReportableValues,
   scheduledLengthOf,
   type SessionLengthKey,
-  type SessionReportV1,
+  type SessionReportV2,
 } from "@iracedeck/usage-report";
 
 import {
@@ -62,6 +62,7 @@ import { deviceModelSlug } from "./device-model.js";
 import { type Clock, DAY_MS, utcDateOf, utcDateStart } from "./time.js";
 import { createTraitTallies, tallySession, type TraitTallies } from "./trait-tallies.js";
 import type { UsageSources } from "./types.js";
+import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
 
 /** The error kind prefix of a raised warning banner: `warning:<id>`, or `warning:other`. */
 export const WARNING_ERROR_KIND = "warning";
@@ -399,9 +400,13 @@ export class UsageRecorder implements UsageCounter {
     this.changed();
   }
 
-  /** A callout started on the Voice bus: its contract id when it is a known slug, otherwise `other`. */
+  /**
+   * A callout started on the Voice bus: its contract id when it is a known slug,
+   * otherwise `other`. One about an incident or a pit stop is not counted at
+   * all, not even as `other` ({@link WITHHELD_CALLOUTS}, #1883).
+   */
   callout(contractId: string): void {
-    if (!this.enabled) return;
+    if (!this.enabled || WITHHELD_CALLOUTS.has(contractId)) return;
 
     this.rollIfDayChanged();
 
@@ -419,15 +424,21 @@ export class UsageRecorder implements UsageCounter {
   /**
    * An error boundary's caught throw: counted as `name:subKey`, or `name` when
    * that is no valid error kind, or `other` when neither is.
+   *
+   * One with a sub key, a sim event or a step of the tick that reads one, counts
+   * once a day (#1883): a handler that fails on every pit stop would otherwise
+   * report the exact number of stops, which the session note says roughly. That
+   * it fails is what the summary is for.
    */
   boundaryReport(name: string, subKey?: string): void {
     if (!this.enabled) return;
 
     const full = subKey === undefined ? name : `${name}:${subKey}`;
+    const oncePerDay = subKey !== undefined;
 
-    if (ERROR_KIND_PATTERN.test(full)) this.countError(full);
-    else if (ERROR_KIND_PATTERN.test(name) && !name.includes(":")) this.countError(name);
-    else this.countError(OTHER);
+    if (ERROR_KIND_PATTERN.test(full)) this.countError(full, oncePerDay);
+    else if (ERROR_KIND_PATTERN.test(name) && !name.includes(":")) this.countError(name, oncePerDay);
+    else this.countError(OTHER, oncePerDay);
   }
 
   /** A warning banner raised: `warning:<id>` when the id is known, otherwise `warning:other`. */
@@ -485,7 +496,7 @@ export class UsageRecorder implements UsageCounter {
    * tallies. The scheduled tally is the bucket of the report's minutes
    * (`scheduledLengthOf`), the value the session's counts were keyed by.
    */
-  sessionReported(report: SessionReportV1): void {
+  sessionReported(report: SessionReportV2): void {
     if (!this.enabled) return;
 
     this.rollIfDayChanged();
@@ -547,10 +558,12 @@ export class UsageRecorder implements UsageCounter {
   // Internals
   // -------------------------------------------------------------------------
 
-  private countError(kind: string): void {
+  private countError(kind: string, oncePerDay = false): void {
     this.rollIfDayChanged();
 
     const entry = this.errorIndex.get(kind);
+
+    if (entry && oncePerDay) return;
 
     if (entry) entry.count += 1;
     else this.add(this.day.errors, this.errorIndex, kind, { kind, count: 1 });

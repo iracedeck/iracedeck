@@ -86,9 +86,9 @@ import { createFileSettingsStore, LOAD_ATTEMPTS, LOAD_RETRY_DELAY_MS, type Setti
 import {
   type InstallReportV1,
   MAX_ERASE_INSTALL_IDS,
-  type SessionReportV1,
-  USAGE_SCHEMA_VERSION,
-  type UsageEnvelopeV1,
+  type SessionReportV2,
+  USAGE_ERASE_SCHEMA_VERSION,
+  type UsageEnvelopeV2,
 } from "@iracedeck/usage-report";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -307,7 +307,7 @@ function withoutMinutes(report: InstallReportV1): Omit<InstallReportV1, "minutes
 }
 
 /** An envelope with its install reports {@link withoutMinutes}. */
-function envelopeWithoutMinutes(envelope: UsageEnvelopeV1): unknown {
+function envelopeWithoutMinutes(envelope: UsageEnvelopeV2): unknown {
   return { ...envelope, installReports: envelope.installReports.map(withoutMinutes) };
 }
 
@@ -803,7 +803,7 @@ class Service implements UsageDataService {
     this.persist();
   }
 
-  private sessionReported(report: SessionReportV1): void {
+  private sessionReported(report: SessionReportV2): void {
     if (!this.collecting()) return;
 
     // The capture hands on only a report inside the endpoint's window (and has
@@ -1336,7 +1336,7 @@ class Service implements UsageDataService {
 
       const batch = this.state.pendingErase.slice(0, MAX_ERASE_INSTALL_IDS);
       const outcome = await this.sender.sendErase(this.endpoint.endpoint.erase, {
-        schema: USAGE_SCHEMA_VERSION,
+        schema: USAGE_ERASE_SCHEMA_VERSION,
         installIds: batch,
       });
 

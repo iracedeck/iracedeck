@@ -120,7 +120,13 @@ import {
   readPairGap,
 } from "./diff/gaps.js";
 import { diffIncidentAhead } from "./diff/incident-ahead.js";
-import { COLLISION_CAR_VALUE_PAVEMENT, diffIncidents, resolveCollisionCarValue } from "./diff/incidents.js";
+import {
+  COLLISION_CAR_VALUE_PAVEMENT,
+  diffIncidents,
+  dropPendingIncident,
+  pendingIncident,
+  resolveCollisionCarValue,
+} from "./diff/incidents.js";
 import { diffLaps, tookChequeredAt } from "./diff/laps.js";
 import { createLeaderWhiteRearm, diffLeaderWhite } from "./diff/leader-white.js";
 import { diffLifecycle } from "./diff/lifecycle.js";
@@ -156,6 +162,7 @@ import { buildSnapshot as buildReadbackSnapshot, diffPitReadback } from "./diff/
 import { diffPitSpeeding } from "./diff/pit-speeding.js";
 import { diffPitStatus } from "./diff/pit-status.js";
 import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
+import { diffPitStopSummary } from "./diff/pit-stop-summary.js";
 import { createPitZoneClips, type PitZoneClips, recordPitZoneClips } from "./diff/pit-zone-clips.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
 import { diffRaceDistance } from "./diff/race-distance.js";
@@ -266,7 +273,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 84 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 85 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -3393,6 +3400,16 @@ function publishActiveStateTeardown(self: TranslatorInstance, telemetry: Telemet
     Object.assign(self.state.trafficPitExit, createTrafficPitExitState());
     publish(self, { event: "traffic.pitExitEnded", data: {} }, telemetry, now);
   }
+
+  // An incident still settling when the driver leaves the car, whose ticks the
+  // replay guard swallows, or when the session ends, is never announced; it did
+  // happen, so whoever counts incidents is told (issue #1883).
+  const incident = pendingIncident(self.state.incidents);
+
+  if (incident !== null) {
+    dropPendingIncident(self.state.incidents);
+    publish(self, { event: "incident.unannounced", data: incident }, telemetry, now);
+  }
 }
 
 function handleDisconnect(self: TranslatorInstance): void {
@@ -4446,8 +4463,9 @@ function handleLiveSteps(
   );
   // How the car reached its stall (issues #1108, #254): a drive-in or a
   // placement. Resolved ONCE per tick, from `diffPitLane`'s edges in `pending`,
-  // and handed to the diff that asks whether a stall visit is a pit stop. It has
-  // no fallback (#1559): when it throws, `diffTireWear` is skipped for the tick.
+  // and handed to the diffs that ask whether a stall visit is a pit stop. It has
+  // no fallback (#1559): when it throws, `diffTireWear` and `diffPitStopSummary`
+  // are skipped for the tick.
   const stallVisit = steps.requiredValue("updateStallVisit", () =>
     updateStallVisit(self.state.stallVisit, telemetry, pending, approachUnconfirmed),
   );
@@ -4460,6 +4478,11 @@ function handleLiveSteps(
     const visit = stallVisit.value;
 
     steps.live("diffTireWear", pending, () => diffTireWear(self.state, telemetry, emit, pending, visit));
+    // What the stop did (issue #1883), published behind the `pitLane.exited` of
+    // the same tick in `pending`.
+    steps.live("diffPitStopSummary", pending, () =>
+      diffPitStopSummary(self.state.pitStopSummary, telemetry, emit, pending, visit),
+    );
   }
 
   // The tire temperatures of the last stop (issue #254) — tracker-only, no
@@ -4474,9 +4497,11 @@ function handleLiveSteps(
     resolveCollisionCarValue(sessionInfo),
   );
   steps.live("diffIncidents", pending, () =>
-    diffIncidents(self.state, telemetry, now, emit, collisionCarValue, self.logger),
+    diffIncidents(self.state.incidents, telemetry, now, emit, collisionCarValue, self.logger),
   );
-  steps.live("diffDamage", pending, () => diffDamage(self.state, telemetry, now, emit));
+  steps.live("diffDamage", pending, () =>
+    diffDamage(self.state, telemetry, now, emit, self.state.incidents.burstFirstAt > 0),
+  );
   // Self-managed running order (issue #603). iRacing zeroes a car's
   // lc/dp/ts to -1 the instant it's NotInWorld and teleports dp on a tow, so
   // we maintain a per-car last-known on-track score ourselves and freeze cars

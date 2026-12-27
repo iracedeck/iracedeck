@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { INSTALL_REPORT_CAPS, InstallReportV1Schema, MINUTES_PER_DAY, SessionTalliesSchema } from "./install-report.js";
-import { SessionReportV1Schema } from "./session-report.js";
+import { SessionReportV2Schema } from "./session-report.js";
 import { leafKeys, plainObjectsIn, schemaKeyPaths, validInstallReport } from "./test-fixtures.js";
 import { NATIVE_ADDON_KINDS, REPORTED_MINUTES_STEP, SCHEDULED_LENGTHS, SESSION_KINDS } from "./vocabulary.js";
 
@@ -338,7 +338,7 @@ describe("InstallReportV1Schema", () => {
   describe("what it never holds", () => {
     it("has no track or car field at any depth", () => {
       const installKeys = leafKeys(schemaKeyPaths(InstallReportV1Schema));
-      const sessionKeys = leafKeys(schemaKeyPaths(SessionReportV1Schema));
+      const sessionKeys = leafKeys(schemaKeyPaths(SessionReportV2Schema));
 
       // Control: the same detector finds them on the session report.
       expect(sessionKeys.filter((key) => /track|car/i.test(key))).toEqual(["track", "car", "carClass"]);
@@ -347,12 +347,21 @@ describe("InstallReportV1Schema", () => {
       expect(installKeys.filter((key) => /track|car/i.test(key))).toEqual([]);
     });
 
+    it("has no incident, stop or race event field at any depth (#1883)", () => {
+      const raceEvent = /incident|stop|raceEvent/i;
+
+      // Control: the same detector finds them on the session report.
+      expect(leafKeys(schemaKeyPaths(SessionReportV2Schema)).filter((key) => raceEvent.test(key))).toHaveLength(6);
+      expect(leafKeys(schemaKeyPaths(InstallReportV1Schema)).filter((key) => raceEvent.test(key))).toEqual([]);
+    });
+
     it("tallies sessions with no event-type key", () => {
       const tallyKeys = leafKeys(schemaKeyPaths(SessionTalliesSchema));
 
       // Control: the detector finds the event type where it is.
-      expect(leafKeys(schemaKeyPaths(SessionReportV1Schema)).filter((key) => /event/i.test(key))).toEqual([
+      expect(leafKeys(schemaKeyPaths(SessionReportV2Schema)).filter((key) => /event/i.test(key))).toEqual([
         "eventType",
+        "raceEvents",
       ]);
       expect(tallyKeys).toEqual(expect.arrayContaining(["byKind", "kind", "byScheduled", "scheduled", "count"]));
       expect(tallyKeys.filter((key) => /event/i.test(key))).toEqual([]);

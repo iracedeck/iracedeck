@@ -73,11 +73,17 @@ export const DAMAGE_REPAIR_MASK = EngineWarnings.MandRepNeeded | EngineWarnings.
 /** The events {@link diffDamage} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const DAMAGE_EVENTS = ["damage.repairNeeded.raised"] as const satisfies readonly SimEventName[];
 
+/**
+ * `incidentBurstOpen` says whether an incident is being counted and not yet
+ * announced: `IncidentsState.burstFirstAt`, written by `diffIncidents` earlier
+ * on the same tick.
+ */
 export function diffDamage(
   state: TranslatorState,
   telemetry: TelemetryData,
   now: number,
   emit: EmitFn<(typeof DAMAGE_EVENTS)[number]>,
+  incidentBurstOpen: boolean,
 ): void {
   const current = ((telemetry.EngineWarnings ?? 0) & DAMAGE_REPAIR_MASK) !== 0;
 
@@ -94,12 +100,12 @@ export function diffDamage(
     return;
   }
 
-  settleDamageEdge(state, current, now);
-  releaseHeldDamage(state, current, now, emit);
+  settleDamageEdge(state, current, now, incidentBurstOpen);
+  releaseHeldDamage(state, current, now, emit, incidentBurstOpen);
 }
 
 /** Debounce the repair bits; a settled rising edge becomes held, a settled falling edge cancels it. */
-function settleDamageEdge(state: TranslatorState, current: boolean, now: number): void {
+function settleDamageEdge(state: TranslatorState, current: boolean, now: number, incidentBurstOpen: boolean): void {
   if (current === state.damageBaseline) {
     state.damagePendingAt = 0;
     state.damagePendingValue = current;
@@ -124,7 +130,7 @@ function settleDamageEdge(state: TranslatorState, current: boolean, now: number)
 
   if (current) {
     state.damageHeldAt = now;
-    state.damageHeldSawBurst = state.incidentBurstFirstAt > 0;
+    state.damageHeldSawBurst = incidentBurstOpen;
   } else {
     clearHeldDamage(state);
   }
@@ -136,10 +142,11 @@ function releaseHeldDamage(
   current: boolean,
   now: number,
   emit: EmitFn<(typeof DAMAGE_EVENTS)[number]>,
+  incidentBurstOpen: boolean,
 ): void {
   if (state.damageHeldAt === 0) return;
 
-  if (state.incidentBurstFirstAt > 0) {
+  if (incidentBurstOpen) {
     // A burst is open: this crash's incident is being counted. Wait for its
     // flush, which `diffIncidents` emits earlier on the same tick.
     state.damageHeldSawBurst = true;

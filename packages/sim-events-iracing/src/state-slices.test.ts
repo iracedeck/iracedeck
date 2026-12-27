@@ -46,6 +46,7 @@ import {
  * "Start settled (issue #1924)" (`startSettled`),
  * "Race distance (issue #1974)" (`raceDistance`),
  * "How the car reached its stall (issues #1108, #254)" (`stallVisit`),
+ * "What a pit stop did (issue #1883)" (`pitStopSummary`),
  * "Pit-stop position (issue #1756)" (`pitStopPosition`),
  * "Player's pit approach (issue #1728)" (`pitApproach`),
  * "Car pit places (issue #1926)" (`carPitPlace`),
@@ -59,6 +60,7 @@ import {
  * "Approaching traffic (issue #1113)" (`trafficArrival`),
  * "Incident ahead (issue #1978)" (`incidentAhead`),
  * "Fastest lap of the race (issue #1571)" (`fastestLap`),
+ * "Incidents / off-track" (`incidents`),
  * "Laps-of-fuel-left callouts (issue #838)" (`fuelCallout`) and "Track
  * sectors (issue #1573)" (`trackSectors`, `sectorStart`), whose only members are slices, the
  * `lapCrossing` slice under "Lap completion", and the `cornerName` slice under
@@ -185,20 +187,6 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "pitSpeedingActive",
     "pitSpeedingUnderLimitSince",
   ],
-  "Incidents / off-track": [
-    "lastIncidentCount",
-    "offTrackStartedAt",
-    "offTrackWarnedThisExcursion",
-    "materialHistory",
-    "offTrackPending",
-    "incidentTypeHistory",
-    "incidentChainTotal",
-    "incidentChainLatestAt",
-    "incidentBurstType",
-    "incidentBurstDelta",
-    "incidentBurstFirstAt",
-    "incidentBurstLatestAt",
-  ],
   "Damage (issue #489)": [
     "damageInitialized",
     "damageBaseline",
@@ -311,7 +299,6 @@ const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
   "caution.ts",
   "damage.ts",
   "gaps.ts",
-  "incidents.ts",
   "laps.ts",
   "leader-white.ts",
   "lifecycle.ts",
@@ -365,6 +352,8 @@ const SLICE_KEYS = [
   "startSettled",
   "raceDistance",
   "stallVisit",
+  "pitStopSummary",
+  "incidents",
   "pitStopPosition",
   "pitApproach",
   "carPitPlace",

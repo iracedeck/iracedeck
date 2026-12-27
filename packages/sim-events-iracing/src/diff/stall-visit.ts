@@ -30,7 +30,8 @@
  *
  *   1. `droveOnCircuit` — set on a tick the car is driving on the
  *      circuit, cleared when the driver is out of the car or the car is out of
- *      the world, untouched on pit road so it survives the drive down the lane.
+ *      the world, untouched on pit road so it survives the drive down the lane,
+ *      and on a tick that does not say either, which is no sign of having left.
  *   2. `pitLane.entered` — clears the flag when the car arrived on pit road
  *      already in its box: a tow or a teleport, never a drive-in.
  *   3. `pitStall.entered` — latches whether this stall visit is a drive-in.
@@ -103,8 +104,9 @@ export function updateStallVisit(
   const surface = telemetry.PlayerTrackSurface ?? TrkLoc.NotInWorld;
 
   // 1. Where the car came from. Pit-road ticks match neither branch, so the
-  //    flag rides unchanged from the circuit to the box.
-  if (!isOnTrack || surface === TrkLoc.NotInWorld) {
+  //    flag rides unchanged from the circuit to the box, and neither does a tick
+  //    with a reading missing (#1883).
+  if (telemetry.IsOnTrack === false || telemetry.PlayerTrackSurface === TrkLoc.NotInWorld) {
     slice.droveOnCircuit = false;
   } else if (isDrivingOnCircuit(telemetry)) {
     slice.droveOnCircuit = true;

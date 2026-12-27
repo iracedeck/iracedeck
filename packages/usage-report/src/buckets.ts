@@ -1,13 +1,14 @@
 /**
- * Length buckets, the scheduled minutes, the driven minutes and the lap limit
- * (spec §3): the one place a duration or a limit becomes a wire value, so the
- * client's scheduled, driven and session-length values cannot disagree about
- * an edge.
+ * Length buckets, the scheduled minutes, the driven minutes, the lap limit
+ * (spec §3) and the ranges of a race's stops and incidents (#1883): the one
+ * place a duration, a limit or a count becomes a wire value, so the client's
+ * scheduled, driven and session-length values cannot disagree about an edge.
  */
 import {
   DRIVEN_MINUTES_STEP,
   DRIVEN_NONE,
   type DrivenMinutes,
+  type IncidentRange,
   type LengthBucket,
   MAX_DRIVEN_MINUTES,
   MAX_SCHEDULED_LAPS,
@@ -16,6 +17,7 @@ import {
   SCHEDULED_MINUTES_STEP,
   type ScheduledLength,
   type ScheduledMinutes,
+  type StopRange,
 } from "./vocabulary.js";
 
 /** Each bucket's lower edge in seconds, longest first; a bucket holds `[edge, next edge)`. */
@@ -172,4 +174,20 @@ export function scheduledLapsOf(limits: ScheduledLimits): number | null {
   if (!isPositiveFinite(limits.scheduledLaps)) return null;
 
   return Math.min(MAX_SCHEDULED_LAPS, Math.max(1, Math.round(limits.scheduledLaps)));
+}
+
+/** How many stops of a race did something, as the session report says it (#1883). Expects a whole number of at least 0. */
+export function stopRangeOf(count: number): StopRange {
+  if (count >= 3) return "3+";
+
+  if (count === 2) return "2";
+
+  return count === 1 ? "1" : "none";
+}
+
+/** Roughly how many incidents of one value a race had, as the session report says it (#1883). Expects a whole number of at least 0. */
+export function incidentRangeOf(count: number): IncidentRange {
+  if (count >= 3) return "3+";
+
+  return count >= 1 ? "1-2" : "none";
 }

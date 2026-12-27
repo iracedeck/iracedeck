@@ -1,10 +1,11 @@
 import { silentLogger } from "@iracedeck/logger";
-import type { SessionReportV1 } from "@iracedeck/usage-report";
+import type { SessionReportV2 } from "@iracedeck/usage-report";
 import { describe, expect, it, vi } from "vitest";
 
 import { createDayAggregate, DayAggregateSchema } from "./day-aggregate.js";
 import type { ContextAppearance } from "./recorder.js";
 import { createFakeClock, createRecorder, NOON_MONDAY } from "./usage-fakes.test-support.js";
+import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
 
 const appearance = (overrides: Partial<ContextAppearance> = {}): ContextAppearance => ({
   context: "ctx-1",
@@ -17,7 +18,7 @@ const appearance = (overrides: Partial<ContextAppearance> = {}): ContextAppearan
   ...overrides,
 });
 
-const report = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => ({
+const report = (overrides: Partial<SessionReportV2> = {}): SessionReportV2 => ({
   week: "2026-11-30",
   sim: "iracing",
   eventType: "official",
@@ -29,6 +30,7 @@ const report = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => ({
   track: { id: "341", name: "Adelaide", config: "" },
   car: { id: "67" },
   carClass: "GT3",
+  raceEvents: null,
   ...overrides,
 });
 
@@ -82,17 +84,61 @@ describe("UsageRecorder — counts and the session length key", () => {
     ]);
   });
 
+  it("counts no callout of an incident or a pit stop, not even as `other`, in the catalog's list or not (#1883)", () => {
+    const withheld = [...WITHHELD_CALLOUTS];
+    const known = createRecorder(createFakeClock(), { calloutIds: [...withheld, "spotter.clear"] });
+    const unknown = createRecorder(createFakeClock());
+
+    for (const recorder of [known, unknown]) {
+      for (const id of withheld) recorder.callout(id);
+
+      expect(recorder.aggregate.callouts).toEqual([]);
+    }
+
+    // Control: the same recorder counts any other callout.
+    known.callout("spotter.clear");
+    expect(known.aggregate.callouts).toEqual([{ callout: "spotter.clear", length: "no-session", count: 1 }]);
+  });
+
+  it("counts an error that names a sim event or a step once a day, however often it threw (#1883)", () => {
+    const clock = createFakeClock();
+    const recorder = createRecorder(clock);
+    const fail = (): void => {
+      for (let i = 0; i < 3; i += 1) {
+        recorder.boundaryReport("event-bus", "pitStop.completed");
+        recorder.boundaryReport("translator-step", "diffIncidents");
+        // Named by its boundary alone, since its sub key is off-grammar: once too.
+        recorder.boundaryReport("translator-step", "bad sub key!");
+        // Control: one with nothing to name counts every time.
+        recorder.boundaryReport("sdk-controller");
+      }
+    };
+    const errors = [
+      { kind: "event-bus:pitStop.completed", count: 1 },
+      { kind: "translator-step:diffIncidents", count: 1 },
+      { kind: "translator-step", count: 1 },
+      { kind: "sdk-controller", count: 3 },
+    ];
+
+    fail();
+    expect(recorder.aggregate.errors).toEqual(errors);
+
+    clock.advance(24 * 60 * 60 * 1000);
+    fail();
+    expect(recorder.aggregate.errors).toEqual(errors);
+  });
+
   it("names a boundary report `name` or `name:subKey`, and anything off-grammar safely", () => {
     const recorder = createRecorder(createFakeClock());
 
     recorder.boundaryReport("sdk-controller");
-    recorder.boundaryReport("event-bus", "pitLane.entered");
+    recorder.boundaryReport("event-bus", "lap.completed");
     recorder.boundaryReport("translator-step", "bad sub key!");
     recorder.boundaryReport("Bad Name");
 
     expect(recorder.aggregate.errors).toEqual([
       { kind: "sdk-controller", count: 1 },
-      { kind: "event-bus:pitLane.entered", count: 1 },
+      { kind: "event-bus:lap.completed", count: 1 },
       { kind: "translator-step", count: 1 },
       { kind: "other", count: 1 },
     ]);

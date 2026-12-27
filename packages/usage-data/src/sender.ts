@@ -22,7 +22,7 @@
  *   throws. What an outcome does to the queue is the service's.
  */
 import { abortAfter, readCappedJson } from "@iracedeck/fetch-utils";
-import { type UsageEnvelopeV1, type UsageEraseRequestV1, UsageResponseSchema } from "@iracedeck/usage-report";
+import { type UsageEnvelopeV2, type UsageEraseRequestV1, UsageResponseSchema } from "@iracedeck/usage-report";
 
 import { isDevVersion } from "./version.js";
 
@@ -142,7 +142,7 @@ export interface UsageSenderOptions {
 
 /** Posts the two bodies. */
 export interface UsageSender {
-  sendReport(url: string, envelope: UsageEnvelopeV1): Promise<SendOutcome>;
+  sendReport(url: string, envelope: UsageEnvelopeV2): Promise<SendOutcome>;
   sendErase(url: string, request: UsageEraseRequestV1): Promise<SendOutcome>;
 }
 

@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import * as barrel from "./index.js";
 import * as testing from "./testing.js";
 import { describeContext } from "./with-usage-counting.js";
+import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
 
 /**
  * The barrel is the production surface the plugin consumes, and
- * `@iracedeck/usage-data/testing` the one function another package's test
- * needs (#1814). This file holds the two surfaces; that no production source
+ * `@iracedeck/usage-data/testing` what only another package's test needs
+ * (#1814, #1883). This file holds the two surfaces; that no production source
  * imports the entry is `scripts/testing-entries-test-only.test.mjs`'s.
  */
 describe("usage-data's entries", () => {
@@ -17,9 +18,11 @@ describe("usage-data's entries", () => {
     );
   });
 
-  it("the testing entry carries describeContext, the module's own, and the barrel does not", () => {
-    expect(Object.keys(testing)).toEqual(["describeContext"]);
+  it("the testing entry carries the modules' own describeContext and WITHHELD_CALLOUTS, and the barrel neither", () => {
+    expect(Object.keys(testing).sort()).toEqual(["WITHHELD_CALLOUTS", "describeContext"]);
     expect(testing.describeContext).toBe(describeContext);
+    expect(testing.WITHHELD_CALLOUTS).toBe(WITHHELD_CALLOUTS);
     expect(barrel).not.toHaveProperty("describeContext");
+    expect(barrel).not.toHaveProperty("WITHHELD_CALLOUTS");
   });
 });

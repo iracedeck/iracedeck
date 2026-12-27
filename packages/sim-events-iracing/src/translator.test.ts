@@ -4604,7 +4604,7 @@ describe("sim-events-iracing translator", () => {
       controller.__tick(telemetry({ PlayerCarMyIncidentCount: 1 }));
       expect(handler).toHaveBeenCalledTimes(1);
       const data = (handler.mock.calls[0]![0] as SimEventOf<"incident.occurred">).data;
-      expect(data).toEqual({ delta: 1, points: 1, type: "off-track" });
+      expect(data).toEqual({ delta: 1, points: 1, type: "off-track", replaces: null });
     });
 
     it("publishes incident.scored before incident.occurred on the same flush, each dispatched to completion (issue #1122)", () => {
@@ -4723,7 +4723,7 @@ describe("sim-events-iracing translator", () => {
       controller.__tick(telemetry({ PlayerCarMyIncidentCount: 4 }));
       expect(handler).toHaveBeenCalledTimes(1);
       const data = (handler.mock.calls[0]![0] as SimEventOf<"incident.occurred">).data;
-      expect(data).toEqual({ delta: 4, points: 4, type: "collision-car" });
+      expect(data).toEqual({ delta: 4, points: 4, type: "collision-car", replaces: null });
     });
 
     it("treats two incidents separated by more than the quiet window as separate emissions", () => {
@@ -4749,8 +4749,37 @@ describe("sim-events-iracing translator", () => {
       expect(handler).toHaveBeenCalledTimes(2);
       const first = (handler.mock.calls[0]![0] as SimEventOf<"incident.occurred">).data;
       const second = (handler.mock.calls[1]![0] as SimEventOf<"incident.occurred">).data;
-      expect(first).toEqual({ delta: 1, points: 1, type: "off-track" });
-      expect(second).toEqual({ delta: 4, points: 4, type: "collision-car" });
+      expect(first).toEqual({ delta: 1, points: 1, type: "off-track", replaces: null });
+      // Scored in full (+4), so a new incident, not the off-track grown worse (#1883).
+      expect(second).toEqual({ delta: 4, points: 4, type: "collision-car", replaces: null });
+    });
+
+    it.each([
+      ["leaving the car for the garage, whose ticks the replay guard swallows", { IsReplayPlaying: true }],
+      ["a session change", { SessionNum: 1 }],
+    ])("an incident still settling at %s is published unannounced, never as incident.occurred (#1883)", (_n, next) => {
+      vi.useFakeTimers();
+      const controller = createMockController();
+      const bus = getEventBus();
+      const heard: unknown[] = [];
+      bus.subscribe("incident.unannounced", ({ data }) => heard.push(data));
+      bus.subscribe("incident.occurred", ({ event }) => heard.push(event));
+      bus.subscribe("session.changed", ({ event }) => heard.push(event));
+      initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+
+      controller.__tick(telemetry({ PlayerCarMyIncidentCount: 0 }));
+      heard.length = 0;
+      controller.__tick(telemetry({ PlayerCarMyIncidentCount: 4, PlayerIncidents: IncidentFlags.RepCollisionWithCar }));
+      vi.advanceTimersByTime(500);
+      controller.__tick(telemetry({ PlayerCarMyIncidentCount: 4, ...next }));
+      vi.advanceTimersByTime(5_000);
+      controller.__tick(telemetry({ PlayerCarMyIncidentCount: 4, ...next }));
+
+      // Before the session change it belongs to the session it happened in.
+      expect(heard).toEqual([
+        { points: 4, replaces: null },
+        ...("SessionNum" in next ? ["session.changed"] : []),
+      ]);
     });
 
     it("suppresses incident.occurred when PlayerIncidents is zero or unknown", () => {
@@ -7814,6 +7843,58 @@ describe("sim-events-iracing translator", () => {
         expect(getCautionPhase()).toBe("none");
         expect(cautionEvents).toEqual([]);
       });
+    });
+  });
+
+  describe("what a pit stop did (issue #1883)", () => {
+    const LANE = { OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits, Speed: 15 };
+    const BOX = { OnPitRoad: true, PlayerCarInPitStall: true, PlayerTrackSurface: TrkLoc.InPitStall, Speed: 0 };
+
+    /** A stop taking fuel, one tick a second; `interrupt` replaces the tick in the middle of it. */
+    function drive(interrupt?: (tickAt: (s: number, o: Partial<TelemetryData>) => void) => void) {
+      vi.useFakeTimers();
+
+      const controller = createMockController();
+      const seen: Array<{ name: string; data: unknown; timestamp: number }> = [];
+
+      for (const name of ["pitLane.exited", "pitStop.completed"] as const) {
+        getEventBus().subscribe(name, (ev) => seen.push({ name, data: ev.data, timestamp: ev.timestamp }));
+      }
+
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+
+      const tickAt = (s: number, overrides: Partial<TelemetryData>): void => {
+        vi.setSystemTime(1_700_000_000_000 + s * 1000);
+        controller.__tick(telemetry(overrides));
+      };
+
+      tickAt(0, { FuelLevel: 3 });
+      tickAt(1, { FuelLevel: 3 });
+      tickAt(2, { ...LANE, FuelLevel: 3 });
+      tickAt(3, { ...BOX, FuelLevel: 3 });
+      interrupt?.(tickAt);
+      tickAt(6, { ...BOX, FuelLevel: 5 });
+      tickAt(7, { ...LANE, FuelLevel: 5 });
+      tickAt(8, { FuelLevel: 5 });
+
+      return seen;
+    }
+
+    it("publishes pitStop.completed right behind pitLane.exited, on the same tick", () => {
+      const seen = drive();
+
+      expect(seen.map((e) => e.name)).toEqual(["pitLane.exited", "pitStop.completed"]);
+      expect(seen[1]!.data).toEqual({ refuelled: true, tiresChanged: false });
+      expect(seen[1]!.timestamp).toBe(seen[0]!.timestamp);
+    });
+
+    it("publishes nothing for a stop a replay was opened in", () => {
+      const seen = drive((tickAt) => {
+        tickAt(3.5, { ...BOX, FuelLevel: 3, IsReplayPlaying: true });
+        tickAt(5, { ...BOX, FuelLevel: 3 });
+      });
+
+      expect(seen.map((e) => e.name)).toEqual(["pitLane.exited"]);
     });
   });
 

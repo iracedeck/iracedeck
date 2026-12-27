@@ -30,10 +30,12 @@ describe("the real list, reports and Privacy page", () => {
 });
 
 describe("a planted addition", () => {
-  // The session report with one field more, read from the schema as the real one is.
+  // What 3.11.0 shipped and a session report with one field more, read from the
+  // schema as the real one is. Not today's fields: the real additions would
+  // each need an entry here too.
   const planted = [
     ...new Set([
-      ...FIELDS,
+      ...BASELINE_FIELDS,
       ...schemaKeyPaths(SessionReportV1Schema.extend({ refuelStops: CountSchema }), "sessionReports"),
     ]),
   ];

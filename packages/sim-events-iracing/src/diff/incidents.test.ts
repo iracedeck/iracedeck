@@ -1,7 +1,7 @@
 import { IncidentFlags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { createInitialState } from "../state.js";
+import { createIncidentsState } from "../state.js";
 import {
   classifyIncident,
   COLLISION_CAR_VALUE_DIRT,
@@ -69,7 +69,9 @@ function collect(): { events: PendingEvent[]; emit: (e: PendingEvent) => void } 
   return { events, emit: (e) => events.push(e) };
 }
 
-function occurred(events: PendingEvent[]): Array<{ delta: number; points: number; type: string }> {
+function occurred(
+  events: PendingEvent[],
+): Array<{ delta: number; points: number; type: string; replaces: number | null }> {
   return events.filter((e) => e.event === "incident.occurred").map((e) => e.data as never);
 }
 
@@ -92,12 +94,12 @@ describe("incidentTypeValue / resolveCollisionCarValue", () => {
 });
 
 describe("diffIncidents — type-value announcements (issue #938)", () => {
-  function seed(state: ReturnType<typeof createInitialState>, emit: (e: PendingEvent) => void): void {
+  function seed(state: ReturnType<typeof createIncidentsState>, emit: (e: PendingEvent) => void): void {
     diffIncidents(state, tick(), 1_000, emit);
   }
 
   it("replays capture sequence B: a slow escalation announces the collision's full value", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -105,7 +107,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
     diffIncidents(state, tick({ PlayerIncidents: IncidentFlags.RepOffTrack | IncidentFlags.PenOneX }), 2_000, emit);
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 2_033, emit);
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 2_033 + INCIDENT_BURST_QUIET_MS, emit);
-    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track" }]);
+    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track", replaces: null }]);
 
     // Collision with a car 4.1 s later — a new burst, but the spoken value is
     // the TYPE's value (4x), never the marginal +3 the count moved by.
@@ -119,13 +121,13 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 4 }), 6_133 + INCIDENT_BURST_QUIET_MS, emit);
 
     expect(occurred(events)).toEqual([
-      { delta: 1, points: 1, type: "off-track" },
-      { delta: 3, points: 4, type: "collision-car" },
+      { delta: 1, points: 1, type: "off-track", replaces: null },
+      { delta: 3, points: 4, type: "collision-car", replaces: 1 },
     ]);
   });
 
   it("replays capture sequence C: an untyped increment is kept and a late byte retypes the burst", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -141,11 +143,11 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
     );
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 2 }), 3_033 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 2, points: 2, type: "out-of-control" }]);
+    expect(occurred(events)).toEqual([{ delta: 2, points: 2, type: "out-of-control", replaces: null }]);
   });
 
   it("does not retype the burst from a byte beyond the late-type window", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -161,11 +163,11 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
     );
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 4_500, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track" }]);
+    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track", replaces: null }]);
   });
 
   it("does not let a lesser late byte downgrade an already-typed burst", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -182,11 +184,11 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
     );
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 4 }), 2_133 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 4, points: 4, type: "collision-car" }]);
+    expect(occurred(events)).toEqual([{ delta: 4, points: 4, type: "collision-car", replaces: null }]);
   });
 
   it("keeps the worst type when a lighter incident coalesces after a heavier one", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -204,11 +206,11 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 3 }), 3_033, emit);
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 3 }), 3_033 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 3, points: 2, type: "collision-world" }]);
+    expect(occurred(events)).toEqual([{ delta: 3, points: 2, type: "collision-world", replaces: null }]);
   });
 
   it("holds the hard-cap flush open for a trailing report byte", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -238,12 +240,15 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
     );
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 4 }), 5_200, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 4, points: 4, type: "collision-car" }]);
+    expect(occurred(events)).toEqual([{ delta: 4, points: 4, type: "collision-car", replaces: null }]);
   });
 
   it("announces the discipline-resolved collision-car value", () => {
-    const run = (collisionCarValue: number, count: number): Array<{ delta: number; points: number; type: string }> => {
-      const state = createInitialState();
+    const run = (
+      collisionCarValue: number,
+      count: number,
+    ): Array<{ delta: number; points: number; type: string; replaces: number | null }> => {
+      const state = createIncidentsState();
       const { events, emit } = collect();
       diffIncidents(state, tick(), 1_000, emit, collisionCarValue);
       diffIncidents(
@@ -265,14 +270,16 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
       return occurred(events);
     };
 
-    expect(run(COLLISION_CAR_VALUE_DIRT, 2)).toEqual([{ delta: 2, points: 2, type: "collision-car" }]);
-    expect(run(COLLISION_CAR_VALUE_PAVEMENT, 4)).toEqual([{ delta: 4, points: 4, type: "collision-car" }]);
+    expect(run(COLLISION_CAR_VALUE_DIRT, 2)).toEqual([{ delta: 2, points: 2, type: "collision-car", replaces: null }]);
+    expect(run(COLLISION_CAR_VALUE_PAVEMENT, 4)).toEqual([
+      { delta: 4, points: 4, type: "collision-car", replaces: null },
+    ]);
     // A pavement car collision the count scored as only 2 is not a 4x (#1122).
     expect(run(COLLISION_CAR_VALUE_PAVEMENT, 2)).toEqual([]);
   });
 
   it("never types a counted burst with a 0x contact byte (#1122)", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -284,7 +291,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("keeps an untyped-only burst silent", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -295,7 +302,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("announces two separated off-tracks independently", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -312,13 +319,13 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 2 }), 7_033 + INCIDENT_BURST_QUIET_MS, emit);
 
     expect(occurred(events)).toEqual([
-      { delta: 1, points: 1, type: "off-track" },
-      { delta: 1, points: 1, type: "off-track" },
+      { delta: 1, points: 1, type: "off-track", replaces: null },
+      { delta: 1, points: 1, type: "off-track", replaces: null },
     ]);
   });
 
   it("clears the pending burst on pit-lane entry", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -352,12 +359,12 @@ describe("isTypeConsistent (issue #1122)", () => {
 });
 
 describe("diffIncidents — the count bounds the type (issue #1122)", () => {
-  function seed(state: ReturnType<typeof createInitialState>, emit: (e: PendingEvent) => void): void {
+  function seed(state: ReturnType<typeof createIncidentsState>, emit: (e: PendingEvent) => void): void {
     diffIncidents(state, tick(), 1_000, emit);
   }
 
   it("the reported bug: a stale car-collision byte does not type a later +1 off-track", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -375,12 +382,12 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     );
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 2_833 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track" }]);
+    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track", replaces: null }]);
   });
 
   it("keeps an off-track byte that a later contact byte lands on top of before the increment", () => {
     for (const contact of [IncidentFlags.RepContactWithCar, IncidentFlags.RepCollisionWithCar]) {
-      const state = createInitialState();
+      const state = createIncidentsState();
       const { events, emit } = collect();
       seed(state, emit);
 
@@ -391,12 +398,12 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
       diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 2_190, emit);
       diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 2_190 + INCIDENT_BURST_QUIET_MS, emit);
 
-      expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track" }]);
+      expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track", replaces: null }]);
     }
   });
 
   it("does not let a same-tick collision byte type a fresh +1", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -409,11 +416,11 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     );
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 2_190 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track" }]);
+    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track", replaces: null }]);
   });
 
   it("stays silent for a contact byte followed by quiet, and after it for an untyped +1", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -427,7 +434,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("does not adopt a late byte the count contradicts", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -441,11 +448,11 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     );
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 2_223 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track" }]);
+    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track", replaces: null }]);
   });
 
   it("still announces a fresh 4x car collision", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -453,11 +460,11 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 4 }), 2_108, emit);
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 4 }), 2_108 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 4, points: 4, type: "collision-car" }]);
+    expect(occurred(events)).toEqual([{ delta: 4, points: 4, type: "collision-car", replaces: null }]);
   });
 
   it("does not chain an escalation past the sequence gap", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -476,11 +483,11 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 4 }), later + 108 + INCIDENT_BURST_QUIET_MS, emit);
 
     // Only the off-track: a +3 outside the chain cannot be a 4x.
-    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track" }]);
+    expect(occurred(events)).toEqual([{ delta: 1, points: 1, type: "off-track", replaces: null }]);
   });
 
   it("types an increment with the worst consistent byte, not the latest", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -489,11 +496,11 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 2 }), 2_200, emit);
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 2 }), 2_200 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 2, points: 2, type: "collision-world" }]);
+    expect(occurred(events)).toEqual([{ delta: 2, points: 2, type: "collision-world", replaces: null }]);
   });
 
   it("resets the chain when the count goes down", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 5 }), 1_000, emit);
     diffIncidents(
@@ -504,7 +511,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     );
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 8 }), 2_100, emit);
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 8 }), 2_100 + INCIDENT_BURST_QUIET_MS, emit);
-    expect(occurred(events)).toEqual([{ delta: 3, points: 1, type: "off-track" }]);
+    expect(occurred(events)).toEqual([{ delta: 3, points: 1, type: "off-track", replaces: null }]);
 
     // New session: the count drops to 0 with the car on track, then a stale
     // collision byte and a +1 inside the old chain's gap.
@@ -513,11 +520,11 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 6_000, emit);
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 6_000 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 3, points: 1, type: "off-track" }]);
+    expect(occurred(events)).toEqual([{ delta: 3, points: 1, type: "off-track", replaces: null }]);
   });
 
   it("resets the chain on pit-lane entry", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -534,7 +541,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 4 }), 5_100, emit);
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 4 }), 5_100 + INCIDENT_BURST_QUIET_MS, emit);
 
-    expect(occurred(events)).toEqual([{ delta: 2, points: 2, type: "collision-world" }]);
+    expect(occurred(events)).toEqual([{ delta: 2, points: 2, type: "collision-world", replaces: null }]);
   });
 });
 
@@ -544,12 +551,12 @@ function incidentEmits(events: PendingEvent[]): Array<{ event: string; data: unk
 }
 
 describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)", () => {
-  function seed(state: ReturnType<typeof createInitialState>, emit: (e: PendingEvent) => void): void {
+  function seed(state: ReturnType<typeof createIncidentsState>, emit: (e: PendingEvent) => void): void {
     diffIncidents(state, tick(), 1_000, emit);
   }
 
   it("emits incident.scored, and not incident.occurred, for a counted burst no byte could type", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -563,7 +570,7 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
   });
 
   it("emits both for a typed burst, incident.scored first", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -576,12 +583,12 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
     // contracts hear the second.
     expect(incidentEmits(events)).toEqual([
       { event: "incident.scored", data: { delta: 1 } },
-      { event: "incident.occurred", data: { delta: 1, points: 1, type: "off-track" } },
+      { event: "incident.occurred", data: { delta: 1, points: 1, type: "off-track", replaces: null } },
     ]);
   });
 
   it("carries the burst's whole accumulated delta", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -598,12 +605,12 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
 
     expect(incidentEmits(events)).toEqual([
       { event: "incident.scored", data: { delta: 4 } },
-      { event: "incident.occurred", data: { delta: 4, points: 4, type: "collision-car" } },
+      { event: "incident.occurred", data: { delta: 4, points: 4, type: "collision-car", replaces: null } },
     ]);
   });
 
   it("emits nothing while the count does not move, whatever the report byte says", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -616,7 +623,7 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
   });
 
   it("is cleared by pit-lane entry without emitting", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -625,5 +632,221 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 1 }), 6_000, emit);
 
     expect(incidentEmits(events)).toEqual([]);
+  });
+});
+
+describe("diffIncidents — what an announcement takes the place of (issue #1883)", () => {
+  /** Drives counts and report bytes; `flushAt` leaves the burst quiet long enough to announce. */
+  function drive() {
+    const state = createIncidentsState();
+    const { events, emit } = collect();
+    let count = 0;
+
+    diffIncidents(state, tick(), 1_000, emit);
+
+    return {
+      /** The count moves by `delta` at `at` with `byte` on the same tick, and the burst flushes. */
+      score(at: number, delta: number, byte: number, dirt = false): void {
+        const value = dirt ? COLLISION_CAR_VALUE_DIRT : COLLISION_CAR_VALUE_PAVEMENT;
+
+        count += delta;
+        diffIncidents(state, tick({ PlayerCarMyIncidentCount: count, PlayerIncidents: byte }), at, emit, value);
+        diffIncidents(state, tick({ PlayerCarMyIncidentCount: count }), at + INCIDENT_BURST_QUIET_MS, emit, value);
+      },
+      /** As `score`, without the flush: the incident is still settling. */
+      count(at: number, delta: number, byte: number, dirt = false): void {
+        const value = dirt ? COLLISION_CAR_VALUE_DIRT : COLLISION_CAR_VALUE_PAVEMENT;
+
+        count += delta;
+        diffIncidents(state, tick({ PlayerCarMyIncidentCount: count, PlayerIncidents: byte }), at, emit, value);
+      },
+      tick(at: number, overrides: Record<string, unknown>): void {
+        diffIncidents(state, tick({ PlayerCarMyIncidentCount: count, ...overrides }), at, emit);
+      },
+      resetCount(at: number): void {
+        count = 0;
+        diffIncidents(state, tick(), at, emit);
+      },
+      unannounced: () => events.filter((e) => e.event === "incident.unannounced").map((e) => e.data),
+      announced: () => occurred(events).map(({ points, replaces }) => ({ points, replaces })),
+    };
+  }
+
+  it("names the last announced value at every step of one incident", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.score(5_000, 1, IncidentFlags.RepCollisionWithWorld);
+    d.score(8_000, 2, IncidentFlags.RepCollisionWithCar);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 2, replaces: 1 },
+      { points: 4, replaces: 2 },
+    ]);
+  });
+
+  it("replaces nothing when the first step was never announced", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepNoReport);
+    d.score(5_000, 3, IncidentFlags.RepCollisionWithCar);
+
+    expect(d.announced()).toEqual([{ points: 4, replaces: null }]);
+  });
+
+  it("a worse incident the sim scored in full is a new one: 1x, then +4 for a 4x", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.score(8_000, 4, IncidentFlags.RepCollisionWithCar);
+    // And one more step short of its own value grows the 1x that follows it.
+    d.score(14_000, 1, IncidentFlags.RepOffTrack);
+    d.score(17_000, 1, IncidentFlags.RepCollisionWithWorld);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 4, replaces: null },
+      { points: 1, replaces: null },
+      { points: 2, replaces: 1 },
+    ]);
+  });
+
+  it("counts the steps that were not announced as movement: 1x, an untyped +1, then +2 to 4x", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.score(5_000, 1, IncidentFlags.RepNoReport);
+    d.score(8_000, 2, IncidentFlags.RepCollisionWithCar);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 4, replaces: 1 },
+    ]);
+  });
+
+  it.each([
+    ["the car", { IsOnTrack: false }],
+    ["the track for pit road", { OnPitRoad: true }],
+  ])("leaving %s before an incident settled says so unannounced, once, and starts afresh", (_name, left) => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.count(5_000, 3, IncidentFlags.RepCollisionWithCar);
+    d.tick(5_500, left);
+    d.tick(5_600, left);
+    d.score(8_000, 2, IncidentFlags.RepCollisionWithWorld);
+
+    expect(d.unannounced()).toEqual([{ points: 4, replaces: 1 }]);
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 2, replaces: null },
+    ]);
+  });
+
+  it("a count that drops while an incident settles announces it there, and what follows is measured afresh", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.count(5_000, 3, IncidentFlags.RepCollisionWithCar);
+    d.resetCount(5_200);
+    // Inside what would have been the same burst, and the same chain.
+    d.score(5_400, 2, IncidentFlags.RepCollisionWithWorld);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 4, replaces: 1 },
+      { points: 2, replaces: null },
+    ]);
+    expect(d.unannounced()).toEqual([]);
+  });
+
+  it("values an unannounced heavy car contact as the track does: 2x on dirt", () => {
+    const d = drive();
+
+    d.count(2_000, 2, IncidentFlags.RepCollisionWithCar, true);
+    d.tick(2_500, { IsOnTrack: false });
+
+    expect(d.unannounced()).toEqual([{ points: 2, replaces: null }]);
+  });
+
+  it("leaving with nothing pending, or a burst whose type the sim never said, says nothing", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.tick(5_000, { IsOnTrack: false });
+    d.count(6_000, 1, IncidentFlags.RepNoReport);
+    d.tick(6_500, { IsOnTrack: false });
+
+    expect(d.unannounced()).toEqual([]);
+  });
+
+  it("goes by what was announced, not by how the count moved: +3 announced as 2x, then +1 to 4x", () => {
+    const d = drive();
+
+    d.score(2_000, 3, IncidentFlags.RepCollisionWithWorld);
+    d.score(5_000, 1, IncidentFlags.RepCollisionWithCar);
+
+    expect(d.announced()).toEqual([
+      { points: 2, replaces: null },
+      { points: 4, replaces: 2 },
+    ]);
+  });
+
+  it("calls an equal or lower value a new incident: the sim scored it on its own", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.score(7_000, 1, IncidentFlags.RepOffTrack);
+    d.score(12_000, 3, IncidentFlags.RepCollisionWithCar);
+    d.score(17_000, 1, IncidentFlags.RepOffTrack);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 1, replaces: null },
+      { points: 4, replaces: 1 },
+      { points: 1, replaces: null },
+    ]);
+  });
+
+  it("forgets the announced value when the sequence gap ends the chain", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    d.score(2_000 + INCIDENT_SEQUENCE_GAP_MS + 1, 4, IncidentFlags.RepCollisionWithCar);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 4, replaces: null },
+    ]);
+  });
+
+  it.each([
+    ["the pit road", (d: ReturnType<typeof drive>) => d.tick(4_000, { OnPitRoad: true })],
+    ["leaving the track", (d: ReturnType<typeof drive>) => d.tick(4_000, { IsOnTrack: false })],
+    ["a count that went down", (d: ReturnType<typeof drive>) => d.resetCount(4_000)],
+  ])("forgets the announced value at %s", (_name, between) => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack);
+    between(d);
+    d.score(5_000, 4, IncidentFlags.RepCollisionWithCar);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 4, replaces: null },
+    ]);
+  });
+
+  it("follows a dirt car contact, worth 2, the same way", () => {
+    const d = drive();
+
+    d.score(2_000, 1, IncidentFlags.RepOffTrack, true);
+    d.score(5_000, 1, IncidentFlags.RepCollisionWithCar, true);
+
+    expect(d.announced()).toEqual([
+      { points: 1, replaces: null },
+      { points: 2, replaces: 1 },
+    ]);
   });
 });

@@ -6,9 +6,9 @@
 import { GlobalSettingsSchema } from "@iracedeck/settings";
 import {
   type InstallReportV1,
-  type SessionReportV1,
-  SessionReportV1Schema,
-  type UsageEnvelopeV1,
+  type SessionReportV2,
+  SessionReportV2Schema,
+  type UsageEnvelopeV2,
 } from "@iracedeck/usage-report";
 
 import { createDayAggregate, type DayAggregate } from "./day-aggregate.js";
@@ -217,8 +217,8 @@ export function aSealedReport(date: string, installId: string, presses = 1): Ins
 }
 
 /** A valid session report. */
-export function aSessionReport(overrides: Partial<SessionReportV1> = {}): SessionReportV1 {
-  return SessionReportV1Schema.parse({
+export function aSessionReport(overrides: Partial<SessionReportV2> = {}): SessionReportV2 {
+  return SessionReportV2Schema.parse({
     week: "2026-11-23",
     sim: "iracing",
     eventType: "official",
@@ -230,6 +230,7 @@ export function aSessionReport(overrides: Partial<SessionReportV1> = {}): Sessio
     track: { id: "341", name: "Adelaide Street Circuit", config: "" },
     car: { id: "67" },
     carClass: "GT3",
+    raceEvents: null,
     ...overrides,
   });
 }
@@ -246,7 +247,7 @@ export interface FakeFetch {
   /** What the next requests answer, in order; the last one repeats. */
   answers: Array<() => Response | Promise<Response>>;
   /** The envelopes of the report requests. */
-  reports(): UsageEnvelopeV1[];
+  reports(): UsageEnvelopeV2[];
   /** The install ids of the erase requests. */
   erases(): string[][];
 }
@@ -272,7 +273,7 @@ export function createFakeFetch(answers: Array<() => Response | Promise<Response
       return answer();
     }) as typeof fetch,
     reports: () =>
-      fake.requests.filter((r) => r.url.endsWith("/api/usage/report")).map((r) => r.body as UsageEnvelopeV1),
+      fake.requests.filter((r) => r.url.endsWith("/api/usage/report")).map((r) => r.body as UsageEnvelopeV2),
     erases: () =>
       fake.requests
         .filter((r) => r.url.endsWith("/api/usage/erase"))

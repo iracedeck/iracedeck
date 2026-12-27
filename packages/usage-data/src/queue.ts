@@ -28,10 +28,10 @@ import {
   isInDateWindow,
   MAX_INSTALL_REPORTS,
   MAX_SESSION_REPORTS,
-  type SessionReportV1,
+  type SessionReportV2,
   sessionWeekWindow,
-  USAGE_SCHEMA_VERSION,
-  type UsageEnvelopeV1,
+  USAGE_REPORT_SCHEMA_VERSION,
+  type UsageEnvelopeV2,
 } from "@iracedeck/usage-report";
 
 import { addDays } from "./time.js";
@@ -42,7 +42,7 @@ export const QUEUE_MAX_AGE_DAYS = 8;
 /** A session report and the UTC day it was queued on. */
 export interface QueuedSession {
   readonly queuedOn: string;
-  readonly report: SessionReportV1;
+  readonly report: SessionReportV2;
 }
 
 /** What waits to be sent. */
@@ -105,7 +105,7 @@ export function queueInstallReport(queue: UsageQueue, report: InstallReportV1, t
 }
 
 /** `queue` with a closed session's report added, capped for `today`: one whose week the endpoint would not take is never queued. */
-export function queueSessionReport(queue: UsageQueue, report: SessionReportV1, today: string): UsageQueue {
+export function queueSessionReport(queue: UsageQueue, report: SessionReportV2, today: string): UsageQueue {
   return applyQueueCaps(
     { installReports: queue.installReports, sessionReports: [...queue.sessionReports, { queuedOn: today, report }] },
     today,
@@ -119,7 +119,7 @@ export function dropInstallReports(queue: UsageQueue): UsageQueue {
 
 /** What one send takes from the queue. */
 export interface PackedEnvelope {
-  readonly envelope: UsageEnvelopeV1;
+  readonly envelope: UsageEnvelopeV2;
   /** The queued install reports in the envelope (the queue's own objects). */
   readonly installReports: readonly InstallReportV1[];
   /** The queued session entries in the envelope (the queue's own objects). */
@@ -132,7 +132,7 @@ const utf8Bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(v
 
 /** The encoded size of an envelope with no reports. */
 const EMPTY_ENVELOPE_BYTES = utf8Bytes({
-  schema: USAGE_SCHEMA_VERSION,
+  schema: USAGE_REPORT_SCHEMA_VERSION,
   installReports: [],
   sessionReports: [],
 });
@@ -190,7 +190,7 @@ export function packEnvelope(queue: UsageQueue, maxBytes: number = ENVELOPE_PACK
 
   return {
     envelope: {
-      schema: USAGE_SCHEMA_VERSION,
+      schema: USAGE_REPORT_SCHEMA_VERSION,
       installReports: [...installReports],
       sessionReports: sessionReports.map((entry) => entry.report),
     },
