@@ -487,19 +487,20 @@ describe("the closing-car lines", () => {
       expect(sayAfterWaiting(beside("ahead", 3, "closing"))).toHaveLength(4);
     });
 
-    it("comes back after a cut while it is ahead, whatever the gap does, and not from behind", () => {
-      const sayCut = (approachId: number, side: "ahead" | "behind"): string[] => {
+    it("comes back after a cut while it is ahead and not pulling away", () => {
+      const sayCut = (approachId: number, side: "ahead" | "behind", trend: GapTrendDirection = "steady"): string[] => {
         neighbors = beside("ahead", approachId, "closing");
         publish(other({ approachId }));
         startSpeaking();
         fire("test.spotter");
-        neighbors = beside(side, approachId, "steady");
+        neighbors = beside(side, approachId, trend);
 
         return heard().slice(2);
       };
 
       expect(sayCut(3, "ahead")).toHaveLength(4);
       expect(sayCut(4, "behind")).toEqual([]);
+      expect(sayCut(5, "ahead", "opening")).toEqual([]);
     });
   });
 

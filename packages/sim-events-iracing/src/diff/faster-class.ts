@@ -38,7 +38,8 @@
  * is held back rather than called. It is judged again each tick, so it is
  * called after all if the car it follows drops out. When it takes the lead of
  * the group, the first call already made counts as its own. If the car it
- * passes has had its last call, there is nothing to take over: it is new.
+ * passes has had its last call, or has fallen back
+ * ({@link FASTER_CLASS_FALLEN_BACK_S}), there is nothing to take over: it is new.
  * The last call is per car, but one that comes due within
  * {@link FASTER_CLASS_LAST_CALL_REPEAT_S} of another is covered by that one, for
  * good.
@@ -115,6 +116,13 @@ export const FASTER_CLASS_CALL_SPACING_S = 3;
 
 /** How close (s) behind the car ahead of it a car is part of the same group. */
 export const FASTER_CLASS_GROUP_S = 3;
+
+/**
+ * A called car that has been neither within reach nor closing for this long (s)
+ * has fallen back, after a spin for example: nothing more is said about it, and
+ * its call counts for no other car, until it comes again.
+ */
+export const FASTER_CLASS_FALLEN_BACK_S = 5;
 
 /** How often (s) a gap is kept to measure the closing on. */
 const TRACE_STEP_S = 1;
@@ -219,7 +227,7 @@ export function diffFasterClass(
   /**
    * Another car's last call is due before a first one would be over, or that
    * car is just ahead of this one and too close for a first call itself: the
-   * driver would take its last call as about this one.
+   * driver would take its last call, if that comes first, as about this one.
    */
   const isLastCallNear = (self: FasterCarBehind): boolean =>
     fasterBehind.some((car) => {
@@ -233,13 +241,14 @@ export function diffFasterClass(
         (approaches.get(car.carIdx)!.lastCallIn < FASTER_CLASS_FIRST_CALL_SPACING_S ||
           (memory.firstCallId === null &&
             car.gapSeconds < FASTER_CLASS_FIRST_CALL_MIN_GAP_S &&
-            self.gapSeconds - car.gapSeconds <= FASTER_CLASS_GROUP_S))
+            self.gapSeconds - car.gapSeconds <= FASTER_CLASS_GROUP_S &&
+            approaches.get(car.carIdx)!.lastCallIn <= approaches.get(self.carIdx)!.lastCallIn))
       );
     });
 
   handOverLead(slice, fasterBehind);
 
-  const toldId = lastToldId(slice, fasterBehind);
+  const toldId = lastToldId(slice, fasterBehind, now);
 
   // Nearest first, so a group is judged from its leader.
   for (const car of fasterBehind) {
@@ -280,6 +289,7 @@ export function diffFasterClass(
       call(car, "first", memory.firstCallId);
     } else if (
       memory.said !== null &&
+      isComing(memory, now) &&
       // Only about the car of the latest first call: the driver takes "one car in between" as about that one.
       memory.firstCallId === toldId &&
       now >= slice.quietUntil &&
@@ -292,12 +302,17 @@ export function diffFasterClass(
   }
 }
 
+/** Whether a car is still on its way ({@link FASTER_CLASS_FALLEN_BACK_S}). */
+function isComing({ comingAt }: FasterClassCarMemory, now: number): boolean {
+  return now - comingAt <= FASTER_CLASS_FALLEN_BACK_S;
+}
+
 /** The latest first call about a car that is still on its way; null = none. */
-function lastToldId(slice: FasterClassState, fasterBehind: readonly FasterCarBehind[]): number | null {
+function lastToldId(slice: FasterClassState, fasterBehind: readonly FasterCarBehind[], now: number): number | null {
   const ids = fasterBehind.flatMap(({ carIdx }) => {
     const memory = slice.cars[carIdx];
 
-    return memory?.said && !memory.lastCalled ? (memory.firstCallId ?? []) : [];
+    return memory?.said && !memory.lastCalled && isComing(memory, now) ? (memory.firstCallId ?? []) : [];
   });
 
   return ids.length > 0 ? Math.max(...ids) : null;
@@ -405,7 +420,7 @@ function calledWithin(slice: FasterClassState, from: number, to: number, now: nu
   return slice.cars.filter(
     (memory): memory is FasterClassCarMemory =>
       memory !== undefined &&
-      (memory.firstCallId !== null || memory.lastCalled) &&
+      (memory.lastCalled || (memory.firstCallId !== null && isComing(memory, now))) &&
       memory.gap !== null &&
       now - memory.gap.at <= ROAD_ABSENCE_GRACE_S &&
       memory.gap.seconds >= from &&
@@ -438,6 +453,7 @@ function newCarMemory(now: number): FasterClassCarMemory {
     fewer: null,
     due: null,
     lastWithinAt: now,
+    comingAt: now,
     wasBehind: false,
     held: false,
     gap: null,
@@ -471,6 +487,8 @@ function remember(slice: FasterClassState, car: FasterCarBehind, notice: number,
 
   // A car right behind is within reach however slowly it gains.
   if (lastCallIn <= notice || gapSeconds <= FASTER_CLASS_GROUP_S) memory.lastWithinAt = now;
+
+  if (memory.lastWithinAt === now || car.trend === "closing") memory.comingAt = now;
 
   return { closingRate, arrivalSeconds, lastCallIn };
 }

@@ -247,6 +247,54 @@ describe("diffFasterClass (issue #1119)", () => {
     });
   });
 
+  describe("a called car that falls back", () => {
+    const spun = { carIdx: 1, eta: 120, trend: "opening" } as const;
+
+    it("is not talked about any more", () => {
+      const { run, calls } = driver();
+
+      run(0, 2, () => [{ carIdx: 1, eta: 20, between: 2 }]);
+      run(2, 8, () => [{ ...spun, between: 2 }]);
+      run(8, 30, () => [{ ...spun, between: 0 }]);
+      expect(calls).toEqual(["1 first 20 between 2"]);
+    });
+
+    it("leaves its call to no car that passes it", () => {
+      const { run, calls } = driver();
+
+      run(0, 2, () => [{ carIdx: 1, eta: 20 }]);
+      run(2, 10, () => [spun, { carIdx: 2, eta: 130 }]);
+      run(10, 12, () => [{ carIdx: 2, eta: 110 }, spun]);
+      run(12, 14, () => [{ carIdx: 2, eta: 19 }, spun]);
+      expect(calls.map((call) => call.slice(0, 7))).toEqual(["1 first", "2 first"]);
+    });
+
+    it("does not silence an update about another car still coming", () => {
+      const { tick, calls } = driver();
+      const car = (carIdx: number, gapSeconds: number, carsBetween: number, trend: RoadCar["trend"] = "closing") => ({
+        carIdx,
+        side: "behind" as const,
+        gapSeconds,
+        trend,
+        approachId: carIdx,
+        isOwnClass: false,
+        leaderCrawling: false,
+        carsBetween,
+        classClosingRate: carIdx === 1 ? 0.02 : 0.5,
+      });
+      const second = (t: number, ...cars: ReturnType<typeof car>[]): void => tick(t, null, { fasterBehind: cars });
+
+      second(0, car(1, 1.9, 1));
+      second(6, car(1, 1.9, 1), car(2, 6, 3));
+      expect(calls).toEqual([expect.stringMatching(/^1 first/), expect.stringMatching(/^2 first/)]);
+
+      // Car 2 spins.
+      for (let t = 7; t < 20; t++) second(t, car(1, 1.8, t < 15 ? 1 : 0), car(2, 25, 3, "opening"));
+
+      expect(calls.slice(2)).toEqual([expect.stringMatching(/^1 update .* 0$/)]);
+    });
+  });
+
   describe("the last call", () => {
     it("comes with a car that has come right behind, whatever its pace since, once", () => {
       const { run, calls } = driver();
@@ -331,6 +379,24 @@ describe("diffFasterClass (issue #1119)", () => {
       tick(25, null, { fasterBehind: [car(2, 1.4, 0)] });
       expect(calls).toHaveLength(2);
       expect(calls[1]).toMatch(/^2 first/);
+    });
+
+    it("does not hold back a car that arrives before the slow one ahead of it has its last call", () => {
+      const { tick, calls } = driver();
+      const car = (carIdx: number, gapSeconds: number, classClosingRate: number) => ({
+        carIdx,
+        side: "behind" as const,
+        gapSeconds,
+        trend: "closing" as const,
+        approachId: carIdx,
+        isOwnClass: false,
+        leaderCrawling: false,
+        carsBetween: 0,
+        classClosingRate,
+      });
+
+      tick(0, null, { fasterBehind: [car(1, 1.1, 0.005), car(2, 3.5, 0.2)] });
+      expect(calls).toEqual([expect.stringMatching(/^2 first/)]);
     });
 
     it("must be due afresh after a hole in the gaps", () => {

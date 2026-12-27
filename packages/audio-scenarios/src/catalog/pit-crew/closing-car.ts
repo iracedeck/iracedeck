@@ -304,10 +304,13 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
 
         if (offer === null) return true;
 
-        const side = sideOf(offer, deps.getRoadNeighbors());
+        const neighbors = deps.getRoadNeighbors();
+        const side = sideOf(offer, neighbors);
 
-        // The driver heard the line begin, so a gap that holds meanwhile does not end it.
-        return side !== null && momentAllows(deps) && isWorthRating(offer, side, true);
+        // The driver heard the line begin, so a gap that only holds meanwhile does not end it.
+        return (
+          side !== null && momentAllows(deps) && isWorthRating(offer, side, neighbors?.[side]?.trend !== "opening")
+        );
       },
       release: (event) => {
         const offer = offerOf({ event });

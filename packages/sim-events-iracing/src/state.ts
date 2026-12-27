@@ -423,6 +423,8 @@ export type FasterClassCarMemory = {
   due: { call: "first" | "last"; since: number } | null;
   /** `SessionTime` when it was last near enough to be called. */
   lastWithinAt: number;
+  /** When it was last on its way: within reach, or closing from further back (`SessionTime`, s). */
+  comingAt: number;
   /** Whether it was just behind the player when last placed, so that being just ahead next is a pass. */
   wasBehind: boolean;
   /** Whether its first call was left out because a car just ahead of it had been called: it belongs to that group. */
