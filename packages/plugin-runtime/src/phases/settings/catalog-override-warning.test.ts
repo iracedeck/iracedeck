@@ -58,6 +58,6 @@ describe("warnIfCatalogOverride (#1100, #1377)", () => {
 
     warnIfCatalogOverride(log);
 
-    expect(log.warnings).toEqual(["Voice pack catalog override is set but has no effect; using the published catalog"]);
+    expect(log.warnings).toEqual(["Voice pack catalog override is set but has no effect"]);
   });
 });

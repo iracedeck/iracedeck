@@ -29,8 +29,31 @@
  * filename — which is why the filename is a parameter of the join rather than
  * baked into it.
  */
-import { VOICE_PACK_CATALOG_DEFAULT_BASE, VOICE_PACK_CATALOG_FILENAME } from "@iracedeck/app-constants";
+import {
+  RELEASE_DOWNLOAD_BASE,
+  VOICE_PACK_CATALOG_DEFAULT_BASE,
+  VOICE_PACK_CATALOG_FILENAME,
+} from "@iracedeck/app-constants";
 import type { ILogger } from "@iracedeck/logger";
+import { parse } from "semver";
+
+/**
+ * The catalog attached to the plugin's own GitHub release, or `undefined` for a
+ * stable version (#2099).
+ *
+ * The website's catalog names only what the last stable release shipped, so a
+ * pre-release plugin following it would never get the clips its new callouts
+ * need. A stable version has no such address at all, which is what keeps a
+ * pre-release voice out of reach of everyone else. An unparseable version is
+ * treated as stable.
+ */
+export function preReleaseVoicePackCatalogUrl(pluginVersion: string): string | undefined {
+  const version = parse(pluginVersion);
+
+  if (version === null || version.prerelease.length === 0) return undefined;
+
+  return `${RELEASE_DOWNLOAD_BASE}/v${version.version}/${VOICE_PACK_CATALOG_FILENAME}`;
+}
 
 /**
  * True for a base we are willing to fetch from.

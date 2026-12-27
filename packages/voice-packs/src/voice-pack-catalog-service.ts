@@ -38,8 +38,12 @@
 import type { VoicePackCatalogState, VoicePackOffer, VoicePackOfferVerdict } from "@iracedeck/app-constants";
 import type { ILogger } from "@iracedeck/logger";
 
-import { resolveVoicePackCatalogUrl } from "./voice-pack-catalog-base.js";
-import { fetchVoicePackCatalog } from "./voice-pack-catalog-client.js";
+import { preReleaseVoicePackCatalogUrl, resolveVoicePackCatalogUrl } from "./voice-pack-catalog-base.js";
+import {
+  fetchVoicePackCatalog,
+  VOICE_PACK_CATALOG_URL,
+  type VoicePackCatalogFetchResult,
+} from "./voice-pack-catalog-client.js";
 import { isVoicePackOfferable, type VoicePackCatalogEntry } from "./voice-pack-catalog.js";
 
 /** How long a successful fetch is reused before asking again (conditionally). */
@@ -61,7 +65,10 @@ export interface VoicePackCatalogServiceDeps {
    * all and agnostic about which setting key ends up owning the gate.
    */
   isEnabled: () => boolean;
-  /** The running plugin version (`getPluginVersion()`), for `isVoicePackOfferable`. */
+  /**
+   * The running plugin version (`getPluginVersion()`): for `isVoicePackOfferable`,
+   * and for where a pre-release asks first (`preReleaseVoicePackCatalogUrl`).
+   */
   getPluginVersion: () => string;
   /**
    * The archive hash the installed copy of `packId` was verified against, or
@@ -141,6 +148,8 @@ export interface VoicePackCatalogService {
 
 /** The last catalog the server actually delivered, and when — see `checkedAt`. */
 type CachedCatalog = {
+  /** The address it came from. The ETag means nothing to any other. */
+  readonly source: string;
   readonly entries: VoicePackCatalogEntry[];
   readonly etag: string | undefined;
   readonly at: number;
@@ -186,6 +195,39 @@ export function createVoicePackCatalogService(deps: VoicePackCatalogServiceDeps)
     return good;
   }
 
+  /**
+   * The addresses to ask, in order. A usable override is the only one asked. A
+   * pre-release asks its own release first and the public catalog second (#2099);
+   * a stable version asks the public one alone.
+   */
+  function catalogAddresses(): string[] {
+    if (url !== undefined) return [url];
+
+    const resolved = resolveVoicePackCatalogUrl({ base: getDevBaseUrl?.(), logger });
+    const own = resolved === VOICE_PACK_CATALOG_URL ? preReleaseVoicePackCatalogUrl(getPluginVersion()) : undefined;
+
+    return own === undefined ? [resolved] : [own, resolved];
+  }
+
+  /**
+   * Ask each address in turn, moving on ONLY from a 404: no such catalog, which
+   * is every local build whose version has not been tagged. Moving on from a
+   * timeout as well would replace a tester's new voices with the public ones
+   * because GitHub was slow.
+   */
+  async function askInOrder(): Promise<{ source: string; result: VoicePackCatalogFetchResult }> {
+    let answer: { source: string; result: VoicePackCatalogFetchResult } | undefined;
+
+    for (const source of catalogAddresses()) {
+      const etag = good?.source === source ? good.etag : undefined;
+      answer = { source, result: await fetchVoicePackCatalog({ url: source, fetchImpl, etag }) };
+
+      if (answer.result.status !== "not-found") break;
+    }
+
+    return answer ?? { source: VOICE_PACK_CATALOG_URL, result: { status: "unknown" } };
+  }
+
   async function fetchCatalog(bypassTtl: boolean): Promise<CachedCatalog | undefined> {
     if (!bypassTtl && lastAttempt !== undefined && isFresh(lastAttempt)) return good;
 
@@ -195,14 +237,15 @@ export function createVoicePackCatalogService(deps: VoicePackCatalogServiceDeps)
           // The ETag vouches for `good.entries`, which a failure since then has
           // not touched — so it is offered whenever there is a good catalog
           // behind it, and only then. With nothing cached there is no document
-          // for the server to confirm.
-          // A test-supplied `url` still wins; otherwise the override is consulted,
-          // and with nothing set it resolves to the published URL unchanged.
-          const effectiveUrl = url ?? resolveVoicePackCatalogUrl({ base: getDevBaseUrl?.(), logger });
-          const result = await fetchVoicePackCatalog({ url: effectiveUrl, fetchImpl, etag: good?.etag });
+          // for the server to confirm. It goes only to the address that issued it.
+          const { source, result } = await askInOrder();
 
           if (result.status === "ok") {
-            good = { entries: result.entries, etag: result.etag, at: now() };
+            if (good?.source !== source && source === preReleaseVoicePackCatalogUrl(getPluginVersion())) {
+              logger.info("Voice pack catalog: using this pre-release's own");
+            }
+
+            good = { source, entries: result.entries, etag: result.etag, at: now() };
             lastAttempt = { at: good.at, ok: true };
             logger.debug(`Voice pack catalog fetched ${result.entries.length} packs`);
 
@@ -230,7 +273,7 @@ export function createVoicePackCatalogService(deps: VoicePackCatalogServiceDeps)
             // The whole point of the ETag round trip: keep the entries exactly
             // as they were and only refresh the timestamp, with no re-parse and
             // no second validation of a body that was never sent.
-            good = { entries: good.entries, etag: good.etag, at: now() };
+            good = { source: good.source, entries: good.entries, etag: good.etag, at: now() };
             lastAttempt = { at: good.at, ok: true };
 
             return good;

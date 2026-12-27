@@ -25,7 +25,7 @@ export function warnIfCatalogOverride(logger: ILogger): void {
 
     logger.warn(
       effective === VOICE_PACK_CATALOG_URL
-        ? "Voice pack catalog override is set but has no effect; using the published catalog"
+        ? "Voice pack catalog override is set but has no effect"
         : `Voice pack catalog override active: ${effective}`,
     );
   }

@@ -104,6 +104,12 @@ describe("fetchVoicePackCatalog", () => {
     });
   });
 
+  it("tells a 404 apart, as an address with no catalog", async () => {
+    expect(await fetchVoicePackCatalog({ fetchImpl: respondWith(BODY, { status: 404 }) })).toEqual({
+      status: "not-found",
+    });
+  });
+
   it("releases the body of a non-OK response rather than leaving it unread", async () => {
     const response = new Response("<html>503</html>", { status: 503 });
     const fetchImpl = vi.fn(async () => response) as unknown as typeof fetch;

@@ -21,7 +21,7 @@
  * filesystem, and it is unchanged: no page has a control that reaches this.
  * `voice-pack-catalog-base.ts` owns the validation and the reasoning.
  *
- * Never throws. A refused connection, a timeout, an HTTP error, a body over the
+ * Never throws. A refused connection, a timeout, an HTTP error other than a 404, a body over the
  * byte cap, a body that is not JSON, and a body of the wrong shape are all the same answer —
  * `{ status: "unknown" }`, "we do not know" — because every caller acts on all
  * of them identically: the Installed Voices card renders exactly the packs it
@@ -58,10 +58,16 @@ export const VOICE_PACK_CATALOG_FETCH_TIMEOUT_MS = 5000;
  * said (including that it never re-read the response body on a 304) and lets
  * `voice-pack-catalog-service.ts`, which is the one holding a cache, decide
  * what a 304 means when it has nothing cached to reuse.
+ *
+ * `not-found` is a 404 alone: the server answered, and there is no catalog at
+ * this address. It is kept apart from `unknown` because the service moves on
+ * from a pre-release's own catalog to the public one for that answer and no
+ * other (#2099).
  */
 export type VoicePackCatalogFetchResult =
   | { status: "ok"; entries: VoicePackCatalogEntry[]; etag: string | undefined }
   | { status: "not-modified" }
+  | { status: "not-found" }
   | { status: "unknown" };
 
 /**
@@ -107,7 +113,7 @@ export async function fetchVoicePackCatalog(
       // until it is garbage-collected, and this fetch is retried on a schedule.
       await response.body?.cancel().catch(() => undefined);
 
-      return { status: "unknown" };
+      return { status: response.status === 404 ? "not-found" : "unknown" };
     }
 
     const entries = parseVoicePackCatalog(await readCappedJson(response, maxBytes));
