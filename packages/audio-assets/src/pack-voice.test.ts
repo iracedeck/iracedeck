@@ -1149,6 +1149,8 @@ describe("packVoice", () => {
 describe("the platform guard (#2088)", () => {
   // The real script in a child that believes it is on Windows. The id is no
   // pack, so a run the guard lets through stops at once instead of encoding.
+  // A plain Node child gets none of Vitest's source aliases: it loads the
+  // built `@iracedeck/callout-script`, so the packages must have been built.
   const runOnWindows = (...args: string[]) =>
     spawnSync(
       process.execPath,
