@@ -1,7 +1,7 @@
 import { IncidentFlags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { createInitialState } from "../state.js";
+import { createIncidentsState } from "../state.js";
 import {
   classifyIncident,
   COLLISION_CAR_VALUE_DIRT,
@@ -94,12 +94,12 @@ describe("incidentTypeValue / resolveCollisionCarValue", () => {
 });
 
 describe("diffIncidents — type-value announcements (issue #938)", () => {
-  function seed(state: ReturnType<typeof createInitialState>, emit: (e: PendingEvent) => void): void {
+  function seed(state: ReturnType<typeof createIncidentsState>, emit: (e: PendingEvent) => void): void {
     diffIncidents(state, tick(), 1_000, emit);
   }
 
   it("replays capture sequence B: a slow escalation announces the collision's full value", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -127,7 +127,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("replays capture sequence C: an untyped increment is kept and a late byte retypes the burst", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -147,7 +147,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("does not retype the burst from a byte beyond the late-type window", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -167,7 +167,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("does not let a lesser late byte downgrade an already-typed burst", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -188,7 +188,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("keeps the worst type when a lighter incident coalesces after a heavier one", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -210,7 +210,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("holds the hard-cap flush open for a trailing report byte", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -248,7 +248,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
       collisionCarValue: number,
       count: number,
     ): Array<{ delta: number; points: number; type: string; replaces: number | null }> => {
-      const state = createInitialState();
+      const state = createIncidentsState();
       const { events, emit } = collect();
       diffIncidents(state, tick(), 1_000, emit, collisionCarValue);
       diffIncidents(
@@ -279,7 +279,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("never types a counted burst with a 0x contact byte (#1122)", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -291,7 +291,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("keeps an untyped-only burst silent", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -302,7 +302,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("announces two separated off-tracks independently", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -325,7 +325,7 @@ describe("diffIncidents — type-value announcements (issue #938)", () => {
   });
 
   it("clears the pending burst on pit-lane entry", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -359,12 +359,12 @@ describe("isTypeConsistent (issue #1122)", () => {
 });
 
 describe("diffIncidents — the count bounds the type (issue #1122)", () => {
-  function seed(state: ReturnType<typeof createInitialState>, emit: (e: PendingEvent) => void): void {
+  function seed(state: ReturnType<typeof createIncidentsState>, emit: (e: PendingEvent) => void): void {
     diffIncidents(state, tick(), 1_000, emit);
   }
 
   it("the reported bug: a stale car-collision byte does not type a later +1 off-track", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -387,7 +387,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
 
   it("keeps an off-track byte that a later contact byte lands on top of before the increment", () => {
     for (const contact of [IncidentFlags.RepContactWithCar, IncidentFlags.RepCollisionWithCar]) {
-      const state = createInitialState();
+      const state = createIncidentsState();
       const { events, emit } = collect();
       seed(state, emit);
 
@@ -403,7 +403,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("does not let a same-tick collision byte type a fresh +1", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -420,7 +420,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("stays silent for a contact byte followed by quiet, and after it for an untyped +1", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -434,7 +434,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("does not adopt a late byte the count contradicts", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -452,7 +452,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("still announces a fresh 4x car collision", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -464,7 +464,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("does not chain an escalation past the sequence gap", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -487,7 +487,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("types an increment with the worst consistent byte, not the latest", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -500,7 +500,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("resets the chain when the count goes down", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     diffIncidents(state, tick({ PlayerCarMyIncidentCount: 5 }), 1_000, emit);
     diffIncidents(
@@ -524,7 +524,7 @@ describe("diffIncidents — the count bounds the type (issue #1122)", () => {
   });
 
   it("resets the chain on pit-lane entry", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -551,12 +551,12 @@ function incidentEmits(events: PendingEvent[]): Array<{ event: string; data: unk
 }
 
 describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)", () => {
-  function seed(state: ReturnType<typeof createInitialState>, emit: (e: PendingEvent) => void): void {
+  function seed(state: ReturnType<typeof createIncidentsState>, emit: (e: PendingEvent) => void): void {
     diffIncidents(state, tick(), 1_000, emit);
   }
 
   it("emits incident.scored, and not incident.occurred, for a counted burst no byte could type", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -570,7 +570,7 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
   });
 
   it("emits both for a typed burst, incident.scored first", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -588,7 +588,7 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
   });
 
   it("carries the burst's whole accumulated delta", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -610,7 +610,7 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
   });
 
   it("emits nothing while the count does not move, whatever the report byte says", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -623,7 +623,7 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
   });
 
   it("is cleared by pit-lane entry without emitting", () => {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     seed(state, emit);
 
@@ -638,7 +638,7 @@ describe("diffIncidents — incident.scored, the type-blind signal (issue #1122)
 describe("diffIncidents — what an announcement takes the place of (issue #1883)", () => {
   /** Drives counts and report bytes; `flushAt` leaves the burst quiet long enough to announce. */
   function drive() {
-    const state = createInitialState();
+    const state = createIncidentsState();
     const { events, emit } = collect();
     let count = 0;
 

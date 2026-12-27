@@ -3404,10 +3404,10 @@ function publishActiveStateTeardown(self: TranslatorInstance, telemetry: Telemet
   // An incident still settling when the driver leaves the car, whose ticks the
   // replay guard swallows, or when the session ends, is never announced; it did
   // happen, so whoever counts incidents is told (issue #1883).
-  const incident = pendingIncident(self.state);
+  const incident = pendingIncident(self.state.incidents);
 
   if (incident !== null) {
-    dropPendingIncident(self.state);
+    dropPendingIncident(self.state.incidents);
     publish(self, { event: "incident.unannounced", data: incident }, telemetry, now);
   }
 }
@@ -4497,9 +4497,11 @@ function handleLiveSteps(
     resolveCollisionCarValue(sessionInfo),
   );
   steps.live("diffIncidents", pending, () =>
-    diffIncidents(self.state, telemetry, now, emit, collisionCarValue, self.logger),
+    diffIncidents(self.state.incidents, telemetry, now, emit, collisionCarValue, self.logger),
   );
-  steps.live("diffDamage", pending, () => diffDamage(self.state, telemetry, now, emit));
+  steps.live("diffDamage", pending, () =>
+    diffDamage(self.state, telemetry, now, emit, self.state.incidents.burstFirstAt > 0),
+  );
   // Self-managed running order (issue #603). iRacing zeroes a car's
   // lc/dp/ts to -1 the instant it's NotInWorld and teleports dp on a tow, so
   // we maintain a per-car last-known on-track score ourselves and freeze cars

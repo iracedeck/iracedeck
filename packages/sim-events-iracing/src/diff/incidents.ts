@@ -90,7 +90,7 @@ import type { IncidentType, SimEventName } from "@iracedeck/event-bus";
 import { INCIDENT_REP_MASK, IncidentFlags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 
-import { createAnnouncedIncidentState, type TranslatorState } from "../state.js";
+import { createAnnouncedIncidentState, type IncidentsState } from "../state.js";
 import { isDirtTrack } from "../track-type.js";
 import { MATERIAL_WINDOW_MS } from "./incidents-constants.js";
 import type { EmitFn } from "./types.js";
@@ -255,35 +255,35 @@ export function isTypeConsistent(type: IncidentType, chainTotal: number, collisi
  * gap: one of an equal or lower value, since the count moved again for it, or a
  * worse one whose value the count moved by in full (1x, then a 4x scored +4).
  */
-function replacedPoints(state: TranslatorState, points: number): number | null {
-  const announced = state.announcedIncident;
+function replacedPoints(slice: IncidentsState, points: number): number | null {
+  const announced = slice.announced;
 
   if (announced.points === null || points <= announced.points) return null;
 
-  return state.incidentChainTotal - announced.chainTotal < points ? announced.points : null;
+  return slice.chainTotal - announced.chainTotal < points ? announced.points : null;
 }
 
 /** Forget the open chain: its total, its clock and what it announced (#1883). */
-function endIncidentChain(state: TranslatorState): void {
-  state.incidentChainTotal = 0;
-  state.incidentChainLatestAt = 0;
-  Object.assign(state.announcedIncident, createAnnouncedIncidentState());
+function endIncidentChain(slice: IncidentsState): void {
+  slice.chainTotal = 0;
+  slice.chainLatestAt = 0;
+  Object.assign(slice.announced, createAnnouncedIncidentState());
 }
 
-function clearIncidentBurst(state: TranslatorState): void {
-  state.incidentBurstType = null;
-  state.incidentBurstDelta = 0;
-  state.incidentBurstFirstAt = 0;
-  state.incidentBurstLatestAt = 0;
+function clearIncidentBurst(slice: IncidentsState): void {
+  slice.burstType = null;
+  slice.burstDelta = 0;
+  slice.burstFirstAt = 0;
+  slice.burstLatestAt = 0;
 }
 
 function flushIncidentBurst(
-  state: TranslatorState,
+  slice: IncidentsState,
   emit: EmitFn<(typeof INCIDENTS_EVENTS)[number]>,
   collisionCarValue: number,
   logger: ILogger,
 ): void {
-  if (state.incidentBurstDelta > 0) {
+  if (slice.burstDelta > 0) {
     // Every counted burst says the count moved (#1122), typed or not — the
     // type-blind consumers (the qualifying lap-invalidation callout, the
     // overtake gate's recent-incident window) read this and nothing else.
@@ -301,37 +301,35 @@ function flushIncidentBurst(
     // way round, the incident line would be approved before the stash
     // existed, and the driver would hear generic coaching as well as "this
     // lap will be invalidated".
-    emit({ event: "incident.scored", data: { delta: state.incidentBurstDelta } });
+    emit({ event: "incident.scored", data: { delta: slice.burstDelta } });
   }
 
   // Only announce when the burst resolved a type — an untyped burst (its
   // report byte never observed, even via the late-type window, or every
   // byte it saw contradicted the count) stays silent so the engineer never
   // announces an unclassified incident.
-  if (state.incidentBurstType !== null && state.incidentBurstDelta > 0) {
-    const points = incidentTypeValue(state.incidentBurstType, collisionCarValue);
-    const replaces = replacedPoints(state, points);
+  if (slice.burstType !== null && slice.burstDelta > 0) {
+    const points = incidentTypeValue(slice.burstType, collisionCarValue);
+    const replaces = replacedPoints(slice, points);
     logger.debug(
-      `Incident flush: type=${state.incidentBurstType} points=${points} replaces=${replaces ?? "none"} delta=${state.incidentBurstDelta} chain=${state.incidentChainTotal}`,
+      `Incident flush: type=${slice.burstType} points=${points} replaces=${replaces ?? "none"} delta=${slice.burstDelta} chain=${slice.chainTotal}`,
     );
     emit({
       event: "incident.occurred",
       data: {
-        delta: state.incidentBurstDelta,
+        delta: slice.burstDelta,
         points,
-        type: state.incidentBurstType,
+        type: slice.burstType,
         replaces,
       },
     });
-    state.announcedIncident.points = points;
-    state.announcedIncident.chainTotal = state.incidentChainTotal;
-  } else if (state.incidentBurstDelta > 0) {
-    logger.debug(
-      `Incident flush silent: no type consistent with delta=${state.incidentBurstDelta} chain=${state.incidentChainTotal}`,
-    );
+    slice.announced.points = points;
+    slice.announced.chainTotal = slice.chainTotal;
+  } else if (slice.burstDelta > 0) {
+    logger.debug(`Incident flush silent: no type consistent with delta=${slice.burstDelta} chain=${slice.chainTotal}`);
   }
 
-  clearIncidentBurst(state);
+  clearIncidentBurst(slice);
 }
 
 /**
@@ -339,18 +337,18 @@ function flushIncidentBurst(
  * about to drop the burst (#1883); `null` with none pending. An untyped burst is
  * no incident anybody can name, as for {@link flushIncidentBurst}.
  */
-export function pendingIncident(state: TranslatorState): { points: number; replaces: number | null } | null {
-  if (state.incidentBurstType === null || state.incidentBurstDelta <= 0) return null;
+export function pendingIncident(slice: IncidentsState): { points: number; replaces: number | null } | null {
+  if (slice.burstType === null || slice.burstDelta <= 0) return null;
 
-  const points = incidentTypeValue(state.incidentBurstType, state.announcedIncident.collisionCarValue);
+  const points = incidentTypeValue(slice.burstType, slice.announced.collisionCarValue);
 
-  return { points, replaces: replacedPoints(state, points) };
+  return { points, replaces: replacedPoints(slice, points) };
 }
 
 /** Drop the pending burst and the chain it belongs to. */
-export function dropPendingIncident(state: TranslatorState): void {
-  endIncidentChain(state);
-  clearIncidentBurst(state);
+export function dropPendingIncident(slice: IncidentsState): void {
+  endIncidentChain(slice);
+  clearIncidentBurst(slice);
 }
 
 /** The events {@link diffIncidents} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
@@ -363,7 +361,7 @@ export const INCIDENTS_EVENTS = [
 ] as const satisfies readonly SimEventName[];
 
 export function diffIncidents(
-  state: TranslatorState,
+  slice: IncidentsState,
   telemetry: TelemetryData,
   now: number,
   emit: EmitFn<(typeof INCIDENTS_EVENTS)[number]>,
@@ -382,17 +380,17 @@ export function diffIncidents(
   // starts mid-excursion (reconnect, session restart with car already off
   // track) would synthesize an `offTrack.started` on the very next eligible
   // tick even though no transition actually happened.
-  if (state.lastIncidentCount < 0) {
-    state.lastIncidentCount = incidentCount;
+  if (slice.lastCount < 0) {
+    slice.lastCount = incidentCount;
 
     // Only seed the off-track state if the current tick is in an eligible
     // zone (on track, not in pit stall). Otherwise leave it untouched so
     // the normal reset branch below still runs next tick.
     if (isOnTrack && !onPitRoad && surface !== TrkLoc.InPitStall && surface === TrkLoc.OffTrack) {
-      state.offTrackStartedAt = now;
-      state.offTrackPending = true;
-      state.offTrackWarnedThisExcursion = false;
-      state.materialHistory = [{ t: now, material }];
+      slice.offTrackStartedAt = now;
+      slice.offTrackPending = true;
+      slice.offTrackWarnedThisExcursion = false;
+      slice.materialHistory = [{ t: now, material }];
     }
 
     return;
@@ -400,25 +398,25 @@ export function diffIncidents(
 
   if (!isOnTrack || onPitRoad || surface === TrkLoc.InPitStall) {
     // Reset off-track state — emit "ended" if we were off track.
-    if (state.offTrackPending) {
+    if (slice.offTrackPending) {
       emit({ event: "offTrack.ended", data: {} });
-      state.offTrackPending = false;
+      slice.offTrackPending = false;
     }
 
-    state.lastIncidentCount = incidentCount;
-    state.materialHistory = [];
-    state.offTrackStartedAt = 0;
-    state.offTrackWarnedThisExcursion = false;
+    slice.lastCount = incidentCount;
+    slice.materialHistory = [];
+    slice.offTrackStartedAt = 0;
+    slice.offTrackWarnedThisExcursion = false;
     // Drop the latched types, the chain and any pending burst — entering
     // pit / leaving track means in-flight classification + burst data are
     // no longer relevant. Don't flush — the engineer should not announce a
     // pit-lane-time incident. It did happen, so whoever counts is told (#1883).
-    const cutShort = pendingIncident(state);
+    const cutShort = pendingIncident(slice);
 
     if (cutShort !== null) emit({ event: "incident.unannounced", data: cutShort });
 
-    state.incidentTypeHistory = [];
-    dropPendingIncident(state);
+    slice.typeHistory = [];
+    dropPendingIncident(slice);
 
     return;
   }
@@ -429,59 +427,57 @@ export function diffIncidents(
   // increment picks the worst one its count can support (#1122).
   const currentType = classifyIncident(playerIncidents);
 
-  if (state.incidentTypeHistory.length > 0) {
-    state.incidentTypeHistory = state.incidentTypeHistory.filter(
-      (entry) => now - entry.at <= PENDING_INCIDENT_STALENESS_MS,
-    );
+  if (slice.typeHistory.length > 0) {
+    slice.typeHistory = slice.typeHistory.filter((entry) => now - entry.at <= PENDING_INCIDENT_STALENESS_MS);
   }
 
   if (currentType !== null) {
-    state.incidentTypeHistory.push({ type: currentType, at: now });
+    slice.typeHistory.push({ type: currentType, at: now });
     logger.debug(`Incident byte: type=${currentType} report=0x${playerIncidents.toString(16)} count=${incidentCount}`);
   }
 
   // Track excursion state + sample material into ring buffer
   if (surface === TrkLoc.OffTrack) {
-    if (state.offTrackStartedAt === 0) {
-      state.offTrackStartedAt = now;
-      state.offTrackWarnedThisExcursion = false;
-      state.offTrackPending = true;
+    if (slice.offTrackStartedAt === 0) {
+      slice.offTrackStartedAt = now;
+      slice.offTrackWarnedThisExcursion = false;
+      slice.offTrackPending = true;
       emit({ event: "offTrack.started", data: {} });
     }
 
-    state.materialHistory.push({ t: now, material });
-  } else if (state.offTrackPending) {
-    state.offTrackStartedAt = 0;
-    state.offTrackPending = false;
+    slice.materialHistory.push({ t: now, material });
+  } else if (slice.offTrackPending) {
+    slice.offTrackStartedAt = 0;
+    slice.offTrackPending = false;
     emit({ event: "offTrack.ended", data: {} });
   }
 
-  state.materialHistory = state.materialHistory.filter((s) => now - s.t <= MATERIAL_WINDOW_MS);
+  slice.materialHistory = slice.materialHistory.filter((s) => now - s.t <= MATERIAL_WINDOW_MS);
 
-  const delta = incidentCount - state.lastIncidentCount;
-  state.lastIncidentCount = incidentCount;
+  const delta = incidentCount - slice.lastCount;
+  slice.lastCount = incidentCount;
 
   if (delta < 0) {
     // The count went DOWN — a session change or reset with the car still on
     // track. Nothing before it can bound what the new count scores, and nothing
     // after it belongs to a burst still settling, so that one is announced now,
     // against the chain it was scored in (#1883).
-    if (state.incidentBurstFirstAt > 0) flushIncidentBurst(state, emit, collisionCarValue, logger);
+    if (slice.burstFirstAt > 0) flushIncidentBurst(slice, emit, collisionCarValue, logger);
 
-    state.incidentTypeHistory = [];
-    endIncidentChain(state);
+    slice.typeHistory = [];
+    endIncidentChain(slice);
   }
 
   if (delta > 0) {
     // Extend the chain, or open a new one when the previous increment is
     // further back than the sequence gap (#1122).
-    if (state.incidentChainLatestAt === 0 || now - state.incidentChainLatestAt > INCIDENT_SEQUENCE_GAP_MS) {
-      endIncidentChain(state);
+    if (slice.chainLatestAt === 0 || now - slice.chainLatestAt > INCIDENT_SEQUENCE_GAP_MS) {
+      endIncidentChain(slice);
     }
 
-    state.incidentChainTotal += delta;
-    state.incidentChainLatestAt = now;
-    state.announcedIncident.collisionCarValue = collisionCarValue;
+    slice.chainTotal += delta;
+    slice.chainLatestAt = now;
+    slice.announced.collisionCarValue = collisionCarValue;
 
     // Resolve the type: the WORST latched byte (ties → latest; this tick's,
     // if any, is last) whose value the chain's count can support — the
@@ -491,10 +487,10 @@ export function diffIncidents(
     let resolvedType: IncidentType | null = null;
     const rejected: string[] = [];
 
-    for (const { type: candidate } of state.incidentTypeHistory) {
+    for (const { type: candidate } of slice.typeHistory) {
       const value = incidentTypeValue(candidate, collisionCarValue);
 
-      if (!isTypeConsistent(candidate, state.incidentChainTotal, collisionCarValue)) {
+      if (!isTypeConsistent(candidate, slice.chainTotal, collisionCarValue)) {
         rejected.push(`${candidate}(${value})`);
       } else if (resolvedType === null || value >= incidentTypeValue(resolvedType, collisionCarValue)) {
         resolvedType = candidate;
@@ -503,13 +499,13 @@ export function diffIncidents(
 
     const rejectedNote = rejected.length > 0 ? ` rejected=${rejected.join(",")}` : "";
     logger.debug(
-      `Incident increment: delta=${delta} count=${incidentCount} chain=${state.incidentChainTotal} type=${resolvedType ?? "none"}${rejectedNote}`,
+      `Incident increment: delta=${delta} count=${incidentCount} chain=${slice.chainTotal} type=${resolvedType ?? "none"}${rejectedNote}`,
     );
 
     // Always clear the history on a count delta, regardless of whether we
     // resolved a type: every byte seen so far either belonged to this
     // increment or to nothing the count will ever score.
-    state.incidentTypeHistory = [];
+    slice.typeHistory = [];
 
     // Start a new burst or extend the in-flight one — for EVERY positive
     // delta, typed or not (#938: the capture showed the report byte can
@@ -521,22 +517,21 @@ export function diffIncidents(
     // announcement window — must not downgrade the spoken type and points
     // (#938 review; the lighter incident goes unannounced, an accepted
     // trade-off over under-reporting the heavy one).
-    if (state.incidentBurstFirstAt === 0) {
-      state.incidentBurstFirstAt = now;
+    if (slice.burstFirstAt === 0) {
+      slice.burstFirstAt = now;
     }
 
     if (
       resolvedType !== null &&
-      (state.incidentBurstType === null ||
-        incidentTypeValue(resolvedType, collisionCarValue) >=
-          incidentTypeValue(state.incidentBurstType, collisionCarValue))
+      (slice.burstType === null ||
+        incidentTypeValue(resolvedType, collisionCarValue) >= incidentTypeValue(slice.burstType, collisionCarValue))
     ) {
-      state.incidentBurstType = resolvedType;
+      slice.burstType = resolvedType;
     }
 
-    state.incidentBurstDelta += delta;
-    state.incidentBurstLatestAt = now;
-  } else if (currentType !== null && state.incidentBurstFirstAt > 0) {
+    slice.burstDelta += delta;
+    slice.burstLatestAt = now;
+  } else if (currentType !== null && slice.burstFirstAt > 0) {
     // The report byte can land 1–2 frames AFTER its count increment
     // (#938 capture, sequence C). Adopt it into the pending burst and
     // consume it — it belongs to the increment just recorded, not to some
@@ -545,19 +540,18 @@ export function diffIncidents(
     // already-typed burst (#938 review). Otherwise it simply stays in the
     // history for a possible future increment of its own.
     const adopted =
-      now - state.incidentBurstLatestAt <= INCIDENT_LATE_TYPE_MS &&
-      isTypeConsistent(currentType, state.incidentChainTotal, collisionCarValue) &&
-      (state.incidentBurstType === null ||
-        incidentTypeValue(currentType, collisionCarValue) >=
-          incidentTypeValue(state.incidentBurstType, collisionCarValue));
+      now - slice.burstLatestAt <= INCIDENT_LATE_TYPE_MS &&
+      isTypeConsistent(currentType, slice.chainTotal, collisionCarValue) &&
+      (slice.burstType === null ||
+        incidentTypeValue(currentType, collisionCarValue) >= incidentTypeValue(slice.burstType, collisionCarValue));
 
     if (adopted) {
-      state.incidentBurstType = currentType;
-      state.incidentTypeHistory = [];
+      slice.burstType = currentType;
+      slice.typeHistory = [];
     }
 
     logger.debug(
-      `Incident late byte: type=${currentType} ${adopted ? "adopted" : "not adopted"} chain=${state.incidentChainTotal}`,
+      `Incident late byte: type=${currentType} ${adopted ? "adopted" : "not adopted"} chain=${slice.chainTotal}`,
     );
   }
 
@@ -566,9 +560,9 @@ export function diffIncidents(
   // because the translator runs at ~100 Hz, so the maximum miss past
   // the deadline is one tick (~10 ms), which is well under the user's
   // perceptual window.
-  if (state.incidentBurstFirstAt > 0) {
-    const quietElapsed = now - state.incidentBurstLatestAt;
-    const burstAge = now - state.incidentBurstFirstAt;
+  if (slice.burstFirstAt > 0) {
+    const quietElapsed = now - slice.burstLatestAt;
+    const burstAge = now - slice.burstFirstAt;
 
     // The quiet window always exceeds the late-type window, so only the
     // hard cap could otherwise flush while a just-recorded increment's
@@ -579,7 +573,7 @@ export function diffIncidents(
       quietElapsed >= INCIDENT_BURST_QUIET_MS ||
       (burstAge >= INCIDENT_BURST_MAX_MS && quietElapsed >= INCIDENT_LATE_TYPE_MS)
     ) {
-      flushIncidentBurst(state, emit, collisionCarValue, logger);
+      flushIncidentBurst(slice, emit, collisionCarValue, logger);
     }
   }
 }
