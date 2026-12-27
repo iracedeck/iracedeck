@@ -9,7 +9,9 @@
  * reads (static, type-only, re-export, dynamic, `require`, an `import("…")`
  * type) and at any subpath. Imports are read rather than calls: reaching the
  * SDK controller or `getCommands()` takes one, so there is no list of function
- * names to keep.
+ * names to keep. What it does not see is a file handed raw telemetry by another
+ * file of its package (a catalog family typed through `position-readout.ts`'s
+ * `LatestTelemetryResolver`): that is for the spec and its review.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -40,9 +42,9 @@ export const ADDED = {};
 /**
  * The files that did so when the list was made (2026-12-27, after 3.12's
  * features merged). They need no reason. Never add to it: a new file goes in
- * {@link ADDED}. Take a file out when it is deleted, renamed or stops using
- * iRacing directly; a renamed one then goes in {@link ADDED}, naming its old
- * path.
+ * {@link ADDED}. When a file is deleted, renamed or stops using iRacing
+ * directly, move its entry to {@link LEFT}; a renamed one also goes in
+ * {@link ADDED}, naming its old path.
  */
 export const EXISTING = [
   "packages/audio-scenarios/src/catalog/pit-crew/caution.ts",
@@ -142,6 +144,14 @@ export const EXISTING = [
   "packages/iracing-actions/src/shared/setup-view.ts",
 ];
 
+/**
+ * The files that have left {@link EXISTING}, so that the two together stay the
+ * list as it was made and a new file cannot take an old one's place unseen.
+ *
+ * @type {string[]}
+ */
+export const LEFT = [];
+
 /** Whether `source` imports one of {@link IRACING_PACKAGES}. */
 export function usesIRacing(source) {
   const imported = importedPackages(source);
@@ -191,7 +201,7 @@ export function listProblems(sources, { existing, added }) {
       .sort()
       .map(
         (file) =>
-          `${file} is listed in scripts/lib/sim-use-list.mjs but ${sources.has(file) ? "no longer uses iRacing directly" : "does not exist"}: remove the entry.`,
+          `${file} is listed in scripts/lib/sim-use-list.mjs but ${sources.has(file) ? "no longer uses iRacing directly" : "does not exist"}: move its EXISTING entry to LEFT, or remove its ADDED one.`,
       ),
     ...existing.filter((file) => Object.hasOwn(added, file)).map((file) => `${file} is in both EXISTING and ADDED.`),
     ...Object.entries(added)

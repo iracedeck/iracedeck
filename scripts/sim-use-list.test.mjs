@@ -7,10 +7,19 @@
  * The planted cases run on sources held in memory, never on files under
  * `packages/`.
  */
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { ADDED, EXISTING, HELD_PACKAGES, heldSources, IRACING_PACKAGES, listProblems } from "./lib/sim-use-list.mjs";
+import {
+  ADDED,
+  EXISTING,
+  HELD_PACKAGES,
+  heldSources,
+  IRACING_PACKAGES,
+  LEFT,
+  listProblems,
+} from "./lib/sim-use-list.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -33,9 +42,13 @@ describe("the files that use iRacing directly", () => {
     expect(listProblems(sources, { existing: EXISTING, added: ADDED })).toEqual([]);
   });
 
-  // Lower this when a file leaves EXISTING. Never raise it: a new file goes in ADDED, with its reason.
+  // Never update this hash: a new file goes in ADDED, with its reason, and one that leaves EXISTING goes in LEFT.
+  // A hash and not a count, which one file could enter as another leaves, and which two PRs would both lower by one.
   it("only ever leave the list of files that need no reason", () => {
-    expect(new Set(EXISTING).size).toBe(95);
+    const made = [...EXISTING, ...LEFT].sort().join("\n");
+    expect(createHash("sha256").update(made).digest("hex")).toBe(
+      "06b251b4c229a951fffc345bd588bd5c3e4751f9b793c519ba4c9b5b085ee01b",
+    );
   });
 });
 
