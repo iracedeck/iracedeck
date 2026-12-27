@@ -201,6 +201,7 @@
 import type { CautionLine } from "@iracedeck/event-bus";
 import {
   carInWorld,
+  forwardGapMeters,
   getCarNumberFromSessionInfo,
   PaceFlags,
   SessionState,
@@ -670,13 +671,15 @@ export function resolvePaceLineup(
 
   const inLineAheadCarIdx = carAheadInLine(index, playerCarIdx);
   // The first car of a class in its line has its own pace car ahead of it, and
-  // only then the last car of the class before.
+  // only then the last car of the class before. Asked of the road too: nothing
+  // says there is always a pace car between two classes.
   const classes = telemetry.CarIdxClass;
   const behindOwnPaceCar =
     startPaceCarIdx !== null &&
     inLineAheadCarIdx !== null &&
     Array.isArray(classes) &&
-    classes[inLineAheadCarIdx] !== classes[playerCarIdx];
+    classes[inLineAheadCarIdx] !== classes[playerCarIdx] &&
+    isNearerAhead(telemetry, playerCarIdx, startPaceCarIdx, inLineAheadCarIdx, inWorld);
   const aheadCarIdx = behindOwnPaceCar ? null : inLineAheadCarIdx;
   const followsPaceCar = aheadCarIdx === null || aheadCarIdx === paceCarIdx;
   const followCarIdx = aheadCarIdx ?? startPaceCarIdx ?? paceCarIdx;
@@ -697,6 +700,21 @@ export function resolvePaceLineup(
     anchor: lineupPosition === null ? null : anchor,
     paceFlags,
   };
+}
+
+/** Whether `carIdx` is ahead of the player on the road by less than `otherIdx`; true when that cannot be read. */
+function isNearerAhead(
+  telemetry: TelemetryData,
+  playerCarIdx: number,
+  carIdx: number,
+  otherIdx: number,
+  inWorld: (carIdx: number) => boolean,
+): boolean {
+  // Over a track length of 1 the gaps are in laps.
+  const gap = forwardGapMeters(telemetry, playerCarIdx, carIdx, 1, inWorld);
+  const other = forwardGapMeters(telemetry, playerCarIdx, otherIdx, 1, inWorld);
+
+  return gap === null || other === null || gap < other;
 }
 
 /** Line 0 is the inside, line 1 the outside — named only on an oval running double file. */

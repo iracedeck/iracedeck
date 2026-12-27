@@ -90,7 +90,9 @@ export function diffPaceLaps(
   start: StartPaceCarTick | null = null,
 ): void {
   const sessionState = typeof telemetry.SessionState === "number" ? telemetry.SessionState : SessionState.Invalid;
-  const inParade = sessionState === SessionState.ParadeLaps;
+  // Behind several pace cars the player's formation runs on after the first
+  // class has its green and the session is `Racing`.
+  const inParade = sessionState === SessionState.ParadeLaps || (start !== null && sessionState === SessionState.Racing);
 
   // First tick — seed the baseline without arming.
   if (!state.paceLapInitialized) {

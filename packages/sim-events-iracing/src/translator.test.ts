@@ -8916,7 +8916,7 @@ describe("sim-events-iracing translator", () => {
     const classes = widen(ticks[0]!.CarIdxClass!);
     const PACE_CLASS: Record<number, number> = { 64: 4108, 65: 4012, 66: 4015, 67: 74 };
 
-    function run(playerCarIdx: number, seconds: readonly number[], bitFallsAtRacing = false): [number, string][] {
+    function run(playerCarIdx: number, seconds: readonly number[]): [number, string][] {
       const controller = createMockController();
       const bus = getEventBus();
       const published: [number, string][] = [];
@@ -8962,7 +8962,7 @@ describe("sim-events-iracing translator", () => {
               Flags.Servicible |
               (green ? Flags.StartGo | Flags.Green : Flags.StartHidden) |
               Flags.OneLapToGreen |
-              (greenHeld && !(bitFallsAtRacing && racing) ? Flags.GreenHeld : 0),
+              (greenHeld ? Flags.GreenHeld : 0),
             PaceMode: PaceMode.DoubleFileStart,
             PlayerCarIdx: playerCarIdx,
             LapDistPct: own % 1,
@@ -9012,14 +9012,6 @@ describe("sim-events-iracing translator", () => {
       expect(off - held).toBeCloseTo(firstOff - firstHeld, -1);
       expect(Math.abs(go - held - (firstGo - firstHeld))).toBeLessThan(3);
       expect(held - firstHeld).toBeGreaterThan(30);
-    });
-
-    it("makes the same calls if the green-held bit falls with the first class's green", () => {
-      const events = [...run(14, seconds, true)];
-
-      _resetSimEventsIracing();
-      expect(events).toEqual(run(14, seconds));
-      expect(events).toHaveLength(4);
     });
 
     it("keeps the formation running past the first class's green, until the green is held for the player", () => {

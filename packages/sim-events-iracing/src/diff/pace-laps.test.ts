@@ -329,6 +329,33 @@ describe("diffPaceLaps — pace car crossing source (issue #773)", () => {
     expect(state.onePaceLapToGoFired).toBe(false);
   });
 
+  it("runs on past the first class's green for a player behind his own pace car", () => {
+    const state = createInitialState();
+    const start = { carIdx: 0, droveOff: false, greenHeld: false };
+    const events: PendingEvent[] = [];
+    const drive = (SessionState_: SessionState, pct: number, own: typeof start | null = start): void =>
+      diffPaceLaps(
+        state,
+        {
+          SessionState: SessionState_,
+          SessionFlags: FORMATION_FLAGS | Flags.GreenHeld,
+          LapDistPct: 0.1,
+          CarIdxLapDistPct: [pct, 0.1],
+        } as unknown as TelemetryData,
+        ROLLING_PACE,
+        (event) => events.push(event as PendingEvent),
+        own,
+      );
+
+    drive(SessionState.Warmup, 0.3, null);
+    drive(SessionState.ParadeLaps, 0.3);
+    drive(SessionState.ParadeLaps, 0.7);
+    drive(SessionState.Racing, 0.95);
+    expect(events).toEqual([]);
+    drive(SessionState.Racing, 0.02);
+    expect(events).toEqual([ONE_PACE_LAP]);
+  });
+
   it("resolvePaceCarIdx prefers PaceCarIdx, falls back to the scan, and returns null otherwise", () => {
     expect(resolvePaceCarIdx({ DriverInfo: { PaceCarIdx: 2 } })).toBe(2);
     expect(resolvePaceCarIdx({ DriverInfo: { PaceCarIdx: -1, Drivers: [{ CarIdx: 5, CarIsPaceCar: 1 }] } })).toBe(5);

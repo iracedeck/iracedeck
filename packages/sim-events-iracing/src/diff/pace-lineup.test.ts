@@ -1884,6 +1884,7 @@ describe("a start with a pace car for each class", () => {
   const { sessionInfo, ticks } = JSON.parse(
     readFileSync(new URL("./__fixtures__/rolling-start-multiclass-20261227.json", import.meta.url), "utf8"),
   ) as { sessionInfo: Record<string, unknown>; ticks: Record<string, number[]>[] };
+  // The fixture keeps the four pace cars at slots 15 to 18.
   const telemetry = ticks[0] as unknown as TelemetryData;
   const lineupOf = (playerCarIdx: number, startPaceCarIdx: number | null) =>
     resolvePaceLineup(
@@ -1897,16 +1898,21 @@ describe("a start with a pace car for each class", () => {
     );
 
   it.each([
-    ["the first class's outside car", 1, 64],
-    ["the second class's outside car", 3, 65],
-    ["the last class's inside car", 11, 67],
-    ["the last class's outside car", 12, 67],
+    ["the first class's outside car", 1, 15],
+    ["the second class's outside car", 3, 16],
+    ["the last class's inside car", 11, 18],
+    ["the last class's outside car", 12, 18],
   ])("puts %s behind its own pace car", (_name, player, paceCar) => {
     expect(lineupOf(player, paceCar)).toMatchObject({ followCarIdx: paceCar, followsPaceCar: true, isLeader: false });
   });
 
   it("puts everyone else behind the car ahead in the line", () => {
-    expect(lineupOf(14, 67)).toMatchObject({ followCarIdx: 12, followCarNumber: "5", followsPaceCar: false });
+    expect(lineupOf(14, 18)).toMatchObject({ followCarIdx: 12, followCarNumber: "5", followsPaceCar: false });
+  });
+
+  it("names the car ahead of another class when no pace car is between them", () => {
+    // Were the first class's the nearest pace car, it would be up the road past car 10.
+    expect(lineupOf(12, 15)).toMatchObject({ followCarIdx: 10, followsPaceCar: false });
   });
 
   it("goes by the line alone without a pace car of the class's own", () => {

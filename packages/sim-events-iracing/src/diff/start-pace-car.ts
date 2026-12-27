@@ -33,15 +33,7 @@
  * **The start lasts until the player's own green**, which is after the session
  * has gone to `Racing` for the first class.
  */
-import {
-  carInWorld,
-  Flags,
-  forwardGapMeters,
-  hasFlag,
-  SessionState,
-  type TelemetryData,
-  TrkLoc,
-} from "@iracedeck/iracing-sdk";
+import { carInWorld, Flags, forwardGapMeters, hasFlag, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import { resolveStandingStart } from "../start-lights.js";
 import { createStartPaceCarState, type FollowedPaceCar, type StartPaceCarState } from "../state.js";
@@ -157,31 +149,6 @@ function carToLookFrom(
     : (firstInLineup(telemetry, inWorld, (carIdx) => telemetry.CarIdxClass?.[carIdx] === carClass) ?? playerCarIdx);
 }
 
-/**
- * Whether the start is over, asked outside `ParadeLaps`: the session is not
- * racing either, or the player's green has come. A green that came while he
- * watched a replay is known by its absence on the tick back, or by his pace
- * car being parked again.
- */
-function isOver(
-  slice: StartPaceCarState,
-  telemetry: TelemetryData,
-  sessionState: SessionState,
-  greenHeld: boolean,
-  firstTickBack: boolean,
-  inWorld: (carIdx: number) => boolean,
-): boolean {
-  if (sessionState !== SessionState.Racing) return true;
-
-  if (greenHeld) return false;
-
-  const own = slice.own.carIdx;
-  const parkedAgain =
-    slice.held && own !== null && (!inWorld(own) || telemetry.CarIdxTrackSurface?.[own] === TrkLoc.InPitStall);
-
-  return slice.greenSeen || parkedAgain || (firstTickBack && !hasFlag(telemetry.SessionFlags ?? 0, Flags.Green));
-}
-
 /** Follow the pace car nearest ahead of `carIdx` until it has driven off, then keep it. */
 function follow(
   followed: FollowedPaceCar,
@@ -290,7 +257,8 @@ export function stepStartPaceCar(
       wasParade: true,
       driveOffDue: wasParade === false,
     });
-  } else if (!inParade && isOver(slice, telemetry, sessionState, greenHeld, wasParade === null, inWorld)) {
+  } else if (!inParade && (sessionState !== SessionState.Racing || !greenHeld)) {
+    // Past the first class's green iRacing holds the bit up to the player's own.
     Object.assign(slice, createStartPaceCarState(), { wasParade: false });
 
     return null;
@@ -317,10 +285,14 @@ export function stepStartPaceCar(
 
   if (hasFlag(telemetry.SessionFlags ?? 0, Flags.Green)) slice.greenSeen = true;
 
-  // From his green on there is nothing left to hold for him. Once the bit has
-  // set the mark it is not asked again: it speaks for the first class.
-  if ((greenHeld || slice.toMark !== null) && !slice.held && !slice.greenSeen)
+  if (!greenHeld) {
+    // Withdrawn, or not there yet: the next rise makes a mark of its own.
+    slice.held = false;
+    slice.toMark = null;
+  } else if (!slice.held && !slice.greenSeen) {
+    // From his green on there is nothing left to hold for him.
     slice.held = reachedMark(slice, telemetry, inWorld);
+  }
 
   return tickOf(slice, droveOff);
 }

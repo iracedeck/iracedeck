@@ -222,15 +222,17 @@ describe("the green held for the player's class", () => {
     expect(isGreenHeldForPlayer(null, parked)).toBe(false);
   });
 
-  it("still comes at the mark if the bit falls with the first class's green", () => {
+  it("follows a green held that is withdrawn and held again", () => {
     const slice = rolling();
-    const racing = { SessionState: SessionState.Racing, SessionFlags: 0 };
+    const surfaces = { CarIdxTrackSurface: parked.CarIdxTrackSurface };
 
-    step(slice, at(held, { 64: FIRST_PCT, 67: 0.63 }, { CarIdxTrackSurface: parked.CarIdxTrackSurface }));
-    expect(step(slice, at(parked, { 67: 0.8 }, racing))?.greenHeld).toBe(false);
-    expect(step(slice, at(parked, { 67: 0.85 }, racing))?.greenHeld).toBe(true);
-    // And stays held, until his green.
-    expect(step(slice, at(parked, { 67: 0.86 }, racing))?.greenHeld).toBe(true);
+    step(slice, at(held, { 64: FIRST_PCT, 67: 0.63 }, surfaces));
+    // Withdrawn: his pace car passing the old mark means nothing.
+    expect(step(slice, at(parked, { 64: 0.95, 67: 0.85 }))?.greenHeld).toBe(false);
+    // Held again a lap later, with a mark of its own.
+    expect(step(slice, at(held, { 64: 0.5, 67: 0.3 }, surfaces))?.greenHeld).toBe(false);
+    expect(step(slice, at(held, { 67: 0.51 }, surfaces))?.greenHeld).toBe(true);
+    expect(step(slice, at(parked, { 67: 0.6 }))?.greenHeld).toBe(false);
   });
 
   it("never comes with or after his own green", () => {
@@ -254,9 +256,7 @@ describe("the end of the start", () => {
 
     step(slice, racing(Flags.GreenHeld));
     expect(slice.active).toBe(true);
-    step(slice, racing(0));
-    expect(slice.active).toBe(true);
-    step(slice, racing(Flags.Green));
+    step(slice, racing(Flags.GreenHeld | Flags.Green));
     step(slice, racing(Flags.Green));
     expect(slice.active).toBe(false);
   });
@@ -270,17 +270,6 @@ describe("the end of the start", () => {
     const running = resetStartPaceCarForReplay(rolling());
 
     expect(step(running, racing(Flags.GreenHeld))?.carIdx).toBe(67);
-  });
-
-  it("ends once his pace car is parked again, if his green was never shown", () => {
-    const slice = { ...rolling(), held: true };
-    const CarIdxTrackSurface = [...(parked.CarIdxTrackSurface as number[])];
-
-    step(slice, racing(0));
-    expect(slice.active).toBe(true);
-    CarIdxTrackSurface[67] = TrkLoc.InPitStall;
-    step(slice, { ...racing(0), CarIdxTrackSurface });
-    expect(slice.active).toBe(false);
   });
 
   it("ends when the session leaves the start, and is held through an unreported state", () => {
