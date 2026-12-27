@@ -240,19 +240,8 @@ jobs:
           name: iracing-plugin-ulanzi
           path: packed
 
-      - name: Attach plugins to GitHub Release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
-        with:
-          # Never "latest", which the website's download links ask for.
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          fail_on_unmatched_files: true
-          files: |
-            packed/com.iracedeck.sd.core.streamDeckPlugin
-            packed/com.iracedeck.sd.core.sdPlugin
-            packed/com.ulanzi.iracedeck.ulanziPlugin.zip
-
-      # A -dev build's packs are published nowhere, so its tester installs them
-      # by hand from the same release (#2089).
+      # A -dev build's packs are published nowhere else (#2089). Before the
+      # plugins, so whoever can download a plugin can download its voices.
       - name: Download the voice packs of a dev build
         if: contains(github.ref_name, '-dev')
         uses: actions/download-artifact@v8
@@ -267,3 +256,14 @@ jobs:
           prerelease: true
           fail_on_unmatched_files: true
           files: packed/voice-packs/*.zip
+
+      - name: Attach plugins to GitHub Release
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          # Never "latest", which the website's download links ask for.
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            packed/com.iracedeck.sd.core.streamDeckPlugin
+            packed/com.iracedeck.sd.core.sdPlugin
+            packed/com.ulanzi.iracedeck.ulanziPlugin.zip

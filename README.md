@@ -293,7 +293,7 @@ The changelog is written by hand, not generated from commits: each user-facing P
 2. At the same time, on Linux, packs every published Race Engineer voice pack and checks it against its committed catalog entry (see below)
 3. Once both have passed, attaches each packed plugin to the GitHub Release, marked as a pre-release when the tag has a pre-release part
 
-A `-dev` tag (`v3.12.0-dev.1`) is for a tester: its voice packs are made and checked but not published, since publishing freezes a pack version. They are attached to that same release instead, and the tester installs them by hand. A `-rc` or stable tag publishes them.
+A `-dev` tag (`v3.12.0-dev.1`) is for a tester: its voice packs are made and checked but not published, since publishing freezes a pack version. They are attached to that same release instead. A `-rc` or stable tag publishes them.
 
 ### Voice packs (CI)
 
