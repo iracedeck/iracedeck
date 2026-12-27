@@ -267,10 +267,10 @@ describe("its workflows", () => {
     ]);
     expect(gate.on.push).toEqual({ branches: ["master"] });
     const { steps } = gate.jobs.judge;
-    expect(steps.filter((s) => s.uses?.startsWith("actions/checkout@")).map((s) => s.with)).toEqual([
-      { ref: "master", "fetch-depth": 0, filter: "blob:none", "persist-credentials": false },
-    ]);
-    const [judge, failed, ...more] = steps.filter((s) => s.run);
+    const master = { ref: "master", "fetch-depth": 0, filter: "blob:none", "persist-credentials": false };
+    expect(steps.filter((s) => s.uses?.startsWith("actions/checkout@")).map((s) => s.with)).toEqual([master, master]);
+    const [clear, judge, failed, ...more] = steps.filter((s) => s.run);
+    expect(clear.run).not.toContain("${{");
     expect(judge.run).toBe("node scripts/merge-gate-check.mjs");
     expect(more).toEqual([]);
     // The head comes through the environment, never into the script's text.
@@ -278,6 +278,22 @@ describe("its workflows", () => {
     expect(failed.run).not.toContain("${{");
     expect(failed.run).toContain(`context='${MERGE_GATE_CHECK}'`);
     expect(failed.run).toContain('[ "$HEAD" = "$JUDGED" ]');
+  });
+
+  it("cut a hung checkout short and try it once more, well inside the job's limit (#2083)", () => {
+    const { steps, "timeout-minutes": limit } = gate.jobs.judge;
+    const [first, clear, second] = steps;
+    const retried = "steps.checkout.outcome != 'success'";
+    expect(first).toMatchObject({ id: "checkout", "continue-on-error": true, "timeout-minutes": 2 });
+    // The limit stops the action and not the git it started, so that ends before the folder is used again.
+    expect(clear.if).toBe(retried);
+    expect(clear.run).toMatch(/pkill -KILL git[^]*find "\$GITHUB_WORKSPACE" -mindepth 1 -delete/);
+    expect(second).toMatchObject({ if: retried, "timeout-minutes": 4 });
+    expect(second.uses).toBe(first.uses);
+    // A second failure fails the job, which is what posts the error over the missing verdict.
+    expect(second).not.toHaveProperty("continue-on-error");
+    // The judge waits and tries its reads again, so both tries together must leave it minutes.
+    expect(limit - first["timeout-minutes"] - second["timeout-minutes"]).toBeGreaterThanOrEqual(4);
   });
 
   it("give the judge one write, the check's, and the PR-run signal nothing", () => {
