@@ -57,7 +57,9 @@ import { Flags, hasAnyFlag, isLiveOnTrack, isPostRace, isPreGreen, type Telemetr
 import {
   createFuelHistorySeed,
   FUEL_HISTORY_CAP,
+  type FuelHistoryIdentity,
   type FuelHistorySeed,
+  isSameFuelHistory,
   noteRecordedFuelLap,
 } from "@iracedeck/track-data";
 
@@ -317,6 +319,8 @@ export type FuelLapSession = {
   sessionType: string;
   /** `readSubSessionId`'s answer; `null` when it cannot be read. */
   subSessionId: number | null;
+  /** The car and track on this tick (`resolveFuelHistoryIdentity`); `null` when they cannot be read. */
+  identity: FuelHistoryIdentity | null;
 };
 
 type SegmentAnchor = {
@@ -403,7 +407,8 @@ function finalizeCrossing(t: FuelLapTracker, anchor: Omit<SegmentAnchor, "partia
  * track the history was seeded for. A lap that cannot be told from another
  * (no car or track, no subsession, no session number), or whose session type
  * cannot be read and so might be qualifying, counts for this session and is
- * not published.
+ * not published. Nor is one completed on the tick the car or track changed: it
+ * began in the old car, and `seedFuelLaps` clears it later in the same tick.
  */
 function publishLap(
   t: FuelLapTracker,
@@ -418,6 +423,7 @@ function publishLap(
 
   if (
     identity === null ||
+    (session.identity !== null && !isSameFuelHistory(identity, session.identity)) ||
     session.subSessionId === null ||
     session.sessionType === "" ||
     typeof sessionNum !== "number"

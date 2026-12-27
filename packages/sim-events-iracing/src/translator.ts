@@ -4872,11 +4872,17 @@ function handleLiveSteps(
   // session-restart fence on a backward scrub; since #1324 the guard above
   // treats every tick of a saved replay as a replay visit, with the same
   // `resumePartial` gap the entry edge sets.
-  steps.live("diffFuelLaps", pending, () =>
-    diffFuelLaps(self.fuelLaps, telemetry, { sessionType, subSessionId: readSubSessionId(sessionInfo) }, now, emit),
-  );
   const fuelHistory = steps.value("resolveFuelHistoryIdentity", values, null, () =>
     resolveFuelHistoryMemoised(self, sessionInfo, pitLaneTrack),
+  );
+  steps.live("diffFuelLaps", pending, () =>
+    diffFuelLaps(
+      self.fuelLaps,
+      telemetry,
+      { sessionType, subSessionId: readSubSessionId(sessionInfo), identity: fuelHistory },
+      now,
+      emit,
+    ),
   );
   steps.run("seedFuelLaps", () => seedFuelLaps(self.fuelLaps, fuelHistory, self.loadFuelLaps, now, self.logger));
 

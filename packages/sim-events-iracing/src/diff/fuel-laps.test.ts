@@ -47,7 +47,7 @@ import {
 import type { PendingEvent } from "./types.js";
 
 const NOW = Date.UTC(2026, 11, 25, 18, 4, 11);
-const PRACTICE: FuelLapSession = { sessionType: "Practice", subSessionId: 555 };
+const PRACTICE: FuelLapSession = { sessionType: "Practice", subSessionId: 555, identity: null };
 
 /** One tick, in practice unless told otherwise; returns what it published. */
 function diffFuelLaps(t: FuelLapTracker, telemetry: TelemetryData, session = PRACTICE): PendingEvent[] {
