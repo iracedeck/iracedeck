@@ -138,7 +138,7 @@ export function diffPitStopSummary(
   if (isOnTrack !== false && surface !== TrkLoc.NotInWorld && (isOnTrack == null || surface == null)) {
     // Unread, and with the lane's exit on the same tick, unread for good.
     if (has(pending, "pitLane.exited")) slice.trip = null;
-    else if (slice.trip?.inBox) {
+    else if (slice.trip && (slice.trip.inBox || stallVisit.driveIn)) {
       slice.trip.fuelMissed = true;
       slice.trip.requestsMissed = true;
     }

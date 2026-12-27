@@ -1631,6 +1631,7 @@ export type SimEventMap = {
    * holds the points last announced for that same incident (`1`), which a count
    * takes back; `null` means a new incident. Never work it out from `delta`.
    * An incident the player left before it settled is `incident.unannounced`.
+   * One that lands in the burst of another as bad or worse is not published.
    */
   "incident.occurred": SimEvent<
     "incident.occurred",

@@ -219,6 +219,10 @@ describe("diffPitStopSummary — missing readings are never a no (issue #1883)",
     ]);
   });
 
+  it.each(["PlayerTrackSurface", "IsOnTrack"])("keeps a stop whose first tick in the box lacks %s", (field) => {
+    expect(run(...trip(box({ [field]: undefined }), box(), box()))).toEqual([{ refuelled: null, tiresChanged: null }]);
+  });
+
   it("misses a tick of a stall flicker without a speed, and compares the requests across it", () => {
     const flicker = box({ PlayerCarInPitStall: false, Speed: undefined, PitSvFlags: 0 });
 
