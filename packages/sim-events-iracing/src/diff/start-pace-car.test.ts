@@ -166,6 +166,15 @@ describe("the player's pace car", () => {
     expect(step(slice, parked, 6)?.carIdx).toBe(65);
   });
 
+  it("is not guessed from the pit lane when none of his class is lined up", () => {
+    const classes = [...(parked.CarIdxClass as number[])];
+
+    classes[6] = 999;
+
+    for (const CarIdxClass of [classes, undefined])
+      expect(step(createStartPaceCarState(), { ...parked, CarIdxClass } as TelemetryData, 6)?.carIdx).toBeNull();
+  });
+
   it("stays the same once it has driven off, when the player's nose gets ahead of it", () => {
     const slice = rolling();
 

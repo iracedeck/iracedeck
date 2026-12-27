@@ -132,7 +132,8 @@ function firstInLineup(
 /**
  * The car whose nearest pace car ahead is the player's: himself in the lineup,
  * the first of his class when he starts from the pit lane, where his place
- * beside the grid says nothing about his class.
+ * beside the grid says nothing about his class. None when
+ * that car cannot be found.
  */
 function carToLookFrom(
   telemetry: TelemetryData,
@@ -146,8 +147,8 @@ function carToLookFrom(
   const carClass = telemetry.CarIdxClass?.[playerCarIdx];
 
   return carClass === undefined
-    ? playerCarIdx
-    : (firstInLineup(telemetry, inWorld, (carIdx) => telemetry.CarIdxClass?.[carIdx] === carClass) ?? playerCarIdx);
+    ? null
+    : firstInLineup(telemetry, inWorld, (carIdx) => telemetry.CarIdxClass?.[carIdx] === carClass);
 }
 
 /** Follow the pace car nearest ahead of `carIdx` until it has driven off, then keep it. */
