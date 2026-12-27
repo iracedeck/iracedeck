@@ -51,11 +51,15 @@ jobs:
 
       # Every published voice is packed and checked against its committed
       # catalog entry on every run; the archive is attached to its
-      # voices-<id>-<version> release only on a version tag (#1116).
+      # voices-<id>-<version> release only on a version tag (#1116), and not on
+      # a -dev one: publishing would freeze a pack version that is still being
+      # tested, and the script refuses one that is not sealed as released (#2089).
+      # The dot makes `dev` a whole identifier, as release-hooks.mjs reads it when
+      # it decides whether to seal: v3.12.0-dev and -dev.1, not -dev1.
       - name: Publish voice packs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/publish-voice-packs.mjs ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && '--publish' || '' }}
+        run: node scripts/publish-voice-packs.mjs ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && !contains(format('{0}.', github.ref_name), '-dev.') && '--publish' || '' }}
 
       # `always()`: the run whose archive is worth inspecting is the one where
       # the runner did NOT reproduce the committed bytes, and that run fails.
@@ -144,8 +148,10 @@ jobs:
             "$name=$($vars[$name])" >> $env:GITHUB_ENV
           }
 
+      # The three plugins and what they depend on: the website is built by the
+      # job that deploys it (#2089).
       - name: Build
-        run: pnpm build
+        run: pnpm exec turbo run build --filter="./packages/iracing-plugin-*"
 
       - name: Remove dev dependencies
         run: pnpm install --prod --no-frozen-lockfile
@@ -210,7 +216,7 @@ jobs:
 
   # Only on a version tag, and only once both jobs passed. Each download is
   # named: a run also holds the voice-pack archives, which belong to releases of
-  # their own.
+  # their own, except on a -dev tag.
   attach:
     needs: [voice-packs, build-and-pack]
     if: startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-')
@@ -236,9 +242,28 @@ jobs:
           name: iracing-plugin-ulanzi
           path: packed
 
+      # A -dev build's packs are published nowhere else (#2089). Before the
+      # plugins, so whoever can download a plugin can download its voices.
+      - name: Download the voice packs of a dev build
+        if: contains(format('{0}.', github.ref_name), '-dev.')
+        uses: actions/download-artifact@v8
+        with:
+          name: voice-packs
+          path: packed/voice-packs
+
+      - name: Attach the voice packs of a dev build
+        if: contains(format('{0}.', github.ref_name), '-dev.')
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: packed/voice-packs/*.zip
+
       - name: Attach plugins to GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
+          # Never "latest", which the website's download links ask for.
+          prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: |
             packed/com.iracedeck.sd.core.streamDeckPlugin

@@ -83,7 +83,10 @@ describe("the built Settings window page", () => {
   it("has exactly the tabs the docs document, in the same order", () => {
     if (!existsSync(builtPage)) {
       // The plugin has not been built in this checkout; nothing to compare
-      // against. The capture harness itself refuses to run in that state.
+      // against. The capture harness itself refuses to run in that state, and
+      // so does the run that follows CI's full build (`ci-test.yml`, #2089).
+      expect(process.env.IRACEDECK_FULL_BUILD, `${builtPage} is missing after a full build`).toBeUndefined();
+
       return;
     }
 

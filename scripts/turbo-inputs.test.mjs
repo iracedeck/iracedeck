@@ -1240,15 +1240,16 @@ function rollupTsconfigs(configRel, pkgDir) {
 
 /**
  * What one npm script reads, by the commands this repo uses: `entries`, the
- * files it RUNS (a `node` script, a Rollup or Astro config), and `programs`,
- * the files it COMPILES (a `tsc` program, the program Rollup bundles through,
- * the pages `astro` checks or bundles). A command it cannot read is returned
+ * files it RUNS (a `node` script, a Rollup or Astro config), `programs`, the
+ * files it COMPILES (a `tsc` program, the program Rollup bundles through, the
+ * pages `astro check` checks), and `bundles`, the files `astro build` bundles,
+ * which strips types without reading them. A command it cannot read is returned
  * in `unrecognised`, which fails the coverage guard — a new kind of build step
  * has to be taught here rather than skipped. An entry that does not exist is
  * left for the walk, which reports it.
  */
 function scriptReads(manifest, pkgDir, scriptName, tracked, depth = 0) {
-  const result = { entries: [], programs: [], unrecognised: [] };
+  const result = { entries: [], programs: [], bundles: [], unrecognised: [] };
   const script = manifest.scripts?.[scriptName];
   if (script === undefined || depth > 5) return result;
   for (const segment of script.split("&&").map((s) => s.trim())) {
@@ -1290,7 +1291,7 @@ function scriptReads(manifest, pkgDir, scriptName, tracked, depth = 0) {
       // Astro checks (and bundles) the whole project: its tsconfig program plus
       // the .astro and .mdx files TypeScript does not list.
       result.entries.push(config);
-      result.programs.push(
+      result[positional[0] === "build" ? "bundles" : "programs"].push(
         ...programOf(path.posix.join(pkgDir, "tsconfig.json")),
         ...tracked.filter((f) => isInside(f, pkgDir) && /\.(astro|mdx)$/.test(f)),
       );
@@ -1300,6 +1301,7 @@ function scriptReads(manifest, pkgDir, scriptName, tracked, depth = 0) {
         const nested = scriptReads(manifest, pkgDir, target, tracked, depth + 1);
         result.entries.push(...nested.entries);
         result.programs.push(...nested.programs);
+        result.bundles.push(...nested.bundles);
         result.unrecognised.push(...nested.unrecognised);
       } else {
         result.unrecognised.push(segment);
@@ -1322,6 +1324,22 @@ function resolveRelative(fromAbs, specifier) {
 }
 
 /**
+ * The spans of a source's `import type …` and `export type … from` statements,
+ * which no runtime sees. `import { type A }` is not one: whether that statement
+ * survives depends on who strips it.
+ */
+function typeOnlyStatements(file, source) {
+  return ts
+    .createSourceFile(file, source, ts.ScriptTarget.Latest)
+    .statements.filter((statement) =>
+      ts.isImportDeclaration(statement)
+        ? statement.importClause?.isTypeOnly === true
+        : ts.isExportDeclaration(statement) && statement.isTypeOnly,
+    )
+    .map(({ pos, end }) => ({ pos, end }));
+}
+
+/**
  * The repo files one file imports, resolved. Read with TypeScript's
  * preprocessor, so comments and strings are skipped exactly as the compiler
  * skips them, and static imports, re-exports, `import("…")` and `require("…")`
@@ -1329,17 +1347,25 @@ function resolveRelative(fromAbs, specifier) {
  * only into workspace packages, through their `exports` — both the target a
  * runtime loads and the one tsc reads for types; external packages are hashed
  * through the lockfile. A file is read once however many walks reach it.
+ *
+ * With `erasesTypeImports` an `import type` / `export type … from` statement is
+ * not followed: it is gone before a script runs, so it reads nothing for a task
+ * that RUNS or bundles the file. A compile does read it, so its walk leaves the
+ * option off.
  */
-function createImportReader(workspace) {
+function createImportReader(workspace, { erasesTypeImports = false } = {}) {
   const cache = new Map();
   return (file) => {
     if (cache.has(file)) return cache.get(file);
     const abs = path.join(repoRoot, file);
     let targets = [];
     if (CODE_EXTENSIONS.has(path.extname(file)) && existsSync(abs)) {
+      const source = readFileSync(abs, "utf-8");
+      const erased = erasesTypeImports ? typeOnlyStatements(file, source) : [];
       const resolved = ts
-        .preProcessFile(readFileSync(abs, "utf-8"), true, true)
-        .importedFiles.flatMap(({ fileName: specifier }) =>
+        .preProcessFile(source, true, true)
+        .importedFiles.filter(({ pos }) => !erased.some((statement) => statement.pos <= pos && pos < statement.end))
+        .flatMap(({ fileName: specifier }) =>
           specifier.startsWith(".")
             ? [resolveRelative(abs, specifier)]
             : [
@@ -1381,7 +1407,7 @@ function walkImports(entries, readImports) {
   return { reads, missing };
 }
 
-/** The cached tasks turbo runs, per package that has the script: [{ pkg, task, entries, programs, unrecognised }]. */
+/** The cached tasks turbo runs, per package that has the script: [{ pkg, task, entries, programs, bundles, unrecognised }]. */
 function discoverTaskScripts(turbo, workspace, tracked) {
   const taskNames = new Set(Object.keys(turbo.tasks ?? {}).map((key) => key.slice(key.lastIndexOf("#") + 1)));
   const found = [];
@@ -1404,12 +1430,16 @@ const workspace = loadWorkspace();
 const tsconfigs = loadTsconfigs();
 const taskScripts = discoverTaskScripts(turbo, workspace, tracked);
 const readImports = createImportReader(workspace);
+const readRuntimeImports = createImportReader(workspace, { erasesTypeImports: true });
 const walked = taskScripts
   .filter(({ entries }) => entries.length > 0)
-  .map(({ pkg, task, entries }) => ({ pkg, task, verb: "runs", ...walkImports(entries, readImports) }));
+  .map(({ pkg, task, entries }) => ({ pkg, task, verb: "runs", ...walkImports(entries, readRuntimeImports) }));
 const compiled = taskScripts
   .filter(({ programs }) => programs.length > 0)
   .map(({ pkg, task, programs }) => ({ pkg, task, verb: "compiles", ...walkImports(programs, readImports) }));
+const bundled = taskScripts
+  .filter(({ bundles }) => bundles.length > 0)
+  .map(({ pkg, task, bundles }) => ({ pkg, task, verb: "bundles", ...walkImports(bundles, readRuntimeImports) }));
 const pluginSources = Object.entries(SOURCES)
   .filter(([key]) => !SOURCES_NOT_READ.has(key))
   .map(([key, absPath]) => ({
@@ -1436,7 +1466,7 @@ const onDisk = stableOnDisk(onDiskBefore, onDiskSnapshot(tracked, explicitGlobs)
 // One batched gitignore lookup for every path the checks will ask about.
 const ignore = createIgnoreLookup(tracked);
 ignore.prime([
-  ...[...walked, ...compiled].flatMap(({ reads }) => [...reads.keys()]),
+  ...[...walked, ...compiled, ...bundled].flatMap(({ reads }) => [...reads.keys()]),
   ...pluginSources.flatMap(({ file, isDirectory }) => (isDirectory ? [`${file}/${PROBE}`] : [file])),
   ...[...workspace.values()].flatMap(({ dir, manifest }) =>
     exportTargets(manifest).flatMap((target) => filesOfExportTarget(dir, target, tracked)),
@@ -1542,6 +1572,33 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
       expect(globMatches("tsconfig.base.json", "tsconfig.base.json")).toBe(true);
       expect(globMatches("tsconfig.base.json.bak", "tsconfig.base.json")).toBe(false);
       expect(globMatches("scripts/lib/changelog-parse.mjs", "scripts/lib/changelog-*.mjs")).toBe(true);
+    });
+
+    it("finds the statements a runtime never sees, and no others", () => {
+      const erased = [
+        'import type { A } from "./a.js";',
+        'export type { B } from "./b.js";',
+        'export type * from "./c.js";',
+      ];
+      const kept = [
+        'import { type D } from "./d.js";',
+        'import { e } from "./a.js";',
+        'export * from "./f.js";',
+        'import "./g.js";',
+        "export type H = string;",
+      ];
+      const source = [...erased, ...kept].join("\n");
+      const found = typeOnlyStatements("x.ts", source).map(({ pos, end }) => source.slice(pos, end).trim());
+      expect(found).toEqual(erased);
+    });
+
+    it("follows a type-only import where a task compiles the file, and not where it runs it", () => {
+      const file = "packages/iracing-actions/src/actions/fuel-service/fuel-dial-render.ts";
+      const target = "packages/iracing-actions/src/actions/fuel-service/fuel-service-settings.ts";
+      const valueImport = "packages/iracing-actions/src/shared/dial-fit.ts";
+      expect(readImports(file)).toEqual(expect.arrayContaining([target, valueImport]));
+      expect(readRuntimeImports(file)).toContain(valueImport);
+      expect(readRuntimeImports(file)).not.toContain(target);
     });
 
     it("resolves workspace specifiers through exports, patterns included", () => {
@@ -1902,7 +1959,7 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
     });
 
     it("positive control: reports a dependency edge, and a <NONEXISTENT> task, the model and turbo disagree on", () => {
-      const id = "@iracedeck/website#build";
+      const id = "@iracedeck/iracing-plugin-stream-deck#build";
       const violations = compare(
         doctored((dry) => {
           const task = dryTaskOf(dry, id);
@@ -1990,7 +2047,7 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
     });
 
     it("finds every file it reaches, or knows it is generated", () => {
-      const unresolved = [...walked, ...compiled].flatMap(({ pkg, task, reads, missing }) =>
+      const unresolved = [...walked, ...compiled, ...bundled].flatMap(({ pkg, task, reads, missing }) =>
         missing
           .filter((file) => !repo.isIgnored(file))
           .map((file) => `${pkg}#${task}: ${reads.get(file).join(" -> ")}`),
@@ -2014,7 +2071,9 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
         // generated yet is read by nobody. CI's warm cache replays the website
         // tasks without running Astro, so there `.astro/types.d.ts` is absent
         // and the check waits for a tree that has built it (#1506).
-        const reached = [...walked, ...compiled].some((w) => taskKey(w.pkg, w.task) === key && w.reads.has(file));
+        const reached = [...walked, ...compiled, ...bundled].some(
+          (w) => taskKey(w.pkg, w.task) === key && w.reads.has(file),
+        );
         const generated = existsSync(path.join(repoRoot, file));
         expect(reached || !generated, `${key} no longer reads ${file}; drop it from GENERATED_IN_SCRIPT`).toBe(true);
       },
@@ -2035,6 +2094,26 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
     it("every file reached from what a task compiles is hashed by it", () => {
       const violations = compilesViolations();
       expect(violations, violations.join("\n")).toEqual([]);
+    });
+
+    it("every file reached from what astro build bundles is hashed by it", () => {
+      expect(bundled.map(({ pkg, task }) => taskKey(pkg, task))).toEqual(["@iracedeck/website#build"]);
+      const violations = checkBuildReachableImports(turbo, repo, bundled);
+      expect(violations, violations.join("\n")).toEqual([]);
+    });
+
+    it("positive control: reports a package the website build loads and does not build first", () => {
+      const key = "@iracedeck/website#build";
+      const violations = checkBuildReachableImports(
+        brokenConfig((c) => {
+          c.tasks[key].dependsOn = c.tasks[key].dependsOn.filter((dep) => dep !== "@iracedeck/deck-core#build");
+        }),
+        repo,
+        bundled,
+      );
+      expect(violations.some((v) => v.startsWith(`${key} bundles`) && v.includes("packages/deck-core/dist/"))).toBe(
+        true,
+      );
     });
 
     it("positive control: reports a scripts/lib helper a plugin build runs", () => {
@@ -2098,7 +2177,7 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
     });
 
     const nothingGeneratedViolations = precompute(() =>
-      checkBuildReachableImports(turbo, { ...repo, generatedInScript: new Map() }, compiled),
+      checkBuildReachableImports(turbo, { ...repo, generatedInScript: new Map() }, [...compiled, ...bundled]),
     );
 
     it("positive control: reports the icon gallery once it is not known to be generated in-script", () => {

@@ -8,6 +8,7 @@
 Common commands
 
 ```bash
+node scripts/build-for-tests.mjs  # once in a fresh checkout: the built packages a few tests load (#2089)
 pnpm test
 pnpm test:watch
 pnpm typecheck              # the type gate: tsc --noEmit per package (#987)

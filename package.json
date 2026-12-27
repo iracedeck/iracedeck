@@ -25,7 +25,7 @@
     "discord:feature-requests": "node scripts/discord/forum.mjs",
     "discord:bugs": "node scripts/discord/forum.mjs --forum bugs",
     "build:with-restart": "node scripts/build-with-restart.mjs",
-    "build:stream-deck": "pnpm build:ts && pnpm restart:stream-deck",
+    "build:stream-deck": "turbo run build --filter=@iracedeck/iracing-plugin-stream-deck && pnpm restart:stream-deck",
     "restart:stream-deck": "streamdeck restart com.iracedeck.sd.core",
     "dev": "turbo run dev",
     "debug:plugin": "node scripts/debug-plugin.mjs",

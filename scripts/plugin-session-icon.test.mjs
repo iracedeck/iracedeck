@@ -29,10 +29,12 @@ const read = (rel) => readFileSync(join(repoRoot, rel));
  * Whether a plugin's built bundle comes from a tree that names the session.
  * The copied icon only has to exist in a build of this change or later; a
  * bundle built before it (a stale local `bin/`) would otherwise fail the suite
- * over an artifact nobody asked it to produce. CI builds before it tests, so
- * there the check always runs.
+ * over an artifact nobody asked it to produce. In the run that follows CI's
+ * full build (`ci-test.yml` sets the variable, #2089) the check always runs.
  */
 function builtWithSessionIdentity(pluginDir) {
+  if (process.env.IRACEDECK_FULL_BUILD) return true;
+
   const bundle = join(repoRoot, pluginDir, "bin", "plugin.js");
 
   return existsSync(bundle) && readFileSync(bundle, "utf-8").includes(ICON_FILE);

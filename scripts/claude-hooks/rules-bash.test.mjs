@@ -2382,7 +2382,7 @@ describe("a script is judged by what it runs", () => {
     "watch-all": "turbo run watch",
     // The real root's restart scripts, and two whose names say restart while their bodies relink (#1737).
     "restart:stream-deck": "streamdeck restart com.iracedeck.sd.core",
-    "build:stream-deck": "pnpm build:ts && pnpm restart:stream-deck",
+    "build:stream-deck": "turbo run build --filter=@iracedeck/iracing-plugin-stream-deck && pnpm restart:stream-deck",
     "start:mirabox": "node scripts/host-app.mjs start mirabox",
     "restart:sneaky": "pnpm build && pnpm relink:mirabox",
     "stop:sneaky": "streamdeck unlink -d com.iracedeck.sd.core",

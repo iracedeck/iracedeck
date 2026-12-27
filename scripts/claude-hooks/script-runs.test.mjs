@@ -118,7 +118,7 @@ describe("deckFindings", () => {
     const c = ctx({
       "restart:x": "pnpm build && pnpm relink:mirabox",
       "restart:stream-deck": "streamdeck restart com.iracedeck.sd.core",
-      "build:stream-deck": "pnpm build:ts && pnpm restart:stream-deck",
+      "build:stream-deck": "turbo run build --filter=@iracedeck/iracing-plugin-stream-deck && pnpm restart:stream-deck",
       "stop:y": `rollup -c -w --watch.onEnd="streamdeck restart x"`,
     });
     expect(deckFindings("pnpm restart:x", ROOT, c, BASH)).toEqual([

@@ -95,7 +95,9 @@ describe("where voice packs are made (#2088)", () => {
 
   it("attaches exactly the plugin files the build job uploaded", () => {
     const using = (job, action) =>
-      release.jobs[job].steps.filter((step) => step.uses?.startsWith(`${action}@`)).map((step) => step.with);
+      release.jobs[job].steps
+        .filter((step) => step.uses?.startsWith(`${action}@`) && !step.if)
+        .map((step) => step.with);
     const uploads = using("build-and-pack", "actions/upload-artifact");
     const downloads = using("attach", "actions/download-artifact");
 
@@ -105,6 +107,56 @@ describe("where voice packs are made (#2088)", () => {
     expect(step.with.files.trim().split("\n")).toEqual(uploads.map((upload) => upload.path));
     // Without it the action only warns about a file it does not find.
     expect(step.with.fail_on_unmatched_files).toBe(true);
+  });
+
+  describe("on a version tag, by its pre-release part (#2089)", () => {
+    // The three conditions, evaluated as GitHub's runner does: its operators and
+    // these three functions behave as JavaScript's do on strings and booleans.
+    const evaluate = (expression, tag) =>
+      new Function(
+        "github",
+        "startsWith",
+        "contains",
+        "format",
+        `return ${expression.replace(/^\$\{\{(.*)\}\}$/, "$1")}`,
+      )(
+        { ref: `refs/tags/${tag}`, ref_name: tag },
+        (text, prefix) => text.startsWith(prefix),
+        (text, part) => text.includes(part),
+        (template, value) => template.replace("{0}", value),
+      );
+    const publishStep = stepNamed(release, "voice-packs", "Publish voice packs").step;
+    const attachStep = stepNamed(release, "attach", ATTACH_STEP).step;
+    const download = stepNamed(release, "attach", "Download the voice packs of a dev build").step;
+    const attachPacks = stepNamed(release, "attach", "Attach the voice packs of a dev build").step;
+
+    it.each([
+      ["v3.12.0-dev.1", { publish: "", prerelease: true, packs: true }],
+      ["v3.12.0-dev", { publish: "", prerelease: true, packs: true }],
+      ["v3.12.0-dev1", { publish: "--publish", prerelease: true, packs: false }],
+      ["v3.12.0-rc.1", { publish: "--publish", prerelease: true, packs: false }],
+      ["v3.12.0", { publish: "--publish", prerelease: false, packs: false }],
+    ])("%s", (tag, expected) => {
+      expect({
+        publish: evaluate(publishStep.run.replace(/^node scripts\/publish-voice-packs\.mjs /, ""), tag),
+        prerelease: evaluate(attachStep.with.prerelease, tag),
+        packs: evaluate(attachPacks.if, tag),
+      }).toEqual(expected);
+      expect(evaluate(release.jobs.attach.if, tag)).toBe(true);
+      expect(download.if).toBe(attachPacks.if);
+    });
+
+    it("attaches every pack archive the voice-packs job uploaded, to a pre-release", () => {
+      const upload = stepNamed(release, "voice-packs", "Upload voice-pack artifact").step;
+
+      expect(download.with).toEqual({ name: upload.with.name, path: "packed/voice-packs" });
+      expect(attachPacks.uses).toBe(attachStep.uses);
+      expect(attachPacks.with).toEqual({
+        prerelease: true,
+        fail_on_unmatched_files: true,
+        files: upload.with.path,
+      });
+    });
   });
 });
 

@@ -45,20 +45,31 @@ jobs:
       # writes and the path saved cannot disagree.
       TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo/cache
     steps:
+      # Two commits deep, for the comparison the next step makes.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      # A pull request that changes only specs has nothing here to check, and a
+      # push that does never starts this workflow (#2089).
+      - name: Ask whether anything but specs changed
+        id: scope
+        run: node scripts/spec-only-change.mjs
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.run != 'false'
         with:
           version: 12.6.0
 
       - uses: actions/setup-node@v7
+        if: steps.scope.outputs.run != 'false'
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
 
       - run: pnpm install
+        if: steps.scope.outputs.run != 'false'
 
       # Turbo's cache persists between runs: only a push saves it and only a
       # PR run reads it, for the reasons in ci-test.yml, which does the same
@@ -67,7 +78,7 @@ jobs:
       # is Tests' prefix, for when no typecheck entry is left: that cache holds
       # the `build` outputs this job needs before `tsc`.
       - name: Restore the turbo cache
-        if: github.event_name == 'pull_request'
+        if: steps.scope.outputs.run != 'false' && github.event_name == 'pull_request'
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
@@ -83,6 +94,7 @@ jobs:
       # Only reads the cache on a PR, only writes it on a push, so the
       # post-merge run typechecks a full build of the merged tree (#1070).
       - run: pnpm typecheck
+        if: steps.scope.outputs.run != 'false'
         env:
           TURBO_CACHE: ${{ github.event_name == 'pull_request' && 'local:r' || 'local:w' }}
           TURBO_RUN_SUMMARY: 'true'
@@ -95,12 +107,12 @@ jobs:
       # keeps it from failing the job.
       - name: Prune the turbo cache to this run
         id: prune
-        if: github.event_name != 'pull_request'
+        if: steps.scope.outputs.run != 'false' && github.event_name != 'pull_request'
         continue-on-error: true
         run: node scripts/prune-turbo-cache.mjs
 
       - name: Save the turbo cache
-        if: github.event_name != 'pull_request' && steps.prune.outcome == 'success'
+        if: steps.scope.outputs.run != 'false' && github.event_name != 'pull_request' && steps.prune.outcome == 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ env.TURBO_CACHE_DIR }}

@@ -289,9 +289,11 @@ The changelog is written by hand, not generated from commits: each user-facing P
 
 `.github/workflows/release-pack.yml` is a reusable workflow invoked by `release.yml` (which runs automatically when a version tag is pushed). It:
 
-1. Builds the full monorepo once on Windows, and packs all three plugins (Stream Deck, Mirabox, Ulanzi) from that single build using `streamdeck pack`
+1. Builds the three plugins (Stream Deck, Mirabox, Ulanzi) and what they depend on once on Windows, and packs them from that single build using `streamdeck pack`
 2. At the same time, on Linux, packs every published Race Engineer voice pack and checks it against its committed catalog entry (see below)
-3. Once both have passed, attaches each packed plugin to the GitHub Release
+3. Once both have passed, attaches each packed plugin to the GitHub Release, marked as a pre-release when the tag has a pre-release part
+
+A `-dev` tag (`v3.12.0-dev.1`) is for a tester: its voice packs are made and checked but not published, since publishing freezes a pack version. They are attached to that same release instead. A `-rc` or stable tag publishes them.
 
 ### Voice packs (CI)
 
