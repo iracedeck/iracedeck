@@ -1,7 +1,7 @@
 import type { ILogger } from "@iracedeck/logger";
 import { describe, expect, it, vi } from "vitest";
 
-import { resolveVoicePackCatalogUrl } from "./voice-pack-catalog-base.js";
+import { preReleaseVoicePackCatalogUrl, resolveVoicePackCatalogUrl } from "./voice-pack-catalog-base.js";
 import { VOICE_PACK_CATALOG_URL } from "./voice-pack-catalog-client.js";
 
 function logger() {
@@ -105,5 +105,17 @@ describe("resolveVoicePackCatalogUrl", () => {
     resolveVoicePackCatalogUrl({ logger: log });
 
     expect(log.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("preReleaseVoicePackCatalogUrl (#2099)", () => {
+  it.each(["3.12.0-dev.0", "3.12.0-rc.1", "4.0.0-dev.12"])("names the release of %s", (version) => {
+    expect(preReleaseVoicePackCatalogUrl(version)).toBe(
+      `https://github.com/iracedeck/iracedeck/releases/download/v${version}/voice-catalog.json`,
+    );
+  });
+
+  it.each(["3.12.0", "3.12.0+build.5", "", "dev", "3.12"])("has no address for %j", (version) => {
+    expect(preReleaseVoicePackCatalogUrl(version)).toBeUndefined();
   });
 });

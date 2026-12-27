@@ -162,6 +162,7 @@ export {
 
 // Voice-pack catalog location and its development override key (issue #1100)
 export {
+  RELEASE_DOWNLOAD_BASE,
   VOICE_PACK_CATALOG_DEFAULT_BASE,
   VOICE_PACK_CATALOG_FILENAME,
   VOICE_PACK_DEV_BASE_URL_KEY,

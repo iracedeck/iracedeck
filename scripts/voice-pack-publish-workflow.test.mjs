@@ -127,14 +127,14 @@ describe("where voice packs are made (#2088)", () => {
       );
     const publishStep = stepNamed(release, "voice-packs", "Publish voice packs").step;
     const attachStep = stepNamed(release, "attach", ATTACH_STEP).step;
-    const download = stepNamed(release, "attach", "Download the voice packs of a dev build").step;
-    const attachPacks = stepNamed(release, "attach", "Attach the voice packs of a dev build").step;
+    const download = stepNamed(release, "attach", "Download the voice packs of a pre-release").step;
+    const attachPacks = stepNamed(release, "attach", "Attach the voice packs of a pre-release").step;
 
     it.each([
       ["v3.12.0-dev.1", { publish: "", prerelease: true, packs: true }],
       ["v3.12.0-dev", { publish: "", prerelease: true, packs: true }],
-      ["v3.12.0-dev1", { publish: "--publish", prerelease: true, packs: false }],
-      ["v3.12.0-rc.1", { publish: "--publish", prerelease: true, packs: false }],
+      ["v3.12.0-dev1", { publish: "--publish", prerelease: true, packs: true }],
+      ["v3.12.0-rc.1", { publish: "--publish", prerelease: true, packs: true }],
       ["v3.12.0", { publish: "--publish", prerelease: false, packs: false }],
     ])("%s", (tag, expected) => {
       expect({
@@ -146,7 +146,66 @@ describe("where voice packs are made (#2088)", () => {
       expect(download.if).toBe(attachPacks.if);
     });
 
-    it("attaches every pack archive the voice-packs job uploaded, to a pre-release", () => {
+    it("writes the pre-release catalog after the packs, naming the tag being released (#2099)", () => {
+      const catalog = stepNamed(release, "voice-packs", "Write the pre-release voice catalog");
+
+      expect(catalog.step.if).toBeUndefined();
+      expect(catalog.index).toBeGreaterThan(stepNamed(release, "voice-packs", "Publish voice packs").index);
+      expect(evaluate(catalog.step.env.RELEASE_TAG, "v3.12.0-dev.1")).toBe("v3.12.0-dev.1");
+      expect(catalog.step.run).not.toContain("${{");
+      expect(catalog.step.run).toContain('${RELEASE_TAG:+--tag "$RELEASE_TAG"}');
+    });
+
+    it("checks the tag before it publishes a pack (#2099)", () => {
+      const check = stepNamed(release, "voice-packs", "Check the tag is the plugin's version");
+
+      expect(check.step.if).toBe(release.jobs.attach.if);
+      expect(check.step.env).toEqual({ RELEASE_TAG: "${{ github.ref_name }}" });
+      expect(check.step.run).toBe('pnpm exec tsx scripts/pre-release-voice-catalog.mjs --tag "$RELEASE_TAG"');
+      expect(check.index).toBeLessThan(stepNamed(release, "voice-packs", "Publish voice packs").index);
+    });
+
+    it("checks what is attached before it attaches a plugin (#2099)", () => {
+      const verify = stepNamed(release, "attach", "Check the attached voice packs of a pre-release");
+
+      expect(verify.step.if).toBe(attachPacks.if);
+      expect(verify.index).toBeGreaterThan(
+        stepNamed(release, "attach", "Attach the voice packs of a pre-release").index,
+      );
+      expect(verify.index).toBeLessThan(stepNamed(release, "attach", ATTACH_STEP).index);
+    });
+
+    describe.skipIf(BASH === undefined)("the check of what is attached, run", () => {
+      const { step } = stepNamed(release, "attach", "Check the attached voice packs of a pre-release");
+      const run = (name, attached) => {
+        const cwd = path.join(box.work, name);
+        const made = { "default-1.0.0.zip": "the zip", "voice-catalog.json": "the catalog" };
+
+        for (const [file, text] of Object.entries(made)) writeFile(cwd, `packed/voice-packs/${file}`, text);
+        for (const [file, text] of Object.entries({ ...made, ...attached })) {
+          if (text !== null) writeFile(cwd, `release/${file}`, text);
+        }
+
+        const RELEASE_URL = pathToFileURL(path.join(cwd, "release")).href;
+        // The retries are for GitHub's; a local file that is missing stays missing.
+        return box.runStep(step.run.replace("--retry 5 --retry-all-errors ", ""), cwd, { RELEASE_URL });
+      };
+
+      it("passes when every file is there with this run's bytes", () => {
+        expect(run("attached-ok", {}).status).toBe(0);
+      });
+
+      it.each([
+        ["a missing file", { "default-1.0.0.zip": null }, "default-1.0.0.zip"],
+        ["a broken file", { "voice-catalog.json": "the cat" }, "voice-catalog.json"],
+      ])("refuses %s, naming it", (label, attached, name) => {
+        const { status, output } = run(label.replaceAll(" ", "-"), attached);
+        expect(output).toContain(`/${name} is not the file this run made`);
+        expect(status).toBe(1);
+      });
+    });
+
+    it("attaches every pack archive, then their catalog, to a pre-release", () => {
       const upload = stepNamed(release, "voice-packs", "Upload voice-pack artifact").step;
 
       expect(download.with).toEqual({ name: upload.with.name, path: "packed/voice-packs" });
@@ -154,6 +213,8 @@ describe("where voice packs are made (#2088)", () => {
       expect(attachPacks.with).toEqual({
         prerelease: true,
         fail_on_unmatched_files: true,
+        preserve_order: true,
+        overwrite_files: false,
         files: upload.with.path,
       });
     });
