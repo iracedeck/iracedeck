@@ -4240,9 +4240,13 @@ function handleLiveSteps(
     resolvePaceCars(sessionInfo),
   );
   // Which pace car the player follows at a multi-class rolling start, and
-  // whether the green is held for his class: ahead of every diff that asks.
-  const startPaceCar = steps.fallbackValue("stepStartPaceCar", null, () =>
-    stepStartPaceCar(self.state.startPaceCar, telemetry, sessionInfo, playerCarIdx, trackLengthMeters),
+  // whether the green is held for his class: ahead of every diff that asks. A
+  // throw hands on what the last tick knew, so it ends no start.
+  const lastStart = self.state.startPaceCar;
+  const startPaceCar = steps.fallbackValue(
+    "stepStartPaceCar",
+    lastStart.active ? { carIdx: lastStart.own.carIdx, droveOff: false, greenHeld: lastStart.held } : null,
+    () => stepStartPaceCar(self.state.startPaceCar, telemetry, sessionInfo, playerCarIdx, trackLengthMeters),
   );
 
   // Diff modules. Their emits are flushed in call order at the end of the

@@ -120,6 +120,16 @@ describe("the player's pace car", () => {
     }
   });
 
+  it("is not swapped for another class's while it cannot be read", () => {
+    const slice = createStartPaceCarState();
+
+    step(slice, parked);
+    step(slice, at(parked, { 67: -1 }));
+    step(slice, at(parked, { 67: -1, 66: 0.08 }));
+
+    expect(slice.own).toMatchObject({ carIdx: 67, moved: false });
+  });
+
   it("reports driving off once, on a start that was seen to begin", () => {
     const moving = at(parked, { 67: 0.047 });
     const slice = createStartPaceCarState();

@@ -161,6 +161,9 @@ function follow(
 ): void {
   if (followed.moved || carIdx === null) return;
 
+  // Not in the world for a tick, it is not to be swapped for another class's.
+  if (followed.carIdx !== null && !inWorld(followed.carIdx)) return;
+
   const nearest = nearestPaceCarAhead(telemetry, carIdx, paceCars, inWorld);
 
   // A tick that cannot be read changes nothing.
