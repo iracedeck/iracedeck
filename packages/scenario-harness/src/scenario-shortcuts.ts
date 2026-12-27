@@ -62,7 +62,7 @@ import {
 } from "@iracedeck/sim-events-iracing";
 
 import { TIRE_WEAR_REPORT_EXAMPLE } from "./event-names.js";
-import type { BitsPatch } from "./mock-sdk-controller.js";
+import type { BitsPatch, TelemetryPatch } from "./mock-sdk-controller.js";
 import {
   FORMATION_FOLLOW_CAR_IDX,
   FORMATION_GRID_PATCH,
@@ -73,6 +73,10 @@ import {
   FORMATION_POLE_CAR_IDX,
   FORMATION_SESSION_STATE,
   FORMATION_TRACK_SURFACE,
+  MULTI_CLASS_GRID_PATCH,
+  MULTI_CLASS_OWN_STAGED_PCT,
+  multiClassLapDist,
+  multiClassSurfaces,
 } from "./rolling-start-grid.js";
 import { type ComposedTarget, composeSectorComparison } from "./sector-comparison-snapshot.js";
 import type { ShortcutPrecondition } from "./shortcut-preconditions.js";
@@ -3155,11 +3159,14 @@ const NOBODY_LINED_UP = FORMATION_PACE_ROW.map(() => -1);
  * sequence buttons {@link CLOSE_REPLAY_TEARDOWN}, "One Lap to Green" its
  * stand-down ({@link ONE_LAP_TO_GREEN_STAND_DOWN}).
  */
-function formationBracket(phase: { SessionState: SessionState; SessionFlags: number; Speed: number }): TelemetryStep[] {
+function formationBracket(
+  phase: { SessionState: SessionState; SessionFlags: number; Speed: number },
+  grid: TelemetryPatch = FORMATION_GRID_PATCH,
+): TelemetryStep[] {
   return [
     { patch: { IsReplayPlaying: true, SessionState: SessionState.Racing }, tick: true },
     {
-      patch: { IsReplayPlaying: true, ...FORMATION_IN_CAR, ...FORMATION_GRID_PATCH, ...phase },
+      patch: { IsReplayPlaying: true, ...FORMATION_IN_CAR, ...grid, ...phase },
       holdMs: FORMATION_SEED_MS,
       tick: true,
     },
@@ -3312,6 +3319,71 @@ const ROLLING_START_FORMATION_SHORTCUT: TelemetrySequenceShortcut = {
       holdMs: FORMATION_GREEN_SHOWN_MS,
     },
     { patch: { SessionFlags: RACING_NO_FLAG, CarIdxLapDistPct: null, CarIdxTrackSurface: null } },
+  ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
+};
+
+/** How long a moment that belongs to the first class alone is held, in which nothing may be said. */
+const MULTI_CLASS_QUIET_MS = 4000;
+
+/**
+ * A multi-class rolling start behind one pace car per class (issue #ISSUE),
+ * modelled on the 2026-12-27 capture: every moment comes twice, first for the
+ * first class and then for the player's, and only his is spoken. The session
+ * has one `ParadeLaps` entry, one `GreenHeld` and one `Racing`, all timed by
+ * the first class, while `Green` and the go signal are the player's own.
+ *
+ * The player's pace car reaches 0.86 of the lap, past the 0.84 where the first
+ * one was as the green was held: his "green held". It runs one pace lap, so
+ * "One lap to green" is not in it.
+ */
+const ROLLING_START_MULTI_CLASS_SHORTCUT: TelemetrySequenceShortcut = {
+  id: "rolling-start-multi-class",
+  category: "Rolling Start",
+  label: "Multi-class start (two pace cars)",
+  requires: ["multi-class-start-roster", "sdk-connected"],
+  description: `A multi-class rolling start with one pace car per class, driven through the TRANSLATOR, about 35 s. You are in the second class (car "42", behind car number 16), so every moment comes twice, and only your own class's is spoken. Apply the "race-multi-class-start" session preset first. Expect silence for the first four seconds, while only the first class's pace car leaves; then "Pace car's rolling. Form up behind car sixteen." as yours leaves; silence again while the green is held for the first class, its pace car pulls off and it goes racing; then the green-held line as your pace car reaches the same place, "Pace car's off" as it pulls off, and "Go, go, go!" at your own green. ${FORMATION_NEEDS}`,
+  telemetrySequence: [
+    ...formationBracket(
+      { SessionState: SessionState.Warmup, SessionFlags: FORMATION_FLAGS, Speed: 0 },
+      MULTI_CLASS_GRID_PATCH,
+    ),
+    // The session's parade laps begin: the first pace car leaves, his waits.
+    { patch: { SessionState: SessionState.ParadeLaps } },
+    { patch: { CarIdxLapDistPct: multiClassLapDist(0.02, MULTI_CLASS_OWN_STAGED_PCT) }, holdMs: MULTI_CLASS_QUIET_MS },
+    // His own leaves.
+    {
+      patch: { Speed: FORMATION_PACE_SPEED, CarIdxLapDistPct: multiClassLapDist(0.06, 0.97) },
+      holdMs: FORMATION_PACE_CAR_CALL_MS,
+    },
+    { patch: { CarIdxLapDistPct: multiClassLapDist(0.3, 0.2) }, holdMs: FORMATION_PACE_LAP_LEG_MS },
+    { patch: { CarIdxLapDistPct: multiClassLapDist(0.6, 0.5) }, holdMs: FORMATION_PACE_LAP_LEG_MS },
+    // The green is held for the first class, whose pace car then leaves...
+    {
+      patch: { SessionFlags: FORMATION_GREEN_HELD_FLAGS, CarIdxLapDistPct: multiClassLapDist(0.84, 0.7) },
+      holdMs: MULTI_CLASS_QUIET_MS,
+    },
+    {
+      patch: {
+        CarIdxLapDistPct: multiClassLapDist(0.9, 0.76),
+        CarIdxTrackSurface: multiClassSurfaces(TrkLoc.AproachingPits, TrkLoc.OnTrack),
+      },
+      holdMs: FORMATION_PACE_LAP_LEG_MS,
+    },
+    // ...and which goes racing.
+    { patch: { SessionState: SessionState.Racing }, holdMs: FORMATION_PACE_LAP_LEG_MS },
+    // His pace car reaches the place: the green is held for his class.
+    { patch: { CarIdxLapDistPct: multiClassLapDist(0.9, 0.86) }, holdMs: FORMATION_GREEN_HELD_MS },
+    {
+      patch: {
+        CarIdxLapDistPct: multiClassLapDist(0.9, 0.9),
+        CarIdxTrackSurface: multiClassSurfaces(TrkLoc.AproachingPits, TrkLoc.AproachingPits),
+      },
+      holdMs: FORMATION_PACE_CAR_OFF_MS,
+    },
+    { patch: { SessionFlags: FORMATION_GO_FLAGS }, holdMs: FORMATION_GO_TICK_MS },
+    { patch: { SessionFlags: FORMATION_GREEN_FLAGS }, holdMs: FORMATION_GREEN_SHOWN_MS },
+    { ...FORMATION_STAND_DOWN, patch: { ...FORMATION_STAND_DOWN.patch, CarIdxClass: null } },
   ],
   teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
@@ -4366,6 +4438,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   ROLLING_START_FORMATION_SHORTCUT,
   ROLLING_START_PACE_CAR_SHORTCUT,
   ROLLING_START_LINEUP_CHANGED_SHORTCUT,
+  ROLLING_START_MULTI_CLASS_SHORTCUT,
 
   // ── Pit Window (issue #655) ──
   // `pitsOpen.changed` directly — bypasses the race-only / replay-only diff

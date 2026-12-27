@@ -99,3 +99,71 @@ export const FORMATION_GRID_PATCH = {
  * lineup reader takes for a grid.
  */
 export const FORMATION_SESSION_STATE = SessionState.ParadeLaps;
+
+/**
+ * The grid of a multi-class start behind one pace car per class, over the
+ * `race-multi-class-start` preset's roster: nine LMP2 cars in rows 0 to 4, the
+ * player's eight GT3 cars from row 5 on, and a second pace car at index 18.
+ * The shape is the one of the 2026-12-27 capture (`sim-events-iracing`'s
+ * `rolling-start-multiclass-20261227.json`): the rows run on from one class to
+ * the next, no pace car holds a row, and each waits just ahead of its class.
+ */
+export const MULTI_CLASS_OWN_PACE_CAR_IDX = 18;
+
+/** Both classes in grid order, the player (index 7) third in his, behind car "16" (index 11). */
+const MULTI_CLASS_LEADERS = [1, 2, 3, 4, 5, 6, 8, 9, 10];
+const MULTI_CLASS_PLAYERS = [11, 12, 7, 13, 14, 15, 16, 17];
+
+/** Where each pace car waits: the first class's by the line, the player's behind the whole first class. */
+export const MULTI_CLASS_FIRST_STAGED_PCT = 0.99;
+export const MULTI_CLASS_OWN_STAGED_PCT = 0.95;
+
+const multiClassSlots = new Map<number, { line: number; row: number; pct: number }>([
+  [FORMATION_PACE_CAR_IDX, { line: -1, row: -1, pct: MULTI_CLASS_FIRST_STAGED_PCT }],
+  [MULTI_CLASS_OWN_PACE_CAR_IDX, { line: -1, row: -1, pct: MULTI_CLASS_OWN_STAGED_PCT }],
+  ...[MULTI_CLASS_LEADERS, MULTI_CLASS_PLAYERS].flatMap((cars, carClass) =>
+    cars.map((carIdx, place) => {
+      const line = place % 2;
+      const row = Math.floor(place / 2);
+      const staged = carClass === 0 ? MULTI_CLASS_FIRST_STAGED_PCT : MULTI_CLASS_OWN_STAGED_PCT;
+
+      return [
+        carIdx,
+        { line, row: row + 5 * carClass, pct: Number((staged - 0.005 * (row + 1)).toFixed(3)) },
+      ] as const;
+    }),
+  ),
+]);
+
+const multiClassGrid = Array.from({ length: 19 }, (_, carIdx) => multiClassSlots.get(carIdx)!);
+
+/** Per-car lap progress with the two pace cars where given; the field stays parked, as in the single-class grid. */
+export function multiClassLapDist(firstPct: number, ownPct: number): number[] {
+  return multiClassGrid.map(({ pct }, carIdx) =>
+    carIdx === FORMATION_PACE_CAR_IDX ? firstPct : carIdx === MULTI_CLASS_OWN_PACE_CAR_IDX ? ownPct : pct,
+  );
+}
+
+/** Per-car track surface with the two pace cars on the road, or heading for the pits. */
+export function multiClassSurfaces(first: TrkLoc, own: TrkLoc): number[] {
+  return multiClassGrid.map((_, carIdx) =>
+    carIdx === FORMATION_PACE_CAR_IDX ? first : carIdx === MULTI_CLASS_OWN_PACE_CAR_IDX ? own : TrkLoc.OnTrack,
+  );
+}
+
+/** The multi-class counterpart of {@link FORMATION_GRID_PATCH}. */
+export const MULTI_CLASS_GRID_PATCH = {
+  PaceMode: PaceMode.DoubleFileStart,
+  CarIdxPaceLine: multiClassGrid.map(({ line }) => line),
+  CarIdxPaceRow: multiClassGrid.map(({ row }) => row),
+  CarIdxClass: multiClassGrid.map((_, carIdx) =>
+    carIdx === FORMATION_PACE_CAR_IDX || carIdx === MULTI_CLASS_OWN_PACE_CAR_IDX
+      ? 11
+      : MULTI_CLASS_LEADERS.includes(carIdx)
+        ? 101
+        : 102,
+  ),
+  CarIdxLapDistPct: multiClassLapDist(MULTI_CLASS_FIRST_STAGED_PCT, MULTI_CLASS_OWN_STAGED_PCT),
+  CarIdxTrackSurface: multiClassSurfaces(TrkLoc.OnTrack, TrkLoc.OnTrack),
+  CarIdxLapCompleted: null,
+} as const;

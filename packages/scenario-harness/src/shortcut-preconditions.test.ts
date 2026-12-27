@@ -74,7 +74,10 @@ const SESSION_PRESETS = readdirSync(join(PACKAGE_ROOT, "presets", "session"))
   .map((file) => file.slice(0, -".json".length));
 
 /** The session presets that are a race on the 18-car roster with car 7 as yours. */
-const RACE_PRESETS = ["race", "race-car-numbers", "race-multi-class", "race-oval"];
+const RACE_PRESETS = ["race", "race-car-numbers", "race-multi-class", "race-multi-class-start", "race-oval"];
+
+/** Those with two car classes, the second also with a pace car for each. */
+const MULTI_CLASS_PRESETS = ["race-multi-class", "race-multi-class-start"];
 
 /** The mock SDK's boot telemetry: session 0, and nothing a precondition reads beyond that. */
 const BOOT_TELEMETRY = new MockSDKController().getState().telemetry;
@@ -459,7 +462,7 @@ describe("the race-preset-roster precondition (issue #1925)", () => {
       );
 
       expect(refusal === null, `on ${preset}: ${refusal}`).toBe(
-        playerCarOf(preset) === 7 && preset !== "race-multi-class",
+        playerCarOf(preset) === 7 && !MULTI_CLASS_PRESETS.includes(preset),
       );
     },
   );
@@ -477,10 +480,10 @@ describe("the race-preset-roster precondition (issue #1925)", () => {
 describe("the multi-class-roster precondition (issue #1874)", () => {
   const CLASS_BUTTON = "overtake-gained-class-retirement";
 
-  it.each(SESSION_PRESETS)("lets the class retirement button run on the multi-class preset alone (%s)", (preset) => {
+  it.each(SESSION_PRESETS)("lets the class retirement button run on the multi-class presets alone (%s)", (preset) => {
     const refusal = checkShortcutPreconditions(requiresOf(CLASS_BUTTON), connectedWith(readSessionPreset(preset)));
 
-    expect(refusal === null, `on ${preset}: ${refusal}`).toBe(preset === "race-multi-class");
+    expect(refusal === null, `on ${preset}: ${refusal}`).toBe(MULTI_CLASS_PRESETS.includes(preset));
 
     if (refusal !== null) expect(refusal).toContain('"race-multi-class" session preset');
   });
@@ -494,6 +497,19 @@ describe("the multi-class-roster precondition (issue #1874)", () => {
 
     vi.mocked(resolvePlayerCarIdx).mockReturnValueOnce(3);
     expect(checkShortcutPreconditions(["multi-class-roster"], connectedWith(sessionInfo))).not.toBeNull();
+  });
+});
+
+describe("the multi-class-start-roster precondition (issue #ISSUE)", () => {
+  it.each(SESSION_PRESETS)("lets the multi-class start run only where each class has its pace car (%s)", (preset) => {
+    const refusal = checkShortcutPreconditions(
+      requiresOf("rolling-start-multi-class"),
+      connectedWith(readSessionPreset(preset)),
+    );
+
+    expect(refusal === null, `on ${preset}: ${refusal}`).toBe(preset === "race-multi-class-start");
+
+    if (refusal !== null) expect(refusal).toContain('"race-multi-class-start" session preset');
   });
 });
 
@@ -525,7 +541,8 @@ describe("the rolling-start preconditions (issue #1167)", () => {
   it.each(SESSION_PRESETS)("permits the formation's three calls on exactly the race presets (%s)", (preset) => {
     // `practice` names a player car, which is all `player-car-index` asks;
     // here it is refused, because no formation call speaks outside a race.
-    const isRace = RACE_PRESETS.includes(preset);
+    // So is the start with two pace cars, one of which this grid leaves parked.
+    const isRace = RACE_PRESETS.includes(preset) && preset !== "race-multi-class-start";
 
     for (const id of FORMATION_CALL_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset(preset)));
