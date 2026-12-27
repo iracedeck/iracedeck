@@ -57,7 +57,7 @@
         "!src/build/pack-record.mjs",
         "src/presets.mjs"
       ],
-      "outputs": [".cache/**"]
+      "outputs": []
     },
     "@iracedeck/audio-assets#stage:dev-voices": {
       "dependsOn": ["@iracedeck/callout-script#build", "@iracedeck/audio-assets#build"],

@@ -12,12 +12,58 @@ permissions:
 # build runs ONCE here. Packing is a cheap per-plugin zip, so the three packs
 # run sequentially in this same job instead of fanning out into a matrix that
 # would rebuild the whole monorepo once per plugin. Adding a future plugin is
-# one entry in the $plugins array below plus its upload step.
+# one entry in the $plugins array below, its upload step and its file in the
+# attach job.
 #
 # Stream Deck and Mirabox share the com.iracedeck.sd.core UUID, so both pack to
 # the same com.iracedeck.sd.core.streamDeckPlugin filename — packing each into
 # its own -o subdir keeps them from colliding in this single working directory.
+#
+# The voice packs are made beside the plugins, in a job of their own on Linux
+# (#2088): no plugin ships a voice, so neither job needs the other's output, and
+# a pack's bytes can only match its committed catalog entry on the platform
+# that entry was made on. The attach job waits for both, so a pack the runner
+# cannot reproduce still stops the release before a plugin is attached.
 jobs:
+  voice-packs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.6.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The packer needs only the callout-script grammar built.
+      - name: Build the callout-script grammar
+        run: pnpm exec turbo run build --filter=@iracedeck/callout-script
+
+      # Every published voice is packed and checked against its committed
+      # catalog entry on every run; the archive is attached to its
+      # voices-<id>-<version> release only on a version tag (#1116).
+      - name: Publish voice packs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/publish-voice-packs.mjs ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && '--publish' || '' }}
+
+      # `always()`: the run whose archive is worth inspecting is the one where
+      # the runner did NOT reproduce the committed bytes, and that run fails.
+      - name: Upload voice-pack artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: voice-packs
+          path: packed/voice-packs/*.zip
+          if-no-files-found: ignore
+
   build-and-pack:
     runs-on: windows-latest
     steps:
@@ -98,28 +144,6 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # Every published voice is packed and checked against its committed
-      # catalog entry on every run; the archive is attached to its
-      # voices-<id>-<version> release only on a version tag (#1116). This
-      # must sit between Build and the prune below: the packer's fflate is a
-      # devDependency (ffmpeg-static, which the plugin build runs too, is a
-      # dependency since #1375), and Build has just warmed the encode cache,
-      # so packing costs seconds rather than a re-encode.
-      - name: Publish voice packs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/publish-voice-packs.mjs ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && '--publish' || '' }}
-
-      # `always()`: the run whose archive is worth inspecting is the one where
-      # the runner did NOT reproduce the committed bytes, and that run fails.
-      - name: Upload voice-pack artifact
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: voice-packs
-          path: packed/voice-packs/*.zip
-          if-no-files-found: ignore
-
       - name: Remove dev dependencies
         run: pnpm install --prod --no-frozen-lockfile
 
@@ -181,10 +205,36 @@ jobs:
           name: iracing-plugin-ulanzi
           path: packed/com.ulanzi.iracedeck.ulanziPlugin.zip
 
+  # Only on a version tag, and only once both jobs passed. Each download is
+  # named: a run also holds the voice-pack archives, which belong to releases of
+  # their own.
+  attach:
+    needs: [voice-packs, build-and-pack]
+    if: startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the Stream Deck plugin
+        uses: actions/download-artifact@v8
+        with:
+          name: streamdeck-plugin
+          path: packed
+
+      - name: Download the Mirabox plugin
+        uses: actions/download-artifact@v8
+        with:
+          name: iracing-plugin-mirabox
+          path: packed
+
+      - name: Download the Ulanzi plugin
+        uses: actions/download-artifact@v8
+        with:
+          name: iracing-plugin-ulanzi
+          path: packed
+
       - name: Attach plugins to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-')
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
+          fail_on_unmatched_files: true
           files: |
             packed/com.iracedeck.sd.core.streamDeckPlugin
             packed/com.iracedeck.sd.core.sdPlugin

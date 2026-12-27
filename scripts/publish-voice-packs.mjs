@@ -5,8 +5,9 @@
  *
  * Usage: node scripts/publish-voice-packs.mjs [--publish] [--out <dir>]
  *
- * Run by the release workflow after the build has warmed the encode cache, and
- * by the dispatch-only `publish-voice-packs.yml`. Without `--publish` it is a
+ * Run on Linux, the one platform whose bytes match the committed entries
+ * (#2088), by the release workflow's own voice-pack job and by the
+ * dispatch-only `publish-voice-packs.yml`. Without `--publish` it is a
  * dry run: pack, verify, copy the archives to `--out` (default
  * `packed/voice-packs`, which the workflows upload as an artifact), upload
  * nothing. Publishing is decided by the flag alone — never inferred from the
@@ -99,6 +100,7 @@ import path from "node:path";
 import url from "node:url";
 
 import { archiveFileName, CATALOG_DIR, packVoice, releaseTag } from "../packages/audio-assets/scripts/pack-voice.mjs";
+import { packPlatformProblem } from "../packages/audio-assets/src/build/pack-platform.mjs";
 import {
   checkPackRecords,
   formatPackRecordProblems,
@@ -638,6 +640,12 @@ function gh(args) {
 
 async function main() {
   const { publish, outDir } = parseArgs(process.argv.slice(2));
+
+  // Before anything is encoded: on another platform every pack would fail its
+  // byte check after minutes of work (#2088).
+  const problem = packPlatformProblem();
+  if (problem !== null) throw new Error(problem);
+
   const scratchDir = mkdtempSync(path.join(os.tmpdir(), "ird-publish-voice-packs-"));
   const log = (message) => console.log(message);
 

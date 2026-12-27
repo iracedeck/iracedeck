@@ -31,6 +31,8 @@ const HOSTING_WORKFLOW = ".github/workflows/firebase-hosting-release.yml";
 const GUARD_STEP = "Refuse to publish from a ref other than master";
 const OVERLAY_STEP = "Overlay the voice-pack catalog from another ref";
 const CATALOG = "packages/audio-assets/catalog";
+const RELEASE_PACK_WORKFLOW = ".github/workflows/release-pack.yml";
+const ATTACH_STEP = "Attach plugins to GitHub Release";
 
 it("finds a bash to run the workflow steps with", () => {
   expect(BASH, "no bash found (on Windows: Git for Windows' bin/bash.exe beside git)").toBeDefined();
@@ -59,10 +61,50 @@ describe("publish-voice-packs.yml (#1392)", () => {
     const { step, index } = stepNamed(doc, "pack", GUARD_STEP);
     expect(index).toBe(0);
     expect(step.if).toBe("inputs.publish");
-    // The pack job runs on Windows, whose default shell is pwsh.
     expect(step.shell).toBe("bash");
     expect(step.env).toEqual({ DISPATCHED_REF: "${{ github.ref }}" });
     expect(step.run).not.toContain("${{");
+  });
+});
+
+describe("where voice packs are made (#2088)", () => {
+  const release = readWorkflow(RELEASE_PACK_WORKFLOW);
+  const publish = readWorkflow(PUBLISH_WORKFLOW);
+
+  it.each([
+    [RELEASE_PACK_WORKFLOW, release],
+    [PUBLISH_WORKFLOW, publish],
+  ])("%s runs the publish script on Linux only, whose bytes match the committed entries", (_, doc) => {
+    const jobs = Object.values(doc.jobs).filter((job) =>
+      job.steps?.some((step) => step.run?.includes("scripts/publish-voice-packs.mjs")),
+    );
+    expect(jobs.map((job) => job["runs-on"])).toEqual(["ubuntu-latest"]);
+  });
+
+  it("makes them beside the plugins, and attaches the plugins only after both, on a version tag", () => {
+    expect(release.jobs["voice-packs"].needs).toBeUndefined();
+    expect(release.jobs["build-and-pack"].needs).toBeUndefined();
+    expect([...release.jobs.attach.needs].sort()).toEqual(["build-and-pack", "voice-packs"]);
+    expect(release.jobs.attach.if).toBe(
+      "startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-')",
+    );
+    expect(
+      Object.keys(release.jobs).filter((id) => release.jobs[id].steps.some((s) => s.name === ATTACH_STEP)),
+    ).toEqual(["attach"]);
+  });
+
+  it("attaches exactly the plugin files the build job uploaded", () => {
+    const using = (job, action) =>
+      release.jobs[job].steps.filter((step) => step.uses?.startsWith(`${action}@`)).map((step) => step.with);
+    const uploads = using("build-and-pack", "actions/upload-artifact");
+    const downloads = using("attach", "actions/download-artifact");
+
+    expect(uploads).toHaveLength(3);
+    expect(downloads).toEqual(uploads.map(({ name }) => ({ name, path: "packed" })));
+    const { step } = stepNamed(release, "attach", ATTACH_STEP);
+    expect(step.with.files.trim().split("\n")).toEqual(uploads.map((upload) => upload.path));
+    // Without it the action only warns about a file it does not find.
+    expect(step.with.fail_on_unmatched_files).toBe(true);
   });
 });
 

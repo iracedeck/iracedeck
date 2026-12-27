@@ -183,13 +183,6 @@ export declare function processAndCopyAudioAssetsPlugin(options: { sdPlugin: str
   generateBundle: () => Promise<void>;
 };
 
-export type PrebuildAudioAssetCacheOptions = {
-  logger?: (message: string) => void;
-  warn?: LoudnessWarn;
-};
-
-export declare function prebuildAudioAssetCache(options?: PrebuildAudioAssetCacheOptions): Promise<void>;
-
 export declare function wipeProcessedCache(): Promise<void>;
 
 export type ProcessVoiceTreeOptions = {

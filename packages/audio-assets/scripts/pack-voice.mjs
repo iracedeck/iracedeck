@@ -54,6 +54,11 @@
  * itself is written only by the release hook and `seal:voice-packs`; this
  * script preserves whatever it finds.
  *
+ * THE COMMITTED FILES ARE WRITTEN ON LINUX X64 ONLY (#2088). ffmpeg's bytes
+ * differ between platforms, and the release makes every pack again on Linux, so
+ * a flagless run anywhere else is refused before it encodes anything
+ * (`src/build/pack-platform.mjs`). The two flags above run anywhere.
+ *
  * Only the catalog entry and the record are committed. The archive is a GitHub release asset,
  * attached to the release the entry's `url` names by
  * `scripts/publish-voice-packs.mjs` — from the plugin's tag workflow on every
@@ -101,6 +106,7 @@ import {
   serializeSortedJson,
   VOICE_ROOT,
 } from "../src/build/pack-format.mjs";
+import { packPlatformProblem } from "../src/build/pack-platform.mjs";
 import {
   buildPackRecord,
   computePackInputs,
@@ -693,6 +699,15 @@ export function parseArgs(argv) {
 
 async function main() {
   const { ids, writeCatalog, writeArchive } = parseArgs(process.argv.slice(2));
+
+  // Before anything is encoded: a committed entry made on another platform
+  // could never pass the release (#2088). A run that commits nothing may run
+  // anywhere.
+  const problem = writeCatalog ? packPlatformProblem() : null;
+
+  if (problem !== null) {
+    throw new Error(`${problem} For a pack only you will hear, add --no-catalog or --stage-only.`);
+  }
 
   for (const pack of selectPacks(ids)) {
     const result = await packVoice({

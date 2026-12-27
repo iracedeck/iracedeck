@@ -1,7 +1,6 @@
 // The script file's name comes from the grammar that owns it. This module is
-// loaded by the very first build task (`prebuild.mjs`, via
-// `@iracedeck/audio-assets#build`) and by the packer the manual publish
-// workflow runs after building ONLY this package — so that task's turbo.json
+// loaded by every plugin's Rollup config and by the packer the voice-pack
+// workflows run after building ONLY the grammar — so this package's turbo.json
 // entry declares `@iracedeck/callout-script#build` as a dependency, or the
 // import below finds no `dist/` to resolve.
 import { CALLOUT_SCRIPT_FILE } from "@iracedeck/callout-script";
@@ -60,16 +59,15 @@ const CACHE_ROOT = path.join(packageRoot, ".cache");
 export const SHIPPED_FOLDERS = new Set(["voice", "sfx"]);
 
 // Serializes operations that mutate the shared `.cache/` tree
-// (`processAndCopyAudioAssets`, `prebuildAudioAssetCache`, `wipeProcessedCache`).
+// (`processAndCopyAudioAssets`, `processVoiceTree`, `wipeProcessedCache`).
 // The harness exposes Reload and Wipe as separate buttons, and a rapid
 // Wipe-then-Reload (or vice versa) would otherwise race: an rmSync can drop
 // a file the other call just stat'd or is mid-write into, with ENOENT or
 // partial-output as fallout.
 //
-// Cross-process contention on the shared cache is handled architecturally
-// rather than here — `@iracedeck/audio-assets#build` warms the cache via
-// `prebuildAudioAssetCache` before the parallel plugin builds run, so each
-// plugin's Rollup `processAndCopyAudioAssets` call only reads cache files.
+// Cross-process contention on the shared cache does not arise in a build: no
+// voice is bundled, so the parallel plugin builds never touch the cache
+// (#2088), and only the packer, `stage:dev-voices` and the harness write it.
 // This in-process lock is the residual guard for the harness UI and for
 // single-process watcher rebuilds.
 let cacheLock = Promise.resolve();
@@ -795,9 +793,9 @@ function cacheIsFresh(sourcePath, cachedPath) {
 // happen to touch the SAME cache entry never share a temp file name — one
 // can't clobber the other's snapshot or output mid-encode. This is the only
 // thing it guards: it does not serialize the encode itself, and nothing in
-// the supported orderings needs that. `@iracedeck/audio-assets#build` warms
-// the whole cache once, before the parallel per-plugin builds run, so those
-// only ever READ it; `pack:voice` is a developer running one command by hand.
+// the supported orderings needs that. The parallel per-plugin builds never
+// touch the cache (no voice is bundled, #2088), `stage:dev-voices` is one task
+// they all wait for, and `pack:voice` is one command run by hand.
 // The in-process `withCacheLock` (above) covers the remaining single-process
 // callers — the harness's Reload/Wipe buttons, a watcher rebuild. A
 // cross-process LOCK on one entry is therefore architectural, not enforced
@@ -923,9 +921,9 @@ export function wipeProcessedCache() {
  * since a build-output warning is fixed at the clip and must not vanish.
  *
  * Only a clip that is (re-)encoded is measured, so only such a clip can warn: a
- * warm cache repeats nothing. A cold build — CI, the publish workflow, the
- * first build after the pipeline identity changes — re-encodes every clip and
- * so reports every one.
+ * warm cache repeats nothing. A cold run — the voice-pack workflows, the first
+ * pack after the pipeline identity changes — re-encodes every clip and so
+ * reports every one.
  *
  * @param {{ warn?: (message: string) => void; logger?: (message: string) => void }} sinks
  * @param {string} voiceRoot
@@ -945,9 +943,7 @@ function loudnessWarningReporter({ warn, logger }, voiceRoot) {
 
 // Recursively walk a voice subtree, queuing every .mp3 for radio-filter
 // processing or cache-hit copying. The caller picks behaviour via callbacks
-// so the same walk drives the prebuild cache-warm pass (which only writes
-// to `cacheDir`), the per-plugin copy pass and the voice-pack packer (which
-// also write to `destDir`).
+// so the same walk drives the per-plugin copy pass and the voice-pack packer.
 //
 // `onFresh(cachedPath, destDir, fileName)` is invoked when the cache file was
 // built from the source's current bytes (`cacheIsFresh`).
@@ -964,7 +960,7 @@ function loudnessWarningReporter({ warn, logger }, voiceRoot) {
 // the callback copies it as-is, and the walk never routes it through ffmpeg
 // or into the radio cache, which hold clips only. A file of that name deeper
 // in the tree is what it always was, a non-mp3 the walk ignores. Without
-// `onScript` (the cache-warm pass) the script is ignored at every depth.
+// `onScript` the script is ignored at every depth.
 function buildVoiceTreeTasks(srcDir, cacheDir, destDir, { onFresh, onMiss, onScript }) {
   const tasks = [];
 
@@ -1125,58 +1121,6 @@ async function runProcessVoiceTree({ srcDir, destDir, cacheDir, hash, logger, wa
   );
 
   return { files, script, processed, cached, pipelineHash: hash };
-}
-
-/**
- * Warm `.cache/<pipeline-hash>/voice/...` by running every source voice clip
- * through ffmpeg (loudness measurement, then the encode), without copying
- * anywhere. Intended to run as its own turbo
- * task (`@iracedeck/audio-assets#build`) before the plugin builds, so the
- * parallel per-plugin `processAndCopyAudioAssets` calls find a fully-warm
- * cache and only ever read from it — no two processes contend over the same
- * `.cache/.../68.mp3` write.
- *
- * Per-file content check (`cacheIsFresh`) makes a warm cache a no-op, so this
- * is cheap to run on every build.
- *
- * `logger` is an optional `(msg: string) => void` for build-summary output;
- * `warn` receives each loudness warning (#1657) of a clip this run re-encodes,
- * falling back to `logger` (see `loudnessWarningReporter`).
- */
-export async function prebuildAudioAssetCache({ logger, warn } = {}) {
-  if (!existsSync(audioAssetsPath)) return;
-  return withCacheLock(() => runPrebuildCache({ logger, warn }));
-}
-
-async function runPrebuildCache({ logger, warn }) {
-  const ffmpegPath = require("ffmpeg-static");
-  const hash = pipelineCacheKey();
-  const cacheRoot = path.join(CACHE_ROOT, hash);
-  const concurrency = Math.min(4, Math.max(1, os.availableParallelism?.() ?? os.cpus().length));
-
-  const voiceSrc = path.join(audioAssetsPath, VOICE_ROOT);
-  if (!existsSync(voiceSrc)) {
-    logger?.(`Audio assets prebuild: no voice/ tree under ${audioAssetsPath} (pipeline hash ${hash})`);
-    return;
-  }
-
-  let processed = 0;
-  let cached = 0;
-  const reportLoudness = loudnessWarningReporter({ warn, logger }, voiceSrc);
-
-  const tasks = buildVoiceTreeTasks(voiceSrc, path.join(cacheRoot, VOICE_ROOT), null, {
-    onFresh: () => {
-      cached++;
-    },
-    onMiss: async (srcPath, cachedPath) => {
-      reportLoudness(srcPath, await processClipIntoCache(ffmpegPath, srcPath, cachedPath, RADIO_ENGINEER_FILTER));
-      processed++;
-    },
-  });
-
-  await runWithConcurrency(tasks, concurrency);
-
-  logger?.(`Audio assets prebuild: ${processed} processed, ${cached} cache-hit (pipeline hash ${hash})`);
 }
 
 /**
