@@ -82346,6 +82346,512 @@
       "textPreview": "Right behind us is",
       "generatedAt": "2026-12-26T08:14:52.977Z",
       "requestId": "wi1jVkcbLtIybkNrGBIo"
+    },
+    "voice/default/faster-class/first-01.mp3": {
+      "hash": "34b39cc6b73a7304",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car approaching.",
+      "generatedAt": "2026-12-26T15:55:52.442Z",
+      "requestId": "SCM9oz3gzIDt7CLJ6cJh"
+    },
+    "voice/default/faster-class/first-02.mp3": {
+      "hash": "34b39cc6b73a7304",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car approaching.",
+      "generatedAt": "2026-12-26T15:55:53.509Z",
+      "requestId": "lFu74RSZ6wTEQByKsYgT"
+    },
+    "voice/default/faster-class/first-03.mp3": {
+      "hash": "34b39cc6b73a7304",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car approaching.",
+      "generatedAt": "2026-12-26T15:55:54.335Z",
+      "requestId": "I8zXz6Hy0inQzwSsnRK2"
+    },
+    "voice/default/faster-class/first-group-01.mp3": {
+      "hash": "c7793597f123acb7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars approaching.",
+      "generatedAt": "2026-12-26T15:55:55.263Z",
+      "requestId": "iaVP7MfxeCIFZz6x8D1A"
+    },
+    "voice/default/faster-class/first-group-02.mp3": {
+      "hash": "c7793597f123acb7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars approaching.",
+      "generatedAt": "2026-12-26T15:55:56.171Z",
+      "requestId": "LkOmziAmB5WMXxKC1tTJ"
+    },
+    "voice/default/faster-class/first-group-03.mp3": {
+      "hash": "c7793597f123acb7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars approaching.",
+      "generatedAt": "2026-12-26T15:55:57.220Z",
+      "requestId": "4YW3IfgYRn4FgQTQArSf"
+    },
+    "voice/default/faster-class/between-one-01.mp3": {
+      "hash": "aa9ccedb1072b476",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "One car in between.",
+      "generatedAt": "2026-12-26T15:55:58.229Z",
+      "requestId": "ezUb04nsYvWtUNpu1i0L",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/between-two-01.mp3": {
+      "hash": "40a65c4d9d0aa814",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two cars in between.",
+      "generatedAt": "2026-12-26T15:55:58.992Z",
+      "requestId": "o3cthEWvw0letSszOj52",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/between-three-01.mp3": {
+      "hash": "c69ce571fcc18531",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three cars in between.",
+      "generatedAt": "2026-12-26T15:55:59.885Z",
+      "requestId": "VGHQO2KZ0nI90ueNYJYt",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/between-several-01.mp3": {
+      "hash": "59bfb1ea9292ee05",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Several cars in between.",
+      "generatedAt": "2026-12-26T15:56:00.642Z",
+      "requestId": "FHrzzB2Lwli9laO6hFIW",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/between-none-01.mp3": {
+      "hash": "2098b8499a21dd0f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "No cars in between now.",
+      "generatedAt": "2026-12-26T15:56:01.645Z",
+      "requestId": "M7dkuKtDCfwxLYQ7epVP"
+    },
+    "voice/default/faster-class/arrival-10-01.mp3": {
+      "hash": "ed564bfae55a9599",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "With us in about ten seconds.",
+      "generatedAt": "2026-12-26T15:56:02.593Z",
+      "requestId": "HNgGTfDRNc9Z0iQLyI1V",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/arrival-15-01.mp3": {
+      "hash": "e9590bb809f9ab4b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "With us in about fifteen seconds.",
+      "generatedAt": "2026-12-26T15:56:03.754Z",
+      "requestId": "toAVrCxgRoe78cq9QD3a",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/arrival-20-01.mp3": {
+      "hash": "354d52ba5f7b0e19",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "With us in about twenty seconds.",
+      "generatedAt": "2026-12-26T15:56:04.683Z",
+      "requestId": "m1HssdDr2Hl9qwQ3Uv6Q",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/arrival-25-01.mp3": {
+      "hash": "4d0bdf24b5103db6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "With us in about twenty five seconds.",
+      "generatedAt": "2026-12-26T15:56:05.964Z",
+      "requestId": "EHcuAaGCKmebmH1IOlRN",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/arrival-30-01.mp3": {
+      "hash": "e4bec2c13f795728",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "With us in about thirty seconds.",
+      "generatedAt": "2026-12-26T15:56:07.101Z",
+      "requestId": "dqrjIidu7POXi6KgqvdD",
+      "conditionedOn": {
+        "previous": [
+          "SCM9oz3gzIDt7CLJ6cJh"
+        ]
+      }
+    },
+    "voice/default/faster-class/lost-time-01.mp3": {
+      "hash": "f0fcc3c9d1c557f6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "They've lost time.",
+      "generatedAt": "2026-12-26T15:56:07.971Z",
+      "requestId": "CUhNkHzm5wX9qEhfMOzj"
+    },
+    "voice/default/faster-class/last-01.mp3": {
+      "hash": "15ee3f7979507c5c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car right behind us.",
+      "generatedAt": "2026-12-26T15:56:09.068Z",
+      "requestId": "7ZW9KfObGM9lbeSmQwoI"
+    },
+    "voice/default/faster-class/last-02.mp3": {
+      "hash": "15ee3f7979507c5c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car right behind us.",
+      "generatedAt": "2026-12-26T15:56:10.160Z",
+      "requestId": "hGAVyz2F2BeVsQtRRmVR"
+    },
+    "voice/default/faster-class/last-03.mp3": {
+      "hash": "15ee3f7979507c5c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car right behind us.",
+      "generatedAt": "2026-12-26T15:56:11.299Z",
+      "requestId": "ij1jrb1ZW7faoYcPi5Kd"
+    },
+    "voice/default/faster-class/last-group-01.mp3": {
+      "hash": "bcf21e9b979241a3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars right behind us.",
+      "generatedAt": "2026-12-26T15:56:12.359Z",
+      "requestId": "K016krVL21rfhBT8Vwml"
+    },
+    "voice/default/faster-class/last-group-02.mp3": {
+      "hash": "bcf21e9b979241a3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars right behind us.",
+      "generatedAt": "2026-12-26T15:56:13.556Z",
+      "requestId": "ApApygP001vDpGtZM3aG"
+    },
+    "voice/default/faster-class/last-group-03.mp3": {
+      "hash": "bcf21e9b979241a3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars right behind us.",
+      "generatedAt": "2026-12-26T15:56:14.915Z",
+      "requestId": "dLTXnfuDdWMbPPAzzuu8"
+    },
+    "voice/shawn/faster-class/first-01.mp3": {
+      "hash": "416879cd34056a52",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car.",
+      "generatedAt": "2026-12-26T15:56:15.888Z",
+      "requestId": "qStLMjVWpbijaK06Fnbw"
+    },
+    "voice/shawn/faster-class/first-02.mp3": {
+      "hash": "416879cd34056a52",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car.",
+      "generatedAt": "2026-12-26T15:56:16.749Z",
+      "requestId": "xdZyF6zQOyRN52G1lYLX"
+    },
+    "voice/shawn/faster-class/first-03.mp3": {
+      "hash": "416879cd34056a52",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car.",
+      "generatedAt": "2026-12-26T15:56:17.604Z",
+      "requestId": "4zZaQFtYkGhvNq3Gm6Qv"
+    },
+    "voice/shawn/faster-class/first-group-01.mp3": {
+      "hash": "b1e97f6bb20c4cfb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars.",
+      "generatedAt": "2026-12-26T15:56:18.517Z",
+      "requestId": "DSjcLdjTNG12Fu5xQpEk"
+    },
+    "voice/shawn/faster-class/first-group-02.mp3": {
+      "hash": "b1e97f6bb20c4cfb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars.",
+      "generatedAt": "2026-12-26T15:56:19.480Z",
+      "requestId": "UL0T3zED1sJNLZmaeIKS"
+    },
+    "voice/shawn/faster-class/first-group-03.mp3": {
+      "hash": "b1e97f6bb20c4cfb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars.",
+      "generatedAt": "2026-12-26T15:56:20.371Z",
+      "requestId": "FSaCl40hSk1jqUoaNwZu"
+    },
+    "voice/shawn/faster-class/between-one-01.mp3": {
+      "hash": "dab00855655ffeea",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "One car between.",
+      "generatedAt": "2026-12-26T15:56:21.367Z",
+      "requestId": "4mvNxKrtjWR315ZCMHvM",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/between-two-01.mp3": {
+      "hash": "9c27359f76cbab58",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two cars between.",
+      "generatedAt": "2026-12-26T15:56:22.277Z",
+      "requestId": "VG3a3ZcjkToEZ1ASyMBu",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/between-three-01.mp3": {
+      "hash": "7ef2e47626217c84",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three cars between.",
+      "generatedAt": "2026-12-26T15:56:23.123Z",
+      "requestId": "C9msfsYwQcCwZCmJrmHL",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/between-several-01.mp3": {
+      "hash": "f9e179a725e6d8eb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Several cars between.",
+      "generatedAt": "2026-12-26T15:56:24.014Z",
+      "requestId": "lkYdkg8nzA2fsQHXxjPk",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/now-three-01.mp3": {
+      "hash": "c508cfd25576aa49",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Three cars.",
+      "generatedAt": "2026-12-26T15:56:24.772Z",
+      "requestId": "MCiPl5ttSUqgHH8iXvE1"
+    },
+    "voice/shawn/faster-class/now-two-01.mp3": {
+      "hash": "44bd378a60087502",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Two cars.",
+      "generatedAt": "2026-12-26T15:56:25.472Z",
+      "requestId": "OqWpSQ8PR904Zwx5fT2t"
+    },
+    "voice/shawn/faster-class/now-one-01.mp3": {
+      "hash": "1bdaea955eed4a3f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "One car.",
+      "generatedAt": "2026-12-26T15:56:26.171Z",
+      "requestId": "aefj0K3qImgc05bU4VpD"
+    },
+    "voice/shawn/faster-class/now-none-01.mp3": {
+      "hash": "254313b0caedbada",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "No cars between.",
+      "generatedAt": "2026-12-26T15:56:27.052Z",
+      "requestId": "DXKM4VHyr1w5QSdZD55r"
+    },
+    "voice/shawn/faster-class/arrival-10-01.mp3": {
+      "hash": "a60c7c46de97ae77",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ten seconds.",
+      "generatedAt": "2026-12-26T15:56:27.769Z",
+      "requestId": "sChsZwVi23nLujYYG0tB",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/arrival-15-01.mp3": {
+      "hash": "808c3b8f910bcd7b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fifteen seconds.",
+      "generatedAt": "2026-12-26T15:56:28.525Z",
+      "requestId": "km7FzykkphGOtDl7tB2T",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/arrival-20-01.mp3": {
+      "hash": "c2f1eec443d46ac6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty seconds.",
+      "generatedAt": "2026-12-26T15:56:29.334Z",
+      "requestId": "Hn3Y7JxBNNQv2zWUNqzD",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/arrival-25-01.mp3": {
+      "hash": "5d1b9fd0b40bfa5c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Twenty five seconds.",
+      "generatedAt": "2026-12-26T15:56:30.203Z",
+      "requestId": "ZSHh8tV2nMdXPzbotDtb",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/arrival-30-01.mp3": {
+      "hash": "3a4f36ad44ab16b6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Thirty seconds.",
+      "generatedAt": "2026-12-26T15:56:30.948Z",
+      "requestId": "kzacBtHQLJ8ylwh9NsBo",
+      "conditionedOn": {
+        "previous": [
+          "qStLMjVWpbijaK06Fnbw"
+        ]
+      }
+    },
+    "voice/shawn/faster-class/lost-time-01.mp3": {
+      "hash": "38c8aae3319b954a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Lost time.",
+      "generatedAt": "2026-12-26T15:56:32.019Z",
+      "requestId": "VXcI6EwhkBlQlVde4A5i"
+    },
+    "voice/shawn/faster-class/last-01.mp3": {
+      "hash": "fc606b71ef8eb288",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right with us.",
+      "generatedAt": "2026-12-26T15:56:33.310Z",
+      "requestId": "K9vRcDEXUqxCRVEL47Vk"
+    },
+    "voice/shawn/faster-class/last-02.mp3": {
+      "hash": "fc606b71ef8eb288",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right with us.",
+      "generatedAt": "2026-12-26T15:56:34.168Z",
+      "requestId": "I5U7MP8zX0SF105ZKDbL"
+    },
+    "voice/shawn/faster-class/last-03.mp3": {
+      "hash": "fc606b71ef8eb288",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right with us.",
+      "generatedAt": "2026-12-26T15:56:34.999Z",
+      "requestId": "gwmOBFL4oh7kpmm3EYan"
+    },
+    "voice/shawn/faster-class/last-unannounced-01.mp3": {
+      "hash": "8e6645e3c516eecb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, right with us.",
+      "generatedAt": "2026-12-26T15:56:36.242Z",
+      "requestId": "GLkIOewnzCpMRJnZfUXd"
+    },
+    "voice/shawn/faster-class/last-unannounced-02.mp3": {
+      "hash": "8e6645e3c516eecb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, right with us.",
+      "generatedAt": "2026-12-26T15:56:37.189Z",
+      "requestId": "JWoe16uMZxWFzCKkrdur"
+    },
+    "voice/shawn/faster-class/last-unannounced-03.mp3": {
+      "hash": "8e6645e3c516eecb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car, right with us.",
+      "generatedAt": "2026-12-26T15:56:38.228Z",
+      "requestId": "SiFVVPD3keMDvEzgx4JL"
+    },
+    "voice/shawn/faster-class/last-group-01.mp3": {
+      "hash": "b83029a717552ea3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, right with us.",
+      "generatedAt": "2026-12-26T15:56:39.411Z",
+      "requestId": "dScRcUK31no43HN62yG9"
+    },
+    "voice/shawn/faster-class/last-group-02.mp3": {
+      "hash": "b83029a717552ea3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, right with us.",
+      "generatedAt": "2026-12-26T15:56:40.457Z",
+      "requestId": "ZGv9b4NyM6Vyn4eyg7vc"
+    },
+    "voice/shawn/faster-class/last-group-03.mp3": {
+      "hash": "b83029a717552ea3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster cars, right with us.",
+      "generatedAt": "2026-12-26T15:56:41.759Z",
+      "requestId": "NVWj6Rz2bjvESvcBCJ8d"
     }
   }
 }

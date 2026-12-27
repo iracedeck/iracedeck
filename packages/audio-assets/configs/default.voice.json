@@ -31565,6 +31565,127 @@
         ]
       }
     ],
+    "faster-class": [
+      {
+        "name": "first-01",
+        "text": "Faster car approaching."
+      },
+      {
+        "name": "first-02",
+        "text": "Faster car approaching."
+      },
+      {
+        "name": "first-03",
+        "text": "Faster car approaching."
+      },
+      {
+        "name": "first-group-01",
+        "text": "Faster cars approaching."
+      },
+      {
+        "name": "first-group-02",
+        "text": "Faster cars approaching."
+      },
+      {
+        "name": "first-group-03",
+        "text": "Faster cars approaching."
+      },
+      {
+        "name": "between-one-01",
+        "text": "One car in between.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "between-two-01",
+        "text": "Two cars in between.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "between-three-01",
+        "text": "Three cars in between.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "between-several-01",
+        "text": "Several cars in between.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "between-none-01",
+        "text": "No cars in between now."
+      },
+      {
+        "name": "arrival-10-01",
+        "text": "With us in about ten seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "arrival-15-01",
+        "text": "With us in about fifteen seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "arrival-20-01",
+        "text": "With us in about twenty seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "arrival-25-01",
+        "text": "With us in about twenty five seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "arrival-30-01",
+        "text": "With us in about thirty seconds.",
+        "previous_request_ids": [
+          "faster-class/first-01"
+        ]
+      },
+      {
+        "name": "lost-time-01",
+        "text": "They've lost time."
+      },
+      {
+        "name": "last-01",
+        "text": "Faster car right behind us."
+      },
+      {
+        "name": "last-02",
+        "text": "Faster car right behind us."
+      },
+      {
+        "name": "last-03",
+        "text": "Faster car right behind us."
+      },
+      {
+        "name": "last-group-01",
+        "text": "Faster cars right behind us."
+      },
+      {
+        "name": "last-group-02",
+        "text": "Faster cars right behind us."
+      },
+      {
+        "name": "last-group-03",
+        "text": "Faster cars right behind us."
+      }
+    ],
     "traffic": [
       {
         "name": "rejoin-intro-01",
@@ -33493,6 +33614,91 @@
       "comment": "The spotter's informational lines — \"Clear\" once the car alongside has genuinely separated, and the still-there reminder (\"Still there\", \"Hold your line\") on its cadence while a car stays alongside. The same engine-picked spotterClip step as the call, at a lower weight so a reminder can never chop a critical line. No radio frame.",
       "test": "Harness → Radar → Clear (after Left or Right); the still-there reminder repeats on its own while a side stays occupied. In-sim: hold a car alongside for a few seconds, then let it go.",
       "sequence": ["{{spotterClip}}"]
+    },
+    "pit-crew.faster-class-first": {
+      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car approaching. Two cars in between. With us in about fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
+      "sequence": [
+        {
+          "case": "fasterClass.cars",
+          "of": {
+            "several": [
+              "pool:faster-class/first-group"
+            ],
+            "default": [
+              "pool:faster-class/first"
+            ]
+          }
+        },
+        {
+          "case": "fasterClass.carsBetween",
+          "of": {
+            "one": [
+              "pool:faster-class/between-one"
+            ],
+            "two": [
+              "pool:faster-class/between-two"
+            ],
+            "three": [
+              "pool:faster-class/between-three"
+            ],
+            "several": [
+              "pool:faster-class/between-several"
+            ],
+            "default": []
+          }
+        },
+        "{{fasterClass.arrival}}"
+      ]
+    },
+    "pit-crew.faster-class-update": {
+      "comment": "A car in between has been passed: only the new number, \"One car in between.\" Four or more are all \"several\", so a change among them is not called.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, one car in between. In-sim: after a first call that named cars in between, let the faster car pass one of them.",
+      "sequence": [
+        {
+          "case": "fasterClass.carsBetween",
+          "of": {
+            "none": [
+              "pool:faster-class/between-none"
+            ],
+            "one": [
+              "pool:faster-class/between-one"
+            ],
+            "two": [
+              "pool:faster-class/between-two"
+            ],
+            "three": [
+              "pool:faster-class/between-three"
+            ],
+            "default": []
+          }
+        }
+      ]
+    },
+    "pit-crew.faster-class-held-up": {
+      "comment": "The car will be with you later than you were told, by eight seconds or more: \"They've lost time. With us in about twenty seconds.\" It names no number of cars.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
+      "sequence": [
+        "pool:faster-class/lost-time",
+        "{{fasterClass.arrival}}"
+      ]
+    },
+    "pit-crew.faster-class-last": {
+      "comment": "The faster car is about to be with you: \"Faster car right behind us.\" It comes also when there was no first call, and is dropped when the Blue callout was spoken in the last five seconds.",
+      "test": "Harness → Traffic → Faster class, right behind. In-sim: keep a steady pace until the faster car is right behind you.",
+      "sequence": [
+        {
+          "case": "fasterClass.cars",
+          "of": {
+            "several": [
+              "pool:faster-class/last-group"
+            ],
+            "default": [
+              "pool:faster-class/last"
+            ]
+          }
+        }
+      ]
     },
     "pit-crew.traffic-rejoin-right-behind": {
       "comment": "Stopped or crawling on track with the nearest car under two seconds away: a whole line from a pool of four, such as \"Car right behind you. Watch out.\" or \"Right on top of you. Careful.\" It cuts a lower-weight line in flight, a caution or flag call included; the meatball, the start lights, the restart green, a fuel-critical warning and the spotter's car-alongside calls keep the radio. No radio frame: the rejoin lines repeat while you stay stopped.",

@@ -535,6 +535,160 @@
       }
     },
     {
+      "id": "pit-crew.faster-class-first",
+      "family": null,
+      "event": "traffic.fasterClassClosing",
+      "description": "A car of a faster class, or several together, will reach you in about the seconds you set as notice; once per car until it has passed, stayed away for a lap or fallen far back.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "Dropped if less than about ten seconds would be left when you hear the time.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "A car of a faster class is catching you: that it is coming, how many cars are in between (nothing when there are none), and in how many seconds it is with you, \"Faster car approaching. Two cars in between. With us in about fifteen seconds.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. The seconds are an estimate for the moment you hear them, rounded to five. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
+      "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "faster-class/between-one",
+          "faster-class/between-several",
+          "faster-class/between-three",
+          "faster-class/between-two",
+          "faster-class/first",
+          "faster-class/first-group"
+        ],
+        "vars": [
+          "fasterClass.arrival"
+        ],
+        "conds": [],
+        "cases": [
+          {
+            "name": "fasterClass.cars",
+            "keys": [
+              "several"
+            ]
+          },
+          {
+            "name": "fasterClass.carsBetween",
+            "keys": [
+              "one",
+              "several",
+              "three",
+              "two"
+            ]
+          }
+        ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.faster-class-held-up",
+      "family": null,
+      "event": "traffic.fasterClassClosing",
+      "description": "The faster car will be with you at least eight seconds later than you were told; twice per car at most.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "Dropped if you did not hear the first call about the car to its end, or if less than about ten seconds would be left when you hear the time.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "The car will be with you later than you were told, by eight seconds or more: \"They've lost time. With us in about twenty seconds.\" It names no number of cars.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, held up. In-sim: after a first call, the faster car gets stuck behind another one.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "faster-class/lost-time"
+        ],
+        "vars": [
+          "fasterClass.arrival"
+        ],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.faster-class-last",
+      "family": null,
+      "event": "traffic.fasterClassClosing",
+      "description": "The faster car will be with you in about six seconds, or is within seven tenths of a second, with or without a first call; not while a car is beside you or within five seconds of the last such call.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "Dropped if the blue flag callout was spoken in the last five seconds, since that has told you, or if the car would be beside you by the time the line starts.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "The faster car is about to be with you: \"Faster car right behind us.\" It comes also when there was no first call, and is dropped when the Blue callout was spoken in the last five seconds.",
+      "test": "Harness → Traffic → Faster class, right behind. In-sim: keep a steady pace until the faster car is right behind you.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "faster-class/last",
+          "faster-class/last-group"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [
+          {
+            "name": "fasterClass.cars",
+            "keys": [
+              "several"
+            ]
+          }
+        ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.faster-class-update",
+      "family": null,
+      "event": "traffic.fasterClassClosing",
+      "description": "Fewer cars are in between you and the faster car than you were last told, for at least a second and a half; nobody in between is called only while the car is ten seconds or more away.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "Dropped if you did not hear the first call about the car to its end, or if nobody is in between any more and it would be with you in less than ten seconds.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "A car in between has been passed: only the new number, \"One car in between.\" Four or more are all \"several\", so a change among them is not called.",
+      "test": "Harness → Traffic → Faster class, first call, and after it Faster class, one car in between. In-sim: after a first call that named cars in between, let the faster car pass one of them.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "faster-class/between-none",
+          "faster-class/between-one",
+          "faster-class/between-three",
+          "faster-class/between-two"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [
+          {
+            "name": "fasterClass.carsBetween",
+            "keys": [
+              "none",
+              "one",
+              "three",
+              "two"
+            ]
+          }
+        ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.fastest-lap-race",
       "family": "fastest-lap",
       "event": "fastestLap.set",
@@ -624,7 +778,7 @@
       "weightBand": "SAFETY",
       "queueable": false,
       "interrupt": false,
-      "speakGate": null,
+      "speakGate": "Always spoken once it reaches the radio; speaking it silences a faster class call due just after it.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "A faster car is about to lap the driver — asks for mirrors and a clean pass.",
@@ -6063,6 +6217,14 @@
         ]
       },
       {
+        "name": "fasterClass.arrival",
+        "description": "In how many seconds the faster car is with you, as estimated for the moment you hear it: ten to thirty, in steps of five, drawn from the faster-class group's pool for that number (faster-class/arrival-15). Nothing on an update and on the last call, which name no time.",
+        "usedBy": [
+          "pit-crew.faster-class-first",
+          "pit-crew.faster-class-held-up"
+        ]
+      },
+      {
         "name": "fastestLap.carNumber",
         "description": "The number of the car that set the fastest lap, from the car-number clip group; nothing when the sim gave the car no number, which aborts a line that needs it.",
         "usedBy": [
@@ -6675,6 +6837,11 @@
         ]
       },
       {
+        "name": "fasterClass.firstCallHeard",
+        "description": "You have heard the first call about this car. Always true on an update and on a held-up line. On the last call it is false for a car that was close when the engineer first saw it, so that line can name what is coming.",
+        "usedBy": []
+      },
+      {
         "name": "flag.furledStillShown",
         "description": "The furled black flag is still being shown (a pure read — the engine already asks this at speak time and marks the raise as announced when the call plays).",
         "usedBy": []
@@ -6937,6 +7104,33 @@
         "usedBy": [
           "pit-crew.caution-lineup-changed",
           "pit-crew.caution-one-to-go"
+        ]
+      },
+      {
+        "name": "fasterClass.cars",
+        "description": "How many cars of a faster class the call is about.",
+        "keys": {
+          "one": "One faster car is coming.",
+          "several": "Several are coming together, each within three seconds of the next."
+        },
+        "usedBy": [
+          "pit-crew.faster-class-first",
+          "pit-crew.faster-class-last"
+        ]
+      },
+      {
+        "name": "fasterClass.carsBetween",
+        "description": "How many cars are on the track between you and the faster car, whatever their class. Cars in the pit lane do not count.",
+        "keys": {
+          "none": "Nobody is in between.",
+          "one": "One car is in between.",
+          "two": "Two cars are in between.",
+          "three": "Three cars are in between.",
+          "several": "Four or more cars are in between."
+        },
+        "usedBy": [
+          "pit-crew.faster-class-first",
+          "pit-crew.faster-class-update"
         ]
       },
       {
@@ -32799,6 +32993,202 @@
           "takes": 3,
           "usedBy": [
             "pit-crew.damage-repair-needed"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "faster-class",
+      "lines": [
+        {
+          "base": "arrival-10",
+          "texts": [
+            "With us in about ten seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "arrival-15",
+          "texts": [
+            "With us in about fifteen seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "arrival-20",
+          "texts": [
+            "With us in about twenty seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "arrival-25",
+          "texts": [
+            "With us in about twenty five seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "arrival-30",
+          "texts": [
+            "With us in about thirty seconds."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "fasterClass.arrival"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "between-none",
+          "texts": [
+            "No cars in between now."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.faster-class-update"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "between-one",
+          "texts": [
+            "One car in between."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.faster-class-first",
+            "pit-crew.faster-class-update"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "between-several",
+          "texts": [
+            "Several cars in between."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.faster-class-first"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "between-three",
+          "texts": [
+            "Three cars in between."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.faster-class-first",
+            "pit-crew.faster-class-update"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "between-two",
+          "texts": [
+            "Two cars in between."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.faster-class-first",
+            "pit-crew.faster-class-update"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "first",
+          "texts": [
+            "Faster car approaching.",
+            "Faster car approaching.",
+            "Faster car approaching."
+          ],
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.faster-class-first"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "first-group",
+          "texts": [
+            "Faster cars approaching.",
+            "Faster cars approaching.",
+            "Faster cars approaching."
+          ],
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.faster-class-first"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "last",
+          "texts": [
+            "Faster car right behind us.",
+            "Faster car right behind us.",
+            "Faster car right behind us."
+          ],
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.faster-class-last"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "last-group",
+          "texts": [
+            "Faster cars right behind us.",
+            "Faster cars right behind us.",
+            "Faster cars right behind us."
+          ],
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.faster-class-last"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "lost-time",
+          "texts": [
+            "They've lost time."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.faster-class-held-up"
           ],
           "viaVar": [],
           "playedBy": null

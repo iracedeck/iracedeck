@@ -27,7 +27,7 @@
  *
  * **An approach** ends when the car is more than {@link ROAD_APPROACH_RELEASE_S}
  * away and at least {@link ROAD_APPROACH_MARGIN_S} further than the closest it
- * came, so a car hovering around ten seconds, or around a wider notice window,
+ * came, so a car hovering around ten seconds, or further out,
  * stays in one. It also ends when either car has been out of the world longer
  * than {@link ROAD_ABSENCE_GRACE_S}, when the player has been on pit road where
  * the caller keeps no trace of them, when they come back from the garage, and
@@ -45,7 +45,13 @@ import {
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 
-import { createRoadCarMemory, type RoadCar, type RoadCarMemory, type RoadCarsState } from "../state.js";
+import {
+  createRoadCarMemory,
+  type FasterCarBehind,
+  type RoadCar,
+  type RoadCarMemory,
+  type RoadCarsState,
+} from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import {
   classifyTrendChain,
@@ -78,8 +84,8 @@ const MAX_GAP_GROWTH = 1.05;
 const MAX_GAP_SHRINK = 10;
 
 /**
- * How far behind (s) a faster-class car is still listed: the widest notice
- * window #1119 offers. On a lap under a minute it is half a lap instead, since
+ * How far behind (s) a faster-class car is still listed, which is minutes from
+ * arriving with most classes (#1119). On a lap under a minute it is half a lap instead, since
  * a car further back is measured as ahead.
  */
 export const ROAD_FASTER_WINDOW_S = 30;
@@ -167,8 +173,8 @@ export function stepRoadCars(
     ahead: nearestOn("ahead", telemetry, context, measured),
     behind: nearestOn("behind", telemetry, context, measured),
     fasterBehind: measured
-      .filter((car): car is RoadCar => car !== undefined && isFasterBehind(car, telemetry, context))
-      .sort((a, b) => a.gapSeconds! - b.gapSeconds! || a.carIdx - b.carIdx),
+      .flatMap((car) => (car && fasterBehind(car, telemetry, dists, context)) ?? [])
+      .sort((a, b) => a.gapSeconds - b.gapSeconds || a.carIdx - b.carIdx),
   };
 }
 
@@ -505,16 +511,58 @@ function nearestOn(
   return car?.side === side ? car : null;
 }
 
-/** Whether a car is of a class with a shorter reference lap than the player's, and coming up behind them. */
-function isFasterBehind(car: RoadCar, telemetry: TelemetryData, context: RoadCarsContext): boolean {
-  if (car.side !== "behind" || car.gapSeconds === null || car.gapSeconds > ROAD_FASTER_WINDOW_S) return false;
+/** The car as one of a faster class coming up behind the player; null when it is not. */
+function fasterBehind(
+  car: RoadCar,
+  telemetry: TelemetryData,
+  dists: readonly number[],
+  context: RoadCarsContext,
+): FasterCarBehind | null {
+  const { gapSeconds } = car;
 
-  if (isOnPitRoad(telemetry, car.carIdx)) return false;
+  if (car.side !== "behind" || gapSeconds === null || gapSeconds > ROAD_FASTER_WINDOW_S) return null;
+
+  if (isOnPitRoad(telemetry, car.carIdx)) return null;
 
   const own = referenceLap(telemetry, context, context.playerCarIdx);
   const other = referenceLap(telemetry, context, car.carIdx);
 
-  return own !== undefined && other !== undefined && other < own;
+  // Reads as not faster when either is unknown.
+  if (own === undefined || other === undefined || !(other < own)) return null;
+
+  return {
+    ...car,
+    gapSeconds,
+    classClosingRate: (own - other) / other,
+    carsBetween: countBetween(car.carIdx, telemetry, dists, context),
+  };
+}
+
+/** How many competitors are on the road between the player and a car behind. One in the pit lane is not. */
+function countBetween(
+  carIdx: number,
+  telemetry: TelemetryData,
+  dists: readonly number[],
+  context: RoadCarsContext,
+): number {
+  const { playerCarIdx } = context;
+  const distBehind = (idx: number): number | null => {
+    const own = readLapFraction(dists[playerCarIdx]);
+    const other = readLapFraction(dists[idx]);
+
+    return own === null || other === null ? null : (((own - other) % 1) + 1) % 1;
+  };
+  const reach = distBehind(carIdx);
+
+  return dists.filter((_, idx) => {
+    if (idx === playerCarIdx || idx === carIdx || !isTraffic(context, idx)) return false;
+
+    if (surfaceOf(telemetry, idx) === TrkLoc.NotInWorld || isOnPitRoad(telemetry, idx)) return false;
+
+    const behind = distBehind(idx);
+
+    return reach !== null && behind !== null && behind > 0 && behind < reach;
+  }).length;
 }
 
 /** The reference lap (s) of a car's class; undefined when either is unknown. */

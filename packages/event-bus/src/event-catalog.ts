@@ -931,6 +931,40 @@ export type IncidentAhead = {
 };
 
 /**
+ * What a faster-class call says (issue #1119): the car is coming (`first`),
+ * fewer cars are in between (`update`), it will be later than was said
+ * (`heldUp`), or it is about to be there (`last`).
+ */
+export type TrafficFasterClassCall = "first" | "update" | "heldUp" | "last";
+
+/** How long before its figure is heard a first call starts: the driver's notice is right at the figure. */
+export const TRAFFIC_FASTER_CLASS_FIRST_CALL_LEAD_SECONDS = 5;
+
+/** The smallest arrival, in whole seconds, a call names; also the driver's shortest notice. */
+export const TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS = 10;
+
+/** The largest; also the driver's longest notice. */
+export const TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS = 30;
+
+/** Payload of `traffic.fasterClassClosing` (issue #1119). */
+export type TrafficFasterClassClosing = {
+  carIdx: number;
+  call: TrafficFasterClassCall;
+  /** Estimated seconds from the event until the car is with the player, to a tenth. */
+  arrivalSeconds: number;
+  /** The cars on the road between the player and this one, of any class. */
+  carsBetween: number;
+  /** The other faster-class cars arriving with this one, nearest first; empty when the car comes alone. */
+  followers: number[];
+  /**
+   * The first call about this car: the event's own on a `first`, null when none
+   * was made. Never reused while the translator lives, so a consumer can tell
+   * whether it spoke the call a later one refers to.
+   */
+  firstCallId: number | null;
+};
+
+/**
  * Payload of `traffic.pitExitMerge` (issue #1113, amended 2026-11-20): the
  * merge warning in the pit exit lane.
  */
@@ -1032,6 +1066,18 @@ export type SimEventMap = {
    * are not learned. From live, in-car telemetry only.
    */
   "traffic.pitExit": SimEvent<"traffic.pitExit", TrafficPitExit>;
+  /**
+   * A car of a faster class is coming up behind the player on the road (issue
+   * #1119): once before it arrives, by the driver's notice, for it and the cars
+   * arriving with it; again when fewer cars are in between or it will be later
+   * than was said; and once as it gets there, whether or not it was called
+   * before. Not again for the same car until it has passed, or has stayed out
+   * of reach for a full lap. Never while the player is on pit road or barely
+   * moving, before the green or under a full-course caution and in the lap
+   * after either, or once the player has finished. From live, in-car telemetry
+   * only.
+   */
+  "traffic.fasterClassClosing": SimEvent<"traffic.fasterClassClosing", TrafficFasterClassClosing>;
   /**
    * The merge warning (issue #1113, amended 2026-11-20): the player is past
    * the end of pit road, in the exit lane short of the end of the blend, and a
