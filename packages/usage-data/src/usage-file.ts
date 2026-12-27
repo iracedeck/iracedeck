@@ -41,6 +41,7 @@ import { type DayAggregate, DayAggregateSchema } from "./day-aggregate.js";
 import { emptyQueue, type QueuedSession, type UsageQueue } from "./queue.js";
 import { type OpenSession, OpenSessionSchema } from "./session-capture.js";
 import { createTraitTallies, type TraitTallies, TraitTalliesSchema } from "./trait-tallies.js";
+import { WITHHELD_CALLOUTS } from "./withheld-callouts.js";
 
 /** The usage file's name, in the settings file's folder. */
 export const USAGE_DATA_FILE_NAME = "usage-data.json";
@@ -260,6 +261,14 @@ function reportsIn<T>(value: unknown, schema: z.ZodType<T>): { kept: T[]; droppe
 }
 
 /**
+ * Without the callouts the summary leaves out ({@link WITHHELD_CALLOUTS}): 3.11
+ * counted them, so a day or a report it saved may still hold some (#1883).
+ */
+function withoutWithheld<T extends { callouts: ReadonlyArray<{ callout: string }> }>(counts: T): T {
+  return { ...counts, callouts: counts.callouts.filter(({ callout }) => !WITHHELD_CALLOUTS.has(callout)) };
+}
+
+/**
  * Read a stored file (one {@link usageFileProblem} accepted) into state,
  * every field on its own. Retired ids past their keep time are dropped as of
  * `today`. Pure.
@@ -272,6 +281,7 @@ export function parseUsageFile(raw: Record<string, unknown>, today: string): Par
   const dropped: string[] = [];
   const queueRaw = raw.queue !== null && typeof raw.queue === "object" ? (raw.queue as Record<string, unknown>) : {};
   const installReports = reportsIn<InstallReportV1>(queueRaw.installReports, InstallReportV1Schema);
+  const day = field(raw, "today", DayAggregateSchema.nullable(), null, dropped);
   const sessionReports = reportsIn<QueuedSession>(queueRaw.sessionReports, StoredQueuedSessionSchema);
 
   const state: UsageState = {
@@ -279,9 +289,9 @@ export function parseUsageFile(raw: Record<string, unknown>, today: string): Par
     // Entry by entry: one bad id must not cost Delete my data the others.
     retiredIds: pruneRetiredIds(entriesOf(raw, "retiredIds", RetiredIdSchema, dropped), today),
     pendingErase: [...new Set(entriesOf(raw, "pendingErase", InstallIdSchema, dropped))],
-    today: field(raw, "today", DayAggregateSchema.nullable(), null, dropped),
+    today: day === null ? null : withoutWithheld(day),
     openSession: field(raw, "openSession", OpenSessionSchema.nullable(), null, dropped),
-    queue: { installReports: installReports.kept, sessionReports: sessionReports.kept },
+    queue: { installReports: installReports.kept.map(withoutWithheld), sessionReports: sessionReports.kept },
     traits: field(raw, "traits", TraitTalliesSchema, createTraitTallies(), dropped),
     lastSent: field(raw, "lastSent", LastSentSchema.nullable(), null, dropped),
     stoppedForVersion: field(raw, "stoppedForVersion", z.string().nullable(), null, dropped),

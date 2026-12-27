@@ -201,6 +201,26 @@ describe("parseUsageFile", () => {
 
     const file = (): Record<string, unknown> => serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
 
+    it("leaves the withheld callouts it counted out of the day and the queued summaries, and keeps the others", () => {
+      const callouts = [
+        { callout: "pit-crew.pit-status-complete", length: "20-45m", count: 2 },
+        { callout: "spotter.clear", length: "20-45m", count: 3 },
+      ];
+      const saved = file() as { today: object; queue: { installReports: object[]; sessionReports: unknown[] } };
+      const parsed = parseUsageFile(
+        {
+          ...saved,
+          today: { ...saved.today, callouts },
+          queue: { ...saved.queue, installReports: saved.queue.installReports.map((r) => ({ ...r, callouts })) },
+        },
+        TODAY,
+      );
+
+      expect(parsed.kind === "ok" && [parsed.droppedReports, parsed.droppedFields]).toEqual([0, []]);
+      expect(parsed.kind === "ok" && parsed.state.today?.callouts).toEqual([callouts[1]]);
+      expect(parsed.kind === "ok" && parsed.state.queue.installReports.map((r) => r.callouts)).toEqual([[callouts[1]]]);
+    });
+
     it("lifts a queued one to schema 2 with null race events, as it is read", () => {
       const parsed = parseUsageFile(
         { ...file(), queue: { installReports: [], sessionReports: [{ queuedOn: TODAY, report: schema1Report() }] } },
