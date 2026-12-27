@@ -54,10 +54,12 @@ jobs:
       # voices-<id>-<version> release only on a version tag (#1116), and not on
       # a -dev one: publishing would freeze a pack version that is still being
       # tested, and the script refuses one that is not sealed as released (#2089).
+      # The dot makes `dev` a whole identifier, as release-hooks.mjs reads it when
+      # it decides whether to seal: v3.12.0-dev and -dev.1, not -dev1.
       - name: Publish voice packs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/publish-voice-packs.mjs ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && !contains(github.ref_name, '-dev') && '--publish' || '' }}
+        run: node scripts/publish-voice-packs.mjs ${{ startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/voices-') && !contains(format('{0}.', github.ref_name), '-dev.') && '--publish' || '' }}
 
       # `always()`: the run whose archive is worth inspecting is the one where
       # the runner did NOT reproduce the committed bytes, and that run fails.
@@ -243,14 +245,14 @@ jobs:
       # A -dev build's packs are published nowhere else (#2089). Before the
       # plugins, so whoever can download a plugin can download its voices.
       - name: Download the voice packs of a dev build
-        if: contains(github.ref_name, '-dev')
+        if: contains(format('{0}.', github.ref_name), '-dev.')
         uses: actions/download-artifact@v8
         with:
           name: voice-packs
           path: packed/voice-packs
 
       - name: Attach the voice packs of a dev build
-        if: contains(github.ref_name, '-dev')
+        if: contains(format('{0}.', github.ref_name), '-dev.')
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           prerelease: true

@@ -72,7 +72,7 @@ describe("spec-only-change on a pull request's merge commit (#2089)", () => {
   const at = (sha, dir = repo) => writeFileSync(path.join(dir, ".git", "HEAD"), `${sha}\n`);
   const decideAt = (name) => {
     at(shas[name]);
-    return decide({ event: "pull_request", cwd: repo });
+    return decide({ event: "pull_request", base: "master", cwd: repo });
   };
 
   it.each(["specs", "deleted"])("skips the run when only specs change (%s)", (name) => {
@@ -98,10 +98,15 @@ describe("spec-only-change on a pull request's merge commit (#2089)", () => {
     );
     expect(stderr).toBe("");
     expect(status).toBe(0);
-    expect(decide({ event: "pull_request", cwd: shallow })).toMatchObject({
+    expect(decide({ event: "pull_request", base: "master", cwd: shallow })).toMatchObject({
       run: true,
       reason: expect.stringContaining("cannot tell"),
     });
+  });
+
+  it("runs everything against another base, whose checks would outlive a change of base to master", () => {
+    at(shas.specs);
+    expect(decide({ event: "pull_request", base: "release/3.12", cwd: repo })).toMatchObject({ run: true });
   });
 
   it("runs everything on a push, whatever it changes", () => {
@@ -115,7 +120,7 @@ describe("spec-only-change on a pull request's merge commit (#2089)", () => {
     writeFileSync(output, "");
     const { status } = spawnSync(process.execPath, [path.resolve(import.meta.dirname, "spec-only-change.mjs")], {
       cwd: repo,
-      env: { ...fx.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_OUTPUT: output },
+      env: { ...fx.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_BASE_REF: "master", GITHUB_OUTPUT: output },
     });
 
     expect(status).toBe(0);

@@ -53,8 +53,11 @@ function filesWithControlBytes(cwd) {
 }
 
 /** Whether the run has work to do, and why. */
-export function decide({ event, cwd }) {
+export function decide({ event, base, cwd }) {
   if (event !== "pull_request") return { run: true, reason: `a ${event || "local"} run checks everything` };
+  // Changing a pull request's base starts no new run: one that only looked spec-only against
+  // another branch would carry these green checks, and its code, to master.
+  if (base !== "master") return { run: true, reason: `a spec pull request targets master, not ${base}` };
 
   let files;
   let offenders;
@@ -72,7 +75,11 @@ export function decide({ event, cwd }) {
 }
 
 if (process.argv[1] && import.meta.url === url.pathToFileURL(path.resolve(process.argv[1])).href) {
-  const { run, reason } = decide({ event: process.env.GITHUB_EVENT_NAME, cwd: process.cwd() });
+  const { run, reason } = decide({
+    event: process.env.GITHUB_EVENT_NAME,
+    base: process.env.GITHUB_BASE_REF,
+    cwd: process.cwd(),
+  });
 
   console.log(`run=${run} (${reason})`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run=${run}\n`);
