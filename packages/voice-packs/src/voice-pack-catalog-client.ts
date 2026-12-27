@@ -47,6 +47,11 @@ export const VOICE_PACK_CATALOG_URL = `${VOICE_PACK_CATALOG_DEFAULT_BASE}/${VOIC
  */
 export const VOICE_PACK_CATALOG_FETCH_TIMEOUT_MS = 5000;
 
+/** GitHub answers a release asset with one redirect; the rest is room for a mirror or a renamed repository. */
+const MAX_REDIRECTS = 5;
+
+const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+
 /**
  * What one fetch answered.
  *
@@ -98,21 +103,13 @@ export async function fetchVoicePackCatalog(
   } = p;
 
   try {
-    const response = await fetchImpl(url, {
+    const response = await fetchFollowingHttps(url, fetchImpl, {
       signal: abortAfter(timeoutMs),
       cache: "no-store",
       headers: etag === undefined ? undefined : { "If-None-Match": etag },
     });
 
-    // The address asked for is https (or loopback, for the development override),
-    // but `fetch` follows redirects and GitHub always answers with one (#2099).
-    // This document names the hash every archive is checked against, so it is held
-    // to what the downloader holds an archive to. `url` is empty only on a test double.
-    if (url.startsWith("https:") && !(response.url || url).startsWith("https:")) {
-      await response.body?.cancel().catch(() => undefined);
-
-      return { status: "unknown" };
-    }
+    if (response === undefined) return { status: "unknown" };
 
     // Checked before `response.ok`: a 304 is not in the 200–299 range `ok`
     // reports, and it carries no body worth (or safe) reading as JSON.
@@ -134,4 +131,41 @@ export async function fetchVoicePackCatalog(
   } catch {
     return { status: "unknown" };
   }
+}
+
+/**
+ * `fetch`, following redirects by hand so that an https address never leads to
+ * one that is not (#2099). Every hop is checked before it is requested, where
+ * the archive downloader checks the last one alone: an archive is held to the
+ * hash this document names, and nothing holds this document to anything.
+ *
+ * `undefined` for a redirect refused: off https, to no usable address, or one
+ * too many. The development override's loopback http address may redirect to http.
+ */
+async function fetchFollowingHttps(
+  url: string,
+  fetchImpl: typeof fetch,
+  init: RequestInit,
+): Promise<Response | undefined> {
+  const httpsOnly = url.startsWith("https:");
+  let address = url;
+
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+    const response = await fetchImpl(address, { ...init, redirect: "manual" });
+
+    if (!REDIRECT_STATUSES.includes(response.status)) return response;
+
+    // Released rather than left unread, as for a non-OK answer.
+    await response.body?.cancel().catch(() => undefined);
+
+    const location = response.headers.get("location");
+
+    if (location === null || !URL.canParse(location, address)) return undefined;
+
+    address = new URL(location, address).href;
+
+    if (httpsOnly && !address.startsWith("https:")) return undefined;
+  }
+
+  return undefined;
 }

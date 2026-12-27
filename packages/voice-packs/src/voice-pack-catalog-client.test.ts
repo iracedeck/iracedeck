@@ -104,26 +104,73 @@ describe("fetchVoicePackCatalog", () => {
     });
   });
 
-  describe("where the answer came from, after redirects (#2099)", () => {
-    const from = (finalUrl: string) => {
-      const response = new Response(JSON.stringify(BODY));
-      Object.defineProperty(response, "url", { value: finalUrl });
+  describe("redirects (#2099)", () => {
+    const CDN = "https://cdn.example.test/voice-catalog.json";
 
-      return { response, fetchImpl: vi.fn(async () => response) as unknown as typeof fetch };
+    /** A server per address: a string redirects there, anything else is not found. */
+    const servers = (routes: Record<string, string | typeof BODY>) => {
+      const asked: string[] = [];
+      const bodies: Response[] = [];
+      const fetchImpl = (async (url: string, init: RequestInit) => {
+        asked.push(url);
+        expect(init.redirect).toBe("manual");
+
+        const route = routes[url];
+        const response =
+          typeof route === "string"
+            ? new Response("moved", { status: 302, headers: { Location: route } })
+            : new Response(JSON.stringify(route ?? ""), { status: route === undefined ? 404 : 200 });
+        bodies.push(response);
+
+        return response;
+      }) as unknown as typeof fetch;
+
+      return { asked, bodies, fetchImpl };
     };
 
-    it("refuses a catalog an https address redirected to http for, unread", async () => {
-      const { response, fetchImpl } = from("http://cdn.example.test/voice-catalog.json");
+    it("follows an https address to another, as GitHub's releases need", async () => {
+      const { asked, bodies, fetchImpl } = servers({ [VOICE_PACK_CATALOG_URL]: CDN, [CDN]: BODY });
 
-      expect(await fetchVoicePackCatalog({ fetchImpl })).toEqual({ status: "unknown" });
-      expect(response.bodyUsed).toBe(true);
+      expect((await fetchVoicePackCatalog({ fetchImpl })).status).toBe("ok");
+      expect(asked).toEqual([VOICE_PACK_CATALOG_URL, CDN]);
+      expect(bodies[0].bodyUsed).toBe(true);
     });
 
-    it.each([
-      [VOICE_PACK_CATALOG_URL, "https://cdn.example.test/voice-catalog.json"],
-      ["http://127.0.0.1:8080/voice-catalog.json", "http://127.0.0.1:8080/voice-catalog.json"],
-    ])("reads %s answered from %s", async (url, finalUrl) => {
-      expect((await fetchVoicePackCatalog({ url, fetchImpl: from(finalUrl).fetchImpl })).status).toBe("ok");
+    it("resolves a relative redirect against the address that sent it", async () => {
+      const { fetchImpl } = servers({
+        [VOICE_PACK_CATALOG_URL]: CDN,
+        [CDN]: "/moved.json",
+        "https://cdn.example.test/moved.json": BODY,
+      });
+
+      expect((await fetchVoicePackCatalog({ fetchImpl })).status).toBe("ok");
+    });
+
+    it("never requests an http hop, even one that would lead back to https", async () => {
+      const http = "http://hop.example.test/voice-catalog.json";
+      const { asked, fetchImpl } = servers({ [VOICE_PACK_CATALOG_URL]: http, [http]: CDN, [CDN]: BODY });
+
+      expect(await fetchVoicePackCatalog({ fetchImpl })).toEqual({ status: "unknown" });
+      expect(asked).toEqual([VOICE_PACK_CATALOG_URL]);
+    });
+
+    it("lets the development override's http address redirect to http", async () => {
+      const url = "http://127.0.0.1:8080/voice-catalog.json";
+      const { fetchImpl } = servers({ [url]: "/other.json", "http://127.0.0.1:8080/other.json": BODY });
+
+      expect((await fetchVoicePackCatalog({ url, fetchImpl })).status).toBe("ok");
+    });
+
+    it("gives up on a loop, and on a redirect to nowhere usable", async () => {
+      const loop = servers({ [VOICE_PACK_CATALOG_URL]: VOICE_PACK_CATALOG_URL });
+
+      expect(await fetchVoicePackCatalog({ fetchImpl: loop.fetchImpl })).toEqual({ status: "unknown" });
+      expect(loop.asked).toHaveLength(6);
+
+      for (const headers of [undefined, { Location: "https://" }]) {
+        const fetchImpl = (async () => new Response(null, { status: 302, headers })) as unknown as typeof fetch;
+        expect(await fetchVoicePackCatalog({ fetchImpl })).toEqual({ status: "unknown" });
+      }
     });
   });
 
