@@ -132,8 +132,8 @@ function firstInLineup(
 /**
  * The car whose nearest pace car ahead is the player's: himself in the lineup,
  * the first of his class when he starts from the pit lane, where his place
- * beside the grid says nothing about his class. None when
- * that car cannot be found.
+ * beside the grid says nothing about his class. None when that car cannot be
+ * found.
  */
 function carToLookFrom(
   telemetry: TelemetryData,
