@@ -42,7 +42,7 @@ export const TIRE_WEAR_REPORT_EXAMPLE: TireWearReport = {
 export const OVERTAKE_GATE_NOTE =
   "Its callouts check the overtake gate, which refuses on the mock's boot telemetry: connect the mock SDK and apply " +
   "the hot-lap telemetry preset (on track, at racing speed, off pit road, nobody alongside) before firing, or the " +
-  "line is silent for the wrong reason. The Overtakes and Gaps shortcuts arrange this themselves.";
+  "line is silent for the wrong reason. The Overtakes, Gaps and Closing Car shortcuts arrange this themselves.";
 
 /**
  * Appended to the injector description of the three events the rolling-start
@@ -130,9 +130,24 @@ export const EVENT_TEMPLATES = [
     data: {} satisfies SimEventMap["traffic.rejoinTowed"]["data"],
   },
   {
+    name: "closingCar.entered",
+    description:
+      "The nearest car ahead or behind on the road is within two seconds in a race (issue #1199), repeated every five seconds while it stays. driver: its license, safety rating in hundredths and iRating, or null when unknown; approachId: the harness stamps a new one on every publish, so each press is a new approach. " +
+      OVERTAKE_GATE_NOTE,
+    data: {
+      side: "behind",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: true,
+      isClosing: true,
+      driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
+      gapSeconds: 1.8,
+    } satisfies SimEventMap["closingCar.entered"]["data"],
+  },
+  {
     name: "traffic.fasterClassClosing",
     description:
-      "A car of a faster class is coming up behind (issue #1119). call: first (it is coming), update (fewer cars in between), heldUp (later than was said) or last (about to be there); arrivalSeconds: until it is with you; carsBetween: how many cars are on the road in between; followers: the cars arriving with it, which make it a group; firstCallId: which first call an update or heldUp belongs to, silent unless that one was spoken",
+      "A car of a faster class is coming up behind (issue #1119). call: first (it is coming), update (fewer cars in between) or last (about to be there); arrivalSeconds: until it is with you; carsBetween: how many cars are on the road in between; followers: the cars arriving with it, which make it a group; firstCallId: which first call an update belongs to, silent unless that one was spoken",
     data: {
       carIdx: 7,
       call: "first",

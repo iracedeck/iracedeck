@@ -965,25 +965,15 @@ export type IncidentAhead = {
 
 /**
  * What a faster-class call says (issue #1119): the car is coming (`first`),
- * fewer cars are in between (`update`), it will be later than was said
- * (`heldUp`), or it is about to be there (`last`).
+ * fewer cars are in between (`update`), or it is about to be there (`last`).
  */
-export type TrafficFasterClassCall = "first" | "update" | "heldUp" | "last";
-
-/** How long before its figure is heard a first call starts: the driver's notice is right at the figure. */
-export const TRAFFIC_FASTER_CLASS_FIRST_CALL_LEAD_SECONDS = 5;
-
-/** The smallest arrival, in whole seconds, a call names; also the driver's shortest notice. */
-export const TRAFFIC_FASTER_CLASS_MIN_ARRIVAL_SECONDS = 10;
-
-/** The largest; also the driver's longest notice. */
-export const TRAFFIC_FASTER_CLASS_MAX_ARRIVAL_SECONDS = 30;
+export type TrafficFasterClassCall = "first" | "update" | "last";
 
 /** Payload of `traffic.fasterClassClosing` (issue #1119). */
 export type TrafficFasterClassClosing = {
   carIdx: number;
   call: TrafficFasterClassCall;
-  /** Estimated seconds from the event until the car is with the player, to a tenth. */
+  /** Estimated seconds from the event until the car is with the player, to a tenth: a rough guide, not a figure to name. */
   arrivalSeconds: number;
   /** The cars on the road between the player and this one, of any class. */
   carsBetween: number;
@@ -995,6 +985,39 @@ export type TrafficFasterClassClosing = {
    * whether it spoke the call a later one refers to.
    */
   firstCallId: number | null;
+};
+
+/** A driver's license class; the translator's reading, sim-neutral here. */
+export type LicenseClass = "rookie" | "d" | "c" | "b" | "a";
+
+/** What a driver's license says about them (issue #1199). */
+export type DriverRating = {
+  /** Null when the license is not one of the known classes: the rating still stands. */
+  licenseClass: LicenseClass | null;
+  /** The safety rating in hundredths: 291 is 2.91. Always positive. */
+  safetyRatingHundredths: number;
+  /** Null when unknown. */
+  irating: number | null;
+};
+
+/** Payload of `closingCar.entered` (issue #1199). */
+export type ClosingCarEntered = {
+  side: GapSide;
+  carIdx: number;
+  /**
+   * The car's approach: the same number for as long as it stays around, a new
+   * one when it has gone away and comes back or another driver takes it over.
+   * Never reused while the translator lives, so a consumer may remember it.
+   */
+  approachId: number;
+  /** Whether the car is of the player's class; also true when either class is unknown. */
+  isOwnClass: boolean;
+  /** Whether the gap has been shrinking; false until that has been measured. */
+  isClosing: boolean;
+  /** Null for an AI car and for a rating that cannot be read. */
+  driver: DriverRating | null;
+  /** The gap on the road (s) at emission. */
+  gapSeconds: number;
 };
 
 /**
@@ -1101,16 +1124,27 @@ export type SimEventMap = {
   "traffic.pitExit": SimEvent<"traffic.pitExit", TrafficPitExit>;
   /**
    * A car of a faster class is coming up behind the player on the road (issue
-   * #1119): once before it arrives, by the driver's notice, for it and the cars
-   * arriving with it; again when fewer cars are in between or it will be later
-   * than was said; and once as it gets there, whether or not it was called
-   * before. Not again for the same car until it has passed, or has stayed out
+   * #1119): once before it arrives, by the driver's notice or three seconds
+   * behind, for it and the cars arriving with it; again when fewer cars are in
+   * between; and once as it gets there, whether or not it was called before. Not again for the same car until it has passed, or has stayed out
    * of reach for a full lap. Never while the player is on pit road or barely
    * moving, before the green or under a full-course caution and in the lap
    * after either, or once the player has finished. From live, in-car telemetry
    * only.
    */
   "traffic.fasterClassClosing": SimEvent<"traffic.fasterClassClosing", TrafficFasterClassClosing>;
+  /**
+   * The nearest car ahead of or behind the player on the road is within two
+   * seconds in a race, whatever its class and lap (issue #1199). Published
+   * once that has held for a moment, and again every five seconds while it
+   * holds: only the consumer knows whether it did anything with the car, so it
+   * remembers the `approachId` itself. Never before the green, under a
+   * full-course caution or in the lap after either, off the racing surface,
+   * once the player has finished, or while the car in front of the two crawls.
+   * The car ahead is published first when both are due. From live, in-car
+   * telemetry only.
+   */
+  "closingCar.entered": SimEvent<"closingCar.entered", ClosingCarEntered>;
   /**
    * The merge warning (issue #1113, amended 2026-11-20): the player is past
    * the end of pit road, in the exit lane short of the end of the blend, and a

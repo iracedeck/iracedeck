@@ -9,6 +9,7 @@ import {
   overtakeContextAllows,
   type OvertakeGate,
   PERMISSIVE_OVERTAKE_GATE,
+  racingMomentAllows,
 } from "./overtake-gate.js";
 
 function gate(overrides: Partial<OvertakeGate> = {}): OvertakeGate {
@@ -53,5 +54,25 @@ describe("overtakeContextAllows", () => {
     expect(overtakeContextAllows(gate({ msSinceIncident: OVERTAKE_RECENT_INCIDENT_MS - 1 }))).toBe(false);
     expect(overtakeContextAllows(gate({ msSinceIncident: OVERTAKE_RECENT_INCIDENT_MS }))).toBe(true);
     expect(overtakeContextAllows(gate({ msSinceIncident: null }))).toBe(true);
+  });
+});
+
+describe("racingMomentAllows (issue #1199)", () => {
+  it("is the same moment with a car alongside allowed", () => {
+    expect(racingMomentAllows(gate())).toBe(true);
+    expect(racingMomentAllows(gate({ carsAlongside: true }))).toBe(true);
+  });
+
+  it("refuses everything else the overtake gate refuses", () => {
+    expect(racingMomentAllows(null)).toBe(false);
+
+    for (const refused of [
+      { onTrack: false },
+      { speedKmh: OVERTAKE_MIN_SPEED_KMH - 1 },
+      { onPitRoad: true },
+      { msSinceIncident: OVERTAKE_RECENT_INCIDENT_MS - 1 },
+    ]) {
+      expect(racingMomentAllows(gate({ carsAlongside: true, ...refused }))).toBe(false);
+    }
   });
 });

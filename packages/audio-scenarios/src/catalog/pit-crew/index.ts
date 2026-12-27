@@ -86,6 +86,7 @@ import {
   calloutKey,
   type CalloutSettingKey,
   CAUTION_CALLOUTS,
+  CLOSING_CAR_CALLOUTS,
   CORNER_NAME_CALLOUTS,
   DAMAGE_CALLOUTS,
   FASTER_CLASS_CALLOUTS,
@@ -145,6 +146,12 @@ import {
   SCENARIO_ID_TO_CAUTION_ID,
   type UnderCautionResolver,
 } from "./caution.js";
+import {
+  buildClosingCarContracts,
+  registerClosingCarVocabulary,
+  type RoadNeighborsResolver,
+  SCENARIO_ID_TO_CLOSING_CAR_ID,
+} from "./closing-car.js";
 import {
   buildCornerNameContract,
   type CornerNameSnapshotResolver,
@@ -352,7 +359,6 @@ export { LIMITER_ON_CLIP, readLimiterCueDebugState } from "./limiter-cue-engine.
 export { PIT_EXIT_CLIP, readPitExitCueDebugState } from "./pit-exit-cue-engine.js";
 export { LIMITER_MISSING_DELAY_MS, type PitLimiterCalloutId, PIT_LIMITER_SCENARIO_IDS } from "./pit-limiter.js";
 export {
-  FASTER_CLASS_ARRIVAL_DRAWS,
   FASTER_CLASS_CLIP_SOURCES,
   FASTER_CLASS_CONTRACTS,
   FASTER_CLASS_SCENARIO_IDS,
@@ -360,6 +366,16 @@ export {
   registerFasterClassVocabulary,
   SCENARIO_ID_TO_FASTER_CLASS_ID,
 } from "./faster-class.js";
+export {
+  buildClosingCarContracts,
+  CLOSING_CAR_CLIP_SOURCES,
+  CLOSING_CAR_SCENARIO_IDS,
+  type ClosingCarCalloutId,
+  registerClosingCarVocabulary,
+  type RoadNeighbors,
+  type RoadNeighborsResolver,
+  SCENARIO_ID_TO_CLOSING_CAR_ID,
+} from "./closing-car.js";
 export {
   readTrafficDebugState,
   registerTrafficVocabulary,
@@ -1081,6 +1097,11 @@ export type PitCrewDeps = {
   // live-at-speak-time pattern). Default `() => null` skips the readout
   // clause — a safe stub for tests.
   getLiveGaps?: LiveGapsResolver;
+  // The nearest car on each side on the road (issue #1199). Plugins wire
+  // `getRoadCars()` from the translator; the closing-car lines ask it at speak
+  // time where the car is now. Default `() => undefined`: nobody can say, so
+  // the event is taken at its word, as in the harness.
+  getRoadNeighbors?: RoadNeighborsResolver;
   // One car's number as the session spells it (issue #1172). Plugins wire
   // `getCarNumber()` from the translator, through the SDK's own session-info
   // reader; the gap callouts ask it at speak time for the car their event
@@ -1265,6 +1286,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getLiveCarPosition: () => null,
   getGapCooldownMs: () => GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   getLiveGaps: () => null,
+  getRoadNeighbors: () => undefined,
   getCarNumber: () => null,
   getPaceLineup: () => null,
   getUnderFullCourseCaution: () => false,
@@ -1403,6 +1425,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // the merge warning (issue #1113). A build without the `trafficRejoin`
   // development flag keeps every rejoin line silent, its opt-in unread.
   const getFasterClassCalloutEnabled = enabledIn(FASTER_CLASS_CALLOUTS);
+  const getClosingCarCalloutEnabled = enabledIn(CLOSING_CAR_CALLOUTS);
   const getTrafficOptIn = enabledIn(TRAFFIC_CALLOUTS);
   const getTrafficCalloutEnabled = (id: TrafficCalloutId): boolean =>
     (id !== "rejoin" || d.getTrafficRejoinAvailable()) && getTrafficOptIn(id);
@@ -1766,6 +1789,34 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           SCENARIO_ID_TO_FASTER_CLASS_ID,
           getFasterClassCalloutEnabled,
           "faster-class callout",
+          logger,
+        ),
+      ),
+    );
+  }
+
+  // The driver of a car closing on you (issue #1199): the readout and the
+  // warning, one opt-in each; the third opt-in is the iRating clause's, read
+  // by its var. No `family`: the lines are about different cars.
+  const closingCarDeps = {
+    getRoadNeighbors: d.getRoadNeighbors,
+    getSessionClass: d.getSessionClass,
+    getRaceFinishedFired: d.getRaceFinishedFired,
+    getUnderFullCourseCaution: d.getUnderFullCourseCaution,
+    getOvertakeGate: d.getOvertakeGate,
+    getIratingEnabled: () => getClosingCarCalloutEnabled("irating"),
+  };
+
+  registerClosingCarVocabulary(engine, closingCarDeps);
+
+  for (const c of buildClosingCarContracts(closingCarDeps)) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(
+          c,
+          SCENARIO_ID_TO_CLOSING_CAR_ID,
+          getClosingCarCalloutEnabled,
+          "closing-car callout",
           logger,
         ),
       ),

@@ -346,6 +346,7 @@ const SLICE_KEYS = [
   "trackGaps",
   "roadCars",
   "fasterClass",
+  "closingCar",
   "pitLaneLandmarks",
   "trafficArrival",
   "trafficRejoin",
