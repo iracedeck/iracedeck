@@ -4,20 +4,25 @@
  * folder is the identity's `sim`, so the tracks of two simulators never share
  * a file even when their ids collide; the store is told no sim of its own.
  *
- * It persists the pit-lane landmarks the translator learns. The translator
- * publishes each accepted edge as `pitLane.landmarkLearned`; the plugin hands
- * the payload to {@link TrackStore.recordSample}, which folds it with
- * `@iracedeck/track-data`'s `foldSample` — the same model the translator uses,
- * never a copy of it — and schedules a write. At session start the plugin
- * seeds the translator from {@link TrackStore.load}.
+ * It persists what the translator learns about a track, a section each: the
+ * pit-lane landmarks, and the player's fuel laps per car (#1081). The
+ * translator publishes each accepted edge as `pitLane.landmarkLearned` and
+ * each valid lap as `fuel.lapRecorded`; the plugin hands the payloads to
+ * {@link TrackStore.recordSample} and {@link TrackStore.recordFuelLap}, which
+ * fold them with `@iracedeck/track-data`'s models — the ones the translator
+ * uses, never a copy — and schedule a write. At session start the plugin seeds
+ * the translator from {@link TrackStore.load} and
+ * {@link TrackStore.loadFuelLaps}. This module owns the file; what happens
+ * inside a section is its slot's (`pit-lane-slot.ts`, `fuel-slot.ts`).
  *
  * The folder is shared by every deck host (spec decision 3), so two plugin
  * processes may write one file. Every write therefore re-reads the file and
- * re-folds this process's own recent samples into what it finds, instead of
- * writing its in-memory copy over the other process's: folding is idempotent
- * (a duplicate key under a minute apart is skipped, a sample older than a
- * full window is stale), so re-folding a sample already on disk changes
- * nothing. Nothing but a track rebuild ever removes a landmark sample, which
+ * re-folds this process's own recent samples and laps into what it finds,
+ * instead of writing its in-memory copy over the other process's: folding is
+ * idempotent (a duplicate under a minute apart is skipped, one older than a
+ * full window is stale), so re-folding what is already on disk changes
+ * nothing. Nothing but a track rebuild ever removes a landmark sample, and
+ * nothing removes a lap, which
  * is what makes a merge on write safe here where the replay store had to go
  * per ecosystem. The same re-fold heals the one race left: another process
  * renaming its write between this process's read and its rename drops this
@@ -50,13 +55,13 @@ import {
   writeFileAtomicSync,
 } from "@iracedeck/persisted-file";
 import {
-  applyTrackLength,
-  foldSample,
+  FUEL_LAPS_UNAVAILABLE,
+  type FuelCarIdentity,
+  type FuelHistoryLap,
+  isFuelCarIdentity,
   PIT_LANE_LANDMARK_NAMES,
   PIT_LANE_SECTION_UNAVAILABLE,
-  PIT_LANE_WINDOW_CAP,
   type PitLaneLandmarkName,
-  type PitLaneLandmarks,
   type PitLaneLandmarkSample,
   type PitLaneSection,
   type PitLaneTrackIdentity,
@@ -64,14 +69,22 @@ import {
 } from "@iracedeck/track-data";
 import { basename, join } from "node:path";
 
+import { FuelSlot } from "./fuel-slot.js";
+import { PitLaneSlot } from "./pit-lane-slot.js";
+import type { SectionSlot } from "./section-slot.js";
 import {
   buildTrackFile,
   isTrackDataSim,
-  type ParsedTrackFile,
+  type NewerSections,
   readTrackFile,
+  serializeTrackFile,
+  TRACK_SECTION_NAMES,
+  type TrackFile,
   trackFileMismatch,
   trackFileName,
   type TrackFileRead,
+  type TrackFileSections,
+  type TrackSectionName,
   trackSimDirectory,
 } from "./track-file.js";
 
@@ -80,14 +93,6 @@ export const TRACK_STORE_WRITE_DEBOUNCE_MS = 2_000;
 
 /** The longest an unsaved sample waits for the disk, however many follow it. */
 export const TRACK_STORE_WRITE_MAX_WAIT_MS = 10_000;
-
-/**
- * This process's own samples kept per landmark for the re-fold on write.
- * Twice the window: a sample older than a full window is stale and could not
- * re-enter it anyway, and the margin covers another process's samples
- * interleaving with ours.
- */
-export const TRACK_STORE_OWN_SAMPLES_CAP = 2 * PIT_LANE_WINDOW_CAP;
 
 /**
  * A temp file older than this is removed on init even when its pid names a
@@ -100,6 +105,13 @@ export interface TrackStoreSampleInput {
   track: PitLaneTrackIdentity;
   landmark: PitLaneLandmarkName;
   sample: PitLaneLandmarkSample;
+}
+
+/** The `fuel.lapRecorded` payload. */
+export interface TrackStoreFuelLapInput {
+  track: PitLaneTrackIdentity;
+  car: FuelCarIdentity;
+  lap: FuelHistoryLap;
 }
 
 export interface TrackStore {
@@ -130,6 +142,23 @@ export interface TrackStore {
    */
   recordSample(input: TrackStoreSampleInput): boolean;
   /**
+   * The stored fuel laps of a car at the track, oldest first, with this
+   * process's laps not yet written among them: the seed of the translator's
+   * fuel history. A copy. `null` when there are none, by the rules of
+   * {@link load}; `FUEL_LAPS_UNAVAILABLE` when the file cannot be read right
+   * now. SYNCHRONOUS, and never throws.
+   */
+  loadFuelLaps(
+    track: PitLaneTrackIdentity,
+    car: FuelCarIdentity,
+  ): FuelHistoryLap[] | null | typeof FUEL_LAPS_UNAVAILABLE;
+  /**
+   * Add one lap (the `fuel.lapRecorded` payload) to the car's stored laps and
+   * schedule a write. Returns whether it was new; a duplicate, a stale or a
+   * malformed lap changes nothing. Never throws.
+   */
+  recordFuelLap(input: TrackStoreFuelLapInput): boolean;
+  /**
    * Write every pending track SYNCHRONOUSLY, merged as any write is, for
    * `process.on("exit")`. Clears the timers; the store stays usable.
    */
@@ -158,14 +187,8 @@ export interface TrackStoreOptions {
   pid?: number;
 }
 
-/** One of this process's own samples, with the track length it was learned under. */
-interface OwnSample {
-  sample: PitLaneLandmarkSample;
-  trackLength: string;
-}
-
-/** Why a file is not used and never written: another track's, or a newer build's. */
-type Refusal = "foreign" | "newerVersion" | "newerSection";
+/** Why a whole file is not used and never written: another track's, or a newer build's. */
+type Refusal = "foreign" | "newerVersion";
 
 /**
  * Why a file is preserved aside before a write replaces it, which names the
@@ -183,7 +206,9 @@ interface TrackEntry {
   /** The session's identity, as last passed to `load` or `recordSample`. */
   identity: PitLaneTrackIdentity;
   /** The file as last read or written, when it is this track's and this build reads it. */
-  base: ParsedTrackFile | undefined;
+  base: TrackFile | undefined;
+  /** The sections of the file a newer build wrote: not used, and put back by every write. */
+  newer: NewerSections;
   /** A read has classified the file (anything but unreadable): `load` serves from memory. */
   read: boolean;
   /** Why the file on disk is not used, when it is not. */
@@ -194,12 +219,9 @@ interface TrackEntry {
    * sets it aside and writes afresh. `null` otherwise.
    */
   renamed: string | null;
-  /** In memory: the base's section at the session's track length plus this process's samples. */
-  section: PitLaneSection;
-  /** This process's own recent samples per landmark, oldest first, for the re-fold on write. */
-  own: Map<PitLaneLandmarkName, OwnSample[]>;
-  /** A sample not yet on disk. */
-  dirty: boolean;
+  /** Each section in memory, with this process's own records of it. */
+  slots: { readonly pitLane: PitLaneSlot; readonly fuel: FuelSlot };
+  /** When the first record not yet on disk came in; read only while {@link isDirty}. */
   firstDirtyAt: number;
   /** The settle check after a write is due. */
   verifyPending: boolean;
@@ -226,8 +248,26 @@ function entryKey(track: PitLaneTrackIdentity): string {
   return `${track.sim}/${track.trackId}`;
 }
 
-function hasLandmarks(section: PitLaneSection): boolean {
-  return PIT_LANE_LANDMARK_NAMES.some((name) => section.landmarks[name] !== undefined);
+/** What each section is called in a log line. */
+const SECTION_LABELS: Readonly<Record<TrackSectionName, string>> = { pitLane: "pit-lane", fuel: "fuel" };
+
+function slotsOf(entry: TrackEntry): readonly SectionSlot[] {
+  return TRACK_SECTION_NAMES.map((name) => entry.slots[name]);
+}
+
+/** Whether any section holds a record not yet on disk. */
+function isDirty(entry: TrackEntry): boolean {
+  return slotsOf(entry).some((slot) => slot.dirty);
+}
+
+function clearDirty(entry: TrackEntry): void {
+  for (const slot of slotsOf(entry)) slot.dirty = false;
+}
+
+/** Rebuild every section in memory from the entry's base. */
+function rebase(entry: TrackEntry): void {
+  entry.slots.pitLane.rebase(entry.base?.pitLane);
+  entry.slots.fuel.rebase(entry.base?.fuel);
 }
 
 export function createTrackStore(opts: TrackStoreOptions): TrackStore {
@@ -296,42 +336,6 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
   }
 
   /**
-   * `base` brought to the session's track length, with this process's own
-   * samples of that length re-folded in (oldest first). `accepted` counts the
-   * re-folds that changed something: zero when every own sample is already
-   * there (or stale).
-   */
-  function mergeOwn(
-    base: PitLaneSection | undefined,
-    entry: TrackEntry,
-  ): { section: PitLaneSection; accepted: number } {
-    const { identity } = entry;
-    const section = applyTrackLength(base, identity.trackLength, identity.trackLengthM);
-    const landmarks: PitLaneLandmarks = { ...section.landmarks };
-    const at = now().toISOString();
-    let accepted = 0;
-
-    for (const [name, samples] of entry.own) {
-      for (const own of samples) {
-        if (own.trackLength !== identity.trackLength) continue;
-
-        const result = foldSample(landmarks[name], own.sample, at, identity.trackLengthM);
-
-        if (result.accepted) {
-          landmarks[name] = result.record;
-          accepted++;
-        }
-      }
-    }
-
-    return { section: accepted === 0 ? section : { ...section, landmarks }, accepted };
-  }
-
-  function recompute(entry: TrackEntry): void {
-    entry.section = mergeOwn(entry.base?.pitLane, entry).section;
-  }
-
-  /**
    * Take a read of the file into the entry: the base it now merges onto, and
    * why the file is refused when it is. A `corrupt` file and a `renamed` one
    * (this track's under its old names) are no base; only a write moves them
@@ -348,6 +352,7 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
     }
 
     entry.renamed = null;
+    entry.newer = {};
 
     switch (result.kind) {
       case "absent":
@@ -362,14 +367,13 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
         logger.debug(`Track data file ${name} is not valid: ${String(result.error)}`);
         break;
       case "newerVersion":
-      case "newerSection":
         entry.base = undefined;
         entry.refusal = result.kind;
         verdict = "refused";
         warnOnce(
           entry,
           result.kind,
-          `Track data file ${name} was written by a newer version of iRaceDeck (${result.kind === "newerVersion" ? "file" : "pit-lane section"} version ${result.version}); it is not read and never written`,
+          `Track data file ${name} was written by a newer version of iRaceDeck (file version ${result.version}); it is not read and never written`,
         );
         break;
       case "ok": {
@@ -377,8 +381,10 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
 
         if (mismatch === null) {
           entry.base = result.file;
+          entry.newer = result.newer;
           entry.refusal = null;
           verdict = "use";
+          warnNewerSections(entry);
         } else if (mismatch.kind === "renamed") {
           entry.base = undefined;
           entry.refusal = null;
@@ -403,9 +409,24 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
     }
 
     entry.read = true;
-    recompute(entry);
+    rebase(entry);
 
     return verdict;
+  }
+
+  /** One section of the file is a newer build's: say so once, since the rest is used as usual. */
+  function warnNewerSections(entry: TrackEntry): void {
+    for (const name of TRACK_SECTION_NAMES) {
+      const section = entry.newer[name];
+
+      if (section === undefined) continue;
+
+      warnOnce(
+        entry,
+        `newer:${name}`,
+        `The ${SECTION_LABELS[name]} section of track data file ${entry.label} was written by a newer version of iRaceDeck (section version ${section.version}); it is not read and is kept as it is`,
+      );
+    }
   }
 
   /**
@@ -446,12 +467,11 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
         label: `${track.sim}/${trackFileName(track.trackId)}`,
         identity: { ...track },
         base: undefined,
+        newer: {},
         read: false,
         refusal: null,
         renamed: null,
-        section: applyTrackLength(undefined, track.trackLength, track.trackLengthM),
-        own: new Map(),
-        dirty: false,
+        slots: { pitLane: new PitLaneSlot({ ...track }, now), fuel: new FuelSlot() },
         firstDirtyAt: 0,
         verifyPending: false,
         retryAttempt: 0,
@@ -466,15 +486,10 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
     if (pitLaneTrackKey(entry.identity) !== pitLaneTrackKey(track)) {
       entry.identity = { ...track };
 
-      for (const [name, samples] of entry.own) {
-        entry.own.set(
-          name,
-          samples.filter((own) => own.trackLength === track.trackLength),
-        );
-      }
+      for (const slot of slotsOf(entry)) slot.setIdentity(entry.identity);
 
       entry.read = false;
-      recompute(entry);
+      rebase(entry);
     }
 
     return entry;
@@ -486,17 +501,6 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
         entry,
         readTrackFile(entry.path, (path) => io.readBytes(path).toString("utf-8")),
       );
-  }
-
-  function rememberOwn(entry: TrackEntry, landmark: PitLaneLandmarkName, sample: PitLaneLandmarkSample): void {
-    const samples = entry.own.get(landmark) ?? [];
-
-    samples.push({ sample: { ...sample }, trackLength: entry.identity.trackLength });
-    samples.sort((a, b) => a.sample.at - b.sample.at);
-
-    if (samples.length > TRACK_STORE_OWN_SAMPLES_CAP) samples.splice(0, samples.length - TRACK_STORE_OWN_SAMPLES_CAP);
-
-    entry.own.set(landmark, samples);
   }
 
   /**
@@ -574,10 +578,9 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
   }
 
   /**
-   * Re-read the file, merge this process's samples into it, write it.
-   * `verify` (the settle check) writes only when one of this process's
-   * samples is missing from the file, and never rebuilds: a file at another
-   * track length than this process's identity is left as it is.
+   * Re-read the file, merge this process's own records into its sections,
+   * write it. `verify` (the settle check) writes only when one of them is
+   * missing from the file. A section a newer build wrote is put back as it was.
    */
   function writeEntry(entry: TrackEntry, mode: WriteMode): WriteOutcome {
     for (let attempt = 1; attempt <= RECLASSIFY_ATTEMPTS; attempt++) {
@@ -611,26 +614,42 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
     // a file is moved at most once per learned sample, never in a loop.
     if (verdict === "renamed" && mode === "verify") return "unchanged";
 
-    const fileLength = entry.base?.pitLane?.trackLength;
+    const slots = slotsOf(entry).filter((slot) => entry.newer[slot.name] === undefined);
 
-    if (mode === "verify" && fileLength !== undefined && fileLength !== entry.identity.trackLength) {
-      // Never rebuild from the settle check: two processes on two builds of
-      // one track would otherwise rebuild the file back and forth every
-      // debounce, each discarding the other's windows. A save still rebuilds,
-      // so the file follows whichever process last learned a sample.
-      warnOnce(
-        entry,
-        `length:${fileLength}`,
-        `Track data file ${name} holds track length "${fileLength}" while this session has "${entry.identity.trackLength}"; another process may be on another build of the track, so it is only written when a sample is learned`,
-      );
-
-      return "unchanged";
-    }
+    // Everything unsaved belongs to a section a newer build wrote: nothing to
+    // save. This save replaced any settle check that was due, so it does that
+    // check's work for the section this build can write.
+    if (mode === "save" && !slots.some((slot) => slot.dirty)) mode = "verify";
 
     const existed = entry.base !== undefined;
-    const { section, accepted } = mergeOwn(entry.base?.pitLane, entry);
+    const sections: TrackFileSections = {};
+    let missing = 0;
 
-    if (mode === "verify" && accepted === 0) return "unchanged";
+    if (slots.includes(entry.slots.pitLane)) {
+      const merged = entry.slots.pitLane.merge(entry.base?.pitLane);
+
+      if (merged.section !== undefined) sections.pitLane = merged.section;
+
+      missing += merged.missing;
+
+      if (merged.heldLength !== undefined) {
+        warnOnce(
+          entry,
+          `length:${merged.heldLength}`,
+          `Track data file ${name} holds track length "${merged.heldLength}" while this session has "${entry.identity.trackLength}"; another process may be on another build of the track, so its landmarks are only written when one is learned`,
+        );
+      }
+    }
+
+    if (slots.includes(entry.slots.fuel)) {
+      const merged = entry.slots.fuel.merge(entry.base?.fuel);
+
+      if (merged.section !== undefined) sections.fuel = merged.section;
+
+      missing += merged.missing;
+    }
+
+    if (mode === "verify" && missing === 0) return "unchanged";
 
     if (verdict === "corrupt" || verdict === "renamed") {
       const aside = moveAside(
@@ -644,12 +663,11 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
       if (aside === "failed") return "retry";
     }
 
-    const pitLane: PitLaneSection = { ...section, trackVersion: entry.identity.trackVersion };
-    const file = buildTrackFile(entry.base, entry.identity, pitLane);
+    const file = buildTrackFile(entry.base, entry.identity, sections);
 
     try {
       // Atomic: `track_<id>.json.<pid>.tmp`, renamed over the file, after a mkdir -p of the sim's folder.
-      writeFileAtomicSync(entry.path, JSON.stringify(file) + "\n", { variant: "plain", pid, io });
+      writeFileAtomicSync(entry.path, serializeTrackFile(file, entry.newer), { variant: "plain", pid, io });
     } catch (error: unknown) {
       logger.debug(`Track data write of ${name} failed: ${String(error)}`);
 
@@ -657,12 +675,12 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
     }
 
     entry.base = file;
-    entry.section = pitLane;
+    rebase(entry);
 
     if (existed) {
       logger.debug(
         mode === "verify"
-          ? `Track data ${name} rewritten: ${accepted} sample(s) another process's write had dropped`
+          ? `Track data ${name} rewritten: ${missing} record(s) another process's write had dropped`
           : `Track data ${name} written`,
       );
     } else {
@@ -679,10 +697,10 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
       entry.timer = undefined;
 
       try {
-        if (entry.dirty) attempt(entry, "save");
+        if (isDirty(entry)) attempt(entry, "save");
         else if (entry.verifyPending) attempt(entry, "verify");
       } catch (error: unknown) {
-        // A timer callback's throw would be uncaught; the sample stays in
+        // A timer callback's throw would be uncaught; the records stay in
         // memory for the next one or the shutdown flush.
         logger.error(`Track data write of ${entry.label} failed: ${String(error)}`);
       }
@@ -697,31 +715,30 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
 
     switch (outcome) {
       case "done":
-        entry.dirty = false;
+        clearDirty(entry);
         entry.retryAttempt = 0;
         entry.verifyPending = true;
         arm(entry, debounceMs);
         break;
       case "unchanged":
+        // Unsaved here only when it belongs to a newer build's section, kept in memory for load().
+        clearDirty(entry);
         break;
       case "refused":
         // Kept in memory for load(); a newer or foreign file is never written.
-        entry.dirty = false;
+        clearDirty(entry);
         break;
       case "retry": {
-        // A failed settle check stays a settle check: marking it dirty would
-        // retry it as a save, which rebuilds a file at another track length —
-        // exactly what the settle check must never do.
+        // A failed settle check stays a settle check: marking a section dirty
+        // would retry it as a save, which rebuilds landmarks at another track
+        // length — exactly what the settle check must never do. A failed save
+        // is still dirty.
         if (mode === "verify") entry.verifyPending = true;
-        else if (!entry.dirty) {
-          entry.dirty = true;
-          entry.firstDirtyAt = now().getTime();
-        }
 
         const delay = retryDelaysMs[entry.retryAttempt];
 
         if (delay === undefined) {
-          logger.warn(`Track data ${entry.label} could not be written; retrying on the next sample or at shutdown`);
+          logger.warn(`Track data ${entry.label} could not be written; retrying on the next record or at shutdown`);
           break;
         }
 
@@ -733,14 +750,13 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
     }
   }
 
-  /** A new sample: debounce the write, but never past the max wait from the first unsaved one. */
-  function scheduleSave(entry: TrackEntry): void {
+  /** A new record in `slot`: debounce the write, but never past the max wait from the first unsaved one. */
+  function scheduleSave(entry: TrackEntry, slot: SectionSlot): void {
     const nowMs = now().getTime();
 
-    if (!entry.dirty) {
-      entry.dirty = true;
-      entry.firstDirtyAt = nowMs;
-    }
+    if (!isDirty(entry)) entry.firstDirtyAt = nowMs;
+
+    slot.dirty = true;
 
     entry.retryAttempt = 0;
     entry.verifyPending = false;
@@ -763,7 +779,7 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
         // keep for the session, but "ask again".
         if (!entry.read) return PIT_LANE_SECTION_UNAVAILABLE;
 
-        return hasLandmarks(entry.section) ? structuredClone(entry.section) : null;
+        return entry.slots.pitLane.read();
       } catch (error: unknown) {
         logger.error(`Track data for track ${track.trackId} could not be loaded: ${String(error)}`);
 
@@ -785,21 +801,63 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
 
         ensureRead(entry);
 
-        const result = foldSample(entry.section.landmarks[landmark], sample, now().toISOString(), track.trackLengthM);
+        const refused = entry.slots.pitLane.record(landmark, sample, track.trackLengthM);
 
-        if (!result.accepted) {
-          logger.debug(`Track data sample for ${landmark} not folded: ${result.reason}`);
+        if (refused !== null) {
+          logger.debug(`Track data sample for ${landmark} not folded: ${refused}`);
 
           return false;
         }
 
-        entry.section = { ...entry.section, landmarks: { ...entry.section.landmarks, [landmark]: result.record } };
-        rememberOwn(entry, landmark, sample);
-        scheduleSave(entry);
+        scheduleSave(entry, entry.slots.pitLane);
 
         return true;
       } catch (error: unknown) {
         logger.error(`Track data sample could not be recorded: ${String(error)}`);
+
+        return false;
+      }
+    },
+
+    loadFuelLaps(track, car) {
+      try {
+        if (!acceptsSim(track)) return null;
+
+        const entry = entryFor(track);
+
+        ensureRead(entry);
+
+        if (!entry.read) return FUEL_LAPS_UNAVAILABLE;
+
+        return entry.slots.fuel.read(car.carId);
+      } catch (error: unknown) {
+        logger.error(`Fuel laps for track ${track.trackId} could not be loaded: ${String(error)}`);
+
+        return null;
+      }
+    },
+
+    recordFuelLap({ track, car, lap }) {
+      try {
+        if (!acceptsSim(track)) return false;
+
+        const entry = entryFor(track);
+
+        ensureRead(entry);
+
+        const refused = entry.slots.fuel.record(car, lap);
+
+        if (refused !== null) {
+          logger.debug(`Fuel lap for car ${isFuelCarIdentity(car) ? car.carId : "?"} not stored: ${refused}`);
+
+          return false;
+        }
+
+        scheduleSave(entry, entry.slots.fuel);
+
+        return true;
+      } catch (error: unknown) {
+        logger.error(`Fuel lap could not be recorded: ${String(error)}`);
 
         return false;
       }
@@ -812,7 +870,7 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
           entry.timer = undefined;
         }
 
-        const mode: WriteMode | undefined = entry.dirty ? "save" : entry.verifyPending ? "verify" : undefined;
+        const mode: WriteMode | undefined = isDirty(entry) ? "save" : entry.verifyPending ? "verify" : undefined;
 
         if (mode === undefined) continue;
 
@@ -821,7 +879,7 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
         try {
           const outcome = writeEntry(entry, mode);
 
-          if (outcome === "done" || outcome === "refused") entry.dirty = false;
+          if (outcome === "done" || outcome === "refused") clearDirty(entry);
           else if (outcome === "retry") {
             logger.error(`Track data ${entry.label} could not be written at shutdown`);
           }

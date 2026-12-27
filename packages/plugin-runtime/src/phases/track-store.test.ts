@@ -36,6 +36,12 @@ describe("initTrackStore (#1112)", () => {
 
       return true;
     },
+    recordFuelLap: (input: unknown) => {
+      callLog.push("store.recordFuelLap");
+      recorded.push(input);
+
+      return true;
+    },
     flushSync: () => callLog.push("store.flushSync"),
   };
 
@@ -63,7 +69,7 @@ describe("initTrackStore (#1112)", () => {
     }
   });
 
-  it("creates the store at the resolved folder, naming no sim, under a TrackStore logger, and subscribes once", () => {
+  it("creates the store at the resolved folder, naming no sim, under a TrackStore logger, and subscribes to each event once", () => {
     const { core, createLogger, logger } = fakeCore();
 
     const trackData = initTrackStore(core);
@@ -72,6 +78,7 @@ describe("initTrackStore (#1112)", () => {
       "resolveTrackDataDirectory",
       "initializeTrackStore",
       "bus.subscribe pitLane.landmarkLearned",
+      "bus.subscribe fuel.lapRecorded",
     ]);
     // The process environment, so IRACEDECK_TRACK_DATA_DIR reaches the resolver; no platform, since the folder is shared.
     expect(directoryOptions).toEqual([{ env: process.env }]);
@@ -108,6 +115,18 @@ describe("initTrackStore (#1112)", () => {
 
     expect(callLog).toEqual(["store.recordSample", "store.recordSample"]);
     expect(recorded).toHaveLength(2);
+    expect(recorded[0]).toBe(data);
+  });
+
+  it("hands every recorded fuel lap's payload to the store, whole (#1081)", () => {
+    const { core, handlers } = fakeCore();
+    initTrackStore(core);
+    callLog.length = 0;
+    const data = { track: { trackId: 1 }, car: { carId: 67 }, lap: { lap: 7, fuelUsed: 1.2 } };
+
+    handlers.get("fuel.lapRecorded")?.({ data });
+
+    expect(callLog).toEqual(["store.recordFuelLap"]);
     expect(recorded[0]).toBe(data);
   });
 

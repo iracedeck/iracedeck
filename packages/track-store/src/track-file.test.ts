@@ -1,4 +1,4 @@
-import { PIT_LANE_SECTION_VERSION, type PitLaneTrackIdentity } from "@iracedeck/track-data";
+import { FUEL_SECTION_VERSION, PIT_LANE_SECTION_VERSION, type PitLaneTrackIdentity } from "@iracedeck/track-data";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,11 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildTrackFile,
   isTrackDataSim,
-  type ParsedTrackFile,
   parseTrackFile,
   readTrackFile,
   resolveTrackDataDirectory,
+  serializeTrackFile,
   TRACK_FILE_VERSION,
+  type TrackFile,
   trackFileMismatch,
   trackFileName,
   trackFilePath,
@@ -102,7 +103,10 @@ describe("parseTrackFile", () => {
   it("reads a file with no pitLane section as one with no section", () => {
     const result = parseTrackFile(fileText({ pitLane: undefined }));
 
-    expect(result).toMatchObject({ kind: "ok", file: { pitLane: undefined } });
+    if (result.kind !== "ok") throw new Error("a file without the section is not corrupt");
+
+    expect(result.file.pitLane).toBeUndefined();
+    expect(result.newer).toEqual({});
   });
 
   it("is lenient on the informational envelope fields", () => {
@@ -120,6 +124,7 @@ describe("parseTrackFile", () => {
     ["no trackName", fileText({ trackName: undefined })],
     ["no trackConfigName", fileText({ trackConfigName: 4 })],
     ["a malformed pitLane section", fileText({ pitLane: { version: 1, landmarks: {} } })],
+    ["a malformed fuel section", fileText({ fuel: { version: 1, cars: [] } })],
   ])("calls %s corrupt", (_label, text) => {
     expect(parseTrackFile(text).kind).toBe("corrupt");
   });
@@ -131,11 +136,22 @@ describe("parseTrackFile", () => {
     });
   });
 
-  it("recognises a newer pit-lane section and does not call it corrupt", () => {
-    expect(parseTrackFile(fileText({ pitLane: { version: PIT_LANE_SECTION_VERSION + 1, shape: "unknown" } }))).toEqual({
-      kind: "newerSection",
-      version: PIT_LANE_SECTION_VERSION + 1,
-    });
+  it("sets a section a newer build wrote apart, and reads the other", () => {
+    const newerPitLane = { version: PIT_LANE_SECTION_VERSION + 1, shape: "unknown" };
+    const newerFuel = { version: FUEL_SECTION_VERSION + 1, shape: "unknown" };
+    const fuel = { version: FUEL_SECTION_VERSION, cars: {} };
+
+    const pitLaneNewer = parseTrackFile(fileText({ pitLane: newerPitLane, fuel }));
+    const fuelNewer = parseTrackFile(fileText({ fuel: newerFuel }));
+
+    if (pitLaneNewer.kind !== "ok" || fuelNewer.kind !== "ok") throw new Error("neither file is corrupt");
+
+    expect(pitLaneNewer.newer).toEqual({ pitLane: { version: PIT_LANE_SECTION_VERSION + 1, raw: newerPitLane } });
+    expect(pitLaneNewer.file.pitLane).toBeUndefined();
+    expect(pitLaneNewer.file.fuel).toEqual(fuel);
+    expect(fuelNewer.newer).toEqual({ fuel: { version: FUEL_SECTION_VERSION + 1, raw: newerFuel } });
+    expect(fuelNewer.file.fuel).toBeUndefined();
+    expect(fuelNewer.file.pitLane).toBeDefined();
   });
 });
 
@@ -162,7 +178,7 @@ describe("readTrackFile", () => {
 });
 
 describe("trackFileMismatch", () => {
-  function parsed(overrides: Record<string, unknown> = {}): ParsedTrackFile {
+  function parsed(overrides: Record<string, unknown> = {}): TrackFile {
     const result = parseTrackFile(fileText(overrides));
 
     if (result.kind !== "ok") throw new Error("fixture did not parse");
@@ -208,7 +224,7 @@ describe("buildTrackFile", () => {
   const section = { version: 1, trackLength: "6.93 km", trackVersion: "2025.03.01.02", landmarks: {} };
 
   it("writes the envelope from the session's identity", () => {
-    expect(buildTrackFile(undefined, TRACK, section)).toEqual({
+    expect(buildTrackFile(undefined, TRACK, { pitLane: section })).toEqual({
       version: TRACK_FILE_VERSION,
       sim: "iracing",
       trackId: 101,
@@ -225,7 +241,7 @@ describe("buildTrackFile", () => {
 
     if (base.kind !== "ok") throw new Error("fixture did not parse");
 
-    const file = buildTrackFile(base.file, TRACK, section);
+    const file = buildTrackFile(base.file, TRACK, { pitLane: section });
 
     expect(file.futureKey).toEqual([1, 2]);
     expect(file.trackLength).toBe("6.93 km");
@@ -234,7 +250,16 @@ describe("buildTrackFile", () => {
   });
 
   it("names the identity's sim in the envelope", () => {
-    expect(buildTrackFile(undefined, { ...TRACK, sim: "other-sim" }, section).sim).toBe("other-sim");
+    expect(buildTrackFile(undefined, { ...TRACK, sim: "other-sim" }, { pitLane: section }).sim).toBe("other-sim");
+  });
+});
+
+describe("serializeTrackFile", () => {
+  it("puts back a section a newer build wrote as it was read", () => {
+    const raw = { version: 9, shape: ["unknown"] };
+    const file = buildTrackFile(undefined, TRACK, { fuel: { version: 1, cars: {} } });
+
+    expect(JSON.parse(serializeTrackFile(file, { pitLane: { version: 9, raw } }))).toEqual({ ...file, pitLane: raw });
   });
 });
 
