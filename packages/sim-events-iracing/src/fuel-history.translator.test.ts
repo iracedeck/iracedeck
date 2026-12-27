@@ -361,6 +361,18 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     expect(getFuelStats(5).samples).toBe(1);
   });
 
+  it("does not publish a lap completed on the tick the car changes", () => {
+    const load = vi.fn<FuelLapsLoader>((_track, car) => (car.carId === GT3.carId ? [storedLap(1, 7)] : null));
+    init(load);
+    driveLap(1, 1000, 2);
+    controller.__tick(tick({ Lap: 2, LapDistPct: 0.9, SessionTime: 1179, FuelLevel: 46 }));
+    controller.sessionInfo = sessionInfo(GT3);
+    controller.__tick(tick({ Lap: 3, LapDistPct: 0.05, SessionTime: 1180, FuelLevel: 45 }));
+
+    expect(events.map((ev) => ev.data.lap.lap)).toEqual([1]);
+    expect(getFuelStats(5)).toMatchObject({ lastLap: 7, samples: 1 });
+  });
+
   it("clears on a disconnect and asks again on the next connection", () => {
     const load = vi.fn<FuelLapsLoader>(() => [storedLap(1, 2)]);
     init(load);
