@@ -22,7 +22,7 @@ How voice-pack archives are published and how every website deploy checks the vo
 
 ## A pre-release carries its own catalog (#2099)
 
-**A tag with a dash (`-dev`, `-rc`) attaches `voice-catalog.json` and the pack zips to its own GitHub release**, and a plugin with a pre-release version reads that catalog before the website's, which only a stable release updates. `scripts/pre-release-voice-catalog.mjs` writes it from the committed entries with each `url` pointing at the same release; it refuses a tag that is not the plugin's version, and a zip that is missing or not its entry's bytes. The file name and address are a contract with every pre-release already installed: deleting such a release, or its catalog, sends its testers back to the public voices.
+**A tag with a dash (`-dev`, `-rc`) attaches `voice-catalog.json` and the pack zips to its own GitHub release**, and a plugin with a pre-release version reads that catalog before the website's, which only a stable release updates. `scripts/pre-release-voice-catalog.mjs` writes it from the committed entries with each `url` pointing at the same release; it refuses a tag that is not the plugin's version, and a zip that is missing or not its entry's bytes. The tag is checked before anything is published. A re-run never replaces a file already on the release, since a plugin asking in the gap would take the 404 for "no catalog"; the `attach` job instead downloads what is attached and refuses to attach the plugins unless it is this run's bytes. The file name and address are a contract with every pre-release already installed: deleting such a release, or its catalog, sends its testers back to the public voices.
 
 ## A pack shipped between releases
 

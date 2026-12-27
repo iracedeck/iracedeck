@@ -259,7 +259,8 @@ export function createVoicePackCatalogService(deps: VoicePackCatalogServiceDeps)
             // A 304 answers "the document behind the ETag you sent is
             // unchanged" — but this branch only runs when THIS process sent one
             // (see the guard above), and that only happens with a good catalog
-            // cached. If `good` is somehow still undefined here, the 304 is
+            // cached from the same address. If `good` is missing or came from
+            // another one (#2099), the 304 is
             // validating an ETag this run never actually offered — a stale
             // value surviving past a cache eviction, a caching proxy guessing,
             // or a bug — and there is no document behind it this call can
@@ -267,8 +268,8 @@ export function createVoicePackCatalogService(deps: VoicePackCatalogServiceDeps)
             // presenting entries this call never received, so it is treated as
             // a failure instead: honest, and self-correcting on the next
             // unconditional fetch a plain failure schedules.
-            if (good === undefined) {
-              logger.warn("Voice pack catalog: server answered 304 with nothing cached to reuse");
+            if (good?.source !== source) {
+              logger.warn("Voice pack catalog: server answered 304 with nothing cached from it to reuse");
 
               return failed();
             }

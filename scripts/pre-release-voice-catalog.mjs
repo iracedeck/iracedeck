@@ -4,6 +4,7 @@
  * (#2099), which a pre-release plugin reads before the website's.
  *
  * Usage: tsx scripts/pre-release-voice-catalog.mjs --archives <dir> --out <file> [--tag <tag>]
+ *        tsx scripts/pre-release-voice-catalog.mjs --tag <tag>   (only checks the tag)
  *
  * It is the committed catalog (`packages/audio-assets/catalog/`) with one thing
  * changed: each entry's `url` names the zip attached to the SAME release, since
@@ -15,7 +16,8 @@
  * (`preReleaseVoicePackCatalogUrl`), so the two cannot disagree. What could
  * still leave a tester without voices is refused here, before anything is
  * attached: a tag that is not the plugin's version, a zip that is missing, and
- * a zip whose bytes are not its entry's.
+ * a zip whose bytes are not its entry's. The workflow checks the tag on its own
+ * first, before an `-rc` or stable tag publishes a pack for good.
  *
  * A stable version gets no such file. The run then writes nothing and succeeds,
  * so the workflow needs no condition of its own around it.
@@ -39,11 +41,11 @@ import {
 
 const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), "..");
 
-const USAGE = "usage: tsx scripts/pre-release-voice-catalog.mjs --archives <dir> --out <file> [--tag <tag>]";
+const USAGE = "usage: tsx scripts/pre-release-voice-catalog.mjs [--archives <dir> --out <file>] [--tag <tag>]";
 
 /**
  * @param {readonly string[]} argv — everything after the script path
- * @returns {{ archivesDir: string; outFile: string; tag: string | undefined }}
+ * @returns {{ archivesDir?: string; outFile?: string; tag?: string }} — the two paths together, or a tag alone
  */
 export function parseArgs(argv) {
   /** @type {Record<string, string>} */
@@ -58,9 +60,30 @@ export function parseArgs(argv) {
     values[name] = value;
   }
 
-  if (!values["--archives"] || !values["--out"]) throw new Error(USAGE);
+  const paths = [values["--archives"], values["--out"]].filter(Boolean).length;
+
+  if (paths === 1 || (paths === 0 && !values["--tag"])) throw new Error(USAGE);
 
   return { archivesDir: values["--archives"], outFile: values["--out"], tag: values["--tag"] };
+}
+
+/**
+ * Refuse a tag whose release is not the one the plugin asks for its voices. The
+ * address is the plugin's own answer, not `v` plus the version: it leaves out
+ * build metadata (`3.12.0-dev.1+abc`), and a tag that keeps it is refused.
+ *
+ * @param {string} version — the plugin version the release carries
+ * @param {string} tag
+ */
+export function assertReleaseTag(version, tag) {
+  const catalogUrl = preReleaseVoicePackCatalogUrl(version);
+  const expected = catalogUrl === undefined ? `v${version}` : new URL(".", catalogUrl).pathname.split("/").at(-2);
+
+  if (tag !== expected) {
+    throw new Error(
+      `the tag is ${tag} but the plugin's version is ${version}: the plugin looks for its voices on the release ${expected}`,
+    );
+  }
 }
 
 /**
@@ -74,11 +97,7 @@ export function parseArgs(argv) {
  * @returns {string | undefined} the file's text
  */
 export function buildPreReleaseVoiceCatalog({ version, tag, entriesDir, archivesDir }) {
-  if (tag !== undefined && tag !== `v${version}`) {
-    throw new Error(
-      `the tag is ${tag} but the plugin's version is ${version}: the plugin looks for its voices on the release v${version}`,
-    );
-  }
+  if (tag !== undefined) assertReleaseTag(version, tag);
 
   const catalogUrl = preReleaseVoicePackCatalogUrl(version);
 
@@ -110,6 +129,14 @@ export function buildPreReleaseVoiceCatalog({ version, tag, entriesDir, archives
 function main() {
   const { archivesDir, outFile, tag } = parseArgs(process.argv.slice(2));
   const { version } = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf-8"));
+
+  if (archivesDir === undefined || outFile === undefined) {
+    assertReleaseTag(version, tag ?? "");
+    console.log(`${tag} is the release of ${version}`);
+
+    return;
+  }
+
   const text = buildPreReleaseVoiceCatalog({
     version,
     tag,

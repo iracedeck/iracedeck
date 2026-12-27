@@ -716,10 +716,13 @@ describe("where a pre-release asks for its catalog (#2099)", () => {
 
       if (etag !== undefined && sent === etag) return new Response(null, { status: 304 });
 
-      return new Response(status === 200 ? JSON.stringify({ schema: 1, packs: [pack("luca", { sha256: sha })] }) : "", {
-        status,
-        headers: etag === undefined ? undefined : { ETag: etag },
-      });
+      return new Response(
+        status === 200 ? JSON.stringify({ schema: 1, packs: [pack("luca", { sha256: sha })] }) : null,
+        {
+          status,
+          headers: etag === undefined ? undefined : { ETag: etag },
+        },
+      );
     });
     const asked = () => fetchImpl.mock.calls.map(([input]) => input);
     const etags = () =>
@@ -802,6 +805,19 @@ describe("where a pre-release asks for its catalog (#2099)", () => {
     expect((await svc.entry("luca"))?.sha256).toBe(SHA_B);
     expect(asked()).toEqual([OWN, PUBLIC, OWN, PUBLIC, OWN, OWN]);
     expect(etags()).toEqual([undefined, undefined, undefined, '"v1"', undefined, '"v1"']);
+  });
+
+  it("does not take a 304 nobody asked for as renewing the other address's entries", async () => {
+    const answers: Record<string, Answer> = { [OWN]: { status: 404 }, [PUBLIC]: { etag: '"v1"' } };
+    let at = 1_000;
+    const { fetchImpl } = servers(answers);
+    const svc = dev({ fetchImpl, now: () => at });
+
+    await svc.get();
+    answers[OWN] = { status: 304 };
+    at = 2_000;
+
+    expect(await svc.get()).toMatchObject({ state: "ok", checkedAt: 1_000 });
   });
 
   it("keeps its voices when its release cannot be reached later", async () => {

@@ -156,6 +156,55 @@ describe("where voice packs are made (#2088)", () => {
       expect(catalog.step.run).toContain('${RELEASE_TAG:+--tag "$RELEASE_TAG"}');
     });
 
+    it("checks the tag before it publishes a pack (#2099)", () => {
+      const check = stepNamed(release, "voice-packs", "Check the tag is the plugin's version");
+
+      expect(check.step.if).toBe(release.jobs.attach.if);
+      expect(check.step.env).toEqual({ RELEASE_TAG: "${{ github.ref_name }}" });
+      expect(check.step.run).toBe('pnpm exec tsx scripts/pre-release-voice-catalog.mjs --tag "$RELEASE_TAG"');
+      expect(check.index).toBeLessThan(stepNamed(release, "voice-packs", "Publish voice packs").index);
+    });
+
+    it("checks what is attached before it attaches a plugin (#2099)", () => {
+      const verify = stepNamed(release, "attach", "Check the attached voice packs of a pre-release");
+
+      expect(verify.step.if).toBe(attachPacks.if);
+      expect(verify.index).toBeGreaterThan(
+        stepNamed(release, "attach", "Attach the voice packs of a pre-release").index,
+      );
+      expect(verify.index).toBeLessThan(stepNamed(release, "attach", ATTACH_STEP).index);
+    });
+
+    describe.skipIf(BASH === undefined)("the check of what is attached, run", () => {
+      const { step } = stepNamed(release, "attach", "Check the attached voice packs of a pre-release");
+      const run = (name, attached) => {
+        const cwd = path.join(box.work, name);
+        const made = { "default-1.0.0.zip": "the zip", "voice-catalog.json": "the catalog" };
+
+        for (const [file, text] of Object.entries(made)) writeFile(cwd, `packed/voice-packs/${file}`, text);
+        for (const [file, text] of Object.entries({ ...made, ...attached })) {
+          if (text !== null) writeFile(cwd, `release/${file}`, text);
+        }
+
+        const RELEASE_URL = pathToFileURL(path.join(cwd, "release")).href;
+        // The retries are for GitHub's; a local file that is missing stays missing.
+        return box.runStep(step.run.replace("--retry 5 --retry-all-errors ", ""), cwd, { RELEASE_URL });
+      };
+
+      it("passes when every file is there with this run's bytes", () => {
+        expect(run("attached-ok", {}).status).toBe(0);
+      });
+
+      it.each([
+        ["a missing file", { "default-1.0.0.zip": null }, "default-1.0.0.zip"],
+        ["a broken file", { "voice-catalog.json": "the cat" }, "voice-catalog.json"],
+      ])("refuses %s, naming it", (label, attached, name) => {
+        const { status, output } = run(label.replaceAll(" ", "-"), attached);
+        expect(output).toContain(`/${name} is not the file this run made`);
+        expect(status).toBe(1);
+      });
+    });
+
     it("attaches every pack archive, then their catalog, to a pre-release", () => {
       const upload = stepNamed(release, "voice-packs", "Upload voice-pack artifact").step;
 
@@ -165,6 +214,7 @@ describe("where voice packs are made (#2088)", () => {
         prerelease: true,
         fail_on_unmatched_files: true,
         preserve_order: true,
+        overwrite_files: false,
         files: upload.with.path,
       });
     });

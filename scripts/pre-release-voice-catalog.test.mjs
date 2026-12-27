@@ -8,7 +8,7 @@ import { RELEASE_DOWNLOAD_BASE } from "../packages/app-constants/src/voice-pack-
 import { RELEASE_DOWNLOAD_BASE as PACKER_DOWNLOAD_BASE } from "../packages/audio-assets/scripts/pack-voice.mjs";
 import { preReleaseVoicePackCatalogUrl } from "../packages/voice-packs/src/voice-pack-catalog-base.ts";
 import { parseVoicePackCatalog } from "../packages/voice-packs/src/voice-pack-catalog.ts";
-import { buildPreReleaseVoiceCatalog, parseArgs } from "./pre-release-voice-catalog.mjs";
+import { assertReleaseTag, buildPreReleaseVoiceCatalog, parseArgs } from "./pre-release-voice-catalog.mjs";
 
 const VERSION = "3.12.0-dev.0";
 
@@ -102,7 +102,31 @@ describe("buildPreReleaseVoiceCatalog (#2099)", () => {
   });
 });
 
+describe("assertReleaseTag", () => {
+  it.each([
+    ["3.12.0-dev.0", "v3.12.0-dev.0"],
+    ["3.12.0-rc.1", "v3.12.0-rc.1"],
+    ["3.12.0", "v3.12.0"],
+  ])("takes %s released as %s", (version, tag) => {
+    expect(() => assertReleaseTag(version, tag)).not.toThrow();
+  });
+
+  it.each([
+    ["3.12.0-rc.1", "v3.12.0-rc.2"],
+    ["3.12.0", "v3.12.1"],
+    // The plugin's address drops build metadata, so this release would never be asked.
+    ["3.12.0-dev.1+abc", "v3.12.0-dev.1+abc"],
+    ["3.12.0", ""],
+  ])("refuses %s released as %j", (version, tag) => {
+    expect(() => assertReleaseTag(version, tag)).toThrow(/looks for its voices/);
+  });
+});
+
 describe("parseArgs", () => {
+  it("reads a tag alone, for the check before anything is published", () => {
+    expect(parseArgs(["--tag", "v1"]).tag).toBe("v1");
+  });
+
   it("reads the two paths and the tag", () => {
     expect(parseArgs(["--archives", "a", "--out", "b", "--tag", "v1"])).toEqual({
       archivesDir: "a",
@@ -112,10 +136,14 @@ describe("parseArgs", () => {
     expect(parseArgs(["--archives", "a", "--out", "b"]).tag).toBeUndefined();
   });
 
-  it.each([[["--archives", "a"]], [["--archives", "a", "--out"]], [["--archives", "--out", "b"]], [["--nope", "x"]]])(
-    "refuses %j",
-    (argv) => {
-      expect(() => parseArgs(argv)).toThrow(/usage/);
-    },
-  );
+  it.each([
+    [[]],
+    [["--archives", "a"]],
+    [["--archives", "a", "--tag", "v1"]],
+    [["--archives", "a", "--out"]],
+    [["--archives", "--out", "b"]],
+    [["--nope", "x"]],
+  ])("refuses %j", (argv) => {
+    expect(() => parseArgs(argv)).toThrow(/usage/);
+  });
 });
