@@ -132,7 +132,8 @@ function firstInLineup(
 /**
  * The car whose nearest pace car ahead is the player's: himself in the lineup,
  * the first of his class when he starts from the pit lane, where his place
- * beside the grid says nothing about his class.
+ * beside the grid says nothing about his class. None when that car cannot be
+ * found.
  */
 function carToLookFrom(
   telemetry: TelemetryData,
@@ -146,8 +147,8 @@ function carToLookFrom(
   const carClass = telemetry.CarIdxClass?.[playerCarIdx];
 
   return carClass === undefined
-    ? playerCarIdx
-    : (firstInLineup(telemetry, inWorld, (carIdx) => telemetry.CarIdxClass?.[carIdx] === carClass) ?? playerCarIdx);
+    ? null
+    : firstInLineup(telemetry, inWorld, (carIdx) => telemetry.CarIdxClass?.[carIdx] === carClass);
 }
 
 /** Follow the pace car nearest ahead of `carIdx` until it has driven off, then keep it. */
@@ -160,6 +161,9 @@ function follow(
   movedPct: number,
 ): void {
   if (followed.moved || carIdx === null) return;
+
+  // Not in the world for a tick, it is not to be swapped for another class's.
+  if (followed.carIdx !== null && !inWorld(followed.carIdx)) return;
 
   const nearest = nearestPaceCarAhead(telemetry, carIdx, paceCars, inWorld);
 
@@ -178,13 +182,15 @@ function follow(
   followed.moved = forwardLaps(followed.parkedPct, pct) >= movedPct;
 }
 
-/** Laps driven from one lap distance to a later one; a step back is none. */
+/**
+ * Laps driven from one lap distance to a later one. Taken round the lap, so a
+ * reading just below 0 is the line; nearly a whole lap is a small step back,
+ * which is none.
+ */
 function forwardLaps(from: number, to: number): number {
-  const delta = to - from;
+  const delta = (((to - from) % 1) + 1) % 1;
 
-  if (delta >= 0) return delta;
-
-  return delta <= -0.5 ? delta + 1 : 0;
+  return delta > 0.9 ? 0 : delta;
 }
 
 /** Whether the player's pace car is at the first one's mark, or cannot be waited for. */
@@ -215,8 +221,13 @@ function reachedMark(
 
   const pct = telemetry.CarIdxLapDistPct![own]!;
 
-  slice.toMark -= forwardLaps(slice.lastPct, pct);
-  slice.lastPct = pct;
+  const driven = forwardLaps(slice.lastPct, pct);
+
+  // Measured from the furthest reading, so a step back is not driven twice.
+  if (driven > 0) {
+    slice.toMark -= driven;
+    slice.lastPct = pct;
+  }
 
   return slice.toMark <= 0;
 }

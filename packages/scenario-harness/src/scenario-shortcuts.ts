@@ -3348,8 +3348,17 @@ const ROLLING_START_FORMATION_SHORTCUT: TelemetrySequenceShortcut = {
 /** How long a moment that belongs to the first class alone is held, in which nothing may be said. */
 const MULTI_CLASS_QUIET_MS = 4000;
 
+/** The race as the button leaves it: the formation stood down, and the grid's car classes taken away again. */
+const MULTI_CLASS_STAND_DOWN: TelemetryPatch = { ...FORMATION_STAND_DOWN.patch, CarIdxClass: null };
+
+/** The same out of replay mode, for a run that stopped part-way; no change after one that went through. */
+const MULTI_CLASS_TEARDOWN: TelemetryStep[] = [
+  { patch: { ...MULTI_CLASS_STAND_DOWN, IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+  SEEDED_TICK,
+];
+
 /**
- * A multi-class rolling start behind one pace car per class (issue #ISSUE),
+ * A multi-class rolling start behind one pace car per class (issue #2074),
  * modelled on the 2026-12-27 capture: every moment comes twice, first for the
  * first class and then for the player's, and only his is spoken. The session
  * has one `ParadeLaps` entry, one `GreenHeld` and one `Racing`, all timed by
@@ -3405,9 +3414,9 @@ const ROLLING_START_MULTI_CLASS_SHORTCUT: TelemetrySequenceShortcut = {
     },
     { patch: { SessionFlags: FORMATION_GO_FLAGS }, holdMs: FORMATION_GO_TICK_MS },
     { patch: { SessionFlags: FORMATION_GREEN_FLAGS }, holdMs: FORMATION_GREEN_SHOWN_MS },
-    { ...FORMATION_STAND_DOWN, patch: { ...FORMATION_STAND_DOWN.patch, CarIdxClass: null } },
+    { patch: MULTI_CLASS_STAND_DOWN, tick: true },
   ],
-  teardownSequence: CLOSE_REPLAY_TEARDOWN,
+  teardownSequence: MULTI_CLASS_TEARDOWN,
 };
 
 /**

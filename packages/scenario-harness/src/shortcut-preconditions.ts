@@ -38,6 +38,7 @@ import {
 
 import {
   FORMATION_LAP_DIST_PCT,
+  FORMATION_PACE_CAR_IDX,
   FORMATION_PACE_LINE,
   FORMATION_PACE_ROW,
   FORMATION_SESSION_STATE,
@@ -103,7 +104,7 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * driver list has more than one.
  *
  * `multi-class-start-roster` — that roster with a pace car for each class, as
- * the "race-multi-class-start" preset has it (#ISSUE): with one pace car the
+ * the "race-multi-class-start" preset has it (#2074): with one pace car the
  * translator goes by the first class's moments, the opposite of what the
  * multi-class start button auditions, and outside a race it makes no call.
  *
@@ -387,8 +388,10 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
   },
   "multi-class-start-roster": {
     satisfied: (state) =>
-      classifyMockSession(state)?.category === "race" &&
+      // As the lineup reader asks it: a Heat Race is no grid to it.
+      resolveSessionType(state.sessionInfo, state.telemetry) === "Race" &&
       resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX &&
+      resolvePaceCars(state.sessionInfo).has(FORMATION_PACE_CAR_IDX) &&
       resolvePaceCars(state.sessionInfo).has(MULTI_CLASS_OWN_PACE_CAR_IDX) &&
       resolvePaceCars(state.sessionInfo).size === 2,
     reason:

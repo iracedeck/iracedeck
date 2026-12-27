@@ -1,12 +1,15 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # Every PR here is authored as niklam, so all reviews share one per-author
-# allowance. A PR is reviewed once when it opens, then only on
-# `@coderabbitai review`; a `no-coderabbit` PR (Claude-facing prose or specs only) is not
-# reviewed at all. The rules: `.claude/rules/code-review.md` (#1648, #1649).
+# allowance. Nothing is reviewed on its own, a new PR included: every review is
+# asked for with `@coderabbitai review`, and a `no-coderabbit` PR (Claude-facing prose or
+# specs only) never is. The rules: `.claude/rules/code-review.md` (#1648, #1649).
 reviews:
   poem: true
   auto_review:
-    enabled: true
+    # This file wins over CodeRabbit's web settings, so the switch has to be here.
+    # The filters below apply only if it is turned back on. Never add a label without
+    # a `!` or a `description_keyword`: either starts reviews while this is false.
+    enabled: false
     base_branches:
       - master
       - release/.*

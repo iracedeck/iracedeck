@@ -1076,3 +1076,23 @@ describe("the formation's calls on their own", () => {
     },
   );
 });
+
+describe('"Rolling Start → Multi-class start (two pace cars)" cut off part-way (issue #2074)', () => {
+  it.each(stepsOf(MULTI_CLASS).map((_step, index) => index + 1))(
+    "leaves no formation and none of its grid after stopping at step %i",
+    (steps) => {
+      const rig = startRig("race-multi-class-start");
+
+      drive(rig, stepsOf(MULTI_CLASS).slice(0, steps));
+      drive(rig, failedRunTeardown(shortcutOf(MULTI_CLASS).teardownSequence ?? []));
+
+      const { telemetry } = rig.controller.getState();
+
+      expect(getRollingStartFormation()).toBeNull();
+      expect(getPaceLineup()).toBeNull();
+      expect(telemetry.IsReplayPlaying).toBe(false);
+      expect(telemetry.CarIdxClass).toBeUndefined();
+      expect(telemetry.CarIdxLapDistPct).toBeUndefined();
+    },
+  );
+});

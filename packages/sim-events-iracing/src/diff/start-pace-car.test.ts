@@ -105,6 +105,31 @@ describe("the player's pace car", () => {
     expect(slice.own.moved).toBe(true);
   });
 
+  it("has not driven off by jitter over the line", () => {
+    for (const [from, to] of [
+      [-0.00004, 0.99999],
+      [0.99999, -0.00004],
+      [0.0001, 0.9999],
+    ] as const) {
+      const slice = createStartPaceCarState();
+      const field = { [PLAYER]: 0.98, 11: 0.99, 12: 0.99 };
+
+      step(slice, at(parked, { ...field, 67: from }));
+      step(slice, at(parked, { ...field, 67: to }));
+      expect(slice.own, `${from} to ${to}`).toMatchObject({ carIdx: 67, moved: false });
+    }
+  });
+
+  it("is not swapped for another class's while it cannot be read", () => {
+    const slice = createStartPaceCarState();
+
+    step(slice, parked);
+    step(slice, at(parked, { 67: -1 }));
+    step(slice, at(parked, { 67: -1, 66: 0.08 }));
+
+    expect(slice.own).toMatchObject({ carIdx: 67, moved: false });
+  });
+
   it("reports driving off once, on a start that was seen to begin", () => {
     const moving = at(parked, { 67: 0.047 });
     const slice = createStartPaceCarState();
@@ -139,6 +164,15 @@ describe("the player's pace car", () => {
 
     expect((parked.CarIdxPaceRow as number[])[6]).toBe(-1);
     expect(step(slice, parked, 6)?.carIdx).toBe(65);
+  });
+
+  it("is not guessed from the pit lane when none of his class is lined up", () => {
+    const classes = [...(parked.CarIdxClass as number[])];
+
+    classes[6] = 999;
+
+    for (const CarIdxClass of [classes, undefined])
+      expect(step(createStartPaceCarState(), { ...parked, CarIdxClass } as TelemetryData, 6)?.carIdx).toBeNull();
   });
 
   it("stays the same once it has driven off, when the player's nose gets ahead of it", () => {
@@ -233,6 +267,24 @@ describe("the green held for the player's class", () => {
     expect(step(slice, at(held, { 64: 0.5, 67: 0.3 }, surfaces))?.greenHeld).toBe(false);
     expect(step(slice, at(held, { 67: 0.51 }, surfaces))?.greenHeld).toBe(true);
     expect(step(slice, at(parked, { 67: 0.6 }))?.greenHeld).toBe(false);
+  });
+
+  it("is not brought closer by a reading that goes back and forth", () => {
+    const slice = rolling();
+
+    step(slice, at(held, { 64: FIRST_PCT }));
+    step(slice, at(held, { 67: 0.8 }));
+
+    const toMark = slice.toMark;
+
+    expect(toMark).toBeGreaterThan(0);
+
+    for (let i = 0; i < 20; i++) {
+      step(slice, at(held, { 67: 0.75 }));
+      step(slice, at(held, { 67: 0.8 }));
+    }
+
+    expect(slice).toMatchObject({ toMark, held: false });
   });
 
   it("never comes with or after his own green", () => {

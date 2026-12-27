@@ -541,3 +541,37 @@ describe("diffRollingStart — the car ahead changing (rollingStart.lineup.chang
     expect(reads).toBeGreaterThan(0);
   });
 });
+
+describe("diffRollingStart — behind one of several pace cars", () => {
+  it("reports no change of the car ahead while his pace car cannot be read", () => {
+    // The player (3) is the first of his class; the car ahead in his line (1)
+    // is of another, and nearer than the only pace car up the road.
+    const state = createInitialState();
+    const events: PendingEvent[] = [];
+    const start = { carIdx: PACE, droveOff: false, greenHeld: false };
+    const at = (sessionState: SessionState, pacePct: number): void => {
+      const CarIdxLapDistPct = new Array<number>(PACE + 1).fill(0.5);
+
+      CarIdxLapDistPct[1] = 0.55;
+      CarIdxLapDistPct[PACE] = pacePct;
+
+      const telemetry = {
+        ...tick({ state: sessionState }),
+        CarIdxLapDistPct,
+        CarIdxClass: CarIdxLapDistPct.map((_, carIdx) => (carIdx === 1 ? 1 : 2)),
+      } as unknown as TelemetryData;
+
+      diffRollingStart(state, telemetry, rolling(3), (event) => events.push(event), start);
+    };
+
+    at(SessionState.Warmup, 0.6);
+    at(SessionState.ParadeLaps, 0.6);
+    expect(state.rollingStartFollowCarIdx).toBe(1);
+    at(SessionState.ParadeLaps, -1);
+    at(SessionState.ParadeLaps, 0.6);
+    expect(events).toEqual([]);
+    // Control: the pace car passing back between them is a change.
+    at(SessionState.ParadeLaps, 0.52);
+    expect(events).toEqual([LINEUP_CHANGED]);
+  });
+});

@@ -37,18 +37,28 @@ Niklas drove both calls in an online multiclass race. This section goes before a
 **Faster cars (#1119)**
 
 - **No time is spoken.** The class lap times said the faster cars gain about one second a lap, and they really gained four to five, so any number would be a guess. "They've lost time." goes too. The estimate now only decides when to call.
-- **First call:** when a closing car is two seconds behind, or earlier when the notice setting says so. The notice counts to the last call. Then the cars in between, and each time they get fewer.
+- **First call:** when a closing car is three seconds behind, or earlier when the notice setting says so. It was two seconds until the second online race (Niklas, 2026-12-27): the blue flag comes at about 1.5 seconds, only 3 to 13 seconds after a call at two. The notice counts to the last call. Then the cars in between, and each time they get fewer.
 - **Last call:** as before, within 0.7 seconds or about six seconds before the car arrives.
 - **A car already within 1.2 seconds** gets only the last call.
 - **A called car that falls back,** after a spin for example, is not talked about any more, and a car passing it gets its own first call.
 
-The recording of the race gives the timing:
+The recording of the race gave the timing with the first call at two seconds:
 
 | Approach | First call | Last call | Time between | In the race |
 | --- | --- | --- | --- | --- |
 | Race, Toyota | 1.8 s behind | 0.7 s behind | 14 s | 2.7 s |
 | Race, BMW | 2.0 s behind | 0.7 s behind | 24 s | 0.8 s |
 | Practice, BMW (from the log) | 1.6 s behind | 0.7 s behind | 39 s | 39 s |
+
+The second race, with three seconds, replayed from its recording. All five cars went by:
+
+| Approach | First call | Blue flag after | Last call after |
+| --- | --- | --- | --- |
+| BMW | 3.0 s behind | 37 s | 52 s |
+| Toyota | 3.0 s behind | 20 s | 43 s |
+| Two Toyotas | 3.0 s behind | 17 s | 40 s |
+| Toyota | 3.0 s behind | 20 s | 35 s |
+| Toyota | 2.9 s behind | 24 s | 45 s |
 
 **Ratings (#1199)**
 

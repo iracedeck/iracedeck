@@ -500,7 +500,7 @@ describe("the multi-class-roster precondition (issue #1874)", () => {
   });
 });
 
-describe("the multi-class-start-roster precondition (issue #ISSUE)", () => {
+describe("the multi-class-start-roster precondition (issue #2074)", () => {
   it.each(SESSION_PRESETS)("lets the multi-class start run only where each class has its pace car (%s)", (preset) => {
     const refusal = checkShortcutPreconditions(
       requiresOf("rolling-start-multi-class"),
@@ -513,13 +513,32 @@ describe("the multi-class-start-roster precondition (issue #ISSUE)", () => {
   });
 });
 
-describe("the multi-class-start-roster precondition outside a race", () => {
-  it("refuses the same roster in practice", () => {
+describe("the multi-class-start-roster precondition's pace cars", () => {
+  it("asks for the two the grid moves, by index", () => {
     const race = readSessionPreset("race-multi-class-start");
-    const practice = { ...race, SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Practice" }] } };
+    const refusalFor = (paceCars: number[]): string | null => {
+      const Drivers = paceCars.map((CarIdx) => ({ CarIdx, CarIsPaceCar: 1 }));
+
+      return checkShortcutPreconditions(
+        ["multi-class-start-roster"],
+        connectedWith({ ...race, DriverInfo: { DriverCarIdx: 7, Drivers } }),
+      );
+    };
+
+    expect(refusalFor([0, 18])).toBeNull();
+    expect(refusalFor([1, 18])).not.toBeNull();
+    expect(refusalFor([0, 17])).not.toBeNull();
+    expect(refusalFor([0, 17, 18])).not.toBeNull();
+  });
+});
+
+describe("the multi-class-start-roster precondition outside a race", () => {
+  it.each(["Practice", "Heat Race"])("refuses the same roster in a %s", (SessionType) => {
+    const race = readSessionPreset("race-multi-class-start");
+    const other = { ...race, SessionInfo: { Sessions: [{ SessionNum: 0, SessionType }] } };
 
     expect(checkShortcutPreconditions(["multi-class-start-roster"], connectedWith(race))).toBeNull();
-    expect(checkShortcutPreconditions(["multi-class-start-roster"], connectedWith(practice))).not.toBeNull();
+    expect(checkShortcutPreconditions(["multi-class-start-roster"], connectedWith(other))).not.toBeNull();
   });
 });
 
