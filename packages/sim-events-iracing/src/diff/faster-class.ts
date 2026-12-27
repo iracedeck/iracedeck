@@ -76,10 +76,11 @@ export const FASTER_CLASS_MEASURE_MIN_S = 15;
 export const FASTER_CLASS_MIN_RATE_SHARE = 0.25;
 
 /**
- * A closing car this close (s) gets its first call whatever its estimate. The
- * sim's blue flag comes at about 1.5 s, and this is well ahead of it (Niklas,
- * 2026-12-27, after a race with 2 s). Only a class gaining about a seventh of
- * a second or more per second reaches the default notice from further back.
+ * A closing car this close (s) gets its first call before its estimate reaches
+ * the notice, unless its last call is about to come. The sim's blue flag comes
+ * at about 1.5 s, and this is well ahead of it (Niklas, 2026-12-27, after a
+ * race with 2 s). Only a class gaining about a seventh of a second or more per
+ * second reaches the default notice from further back.
  */
 export const FASTER_CLASS_FIRST_CALL_GAP_S = 3;
 
@@ -241,16 +242,20 @@ export function diffFasterClass(
     fasterBehind.some((car) => {
       const memory = slice.cars[car.carIdx];
 
+      if (car === self || memory === undefined || memory.lastCalled) return false;
+
+      const { arrivalSeconds, lastCallIn } = approaches.get(car.carIdx)!;
+
+      // Due already, which a car whose trend is not known can be too.
+      if (isLastCallDue(car, memory, arrivalSeconds)) return true;
+
       return (
-        car !== self &&
-        memory !== undefined &&
-        !memory.lastCalled &&
         car.trend === "closing" &&
-        (approaches.get(car.carIdx)!.lastCallIn < FASTER_CLASS_FIRST_CALL_SPACING_S ||
+        (lastCallIn < FASTER_CLASS_FIRST_CALL_SPACING_S ||
           (memory.firstCallId === null &&
             car.gapSeconds < FASTER_CLASS_FIRST_CALL_MIN_GAP_S &&
             self.gapSeconds - car.gapSeconds <= FASTER_CLASS_GROUP_S &&
-            approaches.get(car.carIdx)!.lastCallIn <= approaches.get(self.carIdx)!.lastCallIn))
+            lastCallIn <= approaches.get(self.carIdx)!.lastCallIn))
       );
     });
 
