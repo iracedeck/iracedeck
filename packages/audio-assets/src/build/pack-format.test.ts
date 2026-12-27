@@ -116,6 +116,8 @@ describe("archiveFormatIdentity", () => {
     const identity = archiveFormatIdentity();
 
     expect(identity).toEqual({
+      // A literal on purpose: the same on every host, never the host's own (#2088).
+      packedOn: "linux-x64",
       fflate: installedPackageVersion("fflate", import.meta.url),
       zipEntryOptions: { level: 9, mtime: [1980, 0, 1, 0, 0, 0], os: 0, attrs: 0 },
     });

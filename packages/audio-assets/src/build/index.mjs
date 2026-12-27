@@ -202,15 +202,21 @@ export function pipelineIdentityHash(identity = PIPELINE_IDENTITY) {
 
 /**
  * The processed-clip cache directory's name under `.cache/`: the first eight
- * hex digits of `pipelineIdentityHash`. Short because it is a path component
- * typed by hand when someone inspects the cache; a prefix of the identity's
- * digest rather than a hash of its own, so there is exactly one notion of
- * "the pipeline changed".
+ * hex digits of `pipelineIdentityHash`, then the host's platform and
+ * architecture. Short because it is a path component typed by hand when
+ * someone inspects the cache; a prefix of the identity's digest rather than a
+ * hash of its own, so there is exactly one notion of "the pipeline changed".
+ *
+ * The host is here because ffmpeg's bytes differ per platform (#2088): one
+ * checkout used from both Windows and WSL would otherwise pack clips encoded
+ * on Windows into a committed Linux pack. It is not in the identity, which the
+ * pack record hashes and every platform's `pnpm test` recomputes.
  *
  * @param {import("./index.d.ts").PipelineIdentity} [identity] — defaults to `PIPELINE_IDENTITY`; a test's seam
+ * @param {{ platform: string; arch: string }} [host] — defaults to this process; a test's seam
  */
-export function pipelineCacheKey(identity = PIPELINE_IDENTITY) {
-  return pipelineIdentityHash(identity).slice(0, 8);
+export function pipelineCacheKey(identity = PIPELINE_IDENTITY, host = process) {
+  return `${pipelineIdentityHash(identity).slice(0, 8)}-${host.platform}-${host.arch}`;
 }
 
 function runFfmpeg(ffmpegPath, inputPath, outputPath, filterChain) {

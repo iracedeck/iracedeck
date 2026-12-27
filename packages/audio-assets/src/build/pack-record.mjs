@@ -430,7 +430,7 @@ function diffInputs(pack, recorded, now) {
   if (recorded.archiveFormat !== now.archiveFormat) {
     diffs.push({
       part: "inputs.archiveFormat",
-      message: `${pack.id}: the archive format (fflate version or zip entry options) changed ${since}`,
+      message: `${pack.id}: the archive format (fflate version, zip entry options or the platform packs are made on) changed ${since}`,
     });
   }
 
