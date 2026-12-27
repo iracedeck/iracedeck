@@ -64,6 +64,8 @@ describe("the check itself", () => {
         `import type { X } from "${name}";`,
         `import { type X } from "${name}/sub";`,
         `export * from "${name}";`,
+        `export * as sdk from "${name}";`,
+        `const tick = /\`/;\nconst x = await import("${name}");`,
         `const x = await import("${name}");`,
         `let x: import("${name}").X;`,
       ])

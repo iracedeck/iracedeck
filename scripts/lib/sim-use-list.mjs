@@ -5,18 +5,22 @@
  * decisions 5 to 7; the rule it backs is `.claude/rules/sim-agnostic.md`.
  *
  * A non-test source of {@link HELD_PACKAGES} uses iRacing directly when it
- * imports one of {@link IRACING_PACKAGES}, in any form `moduleReferences`
- * reads (static, type-only, re-export, dynamic, `require`, an `import("…")`
- * type) and at any subpath. Imports are read rather than calls: reaching the
- * SDK controller or `getCommands()` takes one, so there is no list of function
- * names to keep. What it does not see is a file handed raw telemetry by another
- * file of its package (a catalog family typed through `position-readout.ts`'s
- * `LatestTelemetryResolver`): that is for the spec and its review.
+ * imports one of {@link IRACING_PACKAGES}, type-only imports included and at any
+ * subpath. It is read with TypeScript's parser as any string that names one, so
+ * no import form is missed: `ts.preProcessFile`, behind `source-imports.mjs`'s
+ * readers, drops `export * as x from` and what follows a regular expression
+ * holding a backtick. A comment is no string. Imports are read rather than
+ * calls: reaching the SDK controller or `getCommands()` takes one, so there is
+ * no list of function names to keep. What it does not see is a file handed raw
+ * telemetry by another file of its package (a catalog family typed through
+ * `position-readout.ts`'s `LatestTelemetryResolver`): that is for the spec and
+ * its review.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
-import { importedPackages, isTestSource, trackedPackageSources } from "./source-imports.mjs";
+import { isTestSource, trackedPackageSources } from "./source-imports.mjs";
 
 /** The shared packages whose files are held: they are meant to be sim-neutral, and are not yet. */
 export const HELD_PACKAGES = ["iracing-actions", "audio-scenarios"];
@@ -152,11 +156,15 @@ export const EXISTING = [
  */
 export const LEFT = [];
 
-/** Whether `source` imports one of {@link IRACING_PACKAGES}. */
-export function usesIRacing(source) {
-  const imported = importedPackages(source);
+/** One of {@link IRACING_PACKAGES}, at its root or any subpath. */
+const isIRacing = (specifier) =>
+  IRACING_PACKAGES.some((name) => specifier === name || specifier.startsWith(`${name}/`));
 
-  return IRACING_PACKAGES.some((name) => imported.has(name));
+/** Whether `source` names one of {@link IRACING_PACKAGES} in a string. */
+export function usesIRacing(source) {
+  const uses = (node) => (ts.isStringLiteralLike(node) && isIRacing(node.text)) || ts.forEachChild(node, uses) || false;
+
+  return uses(ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest));
 }
 
 /**
