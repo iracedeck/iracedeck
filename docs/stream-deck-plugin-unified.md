@@ -171,6 +171,7 @@ Quick pit stop toggles (no adjustment values).
 | Clear All Checkboxes | _(SDK)_     | SDK             | None       | -     |
 | Windshield Tearoff   | _(SDK)_     | SDK             | None       | -     |
 | Request Fast Repair  | _(SDK)_     | SDK             | None       | -     |
+| Pit Summary          | _(configurable)_ | Pit Summary | None      | Unassigned by default, in iRacing too (#1970) |
 
 **Type:** Button/Toggle (item selector)
 
@@ -596,7 +597,7 @@ Hybrid/ERS system adjustments.
 | 5   | Look Direction              | 4           | Multi-toggle  | Core Racing       |
 | 6   | View Adjustment             | 9           | +/-           | Core Racing       |
 | 7   | Cockpit Misc                | 7           | Mixed         | Core Racing       |
-| 8   | Pit Quick Actions           | 3           | Button/Toggle | Pit Service       |
+| 8   | Pit Quick Actions           | 4           | Button/Toggle | Pit Service       |
 | 9   | Fuel Service                | 7           | Mixed         | Pit Service       |
 | 10  | Tire Service                | 7           | Configurable  | Pit Service       |
 | 11  | Chat                        | 7           | Mixed         | Communication     |
