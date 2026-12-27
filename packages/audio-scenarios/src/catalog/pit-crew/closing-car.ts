@@ -22,9 +22,10 @@
  * alongside. No `family`: two lines are about two cars, and the second
  * must not cut the first.
  *
- * **One car, one introduction.** A car announced as a faster class
- * (`faster-class.ts`) and still behind gets no readout; the warning is still
- * said, since it is news.
+ * **Who is worth a rating** (Niklas, 2026-12-27). A car of the player's own
+ * class, on either side. A car of another class only ahead, and only while the
+ * player is catching it: about one behind, that it is coming is what matters,
+ * which the faster-class calls say.
  *
  * **The side is read as it is spoken**, because the car may have passed while
  * the line waited; a car that is no longer the nearest on either side is not
@@ -43,14 +44,13 @@ import type {
   SessionClass,
   SimEventOf,
 } from "@iracedeck/event-bus";
-import { isLiveOnTrack } from "@iracedeck/iracing-sdk";
+import { type GapTrendDirection, isLiveOnTrack } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import type { UnderCautionResolver } from "./caution.js";
-import { wasFasterClassCalled } from "./faster-class.js";
 import { type OvertakeGateResolver, racingMomentAllows } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
 
@@ -74,7 +74,9 @@ const SAFETY_RATING_MAX_TENTHS = 49;
 const IRATING_MAX_HUNDREDS = 100;
 
 /** The nearest car on each side on the road, as far as this family asks. */
-export type RoadNeighbors = Readonly<Record<GapSide, { readonly approachId: number } | null>>;
+export type RoadNeighbors = Readonly<
+  Record<GapSide, { readonly approachId: number; readonly trend: GapTrendDirection | null } | null>
+>;
 
 /**
  * The cars next to the player now; `null` = the player is not on the road.
@@ -233,9 +235,9 @@ export function registerClosingCarVocabulary(
   );
 }
 
-/** Whether the car was already announced as a faster class and has not passed yet. */
-function isAnnouncedAsFasterClass(offer: ClosingCarEntered, side: GapSide | null): boolean {
-  return side === "behind" && wasFasterClassCalled(offer.carIdx, offer.approachId);
+/** Whether the car's driver is worth introducing on `side` (module header). */
+function isWorthRating({ isOwnClass }: ClosingCarEntered, side: GapSide, isClosing: boolean): boolean {
+  return isOwnClass || (side === "ahead" && isClosing);
 }
 
 type ClosingCarLine = "readout" | "warning";
@@ -259,8 +261,8 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
     queueable: true,
     maxQueueWaitMs: CLOSING_CAR_MAX_QUEUE_WAIT_MS,
     description: isReadout
-      ? "In a race, the nearest car ahead or behind on the road, unless announced as a faster class, comes within two seconds and its driver's safety rating is 1.95 or more; once until it has been away."
-      : "In a race, the nearest car ahead or behind on the road comes within two seconds and its driver's safety rating is below 1.95; once until it has been away.",
+      ? "In a race, the nearest car on the road is within two seconds, its driver rated 1.95 or more: your own class on either side, another class only ahead while you catch it; once until it has been away."
+      : "In a race, the nearest car on the road is within two seconds, its driver rated below 1.95: your own class on either side, another class only ahead while you catch it; once until it has been away.",
     when: {
       event: "closingCar.entered",
       where: (e) => {
@@ -268,7 +270,7 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
 
         return (
           isDue(offer) &&
-          !(isReadout && isAnnouncedAsFasterClass(offer, offer.side)) &&
+          isWorthRating(offer, offer.side, offer.isClosing) &&
           momentAllows(deps) &&
           isRaceSession(deps.getSessionClass()) &&
           isLiveOnTrack(e.telemetry as TelemetryData | null)
@@ -277,18 +279,21 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
     },
     speakGate: {
       description:
-        "The car is still the nearest ahead of or behind you, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
+        "The car is still nearest on a side where it is worth a rating, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
       admit: (ctx) => {
         const offer = offerOf(ctx);
 
         // An imperative fire has no car to check or to remember.
         if (offer === null) return true;
 
-        const side = sideOf(offer, deps.getRoadNeighbors());
+        const neighbors = deps.getRoadNeighbors();
+        const side = sideOf(offer, neighbors);
 
         if (side === null || !isDue(offer) || !momentAllows(deps)) return false;
 
-        if (isReadout && isAnnouncedAsFasterClass(offer, side)) return false;
+        const isClosing = neighbors ? neighbors[side]?.trend === "closing" : offer.isClosing;
+
+        if (!isWorthRating(offer, side, isClosing)) return false;
 
         introducedApproach.set(offer.carIdx, offer.approachId);
 
@@ -301,7 +306,8 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
 
         const side = sideOf(offer, deps.getRoadNeighbors());
 
-        return side !== null && momentAllows(deps) && !(isReadout && isAnnouncedAsFasterClass(offer, side));
+        // The driver heard the line begin, so a gap that holds meanwhile does not end it.
+        return side !== null && momentAllows(deps) && isWorthRating(offer, side, true);
       },
       release: (event) => {
         const offer = offerOf({ event });

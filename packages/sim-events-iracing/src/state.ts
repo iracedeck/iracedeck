@@ -309,6 +309,8 @@ export type RoadCar = {
    * exceptions. Never reused while the translator lives.
    */
   approachId: number;
+  /** Whether the car is of the player's class; also true when either class is unknown. */
+  isOwnClass: boolean;
   /**
    * The front car of the two is stopped or crawling, so `gapSeconds` is the
    * time the one behind needs to reach it at its pace now.
@@ -413,16 +415,12 @@ export type FasterClassCarMemory = {
   firstCallId: number | null;
   /** Whether its last call was made, or one just before it that covered it. */
   lastCalled: boolean;
-  /** What the driver was last told: when it arrives (`SessionTime`) and how many cars are in between. Null for a follower. */
-  said: { arrivesAt: number; carsBetween: number } | null;
+  /** What the driver was last told: how many cars are in between. Null for a follower. */
+  said: { carsBetween: number } | null;
   /** The smaller number of cars in between now, and the `SessionTime` since when; null = not fewer than said. */
   fewer: { count: number; since: number } | null;
   /** The first or last call that is due, and the `SessionTime` since when; null = neither. */
   due: { call: "first" | "last"; since: number } | null;
-  /** How often it was called as held up, or forgotten because it was too far off. */
-  slips: number;
-  /** `SessionTime` since when its arrival has been too far off to name; null = it is not. */
-  awaySince: number | null;
   /** `SessionTime` when it was last near enough to be called. */
   lastWithinAt: number;
   /** Whether it was just behind the player when last placed, so that being just ahead next is a pass. */
@@ -446,9 +444,7 @@ export type FasterClassState = {
   cars: (FasterClassCarMemory | undefined)[];
   /** `SessionTime` of the last tick judged, which tells a restarted session's clock; null = none yet. */
   lastTickAt: number | null;
-  /** `SessionTime` of the last call about any car; null = none yet. */
-  lastCallAt: number | null;
-  /** The same of the last "right behind" call. */
+  /** `SessionTime` of the last "right behind" call; null = none yet. */
   lastLastCallAt: number | null;
   /** `SessionTime` until which only a last call is made: the line before is still being said. */
   quietUntil: number;
@@ -465,7 +461,6 @@ export function createFasterClassState(): FasterClassState {
   return {
     cars: [],
     lastTickAt: null,
-    lastCallAt: null,
     lastLastCallAt: null,
     quietUntil: 0,
     slowRunningAt: null,

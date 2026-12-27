@@ -138,6 +138,8 @@ export const EVENT_TEMPLATES = [
       side: "behind",
       carIdx: 12,
       approachId: 1,
+      isOwnClass: true,
+      isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     } satisfies SimEventMap["closingCar.entered"]["data"],
@@ -145,10 +147,9 @@ export const EVENT_TEMPLATES = [
   {
     name: "traffic.fasterClassClosing",
     description:
-      "A car of a faster class is coming up behind (issue #1119). call: first (it is coming), update (fewer cars in between), heldUp (later than was said) or last (about to be there); arrivalSeconds: until it is with you; carsBetween: how many cars are on the road in between; followers: the cars arriving with it, which make it a group; firstCallId: which first call an update or heldUp belongs to, silent unless that one was spoken",
+      "A car of a faster class is coming up behind (issue #1119). call: first (it is coming), update (fewer cars in between) or last (about to be there); arrivalSeconds: until it is with you; carsBetween: how many cars are on the road in between; followers: the cars arriving with it, which make it a group; firstCallId: which first call an update belongs to, silent unless that one was spoken",
     data: {
       carIdx: 7,
-      approachId: 1,
       call: "first",
       arrivalSeconds: 20,
       carsBetween: 2,

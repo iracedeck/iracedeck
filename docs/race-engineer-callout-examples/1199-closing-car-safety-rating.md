@@ -8,7 +8,7 @@ issue #1199 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/
 
 **An id that is never reused needs no clearing.** What is remembered is the approach id per car, which the measurement never hands out twice. No session change, reconnect or replay has to reset the memory.
 
-**Two families, one introduction.** A car the faster-class call has announced, alone or in a group, gets no readout while it is behind. The rule reads what was spoken (`wasFasterClassCalled`), recorded in that family's own `speakGate`, and is asked both at the event and at speak time, since the other call can be made while this one waits.
+**Ask who the line is for.** A car of another class is only introduced ahead, while the player is catching it: about one behind, that it is coming is what matters, and the faster-class call says that. The event carries the class and the trend, and the gate asks again with the live side and trend, since the car may pass while the line waits. An earlier version compared notes between the two families about what had been spoken; the rule by class needs none of that.
 
 **Weigh by what the other line can stand.** The warning weighs one less than an ordinary line, so a faster-class call, which waits four seconds at most and is made once, cuts it; the warning comes back.
 
