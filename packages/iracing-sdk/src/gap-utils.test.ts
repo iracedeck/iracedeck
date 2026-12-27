@@ -163,7 +163,7 @@ describe("resolveClassNeighbors", () => {
 
   it("excludes the pace car index explicitly", () => {
     // Pace car idx1 would otherwise be the class-10 car ahead
-    const n = resolveClassNeighbors(positions, classes, 0, 1);
+    const n = resolveClassNeighbors(positions, classes, 0, new Set([1]));
 
     expect(n.aheadIdx).toBe(-1);
     expect(n.leaderIdx).toBe(0); // best-ranked non-excluded class-10 car is the player

@@ -24,6 +24,7 @@ import { stepStartGrid } from "./start-grid.js";
 /** A six-car grid, ranks by carIdx; carIdx 6 (the pace car) is not on it. */
 const GRID = Object.freeze([3, 1, 2, 4, 5, 6]);
 const PACE_CAR = 6;
+const PACE_CARS: ReadonlySet<number> = new Set([PACE_CAR]);
 
 /** Every car of the grid in the world and on the circuit, the pace car too. */
 function gridTelemetry(overrides: { lapDistPct?: number[]; surfaces?: number[] } = {}): TelemetryData {
@@ -42,7 +43,7 @@ describe("stepStartGrid — the starter rule", () => {
   it("counts every car ranked on the grid, in the world and on the circuit", () => {
     const slice = createStartGridState();
 
-    stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CARS);
 
     expect(slice.grid).toBe(GRID);
     expect(starters(slice)).toEqual([0, 1, 2, 3, 4, 5]);
@@ -51,7 +52,7 @@ describe("stepStartGrid — the starter rule", () => {
   it("leaves out a car not ranked on the grid", () => {
     const slice = createStartGridState();
 
-    stepStartGrid(slice, gridTelemetry(), [3, 1, 0, 4, 5, 2], "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry(), [3, 1, 0, 4, 5, 2], "grid", PACE_CARS);
 
     expect(starters(slice)).toEqual([0, 1, 3, 4, 5]);
   });
@@ -61,7 +62,7 @@ describe("stepStartGrid — the starter rule", () => {
     const lapDistPct = [0.9, -1, 0.93, 0.88, 0.86, 0.84, 0.97];
 
     // Surface still OnTrack: the lap fraction alone excludes it.
-    stepStartGrid(slice, gridTelemetry({ lapDistPct }), GRID, "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry({ lapDistPct }), GRID, "grid", PACE_CARS);
 
     expect(starters(slice)).toEqual([0, 2, 3, 4, 5]);
   });
@@ -71,7 +72,7 @@ describe("stepStartGrid — the starter rule", () => {
     const surfaces = new Array<number>(7).fill(TrkLoc.OnTrack);
 
     surfaces[3] = TrkLoc.NotInWorld;
-    stepStartGrid(slice, gridTelemetry({ surfaces }), GRID, "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry({ surfaces }), GRID, "grid", PACE_CARS);
 
     expect(starters(slice)).toEqual([0, 1, 2, 4, 5]);
   });
@@ -82,7 +83,7 @@ describe("stepStartGrid — the starter rule", () => {
 
     surfaces[2] = TrkLoc.InPitStall;
     surfaces[4] = TrkLoc.AproachingPits;
-    stepStartGrid(slice, gridTelemetry({ surfaces }), GRID, "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry({ surfaces }), GRID, "grid", PACE_CARS);
 
     expect(starters(slice)).toEqual([0, 1, 3, 5]);
   });
@@ -92,7 +93,7 @@ describe("stepStartGrid — the starter rule", () => {
     const surfaces = new Array<number>(7).fill(TrkLoc.OnTrack);
 
     surfaces[5] = TrkLoc.OffTrack;
-    stepStartGrid(slice, gridTelemetry({ surfaces }), GRID, "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry({ surfaces }), GRID, "grid", PACE_CARS);
 
     expect(starters(slice)).toEqual([0, 1, 2, 3, 4, 5]);
   });
@@ -100,11 +101,11 @@ describe("stepStartGrid — the starter rule", () => {
   it("leaves out the pace car even when the grid ranks it", () => {
     const slice = createStartGridState();
 
-    stepStartGrid(slice, gridTelemetry(), [3, 1, 2, 4, 5, 6, 7], "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry(), [3, 1, 2, 4, 5, 6, 7], "grid", PACE_CARS);
     expect(starters(slice)).toEqual([0, 1, 2, 3, 4, 5]);
 
     // Positive control: with no pace car known, the same car counts.
-    stepStartGrid(slice, gridTelemetry(), [3, 1, 2, 4, 5, 6, 7], "grid", null);
+    stepStartGrid(slice, gridTelemetry(), [3, 1, 2, 4, 5, 6, 7], "grid", new Set());
     expect(starters(slice)).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 
@@ -112,7 +113,7 @@ describe("stepStartGrid — the starter rule", () => {
     const slice = createStartGridState();
     const telemetry = { CarIdxLapDistPct: [0.9, 0.95, 0.93, 0.88, 0.86, 0.84] } as unknown as TelemetryData;
 
-    expect(stepStartGrid(slice, telemetry, GRID, "grid", PACE_CAR)).toEqual({
+    expect(stepStartGrid(slice, telemetry, GRID, "grid", PACE_CARS)).toEqual({
       grid: GRID,
       starters: [false, false, false, false, false, false],
     });
@@ -121,7 +122,7 @@ describe("stepStartGrid — the starter rule", () => {
   it("freezes the starter flags it records", () => {
     const slice = createStartGridState();
 
-    stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CARS);
 
     expect(Object.isFrozen(slice.starters)).toBe(true);
   });
@@ -131,8 +132,8 @@ describe("stepStartGrid — the record and its view", () => {
   it("returns null before any grid tick, and records nothing on another source", () => {
     const slice = createStartGridState();
 
-    expect(stepStartGrid(slice, gridTelemetry(), GRID, "live", PACE_CAR)).toBeNull();
-    expect(stepStartGrid(slice, gridTelemetry(), GRID, "replay", PACE_CAR)).toBeNull();
+    expect(stepStartGrid(slice, gridTelemetry(), GRID, "live", PACE_CARS)).toBeNull();
+    expect(stepStartGrid(slice, gridTelemetry(), GRID, "replay", PACE_CARS)).toBeNull();
     expect(slice).toEqual(createStartGridState());
   });
 
@@ -141,10 +142,10 @@ describe("stepStartGrid — the record and its view", () => {
     const later = Object.freeze([1, 2, 3, 4, 5, 6]);
     const surfaces = new Array<number>(7).fill(TrkLoc.OnTrack);
 
-    stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CARS);
     surfaces[1] = TrkLoc.InPitStall;
 
-    const view = stepStartGrid(slice, gridTelemetry({ surfaces }), later, "grid", PACE_CAR);
+    const view = stepStartGrid(slice, gridTelemetry({ surfaces }), later, "grid", PACE_CARS);
 
     expect(view?.grid).toBe(later);
     expect(slice.grid).toBe(later);
@@ -153,23 +154,23 @@ describe("stepStartGrid — the record and its view", () => {
 
   it("keeps the record on a tick of another source and returns its view", () => {
     const slice = createStartGridState();
-    const gridView = stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CAR);
+    const gridView = stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CARS);
     // After the green: every car out of the world and a lap-progress order —
     // none of it reaches the record.
     const live = [6, 5, 4, 3, 2, 1];
     const away = gridTelemetry({ lapDistPct: new Array<number>(7).fill(-1) });
 
-    const liveView = stepStartGrid(slice, away, live, "live", PACE_CAR);
+    const liveView = stepStartGrid(slice, away, live, "live", PACE_CARS);
 
     expect(liveView).toEqual(gridView);
     expect(liveView?.grid).toBe(GRID);
     expect(liveView?.starters).toBe(gridView?.starters);
-    expect(stepStartGrid(slice, away, live, "replay", PACE_CAR)).toEqual(gridView);
+    expect(stepStartGrid(slice, away, live, "replay", PACE_CARS)).toEqual(gridView);
   });
 
   it("hands on the slice's own arrays", () => {
     const slice = createStartGridState();
-    const view = stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CAR);
+    const view = stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CARS);
 
     expect(view?.grid).toBe(slice.grid);
     expect(view?.starters).toBe(slice.starters);
@@ -178,7 +179,7 @@ describe("stepStartGrid — the record and its view", () => {
   it("leaves the previous record whole when a grid tick throws", () => {
     const slice = createStartGridState();
 
-    stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CAR);
+    stepStartGrid(slice, gridTelemetry(), GRID, "grid", PACE_CARS);
 
     const before = { grid: slice.grid, starters: slice.starters };
     const broken = {
@@ -188,7 +189,7 @@ describe("stepStartGrid — the record and its view", () => {
       },
     } as unknown as TelemetryData;
 
-    expect(() => stepStartGrid(slice, broken, [1, 2, 3, 4, 5, 6], "grid", PACE_CAR)).toThrow("surface broke");
+    expect(() => stepStartGrid(slice, broken, [1, 2, 3, 4, 5, 6], "grid", PACE_CARS)).toThrow("surface broke");
     expect(slice.grid).toBe(before.grid);
     expect(slice.starters).toBe(before.starters);
   });
@@ -216,7 +217,7 @@ describe("stepStartGrid — at the step boundary", () => {
     });
     const slice = createStartGridState();
     const run = (telemetry: TelemetryData) =>
-      steps.fallbackValue("stepStartGrid", null, () => stepStartGrid(slice, telemetry, GRID, "grid", PACE_CAR));
+      steps.fallbackValue("stepStartGrid", null, () => stepStartGrid(slice, telemetry, GRID, "grid", PACE_CARS));
 
     expect(run(gridTelemetry())).toEqual({ grid: GRID, starters: [true, true, true, true, true, true] });
 

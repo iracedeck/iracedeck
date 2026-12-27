@@ -103,8 +103,8 @@ export function diffTrackGaps(
   sessionType: string,
   sessionInfo: Record<string, unknown> | null,
   playerCarIdx: number,
-  /** The pace car (`resolvePaceCarIdx`, resolved once per tick in `handleTick` for both gap diffs). */
-  paceCarIdx: number | null,
+  /** Every pace car (`resolvePaceCars`, resolved once per tick in `handleTick` for both gap diffs). */
+  paceCars: ReadonlySet<number>,
   trackLengthMeters: number | null,
 ): void {
   if (!isTrackGapSession(sessionType)) {
@@ -153,12 +153,7 @@ export function diffTrackGaps(
     const dist = pct[i];
     const carSurface = i === playerCarIdx ? playerSurface : surfaces?.[i];
 
-    if (
-      isPitLaneSurface(carSurface) ||
-      i === paceCarIdx ||
-      spectators.has(i) ||
-      (i === playerCarIdx && playerCleared)
-    ) {
+    if (isPitLaneSurface(carSurface) || paceCars.has(i) || spectators.has(i) || (i === playerCarIdx && playerCleared)) {
       // Not traffic this tick: record nothing and forget the car at once, so
       // no sample ever bridges a pit-lane passage — which the trace's own
       // step guard would not catch for a car that rejoins at a plausible
@@ -236,7 +231,7 @@ export function diffTrackGaps(
   // whose neighbour is blinking inside the grace keeps it (the primitive
   // cannot return a car that is out of the world) and is held for the tick.
   const skipIdx = (idx: number): boolean =>
-    idx === paceCarIdx || spectators.has(idx) || isPitLaneSurface(surfaces?.[idx]);
+    paceCars.has(idx) || spectators.has(idx) || isPitLaneSurface(surfaces?.[idx]);
   const holdAhead = store.ahead.carIdx >= 0 && inAbsenceGrace(store, store.ahead.carIdx);
   const holdBehind = store.behind.carIdx >= 0 && inAbsenceGrace(store, store.behind.carIdx);
 

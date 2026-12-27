@@ -69,6 +69,7 @@ const SESSION_PRESETS = presetNames("session");
 const FORMATION = "rolling-start-formation";
 const PACE_CAR = "rolling-start-pace-car-moving";
 const LINEUP_CHANGED = "rolling-start-lineup-changed";
+const MULTI_CLASS = "rolling-start-multi-class";
 const ONE_LAP = "flag-one-lap-to-green";
 
 /** `SessionFlags` as racing with no flag shown: pit service open, start lights hidden. */
@@ -245,7 +246,7 @@ describe("the rolling-start shortcuts (issue #1167)", () => {
   it("keeps the whole formation first in its group, and no button under the old label", () => {
     const rollingStart = SCENARIO_SHORTCUTS.filter((s) => s.category === "Rolling Start").map((s) => s.id);
 
-    expect(rollingStart).toEqual([FORMATION, PACE_CAR, LINEUP_CHANGED]);
+    expect(rollingStart).toEqual([FORMATION, PACE_CAR, LINEUP_CHANGED, MULTI_CLASS]);
     expect(SCENARIO_SHORTCUTS.some((s) => s.label === "One Pace Lap to Go")).toBe(false);
   });
 
@@ -1072,6 +1073,26 @@ describe("the formation's calls on their own", () => {
       // The whole formation has a second and a half of `Warmup` before its
       // entry edge, so it does not need the tick; the two single calls do.
       expect(unseeded.events).toHaveLength(id === FORMATION ? published : 0);
+    },
+  );
+});
+
+describe('"Rolling Start → Multi-class start (two pace cars)" cut off part-way (issue #2074)', () => {
+  it.each(stepsOf(MULTI_CLASS).map((_step, index) => index + 1))(
+    "leaves no formation and none of its grid after stopping at step %i",
+    (steps) => {
+      const rig = startRig("race-multi-class-start");
+
+      drive(rig, stepsOf(MULTI_CLASS).slice(0, steps));
+      drive(rig, failedRunTeardown(shortcutOf(MULTI_CLASS).teardownSequence ?? []));
+
+      const { telemetry } = rig.controller.getState();
+
+      expect(getRollingStartFormation()).toBeNull();
+      expect(getPaceLineup()).toBeNull();
+      expect(telemetry.IsReplayPlaying).toBe(false);
+      expect(telemetry.CarIdxClass).toBeUndefined();
+      expect(telemetry.CarIdxLapDistPct).toBeUndefined();
     },
   );
 });

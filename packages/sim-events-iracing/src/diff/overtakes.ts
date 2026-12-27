@@ -267,8 +267,8 @@ export type OvertakeTickValues = {
   positionFrozen: ReadonlySet<number>;
   /** Cars released from that hold on this tick: `positionJustReleased`, by the same writer. */
   positionJustReleased: ReadonlySet<number>;
-  /** The pace car's index (`resolvePaceCarIdx`), left out of the class neighbours; `null` when unknown. */
-  paceCarIdx: number | null;
+  /** The pace cars (`resolvePaceCars`), left out of the class neighbours. */
+  paceCars: ReadonlySet<number>;
   /** Which source the tick's canonical order came from (`race-order.ts`); `"grid"` arms the race-start seed. */
   orderSource: CanonicalOrderSource;
   /**
@@ -502,7 +502,7 @@ export function diffOvertakes(
       values.positionJustReleased,
       carClasses,
       classSpace,
-      values.paceCarIdx,
+      values.paceCars,
     );
 
   // Retirement classification (issues #603, #1758): latch the flag while a
@@ -519,7 +519,7 @@ export function diffOvertakes(
   // reference. The first one in the pits opens the quiet window (issue #1990),
   // and folds a pending change into it: nothing said it, and the reference is
   // the standing from before it.
-  const screen: CrossingScreen = { paceCarIdx: values.paceCarIdx, carClasses, isMultiClass: classSpace };
+  const screen: CrossingScreen = { paceCars: values.paceCars, carClasses, isMultiClass: classSpace };
   const crossings = detectCrossings(slice.previousOrder, positions, playerCarIdx, screen, facts, runUnit);
   // A car crossed on its way into the pits whose entry is confirmed only now
   // (#1728). Read before the writes below, so a throw leaves it to be read again.
@@ -610,7 +610,7 @@ export function diffOvertakes(
     if (currentPos <= slice.pendingGainPos) {
       if (mayJudge && now - slice.pendingGainTime >= OVERTAKE_HOLD_MS) {
         const carBehindIdx = classSpace
-          ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCarIdx).behindIdx
+          ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCars).behindIdx
           : findCarIdxAtPosition(positions, currentPos + 1);
         const gapBehindMeters = computeGapMeters(telemetry, playerCarIdx, carBehindIdx, trackLengthMeters);
 
@@ -689,7 +689,7 @@ export function diffOvertakes(
     if (currentPos >= slice.pendingLossPos) {
       if (mayJudge && now - slice.pendingLossTime >= OVERTAKE_HOLD_MS) {
         const carAheadIdx = classSpace
-          ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCarIdx).aheadIdx
+          ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCars).aheadIdx
           : findCarIdxAtPosition(positions, currentPos - 1);
         const gapAheadMeters = computeGapMeters(telemetry, playerCarIdx, carAheadIdx, trackLengthMeters);
 
@@ -1200,7 +1200,7 @@ function findNeighbour(
     positions,
     tick.telemetry.CarIdxClass as number[] | undefined,
     playerCarIdx,
-    screen.paceCarIdx,
+    screen.paceCars,
   );
 
   return side === "behind" ? neighbours.behindIdx : neighbours.aheadIdx;
@@ -1290,7 +1290,7 @@ function isRetirementGain(
   justReleased: ReadonlySet<number>,
   carClasses: readonly number[] | undefined,
   isMultiClass: boolean,
-  paceCarIdx: number | null,
+  paceCars: ReadonlySet<number>,
 ): boolean {
   const prevPlayerRank = prevOrder[playerCarIdx];
   const currentPlayerRank = currentPositions[playerCarIdx];
@@ -1305,7 +1305,7 @@ function isRetirementGain(
   }
 
   for (let i = 0; i < prevOrder.length; i++) {
-    if (i === playerCarIdx || i === paceCarIdx) continue;
+    if (i === playerCarIdx || paceCars.has(i)) continue;
 
     const prevRank = prevOrder[i];
 

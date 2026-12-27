@@ -186,7 +186,7 @@ import { Flags, hasFlag, type TelemetryData } from "@iracedeck/iracing-sdk";
 import type { TranslatorState } from "../state.js";
 import { isOvalTrack } from "../track-type.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./caution-gap.js";
-import { resolvePaceCarIdx } from "./pace-laps.js";
+import { resolvePaceCarIdx } from "./pace-cars.js";
 import { type PaceLineup, type PaceLineupFlags, resolvePaceLineup } from "./pace-lineup.js";
 import { isRacingSurface } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
@@ -969,14 +969,16 @@ function diffPaceCar(
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
   seeding: boolean,
+  startPaceCarIdx: number | null,
   emit: EmitFn<(typeof CAUTION_EVENTS)[number]>,
 ): void {
-  const paceCarIdx = resolvePaceCarIdx(sessionInfo);
+  // The player's own at a start behind several (`diff/start-pace-car.ts`).
+  const paceCarIdx = startPaceCarIdx ?? resolvePaceCarIdx(sessionInfo);
   const surfaces = telemetry.CarIdxTrackSurface;
   const surface = paceCarIdx !== null && Array.isArray(surfaces) ? surfaces[paceCarIdx] : undefined;
 
   if (seeding) {
-    state.cautionPaceCarSurface = surface ?? null;
+    state.cautionPaceCarSurface = surface === undefined ? null : { carIdx: paceCarIdx, surface };
 
     return;
   }
@@ -988,9 +990,10 @@ function diffPaceCar(
   // that tick into a fresh seed and swallow "Pace car's out" for good.
   if (surface === undefined) return;
 
-  const was = state.cautionPaceCarSurface;
+  // Another pace car's surface is no baseline for this one's.
+  const was = state.cautionPaceCarSurface?.carIdx === paceCarIdx ? state.cautionPaceCarSurface.surface : null;
 
-  state.cautionPaceCarSurface = surface;
+  state.cautionPaceCarSurface = { carIdx: paceCarIdx, surface };
 
   if (was === null) return;
 
@@ -1373,6 +1376,8 @@ export type CautionDiffOptions = {
    * as before.
    */
   trackLengthMeters?: number | null;
+  /** The player's own pace car at a start behind several (`diff/start-pace-car.ts`); without it, the session's one. */
+  startPaceCarIdx?: number | null;
 };
 
 /** The events {@link diffCaution} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
@@ -1397,11 +1402,11 @@ export function diffCaution(
   emit: EmitFn<(typeof CAUTION_EVENTS)[number]>,
   options: CautionDiffOptions = {},
 ): void {
-  const { now = Date.now(), trackLengthMeters = null } = options;
+  const { now = Date.now(), trackLengthMeters = null, startPaceCarIdx = null } = options;
   const seeding = !state.cautionInitialized;
 
   state.cautionInitialized = true;
 
-  diffPaceCar(state, telemetry, sessionInfo, seeding, emit);
+  diffPaceCar(state, telemetry, sessionInfo, seeding, startPaceCarIdx, emit);
   diffCautionEpisode(state, telemetry, sessionInfo, canonicalPositions, seeding, emit, now, trackLengthMeters);
 }

@@ -133,7 +133,7 @@ function harness(learner: PitLaneLandmarkLearner = loadedLearner(), logger?: ILo
         slice,
         learner,
         t as never,
-        opts.pace === undefined ? null : opts.pace,
+        new Set(opts.pace === null || opts.pace === undefined ? [] : [opts.pace]),
         opts.subSession === undefined ? SUBSESSION : opts.subSession,
         WALL_EPOCH + Math.round(sessionTime * 1000),
         (ev) => out.push(ev),
@@ -734,7 +734,7 @@ describe("diffPitLaneLandmarks", () => {
       const h = harness();
       const out: PendingEvent[] = [];
 
-      diffPitLaneLandmarks(h.slice, h.learner, {} as never, null, SUBSESSION, WALL_EPOCH, (ev) => out.push(ev));
+      diffPitLaneLandmarks(h.slice, h.learner, {} as never, new Set(), SUBSESSION, WALL_EPOCH, (ev) => out.push(ev));
 
       expect(out).toEqual([]);
       expect(h.slice.cars).toEqual([]);
@@ -823,7 +823,7 @@ describe("diffPitLaneLandmarks", () => {
             slice,
             learner,
             t as never,
-            null,
+            new Set(),
             SUBSESSION,
             WALL_EPOCH,
             (ev) => pending.push(ev),
@@ -882,7 +882,7 @@ describe("diffPitLaneLandmarks", () => {
             slice,
             learner,
             t as never,
-            null,
+            new Set(),
             SUBSESSION,
             WALL_EPOCH + Math.round(sessionTime * 1000),
             (ev) => pending.push(ev),

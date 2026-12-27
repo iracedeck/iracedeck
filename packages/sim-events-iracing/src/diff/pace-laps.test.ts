@@ -10,7 +10,8 @@ import { Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/irac
 import { describe, expect, it } from "vitest";
 
 import { createInitialState, type TranslatorState } from "../state.js";
-import { diffPaceLaps, resolvePaceCarIdx } from "./pace-laps.js";
+import { resolvePaceCarIdx } from "./pace-cars.js";
+import { diffPaceLaps } from "./pace-laps.js";
 import type { PendingEvent } from "./types.js";
 
 /** Rolling start (StandingStart not set). */
@@ -326,6 +327,33 @@ describe("diffPaceLaps — pace car crossing source (issue #773)", () => {
     const pitPass = feed(state, ROLLING_PACE, SessionState.ParadeLaps, 0.6, FORMATION_FLAGS, [0.02, 0.6], paceInPits);
     expect(pitPass).toEqual([]);
     expect(state.onePaceLapToGoFired).toBe(false);
+  });
+
+  it("runs on past the first class's green for a player behind his own pace car", () => {
+    const state = createInitialState();
+    const start = { carIdx: 0, droveOff: false, greenHeld: false };
+    const events: PendingEvent[] = [];
+    const drive = (SessionState_: SessionState, pct: number, own: typeof start | null = start): void =>
+      diffPaceLaps(
+        state,
+        {
+          SessionState: SessionState_,
+          SessionFlags: FORMATION_FLAGS | Flags.GreenHeld,
+          LapDistPct: 0.1,
+          CarIdxLapDistPct: [pct, 0.1],
+        } as unknown as TelemetryData,
+        ROLLING_PACE,
+        (event) => events.push(event as PendingEvent),
+        own,
+      );
+
+    drive(SessionState.Warmup, 0.3, null);
+    drive(SessionState.ParadeLaps, 0.3);
+    drive(SessionState.ParadeLaps, 0.7);
+    drive(SessionState.Racing, 0.95);
+    expect(events).toEqual([]);
+    drive(SessionState.Racing, 0.02);
+    expect(events).toEqual([ONE_PACE_LAP]);
   });
 
   it("resolvePaceCarIdx prefers PaceCarIdx, falls back to the scan, and returns null otherwise", () => {

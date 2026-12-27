@@ -20,6 +20,11 @@
  * drives bus events directly) while the production callout still respects the
  * session/in-car context.
  *
+ * **Several pace cars** (a multi-class start has one per class): the entry edge
+ * is the first class's, so the cue waits for the player's own pace car to
+ * drive off, and the formation runs until the green is held for his class
+ * (`diff/start-pace-car.ts`).
+ *
  * **Seed on first tick.** The first tick after connect seeds the baseline
  * without firing, so connecting mid-parade never blurts the line (same caveat
  * as the gantry bits / pace-lap diff).
@@ -86,11 +91,12 @@
  * carries nothing; the callout reads the lineup live when it speaks.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { Flags, hasFlag, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { carInWorld, Flags, hasFlag, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import { resolveStandingStart } from "../start-lights.js";
 import type { TranslatorState } from "../state.js";
 import { resolvePaceLineup } from "./pace-lineup.js";
+import { isGreenHeldForPlayer, type StartPaceCarTick } from "./start-pace-car.js";
 import type { EmitFn } from "./types.js";
 
 /**
@@ -124,14 +130,19 @@ function diffFormationLineup(
   state: TranslatorState,
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
+  start: StartPaceCarTick | null,
   emit: EmitFn<(typeof ROLLING_START_EVENTS)[number]>,
 ): void {
   if (state.rollingStartFormationId === null) return;
 
+  // Which car is ahead may turn on where his pace car is, so a tick that cannot
+  // read it is no news either.
+  if (start !== null && start.carIdx !== null && !carInWorld(telemetry)(start.carIdx)) return;
+
   // Only the follow car is read, and it does not depend on the track being an
   // oval — that argument decides the lane's name alone — so the track category
   // is not looked up for it.
-  const lineup = resolvePaceLineup(telemetry, sessionInfo, false);
+  const lineup = resolvePaceLineup(telemetry, sessionInfo, false, start?.carIdx);
 
   if (lineup === null || lineup.followCarIdx === null) return;
 
@@ -159,14 +170,18 @@ export function diffRollingStart(
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
   emit: EmitFn<(typeof ROLLING_START_EVENTS)[number]>,
+  start: StartPaceCarTick | null = null,
 ): void {
   const sessionState = typeof telemetry.SessionState === "number" ? telemetry.SessionState : SessionState.Invalid;
   const inParade = sessionState === SessionState.ParadeLaps;
   const flags = telemetry.SessionFlags ?? 0;
   // What a running formation looks like on one tick: in `ParadeLaps`, with the
   // green neither held nor out. A tick that is not this ENDS a formation;
-  // only the entry edge (or the seed, below) starts one.
-  const formationTick = inParade && !hasFlag(flags, Flags.GreenHeld) && !hasFlag(flags, Flags.Green);
+  // only the entry edge (or the seed, below) starts one. Behind several pace
+  // cars the player's formation runs on after the first class has its green
+  // and the session is `Racing`.
+  const inFormation = inParade || (start !== null && sessionState === SessionState.Racing);
+  const formationTick = inFormation && !isGreenHeldForPlayer(start, telemetry) && !hasFlag(flags, Flags.Green);
 
   // First tick — seed the baseline without firing (connecting mid-parade must
   // not blurt the line). The formation itself is a state, not an event: one
@@ -178,14 +193,14 @@ export function diffRollingStart(
 
     if (!formationTick) {
       closeFormation(state);
-    } else if (state.rollingStartFormationId === null && !resolveStandingStart(sessionInfo)) {
+    } else if (inParade && state.rollingStartFormationId === null && !resolveStandingStart(sessionInfo)) {
       openFormation(state);
     }
 
     // The lineup on this tick is the baseline, whatever was held before: the
     // seed never reports a change.
     state.rollingStartFollowCarIdx = null;
-    diffFormationLineup(state, telemetry, sessionInfo, emit);
+    diffFormationLineup(state, telemetry, sessionInfo, start, emit);
 
     return;
   }
@@ -205,7 +220,11 @@ export function diffRollingStart(
   // Before the cue is emitted, so the formation and its first follow car are
   // both in place for anything that hears it. On the entry tick this seeds the
   // baseline and reports nothing.
-  diffFormationLineup(state, telemetry, sessionInfo, emit);
+  diffFormationLineup(state, telemetry, sessionInfo, start, emit);
 
-  if (entered) emit({ event: "rollingStart.pace-car-moving.raised", data: {} });
+  // Behind several pace cars the entry is the first class's: the cue waits for
+  // the player's own to drive off. One that cannot be found is not waited for.
+  const moving = start !== null && start.carIdx !== null ? start.droveOff && formationTick : entered;
+
+  if (moving) emit({ event: "rollingStart.pace-car-moving.raised", data: {} });
 }

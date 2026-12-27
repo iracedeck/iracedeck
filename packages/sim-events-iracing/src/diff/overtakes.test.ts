@@ -94,7 +94,7 @@ function diffOvertakes(
     {
       positionFrozen: state.positionFrozen,
       positionJustReleased: state.positionJustReleased,
-      paceCarIdx: null,
+      paceCars: new Set(),
       orderSource: "live",
       startGrid: null,
       heldForPitStop: false,
@@ -1198,17 +1198,17 @@ describe("diffOvertakes — the gap gate in multi-class (#1758)", () => {
     const classes = [...TWO_CLASSES, CLASS_A];
     const passed = [2, 1, 0, 10, 4, 3, 5, 7, 6, 9, 8];
 
-    for (const [paceCarIdx, publishes] of [
-      [10, true],
-      [null, false],
+    for (const [paceCars, publishes] of [
+      [new Set([10]), true],
+      [new Set<number>(), false],
     ] as const) {
       const { events, at } = multiClassRace([2, 1, 4, 0, 10, 3, 5, 7, 6, 9, 8], { defaults: { classes } });
 
-      at(passed, 100, { pct: { 10: 0.845 } }, { paceCarIdx });
-      at(passed, 100 + OVERTAKE_HOLD_MS, { pct: { 10: 0.845 } }, { paceCarIdx });
+      at(passed, 100, { pct: { 10: 0.845 } }, { paceCars });
+      at(passed, 100 + OVERTAKE_HOLD_MS, { pct: { 10: 0.845 } }, { paceCars });
 
       const fires = overtakeEvents(events);
-      expect(fires, `paceCarIdx ${String(paceCarIdx)}`).toHaveLength(publishes ? 1 : 0);
+      expect(fires, `pace cars ${[...paceCars].join()}`).toHaveLength(publishes ? 1 : 0);
 
       if (publishes) expect(fires[0]!.data).toMatchObject({ gapBehindMeters: expect.closeTo(100, 1) });
     }
@@ -1452,7 +1452,7 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
         ),
         ...(classes !== null ? { CarIdxClass: [...classes] } : {}),
       } as unknown as TelemetryData;
-      const view = stepStartGrid(startGrid, t, gridOrder, source, null);
+      const view = stepStartGrid(startGrid, t, gridOrder, source, new Set());
 
       diffOvertakes(state, t, PLAYER_IDX, true, isMultiClass, TRACK_LENGTH_M, now, emit, gridOrder, {
         orderSource: source,
@@ -1468,7 +1468,7 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
     ): void => {
       const t = orderTick(order, { classes, sessionState: SessionState.Racing, ...tickOpts });
       const positions = calculateRacePositions(t);
-      const view = stepStartGrid(startGrid, t, positions, "live", null);
+      const view = stepStartGrid(startGrid, t, positions, "live", new Set());
 
       diffOvertakes(state, t, PLAYER_IDX, true, isMultiClass, TRACK_LENGTH_M, now, emit, positions, {
         orderSource: "live",
@@ -1478,7 +1478,7 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
     };
 
     /** The start-grid view as the step would hand it on this tick. */
-    const view = (): StartGridView | null => stepStartGrid(startGrid, {} as TelemetryData, [], "live", null);
+    const view = (): StartGridView | null => stepStartGrid(startGrid, {} as TelemetryData, [], "live", new Set());
 
     return { state, events, preGreen, racing, view };
   }
@@ -2273,14 +2273,14 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
   );
 
   it.each([
-    { name: "the pace car's index is known", paceCarIdx: 1, flagged: false },
-    { name: "no pace car is known (control)", paceCarIdx: null, flagged: true },
+    { name: "the pace car's index is known", paceCars: new Set([1]), flagged: false },
+    { name: "no pace car is known (control)", paceCars: new Set<number>(), flagged: true },
   ])(
     "never counts a frozen pace car the player crossed, by its index, without CarIdxClass to screen it: $name",
-    ({ paceCarIdx, flagged }) => {
+    ({ paceCars, flagged }) => {
       // Single-class, no CarIdxClass: the class screen passes every car, so
       // only the index can leave the pace car (car 1) out (#933).
-      const result = crossHeldCarAhead(undefined, false, { paceCarIdx });
+      const result = crossHeldCarAhead(undefined, false, { paceCars });
 
       expect(result.latched).toBe(flagged);
       expect(result.fromRetirement).toBe(flagged ? true : undefined);
@@ -3922,7 +3922,7 @@ function runScript(
     const values: OvertakeTickValues = {
       positionFrozen: new Set(step.frozen ?? []),
       positionJustReleased: new Set(),
-      paceCarIdx: null,
+      paceCars: new Set(),
       orderSource: "live",
       startGrid: null,
       heldForPitStop: false,

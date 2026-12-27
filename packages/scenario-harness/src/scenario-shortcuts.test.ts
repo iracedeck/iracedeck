@@ -1889,6 +1889,7 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "race-status-leader",
       "rolling-start-formation",
       "rolling-start-lineup-changed",
+      "rolling-start-multi-class",
       "rolling-start-pace-car-moving",
       "start-review-gained-many",
       "start-review-gained-several",
