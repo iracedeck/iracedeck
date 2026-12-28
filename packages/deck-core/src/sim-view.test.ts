@@ -493,6 +493,21 @@ describe("a view that goes wrong", () => {
     expect(key.images.map(shownOf)).toEqual([{ value: 5 }, { value: 6 }]);
   });
 
+  it("keeps what the view remembers when settings of an earlier appearance come late", async () => {
+    const key = device("a");
+    const action = new ViewAction();
+    const ended = { hasAppearanceEnded: () => true };
+
+    await appear(action, key);
+    action.setLocal("a", "flash");
+    await action.onDidReceiveSettings({
+      ...eventOf(key.context, { slot: 2 }),
+      ...ended,
+    } as IDeckDidReceiveSettingsEvent<Raw>);
+
+    expect(key.images.map(shownOf)).toEqual([{ value: 5 }, { value: 5, local: "flash" }]);
+  });
+
   it("opens no view for an appear that comes after its own disappear", async () => {
     const key = device("a");
 

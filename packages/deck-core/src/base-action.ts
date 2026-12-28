@@ -955,9 +955,13 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     );
   }
 
-  /** Draws a context with a view for the settings that have just arrived, even ones equal to the last. */
+  /**
+   * Draws a context with a view for the settings that have just arrived, even
+   * ones equal to the last. Ones that reach here after their appearance ended
+   * (#1824) are not for the view on screen.
+   */
   private showReceivedSettings(ev: IDeckDidReceiveSettingsEvent<T>): void {
-    if (!this.simViews.has(ev.action.id)) return;
+    if (ev.hasAppearanceEnded?.() === true || !this.simViews.has(ev.action.id)) return;
 
     this.viewContexts.set(ev.action.id, ev.action);
     this.sendFirstImage(
