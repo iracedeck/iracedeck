@@ -358,8 +358,8 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         const offer = (e as SimEventOf<"closingCar.entered">).data;
 
         return (
-          lineDue(offer, offer, deps) === line &&
           momentAllows(deps) &&
+          lineDue(offer, offer, deps) === line &&
           isRaceSession(deps.getSessionClass()) &&
           isLiveOnTrack(e.telemetry as TelemetryData | null)
         );

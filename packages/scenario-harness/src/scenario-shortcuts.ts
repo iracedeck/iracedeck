@@ -5325,7 +5325,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     },
   }),
   // Refused by class before the overtake gate is read, so it needs no speed.
-  {
+  atRacingSpeed({
     id: "closing-car-other-class-behind",
     category: "Closing Car",
     label: "Another class, behind: silent",
@@ -5341,7 +5341,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     },
-  },
+  }),
   // The rejoin detector itself (issue #1113): a field of three cars in two
   // classes driven through the translator, so the verdicts, the numbers and
   // when each is said are the detector's decisions, not a payload. The pit

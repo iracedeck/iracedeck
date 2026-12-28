@@ -219,7 +219,7 @@ describe("checkShortcutPreconditions", () => {
     // telemetry, which a disconnected translator never receives: the line
     // would be refused by its own gate while the button looked as if it ran.
     // A session preset does not help, so this holds with one applied.
-    expect(GATED_SHORTCUT_IDS).toHaveLength(20);
+    expect(GATED_SHORTCUT_IDS).toHaveLength(21);
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), {
