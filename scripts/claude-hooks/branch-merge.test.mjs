@@ -11,6 +11,7 @@ describe("branchMergeKind", () => {
     ["release/3.12", "master", "back-merge"],
     ["master", "release/3.12", "sync"],
     ["sync/master-into-3.12", "release/3.12", "resolved-sync"],
+    ["sync/3.11-into-3.12", "release/3.12", "resolved-sync"],
     ["release/3.11", "release/3.12", "release-merge"],
   ])("%s into %s is a %s, and nothing from a fork", (head, base, expected) => {
     expect(kind(head, base)).toBe(expected);
@@ -24,6 +25,9 @@ describe("branchMergeKind", () => {
     // Another release's sync branch carries a resolution made for that release.
     ["sync/master-into-3.11", "release/3.12"],
     ["sync/master-into-3.12", "master"],
+    ["sync/master-into-13.12", "release/3.12"],
+    ["sync/-into-3.12", "release/3.12"],
+    ["sync/3.12", "release/3.12"],
     ["release/3.12", "feature/1-x"],
     ["master", "feature/1-x"],
     ["releases", "master"],
@@ -36,7 +40,10 @@ describe("the branch names", () => {
   it("name a release branch's sync branch, and know one", () => {
     expect(syncBranchFor("release/3.12")).toBe("sync/master-into-3.12");
     expect(isSyncBranch(syncBranchFor("release/3.12"))).toBe(true);
-    for (const name of ["sync/x", "master", undefined]) expect(isSyncBranch(name)).toBe(false);
+    expect(syncBranchFor("release/3.13", "release/3.12")).toBe("sync/3.12-into-3.13");
+    // Whatever its shape: a misspelled one is named for what it is.
+    expect(isSyncBranch("sync/3.12")).toBe(true);
+    for (const name of ["fix/sync/1", "master", undefined]) expect(isSyncBranch(name)).toBe(false);
     expect(isReleaseBranch("release/3.12")).toBe(true);
     for (const name of ["release", "fix/release/1", undefined]) expect(isReleaseBranch(name)).toBe(false);
   });

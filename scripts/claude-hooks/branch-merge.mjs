@@ -15,15 +15,28 @@ export const RESOLVED_SYNC = "resolved-sync";
 export const RELEASE_MERGE = "release-merge";
 
 const RELEASE_PREFIX = "release/";
-const SYNC_PREFIX = `sync/${MAIN_BRANCH}-into-`;
+/** Every branch under it is a sync's, so a misspelled one can be told from an ordinary pull request. */
+const SYNC_PREFIX = "sync/";
 
 export const isReleaseBranch = (name) => (name ?? "").startsWith(RELEASE_PREFIX);
 
-/** Whether `name` is the branch a sync's conflicts are resolved on, whichever release branch it is for. */
+/** Whether `name` stands where only a sync branch does, well formed or not. */
 export const isSyncBranch = (name) => (name ?? "").startsWith(SYNC_PREFIX);
 
-/** The branch that resolves the conflicts of merging `master` into `releaseBranch`: `sync/master-into-3.12`. */
-export const syncBranchFor = (releaseBranch) => SYNC_PREFIX + releaseBranch.slice(RELEASE_PREFIX.length);
+const shortName = (branch) => (isReleaseBranch(branch) ? branch.slice(RELEASE_PREFIX.length) : branch);
+
+/**
+ * The branch on which `source` is merged into `releaseBranch` and its conflicts
+ * are resolved: `sync/master-into-3.12`, or `sync/3.12-into-3.13`.
+ */
+export const syncBranchFor = (releaseBranch, source = MAIN_BRANCH) =>
+  `${SYNC_PREFIX}${shortName(source)}-into-${shortName(releaseBranch)}`;
+
+/** Whether `head` is {@link syncBranchFor}'s branch for `releaseBranch`, whatever its source. */
+function isSyncBranchFor(head, releaseBranch) {
+  const end = `-into-${shortName(releaseBranch)}`;
+  return isSyncBranch(head) && head.endsWith(end) && head.length > SYNC_PREFIX.length + end.length;
+}
 
 /**
  * What kind of branch merge `pr` is, `undefined` for an ordinary pull request.
@@ -33,8 +46,11 @@ export const syncBranchFor = (releaseBranch) => SYNC_PREFIX + releaseBranch.slic
  *
  * - `back-merge`: a release branch into `master`. Never merged as a pull request.
  * - `sync`: `master` itself into a release branch.
- * - `resolved-sync`: the same with its conflicts resolved, on {@link syncBranchFor}'s branch.
- * - `release-merge`: one release branch into another.
+ * - `resolved-sync`: a merge into a release branch made on {@link syncBranchFor}'s
+ *   branch, its conflicts resolved there.
+ * - `release-merge`: one release branch itself into another. Never merged as a
+ *   pull request, since GitHub deletes a merged pull request's branch; it goes
+ *   through a sync branch.
  */
 export function branchMergeKind({ headRefName: head, baseRefName: base, isCrossRepository }) {
   if (isCrossRepository !== false) return undefined;
@@ -42,5 +58,5 @@ export function branchMergeKind({ headRefName: head, baseRefName: base, isCrossR
   if (!isReleaseBranch(base)) return undefined;
   if (head === MAIN_BRANCH) return SYNC;
   if (isReleaseBranch(head)) return RELEASE_MERGE;
-  return head === syncBranchFor(base) ? RESOLVED_SYNC : undefined;
+  return isSyncBranchFor(head, base) ? RESOLVED_SYNC : undefined;
 }

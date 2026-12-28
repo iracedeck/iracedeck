@@ -765,7 +765,7 @@ export const rules = [
         const specs = committed.filter((f) => f.startsWith(SPEC_DIR));
         // Told by its name, so neither an earlier commit nor one ahead in the chain can mix the two (#2011).
         const alone = SPEC_BRANCH.test(branch ?? "");
-        // Resolving a sync's conflicts commits every spec `master` brings along (#2113).
+        // Resolving a sync's conflicts commits every spec `master` brings along, and nothing else (#2113).
         const sync = isSyncBranch(branch);
         if (branch && branch !== MAIN_BRANCH && specs.length && !alone && !sync)
           return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request from a \`docs/<issue>-spec\` branch, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
@@ -800,6 +800,10 @@ export const rules = [
             if (found)
               problems.push(
                 `${f} has a raw control byte 0x${found.code} on line ${found.line}. Write it as an escape (\\x${found.code}) — a spec-only push runs no CI, so nothing after this commit would catch it (#1466, #1103).`,
+              );
+            if (sync && ctx.masterText?.(dir, f)?.replaceAll("\r\n", "\n") !== text.replaceAll("\r\n", "\n"))
+              problems.push(
+                `${f} is not the spec origin/${MAIN_BRANCH} has. A sync only brings specs along: a new or changed one goes to ${MAIN_BRANCH} first, and \`git fetch origin\` shows it here.`,
               );
             const missing = sync || ctx.tracked?.(dir, f) ? [] : missingSpecParts(text);
             if (missing.length)

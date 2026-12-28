@@ -14,7 +14,7 @@ import {
   MERGE_GATE_CHECK,
   MERGE_GATE_JOB,
   MERGE_GATE_SIGNAL,
-  PR_RULES_JOB,
+  testRunName,
 } from "./claude-hooks/merge-gate.mjs";
 import { checkHead, eventHeads, judgeEvent } from "./merge-gate-check.mjs";
 
@@ -312,10 +312,16 @@ describe("its workflows", () => {
     expect(failed.run).toContain('[ "$HEAD" = "$JUDGED" ]');
   });
 
-  it("leave the check that tells a sync's own run from master's to pull requests alone (#2113)", () => {
-    const rules = load("pr-rules.yml");
-    expect(rules.jobs.rules.name).toBe(PR_RULES_JOB);
-    expect(Object.keys(rules.on)).toEqual(["pull_request"]);
+  // The merge gate reads the tests alone, so the other CI workflows have to start whenever they do.
+  it("name the tests of a pull request after it and its base, and start all of CI on the same events (#2113)", () => {
+    const tests = load("ci-test.yml");
+    const [, format] =
+      /event_name == 'pull_request' && format\('([^']+)', github\.event\.number, github\.base_ref\) \|\| ''/.exec(
+        tests["run-name"],
+      );
+    expect(format.replace("{0}", "7").replace("{1}", "release/3.12")).toBe(testRunName(7, "release/3.12"));
+    for (const name of ["ci-test", "ci-lint", "ci-format", "ci-typecheck"])
+      expect(load(`${name}.yml`).on.pull_request, name).toBeNull();
   });
 
   it("cut a hung checkout short and try it once more, well inside the job's limit (#2083)", () => {

@@ -212,14 +212,17 @@ function afterMerge(merge, command, cwd, shell) {
       `gh pr merge: PR ${pr.url ?? `#${pr.number}`} is in ${prRepo ?? "an unknown repository"}, not ${HOME_REPO}: no Roadmap card moved and no post-merge runs listed.`,
     ];
   if (pr.state !== "MERGED") return [`PR #${pr.number} is ${pr.state}, not MERGED — the merge did not go through.`];
-  if (isSpecPrTitle(pr.title)) return [SPEC_MERGED];
-  const out = [];
   // A branch merge ends no issue's work, and the issue its title names is not one it closes (#2113).
   const kind = branchMergeKind(pr);
+  if (!kind && isSpecPrTitle(pr.title)) return [SPEC_MERGED];
+  const out = [];
   const { issues, foreign } = kind ? { issues: [], foreign: [] } : boardIssues(pr);
   for (const n of issues) out.push(setBoardStatus(n, "Testing", cwd));
   if (foreign.length) out.push(`Closing issues outside ${HOME_REPO} have no Roadmap card: ${foreign.join(", ")}.`);
-  if (kind) out.push(`PR #${pr.number} merged a branch into ${pr.baseRefName}: no Roadmap card moves.`);
+  if (kind)
+    out.push(
+      `PR #${pr.number} merged a branch into ${pr.baseRefName}: no Roadmap card moves. One that brings only specs starts no post-merge run.`,
+    );
   else if (issues.length === 0)
     out.push("No closing issue on the PR; move its Roadmap card to Testing by hand if there is one.");
   const sha = pr.mergeCommit?.oid;

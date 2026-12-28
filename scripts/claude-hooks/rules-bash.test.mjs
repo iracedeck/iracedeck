@@ -549,14 +549,23 @@ describe("git commit", () => {
   });
 
   it("passes the specs a sync brings along on the branch that resolves it, old ones without every section too (#2113)", () => {
-    const on = (branch) =>
+    const on = (branch, masterText = () => "# T\n") =>
       ctx({
         branch: () => branch,
         staged: () => ["docs/superpowers/specs/a.md", "a.ts"],
-        committedText: () => "# T",
+        committedText: () => "# T\r\n",
+        masterText,
       });
     passes("git commit --no-edit", on("sync/master-into-3.12"));
-    expect(deny("git commit --no-edit", on("sync/3.12"))).toMatch(/never on a feature branch/);
+    expect(deny("git commit --no-edit", on("fix/1-sync"))).toMatch(/never on a feature branch/);
+    // One master lacks, or has otherwise, is new here and would miss the checks a spec gets on its way there.
+    for (const other of [undefined, "# Another"])
+      expect(
+        deny(
+          "git commit --no-edit",
+          on("sync/master-into-3.12", () => other),
+        ),
+      ).toMatch(/a\.md is not the spec origin\/master has/);
   });
 
   it("denies a spec on a feature branch", () =>

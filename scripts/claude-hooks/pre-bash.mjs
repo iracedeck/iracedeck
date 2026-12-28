@@ -30,6 +30,7 @@ import {
   headCheckRuns,
   prChangedFiles,
   prComments,
+  pullRequestTestRuns,
   replayRebase,
   requiredStatusChecks,
 } from "./merge-gate-reads.mjs";
@@ -99,6 +100,11 @@ if (typeof command === "string" && command.trim()) {
       const res = git([...MASTER_NEWS, "--not", "origin/master", "--remotes=trunk/maste[r]"], dir);
       return res.ok ? lines(res) : undefined;
     }),
+    // A spec as `master` has it, `undefined` when it has none: a sync brings no other (#2113).
+    masterText: memo((dir, rel) => {
+      const res = git(["show", `origin/master:${rel}`], dir);
+      return res.ok ? res.out : undefined;
+    }),
     // Already in HEAD means this commit AMENDS the spec rather than adding it.
     tracked: memo((dir, rel) => git(["cat-file", "-e", `HEAD:${rel}`], dir).ok),
     // Over REST, like the parent below: `gh issue view` needs GraphQL, which a
@@ -147,6 +153,8 @@ if (typeof command === "string" && command.trim()) {
     // The head's check runs with the app that made each, read only when a
     // required check's rule names its source, which the rollup cannot show (#1820).
     checkRuns: memo((repo, head, dir) => headCheckRuns(repo, head, dir, repoEnv(repo))),
+    // The tests of a sync's merge result, told from the other runs at its head (#2113).
+    testRuns: memo((repo, head, dir) => pullRequestTestRuns(repo, head, dir, repoEnv(repo))),
     // Both read the repository the gate confirmed, as GH_REPO (#1393).
     baseChangedSince: memo((n, since, dir, repo) => baseChangedSince(n, since, dir, repoEnv(repo))),
     // CodeRabbit's summary comment, read only for a head without a review object of its own (#1386).

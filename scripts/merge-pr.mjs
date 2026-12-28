@@ -19,7 +19,13 @@ import { fileURLToPath } from "node:url";
 
 import { branchMergeKind } from "./claude-hooks/branch-merge.mjs";
 import { gh } from "./claude-hooks/lib.mjs";
-import { headCheckRuns, prChangedFiles, replayRebase, requiredStatusChecks } from "./claude-hooks/merge-gate-reads.mjs";
+import {
+  headCheckRuns,
+  prChangedFiles,
+  pullRequestTestRuns,
+  replayRebase,
+  requiredStatusChecks,
+} from "./claude-hooks/merge-gate-reads.mjs";
 import { baseMovedSince, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { mergeGateVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
@@ -95,7 +101,7 @@ export async function mergePr(argv, deps) {
     }
   }
   log(`Merged PR #${args.number} (${pr.title}) at ${pr.headRefOid}.`);
-  if (kind) log("Still to do: watch the four CI runs on the merge commit.");
+  if (kind) log("Still to do: watch the four CI runs on the merge commit. A merge that brings only specs starts none.");
   else if (isSpecPrTitle(pr.title)) log(SPEC_MERGED);
   else log("Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.");
   return 0;
@@ -117,6 +123,7 @@ function realDeps() {
       prChangedFiles,
       requiredChecks: requiredStatusChecks,
       checkRuns: headCheckRuns,
+      testRuns: pullRequestTestRuns,
       baseChangedSince: (number, since) => baseMovedSince(read, HOME_REPO, number, since),
     },
   };
