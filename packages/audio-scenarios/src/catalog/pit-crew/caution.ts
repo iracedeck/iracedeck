@@ -658,6 +658,9 @@ export function buildCautionContracts({
     },
   };
 
+  // An unreadable stall counts as not in it: missing telemetry silences nothing.
+  const carsAheadStillToSlow = (): boolean => getCautionPhase() === "waving" && getPlayerInPitStall() !== true;
+
   return [
     {
       ...cautionContract("follow", getCautionPhase),
@@ -702,8 +705,10 @@ export function buildCautionContracts({
       // Waits behind "Pace car's out" rather than cutting it (module header).
       family: undefined,
       speakGate: {
-        description: "Re-checked at speak time: the pace car has not picked up the field yet.",
-        admit: () => getCautionPhase() === "waving",
+        description:
+          "Re-checked at speak time, and again when a cut line comes back: the pace car has not picked up the field yet, and you are not in your pit stall.",
+        admit: carsAheadStillToSlow,
+        readmit: carsAheadStillToSlow,
       },
       // The engine's default (8 s), not the family's 20: the caution is still
       // waving long after the cars ahead have slowed, so the gate above cannot
@@ -715,7 +720,7 @@ export function buildCautionContracts({
         where: (e) =>
           liveRaceCar(e) &&
           !(e as SimEventOf<"caution.leaderCaughtPaceCar">).data.playerAtFront &&
-          getPlayerInPitStall() !== true,
+          carsAheadStillToSlow(),
       },
     },
     {

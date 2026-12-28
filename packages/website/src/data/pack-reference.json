@@ -291,7 +291,7 @@
       "weightBand": "SAFETY",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "Re-checked at speak time: the pace car has not picked up the field yet.",
+      "speakGate": "Re-checked at speak time, and again when a cut line comes back: the pace car has not picked up the field yet, and you are not in your pit stall.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "The race leader has closed up to the pace car, so the field behind starts to bunch up and slow — one of three wordings, once a caution, before the pickup. Silent for the leader and for anyone between the leader and the pace car, whose cars ahead are not about to slow, and while you sit in your pit stall. No number here; caution.leaderCarNumber names the leader for a pack that wants it.",
@@ -28761,6 +28761,20 @@
           "takes": 2,
           "usedBy": [
             "pit-crew.caution-follow"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "leader-caught",
+          "texts": [
+            "Leader's caught the pace car. <break time=\"0.3s\" /> Expect the cars ahead to slow.",
+            "Leader's on the pace car now. <break time=\"0.3s\" /> The field's bunching up. Watch the cars ahead.",
+            "Leader's reached the pace car. <break time=\"0.3s\" /> Cars ahead will be slowing."
+          ],
+          "takes": 3,
+          "usedBy": [
+            "pit-crew.caution-leader-caught"
           ],
           "viaVar": [],
           "playedBy": null

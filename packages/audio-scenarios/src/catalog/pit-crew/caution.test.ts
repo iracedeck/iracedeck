@@ -3373,6 +3373,10 @@ describe("the leader-caught call (#1170)", () => {
   const speaks = (playerAtFront = false): boolean =>
     contract("leader-caught").when?.where?.(caught("09", playerAtFront)) === true;
 
+  beforeEach(() => {
+    cautionPhase = "waving";
+  });
+
   afterEach(() => {
     mockPlayerInPitStall.mockReset();
     mockPlayerInPitStall.mockReturnValue(null);
@@ -3394,11 +3398,19 @@ describe("the leader-caught call (#1170)", () => {
     }
   });
 
-  it("is refused at speak time once the field is picked up", () => {
+  it("is refused at speak time, and when a cut line comes back, once the field is picked up or the player is in the stall", () => {
+    const gate = contract("leader-caught").speakGate;
+
     for (const phase of ["waving", "caught", "one-to-go", "none"] as const) {
       cautionPhase = phase;
-      expect(contract("leader-caught").speakGate?.admit({} as never), phase).toBe(phase === "waving");
+      expect(gate?.admit({} as never), phase).toBe(phase === "waving");
+      expect(gate?.readmit?.({} as never, false), phase).toBe(phase === "waving");
     }
+
+    cautionPhase = "waving";
+    mockPlayerInPitStall.mockReturnValue(true);
+    expect(gate?.admit({} as never)).toBe(false);
+    expect(gate?.readmit?.({} as never, false)).toBe(false);
   });
 
   it("says the distance in its description, off the constant", () => {
