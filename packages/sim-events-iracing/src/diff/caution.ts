@@ -183,32 +183,22 @@
  * **The leader catching the pace car** (issue #1170) is where the field starts
  * to bunch up, and it falls between the two moments the flags report, the pace
  * car coming out and the pickup. When that is, and what is remembered of it, is
- * `@iracedeck/race-model`'s (`leader-catch.ts`); {@link diffLeaderCatch} hands
+ * `@iracedeck/race-model`'s (`leader-catch.ts`); {@link readLeaderCaughtPaceCar} hands
  * it the phase, the pace car's edge — the one {@link diffPaceCar} emitted on,
  * never the pace car's presence, since a road course's waits parked on a track
  * surface — and three places round the lap. The leader is the one the laps are
  * counted in ({@link resolveLeaderIdx}), so the two never disagree on who leads.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import {
-  carLapPosition,
-  Flags,
-  getCarNumberFromSessionInfo,
-  hasFlag,
-  type TelemetryData,
-} from "@iracedeck/iracing-sdk";
-import {
-  createLeaderCatchState,
-  type LeaderCatchWindowInput,
-  readLeaderCatch,
-  stepLeaderCatchWindow,
-} from "@iracedeck/race-model";
+import { carLapPosition, Flags, hasFlag, type TelemetryData } from "@iracedeck/iracing-sdk";
+import type { LeaderCatchWindowInput } from "@iracedeck/race-model";
 
 import type { TranslatorState } from "../state.js";
 import { isOvalTrack } from "../track-type.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./caution-gap.js";
+import { readLeaderCaughtPaceCar } from "./leader-catch.js";
 import { resolvePaceCarIdx } from "./pace-cars.js";
-import { type PaceLineup, type PaceLineupFlags, resolvePaceLineup, resolvePlayerCarIdx } from "./pace-lineup.js";
+import { type PaceLineup, type PaceLineupFlags, resolvePaceLineup } from "./pace-lineup.js";
 import { isRacingSurface } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
 
@@ -992,7 +982,7 @@ function resolveLeaderLapCompleted(
  * else: on a road course it waits parked where it reads `OnTrack`, and the
  * few seconds its roll-out reads otherwise fit inside a glance.
  *
- * @returns the move it saw, for {@link diffLeaderCatch}, so the two never read it twice
+ * @returns the move it saw, for {@link readLeaderCaughtPaceCar}, so the two never read it twice
  */
 function diffPaceCar(
   state: TranslatorState,
@@ -1056,72 +1046,6 @@ function hasDrivenOff(was: number | null, is: number | null): boolean {
   const apart = Math.abs(is - was);
 
   return Math.min(apart, 1 - apart) > PARKED_PLACE_TOLERANCE;
-}
-
-/**
- * The leader catching the pace car (issue #1170): the reads behind
- * `@iracedeck/race-model`'s catch, made only while it is waiting for one.
- *
- * Runs last, on the phase this tick settled on. Two ticks measure nothing: the
- * seed, which never reports a moment, and one with `Green` set, since the phase
- * can outlive a green at a finish under yellow and a run at the pace car under
- * a green is not a caution's. A car that is not on a track surface has no
- * place: along the pit lane a leader would close on the pace car, and a player
- * would pass for the front of a field they are about to rejoin behind.
- */
-function diffLeaderCatch(
-  state: TranslatorState,
-  telemetry: TelemetryData,
-  sessionInfo: Record<string, unknown> | null,
-  canonicalPositions: readonly number[] | null,
-  seeding: boolean,
-  paceCarIdx: number | null,
-  paceCarMove: LeaderCatchWindowInput["paceCarMove"],
-  trackLengthMeters: number | null,
-  emit: EmitFn<(typeof CAUTION_EVENTS)[number]>,
-): void {
-  // The pace car leaves the track only once a caution is over, so one that left
-  // during a replay glance means the catch remembered is an earlier caution's.
-  if (seeding && paceCarMove === "off") Object.assign(state.leaderCatch, createLeaderCatchState());
-
-  // The seed starts no phase, so a caution thrown during the glance is read off
-  // the flag here: the tick that starts its phase no longer sees the pace car's move.
-  const isThrownUnseen =
-    seeding && state.cautionPhase === "none" && hasFlag(telemetry.SessionFlags ?? 0, Flags.CautionWaving);
-  const isArmed = stepLeaderCatchWindow(state.leaderCatch, {
-    isCautionOut: state.cautionPhase !== "none" || isThrownUnseen,
-    isBeforePickup: state.cautionPhase === "waving" || isThrownUnseen,
-    paceCarMove,
-  });
-
-  if (!isArmed || seeding || hasFlag(telemetry.SessionFlags ?? 0, Flags.Green)) return;
-
-  const leaderIdx = resolveLeaderIdx(telemetry, canonicalPositions);
-
-  if (leaderIdx === null || paceCarIdx === null) return;
-
-  const surfaces = telemetry.CarIdxTrackSurface;
-  const placeOnCircuit = (carIdx: number): number | null =>
-    Array.isArray(surfaces) && isRacingSurface(surfaces[carIdx]) ? carLapPosition(telemetry, carIdx) : null;
-  const playerIdx = resolvePlayerCarIdx(sessionInfo);
-
-  const caught = readLeaderCatch(state.leaderCatch, {
-    paceCar: placeOnCircuit(paceCarIdx),
-    leader: placeOnCircuit(leaderIdx),
-    player: playerIdx === null ? null : placeOnCircuit(playerIdx),
-    isPlayerLeader: playerIdx === leaderIdx,
-    trackLengthMeters,
-  });
-
-  if (caught === null) return;
-
-  emit({
-    event: "caution.leaderCaughtPaceCar",
-    data: {
-      leaderCarNumber: getCarNumberFromSessionInfo(sessionInfo, leaderIdx),
-      playerAtFront: caught.isPlayerAtFront,
-    },
-  });
 }
 
 /**
@@ -1534,15 +1458,17 @@ export function diffCaution(
   const paceCarMove = diffPaceCar(state, telemetry, seeding, paceCarIdx, emit);
 
   diffCautionEpisode(state, telemetry, sessionInfo, canonicalPositions, seeding, emit, now, trackLengthMeters);
-  diffLeaderCatch(
-    state,
-    telemetry,
-    sessionInfo,
-    canonicalPositions,
+
+  // Last, on the phase this tick settled on.
+  const caught = readLeaderCaughtPaceCar(state.leaderCatch, telemetry, {
+    phase: state.cautionPhase,
     seeding,
     paceCarIdx,
     paceCarMove,
+    resolveLeaderIdx: () => resolveLeaderIdx(telemetry, canonicalPositions),
+    sessionInfo,
     trackLengthMeters,
-    emit,
-  );
+  });
+
+  if (caught !== null) emit({ event: "caution.leaderCaughtPaceCar", data: caught });
 }

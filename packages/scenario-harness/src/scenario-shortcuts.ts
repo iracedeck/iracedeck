@@ -4077,25 +4077,33 @@ const CAUTION_LEADER_CAUGHT_SHORTCUT: TelemetrySequenceShortcut = {
         CarIdxPaceRow: CAUTION_SINGLE_FILE_ROW,
       },
       holdMs: CAUTION_HOLD_MS,
+      tick: true,
     },
-    { patch: { CarIdxTrackSurface: CAUTION_CRASH_SURFACES_PACE_OUT }, holdMs: CAUTION_WAVING_MS },
+    { patch: { CarIdxTrackSurface: CAUTION_CRASH_SURFACES_PACE_OUT }, holdMs: CAUTION_WAVING_MS, tick: true },
     {
       patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * LEADER_CATCH_OUTSIDE) },
       holdMs: LEADER_CATCH_SHORT_OF_IT_MS,
+      tick: true,
     },
     {
       patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * LEADER_CATCH_INSIDE) },
       holdMs: LEADER_CATCH_LISTEN_MS,
+      tick: true,
     },
-    { patch: { CarIdxLapDistPct: leaderCatchLapDist(20) }, holdMs: LEADER_CATCH_SHORT_OF_IT_MS },
-    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
-    { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: CATCH_UP_RESTART_MS },
+    { patch: { CarIdxLapDistPct: leaderCatchLapDist(20) }, holdMs: LEADER_CATCH_SHORT_OF_IT_MS, tick: true },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS, tick: true },
+    {
+      patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo },
+      holdMs: CATCH_UP_RESTART_MS,
+      tick: true,
+    },
     {
       patch: {
         SessionFlags: RACING_NO_FLAG,
         CarIdxPaceLine: NOBODY_LINED_UP,
         CarIdxPaceRow: NOBODY_LINED_UP,
       },
+      tick: true,
     },
   ],
   teardownSequence: [

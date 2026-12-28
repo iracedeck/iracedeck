@@ -361,7 +361,7 @@
       "id": "pit-crew.caution-leader-caught",
       "family": null,
       "event": "caution.leaderCaughtPaceCar",
-      "description": "The race leader closes to within 150 meters of the pace car under a waving full-course caution, so the cars ahead of you are about to slow; silent at the front and in your pit stall.",
+      "description": "The race leader closes to within 175 meters of the pace car under a waving full-course caution, so the cars ahead of you are about to slow; silent at the front and in your pit stall.",
       "frame": "radio",
       "weight": 70,
       "weightBand": "SAFETY",

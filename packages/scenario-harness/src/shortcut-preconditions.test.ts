@@ -356,7 +356,7 @@ describe("the pace-car-gap precondition (issue #1170)", () => {
 
     expect(refusalAt("1.00 km")).toContain("wrong side");
     // Inside the distance by the four decimals the button's lap fractions carry.
-    expect(refusalAt("1.577 km")).toContain("wrong side");
+    expect(refusalAt("2.928 km")).toContain("wrong side");
     expect(refusalAt("2.38 km")).toBeNull();
     expect(refusalAt("5.00 km")).toContain("wrong side");
   });
