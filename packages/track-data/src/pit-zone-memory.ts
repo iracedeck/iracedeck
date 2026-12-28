@@ -14,7 +14,8 @@
  * it would repeat, unless they came into the zone well below their usual speed
  * there: that was a mistake, not the racing line (#2066). Another car's may be
  * a driver who changed their mind, so those count from
- * {@link PIT_ZONE_CLIP_RIVALS} different cars on. Or the stored clips, once
+ * {@link PIT_ZONE_CLIP_RIVALS} different cars of one subsession on, as the
+ * stored ones do. Or the stored clips, once
  * they make the track a known one ({@link isPitZoneClipped}), alone or with a
  * new one.
  *
@@ -65,13 +66,15 @@ export type PitZoneMemory = {
   retry: LoadRetry | null;
   /** Whether the racing line runs through the zone. Once settled it stays so. */
   clipped: boolean;
-  /** The cars other than the player seen clipping it, until {@link clipped} is settled. */
+  /** The cars other than the player seen clipping it in {@link rivalsSeenIn}, until {@link clipped} is settled. */
   rivals: number[];
+  /** The subsession {@link rivals} were seen in: a car's number means another car in the next one. `null` before the first. */
+  rivalsSeenIn: number | null;
 };
 
 /** Nothing seen: a new connection. */
 export function createPitZoneMemory(): PitZoneMemory {
-  return { track: null, section: null, retry: null, clipped: false, rivals: [] };
+  return { track: null, section: null, retry: null, clipped: false, rivals: [], rivalsSeenIn: null };
 }
 
 /**
@@ -189,7 +192,15 @@ export function recordPitZoneClips(
     const isPlayer = clip.by === "player";
 
     if (!memory.clipped) {
-      if (!isPlayer && !memory.rivals.includes(clip.carIdx)) memory.rivals.push(clip.carIdx);
+      if (!isPlayer) {
+        // `Object.is`, since an unreadable id is `NaN`.
+        if (!Object.is(memory.rivalsSeenIn, clip.subSessionId)) {
+          memory.rivals = [];
+          memory.rivalsSeenIn = clip.subSessionId;
+        }
+
+        if (!memory.rivals.includes(clip.carIdx)) memory.rivals.push(clip.carIdx);
+      }
 
       if ((isPlayer && playerPace !== "slow") || memory.rivals.length >= PIT_ZONE_CLIP_RIVALS) settle(memory);
     }

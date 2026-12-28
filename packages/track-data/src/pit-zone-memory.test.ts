@@ -51,6 +51,13 @@ describe("recordPitZoneClips: what settles the session (#1728)", () => {
     ["one well below it, a mistake (#2066)", [[player(1)]], "slow", false],
     ["one other car, twice", [[other(3)], [other(3)]], "unknown", false],
     ["two other cars", [[other(3)], [other(5)]], "unknown", true],
+    [
+      "two other cars, in the practice and the race of one event",
+      [[other(3)], [{ ...other(5), sessionNum: 2 }]],
+      "unknown",
+      true,
+    ],
+    ["two other cars of two events", [[other(3)], [{ ...other(5), subSessionId: 901 }]], "unknown", false],
     ["another car beside a mistake of the player's", [[player(1), other(3)], [other(5)]], "slow", true],
   ])("%s", (_, ticks, pace, clipped) => {
     const memory = loaded();

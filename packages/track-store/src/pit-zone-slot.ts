@@ -93,11 +93,11 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
 
   /** `stored` brought to the session's track length and rid of clips a wrong clock dated ahead, with this process's own clips folded in. */
   private mergeOwn(stored: PitZoneSection | undefined): { section: PitZoneSection; missing: number } {
-    const base = dropPitZoneClipsAhead(
-      applyPitZoneTrackLength(stored, this.identity.trackLength),
-      this.now().getTime(),
-    );
-    const { section, added } = foldPitZoneClips(base, this.own);
+    const now = this.now().getTime();
+    const base = dropPitZoneClipsAhead(applyPitZoneTrackLength(stored, this.identity.trackLength), now);
+    // Its own too: folded back into the base that just lost them, they would be missing on every merge.
+    const own = dropPitZoneClipsAhead({ ...base, clips: this.own }, now).clips;
+    const { section, added } = foldPitZoneClips(base, own);
 
     return { section, missing: added.length };
   }
