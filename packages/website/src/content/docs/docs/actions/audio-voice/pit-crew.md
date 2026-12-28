@@ -601,7 +601,7 @@ He looks as far ahead as one kilometer or three corners, whichever is further, a
 
 **A yellow flag comes first.** While a yellow is out for you, the engineer says nothing about the incident, since the flag has already warned you, and he doesn't come back to it when the yellow clears. A call that had to wait for the radio is checked again before he speaks: he drops it if a yellow is out by then, if you have already passed the place or are about to, or if the car has been towed away. Two incidents in different corners get a call each, and neither replaces the other while they wait. A call that has waited for about eight seconds is dropped.
 
-The warning plays in races, practice, test sessions and open qualifying. He stays quiet in lone qualifying, before the green flag, under a full-course caution, after the race, while you are in the pit lane and while you watch a replay. One opt-in lives under **Race Engineer Callouts → Incident Ahead**, enabled by default. See [the opt-in list below](#race-engineer-callouts-per-subject-opt-inout).
+The warning plays in races, practice, test sessions and open qualifying. In a race it works until you cross the finish line yourself; once the leader has finished, he leaves out cars standing past the line, since those are mostly cars that have finished. He stays quiet in lone qualifying, before the green flag, under a full-course caution, after your own finish, while you are in the pit lane and while you watch a replay. One opt-in lives under **Race Engineer Callouts → Incident Ahead**, enabled by default. See [the opt-in list below](#race-engineer-callouts-per-subject-opt-inout).
 
 ## Opponent penalty flags (races)
 

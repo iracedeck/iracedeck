@@ -1468,6 +1468,17 @@ function hasPlayerFinished(state: TranslatorState, telemetry: TelemetryData): bo
 }
 
 /**
+ * Whether the session is over for the player. The chequered state covers the
+ * field from the leader's finish, and in a race the player drives on to their
+ * own. `diffFlags` and `diffLaps` must have run this tick.
+ */
+function isSessionOverForPlayer(state: TranslatorState, telemetry: TelemetryData, isRaceSession: boolean): boolean {
+  if (!isRaceSession) return isPostRace(telemetry);
+
+  return hasPlayerFinished(state, telemetry) || telemetry.SessionState === SessionState.CoolDown;
+}
+
+/**
  * The player's official finishing position in the current race (issue #1278),
  * or `null` before they have taken the checkered flag — so once a driver's
  * race is over a display can show their result instead of a running order
@@ -4685,11 +4696,7 @@ function handleLiveSteps(
         playerLapTime: playerClass === null ? null : (trafficClasses?.lapTimeByClass[playerClass] ?? null),
         slowRunning: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)),
         playerOnPitRoad: telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry),
-        // The chequered state covers the field from the leader's finish; the
-        // player races on to their own.
-        finished: isRaceSession
-          ? hasPlayerFinished(self.state, telemetry) || telemetry.SessionState === SessionState.CoolDown
-          : isPostRace(telemetry),
+        finished: isSessionOverForPlayer(self.state, telemetry, isRaceSession),
         carsAlongside: resolveRadarState(telemetry.CarLeftRight ?? CarLeftRight.Off) !== "clear",
         getNoticeSeconds: self.getFasterClassNoticeSeconds,
         nextCallId: () => ++self.lastFasterClassCallId,
@@ -4796,6 +4803,7 @@ function handleLiveSteps(
         // `null` while the session type can't be read: the tick says nothing.
         othersOnTheRoad: sessionType === "" ? null : !isLoneSession(sessionType),
         underCaution: self.state.cautionPhase !== "none",
+        finished: isSessionOverForPlayer(self.state, telemetry, isRaceSession),
         playerCarIdx,
         playerInPits: playerInPitLane(telemetry, approachUnconfirmed),
         paceCarIdx,

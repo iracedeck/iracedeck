@@ -75,9 +75,14 @@ function tick(player: number, car: number, SessionFlags = 0): TelemetryData {
   return { LapDistPct: player, CarIdxLapDistPct, SessionFlags } as unknown as TelemetryData;
 }
 
-const depsAt = (telemetry: TelemetryData | null, inPitLane: boolean | null = null): IncidentAheadDeps => ({
+const depsAt = (
+  telemetry: TelemetryData | null,
+  inPitLane: boolean | null = null,
+  raceFinished = false,
+): IncidentAheadDeps => ({
   getLatestTelemetry: () => telemetry,
   getPlayerInPitLane: () => inPitLane,
+  getRaceFinishedFired: () => raceFinished,
 });
 
 describe("the incident-ahead contract", () => {
@@ -137,13 +142,22 @@ describe("incidentStillAhead", () => {
     expect(admits(tick(0.2, 0.98), raised)).toBe(true);
   });
 
-  it("refuses in the pit lane and once the race is over", () => {
+  it("refuses in the pit lane", () => {
     const ahead = tick(0.2, 0.3);
 
     expect(incidentStillAhead(ctxOf(incidentEvent()), depsAt(ahead, false))).toBe(true);
     expect(incidentStillAhead(ctxOf(incidentEvent()), depsAt(ahead, true))).toBe(false);
-    expect(admits({ ...ahead, SessionState: SessionState.Racing } as TelemetryData)).toBe(true);
-    expect(admits({ ...ahead, SessionState: SessionState.Checkered } as TelemetryData)).toBe(false);
+  });
+
+  it("goes on after the leader's finish, until the player's own or the cool-down (issue #2114)", () => {
+    const at = (state: SessionState): TelemetryData => ({ ...tick(0.2, 0.3), SessionState: state }) as TelemetryData;
+    const finished = (state: SessionState): boolean =>
+      incidentStillAhead(ctxOf(incidentEvent()), depsAt(at(state), false, true));
+
+    expect(admits(at(SessionState.Racing))).toBe(true);
+    expect(admits(at(SessionState.Checkered))).toBe(true);
+    expect(finished(SessionState.Checkered)).toBe(false);
+    expect(admits(at(SessionState.CoolDown))).toBe(false);
   });
 
   it("refuses when the only car there was towed or reached the pits, not while others may still stand there", () => {
@@ -197,7 +211,7 @@ describe("registerIncidentAheadVocabulary", () => {
         }),
         recordedBases: (group: string) => new Set(group === "corner-names" ? ["eau-rouge"] : []),
       } as unknown as IScenarioEngine,
-      { getLatestTelemetry: () => telemetry, getPlayerInPitLane: () => null },
+      { getLatestTelemetry: () => telemetry, getPlayerInPitLane: () => null, getRaceFinishedFired: () => false },
     );
   });
 
@@ -298,7 +312,11 @@ describe.each([
 
     engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
 
-    const deps = { getLatestTelemetry: () => telemetry, getPlayerInPitLane: () => null };
+    const deps = {
+      getLatestTelemetry: () => telemetry,
+      getPlayerInPitLane: () => null,
+      getRaceFinishedFired: () => false,
+    };
 
     registerIncidentAheadVocabulary(engine, deps);
     engine.defineContract(buildIncidentAheadContract(deps));

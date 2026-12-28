@@ -29,14 +29,15 @@
  * translator raises nothing under a yellow; the `speakGate` refuses a line
  * that is due while one is out, one about a place the player has passed
  * meanwhile or is about to (within three seconds), one about a car that is gone (towed, or in the pits), and one due
- * in the pit lane or after the race, where the translator raises none. A
+ * in the pit lane or after the player's own finish, where the translator
+ * raises none. The leader's finish ends nothing (#2114). A
  * line the spotter cut is asked again before it replays. A refused line does
  * not come back.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, INCIDENT_AHEAD_CALLOUTS } from "@iracedeck/callout-settings";
 import { INCIDENT_AHEAD_MIN_SECONDS, type SimEventOf } from "@iracedeck/event-bus";
-import { isPostRace, isYellowFlagActive, TrkLoc } from "@iracedeck/iracing-sdk";
+import { isYellowFlagActive, SessionState, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
@@ -50,6 +51,8 @@ export type IncidentAheadDeps = {
   getLatestTelemetry: () => TelemetryData | null;
   /** Whether the player is in the pit lane, `null` when that is not known. */
   getPlayerInPitLane: () => boolean | null;
+  /** Whether the player has finished the race, `race.finished` latched (#569). */
+  getRaceFinishedFired: () => boolean;
 };
 
 type IncidentAheadData = SimEventOf<"incidentAhead.raised">["data"];
@@ -140,9 +143,10 @@ export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps
   const telemetry = deps.getLatestTelemetry();
   const data = incidentData(ctx);
 
-  if (isYellowFlagActive(telemetry) || isPostRace(telemetry) || deps.getPlayerInPitLane() === true) {
-    return false;
-  }
+  // The chequered state is the leader's finish; the player races on to their own.
+  const finished = deps.getRaceFinishedFired() || telemetry?.SessionState === SessionState.CoolDown;
+
+  if (isYellowFlagActive(telemetry) || finished || deps.getPlayerInPitLane() === true) return false;
 
   if (data === null) return true;
 
@@ -199,7 +203,7 @@ export function buildIncidentAheadContract(deps: IncidentAheadDeps): ScenarioCon
     when: { event: "incidentAhead.raised" },
     speakGate: {
       description:
-        "No yellow or caution flag is out, you are not in the pit lane, the race is not over, and the incident is still there, three seconds or more ahead, when the call comes to speak.",
+        "No yellow or caution flag is out, you are not in the pit lane, you have not finished the race, and the incident is still there, three seconds or more ahead, when the call comes to speak.",
       admit: (ctx) => incidentStillAhead(ctx, deps),
       // A warning the spotter cut is replayed only while it is still true.
       readmit: (ctx) => incidentStillAhead(ctx, deps),

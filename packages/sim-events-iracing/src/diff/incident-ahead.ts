@@ -46,8 +46,14 @@
  *
  * **Silent phases** forget everything: a lone session, whose other cars are not
  * on the player's road; before the green and under a full-course caution, when
- * the whole field is slow; and after the race. A tick whose session type,
- * session state or clock can't be read changes nothing.
+ * the whole field is slow; and once the player has finished. A tick whose
+ * session type, session state or clock can't be read changes nothing.
+ *
+ * **The way to the flag** (issue #2114). The session turns chequered for the
+ * whole field at the leader's finish, and the player races on to their own, so
+ * incidents are still called. Only those before the line: the player's race
+ * ends there, and the cars that finished before them slow down and park just
+ * beyond it.
  *
  * **The wait.** For {@link INCIDENT_GETAWAY_S} after a green slowness does not
  * count, so a standing start is no incident while a stalled car still becomes
@@ -136,6 +142,8 @@ export type IncidentAheadContext = {
   othersOnTheRoad: boolean | null;
   /** Whether a full-course caution is out (`cautionPhase`, written by `diffCaution`). */
   underCaution: boolean;
+  /** Whether the session is over for the player: in a race from their own finish on, not the leader's. */
+  finished: boolean;
   playerCarIdx: number;
   /** Whether the player is in the pit lane (`playerInPitLane`). */
   playerInPits: boolean;
@@ -180,7 +188,7 @@ export function diffIncidentAhead(
     return;
   }
 
-  if (!context.othersOnTheRoad || isPostRace(telemetry)) {
+  if (!context.othersOnTheRoad || context.finished) {
     Object.assign(slice, createIncidentAheadState());
 
     return;
@@ -376,7 +384,7 @@ function useUp(slice: IncidentAheadState, cars: readonly StoppedCar[], now: numb
 /** Publishes the incidents that are in range and not yet used up, the nearest first. */
 function publishInRange(
   slice: IncidentAheadState,
-  incidents: readonly StoppedCar[][],
+  allIncidents: readonly StoppedCar[][],
   telemetry: TelemetryData,
   context: IncidentAheadContext,
   now: number,
@@ -388,6 +396,8 @@ function publishInRange(
 
   if (playerPct === null || telemetry.IsOnTrack !== true || !isFiniteNumber(telemetry.Speed)) return;
 
+  // Chequered and not finished: the player's race ends at the line (module header, "The way to the flag").
+  const incidents = isPostRace(telemetry) ? beforeTheLine(allIncidents, playerPct) : allIncidents;
   const playerSlow = telemetry.Speed < INCIDENT_SLOW_MPS;
   const flags = telemetry.SessionFlags;
   const localYellow = hasFlag(flags, Flags.Yellow) || hasFlag(flags, Flags.YellowWaving);
@@ -473,6 +483,11 @@ function publishInRange(
     logger.info("Incident ahead");
     logger.debug(`At ${now.toFixed(1)} s: ${JSON.stringify(data)}`);
   }
+}
+
+/** The stopped cars between the player and the start/finish line, in their incidents. */
+function beforeTheLine(incidents: readonly StoppedCar[][], playerPct: number): StoppedCar[][] {
+  return incidents.map((cars) => cars.filter(({ pct }) => pct >= playerPct)).filter((cars) => cars.length > 0);
 }
 
 /** A car and where it is on the lap. */

@@ -96,6 +96,7 @@ function run(seconds: number): Array<IncidentAhead & { at: number }> {
       {
         othersOnTheRoad: true,
         underCaution: false,
+        finished: false,
         playerCarIdx: PLAYER,
         playerInPits: false,
         paceCarIdx: PACE_CAR,
@@ -621,7 +622,7 @@ describe("diffIncidentAhead: when it stays silent", () => {
 
   it.each<[string, Partial<TelemetryData>, Partial<IncidentAheadContext>]>([
     ["before the green", { SessionState: SessionState.ParadeLaps }, {}],
-    ["after the race", { SessionState: SessionState.Checkered }, {}],
+    ["once the player has finished", { SessionState: SessionState.Checkered }, { finished: true }],
     ["under a full-course caution", {}, { underCaution: true }],
     ["on the caution flag, whatever the phase says", { SessionFlags: Flags.Caution }, {}],
     ["on the waving caution flag, whatever the phase says", { SessionFlags: Flags.CautionWaving }, {}],
@@ -636,6 +637,32 @@ describe("diffIncidentAhead: when it stays silent", () => {
     context = ctx;
     car(1, 1800, 0);
     expect(run(10)).toEqual([]);
+  });
+
+  it("still publishes after the leader's finish, up to the line and not beyond it", () => {
+    telemetry = { SessionState: SessionState.Checkered };
+    cars[PLAYER]!.m = 4000;
+    car(1, 4700, 0);
+    // Two that have finished and stand just past the line, one within reach of the incident's radius.
+    car(2, 5050, 0);
+    car(3, 4850, 0);
+    car(4, 5300, 0);
+    expect(run(15)).toMatchObject([{ carIdx: 1, carCount: 2 }]);
+  });
+
+  it("counts none beyond the line in the last corner's call after the leader's finish", () => {
+    context = { cornerMarkers: MARKERS };
+    cars[PLAYER]!.m = 4000;
+    car(1, 4600, 0);
+    car(2, 5100, 0);
+
+    const before = structuredClone({ slice, motion, cars, time });
+
+    expect(run(8)).toMatchObject([{ carIdx: 1, carCount: 2 }]);
+
+    ({ slice, motion, cars, time } = before);
+    telemetry = { SessionState: SessionState.Checkered };
+    expect(run(8)).toMatchObject([{ carIdx: 1, carCount: 1 }]);
   });
 
   it("lets a standing start get away, and publishes the car that stalled", () => {
