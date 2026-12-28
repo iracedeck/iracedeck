@@ -210,7 +210,7 @@ A data dependency is a parameter, so a phase cannot run before what it needs exi
 
 **Host seams.** Host differences reach the bootstrap through `IDeckPlatformAdapter` or the optional `PluginExtension` — the bootstrap tests for the extension's presence, never for a host name:
 
-- `setLogLevel(level)` — `initCore` applies `debugLogging ? LogLevel.Debug : LogLevel.Info` at start and on every settings change (see `@.claude/rules/logging.md`).
+- `setLogLevel(level)` — `initCore` applies `debugLogging ? LogLevel.Debug : LogLevel.Info` at start and on every settings change (see `@.claude/rules/logging-internals.md`).
 - `logLocation` — the file or per-day directory the host's logger writes. `initCore` hands it to the main-thread watchdog (#1330) as its target and refuses to start without one; the CPU profile capture (#1338) writes into `<log dir>/profiles` beside it (`profilesDirFor`).
 - `hostApplication` — the deck host's name and version as its registration reported it (#1678; `version: null` when it reported none, `undefined` only when the adapter cannot name its host). `readBuildInfo` puts it in the `Build:` log line and the snapshot's `environment` section.
 - `openUrl(url)` — the changelog version check and the settings window's browser fallback.

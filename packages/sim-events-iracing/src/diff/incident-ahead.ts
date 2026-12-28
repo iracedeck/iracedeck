@@ -88,7 +88,7 @@ import {
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { RoadRoster } from "./road-roster.js";
 import { isOnCircuitOrApproach } from "./track-surface.js";
-import { isFiniteNumber, normalizeLapPosition, trafficCarSpeedMps } from "./traffic-arrival.js";
+import { isFiniteNumber, readLapPosition, trafficCarSpeedMps } from "./traffic-arrival.js";
 import type { EmitFn } from "./types.js";
 
 /** A car slower than this (m/s, 30 km/h) counts as stopped; the slowest hairpins are driven faster. */
@@ -256,7 +256,7 @@ function followSlowCars(
       return;
     }
 
-    const pct = onCircuit ? normalizeLapPosition(pcts![idx]) : null;
+    const pct = onCircuit ? readLapPosition(pcts![idx]) : null;
     const speed = pct === null ? null : trafficCarSpeedMps(motion, idx, now, trackLengthMeters);
 
     if (pct === null || speed === null) {
@@ -384,7 +384,7 @@ function publishInRange(
   emit: EmitFn<(typeof INCIDENT_AHEAD_EVENTS)[number]>,
   logger: ILogger,
 ): void {
-  const playerPct = normalizeLapPosition((telemetry.CarIdxLapDistPct as number[] | undefined)?.[context.playerCarIdx]);
+  const playerPct = readLapPosition((telemetry.CarIdxLapDistPct as number[] | undefined)?.[context.playerCarIdx]);
 
   if (playerPct === null || telemetry.IsOnTrack !== true || !isFiniteNumber(telemetry.Speed)) return;
 
