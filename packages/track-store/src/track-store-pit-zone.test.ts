@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PitZoneSlot } from "./pit-zone-slot.js";
 import type { TrackFile } from "./track-file.js";
 import {
   createTrackStore,
@@ -345,4 +346,18 @@ it("an own clip stays while the file's section needs it, though newer ones of it
 
   expect(clips).toEqual(expect.arrayContaining([fromFile, partner]));
   expect(clips).toHaveLength(5);
+});
+
+it("a clip of its own is not missing from the file for ever after the clock was set back", () => {
+  const ahead = T0 + 3 * 24 * 60 * 60 * 1000;
+  const seen = clip(1, { at: new Date(ahead).toISOString() });
+  let now = ahead;
+  const slot = new PitZoneSlot(TRACK, () => new Date(now));
+
+  expect(slot.record(seen)).toBeNull();
+  now = T0;
+
+  const stored = { version: PIT_ZONE_SECTION_VERSION, trackLength: TRACK.trackLength, clips: [seen] };
+
+  expect(slot.merge(stored)).toEqual({ section: stored, missing: 0 });
 });

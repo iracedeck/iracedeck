@@ -310,6 +310,24 @@ describe("the pit entry called by the player's pace, through handleTick (issue #
       expect(calledAt).toHaveLength(1);
     });
 
+    it("at a known track, a stop after one lap is called at the pit-road line, and one after two while braking", () => {
+      for (const [laps, calls] of [
+        [1, [90]],
+        [2, [expect.closeTo(1, 0)]],
+      ] as const) {
+        withStore(() => stored(storedClip(2), storedClip(1)));
+        // Teaches the zone's start.
+        rivalsClipTheZone();
+        calledAt = [];
+
+        for (let done = 0; done < laps; done++) drive(usual);
+
+        drive(braking, { untilM: 90, pits: true });
+        tick({ metres: 90, mps: 20, surface: TrkLoc.AproachingPits, onPitRoad: true });
+        expect(calledAt, `${laps} laps`).toEqual(calls);
+      }
+    });
+
     it("asks for the track once a connection", () => {
       const loader = vi.fn<PitZoneLoader>(() => null);
 

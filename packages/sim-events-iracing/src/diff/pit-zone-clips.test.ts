@@ -55,4 +55,18 @@ describe("diffPitZoneClips", () => {
     expect(memory.rivals).toEqual([]);
     expect(emit).not.toHaveBeenCalled();
   });
+
+  it.each([{ subSessionId: null }, { sessionNum: null }])(
+    "publishes nothing it can't tell the session of: %o",
+    (gap) => {
+      const memory = createPitZoneMemory();
+      const emit = vi.fn();
+
+      loadPitZoneMemory(memory, TRACK, null, NOW);
+      diffPitZoneClips(memory, [{ carIdx: 14, lap: 4, leftAt: NOW }], { ...CONTEXT, ...gap }, emit);
+      // It still settles the running session.
+      expect(memory.clipped).toBe(true);
+      expect(emit).not.toHaveBeenCalled();
+    },
+  );
 });
