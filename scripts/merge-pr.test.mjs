@@ -116,8 +116,8 @@ describe("merge-pr", () => {
     const NO_REVIEW = { reviews: [] };
 
     it("merges a sync with a merge commit, unreviewed, and names no Roadmap move", async () => {
-      const tested = { title: testRunName(7, "release/3.12"), status: "completed", conclusion: "success" };
-      const testRuns = () => ({ ok: true, runs: [tested] });
+      const tested = { title: testRunName(7, "release/3.12", BASE), status: "completed", conclusion: "success" };
+      const testRuns = () => ({ ok: true, tip: BASE, runs: [tested] });
       const r = await run(["7"], between("master", "release/3.12", NO_REVIEW), { testRuns });
       expect(r).toMatchObject({ code: 0, merges: [[7, "merge", HEAD]] });
       expect(r.said).toMatch(/four CI runs/);

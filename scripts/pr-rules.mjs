@@ -17,6 +17,7 @@
  * when it is run again, so only then does a re-run after the title is fixed
  * clear the red one, which an `edited` run beside it does not.
  */
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,14 +72,25 @@ export function versionProblem(branch, was, versions) {
 
 /**
  * What is wrong with the specs a branch merge brings to a release branch, or
- * `undefined`: each comes from `master`, where it was asked for its sections. Every
- * argument is a list of file names in the specs folder: after the merge, before it, and on `master`.
+ * `undefined`: each it adds or changes comes from `master`, where it was asked for
+ * its sections. Every argument maps the file names in the specs folder to git's ids
+ * of their contents: after the merge, before it, and on `master`.
  */
 export function specProblem(merged, base, main) {
-  const known = new Set([...base, ...main]);
-  const stray = merged.filter((name) => name.endsWith(".md") && !known.has(name));
+  const stray = [...merged].filter(
+    ([name, id]) => name.endsWith(".md") && id !== base.get(name) && id !== main.get(name),
+  );
   if (!stray.length) return undefined;
-  return `A spec goes to ${MAIN_BRANCH} first, and a sync only brings it along (.claude/rules/specs-and-plans.md): ${stray.map((name) => SPEC_DIR + name).join(", ")}`;
+  return `A spec goes to ${MAIN_BRANCH} first, and a sync only brings it along as it is there now (.claude/rules/specs-and-plans.md): ${stray.map(([name]) => SPEC_DIR + name).join(", ")}`;
+}
+
+/** git's id of a file's contents. */
+const blobId = (bytes) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+
+/** The files in the specs folder under `root`, as {@link specProblem} takes them. */
+function specsIn(root) {
+  const files = readdirSync(path.join(root, SPEC_DIR), { withFileTypes: true }).filter((entry) => entry.isFile());
+  return new Map(files.map(({ name }) => [name, blobId(readFileSync(path.join(root, SPEC_DIR, name)))]));
 }
 
 /**
@@ -98,11 +110,12 @@ export function releaseMergeProblems({ read, repo, branch, root, mergeSha }) {
   const { version } = JSON.parse(Buffer.from(file, "base64").toString("utf8"));
   const specsAt = (ref) => {
     const folder = encodeURIComponent(`${ref}:${SPEC_DIR.replace(/\/$/, "")}`);
-    return must(read(`repos/${repo}/git/trees/${folder}`)?.tree, `the specs of ${ref}`).map((entry) => entry.path);
+    const tree = must(read(`repos/${repo}/git/trees/${folder}`)?.tree, `the specs of ${ref}`);
+    return new Map(tree.map((entry) => [entry.path, entry.sha]));
   };
   return [
     versionProblem(branch, version, versionsIn(root)),
-    specProblem(readdirSync(path.join(root, SPEC_DIR)), specsAt(before), specsAt(MAIN_BRANCH)),
+    specProblem(specsIn(root), specsAt(before), specsAt(MAIN_BRANCH)),
   ].filter(Boolean);
 }
 
