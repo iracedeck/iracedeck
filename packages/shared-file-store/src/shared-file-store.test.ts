@@ -86,7 +86,8 @@ describe("writing", () => {
     vi.advanceTimersByTime(1);
 
     expect(onDisk()).toEqual({ ...head, words: list("a"), numbers: list("1") });
-    expect(messages("info")).toEqual([`Topic notes file created: ${LABEL}`]);
+    expect(messages("info")).toEqual(["Topic notes file created"]);
+    expect(messages("debug")).toEqual([`Topic notes ${LABEL} written`]);
   });
 
   it("never waits past the max wait, however many records follow", () => {
@@ -149,6 +150,29 @@ describe("writing", () => {
     vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
     expect(readFileSync(path, "utf-8")).toBe(repaired);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps a settle check that failed in a flush due for the next one", () => {
+    let locked = false;
+    const io: PersistedFileIo = {
+      ...nodePersistedFileIo,
+      readBytes: (file) => {
+        if (locked) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+
+        return nodePersistedFileIo.readBytes(file);
+      },
+    };
+    const store = makeStore({ io });
+
+    add(store, "words", "a");
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    put({ ...head, words: list("b") });
+    locked = true;
+    store.flushSync();
+    locked = false;
+    store.flushSync();
+
+    expect(onDisk().words).toEqual(list("b", "a"));
   });
 
   it("retries a write that failed, and says so when the schedule runs out", () => {
@@ -435,6 +459,26 @@ describe("an entry", () => {
     put({ ...head, name: "brakes", words: list("x") });
 
     expect(store.open({ ...TOPIC, name: "brakes" })!.slots.words.values).toEqual(["x"]);
+  });
+
+  it("holds nothing of the old identity while the file cannot be read for the new one", () => {
+    put({ ...head, words: list("x") });
+
+    let locked = false;
+    const io: PersistedFileIo = {
+      ...nodePersistedFileIo,
+      readBytes: (file) => {
+        if (locked) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+
+        return nodePersistedFileIo.readBytes(file);
+      },
+    };
+    const store = makeStore({ io });
+
+    expect(store.open(TOPIC)!.slots.words.values).toEqual(["x"]);
+    locked = true;
+
+    expect(store.open({ ...TOPIC, name: "brakes" })!.slots.words.values).toEqual([]);
   });
 
   it("is refused for a folder the store may not use, with one warning per name", () => {

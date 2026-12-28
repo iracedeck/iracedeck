@@ -489,6 +489,10 @@ export function createSharedFileStore<
 
       for (const slot of slotsOf(entry)) slot.setIdentity(entry.identity);
 
+      // The file as read for the old identity is no base: should the next
+      // read fail, the slots hold this process's own records alone.
+      entry.base = undefined;
+      entry.newer = {};
       entry.read = false;
       rebase(entry);
     }
@@ -690,15 +694,13 @@ export function createSharedFileStore<
     entry.base = file;
     rebase(entry);
 
-    if (existed) {
-      logger.debug(
-        mode === "verify"
-          ? `${Data} ${name} rewritten: ${missing} record(s) another process's write had dropped`
-          : `${Data} ${name} written`,
-      );
-    } else {
-      logger.info(`${Data} file created: ${name}`);
-    }
+    if (!existed) logger.info(`${Data} file created`);
+
+    logger.debug(
+      existed && mode === "verify"
+        ? `${Data} ${name} rewritten: ${missing} record(s) another process's write had dropped`
+        : `${Data} ${name} written`,
+    );
 
     return "done";
   }
@@ -827,6 +829,8 @@ export function createSharedFileStore<
 
           if (outcome === "done" || outcome === "refused") clearDirty(entry);
           else if (outcome === "retry") {
+            // Still due, for a later flush: a failed save is still dirty.
+            entry.verifyPending = mode === "verify";
             logger.error(`${Data} ${entry.label} could not be written at shutdown`);
           }
         } catch (error: unknown) {
