@@ -8,8 +8,17 @@
  * rule's entry, in its place in the rule order, and delegates to
  * {@link mergeGateVerdict}; `post-bash.mjs` reads its trigger, {@link firstMerge}.
  */
-import { BACK_MERGE, branchMergeKind, RESOLVED_SYNC, SYNC, syncBranchFor } from "./branch-merge.mjs";
+import {
+  BACK_MERGE,
+  branchMergeKind,
+  isReleaseBranch,
+  isSyncBranch,
+  RELEASE_MERGE,
+  SYNC,
+  syncBranchFor,
+} from "./branch-merge.mjs";
 import { FULL_SHA, rangeChain, readSummary } from "./coderabbit-summary.mjs";
+import { MAIN_BRANCH } from "./lib.mjs";
 import { frontmatterChanged, hasConfigFrontmatter, isNoReviewPath, NO_REVIEW_PATHS } from "./no-review-paths.mjs";
 import { assignedGhRepo, HOME_REPO, isHomeRepo, mergeRepo, repoOfUrl } from "./rules-post.mjs";
 import {
@@ -81,14 +90,27 @@ const newestReview = (reviews) => reviews.reduce((a, b) => ((b.submittedAt ?? ""
 export const MERGE_GATE_CHECK = "Merge gate";
 export const MERGE_GATE_JOB = "Judge the review";
 export const MERGE_GATE_SIGNAL = "Signal the merge gate";
-/** The job of `pr-rules.yml`, which runs on a pull request alone and never on a push. */
-export const PR_RULES_JOB = "PR title and specs";
 /** What this gate never waits for: it judges the same itself, and a job that failed once stays red beside a later pass. */
 const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL]);
 
-/** Why a release branch's pull request into `master` never merges (#2113). Its start has to say it: a check shows 140 characters. */
+/** The `run-name` `ci-test.yml` gives its run of a pull request, by which {@link untestedSync} knows it. */
+export const testRunName = (number, base) => `Tests of #${number} into ${base}`;
+
 const NO_BACK_MERGE_PR =
   "a release branch goes into `master` by a local merge pushed over `trunk` from Niklas's PC, never as a pull request, which GitHub would squash (*Back-merging a release branch* in the `release` skill)";
+
+/**
+ * Why a branch merge of this `kind` never goes through its pull request, or
+ * `undefined` (#2113). Its start has to say it: a check shows 140 characters.
+ */
+function noPullRequest(kind, pr) {
+  if (kind === BACK_MERGE) return NO_BACK_MERGE_PR;
+  if (kind === RELEASE_MERGE)
+    return `GitHub would delete \`${pr.headRefName}\` after the merge: merge it on the branch \`${syncBranchFor(pr.baseRefName, pr.headRefName)}\` and open that (the \`release\` skill)`;
+  if (!kind && !pr.isCrossRepository && isReleaseBranch(pr.baseRefName) && isSyncBranch(pr.headRefName))
+    return `\`${pr.headRefName}\` is no sync branch of ${pr.baseRefName}, so its history would be squashed: name it as in \`${syncBranchFor(pr.baseRefName)}\` (the \`release\` skill)`;
+  return undefined;
+}
 
 /**
  * What the PR's reviews lack for a merge, and whether the head still has to be
@@ -124,7 +146,8 @@ function reviewProblems(pr, bot) {
 export function reviewVerdict(pr, ctx, dir) {
   const at = `PR #${pr.number} at ${pr.headRefOid.slice(0, 9)}`;
   const kind = branchMergeKind(pr);
-  if (kind === BACK_MERGE) return `${at}: ${NO_BACK_MERGE_PR}.`;
+  const never = noPullRequest(kind, pr);
+  if (never) return `${at}: ${never}.`;
   if (pr.reviewDecision === "CHANGES_REQUESTED") return `${at}: a review asked for changes.`;
   if (kind === SYNC) return null;
   const q = adminQualifies(pr, ctx, kind, dir);
@@ -135,6 +158,24 @@ export function reviewVerdict(pr, ctx, dir) {
     return `${at}: ${problems.join("; ")}; and it is not a PR that needs no approval, since ${q.why}.`;
   const verdict = rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, kind, dir) : null;
   return verdict?.ask ?? verdict;
+}
+
+/**
+ * Why a sync's merge result is not shown to be tested, or `undefined` (#2113).
+ * Its head is `master`'s own commit, so the checks on it may be `master`'s push
+ * run's, or those of another pull request of the same commit, and a pull request
+ * given another base starts no new tests. So the newest test run named after this
+ * pull request and this base has to be green. The other CI workflows start on the
+ * same events, and the rollup has already shown all of them green.
+ */
+function untestedSync(pr, ctx, dir) {
+  const read = ctx.testRuns?.(HOME_REPO, pr.headRefOid, dir) ?? { ok: false, reason: "the test runs were not read" };
+  if (!read.ok) return `whether the merge itself was tested is unknown: ${read.reason}`;
+  const name = testRunName(pr.number, pr.baseRefName);
+  const run = read.runs.find((r) => r.title === name);
+  if (run?.status === "completed" && run.conclusion === "success") return undefined;
+  if (run) return `the run "${name}" is ${run.conclusion ?? run.status}, not green`;
+  return `no tests have run on the merge itself: there is no run "${name}". Wait for it, or close the pull request and open a new one where it once had conflicts or another base`;
 }
 
 /** A `gh pr merge` in the masked text: where the gate reads the repository and directory from. */
@@ -803,7 +844,8 @@ export function mergeGateVerdict(c, ctx) {
     return `PR ${pr.url ?? `#${pr.number}`} is in ${prRepo ?? "an unknown repository"}, not ${HOME_REPO} (a checkout of another repository, or an inherited GH_REPO). The merge gate can judge only ${HOME_REPO} PRs, and agents here merge nothing else (#1393).`;
   if (pr.state !== "OPEN") return `PR #${pr.number} is ${pr.state}, not OPEN.`;
   const kind = branchMergeKind(pr);
-  if (kind === BACK_MERGE) return `Not merging PR #${pr.number}: ${NO_BACK_MERGE_PR}.`;
+  const never = noPullRequest(kind, pr);
+  if (never) return `Not merging PR #${pr.number}: ${never}.`;
   const problems = [];
   const flag = (...f) => f.some((x) => merge.flags.has(x));
   const squash = flag("--squash", "-s");
@@ -817,8 +859,8 @@ export function mergeGateVerdict(c, ctx) {
   else if (kind && !regular) problems.push("a branch merge into a release branch is a regular merge: add `--merge`");
   if (!kind && !squash) problems.push("feature/fix PRs are squash-merged (--squash)");
   if (!kind && (regular || rebase)) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
-  // The source lives on: `master`, or a release branch.
-  if (kind && kind !== RESOLVED_SYNC && flag("--delete-branch", "-d"))
+  // Both live on, whatever they are merged into.
+  if ((pr.headRefName === MAIN_BRANCH || isReleaseBranch(pr.headRefName)) && flag("--delete-branch", "-d"))
     problems.push(`\`--delete-branch\` would delete \`${pr.headRefName}\`, so leave it out`);
   // Every verdict below is about the head gh reported, read before the command
   // runs, so every merge carries that head as its pin (#1820): a push between
@@ -852,11 +894,6 @@ export function mergeGateVerdict(c, ctx) {
   const pending = rollup.filter((x) => classifyCheck(x) === "pending").map(checkName);
   const bad = rollup.filter((x) => classifyCheck(x) !== "pending" && classifyCheck(x) !== "ok").map(checkName);
   if (rollup.length === 0) problems.push("no checks reported at all");
-  // `master`'s own push already left green checks on a sync's head, and a pull request that conflicts gets no run.
-  else if (kind === SYNC && !rollup.some((x) => checkName(x) === PR_RULES_JOB))
-    problems.push(
-      `no check has run on the merge itself, only on \`${pr.headRefName}\` ("${PR_RULES_JOB}" is missing): wait for it, or, where GitHub started none because the pull request had conflicts, merge \`${syncBranchFor(pr.baseRefName)}\` instead (the \`release\` skill)`,
-    );
   if (pending.length) problems.push(`checks still pending: ${pending.join(", ")}`);
   if (bad.length) problems.push(`checks not green: ${bad.join(", ")}`);
   if (pr.mergeStateStatus === "DIRTY" || (pr.mergeStateStatus === "BLOCKED" && !unapproved))
@@ -873,6 +910,9 @@ export function mergeGateVerdict(c, ctx) {
     );
   if (problems.length === 0) {
     if (admin) return adminVerdict(pr, ctx, kind, ahead.dir);
+    // Last, since it costs a read.
+    const untested = kind === SYNC && untestedSync(pr, ctx, ahead.dir);
+    if (untested) return `Not merging PR #${pr.number} at ${pr.headRefOid.slice(0, 9)}: ${untested}.`;
     return rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, kind, ahead.dir) : null;
   }
   if (unapproved)

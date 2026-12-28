@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { baseMovedSince, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { PR_RULES_JOB } from "./claude-hooks/merge-gate.mjs";
+import { testRunName } from "./claude-hooks/merge-gate.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
 const REPO = "iracedeck/iracedeck";
@@ -111,16 +111,19 @@ describe("merge-pr", () => {
         head: { sha: HEAD, ref: head, repo: from && { full_name: from } },
         base: { sha: BASE, ref: base, repo: { full_name: REPO } },
       };
-      const checks = { check_runs: [green("Run tests"), green(PR_RULES_JOB)] };
-      return github({ pr, checks, ...over });
+      return github({ pr, ...over });
     };
     const NO_REVIEW = { reviews: [] };
 
     it("merges a sync with a merge commit, unreviewed, and names no Roadmap move", async () => {
-      const r = await run(["7"], between("master", "release/3.12", NO_REVIEW));
+      const tested = { title: testRunName(7, "release/3.12"), status: "completed", conclusion: "success" };
+      const testRuns = () => ({ ok: true, runs: [tested] });
+      const r = await run(["7"], between("master", "release/3.12", NO_REVIEW), { testRuns });
       expect(r).toMatchObject({ code: 0, merges: [[7, "merge", HEAD]] });
       expect(r.said).toMatch(/four CI runs/);
       expect(r.said).not.toMatch(/Roadmap/);
+      const untested = await run(["7"], between("master", "release/3.12", NO_REVIEW));
+      expect(untested).toMatchObject({ code: 1, merges: [] });
     });
 
     it("merges a resolved sync with a merge commit once it is reviewed", async () => {

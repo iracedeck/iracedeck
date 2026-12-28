@@ -14,6 +14,7 @@ import {
   MAX_CONFLICTED_LINE_CHECKS,
   prChangedFiles,
   prComments,
+  pullRequestTestRuns,
   replayRebase,
   requiredStatusChecks,
 } from "./merge-gate-reads.mjs";
@@ -783,6 +784,33 @@ describe("requiredStatusChecks", () => {
         reason: "a check master requires names a source the gate cannot read",
       });
     }
+  });
+});
+
+describe("pullRequestTestRuns", () => {
+  const head = "a".repeat(40);
+  const run = (run_number, over) => ({ run_number, display_title: `t${run_number}`, status: "completed", ...over });
+  const answer = (page) =>
+    vi.mocked(spawnSync).mockImplementationOnce(() => ({ status: 0, stdout: JSON.stringify(page), stderr: "" }));
+
+  it("reads the head's test runs of pull requests, newest first (#2113)", () => {
+    answer({ total_count: 2, workflow_runs: [run(1, { conclusion: "success" }), run(2, { status: "queued" })] });
+    expect(pullRequestTestRuns("iracedeck/iracedeck", head, GH_DIR)).toEqual({
+      ok: true,
+      runs: [
+        { title: "t2", status: "queued", conclusion: null },
+        { title: "t1", status: "completed", conclusion: "success" },
+      ],
+    });
+  });
+
+  it("fails on a list it cannot read whole, a short sha and another repository's name", () => {
+    answer({ total_count: 2, workflow_runs: [run(1)] });
+    expect(pullRequestTestRuns("iracedeck/iracedeck", head, GH_DIR).ok).toBe(false);
+    answer({});
+    expect(pullRequestTestRuns("iracedeck/iracedeck", head, GH_DIR).ok).toBe(false);
+    expect(pullRequestTestRuns("iracedeck/iracedeck", "abc", GH_DIR).ok).toBe(false);
+    expect(pullRequestTestRuns("x y", head, GH_DIR).ok).toBe(false);
   });
 });
 

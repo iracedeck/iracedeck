@@ -9,14 +9,15 @@
  *
  * Exempt: Dependabot, whose titles carry no issue, and a merge between `master`
  * and a `release/*` branch of this repository (`claude-hooks/branch-merge.mjs`),
- * which carries whatever the one holds, specs included. Of one into a release
- * branch it asks one thing: that the branch keeps its own version (#2113).
+ * which carries whatever the one holds, specs included. One into a release branch
+ * leaves that branch its own version, in every file that carries it, and brings no
+ * spec `master` does not have (#2113).
  *
  * The title is read from GitHub, not from the event: a run repeats its event
  * when it is run again, so only then does a re-run after the title is fixed
  * clear the red one, which an `edited` run beside it does not.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,6 +25,7 @@ import { branchMergeKind, isReleaseBranch, syncBranchFor } from "./claude-hooks/
 import { ghJson, MAIN_BRANCH, SPEC_DIR } from "./claude-hooks/lib.mjs";
 import { missingSpecParts } from "./claude-hooks/spec-sections.mjs";
 import { isPrTitle, isSpecPrTitle, prTitleProblem } from "./lib/pr-title.mjs";
+import { discoverVersionedFiles, pluginManifestRelPaths } from "./lib/version-discovery.mjs";
 
 const PER_PAGE = 100;
 /** GitHub lists at most 3000 of a PR's files. */
@@ -38,17 +40,70 @@ function mergeKind(pr) {
 /** Whether the rules on titles and specs leave this PR alone. */
 export const isExempt = (pr) => pr.user?.login === "dependabot[bot]" || Boolean(mergeKind(pr));
 
+/** Every file under `root` that carries the repository's version, with the one it has, as a release bumps them. */
+export function versionsIn(root) {
+  const found = (candidatesFor, versionField) =>
+    discoverVersionedFiles(root, { candidatesFor, versionField }).map(({ rel, data }) => [rel, data[versionField]]);
+  return [
+    ["package.json", JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version],
+    ...found((name) => [`packages/${name}/package.json`], "version"),
+    ...found((name) => pluginManifestRelPaths(root, name), "Version"),
+  ];
+}
+
 /**
- * What is wrong with the version a branch merge leaves on the release `branch`,
+ * What is wrong with the versions a branch merge leaves on the release `branch`,
  * or `undefined`. git takes `master`'s next version without a conflict as long as
  * the release branch has not changed its own, and the branch would then build and
- * release under it. `base` and `merged` are the texts of the root `package.json`,
- * before the merge and after it.
+ * release under it. `was` is the branch's version before the merge and `versions`
+ * what {@link versionsIn} finds after it. A manifest holds the numbers alone, with
+ * the build's behind them on some decks (`lib/manifest-version.mjs`).
  */
-export function versionProblem(branch, base, merged) {
-  const [was, is] = [base, merged].map((text) => JSON.parse(text).version);
-  if (was === is) return undefined;
-  return `This merge would change the version of ${branch} from ${was} to ${is}. A release branch keeps its own: restore every version file on a branch \`${syncBranchFor(branch)}\` (.claude/skills/release/SKILL.md).`;
+export function versionProblem(branch, was, versions) {
+  const numbers = was.replace(/[-+].*$/, "");
+  const keeps = ([file, is]) =>
+    file.endsWith("package.json") ? is === was : is === numbers || is.startsWith(`${numbers}.`);
+  const changed = versions.filter((v) => !keeps(v)).map(([file, is]) => `${file} (${is})`);
+  if (!changed.length) return undefined;
+  const more = changed.length > 5 ? ` and ${changed.length - 5} more` : "";
+  return `This merge would take ${branch} off its version ${was} in ${changed.slice(0, 5).join(", ")}${more}. A release branch keeps its own: restore every version file on a sync branch such as \`${syncBranchFor(branch)}\` (.claude/skills/release/SKILL.md).`;
+}
+
+/**
+ * What is wrong with the specs a branch merge brings to a release branch, or
+ * `undefined`: each comes from `master`, where it was asked for its sections. Every
+ * argument is a list of file names in the specs folder: after the merge, before it, and on `master`.
+ */
+export function specProblem(merged, base, main) {
+  const known = new Set([...base, ...main]);
+  const stray = merged.filter((name) => name.endsWith(".md") && !known.has(name));
+  if (!stray.length) return undefined;
+  return `A spec goes to ${MAIN_BRANCH} first, and a sync only brings it along (.claude/rules/specs-and-plans.md): ${stray.map((name) => SPEC_DIR + name).join(", ")}`;
+}
+
+/**
+ * What is wrong with a merge into the release `branch`, one line each. `root` holds
+ * the merge result, `mergeSha`. The branch is read as it was when GitHub made that
+ * commit, its first parent: a run that is repeated later has the same merge
+ * checked out, while the branch may have been released since.
+ */
+export function releaseMergeProblems({ read, repo, branch, root, mergeSha }) {
+  const must = (value, what) => {
+    if (value === undefined) throw new Error(`could not read ${what}`);
+    return value;
+  };
+  const parents = read(`repos/${repo}/git/commits/${mergeSha}`)?.parents;
+  const before = must(parents?.length === 2 ? parents[0].sha : undefined, `the parents of the merge ${mergeSha}`);
+  const file = must(read(`repos/${repo}/contents/package.json?ref=${before}`)?.content, `the version of ${branch}`);
+  const { version } = JSON.parse(Buffer.from(file, "base64").toString("utf8"));
+  const specsAt = (ref) => {
+    const folder = encodeURIComponent(`${ref}:${SPEC_DIR.replace(/\/$/, "")}`);
+    return must(read(`repos/${repo}/git/trees/${folder}`)?.tree, `the specs of ${ref}`).map((entry) => entry.path);
+  };
+  return [
+    versionProblem(branch, version, versionsIn(root)),
+    specProblem(readdirSync(path.join(root, SPEC_DIR)), specsAt(before), specsAt(MAIN_BRANCH)),
+  ].filter(Boolean);
 }
 
 /** Whether `file` is a spec document: Markdown directly in the specs folder. */
@@ -140,21 +195,19 @@ function main() {
   const pr = read(`repos/${repository.full_name}/pulls/${number}`);
   if (!pr) throw new Error(`could not read PR #${number}`);
   // The workflow has the PR's merge result checked out.
-  const merged = (file) => readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
+  const root = path.join(import.meta.dirname, "..");
+  const merged = (file) => readFileSync(path.join(root, file), "utf8");
   if (isExempt(pr)) {
-    let problem;
-    if (mergeKind(pr) && isReleaseBranch(pr.base.ref)) {
-      const base = read(`repos/${repository.full_name}/contents/package.json?ref=${encodeURIComponent(pr.base.ref)}`);
-      if (!base) throw new Error(`could not read the version of ${pr.base.ref}`);
-      problem = versionProblem(
-        pr.base.ref,
-        Buffer.from(base.content, "base64").toString("utf8"),
-        merged("package.json"),
-      );
-    }
-    if (problem) console.log(`::error::${problem}`);
-    else console.log(`PR #${number} is Dependabot's, or merges master and a release branch: nothing else to check.`);
-    return problem ? 1 : 0;
+    const branch = pr.base.ref;
+    const repo = repository.full_name;
+    const intoRelease = mergeKind(pr) && isReleaseBranch(branch);
+    const problems = intoRelease
+      ? releaseMergeProblems({ read, repo, branch, root, mergeSha: process.env.GITHUB_SHA })
+      : [];
+    for (const p of problems) console.log(`::error::${p}`);
+    if (!problems.length)
+      console.log(`PR #${number} is Dependabot's, or merges master and a release branch: nothing else to check.`);
+    return problems.length ? 1 : 0;
   }
   const { files, added } = prFiles(read, repository.full_name, number, pr.changed_files);
   // Read for a spec pull request alone, which has a handful.

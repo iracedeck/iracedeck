@@ -44,7 +44,9 @@ git push -u origin sync/master-into-<x.y>
 
 Its pull request into `release/<x.y>` gets an ordinary CodeRabbit review, since the resolution is new, and is merged the same way. After a later push ask `@coderabbitai full review`: the gate takes only a review of the head itself there. If CodeRabbit refuses it for having too many files, Niklas pushes the merge over `trunk` himself, as for a back-merge; no gate is loosened for it.
 
-A merge of one release branch into another keeps its history the same way, with a review.
+A merge of one release branch into another is made the same way on `sync/<from>-into-<to>`, such as `sync/3.12-into-3.13`, conflicts or not: GitHub deletes the branch of a merged pull request, so the release branch itself is never the one opened, and the gate refuses it.
+
+Never give an open sync another base: no tests run again, and the gate then refuses it. Close it and open a new one.
 
 ## Releasing
 

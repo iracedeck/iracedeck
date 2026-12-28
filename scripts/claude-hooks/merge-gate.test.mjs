@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { createGitFixture } from "../lib/git-fixture.mjs";
-import { classifyCheck, DEPENDABOT_COMMIT_AUTHOR, firstMerge, GITHUB_COMMITTER, PR_RULES_JOB } from "./merge-gate.mjs";
+import { classifyCheck, DEPENDABOT_COMMIT_AUTHOR, firstMerge, GITHUB_COMMITTER, testRunName } from "./merge-gate.mjs";
 import { checkBash } from "./rules-bash.mjs";
 import { POWERSHELL } from "./shell-lexer.mjs";
 
@@ -64,8 +64,9 @@ const passes = (cmd, c = ctx()) => expect(checkBash(cmd, c), `expected a pass fo
 /** The branches of a sync, `master` into a release branch, and of one with its conflicts resolved (#2113). */
 const SYNC = { headRefName: "master", baseRefName: "release/3.2", isCrossRepository: false };
 const RESOLVED = { ...SYNC, headRefName: "sync/master-into-3.2" };
-/** The check that only a pull request's own run reports. */
-const PR_RUN = { __typename: "CheckRun", name: PR_RULES_JOB, status: "COMPLETED", conclusion: "SUCCESS" };
+/** The head's test runs, newest first, with the one that tested pull request 7's merge into SYNC's base. */
+const TESTED = { title: testRunName(7, SYNC.baseRefName), status: "completed", conclusion: "success" };
+const testRuns = (...runs) => ({ testRuns: () => ({ ok: true, runs }) });
 
 describe("gh pr merge", () => {
   const head = "1111111111111111111111111111111111111111";
@@ -103,7 +104,7 @@ describe("gh pr merge", () => {
     passes(`gh pr merge 7 --squash --match-head-commit ${head}`, c);
     passes(`gh pr merge 7 --squash --match-head-commit=${head}`, c);
     // Syncs too, and the pin is one problem among the others, never a pass on its own.
-    const release = ctx({ prView: () => ({ ...green(), ...SYNC, statusCheckRollup: [PR_RUN] }) });
+    const release = ctx({ prView: () => ({ ...green(), ...SYNC }), ...testRuns(TESTED) });
     expect(deny("gh pr merge 7 --merge", release)).toContain(add);
     const red = ctx({ prView: () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED" }) });
     expect(deny(`gh pr merge 7 --squash --match-head-commit ${head}`, red)).toMatch(/REVIEW_REQUIRED/);
@@ -131,9 +132,9 @@ describe("gh pr merge", () => {
   it.each([
     ["a sync", SYNC],
     ["a resolved sync", RESOLVED],
-    ["a merge of another release branch", { ...SYNC, headRefName: "release/3.1" }],
+    ["a merge of another release branch", { ...SYNC, headRefName: "sync/3.1-into-3.2" }],
   ])("takes %s with --merge or -m, and refuses --squash, --rebase, -r or no method", (_, branches) => {
-    const sync = ctx({ prView: () => ({ ...green(), ...branches, statusCheckRollup: [PR_RUN] }) });
+    const sync = ctx({ prView: () => ({ ...green(), ...branches }), ...testRuns(TESTED) });
     for (const method of ["--squash", "--rebase", "-r", "--merge --rebase"])
       expect(deny(`gh pr merge 7 ${method}`, sync), method).toMatch(
         /regular merge \(--merge\), never a squash or a rebase/,
@@ -143,33 +144,59 @@ describe("gh pr merge", () => {
     );
     expect(deny("gh pr merge 7 -d", sync)).toMatch(/add `--merge`/);
     for (const method of ["--merge", "-m"]) passes(`gh pr merge 7 ${method} --match-head-commit ${head}`, sync);
-    // A resolved sync's branch is done with; `master` and a release branch are not.
+    // A resolved sync's branch is done with; `master` is not.
     for (const method of ["-dm", "--merge --delete-branch"]) {
       const command = `gh pr merge 7 ${method} --match-head-commit ${head}`;
-      if (branches === RESOLVED) passes(command, sync);
-      else expect(deny(command, sync), method).toMatch(/would delete `(master|release\/3\.1)`/);
+      if (branches !== SYNC) passes(command, sync);
+      else expect(deny(command, sync), method).toMatch(/would delete `master`/);
     }
   });
   it("asks no review of a sync, but its checks, and an answer to a review that asked for changes (#2113)", () => {
     const merge = `gh pr merge 7 --merge --match-head-commit ${head}`;
     const sync = (over = {}, branches = SYNC) => {
-      const pr = { ...green(), reviewDecision: "", reviews: [], statusCheckRollup: [PR_RUN], ...branches, ...over };
-      return ctx({ prView: () => pr });
+      const pr = { ...green(), reviewDecision: "", reviews: [], ...branches, ...over };
+      return ctx({ prView: () => pr, ...testRuns(TESTED) });
     };
     passes(merge, sync());
     expect(deny(merge, sync({ reviewDecision: "CHANGES_REQUESTED" }))).toMatch(/a review asked for changes/);
-    const red = [PR_RUN, { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "FAILURE" }];
+    const red = [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "FAILURE" }];
     expect(deny(merge, sync({ statusCheckRollup: red }))).toMatch(/not green: Tests/);
     expect(deny(merge, sync({ statusCheckRollup: [] }))).toMatch(/no checks reported/);
-    // master's own push run is green on that head whether or not the merge was ever tested.
-    expect(deny(merge, sync({ statusCheckRollup: green().statusCheckRollup }))).toMatch(
-      /no check has run on the merge/,
-    );
     expect(deny(merge, sync({ mergeStateStatus: "DIRTY" }))).toMatch(/resolved on the branch `sync\/master-into-3\.2`/);
     // The resolution is new, so it is reviewed; and a fork's `master` is anybody's.
     expect(deny(merge, sync({}, RESOLVED))).toMatch(/REVIEW_REQUIRED, not APPROVED/);
     for (const isCrossRepository of [true, undefined])
       expect(deny(merge, sync({ isCrossRepository }))).toMatch(/feature\/fix PRs are squash-merged.*REVIEW_REQUIRED/);
+  });
+  // Its head is master's own commit, so green checks there may be master's push run's or another pull request's.
+  it("takes a sync only when the tests ran for this pull request into this base (#2113)", () => {
+    const merge = `gh pr merge 7 --merge --match-head-commit ${head}`;
+    const sync = (over) => ctx({ prView: () => ({ ...green(), ...SYNC }), ...over });
+    const run = (over) => ({ ...TESTED, ...over });
+    passes(merge, sync(testRuns(run({ title: "x" }), TESTED, run({ conclusion: "failure" }))));
+    for (const title of [testRunName(8, "release/3.2"), testRunName(7, "release/3.1"), testRunName(77, "release/3.2")])
+      expect(deny(merge, sync(testRuns(run({ title })))), title).toMatch(/no run "Tests of #7 into release\/3\.2"/);
+    expect(deny(merge, sync(testRuns()))).toMatch(/no tests have run on the merge itself/);
+    expect(deny(merge, sync(testRuns(run({ conclusion: "failure" }), TESTED)))).toMatch(/is failure, not green/);
+    expect(deny(merge, sync(testRuns(run({ status: "queued", conclusion: null }))))).toMatch(/is queued, not green/);
+    expect(deny(merge, sync({ testRuns: () => ({ ok: false, reason: "gh said no" }) }))).toMatch(/unknown: gh said no/);
+    expect(deny(merge, sync({ testRuns: undefined }))).toMatch(/not read/);
+  });
+  it("refuses a release branch's own pull request into another, and a misnamed sync branch, naming the one to use (#2113)", () => {
+    const into = (over) => ctx({ prView: () => ({ ...green(), ...SYNC, ...over }) });
+    for (const method of ["--merge", "--squash", "--merge --admin"]) {
+      const command = `gh pr merge 7 ${method} --match-head-commit ${head}`;
+      expect(deny(command, into({ headRefName: "release/3.1" })), method).toMatch(
+        /would delete `release\/3\.1` after the merge.*`sync\/3\.1-into-3\.2`/,
+      );
+      expect(deny(command, into({ headRefName: "sync/3.1" })), method).toMatch(/no sync branch of release\/3\.2/);
+    }
+  });
+  it("never deletes a release branch, whatever it is merged into", () => {
+    const pr = { ...green(), headRefName: "release/3.2", baseRefName: "feature/1-x" };
+    const c = ctx({ prView: () => pr });
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, c);
+    expect(deny(`gh pr merge 7 --squash -d --match-head-commit ${head}`, c)).toMatch(/would delete `release\/3\.2`/);
   });
   it("squashes an ordinary fix into a release branch, with its review", () => {
     const fix = (over) => ctx({ prView: () => ({ ...green(), baseRefName: "release/3.2", ...over }) });
@@ -182,7 +209,7 @@ describe("gh pr merge", () => {
   // or an `--admin` gh never applies.
   it("reads a boolean flag's attached value as gh does", () => {
     const feature = ctx({ prView: green });
-    const release = ctx({ prView: () => ({ ...green(), ...SYNC, statusCheckRollup: [PR_RUN] }) });
+    const release = ctx({ prView: () => ({ ...green(), ...SYNC }), ...testRuns(TESTED) });
     const pin = `--match-head-commit ${head}`;
     for (const command of [
       `gh pr merge 7 --squash=false ${pin}`,
