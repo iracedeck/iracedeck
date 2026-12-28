@@ -27,6 +27,7 @@
     "@iracedeck/icon-composer": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/settings": "workspace:*",
+    "@iracedeck/sim-contract": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {

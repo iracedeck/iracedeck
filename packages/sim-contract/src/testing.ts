@@ -1,0 +1,116 @@
+/**
+ * Test support for every sim's package (#714); never imported by production
+ * code. Reached as `@iracedeck/sim-contract/testing`. Nothing here imports
+ * `vitest`: each check returns what is wrong, and a test expects none.
+ */
+import type { SimRouteTable } from "./commander.js";
+import { SIM_INTENTS } from "./intents.js";
+import { STATE_FIELDS } from "./state-fields.js";
+import type { SimStateSource } from "./state-source.js";
+import type { CarState, SimState } from "./state.js";
+
+/** What a sim's route table gets wrong: an intent with no answer, or a binding the settings don't know. */
+export function routeTableProblems(table: SimRouteTable, isKnownBinding: (key: string) => boolean): string[] {
+  const listed = new Set<string>(SIM_INTENTS);
+  const extra = Object.keys(table).filter((intent) => !listed.has(intent));
+
+  return [
+    ...extra.map((intent) => `"${intent}" is no intent`),
+    ...SIM_INTENTS.flatMap((intent) => {
+      const route = table[intent] as SimRouteTable[typeof intent] | undefined;
+
+      if (!route) return [`"${intent}" has no answer`];
+
+      return route.method === "binding" && !isKnownBinding(route.binding)
+        ? [`"${intent}" names the binding "${route.binding}", which the settings don't know`]
+        : [];
+    }),
+  ];
+}
+
+/**
+ * What a state gets wrong: something not frozen, a field the contract has and
+ * the state lacks or the other way round, or a value a reader must never see
+ * (`undefined`, `NaN`, an infinity).
+ */
+export function stateProblems(state: SimState): string[] {
+  const problems: string[] = [];
+  const paths = new Set<string>(Object.keys(STATE_FIELDS));
+  const seen = new Set<string>();
+
+  if (!Object.isFrozen(state)) problems.push("the state is not frozen");
+
+  for (const [group, fields] of Object.entries(state) as [string, object][]) {
+    if (!Object.isFrozen(fields)) problems.push(`"${group}" is not frozen`);
+
+    for (const [field, value] of Object.entries(fields)) {
+      const path = `${group}.${field}`;
+
+      seen.add(path);
+
+      if (!paths.has(path)) problems.push(`"${path}" is not in the contract`);
+
+      if (value === undefined || (typeof value === "number" && !Number.isFinite(value))) {
+        problems.push(`"${path}" is ${String(value)}, not a value or null`);
+      }
+    }
+  }
+
+  return [...problems, ...[...paths].filter((path) => !seen.has(path)).map((path) => `"${path}" is missing`)];
+}
+
+/**
+ * What a source gets wrong with its sim gone: it must say `null` rather than
+ * throw or hand out the last state. Call it with the sim's telemetry ended.
+ */
+export function goneSourceProblems(source: SimStateSource): string[] {
+  try {
+    return source.current() === null ? [] : ["the state is not null with no sim"];
+  } catch (error) {
+    return [`reading the state with no sim threw: ${String(error)}`];
+  }
+}
+
+/** A state source a test drives. */
+export interface FakeStateSource extends SimStateSource {
+  /** Replaces the state and tells every listener, as one update of a sim does. `null` is the sim gone. */
+  set(next: SimState | null): void;
+  /** How many are listening. */
+  listenerCount(): number;
+}
+
+/** A car with nothing on it but what `values` names. */
+export function carState(values: Partial<CarState> = {}): CarState {
+  return Object.freeze({
+    tractionControl1: null,
+    tractionControl2: null,
+    tractionControl3: null,
+    tractionControl4: null,
+    ...values,
+  });
+}
+
+/** A source that holds what the test gives it. */
+export function createFakeStateSource(initial: SimState | null = null): FakeStateSource {
+  const listeners = new Set<() => void>();
+  let state = initial;
+
+  return {
+    current: () => state,
+    subscribe: (listener) => {
+      const own = (): void => listener();
+
+      listeners.add(own);
+
+      return () => {
+        listeners.delete(own);
+      };
+    },
+    set: (next) => {
+      state = next;
+
+      for (const listener of [...listeners]) listener();
+    },
+    listenerCount: () => listeners.size,
+  };
+}
