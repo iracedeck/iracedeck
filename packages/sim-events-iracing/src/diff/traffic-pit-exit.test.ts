@@ -768,6 +768,19 @@ describe("diffTrafficPitExit", () => {
       expect(h.emitted).toEqual([APPROACHING]);
     });
 
+    it("comes before the call of a player who reached the call point untimed and rolled back out of the lead", () => {
+      const curves = createTrafficArrivalState();
+      const h = harness({ landmarks: CURVE_LANDMARKS, curves });
+
+      h.depart(at(FAR_STALL, 1), farStall);
+      h.after(TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS, at(0.12, 1));
+      expect(h.emitted).toEqual([]);
+
+      curves.curves = learnedCurves().curves;
+      h.after(TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS, at(APPROACH_PCT - 0.01, 1));
+      expect(h.emitted).toEqual([APPROACHING, "traffic.pitExit"]);
+    });
+
     it("does not come past the end of the blend, where the exit only ends", () => {
       const h = harness({ landmarks: null });
 
