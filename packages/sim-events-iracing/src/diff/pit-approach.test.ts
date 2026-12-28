@@ -9,6 +9,7 @@
  * across the 10 s cooldown.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { NO_PIT_ENTRY_SIGNS, type PitEntrySigns } from "@iracedeck/track-data";
 import { describe, expect, it } from "vitest";
 
 import { createPitApproachState, type PitApproachState } from "../state.js";
@@ -18,6 +19,11 @@ import { diffPitApproach, PIT_APPROACH_COOLDOWN_MS } from "./pit-approach.js";
 const TRACK_M = 4000;
 /** Where the approach zone starts, as a lap fraction. */
 const ZONE = 0.9;
+
+/** A track whose zone nobody clips. */
+const AT_ZONE_EDGE: PitEntrySigns = { atZoneEdge: true, slowing: false };
+/** A clipped zone, and the driver slowing for the pits. */
+const SLOWING: PitEntrySigns = { atZoneEdge: false, slowing: true };
 
 /** Where the player's car is on a tick. */
 type Place = "track" | "grass" | "zone" | "pitRoad" | "stall" | "garage";
@@ -40,11 +46,11 @@ class Drive {
   constructor(
     readonly trackType: TrackType = TrackType.RoadCourse,
     readonly trackLengthM: number | null = TRACK_M,
-    readonly zoneClipped = true,
+    readonly signs: PitEntrySigns = NO_PIT_ENTRY_SIGNS,
   ) {}
 
   /** One tick at `place` at `ms`, `metres` past the zone's start; returns whether an unconfirmed approach is open. */
-  at(ms: number, place: Place, metres = 0): boolean {
+  at(ms: number, place: Place, metres = 0, signs = this.signs): boolean {
     return diffPitApproach(
       this.slice,
       {
@@ -57,7 +63,7 @@ class Drive {
       } as unknown as TelemetryData,
       this.trackType,
       this.trackLengthM,
-      this.zoneClipped,
+      signs,
       ms,
       () => this.calls.push(ms),
     );
@@ -269,7 +275,7 @@ describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
       { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack, LapDistPct: ZONE + 40 / TRACK_M } as TelemetryData,
       TrackType.RoadCourse,
       TRACK_M,
-      true,
+      NO_PIT_ENTRY_SIGNS,
       1800,
       () => car.calls.push(1800),
     );
@@ -288,7 +294,7 @@ describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
       { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack } as TelemetryData,
       TrackType.RoadCourse,
       TRACK_M,
-      true,
+      NO_PIT_ENTRY_SIGNS,
       2000,
       () => car.calls.push(2000),
     );
@@ -394,7 +400,7 @@ describe("diffPitApproach: a dirt oval (#634)", () => {
 
 describe("diffPitApproach: where no car clips the zone (#1728)", () => {
   const unclipped = (): Drive => {
-    const car = new Drive(TrackType.RoadCourse, TRACK_M, false);
+    const car = new Drive(TrackType.RoadCourse, TRACK_M, AT_ZONE_EDGE);
 
     car.at(0, "track");
 
@@ -495,7 +501,7 @@ describe("diffPitApproach: where no car clips the zone (#1728)", () => {
       { OnPitRoad: false, PlayerCarInPitStall: true, PlayerTrackSurface: TrkLoc.AproachingPits } as never,
       TrackType.RoadCourse,
       TRACK_M,
-      false,
+      AT_ZONE_EDGE,
       1000,
       () => car.calls.push(1000),
     );
@@ -518,5 +524,65 @@ describe("diffPitApproach: where no car clips the zone (#1728)", () => {
     placed.at(1000, "garage");
     placed.at(2000, "zone");
     expect(placed.calls).toEqual([]);
+  });
+});
+
+describe("diffPitApproach: slowing for the pits in a clipped zone (#2066)", () => {
+  it("is called on the tick the car slows in the zone, once, and not again at the line", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone");
+    expect(car.at(1500, "zone", 20, SLOWING)).toBe(true);
+    car.at(1600, "zone", 25, SLOWING);
+    car.at(3000, "pitRoad", 80, SLOWING);
+
+    expect(car.calls).toEqual([1500]);
+  });
+
+  it("is called on the first tick in the zone when the car is already slowing", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone", 0, SLOWING);
+
+    expect(car.calls).toEqual([1000]);
+  });
+
+  it("is never called before the zone, nor within 20 s of leaving pit road", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "track", -20, SLOWING);
+    expect(car.calls).toEqual([]);
+
+    car.at(2000, "pitRoad", 80);
+    car.at(3000, "track", 300);
+    expect(car.calls).toEqual([2000]);
+
+    // Past the cooldown, inside the rejoin wait.
+    car.at(20_000, "zone", 0, SLOWING);
+    expect(car.calls).toEqual([2000]);
+  });
+
+  it("keeps the 10 s cooldown", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    car.at(1000, "zone", 0, SLOWING);
+    car.at(2000, "track", 60);
+    car.at(5000, "zone", 0, SLOWING);
+
+    expect(car.calls).toEqual([1000]);
+  });
+
+  it("leaves everything but the call to the confirmation", () => {
+    const car = new Drive();
+
+    car.at(0, "track");
+    expect(car.at(1000, "zone", 0, SLOWING)).toBe(true);
+    expect(car.slice.alertFired).toBe(false);
+    expect(car.at(2000, "zone", 120, SLOWING)).toBe(false);
+    expect(car.slice.alertFired).toBe(true);
   });
 });

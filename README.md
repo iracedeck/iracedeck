@@ -117,7 +117,7 @@ packages/
   iracing-sdk/                 TypeScript SDK: telemetry, session info, broadcast commands
   event-bus/                   Typed pub/sub with the canonical sim-event catalog (sim- and audio-agnostic)
   sim-events-iracing/          The iRacing translator (SDK ticks to bus events) and the replay recorder
-  track-data/                  Bundled Lovely Sim Racing corner markers; the pit-lane landmark and fuel lap models
+  track-data/                  Bundled Lovely Sim Racing corner markers; the pit-lane landmark, pit entry and fuel lap models
   race-model/                  The race around the player: gaps and their trends, for any sim
   sim-contract/                What the deck and a sim agree on: the neutral state and the commands a driver can give
 
@@ -179,7 +179,7 @@ packages/
 | `@iracedeck/iracing-sdk` | TypeScript SDK: `SDKController`, session YAML and the broadcast `Commands` |
 | `@iracedeck/event-bus` | Typed pub/sub with the canonical sim-event catalog; depends on no simulator SDK |
 | `@iracedeck/sim-events-iracing` | The iRacing translator, from SDK ticks to bus events, the replay recorder, and the canonical live race order |
-| `@iracedeck/track-data` | Bundled corner markers from Lovely Sim Racing, keyed by track name, and the pure models of the pit-lane landmarks and fuel laps learned from live telemetry |
+| `@iracedeck/track-data` | Bundled corner markers from Lovely Sim Racing, keyed by track name, and the pure models of the pit-lane landmarks, the player's pace past the pit entry and the fuel laps learned from live telemetry |
 | `@iracedeck/race-model` | The race around the player, worked out the same way for any sim: gaps between cars, their trends and when a gap can be trusted |
 | `@iracedeck/sim-contract` | What the deck and a sim agree on: the neutral state a sim fills, the commands a driver can give, and how a sim says it carries each one out |
 | **Audio and the Race Engineer** | |

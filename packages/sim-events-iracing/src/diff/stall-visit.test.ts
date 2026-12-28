@@ -17,6 +17,7 @@
  * module too: they hand `diffTireWear` the visit resolved here.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { NO_PIT_ENTRY_SIGNS } from "@iracedeck/track-data";
 import { describe, expect, it } from "vitest";
 
 import { createInitialState, createStallVisitState, type StallVisitState } from "../state.js";
@@ -390,7 +391,7 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): StallVisit[] {
       tick,
       TrackType.RoadCourse,
       null,
-      true,
+      NO_PIT_ENTRY_SIGNS,
       i * 1000,
       (e) => pending.push(e),
     );

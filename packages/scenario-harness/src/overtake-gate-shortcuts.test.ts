@@ -317,7 +317,12 @@ describe("the car an overtake, gap or position shortcut leaves on track changes 
     for (const name of ALL_EVENT_NAMES) {
       if (name === "driver.firstOnTrack") continue;
 
-      bus.subscribe(name, (ev) => events.push(`${ev.event} ${JSON.stringify(ev.data)}`));
+      // A fuel lap and a learned landmark carry the wall clock, which is another one in every run.
+      bus.subscribe(name, (ev) =>
+        events.push(
+          `${ev.event} ${JSON.stringify(ev.data, (key, value) => (key === "endedAt" || key === "at" ? "then" : value))}`,
+        ),
+      );
     }
 
     press(controller, shortcut);
