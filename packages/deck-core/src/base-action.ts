@@ -1046,8 +1046,11 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   async onWillAppear(ev: IDeckWillAppearEvent<T>): Promise<void> {
     const settings = ev.payload.settings as Record<string, unknown>;
 
-    this.closeView(ev.action.id);
-    this.contextSettings.appear(ev);
+    // One that reaches here after its appearance ended (#1824) has no view to draw.
+    const isCurrent = this.contextSettings.appear(ev);
+
+    if (isCurrent) this.closeView(ev.action.id);
+
     this.effectiveSettingsChannel.appear(ev.action.id);
     this.logDeprecationMatches(ev.action, settings);
 
@@ -1071,7 +1074,8 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.syncTitleTemplateTracking(ev.action.id, settings);
 
     // After the stamp, whose write can add settings the key is drawn with.
-    this.openView(ev);
+    if (isCurrent) this.openView(ev);
+
     await stamp;
   }
 
@@ -1209,6 +1213,10 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * Subclasses should call `super.onWillDisappear(ev)` if they override this.
    */
   async onWillDisappear(ev: IDeckWillDisappearEvent<T>): Promise<void> {
+    // One that reaches here after the next appearance began (#1824): what is
+    // kept for the context is that appearance's.
+    if (!this.contextSettings.disappear(ev)) return;
+
     this.flagOverlayContexts.delete(ev.action.id);
     this.flagOverlayActive.delete(ev.action.id);
     this.cleanupFlagSubscriptionIfUnneeded();
@@ -1216,7 +1224,6 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.closeView(ev.action.id);
     this.contexts.delete(ev.action.id);
     this.dialFrames.delete(ev.action.id);
-    this.contextSettings.disappear(ev);
     this.effectiveSettingsChannel.disappear(ev.action.id);
     this.logger.debug(`onWillDisappear: removed context ${ev.action.id}, remaining=${this.contexts.size}`);
   }

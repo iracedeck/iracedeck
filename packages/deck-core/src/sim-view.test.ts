@@ -480,6 +480,29 @@ describe("a view that goes wrong", () => {
     expect(key.images.map(shownOf)).toEqual([{ value: 5 }]);
   });
 
+  it("keeps the view of a newer appearance when the disappear of the one before comes late", async () => {
+    const key = device("a");
+    const action = new ViewAction();
+    const ended = { hasAppearanceEnded: () => true };
+
+    await appear(action, key);
+    await action.onWillDisappear({ ...eventOf(key.context, {}), ...ended } as IDeckWillDisappearEvent<Raw>);
+    await update({ tractionControl1: 6 });
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(key.images.map(shownOf)).toEqual([{ value: 5 }, { value: 6 }]);
+  });
+
+  it("opens no view for an appear that comes after its own disappear", async () => {
+    const key = device("a");
+
+    await new ViewAction().onWillAppear({ ...eventOf(key.context, {}), hasAppearanceEnded: () => true });
+    await update({ tractionControl1: 6 });
+
+    expect(key.images).toEqual([]);
+    expect(source.listenerCount()).toBe(0);
+  });
+
   it("warns once of an onState that keeps failing while the key draws, and of a drawing that fails after", async () => {
     const logger = spyLogger();
     const key = device("a");
