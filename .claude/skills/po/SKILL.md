@@ -71,13 +71,22 @@ Planning against the deck hosts: check each in the rule it names rather than rec
 - Dials: press is cross-platform; long press and push+turn exist only on Elgato (`encoders-and-touchscreen.md`).
 - A selector is labelled "Mode" (`terminology-and-refs.md`); settings are zod with `z.coerce` (`stream-deck-actions.md`).
 - Key icons are 144x144 templates with colour slots and must be distinguishable from similar ones (`icons.md`).
-- Name the affected artifacts in the issue (`build-and-commit.md` *Issues*): all plugins, website, changelog, action docs, skills, rules.
+- Name the affected artifacts in the issue (`file-issue` skill, *Affected artifacts*): all plugins, website, changelog, action docs, skills, rules.
 
 ## Starting an issue lead
 
 Start one when a slot is free and the next issue in order has its spec (or is exempt), **every issue it depends on has merged** (its lead branches from `origin/master`, which must already hold them), and no running lead's issue touches the same files or the same package unless you know their files are disjoint. If the next issue fails either check, take the first later one that passes, or wait. A slot is held from start until the lead reports `ready-to-test` (an epic lead's until its epic closes); testing, review and merge hold none.
 
 Nothing else limits how many issues wait for Niklas's test: a lead at `ready-to-test` frees its slot, so only judgement keeps untested branches from piling up and drifting from `master`. There is no fixed limit (he removed one on 2026-11-01, #1569): when the test sheet holds more cards than he is getting through, ask him before starting more.
+
+Make its worktree first, from the `master` checkout, so the session can start inside it: only then do the tree's path-scoped rules and package `CLAUDE.md` files load (#2112).
+
+```bash
+git fetch origin
+git worktree add ../ir-<n> -b <type>/<n>-<short-description> origin/master
+```
+
+Branch naming: `build-and-commit.md`. The hook moves the card to `In progress`; if it reports it could not, make the move with its helper.
 
 Load `mcp__ccd_session__start_session` with ToolSearch (`select:mcp__ccd_session__start_session`), then:
 
@@ -86,6 +95,7 @@ Load `mcp__ccd_session__start_session` with ToolSearch (`select:mcp__ccd_session
   "initiation": "user_asked",
   "context": "fresh",
   "use_worktree": false,
+  "cwd": "<absolute path of ../ir-<n>>",
   "name": "ir-<n>",
   "title": "#<n> <issue title>",
   "background": "<why this issue now, what it depends on, which sibling issues touch nearby files, anything Niklas has decided about it>",
@@ -93,13 +103,13 @@ Load `mcp__ccd_session__start_session` with ToolSearch (`select:mcp__ccd_session
 }
 ```
 
-Keep the brief to what the issue, the spec and the skill do not already say. If the call is refused or comes back as a card (a turn woken only by other sessions' notes), tell Niklas the card is waiting for his click; do not work around it.
+Keep the brief to what the issue, the spec and the skill do not already say. If the call is refused or comes back as a card (a turn woken only by other sessions' notes), tell Niklas the card is waiting for his click; do not work around it. The app may ask him to trust the new folder. If it refuses `cwd`, tell him, and never start the lead in the `master` checkout instead: there it works without the rules.
 
 ## Epics
 
 An epic (#1920; `issue-workflow.md` *Epics*, design record `docs/superpowers/specs/2026-12-06-issue-1920-epics-and-work-items.md`) gets an epic lead, and each of its Work Items a Work Item lead. You start both, since you own the cap; the epic lead starts nobody.
 
-- **The epic lead.** Start it like an issue lead, named `ir-<epic>` although it makes no worktree, with the prompt `Epic #<n>. Follow the issue-lead skill as an epic lead (epic-lead.md). PO address: <yours>.` It holds a slot until the epic closes, and its Work Items can only run in slots beside it, so epic leads must never fill the cap: start one only when, with it running, at least one slot is left that no other epic lead's startable Work Item is waiting for. While an epic lead runs, its next startable Work Item takes the next free slot ahead of a new issue or epic. At a cap of 1 no epic fits: tell Niklas, and run it only once he raises the cap. It drafts the epic spec and sends it as `amend-spec`, which you commit and push as in *Specs*, after the architect's read; it proposes the Work Items as `propose-issue`, which go to Niklas like any proposal and, once he approves, are filed as the epic's sub-issues (`file-issue` skill).
+- **The epic lead.** Start it like an issue lead, named `ir-<epic>` although it has no worktree and no `cwd`, with the prompt `Epic #<n>. Follow the issue-lead skill as an epic lead (epic-lead.md). PO address: <yours>.` It holds a slot until the epic closes, and its Work Items can only run in slots beside it, so epic leads must never fill the cap: start one only when, with it running, at least one slot is left that no other epic lead's startable Work Item is waiting for. While an epic lead runs, its next startable Work Item takes the next free slot ahead of a new issue or epic. At a cap of 1 no epic fits: tell Niklas, and run it only once he raises the cap. It drafts the epic spec and sends it as `amend-spec`, which you commit and push as in *Specs*, after the architect's read; it proposes the Work Items as `propose-issue`, which go to Niklas like any proposal and, once he approves, are filed as the epic's sub-issues (`file-issue` skill).
 - **A Work Item lead.** Start it under the rules for an issue lead (*Starting an issue lead*: a free slot, every Work Item it depends on merged), reading those dependencies off the epic spec, with the prompt `Issue #<wi>, Work Item of epic #<epic> (<kind>). Follow the issue-lead skill. PO address: <the epic lead's session name>.` It holds a slot until `ready-to-test`, as an issue lead does. Its end-of-turn notes reach you too, because you started it: act on a Work Item's states only as its epic lead relays them, and send it anything through its epic lead. A flag's clean-up Work Item, worked after its epic has closed, gets an ordinary issue lead with your address.
 - **Order.** The epic spec holds its Work Items' order: the interfaces first, the rest in parallel once those have merged. Keep them in `Next` in that order, placed among the milestone's other issues by the usual criteria; the epic lead changes the order only by amending the spec.
 - **Testing by kind.** A complete slice, and the Work Item that turns a flag on, joins the integration build and gets a card on the test sheet. Groundwork and a flagged slice get neither: their `qa` agent verifies them, and you record the pass as for dev tooling (*The integration build*, step 6). A clip or icon one of them adds is still approved on its review page when it is made.
@@ -157,7 +167,7 @@ When the message needs him and this turn was woken by a session's note rather th
 3. On a conflict it aborts and names the branch and what it met. Rebuild without that branch if Niklas wants the rest tested now, and send the conflicting leads the files: the later one rebases once the earlier merges, or they split the change through you. Never resolve it in the integration tree.
 4. Put each issue's script from its lead on the test sheet (below) as its card, in test order, and send Niklas the sheet's card numbers for this build rather than the steps again.
 5. Relay each verdict to its lead with the sha it passed at, and record it as a comment on the issue, `Manual test: passed at <full sha>` or `Manual test: failed at <full sha>: <what failed>`, so a resume knows what was tested. A failed issue is fixed in its own worktree and joins the next build; issues that passed are not retested unless the fix touched what they changed.
-6. A dev-tooling issue (`issue-workflow.md` step 8) joins no build: its lead's `qa` agent ran the script. When its `ready-to-test` carries the per-step evidence, check every step is PASS at the reported sha (a FAIL or BLOCKED step goes back to the lead), record `Manual test: passed at <full sha> (agent-run)` on the issue, tell the lead to open the PR, and tell Niklas in one line. An issue that also changes something he sees or hears joins a build for that part and keeps its card on the test sheet: record its agent-run pass, but send the lead to the PR only once he has passed the rest.
+6. A dev-tooling issue (`issue-lead` skill, step 8) joins no build: its lead's `qa` agent ran the script. When its `ready-to-test` carries the per-step evidence, check every step is PASS at the reported sha (a FAIL or BLOCKED step goes back to the lead), record `Manual test: passed at <full sha> (agent-run)` on the issue, tell the lead to open the PR, and tell Niklas in one line. An issue that also changes something he sees or hears joins a build for that part and keeps its card on the test sheet: record its agent-run pass, but send the lead to the PR only once he has passed the rest.
 
 ## The test sheet
 
@@ -180,6 +190,10 @@ After every `merged` report, in the `master` checkout:
 1. `git status --porcelain` must be empty and the branch `master`; then `git pull --ff-only`. A dirty checkout or a failed fast-forward goes to Niklas; never reset.
 2. `pnpm install`, then `pnpm build`, with no wait for his go even when a host links to `master`, reading the whole output as `build-and-commit.md` *Build verification* says. A failure is a red `master`: to Niklas.
 3. If a host links into it (`node -e "import('./scripts/claude-hooks/lib.mjs').then(m=>console.log(m.linkTargets()))"`), tell Niklas the build is ready and that loading it needs a restart, and restart it on his word (`pnpm restart:stream-deck`, or the host's `stop:` and `start:` scripts), with no prompt to confirm (#1737). Without his word in this conversation, leave the host running.
+
+## Removing a finished worktree
+
+After a lead's `done` report, once its session is closed, from the `master` checkout: `git worktree remove ../ir-<n>`, then `git branch -D <branch>`, and check that it is gone from `git worktree list`. When a deck host links into the tree, leave the tree and the link and tell Niklas.
 
 ## Finishing
 

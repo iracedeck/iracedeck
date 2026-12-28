@@ -5,11 +5,11 @@ description: Use when working on this repository in a claude.ai project thread (
 
 # Working on an issue in a cloud thread
 
-The workflow is the one in `.claude/rules/issue-workflow.md`, with the same gates; the mechanics of each step are in the `issue-lead` skill. This skill is only what differs in the cloud (#2004). The thread's own instructions (which branch to push, who to ask) win over both.
+The workflow is the one in `.claude/rules/issue-workflow.md`, with the same gates; the mechanics of each step are in the `issue-lead` skill, with `gates.md` and `pull-requests.md` beside it. This skill is only what differs in the cloud (#2004). The thread's own instructions (which branch to push, who to ask) win over both.
 
 ## 1. No guard runs: hold the rules yourself
 
-A project thread runs no Claude Code hook, the repository's or the user's. `scripts/cloud-setup.mjs` writes the guards into the user settings, but a thread started from that setup on 2026-12-25 was refused nothing: the hook answers when called by hand, and Claude Code does not call it. Every "the hook refuses" in the rules is therefore yours to check before the command: read the table in `hooks.md`, above all its rows on merges, PR titles, specs, filing an issue and tags.
+A project thread runs no Claude Code hook, the repository's or the user's. `scripts/cloud-setup.mjs` writes the guards into the user settings, but a thread started from that setup on 2026-12-25 was refused nothing: the hook answers when called by hand, and Claude Code does not call it. Every "the hook refuses" in the rules is therefore yours to check before the command: read `guards.md` beside this skill before your first change, above all its rows on merges, PR titles, specs, filing an issue and tags.
 
 - **An "ask" row means stop.** No prompt appears, so ask Niklas in the thread and run the command only after his answer. `issue-lead`'s `waiting-prompt`, which reports and then runs the command, does not apply.
 - **Nothing runs after an edit.** Run the generator of an edited source yourself (`scripts/CLAUDE.md`), and `pnpm generate:changelog-data` after a changelog fragment, which is its validation.
@@ -46,7 +46,10 @@ Still `../ir-<n>`, so the reviews and the role agents work unchanged. The thread
 git fetch --unshallow origin   # the clone starts shallow; plain `git fetch origin` once it is complete
 git switch --detach origin/master
 git worktree add ../ir-<n> <the thread's branch>
+cd ../ir-<n>
 ```
+
+Stay in the tree from then on: reading a file there with the Read tool loads its rules.
 
 One issue per thread and branch. Merge `origin/master` in or rebase onto it first if the branch is behind. Then `pnpm install` and `pnpm build` in the tree. Set the assignee: `gh api repos/iracedeck/iracedeck/issues/<n>/assignees -f "assignees[]=niklam"`.
 
@@ -62,7 +65,7 @@ The manual-test gate stands: Niklas tests what he can see or hear before the PR 
 gh api repos/iracedeck/iracedeck/pulls -f title="<type>(<scope>): <description> (#<n>)" -f head=<branch> -f base=master -F body=@<file>
 ```
 
-Add `no-coderabbit` in the same step as opening, when the branch qualifies (`code-review.md`), with `gh api repos/iracedeck/iracedeck/issues/<pr>/labels -f "labels[]=no-coderabbit"`. On any other PR, ask for the first review once it is open, since CodeRabbit starts none by itself: `gh api repos/iracedeck/iracedeck/issues/<pr>/comments -f body="@coderabbitai review"`. All threads share the review allowance, so where the coordinator hands out the reviews, wait for its go before asking.
+Add `no-coderabbit` in the same step as opening, when the branch qualifies (`review` skill, *PRs that skip CodeRabbit*), with `gh api repos/iracedeck/iracedeck/issues/<pr>/labels -f "labels[]=no-coderabbit"`. On any other PR, ask for the first review once it is open, since CodeRabbit starts none by itself: `gh api repos/iracedeck/iracedeck/issues/<pr>/comments -f body="@coderabbitai review"`. All threads share the review allowance, so where the coordinator hands out the reviews, wait for its go before asking.
 
 ## 5. The merge
 

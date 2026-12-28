@@ -13,7 +13,7 @@
  * write a file atomically should not take the Race Engineer's callout registry
  * and the global-settings package into its graph; and the write primitives,
  * which decide whether a user's file is written over, stay a package of their
- * own that `code-review.md` can name at `xhigh`. Node-only, zero dependencies,
+ * own that the `review` skill can name at `xhigh`. Node-only, zero dependencies,
  * sim-neutral; the primitives log nothing. Decided in
  * docs/superpowers/specs/2026-11-29-issue-1741-shared-persisted-file-primitives.md.
  */

@@ -14,7 +14,7 @@ paths:
 
 # Voice-pack releases and the website deploy
 
-How voice-pack archives are published and how every website deploy checks the voice catalog, for whoever edits the release or publish workflows and scripts, or the catalog. The release procedure is *Releasing* in `@.claude/rules/build-and-commit.md`; this file was moved out of it in #1658 to keep the always-loaded set inside its budget.
+How voice-pack archives are published and how every website deploy checks the voice catalog, for whoever edits the release or publish workflows and scripts, or the catalog. The release procedure is *Releasing* in the `release` skill; this file was moved out of it in #1658 to keep the always-loaded set inside its budget.
 
 ## Publishing the archives (#1116)
 

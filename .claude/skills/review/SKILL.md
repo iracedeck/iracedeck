@@ -1,3 +1,8 @@
+---
+name: review
+description: Use before manual testing or a pull request, whenever a branch, spec or fix is to be reviewed: which /code-review level, how to target it, the order of the reviews, who judges a declined finding, the CodeRabbit rounds, and which pull requests skip CodeRabbit.
+---
+
 # Code Review
 
 How to run `/code-review` here: which effort level to ask for, what to point it at, and what to check afterwards.
@@ -31,7 +36,7 @@ The hook refuses `--fix`, because findings are candidates rather than verdicts: 
 
 ## Always target the worktree that holds the work
 
-The hook refuses an invocation that names no `ir-<issue>` path, since the session's working directory is the `master` checkout and a bare call would review `master`'s diff. Pass the absolute path plus an explicit scope block:
+The hook refuses an invocation that names no `ir-<issue>` path, since a session can sit in the `master` checkout, where a bare call would review `master`'s diff. Pass the absolute path plus an explicit scope block:
 
 ```text
 /code-review high C:/Users/Niklas/Projects/iRaceDeck/ir-<issue>
@@ -57,7 +62,7 @@ Decided by Niklas on 2026-09-06 after #1066, whose reviews cost half of its 6.8M
 2. **A leaf task gets no review of its own.** Descriptions, prose pages, a linter nobody else consumes, rule edits: their findings surface in the full read at the end a few hours later, and their fixes were small.
 3. **Fix diffs are verified by the issue lead, never by a scoped re-review agent.** A fix round is 30–200 lines. Read the diff, run the covering tests, check the finding is gone.
 4. **The whole branch gets exactly one full read: the `/code-review`,** at the level from the table above, targeted at the worktree, report-only. It is not optional — on #1066 it found three defects no task review could see, one of which would have failed the release and one of which would have turned `master` red at every bump. But do not run a second full-branch reviewer beside it; the `superpowers` plan-execution skill's own "final review" step is that duplicate, and this rule replaces it. Two named exceptions follow it, neither a second full read by Claude: the second read (below), a different method on the kinds of diff named there, after this read's findings are applied; and the CodeRabbit CLI round (below), CodeRabbit's own review run locally after both, before the PR.
-5. **Reviewer models follow the same complexity rule as workers** (`CLAUDE.md`): a review that must weigh a claim against the code runs on `opus`; a mechanical check runs on `sonnet`; the `/code-review` picks its own.
+5. **Reviewer models follow the same complexity rule as workers** (`.claude/CLAUDE.md`): a review that must weigh a claim against the code runs on `opus`; a mechanical check runs on `sonnet`; the `/code-review` picks its own.
 
 The repo's skills and the `superpowers` plugin describe a per-task review cadence; this section overrides it for issue work here.
 
@@ -87,4 +92,4 @@ A PR is opened with `--label no-coderabbit` when every file it changes is Claude
 - `scripts/CLAUDE.md`
 - `docs/superpowers/specs/*.md`
 
-A skill's or agent's frontmatter is configuration, so such a file qualifies only while its frontmatter is unchanged, and a new or deleted one never does. Nothing else qualifies: not `.claude/settings.json`, a changelog fragment, website page, `README.md`, script or test. Never ask for a review on such a PR. The label goes on at `gh pr create`: it marks that no review is coming and keeps the PR out of the release notes. A spec pull request (`specs-and-plans.md`) needs no review beyond the one a spec gets anyway. Any other such PR's review is the `/code-review` at the level the table gives (`medium` for most prose, `xhigh` for a rule that pins a format) and the CLI round; nobody can approve it, so it merges with `--admin` as `build-and-commit.md` *Merging* says. The merge gate reads the files itself (`no-review-paths.mjs`, held to this list by its test; `hook-merge-gate.md`), so the label decides nothing there. If a later commit stops the PR qualifying, take the label off and comment `@coderabbitai review`.
+A skill's or agent's frontmatter is configuration, so such a file qualifies only while its frontmatter is unchanged, and a new or deleted one never does. Nothing else qualifies: not `.claude/settings.json`, a changelog fragment, website page, `README.md`, script or test. Never ask for a review on such a PR. The label goes on at `gh pr create`: it marks that no review is coming and keeps the PR out of the release notes. A spec pull request (`specs-and-plans.md`) needs no review beyond the one a spec gets anyway. Any other such PR's review is the `/code-review` at the level the table gives (`medium` for most prose, `xhigh` for a rule that pins a format) and the CLI round; nobody can approve it, so it merges with `--admin` as *Merging* in `pull-requests.md` beside the `issue-lead` skill says. The merge gate reads the files itself (`no-review-paths.mjs`, held to this list by its test; `hook-merge-gate.md`), so the label decides nothing there. If a later commit stops the PR qualifying, take the label off and comment `@coderabbitai review`.

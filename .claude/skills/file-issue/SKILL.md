@@ -46,15 +46,15 @@ Classify each real match:
 ### Draft
 
 - **Title:** a plain statement of the problem or the outcome, with no `feat:`-style prefix.
-- **Body:** `## Problem`, `## Goal`, `## Tasks` (checkboxes, the first one `Spec on master` when a spec is due), and `## Affected artifacts`. Name every artifact the change touches, per `build-and-commit.md` *Issues*: all three plugins, the website and a changelog fragment for user-facing work, action docs, skills, rules and `CLAUDE.md` files, and the Architecture page when packages or seams change. Say "nothing user-facing" when that is true.
-- **Labels:** `bug` or `enhancement` when user-facing, otherwise one `kind:` (`hygiene`, `dev-experience`, `research`), plus exactly one `area:` for where the work lands (`build-and-commit.md` table), plus `discord` when the issue mirrors a Discord request or bug report, `documentation` when the work is documentation, `architecture-review` when it is a follow-up of a repo-wide review in `docs/architecture/reviews/` (not of the architect agent's review of one issue), and `breaking change` when it breaks a user's setup or a published contract. `gh issue create` applies no template labels, so name them all.
+- **Body:** `## Problem`, `## Goal`, `## Tasks` (checkboxes, the first one `Spec on master` when a spec is due), and `## Affected artifacts`. Name every artifact the change touches, per *Affected artifacts* below: all three plugins, the website and a changelog fragment for user-facing work, action docs, skills, rules and `CLAUDE.md` files, and the Architecture page when packages or seams change. Say "nothing user-facing" when that is true.
+- **Labels:** `bug` or `enhancement` when user-facing, otherwise one `kind:` (`hygiene`, `dev-experience`, `research`), plus exactly one `area:` for where the work lands (*Labels* below), plus `discord` when the issue mirrors a Discord request or bug report, `documentation` when the work is documentation, `architecture-review` when it is a follow-up of a repo-wide review in `docs/architecture/reviews/` (not of the architect agent's review of one issue), and `breaking change` when it breaks a user's setup or a published contract. `gh issue create` applies no template labels, so name them all.
 - **Type** (GitHub's issue Type, a field apart from the labels): `Bug` for a `bug`, `Feature` for an `enhancement`, `Task` for a `kind:` issue with no `bug`, and `Epic` for an epic, whatever its labels.
 - **Never** a milestone or an assignee: the hook refuses both, and they are set when implementation starts. A milestone would also make the PO pick the issue up.
 - **Keep out:** private plans (the default-voice rename) and real third-party pack ids. Use neutral made-up ids in examples.
 
 ### An epic and its Work Items
 
-Work that crosses more than one seam, or would give more than one thing to test, is proposed as an epic, decided at filing (`build-and-commit.md` *Epics*, design record `docs/superpowers/specs/2026-12-06-issue-1920-epics-and-work-items.md`); a bug or a small change stays a single issue.
+Work that crosses more than one seam, or would give more than one thing to test, is proposed as an epic, decided at filing (design record `docs/superpowers/specs/2026-12-06-issue-1920-epics-and-work-items.md`); a bug or a small change stays a single issue. Each Work Item carries its own milestone and lane, as a single issue does; the epic's milestone is the release in which its feature is complete.
 
 - **The epic** is drafted like any issue, Type `Epic`: the goal and what users and we get from it. Its spec is due (below), and its epic lead completes it with the Work Items, the interfaces and the order.
 - **A Work Item** is drafted like any issue and proposed for Niklas's approval like any issue, usually by the epic lead through the PO, all of an epic's at once. Its body opens with a line naming its epic and its kind: `Work Item of epic #<epic> (groundwork | complete slice | flagged slice).` and says whether it writes the changelog fragment. Its Type follows its own labels.
@@ -101,3 +101,28 @@ Only once the proposal is approved, as approved or with his edits.
    - Commit it alone from the `master` checkout. A new spec is untracked, which `--only` cannot commit, so stage it first: `git add <spec path> && git commit --only -F <msgfile> -- <spec path>`, with the subject `docs(specs): <summary> (#<n>)`. Check that `git diff --stat origin/master...HEAD` lists only the spec, then `git push trunk master` at once (and `git fetch origin`, since that push moves only `trunk/master`; `trunk` carries the deploy key, the one way past `master`'s rules, #2011; the hook asks when the new commits hold anything but specs). Within the agent team only the PO does this; an issue lead or epic lead sends the spec to the PO instead. A session Niklas drives directly, Discord triage included, commits it itself, but only from a clean, fast-forwarded checkout, and never leaves an unpushed commit there, since the PO's `git pull --ff-only` must keep working.
    - Comment on the issue with a `blob/master/…` link and what the spec decided beyond the issue.
 7. **Report:** the issue link, its Type, the spec link if any, the board result, the links added and, for a Work Item, its epic link.
+
+## Labels
+
+Issue templates apply `bug` or `enhancement` on the website. The `type:` labels are for PRs, where they drive the release notes: never add one to an issue.
+
+Two more axes sit beside `bug` / `enhancement`, one value each, so the backlog can be sorted by what the work is and where it lands; how much it matters lives on the board (`roadmap-board.md`), not in a label. `bug` / `enhancement` keep saying "user-facing fix" / "user-facing feature"; the `kind:` axis names the work that is NOT user-facing.
+
+| Axis | Values | Who sets it |
+|------|--------|-------------|
+| `kind:` | `kind: hygiene` (housekeeping, no user-visible change: lint gaps, duplication, stale docs, renames), `kind: dev-experience` (harness, build, CI, rules, tooling for whoever works on the repo), `kind: research` (a spike ending in a decision, not a PR); omitted for user-facing work | The filer, at filing |
+| `area:` | `area: race-engineer` (Race Engineer, radar, spotter, voice packs, callouts, audio), `area: actions` (actions, dials, key icons, profiles), `area: settings` (settings window, Property Inspectors, global settings, first run), `area: website`, `area: platform` (deck-core, adapters, plugins, native addons, build and release tooling, CI, process) — the area the WORK lands in, not the one mentioned | The filer, at filing |
+
+Milestones keep saying *when*. `discord` (a mirrored Discord request), `breaking change`, `documentation` and `wontfix` are unchanged and orthogonal. The backfill over every issue, open and closed, was done on 2026-09-05; a new issue gets its `kind:` (when it has one) and `area:` at filing. Priority labels (`p1`–`p3`) existed for a few hours that day and were retired in favour of the board's lanes.
+
+`architecture-review` (2026-11-22, #1762) marks an issue filed as a follow-up of a repo-wide review in `docs/architecture/reviews/`, never one the architect agent finds reviewing a single issue's spec or branch. It goes on at filing, beside the issue's other labels (`bug` or a `kind:`, and its `area:`), never instead of them; the reviews' 38 follow-ups until then were backfilled that day.
+
+## Affected artifacts
+
+When creating issues, always include requirements for updating all affected artifacts beyond the code itself. If the change affects actions, features, or behavior described in any of these, the issue must list them:
+
+- **All plugin packages** — the shared action list in `packages/plugin-runtime/src/actions.ts` (or a host extension's extras), manifest entries, and PI templates for every applicable plugin (`iracing-plugin-stream-deck`, `iracing-plugin-mirabox`, `iracing-plugin-ulanzi`)
+- **Website** (`@iracedeck/website`) — action descriptions, feature lists, action counts, and a changelog fragment in `changelog.d/` for any user-facing change — see `.claude/rules/changelog.md`; and the developer **Architecture page** (`docs/development/architecture.md`) when the change touches package structure, the abstraction seams, data flow, or the dependency graph
+- **Action documentation** (`docs/`) — action docs, keyboard shortcut tables
+- **Skills** (`iracedeck-actions`, `iracing-telemetry`, etc.) — action/mode/sub-action listings
+- **Rules and guidance** (`.claude/rules/`, `CLAUDE.md` files) — conventions, patterns, references

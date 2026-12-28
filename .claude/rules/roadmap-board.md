@@ -13,7 +13,9 @@ paths:
 
 # The Roadmap board — how cards move
 
-The mechanics behind the lanes, for whoever edits the board helpers or the post-bash hook, or moves cards as the PO. The board's purpose, its lanes and who decides what are in *Issue labels* in `@.claude/rules/build-and-commit.md`; this file was moved out of it in #1501 to keep the always-loaded set inside its budget.
+What the board is for, its lanes, who decides what, and how a card moves: for whoever files an issue, moves cards as the PO, or edits the board helpers or the post-bash hook.
+
+**The board.** The *iRaceDeck Roadmap* project (`https://github.com/orgs/iracedeck/projects/1`, `gh project … 1 --owner iracedeck`; it replaced the user project `users/niklam/projects/1` when the repository moved to the organization on 2026-11-24, #1799) is a view over the same issues, never a second record, and it is where priority lives. Its `Status` lanes are `Backlog` (fine to sit), `Planned` (this or next release), `Next` (the agreed order, top first), `In progress` (a worktree exists — through the manual test, the PR and the merge), `Testing` (merged to `master`, its milestone still open), `Done` (shipped: a published non-pre-release carries it and its milestone is closed) and `Dropped` (closed as not planned or duplicate); every closed issue stays on it, so it is the history as well as the plan. Hooks move a card on filing, milestone, worktree and merge (below); when one could not, move it to the lane that hook sets with the helper — `node -e "import('./scripts/claude-hooks/lib.mjs').then(m=>console.log(m.setBoardStatus(<n>,'<lane>',process.cwd())))"` from the repo root — never a raw `gh project item-edit`. Which cards go into `Planned` is Niklas's call alone; an agent moves one there only on his word, never on its own judgement (#1574), but **an open issue with a milestone is never left in `Backlog`** (Niklas, 2026-11-01): moving it to `Planned` carries out that standing word. The PO keeps the order of a milestone he has planned at the top of `Next` (#1520). An issue closed WITHOUT a merged PR is moved by whoever closes it: to `Dropped`, or to `Testing` when it shipped through a commit. **`Done` is a release step, not a merge step** — see *Releasing* in the `release` skill.
 
 ## The four hook moves
 
@@ -35,6 +37,6 @@ The order inside a milestone he has planned is delegated to the PO (#1520): it k
 
 ## `Done` and the field itself
 
-`Done` is a release step, not a merge step: cutting a stable release closes its milestone and moves every card of that milestone from `Testing` to `Done` — the step and its helper call are in *Releasing* in `build-and-commit.md`.
+`Done` is a release step, not a merge step: cutting a stable release closes its milestone and moves every card of that milestone from `Testing` to `Done` — the step and its helper call are in *Releasing* in the `release` skill.
 
 The board is the `iracedeck` organization's project 1 (`BOARD` in `lib.mjs`) since the repository moved there on 2026-11-24 (#1799); the user project it replaced, `users/niklam/projects/1`, is project 1 too, so the helpers find a card from the issue's side (`boardItemForIssue`) and take it only when its project's owner is the board's as well as its number. Lanes need the `project` token scope (`gh auth refresh -s project,read:project`). Never rewrite the `Status` field's option list through the API — the hook refuses it, because `updateProjectV2Field` replaces the options and regenerates their ids, which clears every card's lane; add a lane in the UI instead.
