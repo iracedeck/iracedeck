@@ -2,6 +2,7 @@
 paths:
   - "packages/logger/**"
   - "packages/diagnostics/**"
+  - "packages/audio-service/**"
   - "packages/deck-adapter-*/**"
   - "packages/plugin-runtime/**"
 ---
