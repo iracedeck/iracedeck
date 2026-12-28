@@ -12,6 +12,8 @@ import type { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { NO_FRAME } from "@iracedeck/callout-script";
 import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 
+import type { HoldKind } from "./bus-holds.js";
+
 /**
  * Named scheduling-weight bands (issue #652). A scenario's `weight` decides
  * which fire wins a busy bus — higher always wins. Bands are conventions for
@@ -470,6 +472,15 @@ export type ScenarioContract = {
    * needs `weight` at or above the floor to play.
    */
   focusOwner?: string;
+  /**
+   * The kinds of hold this fire plays through whatever its weight (issue
+   * #2109, `bus-holds.ts`) — an exception a weight cannot express, since the
+   * line may be lighter than others the hold must keep back. It passes the
+   * hold and nothing else: the fire is still arbitrated by weight against
+   * what is playing. Code-owned, like `dropWhenCut`: not surfaced by
+   * `contracts()` or the pack reference.
+   */
+  passes?: readonly HoldKind[];
   /**
    * Family identifier — scenarios sharing a `family` preempt each other on
    * the same bus regardless of weight. Use this for groups where a new

@@ -9,6 +9,7 @@
 import type { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 
+import type { BusHold } from "./bus-holds.js";
 import type { ResolvedStep, ScenarioContext, ScenarioContract } from "./dsl.js";
 import type { PendingQueue } from "./pending-queue.js";
 
@@ -104,8 +105,8 @@ export type ResumeState = {
 
 /**
  * Per-bus execution state. Each audio bus can independently be playing a
- * scenario, holding deferred fires for replay on idle, and/or holding an
- * exclusive-focus floor. The two halves have one writer each (issue #1514):
+ * scenario, holding deferred fires for replay on idle, and/or held back by
+ * holds. The two halves have one writer each (issue #1514):
  * the bus's playing id is derived from the active fire, not stored.
  */
 export type BusState = {
@@ -115,8 +116,8 @@ export type BusState = {
   schedule: {
     /** The fires waiting to play when the bus next idles (issue #1185). */
     queue: PendingQueue<WaitingFire>;
-    /** Exclusive-focus floor (issue #652); non-owner fires need weight at or above `floor`. */
-    focus: { ownerId: string; floor: number } | null;
+    /** What holds the bus back (issue #2109), in the order placed; replaced whole, never mutated (`bus-holds.ts`). */
+    holds: readonly BusHold[];
     /**
      * Armed at a fire's finish when the finished scenario declares
      * `pendingHoldMs` and fires are waiting: the drain runs when the timer
@@ -204,7 +205,7 @@ export class BusTable implements TransportTable, BusTableView, BusTransportTable
     if (!state) {
       state = {
         transport: { active: null },
-        schedule: { queue: this.createQueue(), focus: null, holdTimer: null },
+        schedule: { queue: this.createQueue(), holds: [], holdTimer: null },
       };
       this.states.set(bus, state);
     }

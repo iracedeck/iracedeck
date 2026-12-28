@@ -1162,7 +1162,7 @@ function voiceFocusOwner(): string | null {
     .describeState()
     .buses.find((b) => b.bus === "Voice");
 
-  return voice?.focus?.ownerId ?? null;
+  return voice?.holds[0]?.owner ?? null;
 }
 
 describe("a paused sim", () => {

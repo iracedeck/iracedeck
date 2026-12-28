@@ -11,6 +11,7 @@ import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { type BusHold, HOLD_KINDS, type HoldKind, type HoldRules } from "./bus-holds.js";
 import type { ScenarioContract } from "./dsl.js";
 import { DEFAULT_FRAME, WEIGHT } from "./dsl.js";
 import {
@@ -96,7 +97,7 @@ type Harness = {
   only(...kinds: Call[0][]): Call[];
 };
 
-function harness(): Harness {
+function harness(holdRules?: HoldRules): Harness {
   const calls: Call[] = [];
   const starts: FireStart[] = [];
   const contracts = new Map<string, CompiledScenario>();
@@ -236,7 +237,7 @@ function harness(): Harness {
       },
     },
   };
-  h.scheduler = new Scheduler(logger, () => h.voice, buses, deps);
+  h.scheduler = new Scheduler(logger, () => h.voice, buses, deps, holdRules);
 
   return h;
 }
@@ -714,10 +715,10 @@ describe("the focus floor", () => {
 
     h.scheduler.releaseFocus(AudioBus.Voice, "someone-else");
     expect(h.waiting()).toEqual(["chatter"]);
-    expect(h.buses.get(AudioBus.Voice).schedule.focus).toEqual({ ownerId: "spotter", floor: 50 });
+    expect(h.buses.get(AudioBus.Voice).schedule.holds).toEqual([{ owner: "spotter", kind: "focus", floor: 50 }]);
 
     h.scheduler.releaseFocus(AudioBus.Voice, "spotter");
-    expect(h.buses.get(AudioBus.Voice).schedule.focus).toBeNull();
+    expect(h.buses.get(AudioBus.Voice).schedule.holds).toEqual([]);
     expect(h.only("takeBus")).toEqual([["takeBus", "chatter"]]);
     expect(logged("debug")).toContain('Focus released on bus 0 by "spotter"');
   });
@@ -737,6 +738,221 @@ describe("the focus floor", () => {
 
     expect(h.only("takeBus")).toEqual([["takeBus", "high"]]);
     expect(h.waiting()).toEqual(["low"]);
+  });
+});
+
+// ─── holds of several kinds ──────────────────────────────────────────────────
+
+describe("holds of several kinds (issue #2109)", () => {
+  // The scheduler ships with one kind; these stand in for the ones to come.
+  const LASTING = "lasting" as HoldKind;
+  const BRIEF = "brief" as HoldKind;
+  const RULES: HoldRules = {
+    ...HOLD_KINDS,
+    ...{
+      lasting: { endsOn: { "session changed": false, "live view left": false, "sim paused": false, "stop all": true } },
+      brief: { endsOn: { "session changed": true, "live view left": true, "sim paused": true, "stop all": true } },
+    },
+  };
+  const lasting = { owner: "exit", kind: LASTING, floor: 70 };
+  const brief = { owner: "report", kind: BRIEF, floor: 70 };
+  const V = AudioBus.Voice;
+  const CLIPS = ["ack.mp3"];
+  const holds = (h: Harness) => h.buses.get(V).schedule.holds;
+
+  it.each([
+    ["the first placed", lasting, brief],
+    ["the last placed", brief, lasting],
+  ])("two holds of different owners: lifting %s first leaves the other in the way", (_name, first, second) => {
+    const h = harness(RULES);
+    h.define({ id: "line", weight: 50, queueable: true });
+    h.scheduler.placeHold(V, lasting);
+    h.scheduler.placeHold(V, brief);
+    h.fire("line");
+
+    h.scheduler.liftHold(V, first);
+    expect(holds(h)).toEqual([second]);
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual(["line"]);
+
+    h.scheduler.liftHold(V, second);
+    expect(h.active()?.id).toBe("line");
+  });
+
+  it("one owner can have two holds of different kinds, and lifts each on its own", () => {
+    const h = harness(RULES);
+    h.scheduler.acquireFocus(V, "spotter", 70);
+    h.scheduler.placeHold(V, { ...lasting, owner: "spotter" });
+
+    h.scheduler.releaseFocus(V, "spotter");
+
+    expect(holds(h)).toEqual([{ ...lasting, owner: "spotter" }]);
+  });
+
+  it("the owner's own line passes its hold and waits under another's", () => {
+    const h = harness(RULES);
+    h.define({ id: "own", weight: 10, focusOwner: "spotter", queueable: true });
+    h.scheduler.acquireFocus(V, "spotter", 70);
+    h.scheduler.placeHold(V, lasting);
+
+    h.fire("own");
+    expect(h.waiting()).toEqual(["own"]);
+    expect(logged("debug")).toContain('Scenario "own" pending (1 of 1) — deferred (below lasting floor (exit))');
+
+    h.scheduler.liftHold(V, lasting);
+    expect(h.active()?.id).toBe("own");
+  });
+
+  describe.each([
+    ["a kind it passes", LASTING, true],
+    ["a kind it does not pass", BRIEF, false],
+  ])("under %s", (_name, kind, passes) => {
+    const hold = { owner: "someone", kind, floor: 70 };
+    const line = { id: "line", weight: 50, queueable: true, passes: [LASTING] };
+
+    it("a fire", () => {
+      const h = harness(RULES);
+      h.define(line);
+      h.scheduler.placeHold(V, hold);
+      h.fire("line");
+
+      expect(h.active()?.id).toBe(passes ? "line" : undefined);
+      expect(h.waiting()).toEqual(passes ? [] : ["line"]);
+    });
+
+    it("a waiting line, asked by the drain", () => {
+      const h = harness(RULES);
+      h.define({ id: "running", weight: 100 });
+      h.define(line);
+      h.fire("running");
+      h.fire("line");
+      h.scheduler.placeHold(V, hold);
+      h.finish();
+
+      expect(h.active()?.id).toBe(passes ? "line" : undefined);
+      expect(h.waiting()).toEqual(passes ? [] : ["line"]);
+    });
+
+    it("a key press", () => {
+      const h = harness(RULES);
+      h.scheduler.placeHold(V, hold);
+
+      expect(h.scheduler.playClips("ack", CLIPS, { weight: 50, whenBusy: "interrupt", passes: [LASTING] })).toBe(
+        passes ? "playing" : "bus-busy",
+      );
+    });
+
+    it("the preview and a `skip` clip list need a bus nothing holds", () => {
+      const h = harness(RULES);
+      h.scheduler.placeHold(V, { ...hold, floor: 1 });
+
+      expect(h.scheduler.playFramePreview("radio", 100)).toBe("bus-busy");
+      expect(h.scheduler.playClips("check", CLIPS, { weight: 50, whenBusy: "skip", passes: [LASTING] })).toBe(
+        "bus-busy",
+      );
+    });
+  });
+
+  it("a fire and the drain agree on every hold", () => {
+    const lines = [
+      { id: "plain", weight: 50 },
+      { id: "at-the-floor", weight: 70 },
+      { id: "own", weight: 50, focusOwner: "spotter" },
+      { id: "passing", weight: 50, passes: [LASTING] },
+    ];
+    const lists: BusHold[][] = [
+      [],
+      [{ owner: "spotter", kind: "focus", floor: 70 }],
+      [lasting],
+      [brief],
+      [{ owner: "spotter", kind: "focus", floor: 70 }, lasting],
+      [lasting, brief],
+    ];
+
+    for (const list of lists) {
+      for (const line of lines) {
+        const offered = harness(RULES);
+        offered.define({ ...line, queueable: true });
+        list.forEach((hold) => offered.scheduler.placeHold(V, hold));
+        offered.fire(line.id);
+
+        const drained = harness(RULES);
+        drained.define({ id: "running", weight: 100 });
+        drained.define({ ...line, queueable: true });
+        drained.fire("running");
+        drained.fire(line.id);
+        list.forEach((hold) => drained.scheduler.placeHold(V, hold));
+        drained.finish();
+
+        expect(drained.active()?.id, `${line.id} under ${JSON.stringify(list)}`).toBe(offered.active()?.id);
+        expect(drained.waiting()).toEqual(offered.waiting());
+      }
+    }
+  });
+
+  it("each event ends the holds whose kind says so, and the focus floor only at `stopAll`", () => {
+    const focus: BusHold = { owner: "spotter", kind: "focus", floor: 70 };
+    const placed = (): Harness => {
+      const h = harness(RULES);
+      [focus, lasting, brief].forEach((hold) => h.scheduler.placeHold(V, hold));
+
+      return h;
+    };
+
+    const session = placed();
+    session.scheduler.clearForContextChange("session changed");
+    expect(holds(session)).toEqual([focus, lasting]);
+    expect(logged("debug")).toContain('Brief of "report" ended on bus 0 — session changed');
+
+    const pause = placed();
+    pause.scheduler.cutForPause();
+    expect(holds(pause)).toEqual([focus, lasting]);
+
+    const stopped = placed();
+    stopped.scheduler.stopAll();
+    expect(holds(stopped)).toEqual([]);
+  });
+
+  it("a kept fire plays at a live-view exit that ended the hold in its way", () => {
+    const h = harness(RULES);
+    h.define({ id: "result", weight: 50, queueable: true, keepOnLiveViewExit: true });
+    h.scheduler.placeHold(V, brief);
+    h.fire("result");
+
+    h.scheduler.clearForContextChange("live view left");
+
+    expect(h.active()?.id).toBe("result");
+  });
+
+  it("a pause: a clip and the preview play on a free bus, a hold still bars a clip, a readout passes every hold", () => {
+    const h = harness(RULES);
+    h.define({ id: "readout", weight: 10, playsWhilePaused: true });
+    h.scheduler.cutForPause();
+
+    expect(h.scheduler.playFramePreview("radio", 100)).toBe("playing");
+    expect(h.scheduler.playClips("ack", CLIPS, { weight: 50, whenBusy: "interrupt" })).toBe("playing");
+    h.finish();
+
+    h.scheduler.placeHold(V, lasting);
+    expect(h.scheduler.playClips("ack", CLIPS, { weight: 50, whenBusy: "interrupt" })).toBe("bus-busy");
+    h.fire("readout");
+    expect(h.active()?.id).toBe("readout");
+  });
+
+  it("on a tie with the running line a clip cuts and an `interrupt` contract waits", () => {
+    const byClip = harness();
+    byClip.define({ id: "running", weight: 50 });
+    byClip.fire("running");
+    byClip.scheduler.playClips("ack", CLIPS, { weight: 50, whenBusy: "interrupt" });
+    expect(byClip.active()?.id).toBe("ack");
+
+    const byContract = harness();
+    byContract.define({ id: "running", weight: 50 });
+    byContract.define({ id: "equal", weight: 50, interrupt: true, queueable: true });
+    byContract.fire("running");
+    byContract.fire("equal");
+    expect(byContract.active()?.id).toBe("running");
+    expect(byContract.waiting()).toEqual(["equal"]);
   });
 });
 
@@ -834,7 +1050,7 @@ describe("the hold", () => {
     expect(h.calls).toEqual([["cancel", "a"]]);
     expect(h.waiting()).toEqual([]);
     expect(h.waiting(AudioBus.Background)).toEqual([]);
-    expect(h.buses.get(AudioBus.Voice).schedule.focus).toBeNull();
+    expect(h.buses.get(AudioBus.Voice).schedule.holds).toEqual([]);
     expect(h.buses.get(AudioBus.Background).schedule.holdTimer).toBeNull();
     expect(logged("debug")).toEqual([]);
   });
@@ -1763,7 +1979,7 @@ describe("a pause (issue #1759)", () => {
 
     h.scheduler.cutForPause();
 
-    expect(h.buses.get(AudioBus.Voice).schedule.focus).toEqual({ ownerId: "spotter", floor: 70 });
+    expect(h.buses.get(AudioBus.Voice).schedule.holds).toEqual([{ owner: "spotter", kind: "focus", floor: 70 }]);
   });
 
   it("refuses every fire while paused and queues none — a fresh fire, a queueable one and a heavy interrupt alike", () => {
@@ -2240,7 +2456,7 @@ describe("playsWhilePaused (issue #1759)", () => {
 
     // The completion ran inside the cut and drained the bus, but the pause
     // had already emptied the queue: the readout is not heard.
-    expect(h.buses.get(AudioBus.Voice).schedule.focus).toBeNull();
+    expect(h.buses.get(AudioBus.Voice).schedule.holds).toEqual([]);
     expect(h.calls).toEqual([["cancel", "ack"]]);
     expect(h.active()).toBeNull();
     expect(h.waiting()).toEqual([]);
@@ -2300,7 +2516,9 @@ describe("playsWhilePaused (issue #1759)", () => {
     expect(h.active()?.id).toBe("readout");
     expect(h.waiting()).toEqual([]);
     // The floor itself stays: the spotter still holds it for the resume.
-    expect(h.buses.get(AudioBus.Voice).schedule.focus).toEqual({ ownerId: "spotter", floor: WEIGHT.SAFETY });
+    expect(h.buses.get(AudioBus.Voice).schedule.holds).toEqual([
+      { owner: "spotter", kind: "focus", floor: WEIGHT.SAFETY },
+    ]);
   });
 
   it("while paused, a readout waiting for the bus under the floor passes it when the drain hands it out", () => {
