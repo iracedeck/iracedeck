@@ -66,7 +66,15 @@ import {
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
-import { type RacingClassNeighbors, readPairGap, type StandingsNeighbors } from "@iracedeck/race-model";
+import {
+  isRacingSpreadOut,
+  type RacingClassNeighbors,
+  readPairGap,
+  resetOpponentPitForReplay,
+  resetRoadCarsForReplay,
+  type RoadCars,
+  type StandingsNeighbors,
+} from "@iracedeck/race-model";
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
@@ -207,12 +215,13 @@ import {
   lapCountCrossings,
   type LeaderFinish,
   leaderWhiteCrossingIndex,
-  readLapFraction,
+  readLapProgress,
   readLeaderGapAt,
   resolveLeaderFinish,
   staysWithinLapAtChequered,
   UNKNOWN_LEADER_FINISH,
 } from "./leader-finish.js";
+import { readRaceMoment } from "./race-moment.js";
 import { calculateCanonicalRacePositions, type CanonicalOrderSource } from "./race-order.js";
 import { type ReplayRecorder, startReplayRecorder } from "./replay-recorder.js";
 import { resolveSessionDescriptor, resolveSessionKind } from "./session-descriptor.js";
@@ -239,13 +248,10 @@ import {
   resetFastestLapBaselines,
   resetFlagsForReplay,
   resetFuelCalloutBaselines,
-  resetOpponentPitForReplay,
   resetRaceDistanceForReplay,
-  resetRoadCarsForReplay,
   resetSectorTimesForReplay,
   resetStartPaceCarForReplay,
   resetTrafficArrivalMotion,
-  type RoadCars,
   type RollingStartFormation,
   type SectorLap,
   type TrackLengthState,
@@ -275,7 +281,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 86 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 87 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -2822,7 +2828,7 @@ export function resolveGapLapsRemaining(
 
   const playerCrossings = playerCrossingsToGo(telemetry, leaderIdx, leaderCrossings, player);
 
-  return Math.max(0, playerCrossings - (readLapFraction(telemetry, player.carIdx) ?? 0));
+  return Math.max(0, playerCrossings - (readLapProgress(telemetry, player.carIdx) ?? 0));
 }
 
 /**
@@ -2911,7 +2917,7 @@ function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
 
   if (completed !== 1) return completed > 1;
 
-  return (readLapFraction(telemetry, leaderIdx) ?? 0) >= LEADER_FIRST_LAP_SETTLED_PCT;
+  return (readLapProgress(telemetry, leaderIdx) ?? 0) >= LEADER_FIRST_LAP_SETTLED_PCT;
 }
 
 /**
@@ -2989,7 +2995,7 @@ function playerCrossingsToGo(
   if (player.carIdx >= 0 && player.carIdx === leaderIdx) return leaderCrossings;
 
   const leaderLapS = leaderConversionLapS(telemetry, leaderIdx);
-  const leaderPct = readLapFraction(telemetry, leaderIdx);
+  const leaderPct = readLapProgress(telemetry, leaderIdx);
   const playerLapS = player.avgLapTimeS;
   const playerLapKnown = playerLapS !== null && Number.isFinite(playerLapS) && playerLapS > 0;
 
@@ -3002,7 +3008,7 @@ function playerCrossingsToGo(
     return Math.max(1, lapCountCrossings(gap, leaderCrossings));
   }
 
-  const playerPct = readLapFraction(telemetry, player.carIdx);
+  const playerPct = readLapProgress(telemetry, player.carIdx);
 
   if (playerPct === null) return leaderCrossings;
 
@@ -3077,7 +3083,7 @@ function timeSideCrossings(
 
   if (leaderLapTimeS === null) return null;
 
-  return leaderWhiteCrossingIndex(timeRemainS, leaderLapTimeS, readLapFraction(telemetry, leaderIdx) ?? 0, 0) + 1;
+  return leaderWhiteCrossingIndex(timeRemainS, leaderLapTimeS, readLapProgress(telemetry, leaderIdx) ?? 0, 0) + 1;
 }
 
 /**
@@ -4583,11 +4589,12 @@ function handleLiveSteps(
     resolveTrackSectorsCached(self.state.trackSectors, sessionInfo, telemetry),
   );
 
-  // This tick's car progress, `null` on a tick the order steps did not run.
+  // This tick's car progress and class neighbours, `null` on a tick the order steps did not run.
   let carProgressTick: CarProgressTick | null = null;
+  let classNeighbors: StandingsNeighbors | null = null;
 
   if (order.ok) {
-    carProgressTick = handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
+    ({ carProgressTick, classNeighbors } = handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
       canonicalPositions: order.value.positions,
       orderSource: order.value.source,
       isRaceSession,
@@ -4601,7 +4608,7 @@ function handleLiveSteps(
       liveReadings,
       stallVisit: stallVisit.ok ? stallVisit.value : null,
       approachUnconfirmed,
-    });
+    }));
   }
 
   // Track-order gaps outside a race (issue #1515): the cars physically ahead
@@ -4696,10 +4703,48 @@ function handleLiveSteps(
     ),
   );
 
+  // The facts about the moment the calls below are made by (#2108), once per
+  // tick and after the steps that settle them: `diffFlags` and `diffLaps` the
+  // player's finish, `diffCaution` the phase, `diffGaps` the restart mark. On a
+  // throw there are none, and those calls say nothing this tick.
+  const moment = steps.fallbackValue("readRaceMoment", null, () => {
+    const playerProgress = carProgressTick?.progress[playerCarIdx] ?? null;
+
+    return readRaceMoment(telemetry, {
+      isRaceSession,
+      underCaution: self.state.cautionPhase !== "none",
+      tookChequered: hasPlayerFinished(self.state, telemetry),
+      startOrRestartLap: playerProgress === null ? null : isStartOrRestartLap(self.state, telemetry, playerProgress),
+    });
+  });
+
+  // The cars one place ahead and behind in class, for the briefing (issue
+  // #1117): after `diffGaps`, whose neighbours, gaps and lap rate it reads. On
+  // a tick without an order there is nobody to read, so it waits for the next.
+  steps.live("diffClassNeighbors", pending, () => {
+    if (moment === null || !order.ok) return;
+
+    diffClassNeighbors(
+      self.state.classNeighbors,
+      telemetry,
+      {
+        progressTick: isRacingSpreadOut(moment) ? carProgressTick : null,
+        playerCarIdx,
+        neighbors: classNeighbors,
+        trackLengthMeters,
+        readGap: (side) => readNeighborGap(self.state, side),
+        ratings: resolveDriverRatings(sessionInfo),
+        readFirstName: (carIdx) => getDriverFirstNameFromSessionInfo(sessionInfo, carIdx),
+      },
+      emit,
+    );
+  });
+
   // A faster class coming up behind (issue #1119): judged on the step above,
-  // so it takes this tick's answer. The caution phase is the one `diffCaution`
-  // settled earlier this tick.
+  // so it takes this tick's answer.
   steps.live("diffFasterClass", pending, () => {
+    if (moment === null) return;
+
     const playerClass = resolveCarClassId(telemetry, trafficClasses, playerCarIdx);
 
     diffFasterClass(
@@ -4709,13 +4754,9 @@ function handleLiveSteps(
         playerCarIdx,
         fasterBehind: self.state.roadCars.live?.fasterBehind ?? null,
         playerLapTime: playerClass === null ? null : (trafficClasses?.lapTimeByClass[playerClass] ?? null),
-        slowRunning: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)),
-        playerOnPitRoad: telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry),
-        // The chequered state covers the field from the leader's finish; the
-        // player races on to their own.
-        finished: isRaceSession
-          ? hasPlayerFinished(self.state, telemetry) || telemetry.SessionState === SessionState.CoolDown
-          : isPostRace(telemetry),
+        slowRunning: moment.slowRunning,
+        playerOnPitRoad: moment.playerOnPitRoad,
+        finished: moment.finished,
         carsAlongside: resolveRadarState(telemetry.CarLeftRight ?? CarLeftRight.Off) !== "clear",
         getNoticeSeconds: self.getFasterClassNoticeSeconds,
         nextCallId: () => ++self.lastFasterClassCallId,
@@ -4728,14 +4769,14 @@ function handleLiveSteps(
   // The car about to be beside the player (issue #1199): the same measurement,
   // after the faster class, whose call for one car comes before this one's.
   steps.live("diffClosingCar", pending, () => {
-    const playerProgress = carProgressTick?.progress[playerCarIdx] ?? null;
+    if (moment === null) return;
 
     diffClosingCar(
       self.state.closingCar,
       telemetry,
       {
         roadCars: self.state.roadCars.live,
-        racing: isRaceSession && playerProgress !== null && isRacingCleanLap(self.state, telemetry, playerProgress),
+        racing: isRacingSpreadOut(moment),
         ratings: resolveDriverRatings(sessionInfo),
       },
       emit,
@@ -4978,7 +5019,7 @@ type OrderStepValues = {
  * their call order: called only on a tick whose order resolved, so each is
  * handed the canonical order and never a substitute.
  *
- * @returns this tick's car progress (`stepCarProgress`), for the later steps that measure on it
+ * @returns this tick's car progress (`stepCarProgress`) and class neighbours (`diffGaps`), for the later steps that read them
  */
 function handleOrderSteps(
   self: TranslatorInstance,
@@ -4988,7 +5029,7 @@ function handleOrderSteps(
   pending: PendingEvent[],
   emit: (ev: PendingEvent) => void,
   values: OrderStepValues,
-): CarProgressTick | null {
+): { carProgressTick: CarProgressTick | null; classNeighbors: StandingsNeighbors | null } {
   const steps = self.steps;
   const {
     canonicalPositions,
@@ -5104,7 +5145,7 @@ function handleOrderSteps(
       isPostRace(telemetry),
       isMultiClass === true,
       canonicalPositions,
-      now,
+      telemetry.SessionTime,
       emit,
       steps.runUnit,
       liveReadings,
@@ -5394,46 +5435,7 @@ function handleOrderSteps(
     ),
   );
 
-  // The cars one place ahead and behind in class, for the briefing (issue
-  // #1117): after `diffGaps`, whose neighbours, gaps and lap rate it hands on.
-  steps.live("diffClassNeighbors", pending, () => {
-    const playerProgress = carProgressTick?.progress[playerCarIdx] ?? null;
-    const isPlayerRacing =
-      isRaceSession && playerProgress !== null && isRacingCleanLap(self.state, telemetry, playerProgress);
-
-    diffClassNeighbors(
-      self.state.classNeighbors,
-      telemetry,
-      {
-        progressTick: isPlayerRacing ? carProgressTick : null,
-        playerCarIdx,
-        neighbors: classNeighbors,
-        trackLengthMeters,
-        readGap: (side) => readNeighborGap(self.state, side),
-        ratings: resolveDriverRatings(sessionInfo),
-        readFirstName: (carIdx) => getDriverFirstNameFromSessionInfo(sessionInfo, carIdx),
-      },
-      emit,
-    );
-  });
-
-  return carProgressTick;
-}
-
-/**
- * Whether the player is racing on the racing surface: under green, past the
- * race's first lap and the lap after a restart, where the whole field is nose
- * to tail, and not yet finished. For a race session only.
- */
-function isRacingCleanLap(state: TranslatorState, telemetry: TelemetryData, playerProgress: number): boolean {
-  return (
-    !isPreGreen(telemetry) &&
-    telemetry.SessionState !== SessionState.CoolDown &&
-    !hasPlayerFinished(state, telemetry) &&
-    state.cautionPhase === "none" &&
-    telemetry.PlayerTrackSurface === TrkLoc.OnTrack &&
-    !isStartOrRestartLap(state, telemetry, playerProgress)
-  );
+  return { carProgressTick, classNeighbors };
 }
 
 /**

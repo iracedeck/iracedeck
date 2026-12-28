@@ -32,4 +32,4 @@ The barrel `src/index.ts` is the package's only entry, and deck-core re-exports 
 
 ## Rules
 
-The watchdog's, the resource monitor's and the snapshot collector's log lines, and the debug-logging toggle the first two ignore, are in `.claude/rules/logging.md`; the `logLocation` host seam and where each phase starts them in `.claude/rules/plugin-structure.md`; the settings window's Diagnostics card and the capture button in `.claude/rules/settings-window.md` and `.claude/rules/stream-deck-actions.md`.
+The watchdog's, the resource monitor's and the snapshot collector's log lines, and the debug-logging toggle the first two ignore, are in `.claude/rules/logging-internals.md`; the `logLocation` host seam and where each phase starts them in `.claude/rules/plugin-structure.md`; the settings window's Diagnostics card and the capture button in `.claude/rules/settings-window.md` and `.claude/rules/stream-deck-actions.md`.

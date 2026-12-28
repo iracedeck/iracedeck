@@ -126,6 +126,7 @@ vi.mock("./diff/incidents.js", async (io) =>
 );
 vi.mock("./diff/damage.js", async (io) => harness.spy(await io(), { diffDamage: 3 }));
 vi.mock("./diff/race-finish.js", async (io) => harness.spy(await io(), { updatePositionTracking: null }));
+vi.mock("./race-moment.js", async (io) => harness.spy(await io(), { readRaceMoment: null }));
 vi.mock("./race-order.js", async (io) => harness.spy(await io(), { calculateCanonicalRacePositions: null }));
 vi.mock("./diff/caution.js", async (io) => harness.spy(await io(), { diffCaution: 4 }));
 vi.mock("./diff/car-pit-place.js", async (io) => harness.spy(await io(), { stepCarPitPlaces: null }));
@@ -447,6 +448,11 @@ describe("every step, made to throw in turn (#1559)", () => {
     { throwing: "seedFuelLaps", ids: ["seedFuelLaps"], skipped: [] },
     { throwing: "diffTrackGaps", ids: ["diffTrackGaps"], skipped: [] },
     { throwing: "stepRoadCars", ids: ["stepRoadCars"], skipped: [] },
+    {
+      throwing: "readRaceMoment",
+      ids: ["readRaceMoment"],
+      skipped: ["diffClassNeighbors", "diffFasterClass", "diffClosingCar"],
+    },
     { throwing: "resolveSessionType", ids: ["resolveSessionType"], skipped: [] },
     { throwing: "resolveTrackType", ids: ["resolveTrackType"], skipped: [] },
     { throwing: "resolveCollisionCarValue", ids: ["resolveCollisionCarValue"], skipped: [] },

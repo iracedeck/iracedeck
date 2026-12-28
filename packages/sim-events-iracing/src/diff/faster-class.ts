@@ -53,14 +53,9 @@
 import type { SimEventName, TrafficFasterClassCall } from "@iracedeck/event-bus";
 import { readLapFraction, type TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import { type FasterCarBehind, type RaceMoment, ROAD_ABSENCE_GRACE_S } from "@iracedeck/race-model";
 
-import {
-  createFasterClassState,
-  type FasterCarBehind,
-  type FasterClassCarMemory,
-  type FasterClassState,
-} from "../state.js";
-import { ROAD_ABSENCE_GRACE_S } from "./road-cars.js";
+import { createFasterClassState, type FasterClassCarMemory, type FasterClassState } from "../state.js";
 import type { EmitFn } from "./types.js";
 
 /** The events {@link diffFasterClass} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
@@ -142,22 +137,18 @@ const TRACE_HOLE_S = 2;
 /** How far round the lap (a fraction) a car still counts as just behind or just ahead of the player. */
 const NEAR_LAP_FRACTION = 0.25;
 
-/** What the tick knows, read by the caller. */
-export type FasterClassContext = {
+/**
+ * What the tick knows, read by the caller. Of the moment: slow running, when
+ * nothing is called nor in the lap after it (module header); pit road, which
+ * ends every approach after a garage visit; and the player's finish, after
+ * which nothing is called.
+ */
+export type FasterClassContext = Pick<RaceMoment, "slowRunning" | "playerOnPitRoad" | "finished"> & {
   playerCarIdx: number;
   /** The faster-class cars behind, nearest first (`RoadCars.fasterBehind`); null = nothing was measured. */
   fasterBehind: readonly FasterCarBehind[] | null;
   /** The reference lap (s) of the player's class; null = unknown, so no car is of a faster class. */
   playerLapTime: number | null;
-  /**
-   * The field is at pace speed, before the green or under a full-course
-   * caution: nothing is called, nor in the lap after it (module header).
-   */
-  slowRunning: boolean;
-  /** The player is on pit road, which ends every approach after a garage visit. */
-  playerOnPitRoad: boolean;
-  /** The player has finished: nothing is called. */
-  finished: boolean;
   /** A car is beside the player, which the spotter calls: a last call waits. */
   carsAlongside: boolean;
   getNoticeSeconds: () => number;

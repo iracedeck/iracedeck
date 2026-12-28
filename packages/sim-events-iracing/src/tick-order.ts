@@ -203,7 +203,6 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "diffOvertakes", source: "diff/overtakes.ts", via: "pending", events: OVERTAKES_EVENTS },
   { stage: "diffStartSettled", source: "diff/start-settled.ts", via: "pending", events: START_SETTLED_EVENTS },
   { stage: "diffGaps", source: "diff/gaps.ts", via: "pending", events: GAPS_EVENTS },
-  { stage: "diffClassNeighbors", source: "diff/class-neighbors.ts", via: "pending", events: CLASS_NEIGHBORS_EVENTS },
   {
     stage: "diffPitBoxCountdown",
     source: "diff/pit-box-countdown.ts",
@@ -216,6 +215,7 @@ export const TICK_ORDER: readonly TickStage[] = [
     via: "pending",
     events: PIT_LANE_LANDMARKS_EVENTS,
   },
+  { stage: "diffClassNeighbors", source: "diff/class-neighbors.ts", via: "pending", events: CLASS_NEIGHBORS_EVENTS },
   { stage: "diffFasterClass", source: "diff/faster-class.ts", via: "pending", events: FASTER_CLASS_EVENTS },
   { stage: "diffClosingCar", source: "diff/closing-car.ts", via: "pending", events: CLOSING_CAR_EVENTS },
   { stage: "diffTrafficRejoin", source: "diff/traffic-rejoin.ts", via: "pending", events: TRAFFIC_REJOIN_EVENTS },

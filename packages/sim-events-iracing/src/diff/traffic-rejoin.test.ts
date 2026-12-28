@@ -227,6 +227,7 @@ describe("diffTrafficRejoin", () => {
       ["speed unread", { Speed: undefined }],
       ["speed not finite", { Speed: Number.NaN }],
       ["player not on the lap", { pct: -1 }],
+      ["player a hair short of the line, their time unclear (#2108)", { pct: -0.00004 }],
     ];
 
     it.each(refused)("stays silent %s, however long the car stands", (_, overrides) => {

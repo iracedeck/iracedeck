@@ -36,7 +36,8 @@
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, INCIDENT_AHEAD_CALLOUTS } from "@iracedeck/callout-settings";
 import { INCIDENT_AHEAD_MIN_SECONDS, type SimEventOf } from "@iracedeck/event-bus";
-import { isPostRace, isYellowFlagActive, TrkLoc } from "@iracedeck/iracing-sdk";
+import { isPostRace, isYellowFlagActive, readLapFraction, TrkLoc } from "@iracedeck/iracing-sdk";
+import { lapPosition } from "@iracedeck/race-model";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
@@ -92,9 +93,10 @@ function isBehind(player: unknown, place: unknown): boolean {
 
 /** How far ahead of the player a place is, as a lap fraction in [0, 1); `null` when either can't be read. */
 function lapFractionAhead(player: unknown, place: unknown): number | null {
-  if (typeof player !== "number" || typeof place !== "number" || !(player >= 0) || !(place >= 0)) return null;
+  const from = readLapFraction(player);
+  const to = readLapFraction(place);
 
-  return (((place - player) % 1) + 1) % 1;
+  return from === null || to === null ? null : lapPosition(to - from);
 }
 
 /**

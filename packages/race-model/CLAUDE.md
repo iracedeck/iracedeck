@@ -7,6 +7,10 @@ What is here:
 - **The gap between two cars** (`pair-gap.ts`, over `gap-utils.ts`): `readPairGap` for cars on the same lap count, `readRoadGap` for neighbours on the road. A gap is the time since the leader was where the chaser is now, read from the leader's trace; behind a crawling leader it is the chaser's arrival instead.
 - **Which way a gap moves** (`gap-trend.ts`, `lap-rate.ts`): the display trend over the last checkpoints, and the change per lap measured against the same place a lap back.
 - **Whether a gap can be trusted** (`gap-stability.ts`): it has held for a time without a jump or a hole in the readings. A jump is judged against how the gap was moving, up to `GAP_MAX_RATE`, since a real gap can lose half a second between two readings at 5 a second.
+- **Where a lap-distance reading sits on the lap** (`lapPosition`): in [0, 1), for distances round the lap. Adding laps and fraction takes the reading as it stands. Whether a reading is one at all is the sim's own reader's question.
+- **The facts about the moment** (`RaceMoment`): green running, slow running, a start or restart lap, the player's finish, the racing surface and pit road. The translator works them out once per tick; a call names the ones it needs with `Pick`. A set, not one yes or no, because the calls differ on purpose.
+- **The cars around the player on the road** (`road-cars.ts`, slice in `road-cars-state.ts`): the nearest car on each side and every faster-class car behind, each with its gap, trend and approach. What ends an approach, and what a replay glance keeps, is in the module header. A sim hands it one `RoadCarReading` per competitor; an index it leaves undefined is no competitor.
+- **Which pit entries of the other cars are called** (`opponent-pit.ts`, slice in `opponent-pit-state.ts`): the leader's and the near ones, a pit train as one call. What makes an entry is the sim's: the caller names the cars whose entry was confirmed on the step.
 - **The class neighbours in an order** (`resolveClassNeighbors`), and when there is something to say about them (`class-neighbor-watch.ts`, #1117): one has settled, offered again every few seconds while it stays. Whether to say it is the catalog's.
 
 ## Rules
@@ -15,6 +19,7 @@ What is here:
 - **Nothing here ranks cars.** The race order arrives as a value, from the one canonical order (`race-positions.md`).
 - **The only clock is the session time at which the positions were read**, in seconds. When it jumps back, every open window ends. When it stands still (a pause, or the same reading handed over twice), nothing changes.
 - **A hold is a time, never a count of readings.** iRacing reads 60 times a second, Le Mans Ultimate about 5 (0.19 s apart), so a count means something else in each. Test new logic at both rates.
+- **One car's throw costs that car.** A step over the field takes a `CarRunner` and runs each car's part through it.
 - **No fixed number of cars.** Traces and arrays are as long as the caller's.
 - **State is a slice the caller holds**: a type and its `create<Type>()` exported here, and a reset that clears it in place. The translator puts it on `TranslatorState`, whose guard (`state-slices.test-support.ts`) accepts a slice from a sim-neutral package only, and decides when to wipe it.
 - **A name has one home.** What moves here is dropped where it was, with no re-export.

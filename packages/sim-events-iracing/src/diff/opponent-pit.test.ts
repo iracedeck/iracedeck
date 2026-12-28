@@ -1,24 +1,26 @@
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
-import { beforeEach, describe, expect, it } from "vitest";
-
 import {
-  createInitialState,
+  OPPONENT_PIT_AGGREGATE_WINDOW_S,
+  OPPONENT_PIT_CAR_COOLDOWN_S,
+  OPPONENT_PIT_JUST_PASSED_S,
   type OpponentPitState,
   resetOpponentPitForReplay,
-  type TranslatorState,
-} from "../state.js";
+} from "@iracedeck/race-model";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { createInitialState, type TranslatorState } from "../state.js";
 import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import { stepCarPitPlaces } from "./car-pit-place.js";
-import {
-  diffOpponentPit,
-  OPPONENT_PIT_AGGREGATE_WINDOW_MS,
-  OPPONENT_PIT_CAR_COOLDOWN_MS,
-  OPPONENT_PIT_JUST_PASSED_MS,
-} from "./opponent-pit.js";
+import { diffOpponentPit } from "./opponent-pit.js";
 import type { PendingEvent } from "./types.js";
 
 const PLAYER = 0;
+
+// The tests write their times in ms; the diff takes session time in seconds.
+const OPPONENT_PIT_AGGREGATE_WINDOW_MS = OPPONENT_PIT_AGGREGATE_WINDOW_S * 1000;
+const OPPONENT_PIT_CAR_COOLDOWN_MS = OPPONENT_PIT_CAR_COOLDOWN_S * 1000;
+const OPPONENT_PIT_JUST_PASSED_MS = OPPONENT_PIT_JUST_PASSED_S * 1000;
 
 type MutableField = {
   CarIdxTrackSurface: number[];
@@ -88,7 +90,7 @@ function run(
     opts.postRace ?? false,
     opts.multi ?? false,
     opts.positions ?? POSITIONS,
-    now,
+    now / 1000,
     (ev) => out.push(ev),
     undefined,
     opts.readings ?? null,
@@ -814,7 +816,7 @@ describe("diffOpponentPit", () => {
           false,
           false,
           positions,
-          now,
+          now / 1000,
           (ev) => pending.push(ev),
           steps.runUnit,
         ),
@@ -1062,7 +1064,7 @@ describe("diffOpponentPit", () => {
         const t = makeField();
         t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
         const window = state.opponentPit.recentEntries;
-        state.opponentPit.recentEntries = Object.assign([500], {
+        state.opponentPit.recentEntries = Object.assign([0.5], {
           filter: (): number[] => {
             throw new Error("corrupt window");
           },
@@ -1082,17 +1084,19 @@ describe("diffOpponentPit", () => {
 describe("resetOpponentPitForReplay (issues #622, #1926)", () => {
   it("keeps the window, the aggregate flag and the cooldowns, and drops the pending-edge list", () => {
     const slice: OpponentPitState = {
-      lastAheadAt: [0, 0, 0, 900],
-      carCooldownUntil: [0, 31_000],
-      recentEntries: [1000, 2000, 3000],
+      readAt: 3,
+      lastAheadAt: [0, 0, 0, 0.9],
+      carCooldownUntil: [0, 31],
+      recentEntries: [1, 2, 3],
       aggregateAnnounced: true,
       pendingEdges: [3],
     };
 
     expect(resetOpponentPitForReplay(slice)).toEqual({
+      readAt: 3,
       lastAheadAt: [],
-      carCooldownUntil: [0, 31_000],
-      recentEntries: [1000, 2000, 3000],
+      carCooldownUntil: [0, 31],
+      recentEntries: [1, 2, 3],
       aggregateAnnounced: true,
       pendingEdges: [],
     });

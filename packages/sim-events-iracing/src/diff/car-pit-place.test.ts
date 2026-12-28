@@ -6,12 +6,13 @@ import { type CarPitPlaceState, createCarPitPlaceState } from "../state.js";
 import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import {
   type CarPitPlaceTick,
-  enteredPitLane,
   lastSeenPitPlace,
   PIT_ZONE_CLIP_REJOIN_S,
   PIT_ZONE_CLIP_SETTLE_S,
   stepCarPitPlaces,
 } from "./car-pit-place.js";
+
+const enteredPitLane = (view: CarPitPlaceTick, carIdx: number): boolean => view.confirmed.includes(carIdx);
 
 /**
  * One tick's telemetry: the surfaces, and each car's own pit-road flag, true

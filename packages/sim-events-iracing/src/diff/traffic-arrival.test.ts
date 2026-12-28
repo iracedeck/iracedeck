@@ -1,4 +1,4 @@
-import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { LAP_FRACTION_LINE_TOLERANCE, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import { createTrafficArrivalState, type TrafficArrivalState } from "../state.js";
@@ -14,7 +14,7 @@ import {
   isLapFraction,
   isTrafficCarStationary,
   landmarkReferenceSource,
-  normalizeLapPosition,
+  readLapPosition,
   referenceTimeAt,
   resolveCarClassId,
   resolveClassLapTime,
@@ -25,7 +25,6 @@ import {
   TRAFFIC_CURVE_LAP_END_MIN_BASELINE_PCT,
   TRAFFIC_CURVE_MAX_SPAN_PCT,
   TRAFFIC_CURVE_SAMPLE_CAP,
-  TRAFFIC_LINE_OVERSHOOT_PCT,
   TRAFFIC_MOTION_MAX_AGE_S,
   TRAFFIC_MOTION_MAX_PLAUSIBLE_MPS,
   TRAFFIC_MOTION_WINDOW_S,
@@ -112,21 +111,25 @@ describe("the shared helpers", () => {
     ]);
   });
 
-  it("normalizeLapPosition: [0, 1) as itself, the line read as 1 or a hair past it as that hair past 0", () => {
-    expect([0, 0.5, 0.99999].map(normalizeLapPosition)).toEqual([0, 0.5, 0.99999]);
-    expect(normalizeLapPosition(1)).toBe(0);
+  it("readLapPosition: [0, 1) as itself, the line read as 1 or a hair past it as that hair past 0", () => {
+    expect([0, 0.5, 0.99999].map(readLapPosition)).toEqual([0, 0.5, 0.99999]);
+    expect(readLapPosition(1)).toBe(0);
     // The measured line readings (module header), and the overshoot's own edge.
-    expect(normalizeLapPosition(1.0000126)).toBeCloseTo(0.0000126, 12);
-    expect(normalizeLapPosition(1.00001)).toBeCloseTo(0.00001, 12);
-    expect(normalizeLapPosition(1 + TRAFFIC_LINE_OVERSHOOT_PCT)).toBeCloseTo(TRAFFIC_LINE_OVERSHOOT_PCT, 12);
+    expect(readLapPosition(1.0000126)).toBeCloseTo(0.0000126, 12);
+    expect(readLapPosition(1.00001)).toBeCloseTo(0.00001, 12);
+    expect(readLapPosition(1 + LAP_FRACTION_LINE_TOLERANCE)).toBeCloseTo(LAP_FRACTION_LINE_TOLERANCE, 12);
   });
 
-  it("normalizeLapPosition: null for negative, non-finite, clearly past 1 or not a number", () => {
+  it("readLapPosition: a hair under 0 as just short of the line (#2108)", () => {
+    expect(readLapPosition(-0.00004)).toBeCloseTo(0.99996, 12);
+  });
+
+  it("readLapPosition: null for clearly negative, non-finite, clearly past 1 or not a number", () => {
     expect(
       [
         -1,
-        -0.0001,
-        1 + 2 * TRAFFIC_LINE_OVERSHOOT_PCT,
+        -LAP_FRACTION_LINE_TOLERANCE,
+        1 + 2 * LAP_FRACTION_LINE_TOLERANCE,
         1.5,
         2,
         Number.NaN,
@@ -135,7 +138,7 @@ describe("the shared helpers", () => {
         "0.5",
         undefined,
         null,
-      ].map(normalizeLapPosition),
+      ].map(readLapPosition),
     ).toEqual(new Array(11).fill(null));
   });
 
@@ -258,7 +261,7 @@ describe("updateTrafficReferenceCurves", () => {
     ["approaching the pits", { surface: TrkLoc.AproachingPits }],
     ["not in world", { surface: TrkLoc.NotInWorld }],
     ["at a negative lap position", { pct: -1 }],
-    ["at a position clearly past 1", { pct: 1 + TRAFFIC_LINE_OVERSHOOT_PCT * 2 }],
+    ["at a position clearly past 1", { pct: 1 + LAP_FRACTION_LINE_TOLERANCE * 2 }],
     ["with a negative estTime", { est: -1 }],
     ["with a NaN estTime", { est: Number.NaN }],
     ["with no class", { cls: -1 }],
@@ -275,13 +278,31 @@ describe("updateTrafficReferenceCurves", () => {
     expect(Object.keys(slice.curves)).toEqual(["1"]);
   });
 
-  it("learns a car on the start/finish line, read as 1.0000126, as that hair past 0 (normalizeLapPosition)", () => {
+  it("learns a car on the start/finish line, read as 1.0000126, as that hair past 0 (readLapPosition)", () => {
     const slice = createTrafficArrivalState();
 
     updateTrafficReferenceCurves(slice, tel([{ idx: 0, pct: 1.0000126, est: 0.0019 }]), null, null);
 
     expect(slice.curves["1"].bins[0]).toEqual({ pct: expect.closeTo(0.0000126, 12), estTime: 0.0019, samples: 1 });
     expect(slice.curves["1"].bins.filter((bin) => bin !== null)).toHaveLength(1);
+  });
+
+  it("measures the speed of a car read a hair under 0, but learns nothing from it (#2108)", () => {
+    const slice = createTrafficArrivalState();
+    const at = (pct: number, sessionTime: number): TelemetryData => ({
+      ...tel([{ idx: 0, pct, est: 0.001 }]),
+      SessionTime: sessionTime,
+    });
+
+    updateTrafficReferenceCurves(slice, at(0.99, 100), null, 5000);
+
+    const learned = structuredClone(slice.curves);
+
+    updateTrafficReferenceCurves(slice, at(-0.00004, 101), null, 5000);
+
+    expect(slice.curves).toEqual(learned);
+    // 0.00996 of a 5000 m lap in a second.
+    expect(trafficCarSpeedMps(slice, 0, 101, 5000)).toBeCloseTo(49.8, 6);
   });
 
   it("learns a car with OnPitRoad true while its surface reads OnTrack (#1112 amendment 11)", () => {
@@ -1291,6 +1312,17 @@ describe("computeTrafficArrivals", () => {
     expect(arrivals.get(1)).toEqual({ carIdx: 1, classId: 1, timed: true, seconds: 29.999, source: "curve" });
     expect(arrivals.get(2)).toEqual({ carIdx: 2, classId: 1, timed: false, reason: "noPosition" });
     expect(arrivals.get(3)).toEqual({ carIdx: 3, classId: 1, timed: false, reason: "noPosition" });
+  });
+
+  it("leaves a car read a hair under 0 untimed: its estTime may have restarted, a lap out (#2108)", () => {
+    const telemetry = tel([
+      { idx: 0, pct: 0.5, est: 50 },
+      { idx: 1, pct: -0.00004, est: 0.001 },
+    ]);
+
+    expect(arrivalsAt(createTrafficArrivalState(), 0.5, [always("curve", 30)], telemetry, 0, null, null)).toEqual([
+      { carIdx: 1, classId: 1, timed: false, reason: "noPosition" },
+    ]);
   });
 
   it("keeps a racing-surface car with a missing, NaN or negative position as untimed, never leaving it out", () => {
