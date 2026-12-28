@@ -8,6 +8,7 @@ What is here:
 - **Which way a gap moves** (`gap-trend.ts`, `lap-rate.ts`): the display trend over the last checkpoints, and the change per lap measured against the same place a lap back.
 - **Whether a gap can be trusted** (`gap-stability.ts`): it has held for a time without a jump or a hole in the readings. A jump is judged against how the gap was moving, up to `GAP_MAX_RATE`, since a real gap can lose half a second between two readings at 5 a second.
 - **The class neighbours in an order** (`resolveClassNeighbors`).
+- **When the leader has caught the pace car** (`leader-catch.ts`, #1170): a distance along the track, measured only from the pace car seen coming out until the pickup. Never from its presence, since a waiting one can read as on track. Also `forwardDistanceMeters`, the one forward distance round the lap.
 
 ## Rules
 
