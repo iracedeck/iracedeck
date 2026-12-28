@@ -1,0 +1,4982 @@
+{
+  "pressed from paused": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "play"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "setPlaySpeed -1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"speed-display\"}": "e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "play"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from 1x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from 4x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 5 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a37ab8c05d04"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 7 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "8d958e242484"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "setPlaySpeed 5 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a37ab8c05d04"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed 3 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "288c59cf6231"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d44ef29a9e91"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed 4 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d44ef29a9e91"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from 16x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed 15 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "cbe7001e0dac"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from 1/2x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 3 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "86129932526c"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 16 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "4c992b83b897"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed 3 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "86129932526c"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 630e35e946ea"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 630e35e946ea"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from 1/16x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 16 true"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 16 true"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "setPlaySpeed 15 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0b8756d17245"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 4c992b83b897"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed 16 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 4c992b83b897"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from 1/17x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 17 true"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 17 true"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "setPlaySpeed 16 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "4c992b83b897"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 888c2247dba0"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed 17 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 888c2247dba0"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from -1x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed -1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from -16x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -16 false"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -16 false"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed -15 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6c518b751cd1"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 29c62151edc4"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 14a5f8653904",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 321c3af1b273"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed -16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 321c3af1b273"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "pressed from -1/4x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -5 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "cd06ba51cc56"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -16 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "b8cc23412379"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "setPlaySpeed -3 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "ded0948a4eca"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed -5 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "cd06ba51cc56"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce b3b873acc2c8"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed -4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce b3b873acc2c8"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "held from paused": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "play"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "setPlaySpeed -1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"speed-display\"}": "e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 3 false",
+        "setPlaySpeed 4 false",
+        "setPlaySpeed 5 false",
+        "setPlaySpeed 6 false",
+        "setPlaySpeed 7 false",
+        "setPlaySpeed 8 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616 288c59cf6231 d44ef29a9e91 a37ab8c05d04 a6b5dabd9a32 8d958e242484 bcbcd7e3bd36"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 5 false",
+        "setPlaySpeed 8 false",
+        "setPlaySpeed 11 false",
+        "setPlaySpeed 14 false",
+        "setPlaySpeed 16 false",
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616 a37ab8c05d04 bcbcd7e3bd36 eb96a2e02acb 2f3754191a7b f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false",
+        "setPlaySpeed -3 false",
+        "setPlaySpeed -4 false",
+        "setPlaySpeed -5 false",
+        "setPlaySpeed -6 false",
+        "setPlaySpeed -7 false",
+        "setPlaySpeed -8 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05 4012594c6c8a d032a6a1138d 56dc17f71901 a2fa6a715749 708b1075a031 0afb9219aa96"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false",
+        "setPlaySpeed -5 false",
+        "setPlaySpeed -8 false",
+        "setPlaySpeed -11 false",
+        "setPlaySpeed -14 false",
+        "setPlaySpeed -16 false",
+        "setPlaySpeed -16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05 56dc17f71901 0afb9219aa96 2f558d652b7f 5c6f71634015 321c3af1b273"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 3 true",
+        "setPlaySpeed 4 true",
+        "setPlaySpeed 5 true",
+        "setPlaySpeed 6 true",
+        "setPlaySpeed 7 true",
+        "setPlaySpeed 8 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea 86129932526c 1a122fce081b b06651933bc7 9a3d6d5291c7 cc4e2cc9b85c a86cae82ff7b"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea 4c992b83b897"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true",
+        "setPlaySpeed -3 true",
+        "setPlaySpeed -4 true",
+        "setPlaySpeed -5 true",
+        "setPlaySpeed -6 true",
+        "setPlaySpeed -7 true",
+        "setPlaySpeed -8 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3 ded0948a4eca b3b873acc2c8 cd06ba51cc56 942a4f24696f 9d09038210f1 2ff470689383"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3 b8cc23412379"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame",
+        "prevFrame",
+        "prevFrame",
+        "prevFrame",
+        "prevFrame",
+        "prevFrame",
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "play",
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 3 false",
+        "setPlaySpeed 4 false",
+        "setPlaySpeed 5 false",
+        "setPlaySpeed 6 false",
+        "setPlaySpeed 7 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604 0382fb00e616 288c59cf6231 d44ef29a9e91 a37ab8c05d04 a6b5dabd9a32 8d958e242484"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 3 true",
+        "setPlaySpeed 4 true",
+        "setPlaySpeed 5 true",
+        "setPlaySpeed 6 true",
+        "setPlaySpeed 7 true",
+        "setPlaySpeed 8 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea 86129932526c 1a122fce081b b06651933bc7 9a3d6d5291c7 cc4e2cc9b85c a86cae82ff7b"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "held from 1x": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "pause"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 3 false",
+        "setPlaySpeed 4 false",
+        "setPlaySpeed 5 false",
+        "setPlaySpeed 6 false",
+        "setPlaySpeed 7 false",
+        "setPlaySpeed 8 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616 288c59cf6231 d44ef29a9e91 a37ab8c05d04 a6b5dabd9a32 8d958e242484 bcbcd7e3bd36"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 5 false",
+        "setPlaySpeed 8 false",
+        "setPlaySpeed 11 false",
+        "setPlaySpeed 14 false",
+        "setPlaySpeed 16 false",
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616 a37ab8c05d04 bcbcd7e3bd36 eb96a2e02acb 2f3754191a7b f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 false",
+        "setPlaySpeed -3 false",
+        "setPlaySpeed -4 false",
+        "setPlaySpeed -5 false",
+        "setPlaySpeed -6 false",
+        "setPlaySpeed -7 false",
+        "setPlaySpeed -8 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05 4012594c6c8a d032a6a1138d 56dc17f71901 a2fa6a715749 708b1075a031 0afb9219aa96"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "setPlaySpeed -2 false",
+        "setPlaySpeed -5 false",
+        "setPlaySpeed -8 false",
+        "setPlaySpeed -11 false",
+        "setPlaySpeed -14 false",
+        "setPlaySpeed -16 false",
+        "setPlaySpeed -16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "6f3bc820eb05 56dc17f71901 0afb9219aa96 2f558d652b7f 5c6f71634015 321c3af1b273"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 3 true",
+        "setPlaySpeed 4 true",
+        "setPlaySpeed 5 true",
+        "setPlaySpeed 6 true",
+        "setPlaySpeed 7 true",
+        "setPlaySpeed 8 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea 86129932526c 1a122fce081b b06651933bc7 9a3d6d5291c7 cc4e2cc9b85c a86cae82ff7b"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true",
+        "setPlaySpeed 16 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea 4c992b83b897"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "setPlaySpeed -2 true",
+        "setPlaySpeed -3 true",
+        "setPlaySpeed -4 true",
+        "setPlaySpeed -5 true",
+        "setPlaySpeed -6 true",
+        "setPlaySpeed -7 true",
+        "setPlaySpeed -8 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3 ded0948a4eca b3b873acc2c8 cd06ba51cc56 942a4f24696f 9d09038210f1 2ff470689383"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "setPlaySpeed -2 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true",
+        "setPlaySpeed -16 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "93d4fdc57cf3 b8cc23412379"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "nextFrame",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "prevFrame",
+        "prevFrame",
+        "prevFrame",
+        "prevFrame",
+        "prevFrame",
+        "prevFrame",
+        "prevFrame"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 3 false",
+        "setPlaySpeed 4 false",
+        "setPlaySpeed 5 false",
+        "setPlaySpeed 6 false",
+        "setPlaySpeed 7 false",
+        "setPlaySpeed 8 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "0382fb00e616 288c59cf6231 d44ef29a9e91 a37ab8c05d04 a6b5dabd9a32 8d958e242484 bcbcd7e3bd36"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 3 true",
+        "setPlaySpeed 4 true",
+        "setPlaySpeed 5 true",
+        "setPlaySpeed 6 true",
+        "setPlaySpeed 7 true",
+        "setPlaySpeed 8 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "630e35e946ea 86129932526c 1a122fce081b b06651933bc7 9a3d6d5291c7 cc4e2cc9b85c a86cae82ff7b"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "pause",
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-race-start\"}": "e99666db0856 40d78902b762 e0f3ea039974 d62807a30768 c18efcebebc9 1cb574bd86aa",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {}
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [],
+      "drawn": {}
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [],
+      "drawn": {}
+    }
+  },
+  "during a jump": {
+    "{\"mode\":\"play-pause\"}": {
+      "sent": [
+        "goToStart",
+        "play"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 3787f68e8be4 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"play-backward\"}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed -1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 31985bd38c16 2e8b58e6d7dd",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce e2b80d6540be"
+      }
+    },
+    "{\"mode\":\"speed-display\"}": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100241",
+        "goToStart",
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd"
+      }
+    },
+    "{\"mode\":\"stop\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"fast-forward\"}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"fast-forward\"}": "1eab932d7753 96fffadef4ba",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 0382fb00e616"
+      }
+    },
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"fast-forward\",\"stepRate\":3}": "1eab932d7753 96fffadef4ba",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 0382fb00e616"
+      }
+    },
+    "{\"mode\":\"rewind\"}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"rewind\"}": "dfb8d564db64 04c9786b9d1b",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"rewind\",\"stepRate\":3}": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100241",
+        "setPlaySpeed -2 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"rewind\",\"stepRate\":3}": "dfb8d564db64 04c9786b9d1b",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 6f3bc820eb05"
+      }
+    },
+    "{\"mode\":\"slow-motion\"}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"slow-motion\"}": "f5909730ffdf 4790471c7c9d",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"slow-motion\",\"stepRate\":15}": "f5909730ffdf 4790471c7c9d",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 630e35e946ea"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\"}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"slow-motion-rewind\"}": "2f67fb5a4024 27c7d9b7b1d6",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100241",
+        "setPlaySpeed -2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": "2f67fb5a4024 27c7d9b7b1d6",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 93d4fdc57cf3"
+      }
+    },
+    "{\"mode\":\"frame-forward\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"frame-backward\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"speed-increase\"}": {
+      "sent": [
+        "goToStart",
+        "play"
+      ],
+      "drawn": {
+        "{\"mode\":\"speed-increase\"}": "bf3a0e498ba9 6c7cb5827227",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"speed-decrease\"}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 2 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"speed-decrease\"}": "c40d9d80829e c8e2898cec33",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 630e35e946ea"
+      }
+    },
+    "{\"mode\":\"set-speed\"}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"set-speed\"}": "3e06c1db34a2 a5be17c10518",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 16 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"set-speed\",\"speed\":\"16\"}": "af5524628bae ccb71c25dc8d",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce f648101c2ef7"
+      }
+    },
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100241",
+        "setPlaySpeed 4 true"
+      ],
+      "drawn": {
+        "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": "8128cf75c687 f767c44f9e50",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce 1a122fce081b"
+      }
+    },
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "goToStart",
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "81338e79a895 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "goToStart",
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "6c0249ee1df7 29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 29c62151edc4 493d4c79f32c",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "goToStart",
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "725dccd93c3d 27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "goToStart",
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "02726e2202f7 fa96890481d3 fa107db34f56 e21c57acd534 49409719ae89 7b0a4e82d239 6e820dfadb8c 0095bc876988 c7c455748ac3 fa96890481d3 fa107db34f56 e21c57acd534 49409719ae89 7b0a4e82d239 6e820dfadb8c 0095bc876988 c7c455748ac3 fa96890481d3 fa107db34f56 e21c57acd534 49409719ae89 7b0a4e82d239 6e820dfadb8c 0095bc876988 c7c455748ac3 fa96890481d3 fa107db34f56",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "goToStart",
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "bbd79e077649 8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "goToStart",
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "3656dfd9ab62 571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-beginning\"}": {
+      "sent": [
+        "goToStart",
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-beginning\"}": "14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 ab6cc4d4de7a c88c9dbd2029 14a5f8653904 a7128e2aea53 ec59495b2061 d9aa53aa3703 147318e86581 b79838db1671 c5582e3f8341 630826aa5c63",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-live\"}": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100241",
+        "goToEnd"
+      ],
+      "drawn": {
+        "{\"mode\":\"jump-to-live\"}": "7c061758b11b be470cf86187",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce"
+      }
+    },
+    "{\"mode\":\"jump-to-my-car\"}": {
+      "sent": [
+        "goToStart",
+        "camera switchNum 1 0 0"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-fastest-lap\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"jump-to-race-start\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-car\"}": {
+      "sent": [
+        "goToStart",
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-car\"}": {
+      "sent": [
+        "goToStart",
+        "camera noteCarKeyTapped",
+        "key f3"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-car-number\"}": {
+      "sent": [
+        "goToStart",
+        "camera switchNum 2 0 0"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"prev-car-number\"}": {
+      "sent": [
+        "goToStart",
+        "camera switchNum 30 0 0"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"focus-on-leader\"}": {
+      "sent": [
+        "goToStart",
+        "camera focusOnLeader 9 2"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"focus-on-incident\"}": {
+      "sent": [
+        "goToStart",
+        "camera focusOnIncident 9 2"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"focus-on-most-exciting\"}": {
+      "sent": [
+        "goToStart",
+        "camera focusOnMostExciting 9 2"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":3}": {
+      "sent": [
+        "goToStart",
+        "camera switchPos 3 9 2"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": {
+      "sent": [
+        "goToStart",
+        "camera switchNum 7 9 2"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"focus-select-car\"}": {
+      "sent": [
+        "goToStart"
+      ],
+      "drawn": {
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    }
+  },
+  "nothing found from paused": {
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 709eb67af32b 79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 8477aced86f9 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "setPlayPosition 0 100001",
+        "prevSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "6c0249ee1df7 29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 b03225a0cdbf 745b9710fdb9"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "setPlayPosition 0 100001",
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "725dccd93c3d 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a 550b7ec37a47 929603c16fb6 9c4bc3525e67 c5594ba4e6cc 27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a b55ad3fd4846 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "setPlayPosition 0 100001",
+        "prevLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "02726e2202f7 fa96890481d3 fa107db34f56 e21c57acd534 49409719ae89 7b0a4e82d239 6e820dfadb8c 0095bc876988 c7c455748ac3 fa96890481d3 fa107db34f56 e21c57acd534 49409719ae89 7b0a4e82d239 6e820dfadb8c 3c85c7f8f687 144860df7333"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "setPlayPosition 0 100001",
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "bbd79e077649 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 889227a0d600 4e0cf0a66db3 f02880ca451f 0fc20abf08e1 8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 1410d2614afe c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "setPlayPosition 0 100001",
+        "prevIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "3656dfd9ab62 571920c31232 dcdd65ad64a1 caf46b3fbf45 2163989a47d1 3b0b1977a911 a3635f3311e5 09a58d46f0ae d60b29e9ebff 571920c31232 dcdd65ad64a1 caf46b3fbf45 2163989a47d1 3b0b1977a911 a3635f3311e5 4c799175398a 41a885de3ee8"
+      }
+    }
+  },
+  "nothing found from 1x": {
+    "{\"mode\":\"next-session\"}": {
+      "sent": [
+        "nextSession"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 8477aced86f9 f6f447b106e5"
+      }
+    },
+    "{\"mode\":\"prev-session\"}": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100241",
+        "prevSession",
+        "setPlayPosition 0 100242",
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-session\"}": "6c0249ee1df7 745b9710fdb9",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-lap\"}": {
+      "sent": [
+        "nextLap"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 9e75d659ee6a b55ad3fd4846 5712cc895815"
+      }
+    },
+    "{\"mode\":\"prev-lap\"}": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100241",
+        "prevLap",
+        "setPlayPosition 0 100242",
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-lap\"}": "02726e2202f7 144860df7333",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    },
+    "{\"mode\":\"next-incident\"}": {
+      "sent": [
+        "nextIncident"
+      ],
+      "drawn": {
+        "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea e127d4a1060d 1410d2614afe c1239f66321c"
+      }
+    },
+    "{\"mode\":\"prev-incident\"}": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100241",
+        "prevIncident",
+        "setPlayPosition 0 100242",
+        "setPlaySpeed 1 false"
+      ],
+      "drawn": {
+        "{\"mode\":\"prev-incident\"}": "3656dfd9ab62 41a885de3ee8",
+        "{\"mode\":\"play-pause\"}": "241f4e29b45c 9e241dcd69e4",
+        "{\"mode\":\"play-backward\"}": "dfbddfde1eab 2e8b58e6d7dd",
+        "{\"mode\":\"speed-display\"}": "a23b4cb18cce d33a0ff19604"
+      }
+    }
+  },
+  "shown at 4x": {
+    "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+    "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+    "{\"mode\":\"speed-display\"}": "d44ef29a9e91",
+    "{\"mode\":\"stop\"}": "9748c37db7de",
+    "{\"mode\":\"fast-forward\"}": "96fffadef4ba",
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": "96fffadef4ba",
+    "{\"mode\":\"rewind\"}": "04c9786b9d1b",
+    "{\"mode\":\"rewind\",\"stepRate\":3}": "04c9786b9d1b",
+    "{\"mode\":\"slow-motion\"}": "4790471c7c9d",
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": "4790471c7c9d",
+    "{\"mode\":\"slow-motion-rewind\"}": "27c7d9b7b1d6",
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": "27c7d9b7b1d6",
+    "{\"mode\":\"frame-forward\"}": "5a931dccac95",
+    "{\"mode\":\"frame-backward\"}": "570e11c86e75",
+    "{\"mode\":\"speed-increase\"}": "6c7cb5827227",
+    "{\"mode\":\"speed-decrease\"}": "c8e2898cec33",
+    "{\"mode\":\"set-speed\"}": "a5be17c10518",
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": "ccb71c25dc8d",
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": "f767c44f9e50",
+    "{\"mode\":\"next-session\"}": "f6f447b106e5",
+    "{\"mode\":\"prev-session\"}": "745b9710fdb9",
+    "{\"mode\":\"next-lap\"}": "5712cc895815",
+    "{\"mode\":\"prev-lap\"}": "144860df7333",
+    "{\"mode\":\"next-incident\"}": "c1239f66321c",
+    "{\"mode\":\"prev-incident\"}": "41a885de3ee8",
+    "{\"mode\":\"jump-to-beginning\"}": "630826aa5c63",
+    "{\"mode\":\"jump-to-live\"}": "be470cf86187",
+    "{\"mode\":\"jump-to-my-car\"}": "42d0dace9456",
+    "{\"mode\":\"jump-to-fastest-lap\"}": "ad0fa25b64ec",
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": "ad0fa25b64ec",
+    "{\"mode\":\"jump-to-race-start\"}": "1cb574bd86aa",
+    "{\"mode\":\"next-car\"}": "61d0925a86ca",
+    "{\"mode\":\"prev-car\"}": "24e6fed757e1",
+    "{\"mode\":\"next-car-number\"}": "bfd126ef32eb",
+    "{\"mode\":\"prev-car-number\"}": "1f4445e3bca9",
+    "{\"mode\":\"focus-on-leader\"}": "dd228d8ca09f",
+    "{\"mode\":\"focus-on-incident\"}": "1f4f44cd5351",
+    "{\"mode\":\"focus-on-most-exciting\"}": "227dfa20211e",
+    "{\"mode\":\"switch-by-position\",\"position\":3}": "a830e4d481c5",
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": "4d61f392461b",
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": "f90297baccf5",
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": "610344f7a1ba",
+    "{\"mode\":\"focus-select-car\"}": "6fe7179a54c1"
+  },
+  "shown with no race in the replay": {
+    "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
+    "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
+    "{\"mode\":\"speed-display\"}": "d44ef29a9e91",
+    "{\"mode\":\"stop\"}": "9748c37db7de",
+    "{\"mode\":\"fast-forward\"}": "96fffadef4ba",
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": "96fffadef4ba",
+    "{\"mode\":\"rewind\"}": "04c9786b9d1b",
+    "{\"mode\":\"rewind\",\"stepRate\":3}": "04c9786b9d1b",
+    "{\"mode\":\"slow-motion\"}": "4790471c7c9d",
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": "4790471c7c9d",
+    "{\"mode\":\"slow-motion-rewind\"}": "27c7d9b7b1d6",
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": "27c7d9b7b1d6",
+    "{\"mode\":\"frame-forward\"}": "5a931dccac95",
+    "{\"mode\":\"frame-backward\"}": "570e11c86e75",
+    "{\"mode\":\"speed-increase\"}": "6c7cb5827227",
+    "{\"mode\":\"speed-decrease\"}": "c8e2898cec33",
+    "{\"mode\":\"set-speed\"}": "a5be17c10518",
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": "ccb71c25dc8d",
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": "f767c44f9e50",
+    "{\"mode\":\"next-session\"}": "f6f447b106e5",
+    "{\"mode\":\"prev-session\"}": "745b9710fdb9",
+    "{\"mode\":\"next-lap\"}": "5712cc895815",
+    "{\"mode\":\"prev-lap\"}": "144860df7333",
+    "{\"mode\":\"next-incident\"}": "c1239f66321c",
+    "{\"mode\":\"prev-incident\"}": "41a885de3ee8",
+    "{\"mode\":\"jump-to-beginning\"}": "630826aa5c63",
+    "{\"mode\":\"jump-to-live\"}": "be470cf86187",
+    "{\"mode\":\"jump-to-my-car\"}": "42d0dace9456",
+    "{\"mode\":\"jump-to-fastest-lap\"}": "ad0fa25b64ec",
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": "ad0fa25b64ec",
+    "{\"mode\":\"jump-to-race-start\"}": "0a42f2289b08",
+    "{\"mode\":\"next-car\"}": "61d0925a86ca",
+    "{\"mode\":\"prev-car\"}": "24e6fed757e1",
+    "{\"mode\":\"next-car-number\"}": "bfd126ef32eb",
+    "{\"mode\":\"prev-car-number\"}": "1f4445e3bca9",
+    "{\"mode\":\"focus-on-leader\"}": "dd228d8ca09f",
+    "{\"mode\":\"focus-on-incident\"}": "1f4f44cd5351",
+    "{\"mode\":\"focus-on-most-exciting\"}": "227dfa20211e",
+    "{\"mode\":\"switch-by-position\",\"position\":3}": "a830e4d481c5",
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": "4d61f392461b",
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": "f90297baccf5",
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": "610344f7a1ba",
+    "{\"mode\":\"focus-select-car\"}": "6fe7179a54c1"
+  },
+  "shown with no sim": {
+    "{\"mode\":\"play-pause\"}": "241f4e29b45c",
+    "{\"mode\":\"play-backward\"}": "dfbddfde1eab",
+    "{\"mode\":\"speed-display\"}": "a23b4cb18cce",
+    "{\"mode\":\"stop\"}": "9748c37db7de",
+    "{\"mode\":\"fast-forward\"}": "96fffadef4ba",
+    "{\"mode\":\"fast-forward\",\"stepRate\":3}": "96fffadef4ba",
+    "{\"mode\":\"rewind\"}": "04c9786b9d1b",
+    "{\"mode\":\"rewind\",\"stepRate\":3}": "04c9786b9d1b",
+    "{\"mode\":\"slow-motion\"}": "4790471c7c9d",
+    "{\"mode\":\"slow-motion\",\"stepRate\":15}": "4790471c7c9d",
+    "{\"mode\":\"slow-motion-rewind\"}": "27c7d9b7b1d6",
+    "{\"mode\":\"slow-motion-rewind\",\"stepRate\":15}": "27c7d9b7b1d6",
+    "{\"mode\":\"frame-forward\"}": "5a931dccac95",
+    "{\"mode\":\"frame-backward\"}": "570e11c86e75",
+    "{\"mode\":\"speed-increase\"}": "6c7cb5827227",
+    "{\"mode\":\"speed-decrease\"}": "c8e2898cec33",
+    "{\"mode\":\"set-speed\"}": "a5be17c10518",
+    "{\"mode\":\"set-speed\",\"speed\":\"16\"}": "ccb71c25dc8d",
+    "{\"mode\":\"set-speed\",\"speed\":\"s4\"}": "f767c44f9e50",
+    "{\"mode\":\"next-session\"}": "f6f447b106e5",
+    "{\"mode\":\"prev-session\"}": "745b9710fdb9",
+    "{\"mode\":\"next-lap\"}": "5712cc895815",
+    "{\"mode\":\"prev-lap\"}": "144860df7333",
+    "{\"mode\":\"next-incident\"}": "c1239f66321c",
+    "{\"mode\":\"prev-incident\"}": "41a885de3ee8",
+    "{\"mode\":\"jump-to-beginning\"}": "630826aa5c63",
+    "{\"mode\":\"jump-to-live\"}": "be470cf86187",
+    "{\"mode\":\"jump-to-my-car\"}": "42d0dace9456",
+    "{\"mode\":\"jump-to-fastest-lap\"}": "ad0fa25b64ec",
+    "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": "ad0fa25b64ec",
+    "{\"mode\":\"jump-to-race-start\"}": "0a42f2289b08",
+    "{\"mode\":\"next-car\"}": "61d0925a86ca",
+    "{\"mode\":\"prev-car\"}": "24e6fed757e1",
+    "{\"mode\":\"next-car-number\"}": "bfd126ef32eb",
+    "{\"mode\":\"prev-car-number\"}": "1f4445e3bca9",
+    "{\"mode\":\"focus-on-leader\"}": "dd228d8ca09f",
+    "{\"mode\":\"focus-on-incident\"}": "1f4f44cd5351",
+    "{\"mode\":\"focus-on-most-exciting\"}": "227dfa20211e",
+    "{\"mode\":\"switch-by-position\",\"position\":3}": "a830e4d481c5",
+    "{\"mode\":\"switch-by-position\",\"position\":40000}": "4d61f392461b",
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"7\"}": "f90297baccf5",
+    "{\"mode\":\"switch-by-car-number\",\"carNumber\":\"099\"}": "610344f7a1ba",
+    "{\"mode\":\"focus-select-car\"}": "6fe7179a54c1"
+  }
+}
