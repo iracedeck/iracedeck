@@ -221,8 +221,8 @@ export type TrafficReferenceSource = {
 /**
  * Why a candidate car has no arrival time: the target position is not a lap
  * position (`noTarget`), the car's own `CarIdxLapDistPct` is not one to time
- * from (`noPosition`: {@link readLapPosition} reads none, on a car whose
- * surface still reads racing, or it reads a hair under 0, module header), no
+ * from (`noPosition`: {@link readTimedLapPosition} reads none, on a car whose
+ * surface still reads racing), no
  * class for the car (`noClass`), no valid
  * `CarIdxEstTime` (`noEstTime`), no source answered for its class
  * (`noReference`), or it is ahead of P on the lap and its class's lap is
@@ -278,12 +278,13 @@ export function readLapPosition(value: unknown): number | null {
 }
 
 /**
- * Whether a reading is just short of the line by its position while its
- * `CarIdxEstTime` may already have restarted (module header): the two then
- * disagree by a whole lap, so nothing is timed on the pair.
+ * The same, for a car whose position is paired with its `CarIdxEstTime`, the
+ * player included: also `null` for a reading a hair under 0. By its position
+ * that car is just short of the line, while its time may already have restarted
+ * (module header), which would put the two a whole lap apart.
  */
-function isTimeUnclearAtLine(value: unknown): boolean {
-  return typeof value === "number" && value < 0;
+export function readTimedLapPosition(value: unknown): number | null {
+  return typeof value === "number" && value < 0 ? null : readLapPosition(value);
 }
 
 /** How long since `since` (ms); a clock that stepped back counts as just now. Shared by the traffic detectors. */
@@ -537,7 +538,7 @@ export function updateTrafficReferenceCurves(
 
     motionRead = true;
 
-    if (!isRacingSurface(surfaces[carIdx]) || isTimeUnclearAtLine(pcts[carIdx])) return;
+    if (!isRacingSurface(surfaces[carIdx]) || readTimedLapPosition(pcts[carIdx]) === null) return;
 
     const estTime = estTimes[carIdx];
     const classId = isReferenceTime(estTime) ? resolveCarClassId(telemetry, classes, carIdx) : null;
@@ -948,7 +949,9 @@ export function computeTrafficArrivals(
     // A racing-surface car whose position is no lap position cannot be placed
     // against P, and one a hair under 0 cannot be timed from it: untimed, never
     // left out, so it can never be a clear.
-    if (position === null || isTimeUnclearAtLine(pcts[carIdx])) {
+    const timedPosition = readTimedLapPosition(pcts[carIdx]);
+
+    if (timedPosition === null) {
       found.arrival = { carIdx, classId, timed: false, reason: "noPosition" };
 
       return;
@@ -958,7 +961,7 @@ export function computeTrafficArrivals(
       slice,
       sources,
       estTimes[carIdx],
-      crossesLineBefore(position, targetPct),
+      crossesLineBefore(timedPosition, targetPct),
       classId,
       carIdx,
       classes,

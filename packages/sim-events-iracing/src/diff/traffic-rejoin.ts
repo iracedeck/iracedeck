@@ -186,6 +186,7 @@ import {
   elapsed,
   isFiniteNumber,
   readLapPosition,
+  readTimedLapPosition,
   resolveCarClassId,
   scaledReferenceSource,
   type TimedArrival,
@@ -354,10 +355,10 @@ function failedGate(telemetry: TrafficRejoinTelemetry, playerCarIdx: number): Re
 /**
  * The player's lap position in [0, 1), `null` when unknown: on the
  * start/finish line, read as 1 or a hair past it, it is that hair past 0
- * (`readLapPosition`), so a car stopped on the line is on the lap.
+ * (`readTimedLapPosition`), so a car stopped on the line is on the lap.
  */
 function playerLapPosition(telemetry: TrafficRejoinTelemetry, playerCarIdx: number): number | null {
-  return readLapPosition(playerCarIdx >= 0 ? telemetry.CarIdxLapDistPct?.[playerCarIdx] : undefined);
+  return readTimedLapPosition(playerCarIdx >= 0 ? telemetry.CarIdxLapDistPct?.[playerCarIdx] : undefined);
 }
 
 /** "car 5 at 4.62 s via curve", or what stands in for it when no car was timed. */
