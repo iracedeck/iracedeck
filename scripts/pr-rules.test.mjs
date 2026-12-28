@@ -112,6 +112,8 @@ describe("isExempt", () => {
     const toRelease = { base: { ref: "release/3.12", repo: HOME } };
     expect(isExempt(pr({ ...toRelease, head: { ref: "master", repo: HOME } }))).toBe(true);
     expect(isExempt(pr({ ...toRelease, head: { ref: "master", repo: { full_name: "fork/iracedeck" } } }))).toBe(false);
+    expect(isExempt(pr({ ...toRelease, head: { ref: "sync/master-into-3.12", repo: HOME } }))).toBe(true);
+    expect(isExempt(pr({ ...toRelease, head: { ref: "sync/master-into-3.11", repo: HOME } }))).toBe(false);
     expect(isExempt(pr(toRelease))).toBe(false);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: { full_name: "fork/iracedeck" } } }))).toBe(false);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: null } }))).toBe(false);

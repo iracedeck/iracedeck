@@ -32,8 +32,8 @@ function github(over = {}) {
       draft: false,
       mergeable_state: "clean",
       user: { login: "someone", type: "User" },
-      head: { sha: HEAD, ref: "feature/6-y" },
-      base: { sha: BASE, ref: "master" },
+      head: { sha: HEAD, ref: "feature/6-y", repo: { full_name: REPO } },
+      base: { sha: BASE, ref: "master", repo: { full_name: REPO } },
     },
     reviews: [review()],
     checks: { check_runs: [green("Run tests"), green("Typecheck")] },
@@ -103,9 +103,48 @@ describe("merge-pr", () => {
     expect(await run(["7", "--check"])).toMatchObject({ code: 0, merges: [] });
   });
 
-  it("merges a release branch with a merge commit", async () => {
-    const read = withPr({ head: { sha: HEAD, ref: "release/3.12" } });
-    expect(await run(["7"], read)).toMatchObject({ code: 0, merges: [[7, "merge", HEAD]] });
+  describe("between master and a release branch (#2113)", () => {
+    const between = (head, base, over = {}, from = REPO) => {
+      const pr = {
+        ...github()("/pulls/7"),
+        head: { sha: HEAD, ref: head, repo: from && { full_name: from } },
+        base: { sha: BASE, ref: base, repo: { full_name: REPO } },
+      };
+      return github({ pr, ...over });
+    };
+    const NO_REVIEW = { reviews: [] };
+
+    it("merges a sync with a merge commit, unreviewed, and names no Roadmap move", async () => {
+      const r = await run(["7"], between("master", "release/3.12", NO_REVIEW));
+      expect(r).toMatchObject({ code: 0, merges: [[7, "merge", HEAD]] });
+      expect(r.said).toMatch(/four CI runs/);
+      expect(r.said).not.toMatch(/Roadmap/);
+    });
+
+    it("merges a resolved sync with a merge commit once it is reviewed", async () => {
+      const branches = ["sync/master-into-3.12", "release/3.12"];
+      expect(await run(["7"], between(...branches))).toMatchObject({ code: 0, merges: [[7, "merge", HEAD]] });
+      expect(await run(["7"], between(...branches, NO_REVIEW))).toMatchObject({ code: 1, merges: [] });
+    });
+
+    it("refuses a back-merge, naming the way to do it", async () => {
+      const r = await run(["7"], between("release/3.12", "master"));
+      expect(r).toMatchObject({ code: 1, merges: [] });
+      expect(r.said).toMatch(/pushed over `trunk`/);
+    });
+
+    it("squashes an ordinary fix, and a fork's branch whatever it is called, each with its review", async () => {
+      for (const read of [
+        (over) => between("fix/6-y", "release/3.12", over),
+        (over) => between("master", "release/3.12", over, "someone/iracedeck"),
+        (over) => between("release/3.12", "master", over, "someone/iracedeck"),
+        // The fork was deleted.
+        (over) => between("master", "release/3.12", over, null),
+      ]) {
+        expect(await run(["7"], read())).toMatchObject({ code: 0, merges: [[7, "squash", HEAD]] });
+        expect(await run(["7"], read(NO_REVIEW))).toMatchObject({ code: 1, merges: [] });
+      }
+    });
   });
 
   it.each([

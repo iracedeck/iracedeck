@@ -130,7 +130,7 @@ if (typeof command === "string" && command.trim()) {
           "view",
           ...(ref ? [ref] : []),
           "--json",
-          "number,url,state,author,headRefOid,headRefName,baseRefName,baseRefOid,reviewDecision,mergeStateStatus,statusCheckRollup,reviews",
+          "number,url,state,author,headRefOid,headRefName,isCrossRepository,baseRefName,baseRefOid,reviewDecision,mergeStateStatus,statusCheckRollup,reviews",
         ],
         dir,
         repoEnv(repo),
