@@ -46,7 +46,7 @@ Its pull request into `release/<x.y>` gets an ordinary CodeRabbit review, since 
 
 A merge of one release branch into another is made the same way on `sync/<from>-into-<to>`, such as `sync/3.12-into-3.13`, conflicts or not: GitHub deletes the branch of a merged pull request, so the release branch itself is never the one opened, and the gate refuses it.
 
-Never give an open sync another base: no tests run again, and the gate then refuses it. Close it and open a new one.
+A pull request from `master` itself is refused once the release branch has moved, or when it was given another base, since GitHub runs no new tests for either. Close it and open a new one.
 
 ## Releasing
 
