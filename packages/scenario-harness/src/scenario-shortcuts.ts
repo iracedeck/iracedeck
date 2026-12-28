@@ -2705,8 +2705,8 @@ function pitEntryPaceShortcut(
     id,
     category: "Pit Lane",
     label,
-    description,
-    requires: ["sdk-connected"],
+    description: `${description} Apply the "race" session preset first (the drive is laid out on its 2.05 km track), with the mock SDK CONNECTED.`,
+    requires: ["sdk-connected", "track-length"],
     telemetrySequence: [
       {
         patch: {

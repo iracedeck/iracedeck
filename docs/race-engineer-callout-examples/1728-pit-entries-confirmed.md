@@ -4,8 +4,6 @@ A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callou
 
 issue #1728 (refines #622, #634, #650; extends #1756, #943). `pitLane.approaching` and `opponentPit.entered` fired on the first tick a car read `TrkLoc.AproachingPits`. At Oran Park the racing line runs through that zone, so the readback and the rivals' pit calls played on every lap. The zone edge is the same edge for a pitting car and a clipping one, so no guard on the edge itself (a cooldown, a dwell, a learned boundary) can tell them apart.
 
-*Later:* #2066 refined this — at a clipped track the player's own entry is called when they brake where they usually speed up, and before the first racing lap is done no track is called at the zone's edge.
-
 **Open an episode on the ambiguous edge, and publish on the evidence that settles it.** `diff/pit-approach-episode.ts` states the rule once, as a pure step function: confirmed by the car's pit-road flag, by 100 m driven in the zone, or by its stall; closed without a word back on the racing surface or on a tow into the pits; held while a remote car blinks out of the world. Two readers keep their own episodes, the player's diff and the pit-place tracker. Everything that followed the rival's announcement (the cooldowns, the aggregation window) follows the confirmation instead, and a closed episode touches none of it.
 
 **Don't tell the driver what they just did.** Slowing for the pits is what gets a car passed, so between the two edges the leader became "the car behind you" (heard at Oulton Park). Naming it by its place before the pass was the first fix, and Niklas refused that too: he had seen it pit. A car passed in the last ten seconds is not called, and the leader and car-ahead lines ask again at speak time (`speakGate`), since they wait in the queue.
@@ -19,3 +17,5 @@ issue #1728 (refines #622, #634, #650; extends #1756, #943). `pitLane.approachin
 **Bound every hold, and give every speed check slack.** An episode held without limit through `NotInWorld` calls a towed car's return to its stall an entry, since after enough seconds any distance reads as driven; one judged from tick to tick without slack drops a real entry over a repeated lap position.
 
 Reach for this pattern when an edge is right most of the time and wrong wherever two behaviours share it: find the later evidence that separates them, and give up the time it costs, but only for the listeners who can spare it.
+
+*Later:* #2066 refined this — at a clipped track the player's own entry is called when they brake where they usually speed up, and before the first racing lap is done no track is called at the zone's edge.
