@@ -768,12 +768,12 @@ export function createSharedFileStore<
   }
 
   /** A new record in a section: debounce the write, but never past the max wait from the first unsaved one. */
-  function scheduleSave(entry: StoreEntry, section: keyof Sections): void {
+  function scheduleSave(entry: StoreEntry, section: PropertyKey, slot: { dirty: boolean }): void {
     const nowMs = now().getTime();
 
     if (!isSaveDue(entry)) entry.firstDirtyAt = nowMs;
 
-    entry.slots[section].dirty = true;
+    slot.dirty = true;
     // Whether it is still held is for this save to find out.
     entry.heldBack.delete(section);
 
@@ -806,7 +806,7 @@ export function createSharedFileStore<
           const slot = entry.slots[section];
           const refused = add(slot);
 
-          if (refused === null) scheduleSave(entry, section as keyof Slots & keyof Sections);
+          if (refused === null) scheduleSave(entry, section, slot as { dirty: boolean });
 
           return refused;
         },
