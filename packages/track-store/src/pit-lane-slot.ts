@@ -1,4 +1,5 @@
-/** The pit-lane section of one track's file, as the store keeps it (issue #1112; `section-slot.ts`). */
+/** The pit-lane section of one track's file, as the store keeps it (issue #1112). */
+import type { SectionHold, SectionMerge, SectionSlot } from "@iracedeck/shared-file-store";
 import {
   applyTrackLength,
   foldSample,
@@ -10,8 +11,6 @@ import {
   type PitLaneSection,
   type PitLaneTrackIdentity,
 } from "@iracedeck/track-data";
-
-import type { SectionMerge, SectionSlot } from "./section-slot.js";
 
 /**
  * This process's own samples kept per landmark for the re-fold on write.
@@ -31,8 +30,7 @@ function hasLandmarks(section: PitLaneSection): boolean {
   return PIT_LANE_LANDMARK_NAMES.some((name) => section.landmarks[name] !== undefined);
 }
 
-export class PitLaneSlot implements SectionSlot<"pitLane"> {
-  readonly name = "pitLane";
+export class PitLaneSlot implements SectionSlot<PitLaneTrackIdentity, PitLaneSection> {
   dirty = false;
   /** The file's section at the session's track length plus this process's samples. */
   private section: PitLaneSection;
@@ -101,7 +99,8 @@ export class PitLaneSlot implements SectionSlot<"pitLane"> {
     if (!this.dirty && stored !== undefined && stored.trackLength !== this.identity.trackLength) {
       const rewritten = [...this.own.values()].some((samples) => samples.length > 0);
 
-      return { section: stored, missing: 0, ...(rewritten ? { heldLength: stored.trackLength } : {}) };
+      // With no sample of its own there is nothing to hold back.
+      return rewritten ? { held: this.heldFor(stored.trackLength) } : { section: stored, missing: 0 };
     }
 
     const { section, accepted } = this.mergeOwn(stored);
@@ -109,6 +108,16 @@ export class PitLaneSlot implements SectionSlot<"pitLane"> {
     if (!this.dirty && accepted === 0) return { section: stored, missing: 0 };
 
     return { section: { ...section, trackVersion: this.identity.trackVersion }, missing: accepted };
+  }
+
+  private heldFor(storedLength: string): SectionHold {
+    const { trackLength } = this.identity;
+
+    return {
+      key: `length:${storedLength}`,
+      message: (file) =>
+        `Track data file ${file} holds track length "${storedLength}" while this session has "${trackLength}"; another process may be on another build of the track, so its landmarks are only written when one is learned`,
+    };
   }
 
   /**

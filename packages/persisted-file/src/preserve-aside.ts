@@ -8,7 +8,7 @@
  * own, so this returns facts (the branch taken, the planned name, the aside,
  * the rename, copy and unlink errors) and the store writes its lines from
  * them. Synchronous only (spec decision 3): the replay store's load and
- * track-store's I/O are synchronous by contract, and an async twin of this
+ * the shared-file engine's I/O are synchronous by contract, and an async twin of this
  * many branches would be the second copy that drifts.
  */
 import { basename, dirname, join } from "node:path";
@@ -22,7 +22,7 @@ export function isoStamp(date: Date): string {
 
 export interface PreserveAsideOptions {
   path: string;
-  /** The aside's kind: `corrupt`, or track-store's `mismatch`. */
+  /** The aside's kind: `corrupt`, or the shared-file engine's `mismatch`. */
   reason: string;
   /** The stamp in the aside's name. */
   now: Date;

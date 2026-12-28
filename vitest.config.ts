@@ -86,6 +86,7 @@ export default defineConfig({
       "@iracedeck/replay-store": packageSrc("replay-store"),
       "@iracedeck/settings": packageSrc("settings"),
       "@iracedeck/settings-window": packageSrc("settings-window"),
+      "@iracedeck/shared-file-store": packageSrc("shared-file-store"),
       "@iracedeck/sim-events-iracing/testing": packageSrc("sim-events-iracing", "src/testing.ts"),
       "@iracedeck/sim-events-iracing": packageSrc("sim-events-iracing"),
       "@iracedeck/track-data": packageSrc("track-data"),

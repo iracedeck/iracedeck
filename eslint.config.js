@@ -50,6 +50,8 @@ export const SIM_NEUTRAL_PACKAGES = Object.freeze([
   'fetch-utils',
   // Where the stores' files live and how they are written (#1741).
   'persisted-file',
+  // The engine for files several plugin processes share (#2111).
+  'shared-file-store',
   'icon-composer',
   'icons',
   'rasterizer',

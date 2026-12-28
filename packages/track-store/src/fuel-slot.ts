@@ -1,4 +1,5 @@
-/** The fuel section of one track's file, as the store keeps it (issue #1081; `section-slot.ts`). */
+/** The fuel section of one track's file, as the store keeps it (issue #1081). */
+import type { SectionSlot } from "@iracedeck/shared-file-store";
 import {
   foldFuelLap,
   FUEL_HISTORY_CAP,
@@ -6,9 +7,8 @@ import {
   type FuelHistoryLap,
   fuelLapsOf,
   type FuelSection,
+  type PitLaneTrackIdentity,
 } from "@iracedeck/track-data";
-
-import type { SectionMerge, SectionSlot } from "./section-slot.js";
 
 /** One of this process's own laps, with the car it was driven in. */
 interface OwnLap {
@@ -16,8 +16,7 @@ interface OwnLap {
   lap: FuelHistoryLap;
 }
 
-export class FuelSlot implements SectionSlot<"fuel"> {
-  readonly name = "fuel";
+export class FuelSlot implements SectionSlot<PitLaneTrackIdentity, FuelSection> {
   dirty = false;
   /** The file's section plus this process's laps; `undefined` when neither has any. */
   private section: FuelSection | undefined;
@@ -58,7 +57,7 @@ export class FuelSlot implements SectionSlot<"fuel"> {
     this.section = this.merge(stored).section;
   }
 
-  merge(stored: FuelSection | undefined): SectionMerge<FuelSection> {
+  merge(stored: FuelSection | undefined): { section: FuelSection | undefined; missing: number } {
     let section = stored;
     let missing = 0;
 

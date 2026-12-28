@@ -1,6 +1,6 @@
 # @iracedeck/persisted-file
 
-Where iRaceDeck's own files live and how they are written (#1741): the atomic replace, preserving a file aside before anything writes over it, the stale-temp sweep, the write-retry schedule and the `%LOCALAPPDATA%` path helpers. Node-only, zero dependencies, sim-neutral. Its consumers are the settings store (and the camera catalog's `cameras.json` through it), the replay session store, the track store, the voice packs' folder, and any later store (#1810's personal-best store is the next). Decided in `docs/superpowers/specs/2026-11-29-issue-1741-shared-persisted-file-primitives.md`.
+Where iRaceDeck's own files live and how they are written (#1741): the atomic replace, preserving a file aside before anything writes over it, the stale-temp sweep, the write-retry schedule and the `%LOCALAPPDATA%` path helpers. Node-only, zero dependencies, sim-neutral. Its consumers are the settings store (and the camera catalog's `cameras.json` through it), the replay session store, the engine for files several plugin processes share (`@iracedeck/shared-file-store`, #2111, under the track store and #1810's personal-best store), the track store's folder and the voice packs'. Decided in `docs/superpowers/specs/2026-11-29-issue-1741-shared-persisted-file-primitives.md`.
 
 ## Why a leaf, not part of `@iracedeck/settings`
 
@@ -25,10 +25,10 @@ The temp name is built in one place and parsed in one place, its exact inverse, 
 Every policy option is required, so each call site states its store's choice and a new store has to make one; `pid` and `io` are test hooks, defaulting to `process.pid` and `nodePersistedFileIo`.
 
 - `naming: "stamped"` — the aside is `<stem>.<reason>-<iso>.json` (the stem is the file name less a trailing `.json`), copied with a plain copy: a same-millisecond collision overwrites rather than failing the preserve, which for the settings store would fail the read. `"free"` — the first of that name, `-1`, `-2` … that does not exist, copied exclusively, so a race lost after the check fails instead of overwriting. The copy mode follows the naming because the other two combinations are wrong.
-- `afterCopy: "unlink-original"` — after `copied` or `identical`, try to remove the original so the next start does not preserve it again (settings, replay); a failure is `unlinkError`, never a failure. `"keep-original"` — leave it for the write that follows, which renames over it (track-store).
-- `expectBytes` — re-read the file first and move it only while it still holds exactly those bytes; a file that is gone or changed is `changed` (classify again), another read error `failed`/`reread`. Only track-store passes it.
-- `reason` — `corrupt`, or track-store's `mismatch`; the identical-aside check looks only at asides of the same reason, compares bytes (never decoded text), and takes an aside it cannot read as no match.
-- The sweep's `liveWriters: "none"` removes every matching temp (replay); `{ ownPid, staleAfterMs, now }` keeps a temp of another running pid younger than `staleAfterMs` (track-store, whose folder every deck host shares). `base` says which file names are the store's own, `variants` which temp shapes it writes.
+- `afterCopy: "unlink-original"` — after `copied` or `identical`, try to remove the original so the next start does not preserve it again (settings, replay); a failure is `unlinkError`, never a failure. `"keep-original"` — leave it for the write that follows, which renames over it (the shared-file engine).
+- `expectBytes` — re-read the file first and move it only while it still holds exactly those bytes; a file that is gone or changed is `changed` (classify again), another read error `failed`/`reread`. Only the shared-file engine passes it.
+- `reason` — `corrupt`, or the shared-file engine's `mismatch`; the identical-aside check looks only at asides of the same reason, compares bytes (never decoded text), and takes an aside it cannot read as no match.
+- The sweep's `liveWriters: "none"` removes every matching temp (replay); `{ ownPid, staleAfterMs, now }` keeps a temp of another running pid younger than `staleAfterMs` (the shared-file engine, whose folders every deck host shares). `base` says which file names are the store's own, `variants` which temp shapes it writes.
 
 What each store passes, and what it does on each outcome, is decision 4's table in the spec.
 

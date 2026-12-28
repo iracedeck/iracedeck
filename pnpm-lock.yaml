@@ -1442,6 +1442,28 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/shared-file-store:
+    dependencies:
+      '@iracedeck/logger':
+        specifier: workspace:*
+        version: link:../logger
+      '@iracedeck/persisted-file':
+        specifier: workspace:*
+        version: link:../persisted-file
+    devDependencies:
+      '@tsconfig/node22':
+        specifier: 22.0.7
+        version: 22.0.7
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/sim-events-iracing:
     dependencies:
       '@iracedeck/event-bus':
@@ -1502,6 +1524,9 @@ importers:
       '@iracedeck/persisted-file':
         specifier: workspace:*
         version: link:../persisted-file
+      '@iracedeck/shared-file-store':
+        specifier: workspace:*
+        version: link:../shared-file-store
       '@iracedeck/track-data':
         specifier: workspace:*
         version: link:../track-data
