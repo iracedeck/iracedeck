@@ -143,6 +143,7 @@ packages/
   persisted-file/              The stores' shared file writes: atomic write, preserve aside, temp sweep, folders
   settings/                    Global settings: schema, settings store, migrations, PI warnings, first run
   replay-store/                Per-session replay store: markers, laps, greens, session starts, incidents
+  shared-file-store/           Engine for JSON files several plugin processes share: merge on write, dropped-write check
   track-store/                 Per-track store: learned pit-lane landmarks and fuel laps, shared by every deck host
   replay-engine/               iRacing replay engine: command gate, cursor, jump playback, speed state, lap walks
   diagnostics/                 Self-diagnostics: watchdog, resource monitor, CPU profiles, snapshot sections
@@ -200,6 +201,7 @@ packages/
 | `@iracedeck/persisted-file` | How every store writes its files and where they live: the atomic write, preserving a damaged file aside, the stale-temp sweep, the write-retry schedule and the `%LOCALAPPDATA%` helpers; Node-only, zero dependencies |
 | `@iracedeck/settings` | Global settings below the deck layer: schema, migrations, the plugin-owned settings store, PI warnings, first run |
 | `@iracedeck/replay-store` | The per-session replay store: markers, laps, greens, session starts and incidents, one file per `SubSessionID` |
+| `@iracedeck/shared-file-store` | The engine for JSON files several plugin processes share: judging a file and setting a bad one aside, merging on every write, retrying, and checking that no other process dropped the write; each store describes its file and its sections |
 | `@iracedeck/track-store` | The per-track store: the learned pit-lane landmarks and the player's fuel laps per car, one file per `TrackID` in a folder every deck host shares, merged on every write |
 | `@iracedeck/replay-engine` | The iRacing replay engine the replay actions share: the replay command gate, cursor, jump playback, speed state and lap walks |
 | `@iracedeck/diagnostics` | Self-diagnostics: the main-thread watchdog, the resource monitor, CPU profiles and the Telemetry Snapshot's state sections |
