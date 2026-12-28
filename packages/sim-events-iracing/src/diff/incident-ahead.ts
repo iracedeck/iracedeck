@@ -46,8 +46,17 @@
  *
  * **Silent phases** forget everything: a lone session, whose other cars are not
  * on the player's road; before the green and under a full-course caution, when
- * the whole field is slow; and after the race. A tick whose session type,
- * session state or clock can't be read changes nothing.
+ * the whole field is slow; and once the player has finished. A tick whose
+ * session type, session state or clock can't be read changes nothing.
+ *
+ * **The way to the flag** (issue #2114). The session turns chequered for the
+ * whole field at the leader's finish, and the player races on to their own, so
+ * incidents are still called. Only those before the line: the player's race
+ * ends there, and the cars that finished before them slow down and park just
+ * beyond it. The crossing is also read here from the player's place on the
+ * lap ({@link followFinish}): the lap count can step a tick later, and the
+ * caller loses a finish made during a replay view. A connect under the flag
+ * can't tell whether the player has finished, and stays silent.
  *
  * **The wait.** For {@link INCIDENT_GETAWAY_S} after a green slowness does not
  * count, so a standing start is no incident while a stalled car still becomes
@@ -136,6 +145,8 @@ export type IncidentAheadContext = {
   othersOnTheRoad: boolean | null;
   /** Whether a full-course caution is out (`cautionPhase`, written by `diffCaution`). */
   underCaution: boolean;
+  /** Whether the session is over for the player: in a race from their own finish on, not the leader's. */
+  finished: boolean;
   playerCarIdx: number;
   /** Whether the player is in the pit lane (`playerInPitLane`). */
   playerInPits: boolean;
@@ -170,18 +181,22 @@ export function diffIncidentAhead(
 
   if (state === undefined || state === SessionState.Invalid) return;
 
+  const over = followFinish(slice, telemetry, context, now);
+
   // The flags beside the phase: on a tick whose caution step failed, the phase is the last tick's.
   const caution =
     hasFlag(telemetry.SessionFlags, Flags.Caution) || hasFlag(telemetry.SessionFlags, Flags.CautionWaving);
 
   if (isPreGreen(telemetry) || context.underCaution || caution) {
-    Object.assign(slice, createIncidentAheadState(), { notBefore: now + INCIDENT_GETAWAY_S, lastTickAt: now });
+    forget(slice);
+    slice.notBefore = now + INCIDENT_GETAWAY_S;
+    slice.lastTickAt = now;
 
     return;
   }
 
-  if (!context.othersOnTheRoad || isPostRace(telemetry)) {
-    Object.assign(slice, createIncidentAheadState());
+  if (!context.othersOnTheRoad || over) {
+    forget(slice);
 
     return;
   }
@@ -200,11 +215,47 @@ export function diffIncidentAhead(
   publishInRange(slice, incidents, telemetry, context, now, trackLengthMeters, emit, logger);
 }
 
+/** Forgets everything but the player's finish. */
+function forget(slice: IncidentAheadState): void {
+  Object.assign(slice, createIncidentAheadState(), { finish: slice.finish });
+}
+
+/**
+ * Whether the session is over for the player: the caller says so, or they have
+ * crossed the line since the session turned chequered. Stays true until the
+ * session is no longer chequered.
+ *
+ * From tick to tick a crossing is the lap fraction falling from the lap's end
+ * to its start; one on the tick the flag came out predates it, and a car put
+ * in the pits has not crossed. Over a gap only the lap count tells: unchanged,
+ * the player has not finished; otherwise they may have, and it counts as over.
+ */
+function followFinish(
+  slice: IncidentAheadState,
+  telemetry: TelemetryData,
+  { finished, playerCarIdx, playerInPits }: IncidentAheadContext,
+  now: number,
+): boolean {
+  const last = slice.finish;
+  const chequered = isPostRace(telemetry);
+  const pct = normalizeLapPosition((telemetry.CarIdxLapDistPct as number[] | undefined)?.[playerCarIdx]);
+  const lap = isFiniteNumber(telemetry.LapCompleted) ? telemetry.LapCompleted : null;
+  const isGap = last.at === null || now < last.at || now - last.at > INCIDENT_UNREAD_GRACE_S;
+  const crossed = isGap
+    ? lap === null || lap !== last.lap
+    : last.chequered && !playerInPits && pct !== null && last.playerPct !== null && last.playerPct - pct > 0.5;
+  const over = finished || (chequered && (last.over || crossed));
+
+  slice.finish = { over, chequered, playerPct: pct, lap, at: now };
+
+  return over;
+}
+
 /** Takes up again after a connect or a gap in the ticks (module header, "The wait"). */
 function bridgeGap(slice: IncidentAheadState, now: number): void {
   const gap = slice.lastTickAt === null ? null : now - slice.lastTickAt;
 
-  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) Object.assign(slice, createIncidentAheadState());
+  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) forget(slice);
 
   if (gap === null || gap < 0 || gap > INCIDENT_UNREAD_GRACE_S) {
     slice.slow = {};
@@ -376,7 +427,7 @@ function useUp(slice: IncidentAheadState, cars: readonly StoppedCar[], now: numb
 /** Publishes the incidents that are in range and not yet used up, the nearest first. */
 function publishInRange(
   slice: IncidentAheadState,
-  incidents: readonly StoppedCar[][],
+  allIncidents: readonly StoppedCar[][],
   telemetry: TelemetryData,
   context: IncidentAheadContext,
   now: number,
@@ -388,6 +439,8 @@ function publishInRange(
 
   if (playerPct === null || telemetry.IsOnTrack !== true || !isFiniteNumber(telemetry.Speed)) return;
 
+  // Chequered and not finished: the player's race ends at the line (module header, "The way to the flag").
+  const incidents = isPostRace(telemetry) ? beforeTheLine(allIncidents, playerPct) : allIncidents;
   const playerSlow = telemetry.Speed < INCIDENT_SLOW_MPS;
   const flags = telemetry.SessionFlags;
   const localYellow = hasFlag(flags, Flags.Yellow) || hasFlag(flags, Flags.YellowWaving);
@@ -473,6 +526,11 @@ function publishInRange(
     logger.info("Incident ahead");
     logger.debug(`At ${now.toFixed(1)} s: ${JSON.stringify(data)}`);
   }
+}
+
+/** The stopped cars between the player and the start/finish line, in their incidents. */
+function beforeTheLine(incidents: readonly StoppedCar[][], playerPct: number): StoppedCar[][] {
+  return incidents.map((cars) => cars.filter(({ pct }) => pct >= playerPct)).filter((cars) => cars.length > 0);
 }
 
 /** A car and where it is on the lap. */

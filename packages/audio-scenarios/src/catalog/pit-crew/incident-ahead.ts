@@ -28,10 +28,11 @@
  * **The local yellow wins, at speak time too** (the epic's decision 4). The
  * translator raises nothing under a yellow; the `speakGate` refuses a line
  * that is due while one is out, one about a place the player has passed
- * meanwhile or is about to (within three seconds), one about a car that is gone (towed, or in the pits), and one due
- * in the pit lane or after the race, where the translator raises none. A
- * line the spotter cut is asked again before it replays. A refused line does
- * not come back.
+ * meanwhile or is about to (within three seconds), one about a car that is gone
+ * (towed, or in the pits), and one due in the pit lane or after the player's
+ * own finish, where the translator raises none. The leader's finish ends only
+ * the calls about a place past the line (#2114). A line the spotter cut is
+ * asked again before it replays. A refused line does not come back.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, INCIDENT_AHEAD_CALLOUTS } from "@iracedeck/callout-settings";
@@ -50,6 +51,8 @@ export type IncidentAheadDeps = {
   getLatestTelemetry: () => TelemetryData | null;
   /** Whether the player is in the pit lane, `null` when that is not known. */
   getPlayerInPitLane: () => boolean | null;
+  /** Whether the session is over for the player: in a race from their own finish on, not the leader's (#2114). */
+  getPlayerSessionOver: () => boolean;
 };
 
 type IncidentAheadData = SimEventOf<"incidentAhead.raised">["data"];
@@ -117,6 +120,16 @@ function isTooClose(
   return (ahead / atRaise) * data.distanceMeters < speed * INCIDENT_AHEAD_MIN_SECONDS;
 }
 
+/**
+ * Whether the place lies past the line at which the player's race ends: the
+ * leader has finished, and the place is over the line from the player.
+ */
+function isPastTheFlag(now: TelemetryData | null, place: unknown): boolean {
+  const player = now?.LapDistPct;
+
+  return isPostRace(now) && typeof player === "number" && typeof place === "number" && place >= 0 && place < player;
+}
+
 /** Whether the incident's only car has been towed or is in the pits. Others may still stand there when it had several. */
 function isGone(data: IncidentAheadData, telemetry: TelemetryData | null): boolean {
   if (data.carCount > 1) return false;
@@ -140,9 +153,7 @@ export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps
   const telemetry = deps.getLatestTelemetry();
   const data = incidentData(ctx);
 
-  if (isYellowFlagActive(telemetry) || isPostRace(telemetry) || deps.getPlayerInPitLane() === true) {
-    return false;
-  }
+  if (isYellowFlagActive(telemetry) || deps.getPlayerSessionOver() || deps.getPlayerInPitLane() === true) return false;
 
   if (data === null) return true;
 
@@ -150,7 +161,10 @@ export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps
   const place = lapPositionOf(raised, data.carIdx) ?? lapPositionOf(telemetry, data.carIdx);
 
   return (
-    !isGone(data, telemetry) && !isBehind(telemetry?.LapDistPct, place) && !isTooClose(data, raised, telemetry, place)
+    !isGone(data, telemetry) &&
+    !isPastTheFlag(telemetry, place) &&
+    !isBehind(telemetry?.LapDistPct, place) &&
+    !isTooClose(data, raised, telemetry, place)
   );
 }
 
@@ -199,7 +213,7 @@ export function buildIncidentAheadContract(deps: IncidentAheadDeps): ScenarioCon
     when: { event: "incidentAhead.raised" },
     speakGate: {
       description:
-        "No yellow or caution flag is out, you are not in the pit lane, the race is not over, and the incident is still there, three seconds or more ahead, when the call comes to speak.",
+        "No yellow or caution flag is out, you are not in the pit lane, the session is not over for you, and the incident is still there, three seconds or more ahead, when the call comes to speak.",
       admit: (ctx) => incidentStillAhead(ctx, deps),
       // A warning the spotter cut is replayed only while it is still true.
       readmit: (ctx) => incidentStillAhead(ctx, deps),

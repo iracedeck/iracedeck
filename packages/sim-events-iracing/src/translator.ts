@@ -1439,6 +1439,19 @@ export function isRaceFinished(): boolean {
 }
 
 /**
+ * Whether the session is over for the player (issue #2114): in a race from
+ * their own crossing under the chequered flag on, not from the leader's
+ * finish, and in any other session once it is chequered. The answer the
+ * incident ahead step settled on the latest live tick, so its spoken call
+ * ends where its detection does. Known on the crossing tick, up to seconds
+ * before {@link isRaceFinished}, and `true` after a connect under the
+ * chequered flag, which can't tell. `false` with no translator.
+ */
+export function isPlayerSessionOver(): boolean {
+  return instance?.state.incidentAhead.finish.over ?? false;
+}
+
+/**
  * Whether `finish` (`state.raceFinish`) records the player's chequered flag
  * in the session `sessionNum` names (the tick's `SessionNum`): a finish
  * recorded in another session never answers for this one. Shared by
@@ -1465,6 +1478,17 @@ function hasPlayerFinished(state: TranslatorState, telemetry: TelemetryData): bo
       state.flags.checkeredTakenLap,
     )
   );
+}
+
+/**
+ * Whether the session is over for the player. The chequered state covers the
+ * field from the leader's finish, and in a race the player drives on to their
+ * own. `diffFlags` and `diffLaps` must have run this tick.
+ */
+function isSessionOverForPlayer(state: TranslatorState, telemetry: TelemetryData, isRaceSession: boolean): boolean {
+  if (!isRaceSession) return isPostRace(telemetry);
+
+  return hasPlayerFinished(state, telemetry) || telemetry.SessionState === SessionState.CoolDown;
 }
 
 /**
@@ -4685,11 +4709,7 @@ function handleLiveSteps(
         playerLapTime: playerClass === null ? null : (trafficClasses?.lapTimeByClass[playerClass] ?? null),
         slowRunning: self.state.cautionPhase !== "none" || (isRaceSession && isPreGreen(telemetry)),
         playerOnPitRoad: telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry),
-        // The chequered state covers the field from the leader's finish; the
-        // player races on to their own.
-        finished: isRaceSession
-          ? hasPlayerFinished(self.state, telemetry) || telemetry.SessionState === SessionState.CoolDown
-          : isPostRace(telemetry),
+        finished: isSessionOverForPlayer(self.state, telemetry, isRaceSession),
         carsAlongside: resolveRadarState(telemetry.CarLeftRight ?? CarLeftRight.Off) !== "clear",
         getNoticeSeconds: self.getFasterClassNoticeSeconds,
         nextCallId: () => ++self.lastFasterClassCallId,
@@ -4796,6 +4816,7 @@ function handleLiveSteps(
         // `null` while the session type can't be read: the tick says nothing.
         othersOnTheRoad: sessionType === "" ? null : !isLoneSession(sessionType),
         underCaution: self.state.cautionPhase !== "none",
+        finished: isSessionOverForPlayer(self.state, telemetry, isRaceSession),
         playerCarIdx,
         playerInPits: playerInPitLane(telemetry, approachUnconfirmed),
         paceCarIdx,
