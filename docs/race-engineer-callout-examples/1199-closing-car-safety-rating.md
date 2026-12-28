@@ -4,6 +4,8 @@ A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md
 
 issue #1199 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/specs/2026-09-21-issue-1199-closing-car-safety-rating.md` and `2026-12-22-issue-1973-cars-closing-on-you.md`. The nearest car on either side comes within two seconds in a race, and its driver's license, safety rating and iRating are read out once. After the first online race it also refined #1119: no arrival time is spoken, and a closing car a few seconds behind gets its first call whatever the estimate says. Seven patterns are worth copying.
 
+*Later:* refined by `2064-class-of-car-ahead.md`.
+
 **Offer until heard.** The translator cannot know whether a line was spoken, so `diffClosingCar` does not try: it offers the car again every five seconds while it stays near. The family drops an offer for a car already introduced at `where:`, and remembers the introduction only in the `speakGate`, last, when the line has the radio. A line lost to a switched-off opt-in, a caution or a full queue is therefore said a few seconds later. So is one the spotter cut that could not come back, because another car's line replaced it in the queue or a caution came out: the gate's `release` takes the introduction back. A car that was the nearest on neither side by then stays introduced.
 
 **An id that is never reused needs no clearing.** What is remembered is the approach id per car, which the measurement never hands out twice. No session change, reconnect or replay has to reset the memory.

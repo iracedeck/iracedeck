@@ -823,21 +823,28 @@ The **Faster class approaching** opt-in, on by default, and the **Faster class n
 
 ## Closing cars (races)
 
-In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning.
+In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning. If you're catching a car of another class, he also says whether that class is slower or faster than yours.
 
 | Safety rating | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
 | 1.95 and above | *"Car behind, B license, safety rating three point one. iRating four point four K."* | the same |
 | Below 1.95 | *"Car behind, A license, safety rating one point six. Be careful with that car. iRating two K."* | *"… Careful with that one. …"* |
 
+| Situation | Both voices |
+| --- | --- |
+| Catching a car of a slower class | *"Slower car ahead, B license, safety rating three point one. iRating four point four K."* |
+| Catching a car of a faster class | *"Faster car ahead, B license, safety rating three point one. iRating four point four K."* |
+| The same, when the driver has no rating | *"Slower car ahead."* or *"Faster car ahead."* |
+
 The car is the nearest one ahead of or behind you on the road, however many laps apart you are. The safety rating is cut to one decimal, so 2.49 is "two point four", and the iRating is rounded to the nearest hundred. A license other than Rookie, D, C, B or A is left out of the line, and so is an iRating iRacing doesn't show.
 
 - **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than ten seconds away, or when a team car changes driver. On a lap under about 20 seconds no car gets that far, so each is announced once.
 - **It waits for the spotter.** The line never talks over the spotter or any other call. If the spotter cuts it off, the engineer says it again afterwards, unless the car is no longer the nearest one ahead or behind. If the car has passed you in the meantime, he names the side it is on now.
-- **Cars of another class** are only announced ahead of you, and only while you are catching them. About one behind you, that it is coming is what matters, which [Faster class approaching](#faster-class-approaching) tells you.
-- **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once the race is over, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. AI drivers have no rating, so they are never announced.
+- **Cars of another class** are only announced ahead of you, and only while you are catching them. About one behind you, that it is coming is what matters, which [Faster class approaching](#faster-class-approaching) tells you. A slower class is one with a longer reference lap than yours. When the two are within about 2 % of each other, the car is just *"Car ahead"*. A faster car that has just gone past you is not announced, since it is pulling away.
+- **The class by itself.** *"Slower car ahead."* or *"Faster car ahead."* comes alone when the rest of the line isn't said: for an AI driver, or when the line for that driver's safety rating is switched off or missing from your voice.
+- **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once the race is over, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. AI drivers have no rating, so the only thing you hear about them is the class of one you are catching.
 
-Three opt-ins live under **Race Engineer Callouts → Closing Cars** in the Settings window, all on by default.
+Four opt-ins live under **Race Engineer Callouts → Closing Cars** in the Settings window, all on by default.
 
 ## Traffic at the pit exit
 
@@ -1066,11 +1073,12 @@ Under **Corner Names and Sectors**, three callouts are toggleable, all enabled b
 - **Sector starts (practice/test)** (`calloutEnabledSectorStarts`) — the *"Sector two."*, *"Sector three."* calls at each sector start in practice and test sessions. The Pit Crew action's [**Corner Names** mode](#corner-names) flips this same setting from a deck key, on a long press by default.
 - **Corner call lead (seconds)** (`cornerCalloutLeadSeconds`, 0–5 in 0.5 steps, default 1) — how far before the corner or sector line the call is spoken, scaled by your speed. Read live, so a change takes effect on the next corner or sector.
 
-Under **Closing Cars**, three opt-ins are enabled by default (see [Closing cars (races)](#closing-cars-races) above for the full behavior):
+Under **Closing Cars**, four opt-ins are enabled by default (see [Closing cars (races)](#closing-cars-races) above for the full behavior):
 
 - **Safety rating readout** (`calloutEnabledClosingCarReadout`) — the line for a driver with a safety rating of 1.95 or more.
 - **Low safety rating warning** (`calloutEnabledClosingCarWarning`) — the line with a warning, for a driver below 1.95.
 - **Add the driver's iRating** (`calloutEnabledClosingCarIrating`) — the iRating at the end of either line.
+- **Slower or faster class ahead** (`calloutEnabledClosingCarClassAhead`) — whether a car of another class that you are catching is slower or faster, in either line or by itself. Off, such a car is *"Car ahead"* in its rating line, and a driver with no rating, such as an AI driver, is not announced.
 
 Under **Spotter**, two callouts are toggleable, both enabled by default (see [Spotter (side-awareness calls)](#spotter-side-awareness-calls) above for the full behavior):
 

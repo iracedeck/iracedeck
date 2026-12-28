@@ -504,6 +504,15 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   };
 }
 
+/** A closing-car shortcut (#2064): heard in a race only, on track at racing speed. */
+function closingCar(shortcut: BusEventShortcut): BusEventShortcut {
+  return atRacingSpeed({
+    ...shortcut,
+    description: `${shortcut.description} Apply the "race", "race-oval" or "race-multi-class" session preset first, with the mock SDK CONNECTED.`,
+    requires: ["race-session"],
+  });
+}
+
 /**
  * The driver in the car on the racing surface (#1722): what every position
  * readout asks, in `where:` and again at speak time, before it says the
@@ -5622,8 +5631,8 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // `closingCar.entered` directly (issue #1199): when a car is offered is the
   // translator's, tested there. The server stamps a fresh `approachId` on each
   // publish, so every press is a new approach. The first two are the
-  // issue's own examples, one per line; the others are about another class.
-  atRacingSpeed({
+  // issue's own examples, one per line; the others are about another class (#2064).
+  closingCar({
     id: "closing-car-readout",
     category: "Closing Car",
     label: "B license, 3.10, behind",
@@ -5635,12 +5644,13 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       carIdx: 12,
       approachId: 1,
       isOwnClass: true,
+      classPace: "same",
       isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     },
   }),
-  atRacingSpeed({
+  closingCar({
     id: "closing-car-careful",
     category: "Closing Car",
     label: "A license, 1.60, behind",
@@ -5652,30 +5662,83 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       carIdx: 12,
       approachId: 1,
       isOwnClass: true,
+      classPace: "same",
       isClosing: true,
       driver: { licenseClass: "a", safetyRatingHundredths: 160, irating: 1960 },
       gapSeconds: 1.8,
     },
   }),
-  atRacingSpeed({
-    id: "closing-car-other-class-ahead",
+  closingCar({
+    id: "closing-car-slower-class",
     category: "Closing Car",
-    label: "Another class, ahead, being caught",
+    label: "Slower class ahead, being caught",
     description:
-      '"Car ahead, B license, safety rating three point one. iRating four point four K." A car of another class is only introduced ahead, while you are catching it.',
+      '"Slower car ahead, B license, safety rating three point one. iRating four point four K." A car of another class is only introduced ahead, while you are catching it. "Car ahead" while Slower or faster class ahead is off, and "Slower car ahead." alone while Safety rating readout is off.',
     event: "closingCar.entered",
     data: {
       side: "ahead",
       carIdx: 12,
       approachId: 1,
       isOwnClass: false,
+      classPace: "slower",
       isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     },
   }),
-  // Refused by class before the overtake gate is read, so it needs no speed.
-  {
+  closingCar({
+    id: "closing-car-faster-class",
+    category: "Closing Car",
+    label: "Faster class ahead, being caught",
+    description: '"Faster car ahead, B license, safety rating three point one. iRating four point four K."',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: false,
+      classPace: "faster",
+      isClosing: true,
+      driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
+      gapSeconds: 1.8,
+    },
+  }),
+  closingCar({
+    id: "closing-car-slower-class-unrated",
+    category: "Closing Car",
+    label: "Slower class ahead, no rating",
+    description: '"Slower car ahead." by itself: the driver has no rating, as an AI driver.',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: false,
+      classPace: "slower",
+      isClosing: true,
+      driver: null,
+      gapSeconds: 1.8,
+    },
+  }),
+  closingCar({
+    id: "closing-car-faster-class-unrated",
+    category: "Closing Car",
+    label: "Faster class ahead, no rating",
+    description: '"Faster car ahead." by itself.',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: false,
+      classPace: "faster",
+      isClosing: true,
+      driver: null,
+      gapSeconds: 1.8,
+    },
+  }),
+  // Silent by class: on track at racing speed, so nothing else is what refuses it.
+  closingCar({
     id: "closing-car-other-class-behind",
     category: "Closing Car",
     label: "Another class, behind: silent",
@@ -5686,11 +5749,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       carIdx: 12,
       approachId: 1,
       isOwnClass: false,
+      classPace: "slower",
       isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     },
-  },
+  }),
   // The rejoin detector itself (issue #1113): a field of three cars in two
   // classes driven through the translator, so the verdicts, the numbers and
   // when each is said are the detector's decisions, not a payload. The pit

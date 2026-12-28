@@ -156,6 +156,7 @@ export const EVENT_TEMPLATES = [
       carIdx: 12,
       approachId: 1,
       isOwnClass: true,
+      classPace: "same",
       isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,

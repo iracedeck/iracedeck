@@ -128,7 +128,8 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * laps to build one would end with none and play nothing.
  *
  * `race-session` — classified, and the session is a race (#1702). The enough-fuel
- * confirmation is the race countdown's closing line and is heard only there.
+ * confirmation is the race countdown's closing line and is heard only there, and
+ * so are the closing-car lines (#2064).
  *
  * `oval-track` — the track is an oval (#934), by the translator's own test. The
  * fuel lines say "pit" on an oval and "box" on a road course, so a button that
@@ -454,9 +455,8 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
   "race-session": {
     satisfied: (state) => classifyMockSession(state)?.category === "race",
     reason:
-      'Apply the "race" or "race-oval" session preset first. "Enough fuel to finish" is the race countdown’s ' +
-      "closing line, retracting the warnings before it, so the Race Engineer speaks it in a race only, and only " +
-      'with "Fuel countdown: speak in Race" checked. In any other session it is silent.',
+      'Apply the "race" or "race-oval" session preset first. The Race Engineer speaks this line in a race only, and ' +
+      'in any other session it is silent. "Enough fuel to finish" also needs "Fuel countdown: speak in Race" checked.',
   },
   "oval-track": {
     satisfied: (state) => isOvalTrack(state.sessionInfo),

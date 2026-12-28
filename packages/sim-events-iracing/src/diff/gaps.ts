@@ -99,12 +99,6 @@ export const GAP_DEFAULT_MIN_CHANGE_S = 1.5;
 export const GAP_ASSUMED_START_SPACING_S = 0.7;
 /** A threshold episode re-arms once the gap exceeds threshold + this margin. */
 export const GAP_THRESHOLD_HYSTERESIS_S = 0.5;
-/**
- * Consecutive plausible ticks a nearby car's gap must hold (~170 ms at 60 Hz).
- * Only `road-cars.ts` and `closing-car.ts` still count ticks, until each moves
- * to `@iracedeck/race-model` (#2108); the gap calls hold for a time.
- */
-export const GAP_STABLE_TICKS_FOR_CALLOUTS = 10;
 /** Fallback alert threshold when no resolver is wired (seconds). */
 export const GAP_DEFAULT_ALERT_THRESHOLD_S = 1.0;
 /** Alert-threshold slider bounds; mirror `gapAlertThresholdSeconds` in the schema. */

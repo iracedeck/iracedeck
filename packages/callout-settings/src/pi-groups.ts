@@ -208,7 +208,7 @@ export const CALLOUT_PI_SECTIONS = [
         id: "closing-cars",
         title: "Closing Cars",
         description:
-          "In a race, when a car comes within two seconds of you, the engineer tells you its driver's license and safety rating, and warns you when that is low.",
+          "In a race, when a car comes within two seconds of you, the engineer tells you its driver's license and rating, and the class of one you are catching.",
         families: [CLOSING_CAR_CALLOUTS],
       },
       {

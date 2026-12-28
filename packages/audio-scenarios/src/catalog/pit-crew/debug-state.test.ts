@@ -144,7 +144,7 @@ const UNTOUCHED_FAMILIES = {
   backgroundTest: { testInFlight: false, builtInFramePlaying: false, pauseStopRegistered: false },
   callHold: { registered: false, limitRunning: false },
   caution: { lastNamed: null, lastCatchUp: null },
-  closingCar: { introducedApproach: [] },
+  closingCar: { introducedApproach: [], classSaidApproach: [] },
   fasterClass: { heardFirstCalls: [] },
   flagAlerts: { furledRaisedSpoken: false, blueFlagSpokenAt: null },
   gaps: { lastGapCalloutAt: null },

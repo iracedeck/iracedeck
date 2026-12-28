@@ -30,6 +30,8 @@ export type CarFacts = {
   irating: number;
   /** The gap to the player in seconds, as spoken. */
   gap: number;
+  /** Whether it is of a slower or a faster class than the player. */
+  class: "slower" | "faster";
 };
 
 export type CarFact = keyof CarFacts;
