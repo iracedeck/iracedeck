@@ -278,10 +278,11 @@
  * **The approach** (issue #1999). `traffic.pitExitApproaching` is published
  * once per episode, on the first tick that reads usable landmarks with the
  * player {@link TRAFFIC_PIT_EXIT_APPROACH_LEAD_S} or less short of
- * `pitRoadEnd`, by the call point's own measure, or past it, and an ETA to
- * `blendEnd`: without one there is no call to announce. Every tick with a
- * readable position asks, not only the evaluations, and it asks before the
- * evaluation, so it is never behind a call made on the same tick.
+ * `pitRoadEnd`, by the call point's own measure, or past it, or rolled back
+ * from a call point it had reached, and an ETA to `blendEnd`: without one
+ * there is no call to announce. Every tick with a readable position asks, not
+ * only the evaluations, and it asks before the evaluation, so it is never
+ * behind a call made on the same tick.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { isPlayerInPitStall, LAP_FRACTION_LINE_TOLERANCE, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
@@ -562,7 +563,7 @@ export function diffTrafficPitExit(
       const approaching =
         !episode.approachPublished &&
         landmarks !== null &&
-        isApproaching(curves, telemetry, position.pct, onPitRoad, landmarks, located, facts);
+        isApproaching(episode, curves, telemetry, position.pct, onPitRoad, landmarks, located, facts);
 
       if (approaching) {
         emit({ event: "traffic.pitExitApproaching", data: {} });
@@ -844,6 +845,7 @@ function withinLeadOfPitRoadEnd(
 
 /** Whether the exit is near enough to announce, and one a call could be made about (module header, "The approach"). */
 function isApproaching(
+  episode: Readonly<TrafficPitExitState>,
   curves: Readonly<TrafficArrivalState>,
   telemetry: TrafficPitExitTelemetry,
   playerPct: number,
@@ -854,7 +856,14 @@ function isApproaching(
 ): boolean {
   if (typeof located !== "object" || pitRoadEnd === null || blendEnd === null) return false;
 
-  if (!withinLeadOfPitRoadEnd(TRAFFIC_PIT_EXIT_APPROACH_LEAD_S, onPitRoad, located, facts)) return false;
+  // The call point is latched, so once it was reached the call comes from
+  // wherever the player has rolled back to, and so must this.
+  if (
+    !episode.callPointReached &&
+    !withinLeadOfPitRoadEnd(TRAFFIC_PIT_EXIT_APPROACH_LEAD_S, onPitRoad, located, facts)
+  ) {
+    return false;
+  }
 
   const playerClass = resolveCarClassId(telemetry, facts.classes, facts.playerCarIdx);
   const eta = playerEta(curves, telemetry, playerPct, onPitRoad, playerClass, facts, pitRoadEnd, blendEnd, located);
