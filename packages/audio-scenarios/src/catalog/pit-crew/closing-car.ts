@@ -12,7 +12,8 @@
  * place or a caution came out: the gate's `release` forgets the introduction.
  * Only a car that was no longer the nearest on
  * either side by then stays introduced. The remembered number is
- * never reused, so nothing is cleared.
+ * never reused, so nothing is cleared. The ratings said go into the shared
+ * record as well (`said-about-car.ts`), for the families that would repeat them.
  *
  * **It waits for everybody.** Both lines are queueable, cut nothing, and weigh
  * less than the spotter's focus floor, so neither talks over a car alongside.
@@ -36,14 +37,7 @@
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, CLOSING_CAR_CALLOUTS } from "@iracedeck/callout-settings";
-import type {
-  ClosingCarEntered,
-  DriverRating,
-  GapSide,
-  LicenseClass,
-  SessionClass,
-  SimEventOf,
-} from "@iracedeck/event-bus";
+import type { ClosingCarEntered, DriverRating, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
 import { type GapTrendDirection, isLiveOnTrack } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
@@ -51,12 +45,19 @@ import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import type { UnderCautionResolver } from "./caution.js";
+import {
+  drawsOf,
+  DRIVER_RATING_GROUP,
+  IRATING_DRAWS,
+  iratingRef,
+  LICENSE_DRAWS,
+  licenseRef,
+  SAFETY_RATING_DRAWS,
+  safetyRatingRef,
+} from "./driver-rating-readout.js";
 import { type OvertakeGateResolver, racingMomentAllows } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
-
-const RATING_GROUP = "driver-rating";
-const SAFETY_RATING_GROUP = "safety-rating";
-const IRATING_GROUP = "irating";
+import { recordSaid, takeBackSaid } from "./said-about-car.js";
 
 /** Below this many hundredths the driver is warned about. Niklas's value (2026-12-27). */
 const WARNING_RATING = 195;
@@ -66,12 +67,6 @@ const WARNING_WEIGHT = WEIGHT.NORMAL - 1;
 
 /** How long a line may wait, or come back after a cut. The car being still there is what keeps it true. */
 export const CLOSING_CAR_MAX_QUEUE_WAIT_MS = 30_000;
-
-/** The highest safety rating there is a figure for, in tenths: iRacing's own ceiling is 4.99. */
-const SAFETY_RATING_MAX_TENTHS = 49;
-
-/** The highest iRating said as a figure, in hundreds; above it is "over ten K". */
-const IRATING_MAX_HUNDREDS = 100;
 
 /** The nearest car on each side on the road, as far as this family asks. */
 export type RoadNeighbors = Readonly<
@@ -119,25 +114,6 @@ export function isWarnedAbout({ safetyRatingHundredths }: DriverRating): boolean
   return safetyRatingHundredths < WARNING_RATING;
 }
 
-/** The clip name of a safety rating: the rating in tenths, cut and not rounded; null above the scale. */
-export function safetyRatingClip({ safetyRatingHundredths }: DriverRating): string | null {
-  const tenths = Math.floor(safetyRatingHundredths / 10);
-
-  return tenths <= SAFETY_RATING_MAX_TENTHS ? String(tenths) : null;
-}
-
-/**
- * The clip name of an iRating: the figure rounded to the nearest hundred, in
- * hundreds, or null when it rounds to nothing.
- */
-export function iratingClip(irating: number): string | null {
-  const hundreds = Math.floor((irating + 50) / 100);
-
-  if (hundreds < 1) return null;
-
-  return hundreds > IRATING_MAX_HUNDREDS ? `over-${IRATING_MAX_HUNDREDS}` : String(hundreds);
-}
-
 /** The side the offered car is on among `neighbors`; null when it is the nearest on neither. */
 function sideOf(offer: ClosingCarEntered, neighbors: RoadNeighbors | null | undefined): GapSide | null {
   if (neighbors === undefined) return offer.side;
@@ -159,26 +135,27 @@ function momentAllows(deps: MomentDeps): boolean {
   );
 }
 
-const LICENSE_CLIPS: Record<LicenseClass, string> = {
-  rookie: "license-r",
-  d: "license-d",
-  c: "license-c",
-  b: "license-b",
-  a: "license-a",
-};
+const SIDE_DRAWS = drawsOf(DRIVER_RATING_GROUP, ["car-ahead", "car-behind"]);
 
-const drawsOf = (group: string, bases: readonly string[]): readonly VarDraw[] => bases.map((base) => ({ group, base }));
+const SAFETY_RATING_VAR = "closingCar.safetyRating";
+const IRATING_VAR = "closingCar.irating";
 
-const SIDE_DRAWS = drawsOf(RATING_GROUP, ["car-ahead", "car-behind"]);
-const LICENSE_DRAWS = drawsOf(RATING_GROUP, Object.values(LICENSE_CLIPS));
-const SAFETY_RATING_DRAWS = drawsOf(
-  SAFETY_RATING_GROUP,
-  Array.from({ length: SAFETY_RATING_MAX_TENTHS + 1 }, (_, i) => String(i)),
-);
-const IRATING_DRAWS = drawsOf(IRATING_GROUP, [
-  ...Array.from({ length: IRATING_MAX_HUNDREDS }, (_, i) => String(i + 1)),
-  `over-${IRATING_MAX_HUNDREDS}`,
-]);
+/** Records the ratings the line is about to say (issue #2110), which its script and the settings decide. */
+function recordRatings(ctx: ScenarioContext, { carIdx, driver }: ClosingCarEntered): void {
+  if (driver === null) return;
+
+  const { licenseClass, safetyRatingHundredths, irating } = driver;
+
+  recordSaid(
+    ctx.event,
+    carIdx,
+    {
+      license: ctx.vars[SAFETY_RATING_VAR] ? { licenseClass, safetyRatingHundredths } : undefined,
+      irating: ctx.vars[IRATING_VAR] ? (irating ?? undefined) : undefined,
+    },
+    ctx.now,
+  );
+}
 
 /** Registers what the closing-car script may name. Runs before the contracts are defined. */
 export function registerClosingCarVocabulary(
@@ -193,7 +170,7 @@ export function registerClosingCarVocabulary(
       const offer = offerOf(ctx);
       const side = offer && sideOf(offer, deps.getRoadNeighbors());
 
-      return side && poolRef(RATING_GROUP, `car-${side}`);
+      return side && poolRef(DRIVER_RATING_GROUP, `car-${side}`);
     },
     'Which car the line is about, drawn from the driver-rating group: driver-rating/car-ahead ("Car ahead,") or driver-rating/car-behind. Read live at speak time, so a car that has passed you meanwhile is on the right side. Nothing once the car is no longer the nearest on either side, which skips the whole line.',
     { draws: SIDE_DRAWS },
@@ -201,35 +178,21 @@ export function registerClosingCarVocabulary(
 
   engine.defineVar(
     "closingCar.license",
-    (ctx) => {
-      const licenseClass = driverOf(ctx)?.licenseClass;
-
-      return licenseClass ? poolRef(RATING_GROUP, LICENSE_CLIPS[licenseClass]) : null;
-    },
+    (ctx) => licenseRef(driverOf(ctx)),
     'The driver\'s license, drawn from the driver-rating group: driver-rating/license-r ("Rookie license,"), license-d, license-c, license-b or license-a. Nothing for a license that is none of those, so keep it in an optional clause: the rating is still known.',
     { draws: LICENSE_DRAWS },
   );
 
   engine.defineVar(
-    "closingCar.safetyRating",
-    (ctx) => {
-      const driver = driverOf(ctx);
-      const clip = driver && safetyRatingClip(driver);
-
-      return clip && poolRef(SAFETY_RATING_GROUP, clip);
-    },
+    SAFETY_RATING_VAR,
+    (ctx) => safetyRatingRef(driverOf(ctx)),
     'The driver\'s safety rating as one whole phrase, drawn from the safety-rating group and named in tenths: safety-rating/31 is "safety rating three point one.", safety-rating/6 is "safety rating zero point six." Cut, never rounded, so 2.49 is two point four.',
     { draws: SAFETY_RATING_DRAWS },
   );
 
   engine.defineVar(
-    "closingCar.irating",
-    (ctx) => {
-      const irating = deps.getIratingEnabled() ? driverOf(ctx)?.irating : null;
-      const clip = irating ? iratingClip(irating) : null;
-
-      return clip && poolRef(IRATING_GROUP, clip);
-    },
+    IRATING_VAR,
+    (ctx) => (deps.getIratingEnabled() ? iratingRef(driverOf(ctx)) : null),
     'The driver\'s iRating to the nearest hundred as one whole phrase, drawn from the irating group and named in hundreds: irating/6 is "iRating six hundred.", irating/44 is "iRating four point four K.", irating/100 is "iRating ten K." and irating/over-100 anything above. Nothing when the driver list has none or you have switched the iRating off, so keep it in an optional clause.',
     { draws: IRATING_DRAWS },
   );
@@ -296,6 +259,7 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         if (!isWorthRating(offer, side, isClosing)) return false;
 
         introducedApproach.set(offer.carIdx, offer.approachId);
+        recordRatings(ctx, offer);
 
         return true;
       },
@@ -308,14 +272,18 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         const side = sideOf(offer, neighbors);
 
         // The driver heard the line begin, so a gap that only holds meanwhile does not end it.
-        return (
-          side !== null && momentAllows(deps) && isWorthRating(offer, side, neighbors?.[side]?.trend !== "opening")
-        );
+        const isBack =
+          side !== null && momentAllows(deps) && isWorthRating(offer, side, neighbors?.[side]?.trend !== "opening");
+
+        // It is said again from the start, so this is when the ratings were heard.
+        if (isBack) recordRatings(ctx, offer);
+
+        return isBack;
       },
       release: (event) => {
         const offer = offerOf({ event });
 
-        if (offer === null || introducedApproach.get(offer.carIdx) !== offer.approachId) return;
+        if (offer === null) return;
 
         const neighbors = deps.getRoadNeighbors();
 
@@ -323,7 +291,10 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         // on either side: that was its introduction. With nobody measured (`null`) it may still be there.
         if (neighbors && sideOf(offer, neighbors) === null) return;
 
-        introducedApproach.delete(offer.carIdx);
+        takeBackSaid(event);
+
+        // The claim may be a newer approach's by now.
+        if (introducedApproach.get(offer.carIdx) === offer.approachId) introducedApproach.delete(offer.carIdx);
       },
     },
   };

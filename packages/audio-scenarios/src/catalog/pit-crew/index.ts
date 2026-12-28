@@ -272,6 +272,7 @@ import { buildRaceStatusContract, registerRaceStatusVocabulary, SCENARIO_ID_TO_R
 import { registerRadarEngine } from "./radar-engine.js";
 import { PIT_READBACK_CONTRACTS, registerReadbackVocabulary, SCENARIO_ID_TO_PIT_READBACK_ID } from "./readback.js";
 import { buildRollingStartContracts, type RollingStartFormationResolver } from "./rolling-start.js";
+import { registerSaidAboutCarTracking } from "./said-about-car.js";
 import {
   buildSectorComparison,
   resetSectorComparison,
@@ -382,6 +383,7 @@ export {
   type RoadNeighborsResolver,
   SCENARIO_ID_TO_CLOSING_CAR_ID,
 } from "./closing-car.js";
+export { forgetSaidAboutCars } from "./said-about-car.js";
 export {
   readTrafficDebugState,
   registerTrafficVocabulary,
@@ -1810,6 +1812,10 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     );
   }
 
+  // What was said about each car (issue #2110): the closing-car and gap
+  // contracts write to it, and a new session clears it.
+  registerSaidAboutCarTracking(bus);
+
   // The driver of a car closing on you (issue #1199): the readout and the
   // warning, one opt-in each; the third opt-in is the iRating clause's, read
   // by its var. No `family`: the lines are about different cars.
@@ -2409,12 +2415,19 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   registerGapVocabulary(engine, d.getLiveGaps, d.getCarNumber);
 
   for (const c of [
-    buildGapTrendContract(d.getRaceFinishedFired, d.getOvertakeGate, d.getGapCooldownMs, d.getUnderFullCourseCaution),
+    buildGapTrendContract(
+      d.getRaceFinishedFired,
+      d.getOvertakeGate,
+      d.getGapCooldownMs,
+      d.getUnderFullCourseCaution,
+      d.getLiveGaps,
+    ),
     buildGapThresholdContract(
       d.getRaceFinishedFired,
       d.getOvertakeGate,
       d.getGapCooldownMs,
       d.getUnderFullCourseCaution,
+      d.getLiveGaps,
     ),
   ]) {
     engine.defineContract(

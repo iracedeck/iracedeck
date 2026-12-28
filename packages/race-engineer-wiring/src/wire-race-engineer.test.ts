@@ -1,10 +1,10 @@
 import { _resetAudioScenarios, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
-import { readRaceEngineerState, registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";
+import { forgetSaidAboutCars, readRaceEngineerState, registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";
 import { _resetEventBus, type IEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createIracingSimRuntime } from "./sim-runtime.js";
+import { createIracingSimRuntime, type SimRuntime } from "./sim-runtime.js";
 import { type RaceEngineerWiringDeps, wireRaceEngineer } from "./wire-race-engineer.js";
 
 // Hoisted with the mock below, which reads it when registerPitCrew is called.
@@ -12,6 +12,7 @@ const order = vi.hoisted((): string[] => []);
 
 vi.mock("@iracedeck/audio-scenarios/pit-crew", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  forgetSaidAboutCars: vi.fn(),
   registerPitCrew: vi.fn(() => order.push("registerPitCrew")),
 }));
 
@@ -69,6 +70,26 @@ describe("wireRaceEngineer", () => {
     expect(typeof built).toBe("function");
     expect(typeof passed.getSessionStartSnapshot).toBe("function");
     expect(Object.values(passed).every((value) => value !== undefined)).toBe(true);
+  });
+
+  it("forgets what was said about each car on every new connection, and on no other update (#2110)", () => {
+    let telemetry: object | null = null;
+    let tick = (): void => {};
+    const sim = {
+      ...createIracingSimRuntime(),
+      getLatestTelemetry: () => telemetry,
+      onTick: (listener: () => void) => ((tick = listener), () => {}),
+    } as SimRuntime;
+    const update = (next: object | null): number => {
+      telemetry = next;
+      tick();
+
+      return vi.mocked(forgetSaidAboutCars).mock.calls.length;
+    };
+
+    wireRaceEngineer(bus as never, deps({ sim }));
+
+    expect([update(null), update({}), update({}), update(null), update({})]).toEqual([0, 1, 1, 1, 2]);
   });
 
   it("passes no override key when given none", () => {

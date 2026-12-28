@@ -99,6 +99,7 @@ import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
+import { recordSaid, takeBackSaid } from "./said-about-car.js";
 
 const GAP_GROUP = "gap";
 const LAP_TIME_GROUP_SECOND = "lap-time-second";
@@ -245,6 +246,22 @@ function resolveSpeakableGap(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver
   return speakableGap(getLiveGaps(), fire.side, fire.carIdx);
 }
 
+const GAP_SECOND_VAR = "gap.second";
+
+/**
+ * Records the gap the line is about to say (issue #2110), for the car it is
+ * about: nothing when the line comes without its readout.
+ */
+function recordGap(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): void {
+  const fire = gapFireOf(ctx);
+
+  if (fire === null) return;
+
+  const gap = ctx.vars[GAP_SECOND_VAR] ? speakableGap(getLiveGaps(), fire.side, fire.carIdx) : null;
+
+  recordSaid(ctx.event, fire.carIdx, { gap: gap ? gap.seconds + gap.tenths / 10 : undefined }, ctx.now);
+}
+
 /** The lead-ins `gap.lineIntro` selects by side and direction (issue #1172). */
 const LINE_INTRO_BASES = [
   "ahead-closing-intro",
@@ -351,7 +368,7 @@ export function registerGapVocabulary(
   );
 
   engine.defineVar(
-    "gap.second",
+    GAP_SECOND_VAR,
     (ctx) => {
       const gap = resolveSpeakableGap(ctx, getLiveGaps);
 
@@ -402,12 +419,32 @@ function gapWhereGates(
  * under green and comes to speak behind the pace car. The order is the
  * point: the claim is the last thing that can refuse, so a fire the caution
  * turns away leaves the window free for the first call after the green.
+ *
+ * It also records the gap said about the car, and takes that back from a line
+ * the driver did not hear; the window stays claimed. A line said again after a
+ * cut reads the gap afresh, so it is recorded afresh.
  */
-function gapSpeakGate(getGapCooldownMs: () => number, getUnderFullCourseCaution: UnderCautionResolver): SpeakGate {
+function gapSpeakGate(
+  getGapCooldownMs: () => number,
+  getUnderFullCourseCaution: UnderCautionResolver,
+  getLiveGaps: LiveGapsResolver,
+): SpeakGate {
   return {
     description:
       "No full-course caution is out and no other gap callout has spoken inside the gap cooldown when this one comes to speak; speaking it starts that window.",
-    admit: (ctx) => !getUnderFullCourseCaution() && tryClaimGapCallout(ctx.now, getGapCooldownMs()),
+    admit: (ctx) => {
+      if (getUnderFullCourseCaution() || !tryClaimGapCallout(ctx.now, getGapCooldownMs())) return false;
+
+      recordGap(ctx, getLiveGaps);
+
+      return true;
+    },
+    readmit: (ctx) => {
+      recordGap(ctx, getLiveGaps);
+
+      return true;
+    },
+    release: takeBackSaid,
   };
 }
 
@@ -422,6 +459,7 @@ export function buildGapTrendContract(
   getGate: OvertakeGateResolver = () => null,
   getGapCooldownMs: () => number = () => GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   getUnderFullCourseCaution: UnderCautionResolver = () => false,
+  getLiveGaps: LiveGapsResolver = () => null,
 ): ScenarioContract {
   return {
     id: "pit-crew.gap-trend",
@@ -435,7 +473,7 @@ export function buildGapTrendContract(
         ev.event === "gap.trendChanged" &&
         gapWhereGates(getRaceFinishedFired, getGate, getGapCooldownMs, getUnderFullCourseCaution),
     },
-    speakGate: gapSpeakGate(getGapCooldownMs, getUnderFullCourseCaution),
+    speakGate: gapSpeakGate(getGapCooldownMs, getUnderFullCourseCaution, getLiveGaps),
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
@@ -455,6 +493,7 @@ export function buildGapThresholdContract(
   getGate: OvertakeGateResolver = () => null,
   getGapCooldownMs: () => number = () => GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   getUnderFullCourseCaution: UnderCautionResolver = () => false,
+  getLiveGaps: LiveGapsResolver = () => null,
 ): ScenarioContract {
   return {
     id: "pit-crew.gap-threshold",
@@ -466,7 +505,7 @@ export function buildGapThresholdContract(
         ev.event === "gap.thresholdCrossed" &&
         gapWhereGates(getRaceFinishedFired, getGate, getGapCooldownMs, getUnderFullCourseCaution),
     },
-    speakGate: gapSpeakGate(getGapCooldownMs, getUnderFullCourseCaution),
+    speakGate: gapSpeakGate(getGapCooldownMs, getUnderFullCourseCaution, getLiveGaps),
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",

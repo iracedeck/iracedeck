@@ -26,14 +26,13 @@ import {
   CLOSING_CAR_MAX_QUEUE_WAIT_MS,
   CLOSING_CAR_SCENARIO_IDS,
   type ClosingCarDeps,
-  iratingClip,
   isWarnedAbout,
   registerClosingCarVocabulary,
   type RoadNeighbors,
-  safetyRatingClip,
 } from "./closing-car.js";
 import { FASTER_CLASS_CONTRACTS } from "./faster-class.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
+import { _resetSaidAboutCars, lastSaid } from "./said-about-car.js";
 
 const VOICE = "luca";
 
@@ -96,42 +95,6 @@ describe("isWarnedAbout", () => {
     [1, true],
   ])("judges %i hundredths as %s", (safetyRatingHundredths, warned) => {
     expect(isWarnedAbout(rating({ safetyRatingHundredths }))).toBe(warned);
-  });
-});
-
-describe("safetyRatingClip", () => {
-  it.each([
-    [1, "0"],
-    [60, "6"],
-    [199, "19"],
-    [249, "24"],
-    [295, "29"],
-    [300, "30"],
-    [499, "49"],
-    [500, null],
-  ])("cuts %i hundredths to %s tenths", (safetyRatingHundredths, clip) => {
-    expect(safetyRatingClip(rating({ safetyRatingHundredths }))).toBe(clip);
-  });
-});
-
-describe("iratingClip", () => {
-  it.each([
-    [49, null],
-    [50, "1"],
-    [600, "6"],
-    [949, "9"],
-    [950, "10"],
-    [999, "10"],
-    [1000, "10"],
-    [1100, "11"],
-    [4001, "40"],
-    [4049, "40"],
-    [4050, "41"],
-    [4051, "41"],
-    [10049, "100"],
-    [10050, "over-100"],
-  ])("says %i as %s", (irating, clip) => {
-    expect(iratingClip(irating)).toBe(clip);
   });
 });
 
@@ -231,6 +194,7 @@ describe("the closing-car lines", () => {
     _resetAudioScenarios();
     _resetEventBus();
     _resetClosingCarIntroductions();
+    _resetSaidAboutCars();
   });
 
   it("reads out the side, the license, the rating and the iRating", () => {
@@ -501,6 +465,68 @@ describe("the closing-car lines", () => {
       expect(sayCut(3, "ahead")).toHaveLength(4);
       expect(sayCut(4, "behind")).toEqual([]);
       expect(sayCut(5, "ahead", "opening")).toEqual([]);
+    });
+  });
+
+  describe("the shared record of what was said (issue #2110)", () => {
+    const LICENSE = { licenseClass: "b", safetyRatingHundredths: 310 };
+
+    it("gets the ratings as the line takes the radio, not while it waits", () => {
+      fire("test.blocker");
+      publish(offer());
+      expect(lastSaid(7, "license")).toBeNull();
+
+      heard();
+      expect(lastSaid(7, "license")?.value).toEqual(LICENSE);
+      expect(lastSaid(7, "irating")?.value).toBe(4400);
+      expect(lastSaid(8, "license")).toBeNull();
+    });
+
+    it("gets no iRating the line left out", () => {
+      isIratingEnabled = false;
+      say(offer());
+      expect(lastSaid(7, "license")?.value).toEqual(LICENSE);
+      expect(lastSaid(7, "irating")).toBeNull();
+    });
+
+    it("falls back to the older entry when the line is dropped before it was heard", () => {
+      neighbors = beside("behind");
+      say(offer({ driver: rating({ irating: 2000 }) }));
+
+      const before = lastSaid(7, "irating");
+
+      neighbors = beside("behind", 4);
+      publish(offer({ approachId: 4 }));
+      startSpeaking();
+      expect(lastSaid(7, "irating")?.value).toBe(4400);
+
+      fire("test.spotter");
+      isUnderCaution = true;
+      heard();
+      expect(before?.value).toBe(2000);
+      expect(lastSaid(7, "irating")).toEqual(before);
+    });
+
+    it("keeps a cut line's ratings when the car has gone, as the introduction is kept", () => {
+      neighbors = beside("behind");
+      publish(offer());
+      startSpeaking();
+      fire("test.spotter");
+      neighbors = beside("behind", 99);
+      heard();
+      expect(lastSaid(7, "license")?.value).toEqual(LICENSE);
+    });
+
+    it("dates a line that came back from when it was said again", () => {
+      publish(offer());
+
+      const first = lastSaid(7, "license")!.at;
+
+      startSpeaking();
+      fire("test.spotter");
+      vi.advanceTimersByTime(5000);
+      heard();
+      expect(lastSaid(7, "license")!.at).toBeGreaterThanOrEqual(first + 5000);
     });
   });
 

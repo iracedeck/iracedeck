@@ -52,6 +52,7 @@ import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
 import { _resetRadarEngine } from "./radar-engine.js";
+import { _resetSaidAboutCars, lastSaid } from "./said-about-car.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
 
 const mockLogger = {
@@ -633,6 +634,7 @@ describe("the gap lines through the real script", () => {
         () => PERMISSIVE_OVERTAKE_GATE,
         () => cooldownMs,
         () => underCaution,
+        () => currentGaps,
       ),
     );
     engine.defineContract(
@@ -641,6 +643,7 @@ describe("the gap lines through the real script", () => {
         () => PERMISSIVE_OVERTAKE_GATE,
         () => cooldownMs,
         () => underCaution,
+        () => currentGaps,
       ),
     );
     engine.setScripts(new Map([[VOICE, GAP_SCRIPT]]));
@@ -648,6 +651,7 @@ describe("the gap lines through the real script", () => {
 
   afterEach(() => {
     _resetAudioScenarios();
+    _resetSaidAboutCars();
     vi.clearAllMocks();
   });
 
@@ -662,6 +666,63 @@ describe("the gap lines through the real script", () => {
       `voice/${VOICE}/lap-time-second/1.mp3`,
       `voice/${VOICE}/lap-time-decimal/6.mp3`,
     ]);
+  });
+
+  describe("the shared record of what was said (issue #2110)", () => {
+    const ahead = (): SimEventOf<"gap.trendChanged">["data"] => trendEvent("ahead", "closing").data;
+
+    it("gets the gap the line said, for the car it named", () => {
+      currentGaps = liveGaps(1.55, null);
+      bus.publishEvent("gap.trendChanged", ahead());
+      expect(lastSaid(3, "gap")?.value).toBe(1.6);
+
+      flush(audio);
+      expect(lastSaid(3, "gap")?.value).toBe(1.6);
+      expect(lastSaid(5, "gap")).toBeNull();
+    });
+
+    it("gets nothing from a line without its readout: no readable gap, or no clip for the figure", () => {
+      cooldownMs = 0;
+      bus.publishEvent("gap.trendChanged", ahead());
+      flush(audio);
+      expect(lastSaid(3, "gap")).toBeNull();
+
+      engine.setManifest({ ...manifest, clips: manifest.clips.filter((c) => !c.includes("lap-time-decimal/")) });
+      currentGaps = liveGaps(1.55, null);
+      bus.publishEvent("gap.trendChanged", ahead());
+      flush(audio);
+      expect(voicePaths()).toEqual(Array(2).fill(`voice/${VOICE}/gap/ahead-closing-01.mp3`));
+      expect(lastSaid(3, "gap")).toBeNull();
+    });
+
+    it("takes the gap back from a line that was cut for good, and gets the new one from a line said again", () => {
+      const cut = (): void => {
+        engine.fire("test.cut");
+      };
+
+      engine.defineScenario({
+        id: "test.cut",
+        channel: AudioChannel.Voice,
+        bus: AudioBus.Voice,
+        weight: WEIGHT.PROXIMITY,
+        interrupt: true,
+        frame: NO_FRAME,
+        sequence: ["test/blocker.mp3"],
+      });
+      currentGaps = liveGaps(1.55, null);
+      bus.publishEvent("gap.trendChanged", ahead());
+      cut();
+      currentGaps = liveGaps(1.2, null);
+      flush(audio);
+      expect(lastSaid(3, "gap")?.value).toBe(1.2);
+
+      cooldownMs = 0;
+      currentGaps = liveGaps(0.8, null);
+      bus.publishEvent("gap.trendChanged", ahead());
+      expect(lastSaid(3, "gap")?.value).toBe(0.8);
+      engine.stopAll();
+      expect(lastSaid(3, "gap")?.value).toBe(1.2);
+    });
   });
 
   it("a threshold crossing plays the side's threshold line and the same readout — the fragment is inlined into both entries", () => {

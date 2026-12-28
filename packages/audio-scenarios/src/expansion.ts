@@ -582,11 +582,16 @@ export class Expansion {
           // and the rest of the callout still plays. Each recursive call
           // builds its own op list, so a mid-group abort discards the
           // group's partial ops cleanly.
+          // The vars it resolved are forgotten with it: `ctx.vars` is what the
+          // line says, which a speak gate may read.
+          const varsBefore = { ...ctx.vars };
+
           try {
             out.push(...this.expandSequence(step.steps, base, defaultChannel, ctx, visitedIncludes, session));
           } catch (err) {
             if (!(err instanceof ExpansionAbort)) throw err;
 
+            ctx.vars = varsBefore;
             this.logger.debug(`optional clause skipped — ${err.reason}`);
           }
 

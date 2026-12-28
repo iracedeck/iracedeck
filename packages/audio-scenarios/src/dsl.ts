@@ -97,7 +97,7 @@ export type ScenarioContext = {
   data: unknown;
   /** Timestamp when the fire was initiated. */
   now: number;
-  /** Resolved variable values at fire time (populated during sequence expansion). */
+  /** Resolved variable values at fire time (populated during sequence expansion); an `optional` clause that was skipped leaves none. */
   vars: Record<string, string | null>;
 };
 
