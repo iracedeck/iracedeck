@@ -48,6 +48,7 @@ import {
 import * as radarModule from "./radar-engine.js";
 import { _resetRadarEngine, readRadarDebugState, setRadarEnabled, subscribeRadarVisualState } from "./radar-engine.js";
 import { buildRollingStartContracts, readRollingStartDebugState } from "./rolling-start.js";
+import { _resetSaidAboutCars } from "./said-about-car.js";
 import { buildSectorComparison, readSectorComparisonDebugState, resetSectorComparison } from "./sector-comparison.js";
 import { _resetSpotterEngine, readSpotterDebugState } from "./spotter-engine.js";
 import {
@@ -132,6 +133,7 @@ const FAMILY_KEYS = [
   "raceMarks",
   "radar",
   "rollingStart",
+  "saidAboutCar",
   "sectorComparison",
   "spotter",
   "traffic",
@@ -172,6 +174,7 @@ const UNTOUCHED_FAMILIES = {
     simPaused: false,
   },
   rollingStart: { lastNamed: null },
+  saidAboutCar: { registered: false, said: [] },
   sectorComparison: { spokenPictures: {}, lastCallLap: null, pendingSelections: 0 },
   spotter: {
     registered: false,
@@ -234,6 +237,7 @@ afterEach(() => {
   _resetGapCalloutCooldown();
   _resetLastIncidentPoints();
   _resetOpponentPitPending();
+  _resetSaidAboutCars();
   resetSectorComparison();
   _resetPositionReadoutCooldown();
   resetQualifyingInvalidationLatch();
@@ -283,6 +287,7 @@ describe("readRaceEngineerState", () => {
       pitExitCue: { ...UNTOUCHED_FAMILIES.pitExitCue, registered: true },
       pitSpeeding: { ...UNTOUCHED_FAMILIES.pitSpeeding, registered: true },
       radar: { ...UNTOUCHED_FAMILIES.radar, registered: true },
+      saidAboutCar: { ...UNTOUCHED_FAMILIES.saidAboutCar, registered: true },
       spotter: { ...UNTOUCHED_FAMILIES.spotter, registered: true },
       traffic: { ...UNTOUCHED_FAMILIES.traffic, registered: true },
     });
@@ -472,6 +477,7 @@ describe("a part that cannot be read fails alone", () => {
       pitExitCue: { ...UNTOUCHED_FAMILIES.pitExitCue, registered: true },
       pitSpeeding: { ...UNTOUCHED_FAMILIES.pitSpeeding, registered: true },
       radar: { ...UNTOUCHED_FAMILIES.radar, registered: true },
+      saidAboutCar: { ...UNTOUCHED_FAMILIES.saidAboutCar, registered: true },
       spotter: { ...UNTOUCHED_FAMILIES.spotter, registered: true },
       traffic: { ...UNTOUCHED_FAMILIES.traffic, registered: true },
     });

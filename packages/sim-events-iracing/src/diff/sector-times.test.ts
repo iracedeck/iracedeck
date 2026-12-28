@@ -2,7 +2,8 @@
  * The sector timer (issue #1572), fed hand-built progress ticks for synthetic
  * cars with a known speed profile, so every expected time is arithmetic.
  */
-import { type StandingsNeighbors, TrkLoc } from "@iracedeck/iracing-sdk";
+import { TrkLoc } from "@iracedeck/iracing-sdk";
+import { type StandingsNeighbors } from "@iracedeck/race-model";
 import { describe, expect, it } from "vitest";
 
 import {

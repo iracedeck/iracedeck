@@ -36,14 +36,19 @@
  *
  * Publishes nothing.
  */
+import { findNearestCarOnTrack, readLapFraction, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import {
-  findNearestCarOnTrack,
-  readLapFraction,
+  classifyTrendChain,
+  GAP_CHECKPOINT_STEP,
+  GAP_ETA_LEADER_CRAWL_MPS,
+  GAP_RATE_WINDOW_S,
+  type PairGapReading,
   type ReadonlyProgressTrace,
+  readRoadGap,
   recentProgressRate,
-  type TelemetryData,
-  TrkLoc,
-} from "@iracedeck/iracing-sdk";
+  resetTrendChain,
+  updateTrendChain,
+} from "@iracedeck/race-model";
 
 import {
   createRoadCarMemory,
@@ -53,17 +58,7 @@ import {
   type RoadCarsState,
 } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
-import {
-  classifyTrendChain,
-  GAP_CHECKPOINT_STEP,
-  GAP_ETA_LEADER_CRAWL_MPS,
-  GAP_RATE_WINDOW_S,
-  GAP_STABLE_TICKS_FOR_CALLOUTS,
-  type PairGapReading,
-  readRoadGap,
-  resetTrendChain,
-  updateTrendChain,
-} from "./gaps.js";
+import { GAP_STABLE_TICKS_FOR_CALLOUTS } from "./gaps.js";
 import type { RoadRoster } from "./road-roster.js";
 import { isPitLaneSurface } from "./track-surface.js";
 import { resolveCarClassId, type TrafficClassInfo } from "./traffic-arrival.js";

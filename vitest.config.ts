@@ -79,6 +79,7 @@ export default defineConfig({
       "@iracedeck/logger": packageSrc("logger"),
       "@iracedeck/persisted-file": packageSrc("persisted-file"),
       "@iracedeck/race-engineer-wiring": packageSrc("race-engineer-wiring"),
+      "@iracedeck/race-model": packageSrc("race-model"),
       "@iracedeck/rasterizer": packageSrc("rasterizer"),
       "@iracedeck/replay-engine/testing": packageSrc("replay-engine", "src/testing.ts"),
       "@iracedeck/replay-engine": packageSrc("replay-engine"),

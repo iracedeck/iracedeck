@@ -46,6 +46,7 @@ import { readQualifyingInvalidationDebugState } from "./qualifying-invalidation.
 import { readRaceMarksDebugState } from "./race-marks.js";
 import { readRadarDebugState } from "./radar-engine.js";
 import { readRollingStartDebugState } from "./rolling-start.js";
+import { readSaidAboutCarDebugState } from "./said-about-car.js";
 import { readSectorComparisonDebugState } from "./sector-comparison.js";
 import { readSpotterDebugState } from "./spotter-engine.js";
 import { readTrafficDebugState } from "./traffic.js";
@@ -74,6 +75,7 @@ function readFamilies() {
     raceMarks: readStatePart(() => readRaceMarksDebugState()),
     radar: readStatePart(() => readRadarDebugState()),
     rollingStart: readStatePart(() => readRollingStartDebugState()),
+    saidAboutCar: readStatePart(() => readSaidAboutCarDebugState()),
     sectorComparison: readStatePart(() => readSectorComparisonDebugState()),
     spotter: readStatePart(() => readSpotterDebugState()),
     traffic: readStatePart(() => readTrafficDebugState()),

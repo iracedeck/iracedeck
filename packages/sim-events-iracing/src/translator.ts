@@ -61,11 +61,11 @@ import {
   resolveLapsRemaining,
   resolveTimeRemainingS,
   SessionState,
-  type StandingsNeighbors,
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
+import { readPairGap, type StandingsNeighbors } from "@iracedeck/race-model";
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
@@ -112,13 +112,7 @@ import {
   type FuelLapTracker,
   type FuelStats,
 } from "./diff/fuel-laps.js";
-import {
-  diffGaps,
-  GAP_DEFAULT_ALERT_THRESHOLD_S,
-  GAP_DEFAULT_MIN_CHANGE_S,
-  isStartOrRestartLap,
-  readPairGap,
-} from "./diff/gaps.js";
+import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, isStartOrRestartLap } from "./diff/gaps.js";
 import { diffIncidentAhead } from "./diff/incident-ahead.js";
 import {
   COLLISION_CAR_VALUE_PAVEMENT,
@@ -2452,7 +2446,7 @@ export function getCautionGap(): CautionGap | null {
  * limping) while the behind car is still at pace, the behind car's ETA over
  * the separation instead (the #1285 ETA regime; needs the track length).
  * This is the same reading the gap display and the gap callouts use for a
- * neighbor pair (`readPairGap` in `diff/gaps.ts`), so every consumer says the
+ * neighbor pair (`readPairGap` in `@iracedeck/race-model`), so every consumer says the
  * same thing about the same two cars (issue #1274). The reusable primitive
  * behind future consumers ("we're N seconds behind the leader") — resolve
  * the target from the canonical order (`getLiveRacePositions()`), then call

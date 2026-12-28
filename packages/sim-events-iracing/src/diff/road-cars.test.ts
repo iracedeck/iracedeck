@@ -3,7 +3,8 @@
  * at scripted speeds over real traces, so every crossing time is exact, and on
  * the recorded two-class Monza race.
  */
-import { appendProgressSample, type ProgressTrace, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { appendProgressSample, type ProgressTrace } from "@iracedeck/race-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

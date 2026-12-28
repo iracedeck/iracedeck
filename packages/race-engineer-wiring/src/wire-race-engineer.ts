@@ -1,4 +1,4 @@
-import { type PitCrewDeps, registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";
+import { forgetSaidAboutCars, type PitCrewDeps, registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";
 import type { IEventBus } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 
@@ -53,8 +53,23 @@ export function wireRaceEngineer(bus: IEventBus, deps: RaceEngineerWiringDeps): 
   const pitCrewDeps: PitCrewDeps = { ...buildPitCrewDeps(deps, caches), ...definedOverrides(deps.overrides) };
 
   registerPitCrew(bus, pitCrewDeps);
+  // No bus event tells of a new connection, so the record is told by name (#2110).
+  onNewConnection(deps.sim, forgetSaidAboutCars);
 
   return pitCrewDeps;
+}
+
+/** Calls `listener` on the first update of every connection to the sim. */
+function onNewConnection(sim: Pick<SimRuntime, "getLatestTelemetry" | "onTick">, listener: () => void): void {
+  let wasConnected = sim.getLatestTelemetry() !== null;
+
+  sim.onTick(() => {
+    const isConnected = sim.getLatestTelemetry() !== null;
+
+    if (isConnected && !wasConnected) listener();
+
+    wasConnected = isConnected;
+  });
 }
 
 /** The overrides without their `undefined`-valued keys, so none can erase a built dependency. */

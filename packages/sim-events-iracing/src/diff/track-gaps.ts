@@ -24,12 +24,19 @@
  * `getTrackGaps()` accessor is separate from `getLiveGaps()`, and the two
  * gates are disjoint.
  */
-import { appendProgressSample, findNearestCarOnTrack, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { findNearestCarOnTrack, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import {
+  appendProgressSample,
+  classifyTrendChain,
+  GAP_CHECKPOINT_STEP,
+  readRoadGap,
+  resetTrendChain,
+  updateTrendChain,
+} from "@iracedeck/race-model";
 
 import { classifySessionKind } from "../session-kind.js";
 import { isLoneSession } from "../session-type.js";
 import { createTrackGapsState, type GapNeighborState, type TrackGapSideState, type TrackGapsState } from "../state.js";
-import { classifyTrendChain, GAP_CHECKPOINT_STEP, readRoadGap, resetTrendChain, updateTrendChain } from "./gaps.js";
 import type { RoadTraces } from "./road-cars.js";
 import { resolveRoadRoster } from "./road-roster.js";
 import { isPitLaneSurface } from "./track-surface.js";

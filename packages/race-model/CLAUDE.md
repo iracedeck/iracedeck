@@ -1,0 +1,24 @@
+# @iracedeck/race-model
+
+The race around the player, worked out the same way for any sim (#2108). Design and the order the rest moves in: `docs/superpowers/specs/2026-12-28-issue-2108-race-model.md`. No runtime dependencies and no IO.
+
+What is here:
+
+- **The gap between two cars** (`pair-gap.ts`, over `gap-utils.ts`): `readPairGap` for cars on the same lap count, `readRoadGap` for neighbours on the road. A gap is the time since the leader was where the chaser is now, read from the leader's trace; behind a crawling leader it is the chaser's arrival instead.
+- **Which way a gap moves** (`gap-trend.ts`, `lap-rate.ts`): the display trend over the last checkpoints, and the change per lap measured against the same place a lap back.
+- **Whether a gap can be trusted** (`gap-stability.ts`): it has held for a time without a jump or a hole in the readings. A jump is judged against how the gap was moving, up to `GAP_MAX_RATE`, since a real gap can lose half a second between two readings at 5 a second.
+- **The class neighbours in an order** (`resolveClassNeighbors`).
+
+## Rules
+
+- **Plain values in, plain values out.** No telemetry type, no iRacing name, enum or bit field, no clock, file, setting or logger. `event-bus` may be imported for types only, once something needs one; `track-data` never. The lint rule over `SIM_NEUTRAL_PACKAGES` refuses an iRacing package.
+- **Nothing here ranks cars.** The race order arrives as a value, from the one canonical order (`race-positions.md`).
+- **The only clock is the session time at which the positions were read**, in seconds. When it jumps back, every open window ends. When it stands still (a pause, or the same reading handed over twice), nothing changes.
+- **A hold is a time, never a count of readings.** iRacing reads 60 times a second, Le Mans Ultimate about 5 (0.19 s apart), so a count means something else in each. Test new logic at both rates.
+- **No fixed number of cars.** Traces and arrays are as long as the caller's.
+- **State is a slice the caller holds**: a type and its `create<Type>()` exported here, and a reset that clears it in place. The translator puts it on `TranslatorState`, whose guard (`state-slices.test-support.ts`) accepts a slice from a sim-neutral package only, and decides when to wipe it.
+- **A name has one home.** What moves here is dropped where it was, with no re-export.
+
+## Constants tuned at 60 readings a second
+
+`GAP_STABLE_SECONDS` is 0.16 s: just under ten steps at 60 a second, the count the gap calls used before, so an iRacing call comes on the same tick. At 5 a second the second agreeing reading reaches it.

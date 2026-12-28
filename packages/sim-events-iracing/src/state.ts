@@ -14,7 +14,14 @@ import {
   type TireWearReport,
   TrackWetness,
 } from "@iracedeck/event-bus";
-import { type GapTrendDirection, type ProgressTrace, TrkLoc } from "@iracedeck/iracing-sdk";
+import { TrkLoc } from "@iracedeck/iracing-sdk";
+import {
+  createGapStabilityState,
+  type GapStabilityState,
+  type GapTrendDirection,
+  type ProgressTrace,
+  type TrendChain,
+} from "@iracedeck/race-model";
 import type { CornerMarker } from "@iracedeck/track-data";
 
 import type { CarPitPlace } from "./diff/car-pit-place.js";
@@ -212,26 +219,6 @@ export type GapNeighborState = {
   lapDelta: number;
   /** Continuous display trend ("closing" | "opening" | "steady"), null without data. */
   trend: GapTrendDirection | null;
-};
-
-/**
- * One side's display-trend chain (issue #933 follow-up), DISPLAY ONLY: the
- * gap sampled every `GAP_CHECKPOINT_STEP` of the player's progress,
- * adjacent-sample deltas folded into an EMA of the gap rate in
- * seconds-per-lap. Maintained by `updateTrendChain` / `classifyTrendChain`
- * in `diff/gaps.ts`, shared by the race gaps and the track-order gaps (issue
- * #1515) so the key colour means the same rate in every session. The race
- * keeps its chain in flat `gapLastCheckpoint*` / `gapRateEma*` /
- * `gapRateSamples*` fields and adapts them per side; the track-order gaps
- * store the object itself.
- */
-export type TrendChain = {
-  /** The last checkpoint folded (`progress` on the caller's scale). */
-  lastCheckpoint: { progress: number; gapSeconds: number } | null;
-  /** Smoothed gap rate (s/lap; negative = closing). Null until seeded. */
-  ema: number | null;
-  /** Consecutive rate samples in the current chain. */
-  samples: number;
 };
 
 /** One side of the track-order gaps (issue #1515): the car physically there, its trend, and its live snapshot. */
@@ -502,7 +489,7 @@ export function createClosingCarState(): ClosingCarState {
  * {@link TranslatorState.liveProgress} slice). `diffGaps` and the sector timer
  * take the step's returned tick; the translator's pair reading
  * (`getLiveGapBetween`, the opponent-flag range) reads the traces here. All
- * math on a trace lives in `@iracedeck/iracing-sdk` `gap-utils.ts`.
+ * math on a trace lives in `@iracedeck/race-model` `gap-utils.ts`.
  *
  * Recreated with the state at a session change and a disconnect, and wiped
  * whole at the replay wipe: a replay-timeline reading must never sit in a
@@ -3565,16 +3552,11 @@ export type TranslatorState = {
   gapMaxSinceAnnounceAhead: number | null;
   gapMaxSinceAnnounceBehind: number | null;
   /**
-   * Callout stability guard (issue #933 follow-up): the gap seen on the
-   * previous tick and how many consecutive ticks the gap has evolved
-   * plausibly (per-tick step ≤ the glitch bound). A one-or-two-frame
-   * telemetry glitch resets the counter on the way in AND on the way back,
-   * so it can never confirm; emissions require a short stable streak.
+   * Whether each side's gap has held long enough for a gap call to use it
+   * ({@link GapStabilityState}, #2108). Wiped with the rest of the state on a
+   * replay glance.
    */
-  gapLastEvalGapAhead: number | null;
-  gapLastEvalGapBehind: number | null;
-  gapStableTicksAhead: number;
-  gapStableTicksBehind: number;
+  gapStability: GapStabilityState;
   /**
    * Threshold episode armed flags — arm only after the gap has been observed
    * beyond threshold + hysteresis, so a nose-to-tail race start can't fire a
@@ -4178,10 +4160,7 @@ export function createInitialState(): TranslatorState {
     gapMinSinceAnnounceBehind: null,
     gapMaxSinceAnnounceAhead: null,
     gapMaxSinceAnnounceBehind: null,
-    gapLastEvalGapAhead: null,
-    gapLastEvalGapBehind: null,
-    gapStableTicksAhead: 0,
-    gapStableTicksBehind: 0,
+    gapStability: createGapStabilityState(),
     gapThresholdArmedAhead: false,
     gapThresholdArmedBehind: false,
 

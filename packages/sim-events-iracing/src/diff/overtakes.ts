@@ -86,8 +86,8 @@
  * overall P1).
  *
  * **The gap gate's neighbour.** In class space it is the class neighbour in the
- * same order, `resolveClassNeighbors` (`gap-utils.ts`, the one the gap diff
- * uses, the pace car excluded): `behindIdx` for a gain, `aheadIdx` for a loss.
+ * same order, `resolveClassNeighbors` (`@iracedeck/race-model`, the one the gap
+ * diff uses, the pace car excluded): `behindIdx` for a gain, `aheadIdx` for a loss.
  * In overall space it is the car one rank behind or ahead
  * ({@link findCarIdxAtPosition}), which needs no `CarIdxClass`.
  *
@@ -159,14 +159,8 @@
  * `docs/superpowers/specs/2026-11-22-issue-943-pitted-car-gains.md`.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import {
-  Flags,
-  hasFlag,
-  isPreGreen,
-  readLapFraction,
-  resolveClassNeighbors,
-  type TelemetryData,
-} from "@iracedeck/iracing-sdk";
+import { Flags, hasFlag, isPreGreen, readLapFraction, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { resolveClassNeighbors } from "@iracedeck/race-model";
 import { normalizePitLanePct, type PitLaneResolvedLandmark } from "@iracedeck/track-data";
 
 import type { CanonicalOrderSource } from "../race-order.js";

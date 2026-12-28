@@ -18,6 +18,7 @@ Sim and telemetry
 - `event-bus` — typed pub/sub and the canonical sim-event catalog; sim- and audio-agnostic
 - `sim-events-iracing` — the iRacing translator, SDK ticks to bus events; owns the live order (`race-positions.md`)
 - `track-data` — sim-neutral corner markers, pit-lane landmarks and the fuel lap model; a corner a refresh adds needs a `corner-names` entry in every voice
+- `race-model` — sim-neutral: the race around the player (gaps and their trends) from plain readings and the race order
 
 Audio and the Race Engineer
 
