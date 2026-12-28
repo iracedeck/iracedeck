@@ -17,8 +17,7 @@
  * when it is run again, so only then does a re-run after the title is fixed
  * clear the red one, which an `edited` run beside it does not.
  */
-import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -84,15 +83,6 @@ export function specProblem(merged, base, main) {
   return `A spec goes to ${MAIN_BRANCH} first, and a sync only brings it along as it is there now (.claude/rules/specs-and-plans.md): ${stray.map(([name]) => SPEC_DIR + name).join(", ")}`;
 }
 
-/** git's id of a file's contents. */
-const blobId = (bytes) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
-
-/** The files in the specs folder under `root`, as {@link specProblem} takes them. */
-function specsIn(root) {
-  const files = readdirSync(path.join(root, SPEC_DIR), { withFileTypes: true }).filter((entry) => entry.isFile());
-  return new Map(files.map(({ name }) => [name, blobId(readFileSync(path.join(root, SPEC_DIR, name)))]));
-}
-
 /**
  * What is wrong with a merge into the release `branch`, one line each. `root` holds
  * the merge result, `mergeSha`. The branch is read as it was when GitHub made that
@@ -115,7 +105,7 @@ export function releaseMergeProblems({ read, repo, branch, root, mergeSha }) {
   };
   return [
     versionProblem(branch, version, versionsIn(root)),
-    specProblem(specsIn(root), specsAt(before), specsAt(MAIN_BRANCH)),
+    specProblem(specsAt(mergeSha), specsAt(before), specsAt(MAIN_BRANCH)),
   ].filter(Boolean);
 }
 

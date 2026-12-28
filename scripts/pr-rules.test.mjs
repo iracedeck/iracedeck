@@ -158,13 +158,13 @@ describe("a merge into a release branch (#2113)", () => {
     };
     write("package.json", JSON.stringify({ version: "3.12.0-dev.0" }));
     write("packages/a/package.json", JSON.stringify({ name: "a", version: "3.12.0-dev.0" }));
-    write("docs/superpowers/specs/a.md", "");
     const specs = (ref) => `git/trees/${encodeURIComponent(`${ref}:docs/superpowers/specs`)}`;
     const answers = {
       "git/commits/merge": { parents: [{ sha: "before" }, { sha: "head" }] },
       "contents/package.json?ref=before": { content: btoa(JSON.stringify({ version: "3.12.0-dev.0" })) },
+      [specs("merge")]: { tree: [{ path: "a.md", sha: "1" }] },
       [specs("before")]: { tree: [] },
-      [specs("master")]: { tree: [{ path: "a.md", sha: "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391" }] },
+      [specs("master")]: { tree: [{ path: "a.md", sha: "1" }] },
     };
     const problems = (over = {}) =>
       releaseMergeProblems({
