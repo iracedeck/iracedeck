@@ -1660,6 +1660,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getSessionClass: d.getSessionClass,
     getLatestTelemetry: d.getLatestTelemetry,
     getPlayerInPitLane: d.getPlayerInPitLane,
+    getPlayerInPitStall: d.getPlayerInPitStall,
   })) {
     engine.defineContract(
       wrapWithMaster(

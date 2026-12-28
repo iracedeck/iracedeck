@@ -57,6 +57,7 @@ describe("scenario ids are unchanged by the injected sim reads (issue #1378)", (
     expect(CAUTION_SCENARIO_IDS).toEqual([
       "pit-crew.caution-follow",
       "pit-crew.caution-pace-car-out",
+      "pit-crew.caution-leader-caught",
       "pit-crew.caution-field-caught",
       "pit-crew.caution-extra-lap",
       "pit-crew.caution-one-to-go",

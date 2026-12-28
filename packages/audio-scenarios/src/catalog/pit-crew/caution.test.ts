@@ -1,7 +1,7 @@
 /**
- * The full-course caution family (issues #1127, #1168).
+ * The full-course caution family (issues #1127, #1168, #1170).
  *
- * Eleven contracts over the translator's caution events plus the caution flag
+ * Twelve contracts over the translator's caution events plus the caution flag
  * itself. The assertions here are about WHEN each one fires and how it is
  * scheduled — what it says is the bundled voice's script, which does not exist
  * yet, so the cases are structural but for one: the follow call's scheduling
@@ -39,6 +39,7 @@ import {
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
+import { LEADER_CATCH_DISTANCE_M } from "@iracedeck/race-model";
 import {
   CATCH_UP_DWELL_MS,
   CATCH_UP_REMINDER_MS,
@@ -95,6 +96,8 @@ const mockStandingStart = vi.fn(() => false);
 const mockLatestTelemetry = vi.fn((): unknown => null);
 /** The translator's answer to "is the player in the pit lane" (#1926) — none unless a case sets one. */
 const mockPlayerInPitLane = vi.fn((): boolean | null => null);
+/** …and to "is the player in its stall" — none unless a case sets one. */
+const mockPlayerInPitStall = vi.fn((): boolean | null => null);
 
 // The sim reads every build and registration below is handed (#1378), over
 // the stubs above. The translator's PURE lineup resolver is the real one, so
@@ -105,6 +108,7 @@ const SIM_READS = {
   getStandingStart: () => mockStandingStart(),
   getLatestTelemetry: () => mockLatestTelemetry() as TelemetryData | null,
   getPlayerInPitLane: () => mockPlayerInPitLane(),
+  getPlayerInPitStall: () => mockPlayerInPitStall(),
 };
 
 /** The flag family's contracts, built over the same reads — the caution's shared gates are checked against them. */
@@ -123,6 +127,7 @@ const BUNDLED_MANIFEST: AudioAssetsManifest = manifestJson;
 const IDS: readonly CautionCalloutId[] = [
   "follow",
   "pace-car-out",
+  "leader-caught",
   "field-caught",
   "extra-lap",
   "one-to-go",
@@ -138,6 +143,7 @@ const IDS: readonly CautionCalloutId[] = [
 const EVENT_OF: Record<CautionCalloutId, SimEventName> = {
   follow: "flag.caution-waving.raised",
   "pace-car-out": "paceCar.deployed",
+  "leader-caught": "caution.leaderCaughtPaceCar",
   "field-caught": "caution.fieldCaught",
   "extra-lap": "caution.extraLap",
   "one-to-go": "caution.oneLapToGreen",
@@ -159,7 +165,7 @@ const BELOW_THE_FAMILY: readonly CautionCalloutId[] = ["follow", "lineup-changed
 const CATCH_UP_IDS: readonly CautionCalloutId[] = ["catch-up", "catch-up-reminder"];
 
 /** Every call that carries no `family`. */
-const OUTSIDE_THE_FAMILY: readonly CautionCalloutId[] = [...BELOW_THE_FAMILY, ...CATCH_UP_IDS];
+const OUTSIDE_THE_FAMILY: readonly CautionCalloutId[] = [...BELOW_THE_FAMILY, ...CATCH_UP_IDS, "leader-caught"];
 
 /** The two contracts whose event also fires outside a caution. */
 const PACE_CAR_IDS: readonly CautionCalloutId[] = ["pace-car-out", "pace-car-off"];
@@ -167,7 +173,7 @@ const PACE_CAR_IDS: readonly CautionCalloutId[] = ["pace-car-out", "pace-car-off
 /**
  * The phase each call naturally arrives in — what the translator's
  * `getCautionPhase()` has settled on when the event is published. The follow
- * call and the pace car's arrival land while the field is still waving; the
+ * call, the pace car's arrival and the leader catching it land while the field is still waving; the
  * pickup, an extra lap, a mid-caution reorder and an opened gap while it is caught; the
  * last lap's three under one to go; and the restart's own event is published
  * AFTER the phase has returned to none.
@@ -175,6 +181,7 @@ const PACE_CAR_IDS: readonly CautionCalloutId[] = ["pace-car-out", "pace-car-off
 const PHASE_OF: Record<CautionCalloutId, CautionPhase> = {
   follow: "waving",
   "pace-car-out": "waving",
+  "leader-caught": "waving",
   "field-caught": "caught",
   "extra-lap": "caught",
   "one-to-go": "one-to-go",
@@ -352,10 +359,11 @@ beforeEach(() => {
 });
 
 describe("the caution contracts", () => {
-  it("exports the eleven scenario ids, in the order the caution runs", () => {
+  it("exports the twelve scenario ids, in the order the caution runs", () => {
     expect(CAUTION_SCENARIO_IDS).toEqual([
       "pit-crew.caution-follow",
       "pit-crew.caution-pace-car-out",
+      "pit-crew.caution-leader-caught",
       "pit-crew.caution-field-caught",
       "pit-crew.caution-extra-lap",
       "pit-crew.caution-one-to-go",
@@ -372,6 +380,7 @@ describe("the caution contracts", () => {
     expect(SCENARIO_ID_TO_CAUTION_ID).toEqual({
       "pit-crew.caution-follow": "follow",
       "pit-crew.caution-pace-car-out": "pace-car-out",
+      "pit-crew.caution-leader-caught": "leader-caught",
       "pit-crew.caution-field-caught": "field-caught",
       "pit-crew.caution-extra-lap": "extra-lap",
       "pit-crew.caution-one-to-go": "one-to-go",
@@ -438,8 +447,10 @@ describe("the caution contracts", () => {
   it("weighs the follow, lineup-change and position calls one notch below the rest, so they wait behind the call they follow and are the ones dropped from a full queue", () => {
     for (const id of BELOW_THE_FAMILY) expect(contract(id).weight, id).toBe(WEIGHT.SAFETY - 1);
 
-    for (const id of IDS.filter((x) => !OUTSIDE_THE_FAMILY.includes(x) && x !== "restart")) {
-      expect(contract(id).weight).toBe(WEIGHT.SAFETY);
+    for (const id of IDS) {
+      if (BELOW_THE_FAMILY.includes(id) || CATCH_UP_IDS.includes(id) || id === "restart") continue;
+
+      expect(contract(id).weight, id).toBe(WEIGHT.SAFETY);
     }
   });
 
@@ -499,7 +510,7 @@ describe("the caution contracts", () => {
     expect(contract("one-to-go").speakGate?.admit({} as never)).toBe(true);
   });
 
-  it("shares the flag family so a newer caution call supersedes a stale one — except the follow, lineup-change, position and catch-up calls, which must wait behind a family-mate rather than cut it", () => {
+  it("shares the flag family so a newer caution call supersedes a stale one — except the follow, leader-caught, lineup-change, position and catch-up calls, which must wait behind a family-mate rather than cut it", () => {
     for (const id of IDS) {
       if (OUTSIDE_THE_FAMILY.includes(id)) {
         expect(contract(id).family).toBeUndefined();
@@ -1906,6 +1917,7 @@ describe("registerCautionVocabulary", () => {
       "caution.followCarNumber",
       "caution.restartPosition",
       "caution.racePosition",
+      "caution.leaderCarNumber",
     ]);
     expect(ofCaution(conds.keys())).toEqual([
       "caution.hasFollowCarNumber",
@@ -3351,6 +3363,161 @@ describe("the catch-up calls (#1168)", () => {
 
     it.each(CATCH_UP_IDS)("%s stays silent for a caller that wires no gap reader — never an ungated call", (id) => {
       expect(fire(id, false)).toEqual([]);
+    });
+  });
+});
+
+describe("the leader-caught call (#1170)", () => {
+  const caught = (leaderCarNumber: string | null, playerAtFront = false): SimEventOf<SimEventName> =>
+    ({ ...event("leader-caught"), data: { leaderCarNumber, playerAtFront } }) as SimEventOf<SimEventName>;
+  const speaks = (playerAtFront = false): boolean =>
+    contract("leader-caught").when?.where?.(caught("09", playerAtFront)) === true;
+
+  afterEach(() => {
+    mockPlayerInPitStall.mockReset();
+    mockPlayerInPitStall.mockReturnValue(null);
+  });
+
+  it("is for a driver with cars ahead: silent at the front", () => {
+    expect(speaks(false)).toBe(true);
+    expect(speaks(true)).toBe(false);
+  });
+
+  it("is silent in the pit stall, and speaks when the stall cannot be read", () => {
+    for (const [inStall, spoken] of [
+      [true, false],
+      [false, true],
+      [null, true],
+    ] as const) {
+      mockPlayerInPitStall.mockReturnValue(inStall);
+      expect(speaks(), String(inStall)).toBe(spoken);
+    }
+  });
+
+  it("is refused at speak time once the field is picked up", () => {
+    for (const phase of ["waving", "caught", "one-to-go", "none"] as const) {
+      cautionPhase = phase;
+      expect(contract("leader-caught").speakGate?.admit({} as never), phase).toBe(phase === "waving");
+    }
+  });
+
+  it("says the distance in its description, off the constant", () => {
+    expect(contract("leader-caught").description).toContain(`${LEADER_CATCH_DISTANCE_M} meters`);
+  });
+
+  it("offers a pack the leader's number, off the event it is spoken for and no other", () => {
+    const { engine, vars, descriptions } = makeVocabEngine();
+
+    registerCautionVocabulary(engine, () => lineupNow, NO_LIVE_POSITION);
+
+    const leader = (e: SimEventOf<SimEventName> | null): unknown =>
+      (vars.get("caution.leaderCarNumber") as ((ctx: ScenarioContext) => unknown) | undefined)?.({
+        event: e,
+      } as ScenarioContext);
+
+    expect(leader(caught("09"))).toEqual(poolRef("car-number", "09"));
+    expect(leader(caught(null))).toBeNull();
+    expect(leader(event("pace-car-out"))).toBeNull();
+    expect(leader(null)).toBeNull();
+    expect(descriptions.get("caution.leaderCarNumber")).toContain("car-number group");
+  });
+
+  describe("on a busy bus", () => {
+    const VOICE = "test";
+    const clip = (name: string): string => `voice/${VOICE}/caution/${name}-01.mp3`;
+    const PACE_CAR_OUT = clip("pace-car-out");
+    const LEADER_CAUGHT = clip("leader-caught");
+    const TWO_TO_GREEN = clip("two-to-green");
+    const manifest: AudioAssetsManifest = {
+      clips: [
+        "sfx/IRD-tick-open.mp3",
+        "sfx/IRD-tick-close.mp3",
+        "sfx/IRD-ambient-pit.mp3",
+        PACE_CAR_OUT,
+        LEADER_CAUGHT,
+        TWO_TO_GREEN,
+      ],
+      ambientLoop: "sfx/IRD-ambient-pit.mp3",
+      ticks: { open: "sfx/IRD-tick-open.mp3", close: "sfx/IRD-tick-close.mp3" },
+    };
+    const entry = (pool: string): unknown => ({ comment: "c", test: "t", sequence: [`pool:caution/${pool}`] });
+    const script = {
+      schema: 1,
+      scenarios: {
+        "pit-crew.caution-pace-car-out": entry("pace-car-out"),
+        "pit-crew.caution-leader-caught": entry("leader-caught"),
+        "pit-crew.caution-field-caught": entry("two-to-green"),
+      },
+      frames: {
+        radio: {
+          comment: "f",
+          open: [{ clip: "sfx/IRD-tick-open.mp3" }],
+          close: [{ clip: "sfx/IRD-tick-close.mp3" }],
+        },
+      },
+      pools: {},
+      fragments: {},
+    } as unknown as CalloutScript;
+
+    /** "Pace car's out" on the air, and the catch reported behind it. */
+    function run(): { bus: IEventBus; flush: () => void; played: () => string[] } {
+      const bus = createMockBus();
+      const audio = createFakeAudio();
+      const engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
+
+      cautionPhase = "waving";
+
+      for (const c of contracts()) engine.defineContract(c);
+
+      engine.setScripts(new Map([[VOICE, script]]));
+      bus.publish(event("pace-car-out"));
+      audio._triggerChannelEnd(AudioChannel.SFX);
+      bus.publish(caught("09"));
+
+      return {
+        bus,
+        flush: () => {
+          for (let i = 0; i < 20; i++) {
+            audio._triggerChannelEnd(AudioChannel.Voice);
+            audio._triggerChannelEnd(AudioChannel.SFX);
+          }
+        },
+        played: () => audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path),
+      };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      _resetAudioScenarios();
+    });
+
+    it('waits for "Pace car\'s out" to finish rather than cutting it, even on one tick', () => {
+      const r = run();
+
+      expect(r.played()).toEqual([PACE_CAR_OUT]);
+      r.flush();
+      expect(r.played()).toEqual([PACE_CAR_OUT, LEADER_CAUGHT]);
+    });
+
+    it("is dropped when it is still waiting as the field is picked up, whether or not two to green speaks", () => {
+      const silent = run();
+
+      cautionPhase = "caught";
+      silent.flush();
+      expect(silent.played()).toEqual([PACE_CAR_OUT]);
+      _resetAudioScenarios();
+
+      const spoken = run();
+
+      cautionPhase = "caught";
+      spoken.bus.publish(event("field-caught"));
+      spoken.flush();
+      expect(spoken.played().filter((path) => path === LEADER_CAUGHT)).toEqual([]);
+      expect(spoken.played()).toContain(TWO_TO_GREEN);
     });
   });
 });
