@@ -557,7 +557,8 @@ function fasterBehind(
   const other = reading.classLapSeconds;
 
   // Any difference counts here, not only a clear one (CLASS_PACE_MARGIN): the closing rate already weighs it.
-  if (own === null || other === null || other >= own) return null;
+  // Written so that a lap that is not a number reads as not faster.
+  if (own === null || other === null || !(other < own)) return null;
 
   const { separation: reach } = placeFrom(player, reading.lapReading);
 
@@ -589,7 +590,7 @@ function compareClasses(player: RoadCarReading | undefined, other: RoadCarReadin
   const ownLap = player?.classLapSeconds ?? null;
   const otherLap = other.classLapSeconds;
 
-  if (ownLap === null || otherLap === null) return null;
+  if (ownLap === null || otherLap === null || Number.isNaN(ownLap) || Number.isNaN(otherLap)) return null;
 
   if (Math.abs(otherLap - ownLap) <= Math.min(otherLap, ownLap) * CLASS_PACE_MARGIN) return "same";
 

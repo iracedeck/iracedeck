@@ -228,6 +228,7 @@ describe("stepRoadCars", () => {
 
     expect(faster(88)).toMatchObject([{ carIdx: 1, carsBetween: 1, isOwnClass: false }]);
     expect(faster(null)).toEqual([]);
+    expect(faster(Number.NaN)).toEqual([]);
     // A class only just faster is still listed, though the two count as the same pace (#2064).
     expect(faster(99)).toMatchObject([{ carIdx: 1, classPace: "same" }]);
   });
@@ -241,6 +242,7 @@ describe("stepRoadCars", () => {
     [102.1, 2, "slower"],
     [97.9, 2, "faster"],
     [null, 2, null],
+    [Number.NaN, 2, null],
     [88, 1, "same"],
   ])("compares a car ahead with a reference lap of %s and class %i as %s (#2064)", (classLapSeconds, classId, pace) => {
     const { live } = new Field([() => ({ behind: -3, classId, classLapSeconds })], 5).run(0, 20).slice;
