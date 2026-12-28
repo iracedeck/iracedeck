@@ -17,7 +17,7 @@ const LEVELS = ["xhigh", "high", "medium", "low"];
  * See .claude/skills/review-process/SKILL.md.
  */
 export function checkSkill({ skill, args = "" }, cwd = "") {
-  if (!/(^|:)(code-)?review$/.test(skill ?? "")) return null;
+  if (!/(^|:)code-review$|^review$/.test(skill ?? "")) return null;
   const a = String(args);
   if (/(^|\s)--fix(\s|$)/.test(a))
     return "Never run /code-review with --fix: findings are candidates, not verdicts. Report only, then apply the ones that hold by hand.";

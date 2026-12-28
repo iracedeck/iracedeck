@@ -34,7 +34,8 @@ You never:
 5. Read your sessions: load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch, then call it with `{"linked": true}`. Map each session to its issue by its `ir-<n>` name.
 6. Reconcile, issue by issue:
    - live session → `SendMessage` asking for its state in the report vocabulary (below);
-   - `../ir-<n>` worktree or open PR but no live session → start a new issue lead whose brief says "resume" and names the branch and PR;
+   - `../ir-<n>` worktree whose PR has merged and no live session → finished: check that its four post-merge runs were green, then remove the tree (*Removing a finished worktree*);
+   - `../ir-<n>` worktree without a merged PR, or an open PR, but no live session → start a new issue lead whose brief says "resume" and names the branch and PR;
    - neither → it is unstarted.
 7. Send Niklas the status report (format below) with the order you will work in.
 
@@ -131,9 +132,9 @@ Hub and spoke: leads report to you and never to each other; a Work Item lead's h
 | `waiting-prompt` | tell Niklas which session has a permission prompt or hook ask open |
 | `ready-to-test` | free its slot, start the next issue, add it to the next integration build; a dev-tooling issue joins no build, its agent-run test is recorded (Integration build, step 6) |
 | `pr-open` | nothing |
-| `merged` | pull and build `master` (below); tell every lead whose branch it affects to rebase |
+| `merged` | pull and build `master` (below); tell every lead whose branch it affects to rebase, and **every running lead** when the merge changed `.claude/**` or the hooks (`scripts/claude-hooks/**` and what they import from `scripts/lib/`), since a lead runs its own tree's copies |
 | `red-run` | take it to Niklas at once; tell nobody to fix it |
-| `done` | relay its token table to Niklas; start the next issue if a slot is free |
+| `done` | relay its token table to Niklas; remove its worktree (*Removing a finished worktree*); start the next issue if a slot is free |
 | `blocked` | resolve it or take it to Niklas |
 
 Message a lead with `SendMessage`, `to` = its `local_…` session id: a sibling merged and it should rebase, another issue now touches the same seam, Niklas's answer to its question, his verdict on its test. Record every product decision Niklas makes as a comment on the issue it belongs to.
@@ -195,7 +196,12 @@ After every `merged` report, in the `master` checkout:
 
 ## Removing a finished worktree
 
-After a lead's `done` report, once its session is closed, from the `master` checkout: `git worktree remove ../ir-<n>`, then `git branch -D <branch>`, and check that it is gone from `git worktree list`. When a deck host links into the tree, leave the tree and the link and tell Niklas.
+After a lead's `done` report, from the `master` checkout. When a deck host links into the tree, leave the tree and the link and tell Niklas.
+
+1. The lead's session has to be closed first, since Windows cannot remove a folder a session sits in. Look with `list_sessions` (`{"linked": true}`). If the session tools (`mcp__ccd_session_mgmt__*`, loaded with ToolSearch) offer a way to close or archive it, use that; otherwise put "close session `ir-<n>`" in your "For you" list and carry on.
+2. `git worktree remove ../ir-<n>`, then `git branch -D <branch>`. Check that the command succeeded **and that the folder is gone**: when something still holds the folder, git can drop the tree from `git worktree list` and leave the folder behind, and the next `git worktree add` there fails. Tell Niklas what is left rather than deleting it by hand.
+
+Nothing wakes you when a session closes, so whenever a report wakes you, first go through the finished trees still on your list and remove those whose session is gone.
 
 ## Finishing
 

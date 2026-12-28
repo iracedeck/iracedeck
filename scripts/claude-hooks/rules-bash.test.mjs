@@ -235,6 +235,10 @@ describe("a deny anywhere beats an ask anywhere, whatever the rule order", () =>
 
 describe("code review", () => {
   it("refuses --fix", () => expect(deny("claude /code-review high --fix")).toMatch(/--fix/));
+  it("refuses --fix on the alias, not on a path that ends in it", () => {
+    expect(deny(`claude -p "/review high x --fix"`)).toMatch(/--fix/);
+    passes("node tools/review --fix");
+  });
 });
 
 describe("git push", () => {

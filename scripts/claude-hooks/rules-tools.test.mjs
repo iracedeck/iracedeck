@@ -31,6 +31,7 @@ describe("checkSkill (/code-review)", () => {
   it("holds the alias `review` to the same, and no skill that only ends in it", () => {
     expect(checkSkill({ skill: "review", args: "" }, MASTER)).toMatch(/effort level/);
     expect(checkSkill({ skill: "security-review", args: "" }, MASTER)).toBeNull();
+    expect(checkSkill({ skill: "some-plugin:review", args: "" }, MASTER)).toBeNull();
     expect(checkSkill({ skill: "review-process", args: "" }, MASTER)).toBeNull();
   });
   it("refuses --fix", () =>
