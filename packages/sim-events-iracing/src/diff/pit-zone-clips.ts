@@ -11,13 +11,17 @@
  * pit-place tracker sees it
  * (`CarPitPlaceTick.clipped`).
  *
- * One clip by the player settles it, since that is the call it would repeat.
+ * One clip by the player settles it, since that is the call it would repeat,
+ * unless they came into the zone well below their usual speed there: that was a
+ * mistake, not the racing line (#2066). Nor does any car's before the player has
+ * completed the first racing lap, which `stepCarPitPlaces` never names.
  * Another car's may be a driver who changed their mind, so those count from
  * {@link PIT_ZONE_CLIP_RIVALS} different cars on. Once settled it stays so until
  * the disconnect or another track: the memory lives on the translator, not in
  * `TranslatorState`, so a session change and a replay glance keep it. It is not
  * saved.
  */
+import type { PitZoneEntryPace } from "@iracedeck/track-data";
 
 /** How many different cars other than the player must clip the zone before it counts as clipped. */
 export const PIT_ZONE_CLIP_RIVALS = 2;
@@ -41,12 +45,15 @@ export function createPitZoneClips(): PitZoneClips {
  * Take in the cars that clipped the zone on this tick. Safe to run twice on a
  * tick. A `trackId` other than the one it holds starts it over; `null` (session
  * info not loaded) keeps it.
+ *
+ * @param playerPace - How the player's speed on entering the zone compared with their usual one (`lastZoneEntryPace`)
  */
 export function recordPitZoneClips(
   memory: PitZoneClips,
   clipped: readonly number[],
   playerCarIdx: number,
   trackId: number | null,
+  playerPace: PitZoneEntryPace,
 ): void {
   if (trackId !== null && trackId !== memory.trackId) {
     if (memory.trackId !== null) Object.assign(memory, createPitZoneClips());
@@ -60,5 +67,6 @@ export function recordPitZoneClips(
     if (carIdx !== playerCarIdx && !memory.rivals.includes(carIdx)) memory.rivals.push(carIdx);
   }
 
-  memory.clipped = clipped.includes(playerCarIdx) || memory.rivals.length >= PIT_ZONE_CLIP_RIVALS;
+  memory.clipped =
+    (clipped.includes(playerCarIdx) && playerPace !== "slow") || memory.rivals.length >= PIT_ZONE_CLIP_RIVALS;
 }

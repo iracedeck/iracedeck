@@ -1,6 +1,7 @@
 {
   "WeekendInfo": {
     "TrackID": 101,
+    "SubSessionID": 0,
     "TrackDisplayName": "Test Track (testing)",
     "TrackPitSpeedLimit": "60.000 kph",
     "EventType": "Test"

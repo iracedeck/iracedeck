@@ -21,6 +21,7 @@
  * and a saved replay is the translator's, and is pinned in `translator.test.ts`.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { NO_PIT_ENTRY_SIGNS } from "@iracedeck/track-data";
 import { describe, expect, it } from "vitest";
 
 import { createInitialState, type LastStopTireTemps, type TranslatorState } from "../state.js";
@@ -588,7 +589,15 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): {
     };
 
     diffPitLane(state, tick, emit);
-    const approachUnconfirmed = diffPitApproach(state.pitApproach, tick, TrackType.RoadCourse, null, true, now, emit);
+    const approachUnconfirmed = diffPitApproach(
+      state.pitApproach,
+      tick,
+      TrackType.RoadCourse,
+      null,
+      NO_PIT_ENTRY_SIGNS,
+      now,
+      emit,
+    );
     diffPitReadback(state, tick, now, emit, pending, false);
     diffTireWear(state, tick, emit, pending, updateStallVisit(state.stallVisit, tick, pending, approachUnconfirmed));
     diffTireTemps(state, tick);

@@ -288,8 +288,7 @@ function classifyMockSession(state: HarnessPreconditionState): SessionClass | nu
  * alone let a switch between two entries of one type through, with the old
  * session's state (its final-lap marker) still on the translator; the
  * identity is also what makes the translator reset that state, on the tick
- * that sees it change. A session info without a `SubSessionID` (every
- * preset) leaves that half out, as the translator does.
+ * that sees it change. A session info without a `SubSessionID` leaves that half out, as the translator does.
  */
 function translatorSeesMockSession(state: HarnessPreconditionState): boolean {
   if (state.translatorTelemetry === null) return false;

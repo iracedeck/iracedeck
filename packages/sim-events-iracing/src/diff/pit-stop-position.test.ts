@@ -45,7 +45,7 @@ const ALL_ON_CIRCUIT: readonly (CarPitPlace | null)[] = Array<CarPitPlace | null
 
 /** A seeded pit-place tracker whose baseline is `places`. */
 function tracker(places: readonly (CarPitPlace | null)[]): CarPitPlaceState {
-  return { places: [...places], episodes: [], strayed: [], rejoined: [], leftZone: [], seeded: true };
+  return { places: [...places], episodes: [], strayed: [], rejoined: [], leftZone: [], onFirstLap: [], seeded: true };
 }
 
 /** A race tick with the player at `place`; `overrides` win. */
@@ -1929,6 +1929,7 @@ describe("keepPitStopPositionAcrossReplay", () => {
       strayed: [],
       rejoined: [],
       leftZone: [],
+      onFirstLap: [],
       seeded: false,
     };
 

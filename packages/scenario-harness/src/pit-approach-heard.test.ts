@@ -38,4 +38,21 @@ describe("what the player's approach-zone buttons are heard to do (issue #1728)"
     expect(entry).toContain("pit-readback/empty-fallback");
     expect(entry).not.toContain(REMINDER);
   });
+
+  it("at a clipped zone, braking for the pits is read with the limiter reminder first (#2066)", () => {
+    boot("race");
+    press("pit-entry-pace-entry");
+
+    expect(heardAndCleared()[0]).toBe(REMINDER);
+  });
+
+  it.each(["pit-entry-pace-normal", "pit-entry-pace-traffic", "pit-entry-pace-slow-exit"])(
+    "%s is silent (#2066)",
+    (id) => {
+      boot("race");
+      press(id);
+
+      expect(heardAndCleared()).toEqual([]);
+    },
+  );
 });
