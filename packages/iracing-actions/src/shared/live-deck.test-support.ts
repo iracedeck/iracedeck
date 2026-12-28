@@ -1,0 +1,225 @@
+/**
+ * A deck of keys and dials over a recorded race, with everything between the
+ * telemetry and the image real: the SDK controller and its poll, the
+ * translator, the settings, the bindings and the actions. Only the SDK's
+ * shared memory, the settings file and the device are stand-ins, and the
+ * clock is the test's fake one.
+ *
+ * It answers two questions about a change to how keys are drawn (#2140): are
+ * the images the same as before, and does drawing them cost no more. The
+ * recording has no traction control, so {@link tractionControlAt} lays it over
+ * the ticks.
+ *
+ * The caller owns the fake timers: `vi.useFakeTimers()` before
+ * {@link LiveDeck.start}, and it moves the clock with {@link LiveDeck.play}.
+ */
+import {
+  _resetBindingDispatcher,
+  _resetPluginConfig,
+  type BaseAction,
+  type IDeckActionContext,
+  type IDeckWillAppearEvent,
+  type IDeckWillDisappearEvent,
+  initializeBindingDispatcher,
+  initPluginConfig,
+  SD_PLUS_STRIP_CANVAS,
+} from "@iracedeck/deck-core";
+import { _resetSDK, initializeSDK } from "@iracedeck/deck-iracing";
+import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
+import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
+import { silentLogger } from "@iracedeck/logger";
+import { _resetGlobalSettings, initGlobalSettings } from "@iracedeck/settings";
+import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
+import { raceSessionInfo, raceTicks } from "@iracedeck/sim-events-iracing/testing";
+
+/** One key or dial of the deck: which action, and its stored settings. */
+export interface DeckSlot {
+  readonly id: string;
+  readonly action: BaseAction;
+  readonly settings: Record<string, unknown>;
+  readonly surface?: "key" | "dial";
+}
+
+/** What a slot was sent: its newest image and how many it has had. */
+export interface SlotOutput {
+  image: string;
+  draws: number;
+}
+
+/** The four traction control values the ticks at `seconds` carry; `undefined` for one the car lacks. */
+export function tractionControlAt(seconds: number): readonly (number | undefined)[] {
+  const step = Math.floor(seconds / 4);
+
+  // A slot that steps and reaches 0, one that steps more slowly and is not a
+  // whole number, one the car lacks, and one that never changes.
+  return [step % 6, 1.5 + (Math.floor(seconds / 9) % 4), undefined, 7];
+}
+
+/** The key `setup-traction`'s tests bind; slot 4's decrease is left unbound, for the warning. */
+const BINDING = JSON.stringify({ type: "keyboard", key: "f3", code: "F3", modifiers: [] });
+const BOUND = [
+  "setupTractionTcToggle",
+  ...[1, 2, 3, 4].map((slot) => `setupTractionTcSlot${slot}Increase`),
+  ...[1, 2, 3].map((slot) => `setupTractionTcSlot${slot}Decrease`),
+];
+
+/** iRacing's shared memory, one tape tick at a time, a tick readable once as the real one is. */
+class TapeSdk {
+  connected = true;
+  tick: TelemetryData | null = null;
+  private readonly session = raceSessionInfo();
+
+  isConnected(): boolean {
+    return this.connected;
+  }
+
+  connect(): boolean {
+    return this.connected;
+  }
+
+  getTelemetry(): TelemetryData | null {
+    const tick = this.tick;
+
+    this.tick = null;
+
+    return tick;
+  }
+
+  getSessionInfo(): unknown {
+    return this.connected ? this.session : null;
+  }
+}
+
+/** Points the SDK's reads of the shared memory at `tape`. */
+function readsFrom(sdk: SDKBundle["sdk"], tape: TapeSdk): void {
+  Object.assign(sdk, {
+    isConnected: () => tape.isConnected(),
+    connect: () => tape.connect(),
+    disconnect: () => {},
+    getTelemetry: () => tape.getTelemetry(),
+    getSessionInfo: () => tape.getSessionInfo(),
+  });
+}
+
+export interface LiveDeckOptions {
+  readonly slots: readonly DeckSlot[];
+  /** Moves the fake clock on, running the timers it passes: `vi.advanceTimersByTimeAsync`. */
+  readonly advance: (ms: number) => Promise<unknown>;
+}
+
+export class LiveDeck {
+  readonly outputs = new Map<string, SlotOutput>();
+  private readonly tape = new TapeSdk();
+  private readonly contexts = new Map<string, IDeckActionContext>();
+
+  constructor(private readonly options: LiveDeckOptions) {}
+
+  async start(): Promise<void> {
+    const stored = { ...Object.fromEntries(BOUND.map((key) => [key, BINDING])), showDisconnectedState: true };
+
+    initPluginConfig({ version: "9.9.9", platform: "stream-deck" });
+    initializeBindingDispatcher();
+    initGlobalSettings(
+      { onDidReceiveGlobalSettings: () => {}, getGlobalSettings: () => {}, setGlobalSettings: () => {} },
+      silentLogger,
+      { path: "", load: async () => stored, save: () => {}, flush: async () => {}, flushSync: () => true },
+    );
+    initializeEventBus();
+
+    const { sdk, controller } = initializeSDK();
+
+    readsFrom(sdk, this.tape);
+    initializeSimEventsIracing(getEventBus(), controller, silentLogger);
+    await this.options.advance(0);
+
+    for (const slot of this.options.slots) {
+      const context = this.contextOf(slot);
+
+      this.contexts.set(slot.id, context);
+      await slot.action.onWillAppear({
+        action: context,
+        payload: { settings: { ...slot.settings, addedWithVersion: "9.9.9" }, controller: "Keypad" },
+        isSuperseded: () => false,
+        hasAppearanceEnded: () => false,
+      } as unknown as IDeckWillAppearEvent<Record<string, unknown>>);
+    }
+  }
+
+  /** Plays the race between two session times, `onSecond` called after each whole second of it. */
+  async play(from: number, until: number, onSecond: (second: number) => void = () => {}): Promise<void> {
+    let previous: number | null = null;
+    let second = Math.floor(from);
+
+    for (const tick of raceTicks({ from, until })) {
+      const time = tick.SessionTime as number;
+      const [tc1, tc2, tc3, tc4] = tractionControlAt(time);
+
+      await this.options.advance(previous === null ? 0 : Math.round(time * 1000) - Math.round(previous * 1000));
+      previous = time;
+      this.tape.tick = {
+        ...tick,
+        dcTractionControl: tc1,
+        dcTractionControl2: tc2,
+        dcTractionControl3: tc3,
+        dcTractionControl4: tc4,
+      } as TelemetryData;
+
+      if (Math.floor(time) > second) {
+        second = Math.floor(time);
+        onSecond(second);
+      }
+    }
+  }
+
+  /** The sim goes away or comes back; the clock moves on for the controller to see it. */
+  async setConnected(connected: boolean): Promise<void> {
+    this.tape.connected = connected;
+    this.tape.tick = null;
+    await this.options.advance(12_000);
+  }
+
+  async stop(): Promise<void> {
+    for (const slot of this.options.slots) {
+      await slot.action.onWillDisappear({
+        action: this.contexts.get(slot.id)!,
+        payload: { settings: slot.settings },
+        isSuperseded: () => false,
+        hasAppearanceEnded: () => false,
+      } as unknown as IDeckWillDisappearEvent<Record<string, unknown>>);
+    }
+
+    _resetSimEventsIracing();
+    _resetEventBus();
+    _resetSDK();
+    _resetGlobalSettings();
+    _resetBindingDispatcher();
+    _resetPluginConfig();
+  }
+
+  private contextOf(slot: DeckSlot): IDeckActionContext {
+    const output: SlotOutput = { image: "", draws: 0 };
+    const isDial = slot.surface === "dial";
+    const draw = async (image: string): Promise<void> => {
+      output.image = image;
+      output.draws += 1;
+    };
+
+    this.outputs.set(slot.id, output);
+
+    return {
+      id: slot.id,
+      isKey: () => !isDial,
+      isDial: () => isDial,
+      // A dial's `setImage` is its static name card.
+      setImage: isDial ? async () => {} : draw,
+      setTitle: async () => {},
+      setSettings: async () => {},
+      setFeedback: async () => {},
+      setFeedbackLayout: async () => {},
+      setTriggerDescription: async () => {},
+      dialCanvas: () => (isDial ? SD_PLUS_STRIP_CANVAS : null),
+      setDialCanvas: draw,
+      sendToPropertyInspector: async () => {},
+    };
+  }
+}
