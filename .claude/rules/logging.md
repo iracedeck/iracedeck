@@ -216,6 +216,8 @@ Production defaults to **`info`** (issue #609). Debug logging is opt-in for trou
 - **Global setting:** `debugLogging` (boolean, default `false`) in `GlobalSettingsSchema`. Persists across restarts.
 - **Where users flip it:** the "Enable debug logging" checkbox on the settings window's Diagnostics tab (shared partial `global-common-diagnostics.ejs`). Since #1003 it is not in any action Property Inspector — when a support thread says "turn on debug logging", point the user at the **iRaceDeck Settings** button, which sits directly under any action's own settings (#1024).
 
+When changing how logging is gated, keep the three adapters' `setLogLevel` and the shared PI partial in sync.
+
 How each host applies the toggle and keeps its files, and what every diagnostic line in a support log means (audio device, build, watchdog, resource monitor, CPU profile, Telemetry Snapshot, native addon load), are in `logging-internals.md`, which loads with `logger`, `diagnostics`, `audio-service`, the adapters and `plugin-runtime`. Read it before you read a log a user sent, or change one of those lines.
 
 ## Summary
