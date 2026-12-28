@@ -1,0 +1,382 @@
+/**
+ * Whether the player is slowing for the pits, judged by how they usually drive
+ * the same stretch of road (issue #2066).
+ *
+ * At a few tracks (Oran Park) the racing line runs through the sim's pit
+ * approach zone, so being in the zone says nothing, and waiting for the
+ * pit-road line is too late for the limiter reminder. What does say something
+ * is a car that brakes hard where its driver normally speeds up.
+ *
+ * - **The stretch** runs from {@link PIT_ENTRY_RUN_UP_M} before the learned
+ *   start of the zone to {@link PIT_ENTRY_ZONE_M} after it. The speed is kept
+ *   at a mark every {@link PIT_ENTRY_MARK_M}, interpolated between two ticks,
+ *   so a sim with 5 updates a second is measured like one with 60.
+ * - **A pass** is one drive along all of it without pitting. It counts once
+ *   the car has stayed on the track for {@link PIT_ENTRY_SETTLE_S} after it.
+ *   Not one that began just out of the pits, during which the translator said
+ *   "don't judge now", or on which the car was moved rather than driven.
+ * - **The usual speed** is the median at each mark over the last
+ *   {@link PIT_ENTRY_PASSES} passes, known from {@link PIT_ENTRY_MIN_PASSES}
+ *   on. Following the latest laps keeps worn tires, rain and fuel saving from
+ *   reading as a pit stop.
+ * - **Slowing for the pits** is {@link PIT_ENTRY_SPEED_LOSS_MPS} lost over the
+ *   last {@link PIT_ENTRY_SPEED_LOSS_M}, where the usual speed does not fall.
+ *
+ * A translator holds one {@link PitEntryPace} and steps it on every live tick,
+ * at every track, so that the usual speed is there when the track turns out to
+ * need it. It puts an empty one in its place at a disconnect, another track or
+ * another car, and at nothing else: a practice teaches the race after it.
+ * Whether the car is in the zone, whether an entry is confirmed, and every
+ * sign of "don't judge now" are the translator's to read. This module does no
+ * IO and reads no clock.
+ *
+ * Design: `docs/superpowers/specs/2026-12-27-issue-2066-pit-entry-by-pace.md`.
+ */
+import { pitLaneSignedDeltaPct } from "./pit-lane-landmarks.js";
+
+/** How far before the start of the zone the stretch begins: a car already braking there is judged on its first tick in the zone. */
+export const PIT_ENTRY_RUN_UP_M = 150;
+
+/** How far into the zone the stretch goes. Beyond it the distance driven confirms an entry anyway. */
+export const PIT_ENTRY_ZONE_M = 100;
+
+/** The distance between two marks of the stretch. */
+export const PIT_ENTRY_MARK_M = 5;
+
+/** Passes kept for the usual speed. */
+export const PIT_ENTRY_PASSES = 5;
+
+/** Passes from which on the usual speed is known. */
+export const PIT_ENTRY_MIN_PASSES = 2;
+
+/** How long the car stays on the track after the stretch before the pass counts, in seconds. */
+export const PIT_ENTRY_SETTLE_S = 5;
+
+/** How long after the car left pit road neither a pass nor an early call can begin, in seconds. */
+export const PIT_ENTRY_REJOIN_S = 20;
+
+/** How long a "don't judge now" lasts after its last sign, in seconds. */
+export const PIT_ENTRY_HOLD_S = 3;
+
+/**
+ * How close a car ahead, in any lane, says "don't judge now", in metres. A
+ * translator compares it with its sim's own distance. Replayed over two races
+ * at Paul Ricard (27 December 2026) with the zone laid out at every hundredth
+ * of the lap, 2,438 passes in all: no limit makes 17 false calls, 15 m makes 9
+ * and 30 m makes 3, all of one braking point with the nearest car 83 m away.
+ */
+export const PIT_ENTRY_CLEAR_AHEAD_M = 30;
+
+/** The distance the speed loss is measured over. */
+export const PIT_ENTRY_SPEED_LOSS_M = 15;
+
+/**
+ * The speed lost over {@link PIT_ENTRY_SPEED_LOSS_M} that is a car slowing for
+ * the pits. In two recordings at Oran Park (25 and 27 December 2026) ten stops
+ * lost 6.2 to 11.6 m/s there and a lift-and-coast lap 1.0.
+ */
+export const PIT_ENTRY_SPEED_LOSS_MPS = 3;
+
+/** How far below the usual speed a car enters the zone by mistake rather than on the racing line, as a fraction. */
+export const PIT_ENTRY_SLOW_FRACTION = 0.1;
+
+/** How far the learned start of the zone may move before the passes start over. */
+export const PIT_ENTRY_START_TOLERANCE_M = 5;
+
+/** The longest gap between two ticks a speed is interpolated across, in seconds: a longer one is a break in the drive. */
+const MAX_TICK_GAP_S = 1;
+
+/** How much further than its speed allows a car may move between two ticks and still have been driven. */
+const POSITION_SLACK_M = 10;
+
+const STRETCH_M = PIT_ENTRY_RUN_UP_M + PIT_ENTRY_ZONE_M;
+const MARKS = STRETCH_M / PIT_ENTRY_MARK_M + 1;
+
+/** One tick of the player's car, as a translator reads it. */
+export type PitEntryPaceReading = {
+  /** The car's lap fraction; `null` when unknown. */
+  pct: number | null;
+  /** Its speed in m/s; `null` when unknown. */
+  speedMps: number | null;
+  /** The sim's clock in seconds; `null` when unknown. */
+  timeS: number | null;
+  /** The track length in metres; `null` when unknown. */
+  trackLengthM: number | null;
+  /** The learned start of the zone under this track length, as a lap fraction; `null` when not published. */
+  zoneStartPct: number | null;
+  /** Whether the car is on the racing surface, the zone and the ground beside the track excluded. */
+  onTrack: boolean;
+  /** Whether the car is in the approach zone. */
+  inZone: boolean;
+  /** Whether the car is in the pits, or its entry was confirmed and it has not been back on the track since. */
+  entered: boolean;
+  /** How long ago the car last left pit road, in seconds; `null` when not seen to. */
+  sincePitRoadS: number | null;
+  /** Whether the racing line is known to run through the zone at this track. */
+  zoneClipped: boolean;
+  /** Whether the player has completed the first racing lap; always outside a race. */
+  firstRacingLapDone: boolean;
+  /** "Don't judge now": a car close by, a flag, an incident, or a sign of those that is missing. */
+  hold: boolean;
+};
+
+/** Which signs of a pit entry count on this tick, short of its confirmation. */
+export type PitEntrySigns = {
+  /**
+   * An arrival in the zone is a pit entry by itself. Not where the racing line
+   * runs through it, and at no track before the first racing lap is done: lap 1
+   * is where cars are pushed wide, and hardly anyone pits at the end of it.
+   */
+  atZoneEdge: boolean;
+  /**
+   * The car is slowing for the pits. Asked only where the zone's edge says
+   * nothing because of the racing line. It is judged on the run-up too, so that
+   * the first tick in the zone has its answer; it means a pit entry only while
+   * the car is in the zone and its entry still open.
+   */
+  slowing: boolean;
+};
+
+/** No sign counts: the entry waits for its confirmation. */
+export const NO_PIT_ENTRY_SIGNS: PitEntrySigns = Object.freeze({ atZoneEdge: false, slowing: false });
+
+/** How the car's speed on entering the zone compared with the usual one there. */
+export type PitZoneEntryPace = "usual" | "slow" | "unknown";
+
+/** One drive along the stretch, in progress. */
+type PitEntryDrive = {
+  /** The speed at each mark reached so far, m/s. */
+  speeds: number[];
+  /** Whether nothing yet keeps it from being a pass. */
+  clean: boolean;
+};
+
+/** What is known of how the player drives the stretch at one track in one car. */
+export type PitEntryPace = {
+  /** The lap fraction the stretch begins at, and the zone start it was laid out from; `null` before the first drive. */
+  stretch: { startPct: number; zoneStartPct: number; trackLengthM: number } | null;
+  /** The speeds at the marks of the last passes, oldest first. */
+  passes: number[][];
+  /** The median of {@link passes} at each mark; `null` until it is known. */
+  usual: number[] | null;
+  drive: PitEntryDrive | null;
+  /** A finished drive that has not settled yet, and how long the car has been on the track since. */
+  settling: { speeds: number[]; onTrackS: number } | null;
+  /** The last tick with a position, a speed and a time. */
+  last: { pct: number; speedMps: number; timeS: number } | null;
+  /** When "don't judge now" was last said, on the sim's clock. */
+  heldAtS: number | null;
+  /** The zone entry the car is on or was last on; `null` before the first one. */
+  zoneEntry: { inZone: boolean; pace: PitZoneEntryPace } | null;
+};
+
+/** Nothing known: a new connection, another track or another car. */
+export function createPitEntryPace(): PitEntryPace {
+  return {
+    stretch: null,
+    passes: [],
+    usual: null,
+    drive: null,
+    settling: null,
+    last: null,
+    heldAtS: null,
+    zoneEntry: null,
+  };
+}
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+
+  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+/** The speed `offsetM` into the stretch, between the marks around it; `null` where there is none. */
+function speedAt(speeds: readonly number[] | null, offsetM: number): number | null {
+  if (speeds === null || offsetM < 0) return null;
+
+  const at = offsetM / PIT_ENTRY_MARK_M;
+  const before = speeds[Math.floor(at)];
+  const after = speeds[Math.ceil(at)];
+
+  if (before === undefined || after === undefined) return null;
+
+  return before + (after - before) * (at - Math.floor(at));
+}
+
+/** Lay the stretch out from where the zone starts; a start that moved starts the passes over. */
+function layOutStretch(memory: PitEntryPace, zoneStartPct: number, trackLengthM: number): number {
+  const { stretch } = memory;
+  const moved =
+    stretch !== null &&
+    (stretch.trackLengthM !== trackLengthM ||
+      Math.abs(pitLaneSignedDeltaPct(stretch.zoneStartPct, zoneStartPct)) * trackLengthM > PIT_ENTRY_START_TOLERANCE_M);
+
+  if (moved) {
+    memory.passes = [];
+    memory.usual = null;
+    memory.drive = null;
+    memory.settling = null;
+  } else if (stretch !== null && (memory.passes.length > 0 || memory.drive !== null || memory.settling !== null)) {
+    return stretch.startPct;
+  }
+
+  const startPct = (((zoneStartPct - PIT_ENTRY_RUN_UP_M / trackLengthM) % 1) + 1) % 1;
+
+  memory.stretch = { startPct, zoneStartPct, trackLengthM };
+
+  return startPct;
+}
+
+/** Let a finished drive count as a pass once the car has stayed on the track. */
+function settle(memory: PitEntryPace, reading: PitEntryPaceReading, elapsedS: number): void {
+  const { settling } = memory;
+
+  if (settling === null) return;
+
+  if (reading.entered) {
+    memory.settling = null;
+
+    return;
+  }
+
+  settling.onTrackS = reading.onTrack ? settling.onTrackS + elapsedS : 0;
+
+  if (settling.onTrackS < PIT_ENTRY_SETTLE_S) return;
+
+  memory.passes = [...memory.passes, settling.speeds].slice(-PIT_ENTRY_PASSES);
+  memory.usual =
+    memory.passes.length < PIT_ENTRY_MIN_PASSES
+      ? null
+      : Array.from({ length: MARKS }, (_, mark) => median(memory.passes.map((speeds) => speeds[mark]!)));
+  memory.settling = null;
+}
+
+/** Take in one live tick of the player's car, and say which signs of a pit entry count on it. */
+export function stepPitEntryPace(memory: PitEntryPace, reading: PitEntryPaceReading): PitEntrySigns {
+  // Stepped at every track: the usual speed is there when the track turns out to need it.
+  const slowing = stepSpeeds(memory, reading);
+  const { zoneClipped, firstRacingLapDone } = reading;
+
+  return { atZoneEdge: firstRacingLapDone && !zoneClipped, slowing: firstRacingLapDone && zoneClipped && slowing };
+}
+
+/** Follow the car along the stretch; whether it is slowing for the pits on this tick. */
+function stepSpeeds(memory: PitEntryPace, reading: PitEntryPaceReading): boolean {
+  const { pct, speedMps, timeS, trackLengthM, zoneStartPct } = reading;
+
+  if (timeS !== null) {
+    // Said later than now: the sim's clock started over.
+    if (reading.hold || (memory.heldAtS !== null && memory.heldAtS > timeS)) memory.heldAtS = timeS;
+  }
+
+  if (pct === null || speedMps === null || timeS === null || trackLengthM === null || zoneStartPct === null) {
+    memory.last = null;
+    memory.drive = null;
+    memory.settling = null;
+    noteZoneEntry(memory, reading, null);
+
+    return false;
+  }
+
+  const { last } = memory;
+  const held = memory.heldAtS !== null && timeS - memory.heldAtS <= PIT_ENTRY_HOLD_S;
+  const elapsedS = last === null ? Number.NaN : timeS - last.timeS;
+  const movedM = last === null ? Number.NaN : pitLaneSignedDeltaPct(last.pct, pct) * trackLengthM;
+  const driven =
+    last !== null &&
+    elapsedS >= 0 &&
+    elapsedS <= MAX_TICK_GAP_S &&
+    movedM >= 0 &&
+    movedM <= Math.max(last.speedMps, speedMps) * elapsedS + POSITION_SLACK_M;
+
+  memory.last = { pct, speedMps, timeS };
+
+  if (!driven) {
+    memory.drive = null;
+    memory.settling = null;
+  } else {
+    settle(memory, reading, elapsedS);
+  }
+
+  const startPct = layOutStretch(memory, zoneStartPct, trackLengthM);
+  const offsetM = pitLaneSignedDeltaPct(startPct, pct) * trackLengthM;
+
+  noteZoneEntry(memory, reading, offsetM);
+
+  if (!driven) return false;
+
+  const lastOffsetM = offsetM - movedM;
+
+  if (memory.drive === null && lastOffsetM < 0 && offsetM >= 0 && offsetM < STRETCH_M) {
+    const justOut = reading.sincePitRoadS !== null && reading.sincePitRoadS < PIT_ENTRY_REJOIN_S;
+
+    memory.drive = { speeds: [], clean: !justOut };
+  }
+
+  const { drive } = memory;
+
+  if (drive === null) return false;
+
+  if (held || reading.entered) drive.clean = false;
+
+  for (let mark = drive.speeds.length; mark < MARKS && mark * PIT_ENTRY_MARK_M <= offsetM; mark++) {
+    const share = movedM === 0 ? 1 : (mark * PIT_ENTRY_MARK_M - lastOffsetM) / movedM;
+
+    drive.speeds.push(last.speedMps + (speedMps - last.speedMps) * share);
+  }
+
+  const slowing = !held && isSlowingForPits(drive.speeds, memory.usual, offsetM, speedMps);
+
+  if (drive.speeds.length === MARKS) {
+    memory.settling = drive.clean ? { speeds: drive.speeds, onTrackS: 0 } : null;
+    memory.drive = null;
+  }
+
+  return slowing;
+}
+
+function isSlowingForPits(
+  speeds: readonly number[],
+  usual: readonly number[] | null,
+  offsetM: number,
+  speedMps: number,
+): boolean {
+  const from = offsetM - PIT_ENTRY_SPEED_LOSS_M;
+  const before = speedAt(speeds, from);
+  const usualBefore = speedAt(usual, from);
+  const usualNow = speedAt(usual, offsetM);
+
+  if (before === null || usualBefore === null || usualNow === null) return false;
+
+  return before - speedMps >= PIT_ENTRY_SPEED_LOSS_MPS && usualNow >= usualBefore;
+}
+
+/** Compare the speed with the usual one on the tick the car enters the zone. */
+function noteZoneEntry(memory: PitEntryPace, reading: PitEntryPaceReading, offsetM: number | null): void {
+  if (!reading.inZone) {
+    if (memory.zoneEntry !== null) memory.zoneEntry.inZone = false;
+
+    return;
+  }
+
+  if (memory.zoneEntry?.inZone === true) return;
+
+  const usual = offsetM === null ? null : speedAt(memory.usual, offsetM);
+  let pace: PitZoneEntryPace = "unknown";
+
+  if (usual !== null && reading.speedMps !== null) {
+    pace = reading.speedMps <= usual * (1 - PIT_ENTRY_SLOW_FRACTION) ? "slow" : "usual";
+  }
+
+  memory.zoneEntry = { inZone: true, pace };
+}
+
+/**
+ * How the player's last drive into the zone compared with their usual speed
+ * there. One that was `slow` was a mistake, not the racing line, so its clip
+ * says nothing about the track; `unknown` while the usual speed is.
+ */
+export function lastZoneEntryPace(memory: PitEntryPace): PitZoneEntryPace {
+  return memory.zoneEntry?.pace ?? "unknown";
+}
