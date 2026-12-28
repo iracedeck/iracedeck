@@ -14,14 +14,14 @@
  * New settings, a global setting and a key that has just appeared always draw.
  */
 import type { ILogger } from "@iracedeck/logger";
-import type { ModeCommands, SimState } from "@iracedeck/sim-contract";
+import type { SimState } from "@iracedeck/sim-contract";
 import { isDeepStrictEqual } from "node:util";
 
 import type { CommonSettings } from "./common-settings.js";
 import type { DialCanvasProfile } from "./dial-canvas.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { NotedState } from "./noted-state.js";
-import { isAnyBindingMissing } from "./sim-commander.js";
+import { isAnyBindingMissing, type ModeNeeds } from "./sim-commander.js";
 import { getSimState, onSimStateChange } from "./sim-state.js";
 import type { DrawnTitleOverrides } from "./title-settings.js";
 import { resolveTitleTemplate, titleHasTemplate } from "./title-template.js";
@@ -63,8 +63,12 @@ export interface LocalHandle<Local> {
 export interface SimView<Settings, Shown, Local, Look> {
   /** The context's stored settings, parsed. Called again only when they change. */
   readSettings(stored: unknown): Settings;
-  /** What the mode asks the sim for, for the missing-binding warning; `null` for nothing. */
-  needs?(settings: Settings): ModeCommands | null;
+  /**
+   * What the mode needs of the sim, for the missing-binding warning; `null` for
+   * nothing. A mode whose need depends on the car puts what decides it in
+   * `Shown` and reads it here.
+   */
+  needs?(settings: Settings, shown: Shown): ModeNeeds | null;
   /** Synchronous and pure: no clock, no other source. `ird` can't be kept. */
   view(ird: SimState | null, settings: Settings, local: Local | undefined): Shown;
   /** The image, from these three alone and the plugin-wide settings. */
@@ -301,7 +305,7 @@ export class SimViews {
     try {
       const { surface, settings } = view;
       const shown = this.runView(view, noted);
-      const look = this.lookOf(view);
+      const look = this.lookOf(view, shown);
 
       if (look === null) return null;
 
@@ -334,8 +338,8 @@ export class SimViews {
     }
   }
 
-  private lookOf({ surface, settings }: OpenView): KeyLook | DialLook | null {
-    const needs = surface.view.needs?.(settings) ?? null;
+  private lookOf({ surface, settings }: OpenView, shown: unknown): KeyLook | DialLook | null {
+    const needs = surface.view.needs?.(settings, shown) ?? null;
     const bindingMissing = needs !== null && isAnyBindingMissing(needs, settings);
 
     if (surface.kind === "dial") {

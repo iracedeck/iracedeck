@@ -173,6 +173,8 @@ export {
   type IntentSender,
   type IntentSenders,
   isAnyBindingMissing,
+  type ModeNeeds,
+  type StartedHold,
 } from "./sim-commander.js";
 export type { DialLook, KeyLook, LocalHandle, SimDialView, SimKeyView } from "./sim-view.js";
 

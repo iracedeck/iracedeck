@@ -1,3 +1,4 @@
+import { keybindAnyKeys } from "@iracedeck/deck-core";
 import { all, any, bySetting, one, SIM_INTENTS, type SimIntent, type SimRouteTable } from "@iracedeck/sim-contract";
 import { describe, expect, it } from "vitest";
 
@@ -51,5 +52,11 @@ describe("describeModes", () => {
     const modes = { up: one(UP), toggle: one("tractionControl.toggle") };
 
     expect(Object.keys(describeModes(modes, routes({ [UP]: { method: "none" } })))).toEqual(["toggle"]);
+  });
+
+  it("keeps a mode's own descriptor, for what only one sim has", () => {
+    const own = keybindAnyKeys(["blackBoxLap", "blackBoxFuel"]);
+
+    expect(describeModes({ own, up: one(UP) }, both("api"))).toEqual({ own, up: { method: "api" } });
   });
 });

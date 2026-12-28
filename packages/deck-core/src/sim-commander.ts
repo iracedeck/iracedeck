@@ -15,6 +15,7 @@ import type {
 } from "@iracedeck/sim-contract";
 
 import { getBindingDispatcher } from "./binding-dispatcher.js";
+import { type CommDescriptor, isAnyOfBindingKey, resolveBindingKeys } from "./comm-descriptor.js";
 
 let commander: SimCommander | null = null;
 
@@ -43,8 +44,16 @@ export function _resetSimCommander(): void {
   commander = null;
 }
 
-/** Sends one intent that the sim's own code carries out. */
-export type IntentSender = (options: SendOptions) => Promise<SendOutcome> | SendOutcome;
+/** What a sender answers for a hold it has started: how to end it. */
+export interface StartedHold {
+  readonly release: () => Promise<void> | void;
+}
+
+/**
+ * Sends one intent that the sim's own code carries out. Asked for a hold, one
+ * that starts it answers with how to end it, and any other says what came of it.
+ */
+export type IntentSender = (options: SendOptions) => Promise<SendOutcome | StartedHold> | SendOutcome | StartedHold;
 
 /** The intents of a table that its own code sends: all but those a binding carries out and those it can't. */
 type SentByCode<Table extends SimRouteTable> = {
@@ -94,6 +103,39 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     return sent > 0 ? "sent" : "not-sent";
   };
 
+  /** What each key or dial holds through a sender, a start still under way included. */
+  const holds = new Map<string, Set<Promise<SendOutcome | StartedHold>>>();
+
+  const sendByCode = async (sender: IntentSender, options: SendOptions): Promise<SendOutcome> => {
+    // Kept before it has answered, so that a release in the meantime waits for
+    // it and ends it. One that is no hold after all, or failed, is dropped.
+    const answer = Promise.resolve(options).then(sender);
+    const { contextId } = options.origin;
+    const held = holds.get(contextId) ?? new Set();
+
+    if (options.press === "hold") holds.set(contextId, held.add(answer));
+
+    let outcome: SendOutcome | StartedHold = "not-sent";
+
+    try {
+      outcome = await answer;
+    } finally {
+      if (typeof outcome === "string") held.delete(answer);
+    }
+
+    return typeof outcome === "string" ? outcome : "sent";
+  };
+
+  const endHold = async (answer: Promise<SendOutcome | StartedHold>): Promise<void> => {
+    try {
+      const outcome = await answer;
+
+      if (typeof outcome !== "string") await outcome.release();
+    } catch (error) {
+      logger.warn(`Ending a hold failed: ${String(error)}`);
+    }
+  };
+
   return {
     routeOf: (intent) => routes[intent],
     send: async (intent, options) => {
@@ -104,14 +146,19 @@ export function createRoutedCommander<Table extends SimRouteTable>(
 
         const sender = senderOf(intent);
 
-        return sender ? await sender(options) : "not-sent";
+        return sender ? await sendByCode(sender, options) : "not-sent";
       } catch (error) {
         logger.warn(`Sending "${intent}" failed: ${String(error)}`);
 
         return "not-sent";
       }
     },
-    release: (contextId) => getBindingDispatcher().release(contextId),
+    release: async (contextId) => {
+      const held = [...(holds.get(contextId) ?? [])];
+
+      holds.delete(contextId);
+      await Promise.all([getBindingDispatcher().release(contextId), ...held.map(endHold)]);
+    },
   };
 }
 
@@ -123,11 +170,30 @@ function lacksBinding(intent: SimIntent): boolean {
 }
 
 /**
- * Whether a key whose mode asks for `commands` can't work for want of a
- * binding: any one missing, or for a mode that works with any of them, all of
- * them. `settings` is what a mode with a second setting reads it from.
+ * What a mode needs of the sim: its intents, or a descriptor of its own for a
+ * mode that only one sim has or that sends nothing to the sim.
  */
-export function isAnyBindingMissing(commands: ModeCommands, settings: unknown): boolean {
+export type ModeNeeds = ModeCommands | CommDescriptor;
+
+function lacksOwnBinding({ binding }: CommDescriptor, settings: Record<string, unknown>): boolean {
+  const keys = resolveBindingKeys(binding, settings);
+  const isUnset = (key: string): boolean => !getBindingDispatcher().isConfigured(key);
+
+  return binding && isAnyOfBindingKey(binding) ? keys.length > 0 && keys.every(isUnset) : keys.some(isUnset);
+}
+
+/**
+ * Whether a key whose mode needs `needs` can't work for want of a binding: any
+ * one missing, or for a mode that works with any of them, all of them.
+ * `settings` is what a mode with a second setting reads it from.
+ */
+export function isAnyBindingMissing(needs: ModeNeeds, settings: unknown): boolean {
+  if ("method" in needs) return lacksOwnBinding(needs, (settings ?? {}) as Record<string, unknown>);
+
+  return lacksIntentBinding(needs, settings);
+}
+
+function lacksIntentBinding(commands: ModeCommands, settings: unknown): boolean {
   switch (commands.kind) {
     case "one":
       return lacksBinding(commands.intent);

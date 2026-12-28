@@ -11,6 +11,7 @@ import {
 } from "@iracedeck/sim-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { keybind, keybindAnyKeys, keybindBy, keybindFixed, keybindKeys } from "./comm-descriptor.js";
 import {
   _resetSimCommander,
   createRoutedCommander,
@@ -129,6 +130,46 @@ describe("createRoutedCommander", () => {
     expect(dispatcher.tap).not.toHaveBeenCalled();
   });
 
+  describe("a hold the sim's own code carries out", () => {
+    const release = vi.fn();
+    const held = (sender: () => unknown) =>
+      createRoutedCommander(tableWith({ [UP]: { method: "api" } }), { [UP]: sender } as never, silentLogger);
+
+    beforeEach(() => release.mockReset());
+
+    it("ends with the key it was for, once", async () => {
+      const api = held(() => ({ release }));
+
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("sent");
+      await api.release("key-2");
+      expect(release).not.toHaveBeenCalled();
+
+      await api.release("key-1");
+      await api.release("key-1");
+      expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends when the key is let go before the start has gone out", async () => {
+      let start = (_hold: unknown): void => {};
+      const api = held(() => new Promise((resolve) => (start = resolve)));
+      const sent = api.send(UP, { origin, press: "hold" });
+      const released = api.release("key-1");
+
+      await Promise.resolve();
+      start({ release });
+      await Promise.all([sent, released]);
+
+      expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it("has nothing to end when it did not start", async () => {
+      const api = held(() => "ignored");
+
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("ignored");
+      await expect(api.release("key-1")).resolves.toBeUndefined();
+    });
+  });
+
   it("sends nothing for an intent the sim can't carry out", async () => {
     const without = createRoutedCommander(tableWith({ [UP]: { method: "none" } }), {} as never, silentLogger);
 
@@ -166,6 +207,19 @@ describe("isAnyBindingMissing", () => {
     missing(...unset);
 
     expect(isAnyBindingMissing(commands, {})).toBe(expected);
+  });
+
+  it.each([
+    ["the binding it names", keybind(UP), [UP], true],
+    ["one of all it names", keybindKeys([UP, DOWN]), [DOWN], true],
+    ["one of any it names", keybindAnyKeys([UP, DOWN]), [DOWN], false],
+    ["each of any it names", keybindAnyKeys([UP, DOWN]), [UP, DOWN], true],
+    ["one another setting picks", keybindBy("direction", { increase: UP, decrease: DOWN }), [UP], true],
+    ["no binding, for a mode that needs none", keybindFixed(), [UP], false],
+  ] as const)("reads a mode's own descriptor: %s", (_label, own, unset, expected) => {
+    missing(...unset);
+
+    expect(isAnyBindingMissing(own, { direction: "increase" })).toBe(expected);
   });
 
   it("asks for the intent another setting picks", () => {

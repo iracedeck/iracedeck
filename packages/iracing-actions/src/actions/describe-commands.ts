@@ -10,6 +10,7 @@ import {
   keybindAnyKeys,
   keybindBy,
   keybindKeys,
+  type ModeNeeds,
 } from "@iracedeck/deck-core";
 import type { ModeCommands, SimIntent, SimRouteTable } from "@iracedeck/sim-contract";
 
@@ -76,11 +77,11 @@ export function describeCommands(commands: ModeCommands, routes: SimRouteTable):
   }
 }
 
-/** Every mode of an action, one the sim can't carry out left out. */
-export function describeModes(modes: Readonly<Record<string, ModeCommands>>, routes: SimRouteTable): ActionCommMap {
+/** Every mode of an action, one the sim can't carry out left out and one with a descriptor of its own as it is. */
+export function describeModes(modes: Readonly<Record<string, ModeNeeds>>, routes: SimRouteTable): ActionCommMap {
   return Object.fromEntries(
-    Object.entries(modes).flatMap(([mode, commands]) => {
-      const descriptor = describeCommands(commands, routes);
+    Object.entries(modes).flatMap(([mode, needs]) => {
+      const descriptor = "method" in needs ? needs : describeCommands(needs, routes);
 
       return descriptor ? [[mode, descriptor]] : [];
     }),
