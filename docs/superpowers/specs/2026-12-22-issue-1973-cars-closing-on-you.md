@@ -3,6 +3,8 @@
 > **Issue:** [#1973](https://github.com/iracedeck/iracedeck/issues/1973), [#1981](https://github.com/iracedeck/iracedeck/issues/1981), [#1119](https://github.com/iracedeck/iracedeck/issues/1119), [#1199](https://github.com/iracedeck/iracedeck/issues/1199) · **Supersedes:** where they differ, `2026-09-04-issue-1119-faster-class-approaching.md` and `2026-09-21-issue-1199-closing-car-safety-rating.md` · **Superseded by:** _none_
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
+>
+> **Amended on 2026-12-28 (#2164):** an approach ends 30 s away, not 10 s, and the closing car call comes at 4 s, not 2 s: the last section of `2026-09-21-issue-1199-closing-car-safety-rating.md`.
 
 ## Goal
 

@@ -4,7 +4,7 @@
 >
 > **Amended on 2026-12-27:** where they differ, *After the first online race* in `2026-12-22-issue-1973-cars-closing-on-you.md` goes before this spec: the warning starts below 1.95, there is no stronger line, and a car of another class gets a rating only ahead, while the player is catching it.
 >
-> **Amended on 2026-12-28 (#2164):** *Ratings are said once per session*, at the end, replaces the repeat after ten seconds away in *What ships* and decision 3.
+> **Amended on 2026-12-28 (#2164):** *Four seconds, and thirty seconds away*, at the end, replaces the 2 s trigger and the 10 s release wherever this spec names them.
 
 # Race Engineer: the licence and safety rating of a car closing on you
 
@@ -346,21 +346,22 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
 5. There is no time limit. A car announced once is not announced again until its road gap to the player has gone past 10 s, whatever the cause. The rule is per car, and nothing is shared with #1117.
 6. There are two opt-ins, both on by default under the Race Engineer master: the readout (2.5 and above) and the warning (below 2.5). The iRating's own, also on by default, came on 2026-12-25.
 
-## Amended on 2026-12-28: ratings are said once per session (#2164)
+## Amended on 2026-12-28: four seconds, and thirty seconds away (#2164)
 
-Niklas, after a race: hearing the same ratings again and again for the same car gets annoying quickly, above all in a 24-hour race.
+Niklas, after a race: hearing the same ratings again and again for the same car gets annoying quickly, above all in a 24-hour race. With the car around you for a long time, dropping ten seconds back and returning was enough to hear them again.
 
-- **Once per driver and session.** After a car's ratings have been said, the car gets no closing car line for the rest of the session, however often it goes away and comes back.
-- **A driver change counts as new.** A team car whose license or safety rating differs from the one last said is introduced again. That includes a driver who gets back in after a teammate's stint.
-- **A line that was not heard does not count.** The rules for a cut line stay as they are.
-- **The approach stays**, but only to tell the offers of one visit apart. It no longer allows a repeat.
-- **From 3.13, any line counts.** The call asks the shared record (#2110). If the briefing (#1117) has given the ratings, the readout is not said.
-- **The warning is a fact of its own in that record.** If the briefing gave the ratings of a driver below 1.95, the closing car call still warns once, without the figures: "Car behind, be careful with that car."
+- **The call comes when a car is within 4 s on the road** (was 2 s).
+- **It is repeated only after the car has been more than 30 s away** (was 10 s). A driver change still counts as new, and so does a tow or a disconnect. The rest of decision 3 stands.
+- **Both are constants, not settings:** `CLOSING_CAR_TRIGGER_S` in `diff/closing-car.ts` and `ROAD_APPROACH_RELEASE_S` in `diff/road-cars.ts`. The faster class calls (#1119) have a rule of their own and don't change.
 
-Rejected: a time limit, such as once an hour, since the ratings do not change during a session; and repeating the warning on every approach, which is the same annoyance with fewer words.
+What follows from it:
 
-What a car of another class gets on a later approach is #2064's: its class, without ratings.
+- **A pit stop usually allows a repeat,** the player's or the other car's, since it costs more than 30 s on most tracks. A drive-through may not.
+- **On a lap under about a minute,** no car can be more than 30 s away on its nearer side. Each car is announced once per driver there, unless it is towed or disconnects.
+- **The first call comes earlier,** so in a close field more cars are announced than before, each once.
 
-**Sim boundary:** the rule is in `audio-scenarios`, which is sim-neutral. Nothing changes in an iRacing package.
+Rejected: ratings once per driver and session, whatever the distance. It was this amendment's first version, on master for an hour. Niklas replaced it with the two numbers: a car that has been gone for a good while may be introduced again. The part about #1117 went with it: the closing car call keeps its own rule and doesn't ask the shared record (#2110).
 
-**Testing:** unit tests for a second approach, a new session, a driver change and a cut line. By hand in the harness: one car twice, then another car.
+**Sim boundary:** two constants in the iRacing translator, where the measurement already is. No new logic.
+
+**Testing:** the unit tests of the trigger and of the approach at the new distances, and by hand in a race: a car first called at about 4 s, silent when it drops 10 to 20 s back and returns, and called again after a pit stop.
