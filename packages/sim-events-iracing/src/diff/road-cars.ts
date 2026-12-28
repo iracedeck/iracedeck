@@ -27,7 +27,7 @@
  *
  * **An approach** ends when the car is more than {@link ROAD_APPROACH_RELEASE_S}
  * away and at least {@link ROAD_APPROACH_MARGIN_S} further than the closest it
- * came, so a car hovering around ten seconds, or further out,
+ * came, so a car hovering around thirty seconds, or further out,
  * stays in one. It also ends when either car has been out of the world longer
  * than {@link ROAD_ABSENCE_GRACE_S}, when the player has been on pit road where
  * the caller keeps no trace of them, when they come back from the garage, and
@@ -68,8 +68,12 @@ import type { RoadRoster } from "./road-roster.js";
 import { isPitLaneSurface } from "./track-surface.js";
 import { resolveCarClassId, type TrafficClassInfo } from "./traffic-arrival.js";
 
-/** How far away (s) a car must have been for its next arrival to be a new approach (#1199, Niklas's value). */
-export const ROAD_APPROACH_RELEASE_S = 10;
+/**
+ * How far away (s) a car must have been for its next arrival to be a new
+ * approach (#1199). Niklas's value, 10 until a car that stayed around was
+ * introduced again and again (#2164). On a lap under a minute no car gets there.
+ */
+export const ROAD_APPROACH_RELEASE_S = 30;
 
 /** How much further (s) than the closest it came a car must be for its approach to end. */
 export const ROAD_APPROACH_MARGIN_S = 3;

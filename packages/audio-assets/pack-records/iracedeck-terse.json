@@ -1,10 +1,10 @@
 {
   "id": "iracedeck-terse",
   "version": "2.0.2",
-  "sha256": "e2003395eba52761b1f6e8b221f5b357639a53ca5841b278737d098f283e76b2",
+  "sha256": "7611cdacbd083c8ad1591cef497d6b8d69e876c10c7589a851c8a114c276406a",
   "packedOn": {
     "platform": "linux-x64",
-    "sha256": "e2003395eba52761b1f6e8b221f5b357639a53ca5841b278737d098f283e76b2"
+    "sha256": "7611cdacbd083c8ad1591cef497d6b8d69e876c10c7589a851c8a114c276406a"
   },
   "inputs": {
     "pipeline": "ba964e9eb7218fb1969db4ef74b08ae4c7bca6dd5fcb4da1aed87b5dde18a09f",
@@ -14,7 +14,7 @@
       "shawn": {
         "clips": 5227,
         "clipsSha256": "d5ec9ca2285a263ffb56d4c131f6fdb938b00963cebbea8741788eece1efbb9f",
-        "script": "6f220cb69dc3155b63cefe26448737e9e6dea7c2a74771c49f20909faa90d307"
+        "script": "7c77ea434eb75d84225419e8155ea14556d3c2fd73d90209736e011a6518e0a3"
       }
     }
   },

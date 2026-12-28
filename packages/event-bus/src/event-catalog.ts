@@ -1138,7 +1138,7 @@ export type SimEventMap = {
    */
   "traffic.fasterClassClosing": SimEvent<"traffic.fasterClassClosing", TrafficFasterClassClosing>;
   /**
-   * The nearest car ahead of or behind the player on the road is within two
+   * The nearest car ahead of or behind the player on the road is within four
    * seconds in a race, whatever its class and lap (issue #1199). Published
    * once that has held for a moment, and again every five seconds while it
    * holds: only the consumer knows whether it did anything with the car, so it

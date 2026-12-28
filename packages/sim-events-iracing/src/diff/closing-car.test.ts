@@ -77,11 +77,11 @@ describe("diffClosingCar (issue #1199)", () => {
     expect(offers).toMatchObject([{ carIdx: 8, driver: null }]);
   });
 
-  it("triggers at two seconds, not above", () => {
+  it("triggers at four seconds, not above", () => {
     const { run } = driver();
 
-    expect(run(60, { behind: { carIdx: 7, gapSeconds: 2.01 } })).toEqual([]);
-    expect(run(STABLE, { behind: { carIdx: 7, gapSeconds: 2 } })).toEqual(["behind 7"]);
+    expect(run(60, { behind: { carIdx: 7, gapSeconds: 4.01 } })).toEqual([]);
+    expect(run(STABLE, { behind: { carIdx: 7, gapSeconds: 4 } })).toEqual(["behind 7"]);
   });
 
   it("waits until the gap has held, and starts over after a jump", () => {
@@ -95,9 +95,9 @@ describe("diffClosingCar (issue #1199)", () => {
   it("publishes nothing for one bad frame", () => {
     const { run } = driver();
 
-    run(30, { behind: { carIdx: 7, gapSeconds: 2.4 } });
-    expect(run(1, { behind: { carIdx: 7, gapSeconds: 0.9 } })).toEqual([]);
-    expect(run(30, { behind: { carIdx: 7, gapSeconds: 2.4 } })).toEqual([]);
+    run(30, { behind: { carIdx: 7, gapSeconds: 4.4 } });
+    expect(run(1, { behind: { carIdx: 7, gapSeconds: 2.9 } })).toEqual([]);
+    expect(run(30, { behind: { carIdx: 7, gapSeconds: 4.4 } })).toEqual([]);
   });
 
   it("publishes a car that stays close every five seconds", () => {
@@ -109,12 +109,12 @@ describe("diffClosingCar (issue #1199)", () => {
     expect(run(4, near)).toEqual(["behind 7"]);
   });
 
-  it("publishes a gap hovering around two seconds no more often than that", () => {
+  it("publishes a gap hovering around four seconds no more often than that", () => {
     const { run, offers } = driver();
 
     for (let i = 0; i < 20; i++) {
-      run(15, { behind: { carIdx: 7, gapSeconds: 1.95 } });
-      run(15, { behind: { carIdx: 7, gapSeconds: 2.05 } });
+      run(15, { behind: { carIdx: 7, gapSeconds: 3.95 } });
+      run(15, { behind: { carIdx: 7, gapSeconds: 4.05 } });
     }
 
     expect(offers).toHaveLength(2);
