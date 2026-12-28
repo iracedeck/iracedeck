@@ -1,6 +1,6 @@
 /**
  * The driver of a car closing on you (issue #1199, epic #1973): their license
- * and safety rating, said once as the car comes within two seconds on the
+ * and safety rating, said once as the car comes within four seconds on the
  * road in a race, with a warning below 1.95 and the iRating at the end. The
  * translator offers the car (`diff/closing-car.ts`) and goes on offering it
  * while it is near; this family decides whether to say it.
@@ -228,8 +228,8 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
     queueable: true,
     maxQueueWaitMs: CLOSING_CAR_MAX_QUEUE_WAIT_MS,
     description: isReadout
-      ? "In a race, the nearest car on the road is within two seconds, its driver rated 1.95 or more: your own class on either side, another class only ahead while you catch it; once until it has been away."
-      : "In a race, the nearest car on the road is within two seconds, its driver rated below 1.95: your own class on either side, another class only ahead while you catch it; once until it has been away.",
+      ? "In a race, the nearest car on the road is within four seconds, its driver rated 1.95 or more: your own class on either side, another class only ahead while you catch it; once until it has been away."
+      : "In a race, the nearest car on the road is within four seconds, its driver rated below 1.95: your own class on either side, another class only ahead while you catch it; once until it has been away.",
     when: {
       event: "closingCar.entered",
       where: (e) => {

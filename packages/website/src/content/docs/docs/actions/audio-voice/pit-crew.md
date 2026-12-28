@@ -822,7 +822,7 @@ The **Faster class approaching** opt-in, on by default, and the **Faster class n
 
 ## Closing cars (races)
 
-In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning.
+In a race, when a car comes within four seconds of you, the engineer tells you who it is: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning.
 
 | Safety rating | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
@@ -831,7 +831,7 @@ In a race, when a car comes within two seconds of you, the engineer tells you wh
 
 The car is the nearest one ahead of or behind you on the road, however many laps apart you are. The safety rating is cut to one decimal, so 2.49 is "two point four", and the iRating is rounded to the nearest hundred. A license other than Rookie, D, C, B or A is left out of the line, and so is an iRating iRacing doesn't show.
 
-- **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than ten seconds away, or when a team car changes driver. On a lap under about 20 seconds no car gets that far, so each is announced once.
+- **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than 30 seconds away, which a pit stop usually takes, or when a team car changes driver. On a lap under about a minute no car gets that far, so each is announced once.
 - **It waits for the spotter.** The line never talks over the spotter or any other call. If the spotter cuts it off, the engineer says it again afterwards, unless the car is no longer the nearest one ahead or behind. If the car has passed you in the meantime, he names the side it is on now.
 - **Cars of another class** are only announced ahead of you, and only while you are catching them. About one behind you, that it is coming is what matters, which [Faster class approaching](#faster-class-approaching) tells you.
 - **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once the race is over, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. AI drivers have no rating, so they are never announced.

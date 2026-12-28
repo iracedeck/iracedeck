@@ -82,8 +82,8 @@ class Field {
 
 describe("stepRoadCars", () => {
   it.each([5, 60])("gives the same gap, trend and approach at %d readings a second", (perSecond) => {
-    // Closing from 8 s to 4 s, then away to 16 s: past ten seconds at 70 s.
-    const gap = (t: number): number => (t < 40 ? 8 - t / 10 : 4 + (t - 40) / 5);
+    // Closing from 8 s to 4 s, then away to 39 s: past thirty seconds at 92 s.
+    const gap = (t: number): number => (t < 40 ? 8 - t / 10 : 4 + (t - 40) / 2);
     const field = new Field([(t) => ({ behind: gap(t) })], perSecond).run(0, 39);
     const id = field.approach(1);
 
@@ -91,18 +91,18 @@ describe("stepRoadCars", () => {
 
     let endedAt = Infinity;
 
-    field.run(39 + 1 / perSecond, 90, (_, t) => {
+    field.run(39 + 1 / perSecond, 110, (_, t) => {
       if (field.approach(1) !== id) endedAt = Math.min(endedAt, t);
     });
 
-    expect(endedAt).toBeGreaterThan(70);
-    expect(endedAt).toBeLessThan(70.8);
+    expect(endedAt).toBeGreaterThan(92);
+    expect(endedAt).toBeLessThan(92.8);
   });
 
   it.each([5, 60])("keeps the approach through one bad reading at %d a second", (perSecond) => {
     const bad = 30;
-    const far = new Field([(t) => ({ behind: Math.abs(t - bad) < 1e-6 ? 14 : 5 })], perSecond).run(0, 29);
-    const near = new Field([(t) => ({ behind: Math.abs(t - bad) < 1e-6 ? 1 : 20 })], perSecond).run(0, 29);
+    const far = new Field([(t) => ({ behind: Math.abs(t - bad) < 1e-6 ? 34 : 5 })], perSecond).run(-20, 29);
+    const near = new Field([(t) => ({ behind: Math.abs(t - bad) < 1e-6 ? 1 : 35 })], perSecond).run(-20, 29);
 
     for (const field of [far, near]) {
       const id = field.approach(1);
@@ -112,7 +112,7 @@ describe("stepRoadCars", () => {
   });
 
   it("ignores a repeated reading: a paused sim makes no gap hold", () => {
-    const field = new Field([(t) => ({ behind: t < 30 ? 5 : 14 })], 5).run(0, 30);
+    const field = new Field([(t) => ({ behind: t < 30 ? 5 : 34 })], 5).run(-20, 30);
     const id = field.approach(1);
 
     for (let i = 0; i < 100; i++) field.read(30);
@@ -127,7 +127,7 @@ describe("stepRoadCars", () => {
     const once = new Field([at], 5);
     const twice = new Field([at], 5);
 
-    for (let i = 0; i <= 250; i++) {
+    for (let i = 0; i <= 500; i++) {
       once.read(i / 5);
       twice.read(i / 5);
       twice.read(i / 5);
@@ -141,7 +141,7 @@ describe("stepRoadCars", () => {
     ["a hole in the readings", 32],
     ["a clock that went back", 2],
   ])("starts a hold again after %s", (_, back) => {
-    const field = new Field([(t) => ({ behind: t < 30 && t > 10 ? 5 : 14 })], 60).run(11, 30);
+    const field = new Field([(t) => ({ behind: t < 30 && t > 10 ? 5 : 34 })], 60).run(11, 30);
     const id = field.approach(1);
 
     field.traces = [];
@@ -153,8 +153,8 @@ describe("stepRoadCars", () => {
   });
 
   it.each([
-    ["far", 14, 5],
-    ["near", 1, 20],
+    ["far", 34, 5],
+    ["near", 1, 35],
   ])("does not count the time a car was missing as a %s reading that held", (_, bad, usual) => {
     // One bad reading on each side of a blink of 0.2 s.
     const at: CarAt = (t) => {
@@ -162,7 +162,7 @@ describe("stepRoadCars", () => {
 
       return { behind: t > 29.99 && t < 30.21 ? bad : usual };
     };
-    const field = new Field([at], 60).run(0, 29.95);
+    const field = new Field([at], 60).run(-20, 29.95);
     const id = field.approach(1);
 
     expect(field.run(29.95 + 1 / 60, 60).approach(1)).toBe(id);
@@ -173,7 +173,7 @@ describe("stepRoadCars", () => {
     ["the car left out", undefined],
     ["its measurement failing", "throws"],
   ])("does not count time with %s as a hold", (_, missing) => {
-    const field = new Field([(t) => ({ behind: Math.abs(t - 30) < 0.01 || t > 30.19 ? 14 : 5 })], 60).run(0, 30);
+    const field = new Field([(t) => ({ behind: Math.abs(t - 30) < 0.01 || t > 30.19 ? 34 : 5 })], 60).run(-20, 30);
     const id = field.approach(1);
     const { slice } = field;
     const input: RoadCarsInput = {
