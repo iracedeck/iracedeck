@@ -551,6 +551,56 @@ describe("the two follow-on caution shortcuts (issue #1127)", () => {
     expect(events.filter((e) => e.event === "caution.restarted")).toHaveLength(2);
   });
 
+  it.each(["race", "race-oval"])(
+    '"Caution → leader catches the pace car" reports the catch once, at the step just inside the distance, on %s',
+    (preset) => {
+      const { controller, events } = startTranslator(preset);
+      const reported: string[][] = [];
+      const steps = stepsOf("flag-caution-leader-caught");
+
+      for (const step of steps) {
+        const before = events.length;
+
+        runSequence(controller, [step]);
+        reported.push(events.slice(before).map((e) => e.event));
+      }
+
+      expect(reported.filter((step) => step.length > 0)).toEqual([
+        ["flag.caution-waving.raised"],
+        ["paceCar.deployed"],
+        ["caution.leaderCaughtPaceCar"],
+        ["caution.fieldCaught"],
+        ["caution.restarted"],
+      ]);
+
+      // The leader is moved four times: far back, just short of the catch, just inside it, and up to the pace car.
+      const [, outside, inside] = steps.flatMap((step, i) => ("CarIdxLapDistPct" in (step.patch ?? {}) ? [i] : []));
+
+      expect(reported[outside]).toEqual([]);
+      expect(reported[inside]).toEqual(["caution.leaderCaughtPaceCar"]);
+      expect(events.find((e) => e.event === "caution.leaderCaughtPaceCar")?.data).toEqual({
+        leaderCarNumber: "99",
+        playerAtFront: false,
+      });
+
+      // A second press is a second caution, with a catch of its own.
+      runSequence(controller, stepsOf("flag-caution-leader-caught"));
+      expect(events.filter((e) => e.event === "caution.leaderCaughtPaceCar")).toHaveLength(2);
+    },
+  );
+
+  it('"Caution → leader catches the pace car" says you are at the front when you are the leader', () => {
+    const { controller, events } = startTranslator();
+    const session = readPreset("session", "race") as SessionInfo & { DriverInfo: Record<string, unknown> };
+
+    controller.setSessionInfo({ ...session, DriverInfo: { ...session.DriverInfo, DriverCarIdx: 1 } } as SessionInfo);
+    runSequence(controller, stepsOf("flag-caution-leader-caught"));
+
+    expect(events.filter((e) => e.event === "caution.leaderCaughtPaceCar").map((e) => e.data)).toEqual([
+      { leaderCarNumber: "99", playerAtFront: true },
+    ]);
+  });
+
   it('"Caution → lineup change" reports the car ahead changing, once, naming the new car', () => {
     const { controller, events } = startTranslator();
 
@@ -1914,6 +1964,7 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "damage-repair-needed",
       "flag-caution-catch-up",
       "flag-caution-extra-lap",
+      "flag-caution-leader-caught",
       "flag-caution-lineup-change",
       "flag-caution-restart",
       "flag-one-lap-to-green",

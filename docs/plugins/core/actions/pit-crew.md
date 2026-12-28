@@ -85,6 +85,8 @@ On a **rolling start** the engineer narrates the formation (issues #660, #1167),
 
 ### Catch the car ahead under caution
 
+Under a full-course caution, between the pace car coming out and the pickup, the engineer says when the leader has caught the pace car, because the cars ahead are about to slow (issue #1170): "Leader's caught the pace car. Expect the cars ahead to slow." At most once per caution, on ovals and road courses alike; silent for the leader, for a car between the leader and the pace car, and in the pit stall. Opt-in under **Race Engineer Callouts → Caution**, on by default: `calloutEnabledCautionLeaderCaught`.
+
 Under a full-course caution, once the pace car has picked the field up, the engineer tells a driver who has dropped back from the car he lines up behind to close up (issue #1168): "Close it up. Catch", "Gap's opened. Close up on" or "You've dropped back. Catch up to" and the car number, with reminders ("Still a gap. Close up on …") thirty seconds apart, at most twice, while the gap stays open and the driver is not closing. The gap is judged against the pack's own spacing rather than a distance or a time. Silent while the caution is still waving, on pit road, during a wave-around, free pass or end-of-line drive-round until the driver has taken his slot, and once the green is held. Two opt-ins under **Race Engineer Callouts → Caution**, both on by default: `calloutEnabledCautionCatchUp` and `calloutEnabledCautionCatchUpReminder`.
 
 ### Spotter calls

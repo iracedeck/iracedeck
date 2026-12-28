@@ -9,6 +9,7 @@ import {
   formatWatchSummary,
   parseWatchArgs,
   pickWatchValues,
+  WATCH_PRESETS,
   watchBaseName,
   watchValuesChanged,
 } from "./watch-core.js";
@@ -71,6 +72,27 @@ describe("parseWatchArgs", () => {
     expect(error).toBeNull();
     expect(options.outputDir).toBe("local");
     expect(options.vars).toEqual(["Speed"]);
+  });
+
+  it("expands a preset into its variables", () => {
+    const { options, error } = parseWatchArgs(["--preset=caution"]);
+
+    expect(error).toBeNull();
+    expect(options.vars).toEqual(WATCH_PRESETS.caution);
+    expect(options.vars).toContain("CarIdxLapDistPct");
+  });
+
+  it("combines a preset with --vars, recording a variable named by both once", () => {
+    const { options } = parseWatchArgs(["--vars=Gear,Speed", "--preset=caution"]);
+
+    expect(options.vars.slice(0, 2)).toEqual(["Gear", "Speed"]);
+    expect(options.vars.filter((name) => name === "Speed")).toHaveLength(1);
+    expect(options.vars).toEqual(expect.arrayContaining([...WATCH_PRESETS.caution]));
+  });
+
+  it("errors on a preset it does not have, an inherited name included, and names the ones it has", () => {
+    expect(parseWatchArgs(["--preset=nope", "--vars=Speed"]).error).toBe("Unknown preset: nope. Use caution.");
+    expect(parseWatchArgs(["--preset=toString", "--vars=Speed"]).error).toContain("Unknown preset: toString");
   });
 
   it("errors when --vars is missing", () => {

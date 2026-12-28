@@ -6920,6 +6920,7 @@ describe("sim-events-iracing translator", () => {
       for (const name of [
         "paceCar.deployed",
         "paceCar.off",
+        "caution.leaderCaughtPaceCar",
         "caution.fieldCaught",
         "caution.extraLap",
         "caution.oneLapToGreen",
@@ -7492,6 +7493,61 @@ describe("sim-events-iracing translator", () => {
         controller.__tick(cautionTick({ flags: STATIC, replay: true }));
         elapseReplayGrace();
       }
+
+      it("a glance while the leader runs up to the pace car neither loses the catch nor repeats it (issue #1170)", () => {
+        const controller = createMockController();
+        controller.__setSessionInfo(
+          ovalRace({ WeekendInfo: { Category: "Oval", TrackType: "medium oval", TrackLength: "1.00 km" } }),
+        );
+        const seen = recordStream();
+        const catches = (): number => seen.filter((e) => e === "caution.leaderCaughtPaceCar").length;
+
+        // The leader (the rival, a lap up) this far (m) behind the pace car.
+        const leaderAt = (meters: number, over: Partial<CautionTick> = {}): TelemetryData => {
+          const progress: Array<[number, number]> = [];
+
+          progress[PLAYER] = [10, 0.1];
+          progress[RIVAL] = [11, 0.9 - meters / 1000];
+          progress[PACE] = [-1, 0.9];
+          progress[OUTSIDE] = [10, 0.05];
+
+          return cautionTick({ flags: WAVING, progress, ...over });
+        };
+
+        initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+
+        controller.__tick(leaderAt(600, { flags: RACING, paceCarSurface: TrkLoc.AproachingPits }));
+        controller.__tick(leaderAt(600, { paceCarSurface: TrkLoc.AproachingPits }));
+        controller.__tick(leaderAt(600));
+        expect(seen).toContain("paceCar.deployed");
+
+        controller.__tick(leaderAt(400, { replay: true }));
+        elapseReplayGrace();
+        controller.__tick(leaderAt(300)); // the seed tick back
+        controller.__tick(leaderAt(300));
+        expect(catches()).toBe(0);
+        controller.__tick(leaderAt(20));
+        expect(catches()).toBe(1);
+
+        controller.__tick(leaderAt(20, { replay: true }));
+        elapseReplayGrace();
+        controller.__tick(leaderAt(20));
+        controller.__tick(leaderAt(20));
+        expect(catches()).toBe(1);
+
+        // The next caution's pace car comes out while the driver is looking away:
+        // too late to report, but the leader is still to catch it.
+        controller.__tick(leaderAt(600, { flags: RACING, paceCarSurface: TrkLoc.AproachingPits }));
+        controller.__tick(leaderAt(600, { paceCarSurface: TrkLoc.AproachingPits }));
+        controller.__tick(leaderAt(500, { replay: true }));
+        elapseReplayGrace();
+        seen.length = 0;
+        controller.__tick(leaderAt(300));
+        controller.__tick(leaderAt(300));
+        expect(seen).toEqual([]);
+        controller.__tick(leaderAt(20));
+        expect(seen).toEqual(["caution.leaderCaughtPaceCar"]);
+      });
 
       it("does not swallow a start-go edge when the caution ended during the glance", () => {
         // The seed expires a phase the flags contradict, so the phase is gone

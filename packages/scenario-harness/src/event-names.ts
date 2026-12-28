@@ -316,6 +316,12 @@ export const EVENT_TEMPLATES = [
     data: { followCarIdx: 5, followCarNumber: "09", line: "inside", isLeader: false },
   },
   {
+    name: "caution.leaderCaughtPaceCar",
+    description:
+      "The leader has caught the pace car: the cars ahead are about to slow. Heard only while the caution is waving, so use Flags → Caution → leader catches the pace car; silent with playerAtFront true.",
+    data: { leaderCarNumber: "99", playerAtFront: false },
+  },
+  {
     name: "caution.gapOpened",
     description: `The gap to the car ahead in your line has opened — close it up. ${CATCH_UP_GATE_NOTE}`,
     data: {},
