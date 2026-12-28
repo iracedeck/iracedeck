@@ -121,6 +121,82 @@
       }
     },
     {
+      "id": "pit-crew.briefing-ahead",
+      "family": null,
+      "event": "classNeighbor.offered",
+      "description": "In a race, another car has settled one place ahead of you in your class, or it has been there for the number of laps set since the last briefing about it.",
+      "frame": "radio",
+      "weight": 10,
+      "weightBand": "CHATTER",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "The car is still your neighbor on that side, there is something about it to tell, and no caution, finish or incident has come since; speaking it starts the count of laps to the next briefing about it.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "In a race, a briefing on the car one place ahead of you in your class, when it has just taken that place and then every few laps (three by default): which car, the driver's first name where the voice records it, the gap, which way it is moving, and the first time the license, the safety rating and the iRating, \"Car ahead, the gap is two point four seconds. We're catching them. B license, safety rating three point two. iRating one point five K.\". The gap is left out for a new car already within the gap alert threshold, and the trend while the gap is steady. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "test": "Harness → Briefing → Car ahead, closing; press it again after thirty seconds for the later, shorter line, and New car ahead, close for the line without a gap. In-sim: in a race, hold your place for a few laps with a car in your class ahead.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "driver-rating/car-ahead"
+        ],
+        "vars": [
+          "briefing.gapDecimal",
+          "briefing.gapIntro",
+          "briefing.gapSecond",
+          "briefing.irating",
+          "briefing.license",
+          "briefing.name",
+          "briefing.safetyRating",
+          "briefing.trend"
+        ],
+        "conds": [],
+        "cases": [],
+        "includes": [
+          "briefing-body"
+        ],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.briefing-behind",
+      "family": null,
+      "event": "classNeighbor.offered",
+      "description": "In a race, another car has settled one place behind you in your class, or it has been there for the number of laps set since the last briefing about it.",
+      "frame": "radio",
+      "weight": 10,
+      "weightBand": "CHATTER",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "The car is still your neighbor on that side, there is something about it to tell, and no caution, finish or incident has come since; speaking it starts the count of laps to the next briefing about it.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "In a race, a briefing on the car one place behind you in your class, when it has just taken that place and then every few laps (three by default): which car, the driver's first name where the voice records it, the gap, which way it is moving, and the first time the license, the safety rating and the iRating. The gap is left out for a new car already within the gap alert threshold, and the trend while the gap is steady. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "test": "Harness → Briefing → Car behind, pulling away; press it again after thirty seconds for the later, shorter line. In-sim: in a race, hold your place for a few laps with a car in your class behind.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "driver-rating/car-behind"
+        ],
+        "vars": [
+          "briefing.gapDecimal",
+          "briefing.gapIntro",
+          "briefing.gapSecond",
+          "briefing.irating",
+          "briefing.license",
+          "briefing.name",
+          "briefing.safetyRating",
+          "briefing.trend"
+        ],
+        "conds": [],
+        "cases": [],
+        "includes": [
+          "briefing-body"
+        ],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.caution-catch-up",
       "family": null,
       "event": "caution.gapOpened",
@@ -6256,6 +6332,70 @@
   ],
   "vocabulary": {
     "vars": [
+      {
+        "name": "briefing.gapDecimal",
+        "description": "The tenths of the live gap, 0–9, drawn from the lap-time-decimal group (lap-time-decimal/4 is \"point four seconds.\"). Nothing when briefing.gapIntro has nothing.",
+        "usedBy": [
+          "pit-crew.briefing-ahead",
+          "pit-crew.briefing-behind"
+        ]
+      },
+      {
+        "name": "briefing.gapIntro",
+        "description": "The way into the gap, briefing/gap-is (\"the gap is\"). Nothing when the line tells no gap: it can't be read, it is a minute or a lap and more, another line has just told it, or the car has only now become your neighbor and is within the gap alert threshold. briefing.gapSecond and briefing.gapDecimal resolve on exactly the same test, so the three are spoken together or not at all.",
+        "usedBy": [
+          "pit-crew.briefing-ahead",
+          "pit-crew.briefing-behind"
+        ]
+      },
+      {
+        "name": "briefing.gapSecond",
+        "description": "The whole seconds of the live gap, 0–59, drawn from the lap-time-second group (lap-time-second/2 is \"two\"). Nothing when briefing.gapIntro has nothing.",
+        "usedBy": [
+          "pit-crew.briefing-ahead",
+          "pit-crew.briefing-behind"
+        ]
+      },
+      {
+        "name": "briefing.irating",
+        "description": "The driver's iRating to the nearest hundred as one whole phrase, drawn from the irating group and named in hundreds: irating/15 is \"iRating one point five K.\", irating/over-100 is \"iRating over ten K.\" Nothing when any line has told you it before, or when it is unknown, so keep it in an optional clause.",
+        "usedBy": [
+          "pit-crew.briefing-ahead",
+          "pit-crew.briefing-behind"
+        ]
+      },
+      {
+        "name": "briefing.license",
+        "description": "The driver's license, drawn from the driver-rating group: driver-rating/license-r (\"Rookie license,\"), license-d, license-c, license-b or license-a. Nothing when any line has told you this driver's license before, or for a license that is none of those, so keep it in an optional clause.",
+        "usedBy": [
+          "pit-crew.briefing-ahead",
+          "pit-crew.briefing-behind"
+        ]
+      },
+      {
+        "name": "briefing.name",
+        "description": "The first name of the car's driver, drawn from the names group (names/adam). Few drivers have a name the voice records, so keep it in an optional clause of its own.",
+        "usedBy": [
+          "pit-crew.briefing-ahead",
+          "pit-crew.briefing-behind"
+        ]
+      },
+      {
+        "name": "briefing.safetyRating",
+        "description": "The driver's safety rating as one whole phrase, drawn from the safety-rating group and named in tenths: safety-rating/31 is \"safety rating three point one.\" Nothing when any line has told you it before, or for an AI driver, so keep it in an optional clause.",
+        "usedBy": [
+          "pit-crew.briefing-ahead",
+          "pit-crew.briefing-behind"
+        ]
+      },
+      {
+        "name": "briefing.trend",
+        "description": "Which way the gap moves from lap to lap, as a sentence after the gap, drawn from the briefing group by side: briefing/ahead-closing (we are catching them), briefing/ahead-opening, briefing/behind-closing (they are catching us) or briefing/behind-opening. Nothing while the gap is steady, before there are two laps to compare, or when briefing.gapIntro has nothing, so keep it in an optional clause.",
+        "usedBy": [
+          "pit-crew.briefing-ahead",
+          "pit-crew.briefing-behind"
+        ]
+      },
       {
         "name": "caution.followCarNumber",
         "description": "The car number you line up behind under caution, spoken from the car-number group exactly as the sim spells it — \"09\" and \"9\" are different clips. Null while the pace car is the only thing ahead of you, and while the field carries no readable lineup, so branch on caution.followsPaceCar before naming it. Nothing to say is common rather than exceptional here, so keep the number in an optional clause with the words that introduce it: a null var in a required step aborts the whole callout, silently and at debug level, and the driver hears nothing at all. Where the callout must still say SOMETHING without the number — one lap to green, above all — branch on caution.hasFollowCarNumber and give the other branch a numberless wording.",
@@ -33580,7 +33720,9 @@
             "Car ahead,"
           ],
           "takes": 1,
-          "usedBy": [],
+          "usedBy": [
+            "pit-crew.briefing-ahead"
+          ],
           "viaVar": [
             "closingCar.side"
           ],
@@ -33592,7 +33734,9 @@
             "Car behind,"
           ],
           "takes": 1,
-          "usedBy": [],
+          "usedBy": [
+            "pit-crew.briefing-behind"
+          ],
           "viaVar": [
             "closingCar.side"
           ],
@@ -33606,6 +33750,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.license",
             "closingCar.license"
           ],
           "playedBy": null
@@ -33618,6 +33763,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.license",
             "closingCar.license"
           ],
           "playedBy": null
@@ -33630,6 +33776,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.license",
             "closingCar.license"
           ],
           "playedBy": null
@@ -33642,6 +33789,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.license",
             "closingCar.license"
           ],
           "playedBy": null
@@ -33654,6 +33802,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.license",
             "closingCar.license"
           ],
           "playedBy": null
@@ -34814,6 +34963,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34826,6 +34976,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34838,6 +34989,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34850,6 +35002,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34862,6 +35015,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34874,6 +35028,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34886,6 +35041,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34898,6 +35054,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34910,6 +35067,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34922,6 +35080,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34934,6 +35093,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34946,6 +35106,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34958,6 +35119,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34970,6 +35132,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34982,6 +35145,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -34994,6 +35158,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35006,6 +35171,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35018,6 +35184,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35030,6 +35197,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35042,6 +35210,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35054,6 +35223,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35066,6 +35236,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35078,6 +35249,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35090,6 +35262,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35102,6 +35275,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35114,6 +35288,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35126,6 +35301,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35138,6 +35314,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35150,6 +35327,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35162,6 +35340,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35174,6 +35353,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35186,6 +35366,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35198,6 +35379,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35210,6 +35392,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35222,6 +35405,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35234,6 +35418,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35246,6 +35431,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35258,6 +35444,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35270,6 +35457,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35282,6 +35470,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35294,6 +35483,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35306,6 +35496,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35318,6 +35509,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35330,6 +35522,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35342,6 +35535,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35354,6 +35548,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35366,6 +35561,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35378,6 +35574,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35390,6 +35587,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35402,6 +35600,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35414,6 +35613,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35426,6 +35626,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35438,6 +35639,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35450,6 +35652,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35462,6 +35665,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35474,6 +35678,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35486,6 +35691,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35498,6 +35704,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35510,6 +35717,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35522,6 +35730,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35534,6 +35743,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35546,6 +35756,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35558,6 +35769,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35570,6 +35782,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35582,6 +35795,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35594,6 +35808,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35606,6 +35821,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35618,6 +35834,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35630,6 +35847,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35642,6 +35860,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35654,6 +35873,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35666,6 +35886,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35678,6 +35899,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35690,6 +35912,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35702,6 +35925,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35714,6 +35938,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35726,6 +35951,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35738,6 +35964,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35750,6 +35977,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35762,6 +35990,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35774,6 +36003,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35786,6 +36016,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35798,6 +36029,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35810,6 +36042,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35822,6 +36055,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35834,6 +36068,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35846,6 +36081,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35858,6 +36094,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35870,6 +36107,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35882,6 +36120,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35894,6 +36133,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35906,6 +36146,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35918,6 +36159,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35930,6 +36172,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35942,6 +36185,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35954,6 +36198,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35966,6 +36211,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35978,6 +36224,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -35990,6 +36237,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -36002,6 +36250,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -36014,6 +36263,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.irating",
             "closingCar.irating"
           ],
           "playedBy": null
@@ -44436,6 +44686,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44451,6 +44702,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44466,6 +44718,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44481,6 +44734,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44496,6 +44750,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44511,6 +44766,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44526,6 +44782,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44541,6 +44798,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44556,6 +44814,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44571,6 +44830,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapDecimal",
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
@@ -44764,6 +45024,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44782,6 +45043,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44800,6 +45062,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44818,6 +45081,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44836,6 +45100,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44854,6 +45119,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44872,6 +45138,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44890,6 +45157,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44908,6 +45176,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44926,6 +45195,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44944,6 +45214,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44962,6 +45233,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44980,6 +45252,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -44998,6 +45271,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45016,6 +45290,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45034,6 +45309,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45052,6 +45328,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45070,6 +45347,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45088,6 +45366,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45106,6 +45385,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45124,6 +45404,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45142,6 +45423,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45160,6 +45442,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45178,6 +45461,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45196,6 +45480,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45214,6 +45499,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45232,6 +45518,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45250,6 +45537,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45268,6 +45556,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45286,6 +45575,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45304,6 +45594,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45322,6 +45613,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45340,6 +45632,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45358,6 +45651,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45376,6 +45670,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45394,6 +45689,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45412,6 +45708,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45430,6 +45727,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45448,6 +45746,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45466,6 +45765,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45484,6 +45784,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45502,6 +45803,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45520,6 +45822,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45538,6 +45841,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45556,6 +45860,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45574,6 +45879,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45592,6 +45898,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45610,6 +45917,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45628,6 +45936,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45646,6 +45955,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45664,6 +45974,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45682,6 +45993,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45700,6 +46012,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45718,6 +46031,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45736,6 +46050,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45754,6 +46069,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45772,6 +46088,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45790,6 +46107,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45808,6 +46126,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -45826,6 +46145,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.gapSecond",
             "fastestLap.clock",
             "fastestLap.gapSecond",
             "fastestLap.thousandthsClock",
@@ -58978,7 +59298,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -58988,7 +59310,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -58998,7 +59322,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59008,7 +59334,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59018,7 +59346,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59028,7 +59358,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59038,7 +59370,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59048,7 +59382,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59058,7 +59394,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59068,7 +59406,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59078,7 +59418,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59088,7 +59430,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59098,7 +59442,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59108,7 +59454,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59118,7 +59466,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59128,7 +59478,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59138,7 +59490,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59148,7 +59502,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59158,7 +59514,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59168,7 +59526,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59178,7 +59538,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59188,7 +59550,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59198,7 +59562,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59208,7 +59574,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59218,7 +59586,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59228,7 +59598,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59238,7 +59610,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59248,7 +59622,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59258,7 +59634,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59268,7 +59646,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59278,7 +59658,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59288,7 +59670,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59298,7 +59682,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59308,7 +59694,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59318,7 +59706,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59328,7 +59718,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59338,7 +59730,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59348,7 +59742,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59358,7 +59754,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59368,7 +59766,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59378,7 +59778,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59388,7 +59790,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59398,7 +59802,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59408,7 +59814,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59418,7 +59826,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59428,7 +59838,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59438,7 +59850,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59448,7 +59862,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59458,7 +59874,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59468,7 +59886,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59478,7 +59898,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59488,7 +59910,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59498,7 +59922,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59508,7 +59934,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59518,7 +59946,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59528,7 +59958,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59538,7 +59970,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59548,7 +59982,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59558,7 +59994,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59568,7 +60006,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59578,7 +60018,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59588,7 +60030,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59598,7 +60042,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59608,7 +60054,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59618,7 +60066,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59628,7 +60078,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59638,7 +60090,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59648,7 +60102,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59658,7 +60114,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59668,7 +60126,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59678,7 +60138,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59688,7 +60150,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59698,7 +60162,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59708,7 +60174,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59718,7 +60186,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59728,7 +60198,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59738,7 +60210,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59748,7 +60222,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59758,7 +60234,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59768,7 +60246,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59778,7 +60258,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59788,7 +60270,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59798,7 +60282,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59808,7 +60294,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59818,7 +60306,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59828,7 +60318,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59838,7 +60330,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59848,7 +60342,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59858,7 +60354,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59868,7 +60366,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59878,7 +60378,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59888,7 +60390,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59898,7 +60402,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59908,7 +60414,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59918,7 +60426,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59928,7 +60438,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59938,7 +60450,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59948,7 +60462,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59958,7 +60474,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59968,7 +60486,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59978,7 +60498,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59988,7 +60510,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -59998,7 +60522,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60008,7 +60534,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60018,7 +60546,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60028,7 +60558,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60038,7 +60570,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60048,7 +60582,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60058,7 +60594,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60068,7 +60606,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60078,7 +60618,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60088,7 +60630,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60098,7 +60642,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60108,7 +60654,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60118,7 +60666,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60128,7 +60678,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60138,7 +60690,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60148,7 +60702,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60158,7 +60714,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60168,7 +60726,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60178,7 +60738,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60188,7 +60750,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60198,7 +60762,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60208,7 +60774,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60218,7 +60786,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60228,7 +60798,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60238,7 +60810,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60248,7 +60822,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
@@ -60258,7 +60834,9 @@
           ],
           "takes": 1,
           "usedBy": [],
-          "viaVar": [],
+          "viaVar": [
+            "briefing.name"
+          ],
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         }
       ]
@@ -76579,6 +77157,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76591,6 +77170,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76603,6 +77183,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76615,6 +77196,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76627,6 +77209,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76639,6 +77222,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76651,6 +77235,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76663,6 +77248,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76675,6 +77261,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76687,6 +77274,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76699,6 +77287,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76711,6 +77300,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76723,6 +77313,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76735,6 +77326,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76747,6 +77339,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76759,6 +77352,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76771,6 +77365,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76783,6 +77378,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76795,6 +77391,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76807,6 +77404,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76819,6 +77417,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76831,6 +77430,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76843,6 +77443,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76855,6 +77456,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76867,6 +77469,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76879,6 +77482,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76891,6 +77495,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76903,6 +77508,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76915,6 +77521,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76927,6 +77534,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76939,6 +77547,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76951,6 +77560,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76963,6 +77573,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76975,6 +77586,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76987,6 +77599,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -76999,6 +77612,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77011,6 +77625,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77023,6 +77638,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77035,6 +77651,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77047,6 +77664,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77059,6 +77677,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77071,6 +77690,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77083,6 +77703,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77095,6 +77716,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77107,6 +77729,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77119,6 +77742,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77131,6 +77755,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77143,6 +77768,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77155,6 +77781,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null
@@ -77167,6 +77794,7 @@
           "takes": 1,
           "usedBy": [],
           "viaVar": [
+            "briefing.safetyRating",
             "closingCar.safetyRating"
           ],
           "playedBy": null

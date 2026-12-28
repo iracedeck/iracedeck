@@ -631,6 +631,27 @@ The engineer keeps quiet when there's nothing worth saying: a shared **cooldown*
 
 Both callouts are individually toggleable under **Race Engineer Callouts → Gaps**, enabled by default, with the threshold and cooldown sliders right below them.
 
+## Briefing (races)
+
+In a race, the engineer tells you about the two cars you are racing for position: the one a place ahead of you in your class and the one a place behind. Cars of other classes don't count.
+
+| When | Shawn | Shawn (Short callouts) |
+| --- | --- | --- |
+| The first time about a car | *"Car ahead, the gap is two point four seconds. We're catching them. B license, safety rating three point two. iRating one point five K."* | *"Car ahead, gap two point four seconds. Closing. B license, …"* |
+| Later, the same car | *"Car behind, the gap is one point one seconds. We're pulling away."* | *"Car behind, gap one point one seconds. Dropping back."* |
+| A new car already close to you | *"Car ahead, B license, safety rating three point two. iRating one point five K."* | the same |
+
+You hear about a car once it has held its place for five seconds, whether you passed someone, someone passed you, or a car between you stopped. After that you hear about it every three laps. Change that with the **Briefing every (laps)** slider, from 1 to 20.
+
+- **The license, safety rating and iRating are said once per car.** Later briefings give only the gap and which way it is moving. If [Closing cars](#closing-cars-races) has already told you them, the briefing leaves them out. A team car that changes driver counts as new.
+- **The gap** is left out when a new car is already within your gap alert threshold, when it is a minute or more or a lap apart, and when another call has just told you it.
+- **Which way it is moving** compares this lap with the last at the same point on track, so it needs a full lap with the same car. While the gap holds steady, the engineer says only the gap.
+- **The driver's first name** is included when the voice has a recording of it.
+- **It never talks over anything.** The briefing waits for the spotter and for every other call, for up to half a minute. If the car has lost its place by then, it is dropped. Two briefings on the same side are at least thirty seconds apart.
+- **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once you have finished, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. A car that is in the pits, off the track or crawling is not mentioned. AI drivers have no ratings, so for them you hear only the gap.
+
+Two opt-ins live under **Race Engineer Callouts → Briefing** in the Settings window, one for each side and both on by default.
+
 ## Sector comparison (races)
 
 The gap callouts tell you how far away a rival is; the sector comparison tells you where on the lap the time goes. In race sessions, as you cross the start/finish line, the Race Engineer compares your recent laps with three cars in your **class** standings, sector by sector, using the track's own sectors from iRacing however many it has:
@@ -1019,6 +1040,12 @@ The three sliders below apply to the two gap callouts only; the sector calls kee
 - **Gap alert threshold (s)** (`gapAlertThresholdSeconds`, 0.5–3, default 1.0) — the crossing point for the threshold alert. Read live.
 - **Gap callout cooldown (s)** (`gapCalloutCooldownSeconds`, 1–360, default 30) — minimum quiet time between any two gap callouts. Read live.
 - **Gap change to re-announce (s)** (`gapCalloutMinChangeSeconds`, 0–10, default 1.5) — a new call about the same car requires the gap to have moved at least this much in the announced direction, measured from its best/worst point since the previous call. 0 disables. Read live.
+
+Under **Briefing**, two callouts are toggleable, both enabled by default (see [Briefing (races)](#briefing-races) above for the full behavior):
+
+- **Car ahead** (`calloutEnabledBriefingAhead`) — the briefing on the car one place ahead in your class, including when a pass gives you a new one.
+- **Car behind** (`calloutEnabledBriefingBehind`) — the same for the car one place behind.
+- **Briefing every (laps)** (`raceEngineerBriefingLaps`, 1–20, default 3) — how many laps pass before you hear about the same car again. Read live.
 
 Under **Pit Box**, one callout is toggleable, enabled by default:
 
