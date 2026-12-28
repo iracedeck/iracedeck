@@ -1,4 +1,4 @@
-import { type PlayClipsOptions, WEIGHT } from "@iracedeck/audio-scenarios";
+import { HOLDS_FOR_A_COMING_CALL, type PlayClipsOptions, WEIGHT } from "@iracedeck/audio-scenarios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -132,6 +132,9 @@ const logger = {
   withLevel: vi.fn(),
   createScope: vi.fn(),
 } as unknown as import("@iracedeck/logger").ILogger;
+
+/** How the engine is handed a line the driver asked for: ordinary weight, never kept back for a coming call (#1999). */
+const ASKED_FOR = { weight: WEIGHT.NORMAL, passes: HOLDS_FOR_A_COMING_CALL };
 
 describe("audio-toggles", () => {
   beforeEach(() => {
@@ -363,7 +366,7 @@ describe("audio-toggles", () => {
       toggleTrackCallouts(target, logger);
 
       expect(scenarios.playClips.mock.calls).toEqual([
-        [`toggle.${clip}`, [`voice/default/toggle/${clip}.mp3`], { weight: WEIGHT.NORMAL, whenBusy: "interrupt" }],
+        [`toggle.${clip}`, [`voice/default/toggle/${clip}.mp3`], { ...ASKED_FOR, whenBusy: "interrupt" }],
       ]);
       expect(hoisted.playOnChannel).not.toHaveBeenCalled();
     });
@@ -403,8 +406,8 @@ describe("audio-toggles", () => {
       expect(playVoiceLine("toggle.y", PATHS, { whenBusy: "interrupt" })).toBe("bus-busy");
 
       expect(scenarios.playClips.mock.calls).toEqual([
-        ["toggle.x", PATHS, { weight: WEIGHT.NORMAL, whenBusy: "skip", onComplete }],
-        ["toggle.y", PATHS, { weight: WEIGHT.NORMAL, whenBusy: "interrupt" }],
+        ["toggle.x", PATHS, { ...ASKED_FOR, whenBusy: "skip", onComplete }],
+        ["toggle.y", PATHS, { ...ASKED_FOR, whenBusy: "interrupt" }],
       ]);
       expect(scenarios.playClips.mock.calls[0]?.[2].onComplete).toBe(onComplete);
       expect(hoisted.playOnChannel).not.toHaveBeenCalled();
@@ -445,7 +448,7 @@ describe("audio-toggles", () => {
         [
           "toggle.corner-names-on-01",
           ["voice/default/toggle/corner-names-on-01.mp3"],
-          { weight: WEIGHT.NORMAL, whenBusy: "interrupt" },
+          { ...ASKED_FOR, whenBusy: "interrupt" },
         ],
       ]);
       expect(hoisted.playOnChannel).not.toHaveBeenCalled();
@@ -507,7 +510,7 @@ describe("audio-toggles", () => {
         [
           "toggle.going-silent-01",
           ["voice/default/toggle/going-silent-01.mp3"],
-          { weight: WEIGHT.NORMAL, whenBusy: "interrupt", onComplete: expect.any(Function) },
+          { ...ASKED_FOR, whenBusy: "interrupt", onComplete: expect.any(Function) },
         ],
       ]);
       expect(hoisted.playOnChannel).not.toHaveBeenCalled();

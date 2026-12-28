@@ -107,6 +107,7 @@ Traps in the fixtures that the code does not show at the place you would edit:
 
 - **"Caution → extra lap" depends on the hot-lap preset carrying no `CarIdxLapDistPct`.** Without it the canonical order ranks nobody, and the translator counts crossings at the front of the pace lineup, the car the fixture advances. Any per-car lap progress left by a preset or an earlier button takes that extra lap away, so the caution buttons patch theirs only at the one-to-go step and delete it in the teardown.
 - **"Caution → catch-up" (#1168)** needs a tick loop no slower than a second: the translator's dwell must be continuous. The cars behind drop back with the player, or the car behind would read as a lap ahead.
+- **"Caution → leader catches the pace car" (#1170)** turns meters into lap fractions with the "race" preset's track length, which is not the oval's, so its two steps around `LEADER_CATCH_DISTANCE_M` keep 30 % away from it. A preset with a longer lap than `race-oval` needs a wider margin.
 - **"Fuel → Countdown through the translator" (#1702)** drives whole laps, since the fuel average counts a lap only between two clean crossings at least 10 s of `SessionTime` apart. It deletes a lap limit or clock typed in by hand and does not put it back.
 - **The "Live View" buttons (#1759)** leave the live view in their teardown, because the exit must follow the publish. A line marked `keepOnLiveViewExit` in the catalog survives it; the others are dropped.
 

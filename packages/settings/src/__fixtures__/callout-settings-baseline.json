@@ -1461,6 +1461,16 @@
     "\"x\"": false,
     "numberRejected": true
   },
+  "calloutEnabledCautionLeaderCaught": {
+    "owner": "caution/leader-caught",
+    "default": true,
+    "true": true,
+    "\"true\"": true,
+    "false": false,
+    "\"false\"": false,
+    "\"x\"": false,
+    "numberRejected": true
+  },
   "calloutEnabledBriefingAhead": {
     "owner": "briefing/ahead",
     "default": true,

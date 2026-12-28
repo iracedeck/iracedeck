@@ -10540,6 +10540,18 @@
         "text": "There's the pace car."
       },
       {
+        "name": "leader-caught-01",
+        "text": "Leader's caught the pace car. <break time=\"0.3s\" /> Expect the cars ahead to slow."
+      },
+      {
+        "name": "leader-caught-02",
+        "text": "Leader's on the pace car now. <break time=\"0.3s\" /> The field's bunching up. Watch the cars ahead."
+      },
+      {
+        "name": "leader-caught-03",
+        "text": "Leader's reached the pace car. <break time=\"0.3s\" /> Cars ahead will be slowing."
+      },
+      {
         "name": "two-to-green-01",
         "text": "Two to green."
       },
@@ -32996,6 +33008,11 @@
       "comment": "The pace car has reached the track — one short heads-up, in one of three wordings.",
       "test": "Harness → Flags → Caution → restart, with the race session and hot-lap presets, hears it a few seconds after the follow line; or inject paceCar.deployed while a caution is out. In-sim: about twenty seconds after the caution comes out in a race.",
       "sequence": ["pool:caution/pace-car-out"]
+    },
+    "pit-crew.caution-leader-caught": {
+      "comment": "The race leader has closed up to the pace car, so the field behind starts to bunch up and slow — one of three wordings, once a caution, before the pickup. Silent for the leader and for anyone between the leader and the pace car, whose cars ahead are not about to slow, and while you sit in your pit stall. No number here; caution.leaderCarNumber names the leader for a pack that wants it.",
+      "test": "Harness → Flags → Caution → leader catches the pace car, with the race or race-oval session preset — expect it about ten seconds after the pace-car line, and nothing while the leader is held just short of the pace car. In-sim: a full-course caution in a race, from anywhere but the lead, as the leader runs up to the pace car.",
+      "sequence": ["pool:caution/leader-caught"]
     },
     "pit-crew.caution-field-caught": {
       "comment": "Two to green — the pace car has finished its pickup lap, which on an oval is one leader crossing before the one-to-go flag. \"Two to green.\" always speaks; then, only with a car ahead in your own line, an optional clause naming it (\"Make sure to follow\" and the number — with the pace car the only thing ahead the clause is left out). No position here: that moved to pit-crew.caution-position, on the last lap. The optional clause is safe because the sentence outside it always speaks — the rule an optional clause has to meet. On a road course the contract keeps this silent (one to green rises on the same tick there), so the pack never chooses.",

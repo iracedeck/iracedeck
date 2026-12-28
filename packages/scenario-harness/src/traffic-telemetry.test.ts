@@ -263,9 +263,15 @@ describe("the pit-exit cases (issue #1113)", () => {
     expect(TRAFFIC_PIT_EXIT_MERGE_ETA_S).toBeCloseTo(3.6, 6);
   });
 
+  /** The departure from a stall 6.15 s short of pit road's end, so with the exit announced as near at once (#1999). */
+  const LEAVING_THE_STALL: Published[] = [
+    { event: "pitStall.departed", data: {} },
+    { event: "traffic.pitExitApproaching", data: {} },
+  ];
+
   /** The departure, then the call at the call point, still on pit road (amended 2026-11-20, second). */
   const callOf = (verdict: string, relative: number): Published[] => [
-    { event: "pitStall.departed", data: {} },
+    ...LEAVING_THE_STALL,
     { event: "traffic.pitExit", data: { verdict, seconds: relative } },
   ];
 
@@ -317,7 +323,7 @@ describe("the pit-exit cases (issue #1113)", () => {
   );
 
   it.each(EXPECTED)(
-    "says nothing for the $relative s case on leaving the stall, 6.15 s short of pit road's end",
+    "makes no call for the $relative s case on leaving the stall, 6.15 s short of pit road's end",
     ({ relative }) => {
       const { controller, events } = startTranslator("race", { loadPitLaneLandmarks: LANDMARKS });
       const steps = trafficPitExitSequence(relative);
@@ -327,7 +333,7 @@ describe("the pit-exit cases (issue #1113)", () => {
       runSequence(controller, steps.slice(0, departure + 1));
 
       expect(departure).toBeGreaterThan(0);
-      expect(events).toEqual([{ event: "pitStall.departed", data: {} }]);
+      expect(events).toEqual(LEAVING_THE_STALL);
     },
   );
 

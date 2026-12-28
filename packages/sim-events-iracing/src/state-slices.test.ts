@@ -325,11 +325,14 @@ const SLICE_READS_ALLOWED: SliceReadAllowList = {
     "The laps cluster is still flat, so `diffLaps` takes the whole state; the crossing nests into the laps slice when that cluster moves (#1588 spec, decision 3, rule C).",
   "gaps.ts:gapStability":
     "The gaps cluster is still flat, so `diffGaps` takes the whole state; whether a gap has held is `@iracedeck/race-model`'s memory (#2108) and nests into the gaps slice when that cluster moves.",
+  "caution.ts:leaderCatch":
+    "The caution cluster is still flat, so `diffCaution` takes the whole state; how far the leader's catch has come is `@iracedeck/race-model`'s memory (#1170) and nests into the caution slice when that cluster moves.",
 };
 
 /** The slices the tree has, by key. */
 const SLICE_KEYS = [
   "gapStability",
+  "leaderCatch",
   "flags",
   "trackGaps",
   "roadCars",

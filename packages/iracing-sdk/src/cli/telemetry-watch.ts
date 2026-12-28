@@ -11,7 +11,8 @@
  *   pnpm --filter @iracedeck/iracing-sdk telemetry-watch -- --vars=Var1,Var2 [options]
  *
  * Options:
- *   --vars=<v1,v2,...>   Variables to record (required)
+ *   --vars=<v1,v2,...>   Variables to record (this or --preset is required)
+ *   --preset=<name>      A named set of variables; adds to --vars
  *   --mode=changes|all   Record only changed frames (default) or every frame
  *   --output=<file>      Append JSONL to this file
  *   --output-dir=<dir>   Auto-named JSONL file in this directory
@@ -35,6 +36,7 @@ import {
   formatWatchSummary,
   parseWatchArgs,
   pickWatchValues,
+  WATCH_PRESETS,
   watchBaseName,
   watchValuesChanged,
 } from "./watch-core.js";
@@ -50,6 +52,10 @@ const SUBSCRIBER_ID = "telemetry-watch-cli";
 const MAX_BUFFERED_BYTES = 64 * 1024 * 1024;
 
 function showHelp(): void {
+  const presets = Object.entries(WATCH_PRESETS)
+    .map(([name, vars]) => `                         ${name}: ${vars.join(",")}`)
+    .join("\n");
+
   console.log(`
 iRacing Telemetry Watch
 
@@ -62,7 +68,9 @@ Usage:
   pnpm telemetry-watch --vars=Var1,Var2          (from the repo root; writes to local/)
 
 Options:
-  --vars=<v1,v2,...>   Variables to record (required)
+  --vars=<v1,v2,...>   Variables to record (this or --preset is required)
+  --preset=<name>      A named set of variables; adds to --vars. Presets:
+${presets}
   --mode=changes|all   'changes' records a frame only when a requested var
                        changed (default; lossless for step-valued vars).
                        'all' records every frame.
@@ -78,6 +86,10 @@ Record types (one JSON object per line):
 
 Example — the #938 incident-model capture:
   pnpm telemetry-watch --vars=PlayerIncidents,PlayerCarMyIncidentCount,PlayerTrackSurface,SessionFlags,IsOnTrack,OnPitRoad
+
+Example — a full-course caution (#1170). Every car's place round the lap moves
+on every frame, so this records every frame: about 3.4 KB each, 12 MB a minute.
+  pnpm telemetry-watch --preset=caution
 `);
 }
 

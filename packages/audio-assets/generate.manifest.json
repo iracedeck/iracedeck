@@ -87008,6 +87008,54 @@
           "DM5MxPQr7d3MMGmq8s69"
         ]
       }
+    },
+    "voice/default/caution/leader-caught-01.mp3": {
+      "hash": "065a11ec349cf096",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Leader's caught the pace car. <break time=\"0.3s\" /> Expect the cars ahead to sl…",
+      "generatedAt": "2026-12-28T14:50:50.889Z",
+      "requestId": "9WG9L36BQsLB7isIiUBw"
+    },
+    "voice/default/caution/leader-caught-02.mp3": {
+      "hash": "975c08998a391742",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Leader's on the pace car now. <break time=\"0.3s\" /> The field's bunching up. Wa…",
+      "generatedAt": "2026-12-28T14:50:52.572Z",
+      "requestId": "GkgTAh96dv88TfdqvB90"
+    },
+    "voice/default/caution/leader-caught-03.mp3": {
+      "hash": "889459b4c46f3134",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Leader's reached the pace car. <break time=\"0.3s\" /> Cars ahead will be slowing.",
+      "generatedAt": "2026-12-28T14:50:53.883Z",
+      "requestId": "2MMK1pZc29Kdx69AAA1l"
+    },
+    "voice/shawn/caution/leader-caught-01.mp3": {
+      "hash": "065a11ec349cf096",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Leader's caught the pace car. <break time=\"0.3s\" /> Expect the cars ahead to sl…",
+      "generatedAt": "2026-12-28T14:50:54.019Z",
+      "requestId": "9WG9L36BQsLB7isIiUBw"
+    },
+    "voice/shawn/caution/leader-caught-02.mp3": {
+      "hash": "975c08998a391742",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Leader's on the pace car now. <break time=\"0.3s\" /> The field's bunching up. Wa…",
+      "generatedAt": "2026-12-28T14:50:54.056Z",
+      "requestId": "GkgTAh96dv88TfdqvB90"
+    },
+    "voice/shawn/caution/leader-caught-03.mp3": {
+      "hash": "889459b4c46f3134",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Leader's reached the pace car. <break time=\"0.3s\" /> Cars ahead will be slowing.",
+      "generatedAt": "2026-12-28T14:50:54.083Z",
+      "requestId": "2MMK1pZc29Kdx69AAA1l"
     }
   }
 }
