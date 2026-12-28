@@ -12,6 +12,7 @@ export {
   type ClassNeighborsState,
   createClassNeighborsState,
   isCarCrawling,
+  markClassNeighborOffered,
   NEIGHBOR_LAP_OFFER_DELAY_SECONDS,
   NEIGHBOR_SETTLE_SECONDS,
   pauseClassNeighbors,

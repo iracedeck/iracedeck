@@ -46,7 +46,7 @@ type NeighborWatchSide = {
   carIdx: number | null;
   /** When it became the neighbor, or was racing again (session time, s); null = not racing. */
   since: number | null;
-  /** The last car that settled on this side, kept through others that did not. */
+  /** The last car that was offered on this side, kept through others that did not. */
   settledCarIdx: number | null;
   /** The laps completed when that car was last offered. */
   offeredLaps: number;
@@ -72,7 +72,7 @@ export function createClassNeighborsState(): ClassNeighborsState {
 
 /**
  * The player is not racing (a caution, a spin, the pits): every neighbor has to
- * hold again afterwards. A car that had settled is still not new.
+ * hold again afterwards. A car that was offered is still not new.
  */
 export function pauseClassNeighbors(state: ClassNeighborsState): void {
   state.ahead.since = null;
@@ -81,7 +81,9 @@ export function pauseClassNeighbors(state: ClassNeighborsState): void {
 }
 
 /**
- * Takes one reading and answers what there is to say, the car ahead first.
+ * Takes one reading and answers what there is to say, the car ahead first. The
+ * same is answered on every reading until {@link markClassNeighborOffered} says
+ * that it has been offered, so a caller that fails half-way loses nothing.
  *
  * @param playerProgress - The player's distance in laps, whole laps and fraction
  * @param readAt - When the positions were read (session time, s)
@@ -118,6 +120,14 @@ export function stepClassNeighbors(
   return moments;
 }
 
+/** What {@link stepClassNeighbors} answered has been offered: the car has settled, and its lap is done with. */
+export function markClassNeighborOffered(state: ClassNeighborsState, moment: ClassNeighborMoment): void {
+  const side = state[moment.side];
+
+  side.settledCarIdx = moment.carIdx;
+  side.offeredLaps = moment.lapsCompleted;
+}
+
 function racingCar(car: ClassNeighborReading | null): number | null {
   return car?.isRacing ? car.carIdx : null;
 }
@@ -142,9 +152,6 @@ function stepSide(
   const isNew = side.settledCarIdx !== car.carIdx;
 
   if (!isNew && (!isLapDue || lapsCompleted <= side.offeredLaps)) return null;
-
-  side.settledCarIdx = car.carIdx;
-  side.offeredLaps = lapsCompleted;
 
   return isNew ? "new" : "lap";
 }

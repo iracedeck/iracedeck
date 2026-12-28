@@ -4,11 +4,21 @@ import {
   type ClassNeighborReading,
   createClassNeighborsState,
   isCarCrawling,
+  markClassNeighborOffered,
   NEIGHBOR_LAP_OFFER_DELAY_SECONDS,
   NEIGHBOR_SETTLE_SECONDS,
   pauseClassNeighbors,
-  stepClassNeighbors,
+  stepClassNeighbors as readClassNeighbors,
 } from "./class-neighbor-watch.js";
+
+/** One reading whose moments are all offered. */
+function stepClassNeighbors(...args: Parameters<typeof readClassNeighbors>) {
+  const moments = readClassNeighbors(...args);
+
+  for (const moment of moments) markClassNeighborOffered(args[0], moment);
+
+  return moments;
+}
 
 /** The player laps in 100 s and starts at `from` laps. */
 function race(rate: number, from = 3) {
@@ -177,5 +187,22 @@ describe("isCarCrawling", () => {
   it("is false when the speed can't be measured", () => {
     expect(isCarCrawling(undefined, 1, 10, 5000)).toBe(false);
     expect(isCarCrawling(trace(5), 50 / 5000, 10, null)).toBe(false);
+  });
+});
+
+describe("a moment that was not offered", () => {
+  it("is answered again until it is marked", () => {
+    const state = createClassNeighborsState();
+    const cars = { ahead: { carIdx: 7, isRacing: true }, behind: null };
+    const moment = { side: "ahead", carIdx: 7, reason: "new", lapsCompleted: 3 };
+
+    readClassNeighbors(state, cars, 3, 0);
+    expect(readClassNeighbors(state, cars, 3, NEIGHBOR_SETTLE_SECONDS)).toEqual([moment]);
+
+    const [again] = readClassNeighbors(state, cars, 3, NEIGHBOR_SETTLE_SECONDS + 1);
+
+    expect(again).toEqual(moment);
+    markClassNeighborOffered(state, again);
+    expect(readClassNeighbors(state, cars, 3, NEIGHBOR_SETTLE_SECONDS + 2)).toEqual([]);
   });
 });

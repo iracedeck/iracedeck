@@ -628,9 +628,10 @@ export function isStartOrRestartLap(
 
 /**
  * One side's gap now, and which way it moves from one lap to the next, for the
- * briefing (issue #1117). The trend is the calls' own lap rate and bar, so a
- * briefing never contradicts a call, where the display trend would: that one
- * measures a part of the lap.
+ * briefing (issue #1117). The trend is the calls' own lap rate, so a briefing
+ * never contradicts a call, where the display trend would: that one measures a
+ * part of the lap. The closing call's bar holds both ways: a gap that opens by
+ * less than an opening call needs is still said to open.
  */
 export function readNeighborGap(
   state: TranslatorState,
