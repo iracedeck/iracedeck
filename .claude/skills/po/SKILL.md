@@ -198,7 +198,7 @@ After every `merged` report, in the `master` checkout:
 
 After a lead's `done` report, from the `master` checkout. When a deck host links into the tree, leave the tree and the link and tell Niklas.
 
-1. The lead's session has to be closed first, since Windows cannot remove a folder a session sits in. Look with `list_sessions` (`{"linked": true}`). If the session tools (`mcp__ccd_session_mgmt__*`, loaded with ToolSearch) offer a way to close or archive it, use that; otherwise put "close session `ir-<n>`" in your "For you" list and carry on.
+1. The lead's session has to be closed first, since Windows cannot remove a folder a session sits in. Look with `list_sessions` (`{"linked": true}`). `mcp__ccd_session_mgmt__archive_session` closes one, but only once Niklas has agreed to that very session, so list the finished ones together under "For you", with the ones whose tree holds gitignored files worth keeping named, since archiving can delete those.
 2. `git worktree remove ../ir-<n>`, then `git branch -D <branch>`. Check that the command succeeded **and that the folder is gone**: when something still holds the folder, git can drop the tree from `git worktree list` and leave the folder behind, and the next `git worktree add` there fails. Tell Niklas what is left rather than deleting it by hand.
 
 Nothing wakes you when a session closes, so whenever a report wakes you, first go through the finished trees still on your list and remove those whose session is gone.
