@@ -244,13 +244,32 @@ describe("checkShortcutPreconditions", () => {
     }
   });
 
-  it("permits an overtake, gap or closing-car shortcut once the mock SDK is connected, with no session preset but for the two retirement ones (#1874)", () => {
+  it("permits an overtake or gap shortcut once the mock SDK is connected, with no session preset but for the two retirement ones (#1874)", () => {
     const retirement = ["overtake-gained-retirement", "overtake-gained-class-retirement"];
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(null));
 
-      expect(refusal === null, `"${id}": ${refusal}`).toBe(!retirement.includes(id));
+      expect(refusal === null, `"${id}": ${refusal}`).toBe(!retirement.includes(id) && !id.startsWith("closing-car-"));
+    }
+  });
+
+  it("refuses a closing-car shortcut outside a race, where its line is silent (#2064)", () => {
+    const closing = GATED_SHORTCUT_IDS.filter((id) => id.startsWith("closing-car-"));
+
+    expect(closing).toHaveLength(7);
+
+    for (const id of closing) {
+      for (const preset of ["practice", "qualifying"]) {
+        const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset(preset)));
+
+        expect(refusal, `"${id}" on ${preset}`).toContain('"race" or "race-oval" session preset');
+      }
+
+      expect(
+        checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset("race-multi-class"))),
+        `"${id}" on race-multi-class`,
+      ).toBeNull();
     }
   });
 

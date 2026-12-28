@@ -5460,10 +5460,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // translator's, tested there. The server stamps a fresh `approachId` on each
   // publish, so every press is a new approach. The first two are the
   // issue's own examples, one per line; the others are about another class (#2064).
+  // Heard in a race only, so every one that speaks asks for a race session preset.
   atRacingSpeed({
     id: "closing-car-readout",
     category: "Closing Car",
     label: "B license, 3.10, behind",
+    requires: ["race-session"],
     description:
       '"Car behind, B license, safety rating three point one. iRating four point four K." The lowest-priority line there is: waits for the radio and cuts nothing. The iRating is left out while Add the driver\'s iRating is off.',
     event: "closingCar.entered",
@@ -5482,6 +5484,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "closing-car-careful",
     category: "Closing Car",
     label: "A license, 1.60, behind",
+    requires: ["race-session"],
     description:
       '"Car behind, A license, safety rating one point six. Be careful with that car. iRating two K." The warning for a rating below 1.95. The iRating is left out while Add the driver\'s iRating is off.',
     event: "closingCar.entered",
@@ -5500,6 +5503,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "closing-car-slower-class",
     category: "Closing Car",
     label: "Slower class ahead, being caught",
+    requires: ["race-session"],
     description:
       '"Slower car ahead, B license, safety rating three point one. iRating four point four K." A car of another class is only introduced ahead, while you are catching it. "Car ahead" while Slower or faster class ahead is off, and "Slower car ahead." alone while Safety rating readout is off.',
     event: "closingCar.entered",
@@ -5518,6 +5522,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "closing-car-faster-class",
     category: "Closing Car",
     label: "Faster class ahead, being caught",
+    requires: ["race-session"],
     description: '"Faster car ahead, B license, safety rating three point one. iRating four point four K."',
     event: "closingCar.entered",
     data: {
@@ -5535,6 +5540,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "closing-car-slower-class-unrated",
     category: "Closing Car",
     label: "Slower class ahead, no rating",
+    requires: ["race-session"],
     description: '"Slower car ahead." by itself: the driver has no rating, as an AI driver.',
     event: "closingCar.entered",
     data: {
@@ -5552,6 +5558,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "closing-car-faster-class-unrated",
     category: "Closing Car",
     label: "Faster class ahead, no rating",
+    requires: ["race-session"],
     description: '"Faster car ahead." by itself.',
     event: "closingCar.entered",
     data: {
@@ -5565,11 +5572,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  // Refused by class before the overtake gate is read, so it needs no speed.
+  // Silent by class: on track at racing speed, so nothing else is what refuses it.
   atRacingSpeed({
     id: "closing-car-other-class-behind",
     category: "Closing Car",
     label: "Another class, behind: silent",
+    requires: ["race-session"],
     description: "Nothing is said: about a car of another class behind you, the faster-class calls say what matters.",
     event: "closingCar.entered",
     data: {
