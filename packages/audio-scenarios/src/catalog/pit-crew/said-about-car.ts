@@ -8,8 +8,8 @@
  *
  * **It is written as a line takes the radio**, in the contract's
  * `speakGate.admit`, and taken back in its `release` when the line was dropped
- * before the driver heard it. The family decides which, since only it knows
- * whether hearing the line begin was enough. Taking back brings the older
+ * before the driver heard it. A line cut part-way and never finished counts as
+ * unheard, since nobody knows how far it got. Taking back brings the older
  * entry of the same fact into force again. A line heard to its end and played
  * again all the same first calls {@link keepSaid} in `readmit`. An entry is
  * known by the payload of the event its line is about, so **only one contract
@@ -87,8 +87,9 @@ export function takeBackSaid(event: FireEvent): void {
 
 /**
  * Keeps for good what the line about `event` recorded: the driver heard it to
- * its end. Said again, the line adds to that, and only the addition can still
- * be taken back.
+ * its end. Said again, the line adds to that instead of replacing it. The
+ * scheduler releases no such line, so the addition stays even when the replay
+ * is cut before its facts.
  */
 export function keepSaid(event: FireEvent): void {
   if (event !== null) entries = entries.map((e) => (e.line === event.data ? { ...e, line: null } : e));

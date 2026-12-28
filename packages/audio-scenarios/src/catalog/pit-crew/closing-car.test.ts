@@ -184,10 +184,13 @@ describe("the closing-car lines", () => {
     engine.setScripts(new Map([[VOICE, SCRIPT]]));
     fire = (id) => engine.fire(id);
     stopAll = () => engine.stopAll();
+    dropClip = (name) =>
+      engine.setManifest({ ...manifest, clips: manifest.clips.filter((clip) => !clip.includes(name)) });
   });
 
   let fire: (id: string) => void;
   let stopAll: () => void;
+  let dropClip: (name: string) => void;
 
   afterEach(() => {
     vi.useRealTimers();
@@ -507,14 +510,30 @@ describe("the closing-car lines", () => {
       expect(lastSaid(7, "irating")).toEqual(before);
     });
 
-    it("keeps a cut line's ratings when the car has gone, as the introduction is kept", () => {
+    it("takes a cut line's ratings back when the car has gone, though it stays introduced", () => {
       neighbors = beside("behind");
       publish(offer());
       startSpeaking();
       fire("test.spotter");
       neighbors = beside("behind", 99);
       heard();
-      expect(lastSaid(7, "license")?.value).toEqual(LICENSE);
+      expect(lastSaid(7, "license")).toBeNull();
+      expect(lastSaid(7, "irating")).toBeNull();
+
+      neighbors = beside("behind");
+      expect(say(offer())).toEqual([]);
+    });
+
+    it("gets no license when the voice has no clip for it and the line left it out", () => {
+      dropClip("driver-rating/license-b");
+      expect(say(offer())).toEqual(["driver-rating/car-behind", "safety-rating/31", "irating/44"]);
+      expect(lastSaid(7, "license")).toBeNull();
+      expect(lastSaid(7, "irating")?.value).toBe(4400);
+    });
+
+    it("gets the rating of a driver whose license is none of the known ones", () => {
+      say(offer({ driver: rating({ licenseClass: null }) }));
+      expect(lastSaid(7, "license")?.value).toEqual({ ...LICENSE, licenseClass: null });
     });
 
     it("dates a line that came back from when it was said again", () => {

@@ -137,6 +137,7 @@ function momentAllows(deps: MomentDeps): boolean {
 
 const SIDE_DRAWS = drawsOf(DRIVER_RATING_GROUP, ["car-ahead", "car-behind"]);
 
+const LICENSE_VAR = "closingCar.license";
 const SAFETY_RATING_VAR = "closingCar.safetyRating";
 const IRATING_VAR = "closingCar.irating";
 
@@ -145,12 +146,14 @@ function recordRatings(ctx: ScenarioContext, { carIdx, driver }: ClosingCarEnter
   if (driver === null) return;
 
   const { licenseClass, safetyRatingHundredths, irating } = driver;
+  // A license nobody knows is no part of the line; one the voice has no clip for was left out.
+  const isLicenseSaid = Boolean(ctx.vars[SAFETY_RATING_VAR] && (licenseClass === null || ctx.vars[LICENSE_VAR]));
 
   recordSaid(
     ctx.event,
     carIdx,
     {
-      license: ctx.vars[SAFETY_RATING_VAR] ? { licenseClass, safetyRatingHundredths } : undefined,
+      license: isLicenseSaid ? { licenseClass, safetyRatingHundredths } : undefined,
       irating: ctx.vars[IRATING_VAR] ? (irating ?? undefined) : undefined,
     },
     ctx.now,
@@ -177,7 +180,7 @@ export function registerClosingCarVocabulary(
   );
 
   engine.defineVar(
-    "closingCar.license",
+    LICENSE_VAR,
     (ctx) => licenseRef(driverOf(ctx)),
     'The driver\'s license, drawn from the driver-rating group: driver-rating/license-r ("Rookie license,"), license-d, license-c, license-b or license-a. Nothing for a license that is none of those, so keep it in an optional clause: the rating is still known.',
     { draws: LICENSE_DRAWS },
@@ -287,13 +290,14 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
 
         if (offer === null) return;
 
+        // Which of the ratings the driver heard is unknown, so none counts as told.
+        takeBackSaid(event);
+
         const neighbors = deps.getRoadNeighbors();
 
         // The driver heard the line begin, and the car is no longer the nearest
         // on either side: that was its introduction. With nobody measured (`null`) it may still be there.
         if (neighbors && sideOf(offer, neighbors) === null) return;
-
-        takeBackSaid(event);
 
         // The claim may be a newer approach's by now.
         if (introducedApproach.get(offer.carIdx) === offer.approachId) introducedApproach.delete(offer.carIdx);
