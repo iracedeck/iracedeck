@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+
+import { type BusHold, HOLD_KINDS, holdInTheWay, holdsAfter, withHold, withoutHold } from "./bus-holds.js";
+
+const spotter: BusHold = { owner: "spotter", kind: "focus", floor: 70 };
+const other: BusHold = { owner: "other", kind: "focus", floor: 50 };
+
+describe("the list of holds", () => {
+  it("gives a hold already there its new floor, in its place", () => {
+    expect(withHold([spotter, other], { ...spotter, floor: 90 })).toEqual([{ ...spotter, floor: 90 }, other]);
+  });
+
+  it("adds a hold of another owner beside the first", () => {
+    expect(withHold([spotter], other)).toEqual([spotter, other]);
+  });
+
+  it("removes only that hold, and returns the same list when it is not there", () => {
+    const holds = [spotter];
+
+    expect(withoutHold([spotter, other], spotter)).toEqual([other]);
+    expect(withoutHold(holds, other)).toBe(holds);
+  });
+
+  it("keeps the focus floor through every context edge, and ends it at `stop all`", () => {
+    expect(holdsAfter([spotter], "session changed", HOLD_KINDS)).toEqual([spotter]);
+    expect(holdsAfter([spotter], "live view left", HOLD_KINDS)).toEqual([spotter]);
+    expect(holdsAfter([spotter], "sim paused", HOLD_KINDS)).toEqual([spotter]);
+    expect(holdsAfter([spotter], "stop all", HOLD_KINDS)).toEqual([]);
+  });
+});
+
+describe("holdInTheWay", () => {
+  it("is the first hold above the line's weight", () => {
+    expect(holdInTheWay([other, spotter], {}, 40, false)).toBe(other);
+    expect(holdInTheWay([other, spotter], {}, 50, false)).toBe(spotter);
+    expect(holdInTheWay([other, spotter], {}, 70, false)).toBeNull();
+  });
+
+  it("is never the line's own, nor of a kind the line passes", () => {
+    expect(holdInTheWay([spotter], { focusOwner: "spotter" }, 10, false)).toBeNull();
+    expect(holdInTheWay([spotter, other], { focusOwner: "spotter" }, 10, false)).toBe(other);
+    expect(holdInTheWay([spotter, other], { passes: ["focus"] }, 10, false)).toBeNull();
+  });
+
+  it("is nothing for a `playsWhilePaused` line, only while the sim is paused", () => {
+    expect(holdInTheWay([spotter], { playsWhilePaused: true }, 10, true)).toBeNull();
+    expect(holdInTheWay([spotter], { playsWhilePaused: true }, 10, false)).toBe(spotter);
+    expect(holdInTheWay([spotter], {}, 10, true)).toBe(spotter);
+  });
+});
