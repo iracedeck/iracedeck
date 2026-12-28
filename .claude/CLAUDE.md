@@ -11,6 +11,7 @@ Sim and telemetry
 - `@iracedeck/event-bus` — typed pub/sub with the canonical sim-event catalog; sim- and audio-agnostic. Has its own `CLAUDE.md`.
 - `@iracedeck/sim-events-iracing` — the iRacing translator and replay recorder, SDK ticks to bus events; owns the canonical live order (`race-positions.md`). Has its own `CLAUDE.md`.
 - `@iracedeck/track-data` — sim-neutral: bundled Lovely Sim Racing corner markers (attribution is a grant condition; a corner a refresh adds needs a `corner-names` entry in every voice), the pit-lane landmark model and learner (#1112), and the fuel lap model (#1081). Has its own `CLAUDE.md`.
+- `@iracedeck/race-model` — sim-neutral: the race around the player (#2108), today the gaps, their trends and when a gap can be trusted; a translator hands it neutral readings and the race order. Has its own `CLAUDE.md`.
 
 Audio and the Race Engineer (end-to-end walkthrough: `race-engineer-callouts.md`)
 

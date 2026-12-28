@@ -13,7 +13,11 @@
  * **A slice** is a `TranslatorState` member whose annotation is a bare
  * reference to an object type alias declared in `state.ts` whose name ends in
  * `State` (`trackGaps: TrackGapsState`). Its key is a *slice key*, its alias a
- * *slice type*.
+ * *slice type*. A slice whose memory a sim-neutral package owns (#2108) has its
+ * type and `create<Type>` imported into `state.ts` by name, unrenamed, both
+ * from one package in `SliceSources.neutral`, whose sources hold the alias and
+ * the factory; every rule below holds it as it holds a local one. A type from
+ * any other package is refused.
  *
  * **The rules**, each finding reported with the name it is about:
  * - **A** — a member the pin does not name must be a slice: its type literal
@@ -194,6 +198,11 @@ export interface SliceSources {
   readonly diff: ReadonlyMap<string, string>;
   /** Rule F's modules: every production module under `src/` but `state.ts` and `diff/`, path relative to `src/` → text. None when absent. */
   readonly other?: ReadonlyMap<string, string>;
+  /**
+   * The sim-neutral packages a slice's type may come from: package name → its
+   * production modules, path relative to its `src/` → text. None when absent.
+   */
+  readonly neutral?: ReadonlyMap<string, ReadonlyMap<string, string>>;
 }
 
 /** Section heading → the flat member names still under it. */
@@ -203,11 +212,17 @@ export type FlatMemberPin = Readonly<Record<string, readonly string[]>>;
 export type SliceReadAllowList = Readonly<Record<string, string>>;
 
 /**
- * `state.ts`, every production `.ts` module under `diff/`, and every other
- * production `.ts` module under the package's `src` (rule F's), with no tests,
- * test support or declarations among them.
+ * `state.ts`, every production `.ts` module under `diff/`, every other
+ * production `.ts` module under the package's `src` (rule F's), and those of
+ * each sim-neutral package given, with no tests, test support or declarations
+ * among them.
+ *
+ * @param neutralSrcDirs - Each sim-neutral package's name → its `src/` directory
  */
-export function readSliceSources(srcDir: string): SliceSources {
+export function readSliceSources(
+  srcDir: string,
+  neutralSrcDirs: ReadonlyMap<string, string> = new Map(),
+): SliceSources {
   const diffDir = join(srcDir, "diff");
   const statePath = join(srcDir, "state.ts");
   /** Every production module under `root`, relative to `root`, leaving out the paths in `skip` and anything under them. */
@@ -248,6 +263,7 @@ export function readSliceSources(srcDir: string): SliceSources {
     state: readFileSync(statePath, "utf8"),
     diff: readModules(diffDir, []),
     other: readModules(srcDir, [diffDir, statePath]),
+    neutral: new Map([...neutralSrcDirs].map(([name, dir]) => [name, readModules(dir, [])])),
   };
 }
 
@@ -305,17 +321,65 @@ interface StateFile {
   readonly headings: ReadonlySet<string>;
   readonly aliases: ReadonlyMap<string, ts.TypeAliasDeclaration>;
   readonly functions: ReadonlySet<string>;
+  /** Each name imported from a sim-neutral package that `aliases` or `functions` holds → the package. */
+  readonly imported: ReadonlyMap<string, string>;
   /** `createInitialState`'s returned object literal, by property name. */
   readonly initial: ReadonlyMap<string, ts.ObjectLiteralElementLike> | null;
 }
 
-function readStateFile(text: string, violations: SliceViolation[]): StateFile {
+/**
+ * The exported object of `name` in a sim-neutral package's sources: its type
+ * alias, or `"function"` for a function declaration of that name.
+ */
+function findInPackage(
+  modules: ReadonlyMap<string, string>,
+  name: string,
+): ts.TypeAliasDeclaration | "function" | undefined {
+  for (const [path, text] of modules) {
+    if (!text.includes(name)) continue;
+
+    for (const statement of ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true).statements) {
+      if (ts.isTypeAliasDeclaration(statement) && statement.name.text === name) return statement;
+
+      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return "function";
+    }
+  }
+
+  return undefined;
+}
+
+function readStateFile(
+  text: string,
+  neutral: ReadonlyMap<string, ReadonlyMap<string, string>>,
+  violations: SliceViolation[],
+): StateFile {
   const file = ts.createSourceFile("state.ts", text, ts.ScriptTarget.ESNext, true);
   const aliases = new Map<string, ts.TypeAliasDeclaration>();
   const functions = new Set<string>();
+  const imported = new Map<string, string>();
   let initialFn: ts.FunctionDeclaration | undefined;
 
   for (const statement of file.statements) {
+    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+      const modules = neutral.get(statement.moduleSpecifier.text);
+      const bindings = statement.importClause?.namedBindings;
+
+      if (modules === undefined || bindings === undefined || !ts.isNamedImports(bindings)) continue;
+
+      for (const element of bindings.elements) {
+        if (element.propertyName !== undefined) continue;
+
+        const found = findInPackage(modules, element.name.text);
+
+        if (found === undefined) continue;
+
+        if (found === "function") functions.add(element.name.text);
+        else aliases.set(element.name.text, found);
+
+        imported.set(element.name.text, statement.moduleSpecifier.text);
+      }
+    }
+
     if (ts.isTypeAliasDeclaration(statement)) aliases.set(statement.name.text, statement);
 
     if (ts.isFunctionDeclaration(statement) && statement.name !== undefined) {
@@ -405,7 +469,7 @@ function readStateFile(text: string, violations: SliceViolation[]): StateFile {
     });
   }
 
-  return { file, members, headings, aliases, functions, initial };
+  return { file, members, headings, aliases, functions, imported, initial };
 }
 
 /** The slice type `node` is annotated with, or why it is not one. */
@@ -427,7 +491,11 @@ function sliceTypeOf(
 
   const alias = aliases.get(type);
 
-  if (alias === undefined) return { reason: `its type \`${type}\` is not a type alias declared in state.ts` };
+  if (alias === undefined) {
+    return {
+      reason: `its type \`${type}\` is neither a type alias declared in state.ts nor one imported by name from a sim-neutral package (SIM_NEUTRAL_PACKAGES in eslint.config.js)`,
+    };
+  }
 
   if (!ts.isTypeLiteralNode(alias.type)) return { reason: `its type \`${type}\` is not an object type literal` };
 
@@ -517,7 +585,7 @@ function checkState(state: StateFile, pin: FlatMemberPin, violations: SliceViola
       violations.push({
         rule: "A",
         name: member.name,
-        message: `${STATE_TYPE}.${member.name} (${where}, under "${member.section ?? "no heading"}") is neither pinned flat in LEGACY_FLAT_MEMBERS nor a slice: ${slice.reason}. New state goes into a slice — one member \`<family>: <Family>State\`, the type and its \`create<Family>State()\` factory declared in state.ts, built in createInitialState by calling the factory (${DECISION_1}). Never add a name to the pin.`,
+        message: `${STATE_TYPE}.${member.name} (${where}, under "${member.section ?? "no heading"}") is neither pinned flat in LEGACY_FLAT_MEMBERS nor a slice: ${slice.reason}. New state goes into a slice — one member \`<family>: <Family>State\`, the type and its \`create<Family>State()\` factory declared in state.ts or both imported from one sim-neutral package, built in createInitialState by calling the factory (${DECISION_1}). Never add a name to the pin.`,
       });
 
       continue;
@@ -530,21 +598,26 @@ function checkState(state: StateFile, pin: FlatMemberPin, violations: SliceViola
 
     for (const field of literal.members) {
       if ((ts.isPropertySignature(field) || ts.isMethodSignature(field)) && field.questionToken !== undefined) {
-        const fieldName = propertyNameText(field.name) ?? field.name.getText(state.file);
+        const fieldName = propertyNameText(field.name) ?? field.name.getText();
 
         violations.push({
           rule: "A",
           name: `${type}.${fieldName}`,
-          message: `${type}.${fieldName} (state.ts:${lineOf(state.file, field)}) is optional: every slice field is set by ${factory}(), so make it required (\`| null\` for "not yet").`,
+          message: `${type}.${fieldName} (${state.imported.get(type) ?? "state.ts"}:${lineOf(field.getSourceFile(), field)}) is optional: every slice field is set by ${factory}(), so make it required (\`| null\` for "not yet").`,
         });
       }
     }
 
-    if (!state.functions.has(factory)) {
+    const home = state.imported.get(type);
+
+    if (!state.functions.has(factory) || state.imported.get(factory) !== home) {
       violations.push({
         rule: "A",
         name: member.name,
-        message: `The slice ${STATE_TYPE}.${member.name} has no factory: declare \`export function ${factory}(): ${type}\` in state.ts, beside ${type}.`,
+        message:
+          home === undefined
+            ? `The slice ${STATE_TYPE}.${member.name} has no factory: declare \`export function ${factory}(): ${type}\` in state.ts, beside ${type}.`
+            : `The slice ${STATE_TYPE}.${member.name} has no factory of its package: import \`${factory}\` from ${home}, where ${type} comes from.`,
       });
     }
 
@@ -980,6 +1053,8 @@ function scanModule(
   violations: SliceViolation[],
   /** Whether the relative specifier, from this module, names a scanned module that exports `TranslatorState` by name. */
   relaysState: (specifier: string) => boolean,
+  /** The sim-neutral packages a slice type may be imported from. */
+  neutralPackages: ReadonlySet<string>,
 ): ModuleScan {
   const sliceKeys = new Map(slices.map((slice) => [slice.key, slice.type]));
   const sliceTypes = new Set(slices.map((slice) => slice.type));
@@ -1039,6 +1114,8 @@ function scanModule(
   });
 
   const reads: { key: string; line: number; receiver: string }[] = [];
+  const holdsSliceTypes = (specifier: ts.Expression): boolean =>
+    isStateModule(specifier) || (ts.isStringLiteral(specifier) && neutralPackages.has(specifier.text));
 
   if (importsState) {
     const namedTypes = new Set<string>();
@@ -1046,7 +1123,7 @@ function scanModule(
     eachNode(file, (node) => {
       let typeName: string | undefined;
 
-      if (ts.isImportSpecifier(node) && isStateModule(node.parent.parent.parent.moduleSpecifier)) {
+      if (ts.isImportSpecifier(node) && holdsSliceTypes(node.parent.parent.parent.moduleSpecifier)) {
         const imported = (node.propertyName ?? node.name).text;
 
         if (sliceTypes.has(imported)) typeName = imported;
@@ -1635,7 +1712,9 @@ function scanSourceModule(
  */
 export function scanStateSlices(sources: SliceSources, pin: FlatMemberPin, allowed: SliceReadAllowList): SliceScan {
   const violations: SliceViolation[] = [];
-  const state = readStateFile(sources.state, violations);
+  const neutral = sources.neutral ?? new Map<string, ReadonlyMap<string, string>>();
+  const neutralPackages = new Set(neutral.keys());
+  const state = readStateFile(sources.state, neutral, violations);
   const slices = checkState(state, pin, violations);
   const program = createVirtualProgram(sources.diff, VIRTUAL_ROOT);
   const checker = program.getTypeChecker();
@@ -1672,7 +1751,7 @@ export function scanStateSlices(sources: SliceSources, pin: FlatMemberPin, allow
 
       return target !== undefined && exportsStateByName(files, target);
     };
-    const { importsState, reads } = scanModule(module, file, checker, slices, violations, relaysState);
+    const { importsState, reads } = scanModule(module, file, checker, slices, violations, relaysState, neutralPackages);
 
     if (importsState) stateImporters.push(module);
 

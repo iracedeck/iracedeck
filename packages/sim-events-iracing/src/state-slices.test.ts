@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { FROZEN_FLAT_MEMBERS, FROZEN_WHOLE_STATE_DIFF_MODULES } from "./state-slices.baseline.test-support.js";
@@ -226,10 +228,6 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "gapMinSinceAnnounceBehind",
     "gapMaxSinceAnnounceAhead",
     "gapMaxSinceAnnounceBehind",
-    "gapLastEvalGapAhead",
-    "gapLastEvalGapBehind",
-    "gapStableTicksAhead",
-    "gapStableTicksBehind",
     "gapThresholdArmedAhead",
     "gapThresholdArmedBehind",
   ],
@@ -325,10 +323,13 @@ const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
 const SLICE_READS_ALLOWED: SliceReadAllowList = {
   "laps.ts:lapCrossing":
     "The laps cluster is still flat, so `diffLaps` takes the whole state; the crossing nests into the laps slice when that cluster moves (#1588 spec, decision 3, rule C).",
+  "gaps.ts:gapStability":
+    "The gaps cluster is still flat, so `diffGaps` takes the whole state; whether a gap has held is `@iracedeck/race-model`'s memory (#2108) and nests into the gaps slice when that cluster moves.",
 };
 
 /** The slices the tree has, by key. */
 const SLICE_KEYS = [
+  "gapStability",
   "flags",
   "trackGaps",
   "roadCars",
@@ -390,8 +391,18 @@ const added = (baseline: readonly SliceViolation[], planted: readonly SliceViola
   return violationKeys(planted).filter((key) => !before.has(key));
 };
 
+const REPO_ROOT = join(import.meta.dirname, "../../..");
+const { SIM_NEUTRAL_PACKAGES } = (await import(pathToFileURL(join(REPO_ROOT, "eslint.config.js")).href)) as {
+  SIM_NEUTRAL_PACKAGES: readonly string[];
+};
+
+/** The packages a slice's type may come from (#2108), by name: the one list of sim-neutral packages. */
+const NEUTRAL_SRC_DIRS = new Map(
+  SIM_NEUTRAL_PACKAGES.map((dir) => [`@iracedeck/${dir}`, join(REPO_ROOT, "packages", dir, "src")]),
+);
+
 describe("TranslatorState keeps to the slice convention (#1588)", () => {
-  const sources = readSliceSources(import.meta.dirname);
+  const sources = readSliceSources(import.meta.dirname, NEUTRAL_SRC_DIRS);
   const scan = scanStateSlices(sources, LEGACY_FLAT_MEMBERS, SLICE_READS_ALLOWED);
   const findings = realFindings(scan);
 
@@ -837,6 +848,91 @@ describe("the state-slice scanner (positive controls)", () => {
       );
 
       expect(violationNames(scan)).toEqual(["A:leaderWhite"]);
+    });
+
+    describe("a slice whose memory a sim-neutral package owns (#2108)", () => {
+      const PACKAGE = new Map([
+        [
+          "leader-white.ts",
+          "export type LeaderWhiteState = { fired: boolean };\nexport function createLeaderWhiteState(): LeaderWhiteState { return { fired: false }; }",
+        ],
+      ]);
+      const scanImporting = (
+        imports: string,
+        modules: ReadonlyMap<string, string> = PACKAGE,
+        types = "",
+        diff: Record<string, string> = {},
+      ): SliceScan =>
+        scanStateSlices(
+          {
+            state: `${imports}\n${plantedState({
+              types,
+              members: "  // ── Leader white ──\n  leaderWhite: LeaderWhiteState;",
+              initial: "    leaderWhite: createLeaderWhiteState(),",
+            })}`,
+            diff: new Map(Object.entries(diff)),
+            neutral: new Map([
+              ["@iracedeck/race-model", modules],
+              ["@iracedeck/track-data", PACKAGE],
+            ]),
+          },
+          PLANTED_PIN,
+          {},
+        );
+      const BOTH = `import { createLeaderWhiteState, type LeaderWhiteState } from "@iracedeck/race-model";`;
+
+      it("passes a type and factory imported from one such package", () => {
+        const scan = scanImporting(BOTH);
+
+        expect(scan.violations).toEqual([]);
+        expect(scan.slices).toContainEqual({ key: "leaderWhite", type: "LeaderWhiteState" });
+      });
+
+      it("reports a type and factory imported from an iRacing package", () => {
+        const scan = scanImporting(
+          `import { createLeaderWhiteState, type LeaderWhiteState } from "@iracedeck/iracing-sdk";`,
+        );
+
+        expect(violationNames(scan)).toEqual(["A:leaderWhite"]);
+        expect(scan.violations[0].message).toContain("SIM_NEUTRAL_PACKAGES");
+      });
+
+      it("reports a factory that is not the package's: declared in state.ts, or another package's", () => {
+        const local = scanImporting(
+          `import type { LeaderWhiteState } from "@iracedeck/race-model";`,
+          PACKAGE,
+          "export function createLeaderWhiteState(): LeaderWhiteState { return { fired: false }; }",
+        );
+        const other = scanImporting(
+          `import type { LeaderWhiteState } from "@iracedeck/race-model";\nimport { createLeaderWhiteState } from "@iracedeck/track-data";`,
+        );
+
+        expect(violationNames(local)).toEqual(["A:leaderWhite"]);
+        expect(violationNames(other)).toEqual(["A:leaderWhite"]);
+      });
+
+      it("reports an optional field, an interface and a name the package does not have", () => {
+        const edited = (from: string, to: string): Map<string, string> =>
+          new Map([["leader-white.ts", PACKAGE.get("leader-white.ts")!.replace(from, to)]]);
+
+        expect(violationNames(scanImporting(BOTH, edited("fired: boolean", "fired?: boolean")))).toEqual([
+          "A:LeaderWhiteState.fired",
+        ]);
+        expect(
+          violationNames(
+            scanImporting(BOTH, edited("type LeaderWhiteState = { fired: boolean };", "interface LeaderWhiteState {}")),
+          ),
+        ).toEqual(["A:leaderWhite"]);
+        expect(violationNames(scanImporting(BOTH, new Map()))).toEqual(["A:leaderWhite"]);
+      });
+
+      it("reports a diff module that takes the whole state and names the package's slice type (rule C)", () => {
+        const scan = scanImporting(BOTH, PACKAGE, "", {
+          "white.ts": `${IMPORT}import type { LeaderWhiteState } from "@iracedeck/race-model";\nexport function diffWhite(state: TranslatorState, slice: LeaderWhiteState): void {}`,
+        });
+
+        expect(violationNames(scan)).toEqual(["C:LeaderWhiteState"]);
+      });
     });
 
     it("reports a member before any heading", () => {

@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+
+import { createGapStabilityState, resetGapStability, stepGapStability } from "./gap-stability.js";
+
+/** Feeds one gap a reading, `rate` readings a second, and returns the answers. */
+function read(rate: number, gaps: readonly (number | null)[], side = createGapStabilityState().ahead): boolean[] {
+  return gaps.map((gap, i) => stepGapStability(side, gap, 100 + i / rate));
+}
+
+describe("stepGapStability", () => {
+  it("holds on the eleventh reading at 60 a second, ten steps after the first", () => {
+    expect(
+      read(
+        60,
+        Array.from({ length: 12 }, () => 2),
+      ),
+    ).toEqual([...Array(10).fill(false), true, true]);
+  });
+
+  it("holds on the second reading at 5 a second", () => {
+    expect(read(5, [2, 2, 2])).toEqual([false, true, true]);
+  });
+
+  it("never holds on a bad reading, at either rate: it jumps on the way in and on the way back", () => {
+    expect(read(5, [2.4, 2.4, 0.9, 2.4, 2.4])).toEqual([false, true, false, false, true]);
+
+    const answers = read(60, [...Array(11).fill(2.4), 0.9, 0.9, ...Array(11).fill(2.4)]);
+
+    expect(answers.slice(10, 14)).toEqual([true, false, false, false]);
+    expect(answers.at(-1)).toBe(true);
+  });
+
+  it("starts again after a missing gap", () => {
+    expect(read(5, [2, 2, null, 2, 2])).toEqual([false, true, false, false, true]);
+  });
+
+  it("ignores the same positions read again: they add no time and change no answer", () => {
+    const side = createGapStabilityState().ahead;
+
+    stepGapStability(side, 2, 100);
+
+    for (let i = 0; i < 20; i++) expect(stepGapStability(side, 2, 100)).toBe(false);
+
+    expect(stepGapStability(side, 2, 100.2)).toBe(true);
+    expect(stepGapStability(side, 2, 100.2)).toBe(true);
+  });
+
+  it("starts again when the clock goes back", () => {
+    const side = createGapStabilityState().ahead;
+
+    stepGapStability(side, 2, 100);
+    expect(stepGapStability(side, 2, 101)).toBe(true);
+    expect(stepGapStability(side, 2, 0)).toBe(false);
+    expect(stepGapStability(side, 2, 0.1)).toBe(false);
+    expect(stepGapStability(side, 2, 0.2)).toBe(true);
+  });
+
+  it("keeps the sides apart, and forgets one on reset", () => {
+    const state = createGapStabilityState();
+
+    stepGapStability(state.ahead, 2, 100);
+    stepGapStability(state.behind, 3, 100);
+    resetGapStability(state.ahead);
+
+    expect(state.ahead).toEqual(createGapStabilityState().ahead);
+    expect(state.behind.gapSeconds).toBe(3);
+  });
+});

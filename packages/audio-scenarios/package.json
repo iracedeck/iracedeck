@@ -29,6 +29,7 @@
     "@iracedeck/event-bus": "workspace:*",
     "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
+    "@iracedeck/race-model": "workspace:*",
     "@iracedeck/sim-events-iracing": "workspace:*"
   },
   "devDependencies": {

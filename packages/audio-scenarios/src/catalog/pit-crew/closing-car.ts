@@ -44,7 +44,8 @@ import type {
   SessionClass,
   SimEventOf,
 } from "@iracedeck/event-bus";
-import { type GapTrendDirection, isLiveOnTrack } from "@iracedeck/iracing-sdk";
+import { isLiveOnTrack } from "@iracedeck/iracing-sdk";
+import { type GapTrendDirection } from "@iracedeck/race-model";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
