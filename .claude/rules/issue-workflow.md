@@ -10,7 +10,7 @@ In the agent team (#1520) the PO (`/po`) runs steps 1–2 and is the only team s
 | --- | --- | --- | --- |
 | 1   | File the issue | Niklas approves every new issue | `file-issue` skill |
 | 2   | Write the spec, commit to `master` | unless exempt (below) | `file-issue` skill |
-| 3   | Create the worktree `../ir-<issue>`; set the milestone and assignee | — | `issue-lead` skill, `build-and-commit.md` |
+| 3   | The PO creates the worktree `../ir-<issue>`; the lead checks it and sets the milestone and assignee | — | `issue-lead` skill, `build-and-commit.md` |
 | 4   | Implement, committing as you go | Niklas approves each clip and icon | `issue-lead` skill, `review-page` skill, and the rules of the files you touch |
 | 5   | `install` → `build` → `typecheck` → `format` → `lint` → `test`, by hand | all green | `build-and-commit.md` |
 | 6   | Document it: the website and a changelog fragment, in the same PR | required if user-facing | `website` skill |
@@ -20,7 +20,7 @@ In the agent team (#1520) the PO (`/po`) runs steps 1–2 and is the only team s
 | 10  | Babysit the review | every thread answered | `issue-lead` skill |
 | 11  | Merge | approved (a `no-coderabbit` PR: prose only) + checks green **at the current head** | `issue-lead` skill |
 | 12  | Watch **all four** post-merge runs to completion | a red result goes to the PO | `issue-lead` skill |
-| 13  | Remove the worktree | — | `issue-lead` skill |
+| 13  | The lead reports `done`; the PO removes the worktree | — | `issue-lead` skill |
 
 Cutting a release or back-merging a release branch is the `release` skill. How Roadmap cards move is `.claude/rules/roadmap-board.md`: open it before you move one. Whoever closes an issue without a merged PR moves its card, to `Dropped`, or to `Testing` when it shipped through a commit.
 

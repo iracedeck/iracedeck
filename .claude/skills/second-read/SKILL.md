@@ -126,7 +126,7 @@ A run that teaches nothing adds nothing. Keep it short enough to read in a minut
 After ten runs on real branches, add up `H` from the PR bodies' tally lines. If it is zero, the step is removed, in every place that names it:
 
 - this directory;
-- `.claude/skills/review-process/SKILL.md` — the section *The second read* and its clause in the last sentence of rule 4 in *How reviews are staged inside an issue*;
+- `.claude/skills/review-process/SKILL.md` — the section *The second read* and its clause in the last sentence of rule 4 in *How reviews are staged inside an issue*, and the clause in *The CodeRabbit CLI round* that says the run follows the second-read findings;
 - `.claude/rules/issue-workflow.md` — the second-read clause in the step 7 row;
 - `.claude/skills/issue-lead/gates.md` — the second-read sentences under *(7)*;
 - `.claude/skills/issue-lead/SKILL.md` — item 2 of step 7, the count of rounds in item 4, the `second read` source in its judged-declines line and the second-read tally line in step 9's PR body.

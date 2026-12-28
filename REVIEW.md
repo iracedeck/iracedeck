@@ -7,7 +7,7 @@ For whoever reviews a change here: `/code-review` and CodeRabbit. How a review i
 1. **Sim-agnostic by default** (`.claude/rules/sim-agnostic.md`). New logic, thresholds, learned data and stores sit in a sim-neutral package, and an iRacing package only translates. No shared event payload, setting or stored file carries an iRacing variable name, enum or bit field. Name the package it should move to.
 2. **The change does what its spec decided.** The spec is `docs/superpowers/specs/*-issue-<n>-*.md`, with `<n>` from the title. A difference the spec does not record is a finding.
 3. **A stored or published shape stays readable.** An action's settings schema, a global setting, an event-bus payload, an action UUID, a manifest entry and a stored file are contracts: old data must still load, and a removed or renamed field needs a migration.
-4. **New code has tests, and they can fail.** A test that passes with the change reverted is a finding.
+4. **New code has tests, and they can fail.** A test offered as proof of a fix or of new behaviour that passes with the change reverted is a finding; a test that keeps existing behaviour as it was is not.
 5. **Every host gets it.** An action, a setting or a PI template reaches Stream Deck, Mirabox and Ulanzi, unless a feature flag or a rule says the host cannot.
 6. **A user-facing change is documented in the same change**: the website and a fragment in `changelog.d/`.
 7. **No instruction went stale.** A convention, API or workflow that a `CLAUDE.md`, a rule or a skill describes is updated with it.
