@@ -1,6 +1,6 @@
 # Places gained or lost in the pits — one-shot news on a fact published for every outcome, and a translator hold that keeps another diff silent
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #1756 (supersedes #1722's "no catch-up line after the stop"; builds on #1861's stamp). The design, its edges and the rejected alternatives are in `docs/superpowers/specs/2026-11-22-issue-1756-pit-stop-losses.md`; the code lives in `sim-events-iracing`'s `diff/pit-stop-position.ts` and `audio-scenarios`' `pit-crew/position.ts`. Three things here are reusable.
 
