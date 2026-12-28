@@ -125,7 +125,8 @@ export type PlayClipsWhenBusy = "skip" | "interrupt";
  *
  * `passes` names the kinds of hold the clip fire plays through, as the
  * contract field of that name does (issue #2109). Under `"skip"`, which asks
- * for a free bus, a hold of such a kind does not make it busy (issue #1999).
+ * for a free bus, a hold of such a kind does not make it busy (issue #1999),
+ * though a line waiting for that hold does.
  *
  * `onComplete` (issue #1698) runs once when the clip fire leaves the bus,
  * however it leaves: its last clip finished (a clip that fails to play is

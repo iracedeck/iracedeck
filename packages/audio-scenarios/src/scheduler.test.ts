@@ -853,6 +853,22 @@ describe("holds of several kinds (issue #2109)", () => {
     });
   });
 
+  it("the preview, which the driver asks for, plays under the hold before a coming call", () => {
+    const h = harness();
+    h.scheduler.placeHold(V, { owner: "exit", kind: "pit-exit", floor: 70 });
+
+    expect(h.scheduler.playFramePreview("radio", 100)).toBe("playing");
+  });
+
+  it("a `skip` clip list still finds the bus busy while a line waits for a hold it passes", () => {
+    const h = harness(RULES);
+    h.define({ id: "line", weight: 50, queueable: true });
+    h.scheduler.placeHold(V, lasting);
+    h.fire("line");
+
+    expect(h.scheduler.playClips("check", CLIPS, { weight: 50, whenBusy: "skip", passes: [LASTING] })).toBe("bus-busy");
+  });
+
   it("a fire and the drain agree on every hold", () => {
     const lines = [
       { id: "plain", weight: 50 },

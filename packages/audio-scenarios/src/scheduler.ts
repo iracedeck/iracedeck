@@ -114,6 +114,7 @@ import {
   HOLD_KINDS,
   holdInTheWay,
   type HoldRules,
+  HOLDS_FOR_A_COMING_CALL,
   holdsAfter,
   withHold,
   withoutHold,
@@ -359,9 +360,10 @@ export class Scheduler implements PlaybackListener {
 
     const state = this.buses.get(AudioBus.Voice);
 
+    // The driver asked for it, so the hold before a coming call does not count (#1999).
     // The preview starts only on a free bus, never over another preview:
     // anything on the bus, waiting for it or holding it keeps it off.
-    if (this.whyNotFree(state, false) !== null) {
+    if (this.whyNotFree(state, false, HOLDS_FOR_A_COMING_CALL) !== null) {
       this.logger.debug(`Frame preview "${frameName}" skipped — the Voice bus is in use`);
 
       return "bus-busy";
@@ -560,7 +562,7 @@ export class Scheduler implements PlaybackListener {
    * when it is: a fire playing, a fire waiting for the bus, or any hold. The
    * question `playFramePreview` and a `whenBusy: "skip"` clip list ask, and
    * stricter than `heldBy`: a hold counts whatever its floor, short of a
-   * kind the clip list `passes` (issue #1999). With
+   * kind the caller passes (issue #1999), and so does a line waiting for one. With
    * `previewYields` a running frame preview counts as free, as it does for
    * an arriving callout (`attemptFire`); the preview itself passes `false`,
    * so it never starts over another preview.
