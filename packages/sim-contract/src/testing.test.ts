@@ -8,7 +8,13 @@ import { goneSourceProblems, routeTableProblems, stateProblems } from "./testing
 const table = Object.fromEntries(
   SIM_INTENTS.map((intent) => [intent, { method: "binding", binding: `key:${intent}` }]),
 ) as unknown as SimRouteTable;
-const car = { tractionControl1: 3, tractionControl2: null, tractionControl3: null, tractionControl4: null };
+const car = {
+  tractionControlOn: true,
+  tractionControl1: 3,
+  tractionControl2: null,
+  tractionControl3: null,
+  tractionControl4: null,
+};
 const freeze = (state: unknown): SimState => Object.freeze(state) as SimState;
 
 describe("routeTableProblems", () => {
@@ -42,6 +48,16 @@ describe("stateProblems", () => {
       '"car.tractionControl2" is NaN, not a value or null',
       '"car.dcAbs" is not in the contract',
       '"car.tractionControl4" is missing',
+    ]);
+  });
+
+  it("looks into a list and an object, which the catalog has no entry for", () => {
+    const wheels = [Object.freeze({ wear: 1 }), { wear: Number.NaN }];
+
+    expect(stateProblems(freeze({ car: Object.freeze({ ...car, wheels }) }))).toEqual([
+      '"car.wheels" is not frozen',
+      '"car.wheels.1" is not frozen',
+      '"car.wheels.1.wear" is NaN, not a value or null',
     ]);
   });
 });

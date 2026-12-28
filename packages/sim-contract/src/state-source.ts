@@ -17,15 +17,30 @@ export interface SimStateSource {
   subscribe(listener: () => void): () => void;
 }
 
-/** Word that whatever a group is read from has changed. Groups that change together share one signal. */
+/** When whatever a group is read from changes. Groups that change together share one signal. */
 export interface StateSignal {
+  /** Calls `listener` after every change, once everything it is read from has settled. */
   onChange(listener: () => void): () => void;
+  /**
+   * What stands for the sim's latest update, compared by identity: another
+   * object as soon as the sim has moved on, even before `onChange`. So code
+   * that runs in the middle of an update, such as an event's handler, never
+   * gets the state of the update before.
+   */
+  moment(): unknown;
 }
 
-/** How one group is filled: when it can have changed, and what it holds now. */
+/** How one group is filled: when it can have changed, and what it holds. */
 export interface StateGroupProvider<Group extends SimStateGroup> {
   readonly signal: StateSignal;
-  readonly read: () => SimState[Group];
+  /**
+   * Takes hold of what the group is read from, as it is now, and returns the
+   * reading of it. Called for every state, so it only keeps references to
+   * values the sim replaces and never changes; the work belongs in what it
+   * returns, which runs at most once, when someone reads the group, perhaps
+   * after the sim has moved on. That must make a new object, which is frozen.
+   */
+  readonly capture: () => () => SimState[Group];
 }
 
 export type StateGroupProviders = { readonly [Group in SimStateGroup]: StateGroupProvider<Group> };
@@ -41,15 +56,24 @@ export interface SimStateSourceOptions {
   readonly runListener: (listener: () => void) => void;
 }
 
-/** One group as of one change: read from the sim at most once. */
+/** One group as of one change: read at most once. */
 interface GroupReading {
   readonly get: () => object;
+}
+
+/** Freezes a value with every list and object in it. */
+function freezeAll<Value>(value: Value): Value {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.values(Object.freeze(value)).forEach(freezeAll);
+  }
+
+  return value;
 }
 
 function readOnce(read: () => object): GroupReading {
   let value: object | null = null;
 
-  return { get: () => (value ??= Object.freeze(read())) };
+  return { get: () => (value ??= freezeAll(read())) };
 }
 
 /**
@@ -57,13 +81,13 @@ function readOnce(read: () => object): GroupReading {
  * built, so build it before anything else that listens to them and then reads
  * the state.
  *
- * A group that nobody read while its state was the latest is read later than
- * the moment the state stands for. Read what you need when you are handed the
- * state, and don't keep it.
+ * A state answers for its own moment however late it is read, so an older one
+ * can be compared with the latest.
  */
 export function createSimStateSource({ isPresent, groups, runListener }: SimStateSourceOptions): SimStateSource {
   const names = Object.keys(groups) as SimStateGroup[];
   const readings = new Map<SimStateGroup, GroupReading>();
+  const moments = new Map<StateSignal, unknown>();
   const listeners = new Set<() => void>();
   let state: SimState | null = null;
 
@@ -75,11 +99,27 @@ export function createSimStateSource({ isPresent, groups, runListener }: SimStat
     signals.set(signal, [...(signals.get(signal) ?? []), name]);
   }
 
+  const forget = (changed: readonly SimStateGroup[]): void => {
+    for (const name of changed) readings.delete(name);
+
+    state = null;
+  };
+
+  /** Forgets every group whose sim has moved on since it was captured. */
+  const catchUp = (): void => {
+    for (const [signal, changed] of signals) {
+      const moment = signal.moment();
+
+      if (moments.get(signal) === moment) continue;
+
+      moments.set(signal, moment);
+      forget(changed);
+    }
+  };
+
   for (const [signal, changed] of signals) {
     signal.onChange(() => {
-      for (const name of changed) readings.delete(name);
-
-      state = null;
+      forget(changed);
 
       for (const listener of [...listeners]) runListener(listener);
     });
@@ -89,7 +129,7 @@ export function createSimStateSource({ isPresent, groups, runListener }: SimStat
     const built = {};
 
     for (const name of names) {
-      const reading = readings.get(name) ?? readOnce(groups[name].read);
+      const reading = readings.get(name) ?? readOnce(groups[name].capture());
 
       readings.set(name, reading);
       Object.defineProperty(built, name, { enumerable: true, get: reading.get });
@@ -101,6 +141,8 @@ export function createSimStateSource({ isPresent, groups, runListener }: SimStat
   return {
     current: () => {
       if (!isPresent()) return null;
+
+      catchUp();
 
       return (state ??= build());
     },

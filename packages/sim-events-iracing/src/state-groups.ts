@@ -14,19 +14,34 @@ function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/** The driver's own car, from one tick. A variable iRacing leaves out is a control the car lacks. */
+/**
+ * The driver's own car, from one tick. A variable iRacing leaves out is a
+ * control the car lacks. iRacing has no switch of its own to read for traction
+ * control: the first control at 0 is off.
+ */
 export function readCarState(telemetry: TelemetryData | null): CarState {
+  const tractionControl1 = numberOrNull(telemetry?.dcTractionControl);
+
   return {
-    tractionControl1: numberOrNull(telemetry?.dcTractionControl),
+    tractionControlOn: tractionControl1 === null ? null : tractionControl1 > 0,
+    tractionControl1,
     tractionControl2: numberOrNull(telemetry?.dcTractionControl2),
     tractionControl3: numberOrNull(telemetry?.dcTractionControl3),
     tractionControl4: numberOrNull(telemetry?.dcTractionControl4),
   };
 }
 
-const translatorSignal: StateSignal = { onChange: onTranslatorTick };
+/** iRacing's telemetry is a new object every tick, and never changed after. */
+const translatorSignal: StateSignal = { onChange: onTranslatorTick, moment: getLatestTelemetry };
 
 /** The groups the translator fills. */
 export const TRANSLATOR_STATE_GROUPS: Pick<StateGroupProviders, "car"> = {
-  car: { signal: translatorSignal, read: () => readCarState(getLatestTelemetry()) },
+  car: {
+    signal: translatorSignal,
+    capture: () => {
+      const telemetry = getLatestTelemetry();
+
+      return () => readCarState(telemetry);
+    },
+  },
 };

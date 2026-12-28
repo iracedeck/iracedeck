@@ -13,7 +13,9 @@
 
 /** The driver's own car. */
 export interface CarState {
-  /** Traction control 1 as the car shows it, or `null` when the car has none. 0 is off. */
+  /** Whether traction control is on, or `null` when the car has none or doesn't say. */
+  readonly tractionControlOn: boolean | null;
+  /** Traction control 1 as the car shows it, or `null` when the car has none. */
   readonly tractionControl1: number | null;
   /** Traction control 2 as the car shows it, or `null` when the car has none. */
   readonly tractionControl2: number | null;

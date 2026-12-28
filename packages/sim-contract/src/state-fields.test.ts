@@ -10,9 +10,8 @@ describe("STATE_FIELDS", () => {
   });
 
   it("describes every field in one line", () => {
-    for (const [path, { description, decimals }] of Object.entries(STATE_FIELDS)) {
+    for (const [path, { description }] of Object.entries(STATE_FIELDS)) {
       expect(description, path).toMatch(/^[A-Z].*[^.\s]$/);
-      expect(decimals, path).toBeGreaterThanOrEqual(0);
     }
   });
 });

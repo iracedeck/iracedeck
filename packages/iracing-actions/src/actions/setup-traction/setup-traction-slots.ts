@@ -23,12 +23,12 @@ export const SLOT_STEPS = {
   "tc-slot-4": { increase: "tractionControl.slot4.increase", decrease: "tractionControl.slot4.decrease" },
 } as const;
 
-const SLOT_LEVELS: Readonly<Record<TcSlot, keyof CarState>> = {
+const SLOT_LEVELS = {
   "tc-slot-1": "tractionControl1",
   "tc-slot-2": "tractionControl2",
   "tc-slot-3": "tractionControl3",
   "tc-slot-4": "tractionControl4",
-};
+} as const satisfies Readonly<Record<TcSlot, keyof CarState>>;
 
 /** A slot stepped both ways: a turn of the dial, or a View key's short and long press. */
 const bothWays = (slot: TcSlot): ModeCommands => all(SLOT_STEPS[slot].increase, SLOT_STEPS[slot].decrease);

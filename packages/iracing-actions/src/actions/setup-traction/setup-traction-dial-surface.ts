@@ -33,7 +33,7 @@ import type { ILogger } from "@iracedeck/logger";
 import type { ModeCommands, SimIntent, SimState } from "@iracedeck/sim-contract";
 import z from "zod";
 
-import { type ToggleState, toggleStateFromLevel } from "../../icons/status-bar.js";
+import { type ToggleState, toggleStateOf } from "../../icons/status-bar.js";
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
@@ -163,9 +163,9 @@ export function buildTriggerDescription(dial: DialSettings): DeckTriggerDescript
   return description;
 }
 
-/** Whether traction control is on, from slot 1; `na` when the car reports none. */
+/** Whether traction control is on; `na` when the car reports none. */
 export function tcToggleState(ird: SimState | null): ToggleState {
-  return toggleStateFromLevel(ird?.car.tractionControl1);
+  return toggleStateOf(ird?.car.tractionControlOn);
 }
 
 /** Human-readable label for a gesture slot (for the trigger description). */
@@ -188,9 +188,8 @@ function gestureLabel(action: GestureSlot): string | undefined {
  * a guess drawn as a promise is worse than a strip that stays still, so it
  * previews nothing and the helper arms no revert.
  *
- * The state is {@link tcToggleState}, the keypad's TC Toggle key's own, which
- * reads slot 1 whichever slot the dial happens to rotate: that is the one the
- * toggle acts on.
+ * The state is {@link tcToggleState}, the keypad's TC Toggle key's own,
+ * whichever slot the dial happens to rotate.
  */
 export function pendingGesturePreview(
   gesture: GestureSlot,

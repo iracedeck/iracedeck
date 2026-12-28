@@ -16,13 +16,10 @@ import {
   resolveCameraCatalogPath,
   unitSystemOf,
 } from "@iracedeck/deck-iracing";
-import {
-  createIracingSimRuntime,
-  createIracingStateSource,
-  createIracingTranslatorOptions,
-} from "@iracedeck/race-engineer-wiring";
+import { createIracingSimRuntime, createIracingTranslatorOptions } from "@iracedeck/race-engineer-wiring";
 import { resolveSettingsStorePath } from "@iracedeck/settings";
 import {
+  createIracingStateSource,
   getLiveRacePositions,
   getSessionDescriptor,
   getSessionKind,

@@ -61,13 +61,13 @@ describe("setup-traction dial-surface pure helpers", () => {
     const shown = (setting: string, ird: SimState | null) => showDial(ird, DialSettings.parse({ setting }), null).value;
 
     it("shows the level of the slot the dial turns, as a plain integer", () => {
-      expect(shown("tc-slot-1", carWith({ tractionControl1: 3 }))).toBe("3");
+      expect(shown("tc-slot-1", carWith({ tractionControlOn: true, tractionControl1: 3 }))).toBe("3");
       expect(shown("tc-slot-2", carWith({ tractionControl2: 5 }))).toBe("5");
     });
 
     it("shows the placeholder with no sim, and on a car without the slot", () => {
       expect(shown("tc-slot-1", null)).toBe("---");
-      expect(shown("tc-slot-3", carWith({ tractionControl1: 3 }))).toBe("---");
+      expect(shown("tc-slot-3", carWith({ tractionControlOn: true, tractionControl1: 3 }))).toBe("---");
     });
   });
 
@@ -109,11 +109,15 @@ describe("setup-traction dial-surface pure helpers", () => {
 
   describe("pendingGesturePreview (#1120)", () => {
     it("previews the flip of the live TC state", () => {
-      expect(pendingGesturePreview("toggle-tc", carWith({ tractionControl1: 3 }), "#3498db")).toEqual({
+      expect(
+        pendingGesturePreview("toggle-tc", carWith({ tractionControlOn: true, tractionControl1: 3 }), "#3498db"),
+      ).toEqual({
         text: "TC OFF",
         color: "#3498db",
       });
-      expect(pendingGesturePreview("toggle-tc", carWith({ tractionControl1: 0 }), "#3498db")).toEqual({
+      expect(
+        pendingGesturePreview("toggle-tc", carWith({ tractionControlOn: false, tractionControl1: 0 }), "#3498db"),
+      ).toEqual({
         text: "TC ON",
         color: "#3498db",
       });
@@ -123,14 +127,20 @@ describe("setup-traction dial-surface pure helpers", () => {
       // The toggle this gesture asks for acts on slot 1, so the preview must too.
       expect(pendingGesturePreview("toggle-tc", carWith({ tractionControl2: 5 }), "#3498db")).toBeNull();
       expect(
-        pendingGesturePreview("toggle-tc", carWith({ tractionControl1: 0, tractionControl2: 5 }), "#3498db"),
+        pendingGesturePreview(
+          "toggle-tc",
+          carWith({ tractionControlOn: false, tractionControl1: 0, tractionControl2: 5 }),
+          "#3498db",
+        ),
       ).toEqual({ text: "TC ON", color: "#3498db" });
     });
 
     it("previews nothing without a TC reading, and nothing for a none slot", () => {
       expect(pendingGesturePreview("toggle-tc", null, "#3498db")).toBeNull();
       expect(pendingGesturePreview("toggle-tc", carWith({}), "#3498db")).toBeNull();
-      expect(pendingGesturePreview("none", carWith({ tractionControl1: 3 }), "#3498db")).toBeNull();
+      expect(
+        pendingGesturePreview("none", carWith({ tractionControlOn: true, tractionControl1: 3 }), "#3498db"),
+      ).toBeNull();
     });
   });
 });
@@ -142,7 +152,7 @@ describe("SetupTraction dial surface", () => {
     vi.useFakeTimers();
     deck = await NeutralDeck.start();
     deck.bind("setupTractionTcSlot1Increase", "setupTractionTcSlot1Decrease", "setupTractionTcToggle");
-    deck.car({ tractionControl1: 3, tractionControl2: 5 });
+    deck.car({ tractionControlOn: true, tractionControl1: 3, tractionControl2: 5 });
     action = new SetupTraction(silentLogger);
   });
 
@@ -442,13 +452,13 @@ describe("SetupTraction dial surface", () => {
 
     it("draws at most ten times a second, and always the last level", async () => {
       const ctx = dialContext("f4");
-      deck.car({ tractionControl1: 3 });
+      deck.car({ tractionControlOn: true, tractionControl1: 3 });
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
 
       ctx.setDialCanvas.mockClear();
 
       for (const level of [4, 5, 6, 7]) {
-        deck.car({ tractionControl1: level });
+        deck.car({ tractionControlOn: level > 0, tractionControl1: level });
         await vi.advanceTimersByTimeAsync(20);
       }
 
@@ -462,11 +472,11 @@ describe("SetupTraction dial surface", () => {
 
     it("draws nothing for a change of another slot", async () => {
       const ctx = dialContext("f8");
-      deck.car({ tractionControl1: 3, tractionControl2: 5 });
+      deck.car({ tractionControlOn: true, tractionControl1: 3, tractionControl2: 5 });
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
       ctx.setDialCanvas.mockClear();
 
-      deck.car({ tractionControl1: 3, tractionControl2: 6 });
+      deck.car({ tractionControlOn: true, tractionControl1: 3, tractionControl2: 6 });
       await vi.advanceTimersByTimeAsync(200);
 
       expect(ctx.setDialCanvas).not.toHaveBeenCalled();
@@ -484,7 +494,7 @@ describe("SetupTraction dial surface", () => {
 
     it("re-renders the box and trigger description when the setting changes", async () => {
       const ctx = dialContext("f5");
-      deck.car({ tractionControl1: 3, tractionControl2: 5 });
+      deck.car({ tractionControlOn: true, tractionControl1: 3, tractionControl2: 5 });
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
       ctx.setDialCanvas.mockClear();
       ctx.setTriggerDescription.mockClear();
@@ -511,7 +521,7 @@ describe("SetupTraction dial surface", () => {
     it("draws the TC flip when the hold passes the threshold, and not before", async () => {
       const ctx = dialContext("hp1");
       const settings = held();
-      deck.car({ tractionControl1: 3 });
+      deck.car({ tractionControlOn: true, tractionControl1: 3 });
       await appear(ctx, settings);
       ctx.setDialCanvas.mockClear();
 
@@ -535,7 +545,7 @@ describe("SetupTraction dial surface", () => {
     it("previews TC ON while TC is off", async () => {
       const ctx = dialContext("hp2");
       const settings = held();
-      deck.car({ tractionControl1: 0 });
+      deck.car({ tractionControlOn: false, tractionControl1: 0 });
       await appear(ctx, settings);
       ctx.setDialCanvas.mockClear();
 
@@ -660,7 +670,7 @@ describe("SetupTraction dial surface", () => {
 
     it("keeps the preview up when telemetry ticks mid-hold", async () => {
       const ctx = dialContext("hp10");
-      deck.car({ tractionControl1: 3 });
+      deck.car({ tractionControlOn: true, tractionControl1: 3 });
       const settings = held();
       await appear(ctx, settings);
 
@@ -670,7 +680,7 @@ describe("SetupTraction dial surface", () => {
 
       // Past the change-render throttle window, with a moved live value.
       vi.advanceTimersByTime(150);
-      deck.car({ tractionControl1: 0 });
+      deck.car({ tractionControlOn: false, tractionControl1: 0 });
       await vi.advanceTimersByTimeAsync(150);
 
       // The new level is drawn, and the drawing still carries the preview.

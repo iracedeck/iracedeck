@@ -7,7 +7,8 @@ import { type AudioAssetsManifest, scanRaceEngineerVoices, selectableDriverNames
 import type { PitCrewDeps } from "@iracedeck/audio-scenarios/pit-crew";
 import type { IEventBus } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
-import { createIracingSimRuntime, createIracingStateSource, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
+import { createIracingSimRuntime, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
+import { createIracingStateSource } from "@iracedeck/sim-events-iracing";
 
 import { HARNESS_DEVELOPMENT_FLAGS } from "./development-flags.js";
 import { harnessRaceEngineerOverrides } from "./race-engineer-overrides.js";

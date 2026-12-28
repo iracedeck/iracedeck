@@ -1,11 +1,11 @@
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
 import { goneSourceProblems, stateProblems } from "@iracedeck/sim-contract/testing";
-import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
-import { FakeSdkController, raceSessionInfo, raceTicks } from "@iracedeck/sim-events-iracing/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createIracingStateSource } from "./state-source.js";
+import { FakeSdkController, raceSessionInfo, raceTicks } from "./testing.js";
+import { _resetSimEventsIracing, initializeSimEventsIracing } from "./translator.js";
 
 const session = raceSessionInfo();
 const [tick] = raceTicks({ from: 300, until: 301 });
@@ -50,6 +50,27 @@ describe("createIracingStateSource", () => {
     controller.disconnect();
 
     expect(seen).toEqual([3, 4, undefined]);
+  });
+
+  it("answers for the tick under way when an event's handler reads it", () => {
+    const source = createIracingStateSource(silentLogger);
+    const stale: string[] = [];
+    let events = 0;
+    let level = 0;
+
+    vi.spyOn(getEventBus(), "publish").mockImplementation(({ event }) => {
+      events += 1;
+
+      if (source.current()?.car.tractionControl1 !== level) stale.push(event);
+    });
+
+    for (const next of raceTicks({ from: 300, until: 420 })) {
+      level += 1;
+      controller.deliver({ ...next, dcTractionControl: level }, session);
+    }
+
+    expect(events).toBeGreaterThan(0);
+    expect(stale).toEqual([]);
   });
 
   it("reports a listener's throw", () => {

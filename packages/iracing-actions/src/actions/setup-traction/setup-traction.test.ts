@@ -51,12 +51,12 @@ function fakeEvent(id: string, settings: Record<string, unknown> = {}) {
 }
 
 describe("what a key shows", () => {
-  const ird = { car: carState({ tractionControl1: 3, tractionControl2: 0 }) };
+  const ird = { car: carState({ tractionControlOn: true, tractionControl1: 3, tractionControl2: 0 }) };
   const shown = (settings: Record<string, unknown>) => showKey(ird, parse(settings));
 
   it("is on, off or neither for the TC Toggle, from slot 1", () => {
     expect(shown({ setting: "tc-toggle" })).toEqual({ toggle: "on" });
-    expect(tcToggleState({ car: carState({ tractionControl1: 0 }) })).toBe("off");
+    expect(tcToggleState({ car: carState({ tractionControlOn: false, tractionControl1: 0 }) })).toBe("off");
     expect(tcToggleState({ car: carState({ tractionControl2: 3 }) })).toBe("na");
     expect(tcToggleState(null)).toBe("na");
   });
@@ -104,8 +104,8 @@ describe("drawKey", () => {
   });
 
   it("shows the toggle's state in its status bar and in the colour of the border", () => {
-    expect(draw({ setting: "tc-toggle" }, { tractionControl1: 2 })).toContain(">ON</text>");
-    expect(draw({ setting: "tc-toggle" }, { tractionControl1: 0 })).toContain(">OFF</text>");
+    expect(draw({ setting: "tc-toggle" }, { tractionControlOn: true, tractionControl1: 2 })).toContain(">ON</text>");
+    expect(draw({ setting: "tc-toggle" }, { tractionControlOn: false, tractionControl1: 0 })).toContain(">OFF</text>");
 
     const unknown = draw({ setting: "tc-toggle" }, {}, { bindingMissing: false, borderOverrides: { enabled: true } });
 
@@ -157,7 +157,7 @@ describe("SetupTraction", () => {
   describe("drawing a key on the deck", () => {
     beforeEach(() => {
       vi.useFakeTimers();
-      deck.car({ tractionControl1: 3, tractionControl2: 5 });
+      deck.car({ tractionControlOn: true, tractionControl1: 3, tractionControl2: 5 });
     });
 
     it("draws the level of the View's own slot, and draws again when that changes", async () => {
@@ -167,11 +167,11 @@ describe("SetupTraction", () => {
       expect(ev.images.at(-1)).toContain(">5<");
       ev.images.length = 0;
 
-      deck.car({ tractionControl1: 4, tractionControl2: 5 });
+      deck.car({ tractionControlOn: true, tractionControl1: 4, tractionControl2: 5 });
       await vi.advanceTimersByTimeAsync(200);
       expect(ev.images).toEqual([]);
 
-      deck.car({ tractionControl1: 4, tractionControl2: 6 });
+      deck.car({ tractionControlOn: true, tractionControl1: 4, tractionControl2: 6 });
       await vi.advanceTimersByTimeAsync(200);
       expect(ev.images).toHaveLength(1);
       expect(ev.images[0]).toContain(">6<");
@@ -182,11 +182,11 @@ describe("SetupTraction", () => {
       await action.onWillAppear(ev as any);
       ev.images.length = 0;
 
-      deck.car({ tractionControl1: 4 });
+      deck.car({ tractionControlOn: true, tractionControl1: 4 });
       await vi.advanceTimersByTimeAsync(200);
       expect(ev.images).toEqual([]);
 
-      deck.car({ tractionControl1: 0 });
+      deck.car({ tractionControlOn: false, tractionControl1: 0 });
       await vi.advanceTimersByTimeAsync(200);
       expect(ev.images).toHaveLength(1);
       expect(ev.images[0]).toContain(">OFF<");

@@ -18,21 +18,29 @@ type SingleValuePath<T> = {
 /** The path of every single value of the state. */
 export type StateFieldPath = SingleValuePath<SimState>;
 
-export interface StateField {
-  /** What the value is, which decides how it is written for a reader. `setting` is a number the car shows, without a unit. */
-  readonly kind: "setting";
-  /** The unit of the value itself, or `null` for a value without one. */
-  readonly unit: string | null;
-  /** The most decimals it is shown with. */
-  readonly decimals: number;
-  readonly description: string;
-}
+/** What a value is, which decides how it is written for a reader. */
+export type StateField =
+  | {
+      /** A number the car shows, without a unit. */
+      readonly kind: "setting";
+      /** The unit of the value itself, or `null` for a value without one. */
+      readonly unit: string | null;
+      /** The most decimals it is shown with. */
+      readonly decimals: number;
+      readonly description: string;
+    }
+  | {
+      /** Whether something is so. */
+      readonly kind: "flag";
+      readonly description: string;
+    };
 
 function tractionControl(slot: number): StateField {
   return { kind: "setting", unit: null, decimals: 1, description: `Traction control ${slot}, as the car shows it` };
 }
 
 export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
+  "car.tractionControlOn": { kind: "flag", description: "Whether traction control is on" },
   "car.tractionControl1": tractionControl(1),
   "car.tractionControl2": tractionControl(2),
   "car.tractionControl3": tractionControl(3),

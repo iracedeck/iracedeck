@@ -5,23 +5,30 @@ import type { CarState } from "./state.js";
 
 function fakeSim() {
   const listeners = new Set<() => void>();
+  const sim = { present: true, tractionControl: 3 as number | null, moment: {} };
   const signal: StateSignal = {
+    moment: () => sim.moment,
     onChange: (listener) => {
       listeners.add(listener);
 
       return () => listeners.delete(listener);
     },
   };
-  const sim = { present: true, tractionControl: 3 as number | null };
-  const readCar = vi.fn((): CarState => ({
-    tractionControl1: sim.tractionControl,
+  const readCar = vi.fn((tractionControl1: number | null): CarState => ({
+    tractionControlOn: null,
+    tractionControl1,
     tractionControl2: null,
     tractionControl3: null,
     tractionControl4: null,
   }));
+  const capture = () => {
+    const { tractionControl } = sim;
+
+    return () => readCar(tractionControl);
+  };
   const source = createSimStateSource({
     isPresent: () => sim.present,
-    groups: { car: { signal, read: readCar } },
+    groups: { car: { signal, capture } },
     runListener: (listener) => {
       try {
         listener();
@@ -69,6 +76,43 @@ describe("createSimStateSource", () => {
     expect(source.current()).not.toBe(before);
     expect(source.current()?.car.tractionControl1).toBe(4);
     expect(before?.car.tractionControl1).toBe(3);
+  });
+
+  it("answers for its own moment, however late it is read", () => {
+    const { sim, source, change } = fakeSim();
+    const before = source.current();
+
+    sim.tractionControl = 4;
+    change();
+
+    expect(source.current()?.car.tractionControl1).toBe(4);
+    expect(before?.car.tractionControl1).toBe(3);
+  });
+
+  it("is up to date in the middle of an update, before the change is told", () => {
+    const { sim, source, change } = fakeSim();
+    const listener = vi.fn();
+
+    source.subscribe(listener);
+    expect(source.current()?.car.tractionControl1).toBe(3);
+
+    sim.tractionControl = 4;
+    sim.moment = {};
+    expect(source.current()?.car.tractionControl1).toBe(4);
+    expect(listener).not.toHaveBeenCalled();
+
+    change();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("freezes a list and an object in a group too", () => {
+    const { source, readCar } = fakeSim();
+
+    readCar.mockReturnValue({ wheels: [{ wear: 1 }] } as unknown as CarState);
+
+    const { wheels } = source.current()!.car as unknown as { wheels: object[] };
+
+    expect([wheels, wheels[0]].map((value) => Object.isFrozen(value))).toEqual([true, true]);
   });
 
   it("is null while there is no sim, and never reads one", () => {

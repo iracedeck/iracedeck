@@ -33,9 +33,12 @@ import { _resetSDK, createIracingCommander, initializeSDK } from "@iracedeck/dec
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { createIracingStateSource } from "@iracedeck/race-engineer-wiring";
 import { _resetGlobalSettings, initGlobalSettings } from "@iracedeck/settings";
-import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
+import {
+  _resetSimEventsIracing,
+  createIracingStateSource,
+  initializeSimEventsIracing,
+} from "@iracedeck/sim-events-iracing";
 import { raceSessionInfo, raceTicks } from "@iracedeck/sim-events-iracing/testing";
 
 /** One key or dial of the deck: which action, and its stored settings. */

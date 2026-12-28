@@ -29,7 +29,7 @@ export function routeTableProblems(table: SimRouteTable, isKnownBinding: (key: s
 }
 
 /**
- * What a state gets wrong: something not frozen, a field the contract has and
+ * What a state gets wrong: something not frozen at any depth, a field the contract has and
  * the state lacks or the other way round, or a value a reader must never see
  * (`undefined`, `NaN`, an infinity).
  */
@@ -38,20 +38,29 @@ export function stateProblems(state: SimState): string[] {
   const paths = new Set<string>(Object.keys(STATE_FIELDS));
   const seen = new Set<string>();
 
+  const check = (path: string, value: unknown): void => {
+    if (typeof value === "object" && value !== null) {
+      if (!Object.isFrozen(value)) problems.push(`"${path}" is not frozen`);
+
+      for (const [key, own] of Object.entries(value)) check(`${path}.${key}`, own);
+    } else if (value === undefined || (typeof value === "number" && !Number.isFinite(value))) {
+      problems.push(`"${path}" is ${String(value)}, not a value or null`);
+    }
+  };
+
   if (!Object.isFrozen(state)) problems.push("the state is not frozen");
 
   for (const [group, fields] of Object.entries(state) as [string, object][]) {
-    if (!Object.isFrozen(fields)) problems.push(`"${group}" is not frozen`);
+    check(group, fields);
 
     for (const [field, value] of Object.entries(fields)) {
       const path = `${group}.${field}`;
 
       seen.add(path);
 
-      if (!paths.has(path)) problems.push(`"${path}" is not in the contract`);
-
-      if (value === undefined || (typeof value === "number" && !Number.isFinite(value))) {
-        problems.push(`"${path}" is ${String(value)}, not a value or null`);
+      // A list or an object is no single value, so the catalog has no entry for it.
+      if (!paths.has(path) && (typeof value !== "object" || value === null)) {
+        problems.push(`"${path}" is not in the contract`);
       }
     }
   }
@@ -82,6 +91,7 @@ export interface FakeStateSource extends SimStateSource {
 /** A car with nothing on it but what `values` names. */
 export function carState(values: Partial<CarState> = {}): CarState {
   return Object.freeze({
+    tractionControlOn: null,
     tractionControl1: null,
     tractionControl2: null,
     tractionControl3: null,
