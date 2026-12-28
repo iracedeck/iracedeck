@@ -1,7 +1,7 @@
 /**
  * The scheduler (issue #1514): arbitration over the buses — whether a fire
  * may take its bus now, waits for it, or is dropped — and the schedule half
- * of every bus's state: its queue, its focus floor and its pending hold. It
+ * of every bus's state: its queue, its holds and its drain timer. It
  * owns the context state — `contextGeneration`, each bump's reason and the
  * `paused` flag (issue #1759) — stamps every contract's `lastFireAt`, asks the
  * speak-time gate and commits the pool picks (issue #1138), and starts and
@@ -13,8 +13,8 @@
  *   - Higher `weight` wins a busy bus. A winner with `interrupt: true` cuts
  *     the in-flight lower-weight fire immediately; without it, it waits in
  *     the bus's queue for the current line to finish.
- *   - A fire that can't take the bus (equal/lower weight, or below an
- *     exclusive-focus floor) is deferred for idle-replay when
+ *   - A fire that can't take the bus (equal/lower weight, or a hold in its
+ *     way) is deferred for idle-replay when
  *     `queueable: true`, else dropped. The deferred fire replays
  *     unconditionally — `where:` is NOT re-run, since it decided at event
  *     time; what must hold at speak time is the contract's `speakGate`
@@ -22,9 +22,15 @@
  *     from var resolvers at speak time. This preserves the former
  *     `low`-priority deferred-replay behaviour.
  *   - Same-`family` fires replace each other wholesale regardless of weight.
- *   - `acquireFocus`/`releaseFocus` raise a per-bus weight floor: while held,
- *     only fires at or above it (or the owner's own) play — and, while the
- *     sim is paused, a `playsWhilePaused` fire (issue #1759, below).
+ *   - A bus has a list of holds (issue #2109, `bus-holds.ts`), each with an
+ *     owner, a kind and a weight floor. A hold keeps lighter fires off the
+ *     bus, except its owner's own and those whose contract passes its kind —
+ *     and, while the sim is paused, a `playsWhilePaused` fire (issue #1759,
+ *     below). `heldBy` is the one function that answers for holds: a fire,
+ *     the drain, the key-press clips and the preview all go by it.
+ *     `acquireFocus`/`releaseFocus` place and lift the `focus` kind.
+ *   - `mayCut` is the one place a cut by weight is decided, for contracts and
+ *     clip lists alike.
  *   - A `resumable` queueable fire cut by an `interrupt` stashes its expanded
  *     ops + position; the idle-replay re-expands and, when the expansion is
  *     unchanged, continues from the interrupted clip (re-keying the radio
@@ -48,8 +54,8 @@
  *   - The bus drains its queue one fire at a time as it idles, replaying
  *     each through `attemptFire`: a replay that does not take the bus (gate
  *     refused, expansion aborted, no script, cooldown, disabled) drains the
- *     next at once, and one deferred again stops the drain. While a focus
- *     floor is held the drain skips what is below it, in place.
+ *     next at once, and one deferred again stops the drain. While a hold is
+ *     on the bus the drain skips what it holds back, in place.
  *   - A finishing fire with `pendingHoldMs` delays the drain of the whole
  *     queue by that window, so a train of fires (count-in marks) doesn't let
  *     the displaced line stutter back into its gaps (issue #758).
@@ -72,13 +78,14 @@
  *     contract keeps it. Every drop is logged with the edge's reason.
  *   - A pause (`sim.pauseChanged → true`) cuts the playing fire on every bus
  *     with no closing tail, clears everything as a session change does, kept
- *     fires included, keeps the focus floors, and sets `paused`: until the
+ *     fires included, ends the holds whose kind says so (the focus floor
+ *     stays), and sets `paused`: until the
  *     resume every fire is refused and none is queued, whether a bus event,
  *     an imperative `fire()` or a `triggerDelay` / `settle` coming due
  *     offered it. The sounds the driver starts are not refused: a clip list
  *     (`playClips`), the frame preview, and a fire whose contract sets
  *     `playsWhilePaused` (the Session Info readouts), which skips the
- *     refusal and passes a focus floor, and nothing else: a spotter floor
+ *     refusal and passes every hold, and nothing else: a spotter floor
  *     kept from a car alongside at the pause would otherwise hold the
  *     readout until its max wait, since the frozen spotter never lowers it,
  *     and no spotter call can come while paused for the floor to protect.
@@ -90,7 +97,7 @@
  *     is not free, `whenBusy: "skip"` plays nothing, and `"interrupt"` (a
  *     key-press acknowledgment, issue #1698) cuts the running fire as an
  *     `interrupt` contract does — stashing it when queueable — unless that
- *     fire, or a held focus floor, is heavier than the clips' weight.
+ *     fire is heavier than the clips' weight, or a hold is in their way.
  *
  * It expands nothing itself (`expansion.prepare` hands back an uncommitted
  * fire) and plays nothing itself (`playback`). The per-bus loops here —
@@ -101,6 +108,16 @@ import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 
+import {
+  type BusHold,
+  type HeldLine,
+  HOLD_KINDS,
+  holdInTheWay,
+  type HoldRules,
+  holdsAfter,
+  withHold,
+  withoutHold,
+} from "./bus-holds.js";
 import type { ContractRegistry } from "./contract-registry.js";
 import type { ScenarioContext, ScenarioContract, SpeakGate } from "./dsl.js";
 import { DEFAULT_MAX_QUEUE_WAIT_MS, DEFAULT_WEIGHT } from "./dsl.js";
@@ -142,6 +159,42 @@ export type SchedulerDeps = {
 const groupOf = (raw: ScenarioContract): string | null =>
   raw.supersedeGroup === undefined ? raw.id : raw.supersedeGroup;
 
+/**
+ * The buses that carry speech (issue #2109): a callout counts as heard when
+ * it starts on one of them (`onCalloutStarted`).
+ */
+const SPEECH_BUSES: ReadonlySet<AudioBus> = new Set([AudioBus.Voice]);
+
+/**
+ * Whether a fire may start now. `refused` is the paused sim's answer (issue
+ * #1759), and unlike `held` the fire does not wait: nothing plays at the
+ * resume that was offered before it.
+ */
+type StartAnswer = { kind: "free" } | { kind: "held"; hold: BusHold } | { kind: "refused" };
+
+/** A line that asks to cut a running one: a contract's fire, or a clip list (`playClips`, `whenBusy: "interrupt"`). */
+type CuttingLine = { source: "contract"; weight: number; interrupt: boolean } | { source: "clips"; weight: number };
+
+/**
+ * Whether `incoming` may cut a running line of `running.weight` (issue
+ * #2109). The two differ on a tie: a contract needs `interrupt` and more
+ * weight, so an equal line waits its turn, while a clip list answers a key
+ * press, so it is the newer line and cuts an equal one (issue #1698). A
+ * fire replacing an older one of its `family` is not decided here: that is
+ * no contest of weight.
+ */
+function mayCut(running: Pick<ActiveFireView, "weight">, incoming: CuttingLine): boolean {
+  return incoming.source === "clips"
+    ? incoming.weight >= running.weight
+    : incoming.interrupt && incoming.weight > running.weight;
+}
+
+/** How a reason names a hold in the way. */
+const holdName = (hold: BusHold): string => `${hold.kind} floor held by "${hold.owner}"`;
+
+/** A hold's kind as a log line starts with it. */
+const holdLabel = ({ kind }: Pick<BusHold, "kind">): string => kind.charAt(0).toUpperCase() + kind.slice(1);
+
 /** Whether a fire's line was heard in full: in this play, or in one that was cut in its frame's close. */
 function wasHeard(fire: ActiveFireView): boolean {
   return fire.heardBefore === true || (fire.bodyRefused !== true && lineFinished(fire));
@@ -180,10 +233,10 @@ export class Scheduler implements PlaybackListener {
    * Set by `cutForPause`, cleared by `endPause` (issue #1759): while set,
    * `attemptFire` refuses every fire and queues none, except a
    * `playsWhilePaused` one (a readout the driver asked for), which also
-   * passes a focus floor while it is set (`belowFloor`).
+   * passes every hold while it is set (`heldBy`).
    */
   private paused = false;
-  /** The `onCalloutStarted` listeners (#1814), told of each contract fire that starts on the Voice bus. */
+  /** The `onCalloutStarted` listeners (#1814), told of each contract fire that starts on a speech bus. */
   private readonly calloutStartedListeners = new Set<(contractId: string) => void>();
 
   constructor(
@@ -197,6 +250,8 @@ export class Scheduler implements PlaybackListener {
      */
     private readonly buses: BusTableView,
     private readonly deps: SchedulerDeps,
+    /** What ends a hold of each kind; a test hands in kinds of its own. */
+    private readonly holdRules: HoldRules = HOLD_KINDS,
   ) {}
 
   // ── Playback's listener ──
@@ -305,8 +360,8 @@ export class Scheduler implements PlaybackListener {
     const state = this.buses.get(AudioBus.Voice);
 
     // The preview starts only on a free bus, never over another preview:
-    // anything on the bus, waiting for it or holding a floor keeps it off.
-    if (this.busHeldBy(state, false) !== null) {
+    // anything on the bus, waiting for it or holding it keeps it off.
+    if (this.whyNotFree(state, false) !== null) {
       this.logger.debug(`Frame preview "${frameName}" skipped — the Voice bus is in use`);
 
       return "bus-busy";
@@ -379,18 +434,18 @@ export class Scheduler implements PlaybackListener {
 
     const state = this.buses.get(AudioBus.Voice);
     // The frame preview yields to a clip fire as to any callout (issue #1124).
-    const heldBy = this.busHeldBy(state, true);
+    const inUse = this.whyNotFree(state, true);
 
-    if (heldBy !== null) {
+    if (inUse !== null) {
       switch (options.whenBusy) {
         case "skip":
-          this.logger.debug(`Clips "${id}" skipped — the Voice bus is in use (${heldBy})`);
+          this.logger.debug(`Clips "${id}" skipped — the Voice bus is in use (${inUse})`);
 
           return "bus-busy";
         case "interrupt": {
           // The ack cuts in (issue #1698) — unless something heavier holds
-          // the radio: a safety-band line, or a floor the spotter raised.
-          const heavier = this.heavierThanClips(state, options.weight);
+          // the radio: a safety-band line, or a hold such as the spotter's.
+          const heavier = this.whyClipsMayNotCut(state, options);
 
           if (heavier !== null) {
             this.logger.debug(`Clips "${id}" skipped — ${heavier}`);
@@ -402,21 +457,21 @@ export class Scheduler implements PlaybackListener {
 
           // The cut fire's `onSettled` ran inside the cut, and a caller's
           // completion may have changed the bus meanwhile — put a fire on it,
-          // or raised a focus floor: decide again on the bus as it is now.
-          // Only an active fire or a floor counts here — the queue now holds
+          // or placed a hold: decide again on the bus as it is now.
+          // Only an active fire or a hold counts here — the queue now holds
           // the stash itself, which plays after the clips.
           const taken = state.transport.active;
           const changed =
             taken !== null && taken.id !== FRAME_PREVIEW_ID
               ? `"${taken.id}" took the bus while cutting`
-              : this.heavierThanClips(state, options.weight);
+              : this.whyClipsMayNotCut(state, options);
 
           if (changed !== null) {
             this.logger.debug(`Clips "${id}" skipped — ${changed}`);
 
-            // The cut left the bus idle when only a floor was raised: drain
-            // what may play under it (a fire at or above the floor, the cut
-            // line's stash once the floor drops), as after any fire, rather
+            // The cut left the bus idle when only a hold was placed: drain
+            // what may play under it (a fire it does not hold back, the cut
+            // line's stash once it is lifted), as after any fire, rather
             // than leave the queue stalled until the next arrival.
             if (state.transport.active === null) this.drainPending(state);
 
@@ -463,27 +518,20 @@ export class Scheduler implements PlaybackListener {
   }
 
   /**
-   * What keeps a `whenBusy: "interrupt"` clip fire of `weight` off the Voice
-   * bus (issue #1698), as the reason its skip line names, or `null` when it
-   * may cut in: a running fire heavier than it (the frame preview never
-   * counts, it yields to anything), or a focus floor that would hold back a
-   * fire of its weight with no focus owner — the same predicate a callout
-   * meets (`belowFloor`). A fire of equal weight is cut, unlike in
-   * `attemptFire`, where an equal `interrupt` waits: the driver pressed the
-   * key, so the answer is the newer line.
+   * What keeps a `whenBusy: "interrupt"` clip fire off the Voice bus (issue
+   * #1698), as the reason its skip line names, or `null` when it may cut in:
+   * a running fire it may not cut (`mayCut`; the frame preview never counts,
+   * it yields to anything), or a hold in its way (`heldBy`).
    */
-  private heavierThanClips(state: BusView, weight: number): string | null {
+  private whyClipsMayNotCut(state: BusView, { weight, passes }: PlayClipsOptions): string | null {
     const active = state.transport.active;
 
-    if (active !== null && active.id !== FRAME_PREVIEW_ID && active.weight > weight)
+    if (active !== null && active.id !== FRAME_PREVIEW_ID && !mayCut(active, { source: "clips", weight }))
       return `"${active.id}" is playing at weight ${active.weight}, above ${weight}`;
 
-    const focus = state.schedule.focus;
+    const hold = this.heldBy(state, { passes }, weight);
 
-    if (focus !== null && this.belowFloor(state, undefined, weight))
-      return `focus floor held by "${focus.ownerId}" at ${focus.floor}, above ${weight}`;
-
-    return null;
+    return hold === null ? null : `${holdName(hold)} at ${hold.floor}, above ${weight}`;
   }
 
   /**
@@ -508,14 +556,15 @@ export class Scheduler implements PlaybackListener {
   }
 
   /**
-   * What keeps an imperative play — `playFramePreview`, `playClips` — off a
-   * bus, as the reason its skip line names, or `null` when the bus is free:
-   * a fire playing, a fire waiting for the bus, or a focus floor held. With
+   * Why a bus is not wholly free, as the reason a skip line names, or `null`
+   * when it is: a fire playing, a fire waiting for the bus, or any hold. The
+   * question `playFramePreview` and a `whenBusy: "skip"` clip list ask, and
+   * stricter than `heldBy`: a hold counts whatever its floor. With
    * `previewYields` a running frame preview counts as free, as it does for
    * an arriving callout (`attemptFire`); the preview itself passes `false`,
    * so it never starts over another preview.
    */
-  private busHeldBy(state: BusView, previewYields: boolean): string | null {
+  private whyNotFree(state: BusView, previewYields: boolean): string | null {
     const active = state.transport.active;
 
     if (active !== null && !(previewYields && active.id === FRAME_PREVIEW_ID)) return `"${active.id}" is playing`;
@@ -524,11 +573,9 @@ export class Scheduler implements PlaybackListener {
 
     if (waiting !== undefined) return `"${waiting.id}" is waiting`;
 
-    const focus = state.schedule.focus;
+    const hold = state.schedule.holds[0];
 
-    if (focus !== null) return `focus floor held by "${focus.ownerId}"`;
-
-    return null;
+    return hold === undefined ? null : holdName(hold);
   }
 
   /**
@@ -562,33 +609,59 @@ export class Scheduler implements PlaybackListener {
       for (const { fire } of state.schedule.queue.discardAll()) this.releaseWaiting(fire);
 
       this.clearPendingHold(state);
-      // Release any held focus floor too, so it can't outlive the reset and
-      // block every later callout on re-enable (issue #652 review).
-      state.schedule.focus = null;
+      // End the holds too, the focus floor among them, so none can outlive
+      // the reset and block every later callout on re-enable (issue #652
+      // review). Unlogged, like the queue: the reset is the reason.
+      state.schedule.holds = holdsAfter(state.schedule.holds, "stop all", this.holdRules);
     }
   }
 
-  /** Cancel every bus's pending hold, for `dispose`: no timer outlives the engine. */
+  /** Cancel every bus's drain timer (`pendingHoldMs`), for `dispose`: no timer outlives the engine. */
   clearHolds(): void {
     for (const state of this.buses.values()) this.clearPendingHold(state);
   }
 
   acquireFocus(bus: AudioBus, ownerId: string, floorWeight: number): void {
-    const state = this.buses.get(bus);
-    state.schedule.focus = { ownerId, floor: floorWeight };
-    this.logger.debug(`Focus acquired on bus ${bus} by "${ownerId}" (floor ${floorWeight})`);
+    this.placeHold(bus, { owner: ownerId, kind: "focus", floor: floorWeight });
   }
 
   releaseFocus(bus: AudioBus, ownerId: string): void {
+    this.liftHold(bus, { owner: ownerId, kind: "focus" });
+  }
+
+  /**
+   * Put a hold on a bus (issue #2109), or give the one already there its new
+   * floor. The playing line is not touched: a hold decides what may start.
+   */
+  placeHold(bus: AudioBus, hold: BusHold): void {
+    const { schedule } = this.buses.get(bus);
+    schedule.holds = withHold(schedule.holds, hold);
+    this.logger.debug(`${holdLabel(hold)} acquired on bus ${bus} by "${hold.owner}" (floor ${hold.floor})`);
+  }
+
+  /** Take a hold off a bus and drain what it held back. A no-op when it is not there. */
+  liftHold(bus: AudioBus, hold: Pick<BusHold, "owner" | "kind">): void {
     const state = this.buses.get(bus);
+    const left = withoutHold(state.schedule.holds, hold);
 
-    if (state.schedule.focus?.ownerId !== ownerId) return;
+    if (left === state.schedule.holds) return;
 
-    state.schedule.focus = null;
-    this.logger.debug(`Focus released on bus ${bus} by "${ownerId}"`);
+    state.schedule.holds = left;
+    this.logger.debug(`${holdLabel(hold)} released on bus ${bus} by "${hold.owner}"`);
 
-    // A fire deferred while below the floor may now be playable.
+    // A fire the hold kept waiting may now be playable.
     if (state.transport.active === null) this.drainPending(state);
+  }
+
+  /** End the holds on a bus whose kind says this context edge ends them. Drains nothing: the caller decides. */
+  private endHolds(bus: AudioBus, state: BusView, reason: ContextChangeReason): void {
+    const { holds } = state.schedule;
+    state.schedule.holds = holdsAfter(holds, reason, this.holdRules);
+
+    for (const hold of holds) {
+      if (!state.schedule.holds.includes(hold))
+        this.logger.debug(`${holdLabel(hold)} of "${hold.owner}" ended on bus ${bus} — ${reason}`);
+    }
   }
 
   // ── The line ends' two calls ──
@@ -619,7 +692,7 @@ export class Scheduler implements PlaybackListener {
   // ── Firing pipeline ──
 
   /**
-   * Offer a fire to its bus: the cooldown, the focus floor, the weight
+   * Offer a fire to its bus: the pause, the cooldown, the holds, the weight
    * model against what is playing, the `queueBehind` leader check, the
    * expansion and the gate, then the bus take. `event` is `null` for an
    * imperative fire. The last three parameters are the idle-replay's
@@ -642,10 +715,14 @@ export class Scheduler implements PlaybackListener {
     // A waiting fire would play on resume as a line of unknown age. The
     // driver's own sounds (`playClips`, the frame preview) do not come here;
     // a contract the driver asks for himself (a Session Info readout) sets
-    // `playsWhilePaused` and skips this refusal, and passes a focus floor
-    // (`belowFloor`) — otherwise it is arbitrated, queued, gated and cooled
+    // `playsWhilePaused` and skips this refusal, and passes every hold
+    // (`heldBy`) — otherwise it is arbitrated, queued, gated and cooled
     // down as with the sim running.
-    if (this.paused && entry.raw.playsWhilePaused !== true) {
+    const bus = entry.raw.bus;
+    const weight = entry.raw.weight ?? DEFAULT_WEIGHT;
+    const start = this.mayStart(bus, entry.raw, weight);
+
+    if (start.kind === "refused") {
       this.logger.debug(`Scenario "${entry.raw.id}" refused — sim paused`);
 
       return;
@@ -670,18 +747,14 @@ export class Scheduler implements PlaybackListener {
     )
       return;
 
-    const bus = entry.raw.bus;
     const state = this.buses.get(bus);
-    const weight = entry.raw.weight ?? DEFAULT_WEIGHT;
 
-    // Exclusive-focus floor (issue #652): while an owner holds the bus, a
-    // non-owner fire BELOW the floor is blocked. The owner's own fires
-    // (matching `focusOwner`) always pass; fires AT OR ABOVE the floor break
-    // through and schedule normally below — so a floor set to the SAFETY band
-    // admits the safety-flag callouts while holding back routine chatter.
-    // While the sim is paused a `playsWhilePaused` fire passes it too.
-    if (this.belowFloor(state, entry.raw, weight)) {
-      const reason = `below focus floor (${state.schedule.focus?.ownerId ?? ""})`;
+    // A hold in the way (issues #652, #2109): the fire waits for it. Fires AT
+    // OR ABOVE its floor break through and schedule normally below — so a
+    // focus floor set to the SAFETY band admits the safety-flag callouts
+    // while holding back routine chatter.
+    if (start.kind === "held") {
+      const reason = `below ${start.hold.kind} floor (${start.hold.owner})`;
       this.queueOrDrop(entry, event, weight, state, reason, resume, admitted, dueAt);
 
       return;
@@ -703,7 +776,10 @@ export class Scheduler implements PlaybackListener {
       const sameFamily =
         entry.raw.family !== undefined && running !== undefined && entry.raw.family === running.raw.family;
 
-      const interruptCut = weight > runningWeight && entry.raw.interrupt === true;
+      const interruptCut = mayCut(
+        { weight: runningWeight },
+        { source: "contract", weight, interrupt: entry.raw.interrupt === true },
+      );
 
       if (sameFamily || interruptCut) {
         // This fire would silence the in-flight one — expand FIRST (issue
@@ -747,7 +823,7 @@ export class Scheduler implements PlaybackListener {
     }
 
     // An idle bus can still have fires waiting — held back by a
-    // `pendingHoldMs` hold, or parked below a focus floor this fire clears.
+    // `pendingHoldMs` hold, or parked behind a hold this fire clears.
     // A fire whose contract waits behind one of THOSE must not play past it
     // (issue #1108): it is queued behind it here exactly as it would be on a
     // busy bus, and the drain plays the two in order.
@@ -787,27 +863,31 @@ export class Scheduler implements PlaybackListener {
   }
 
   /**
-   * Whether a fire of `weight` on a bus is held back by its focus floor
-   * (issue #652): a floor is held, the fire is not its owner's, and its
-   * weight is below the floor — unless the sim is paused and its contract
-   * sets `playsWhilePaused` (issue #1759): the floor's owner is frozen with
-   * the sim, the floor it keeps protects no call until the resume, and a
-   * readout the driver asked for would otherwise wait out its max wait
-   * behind it. `contract` is the fire's, `undefined` for a clip fire,
-   * which has none. The one predicate both `attemptFire` and the drain
-   * read, so the drain never takes off the queue a fire that `attemptFire`
-   * would only park again.
+   * The hold in the way of a line of `weight` on a bus, or `null` (issue
+   * #2109, `holdInTheWay`). The one function that answers for holds:
+   * `attemptFire` (through `mayStart`), the drain and an interrupting clip
+   * list ask it, so the drain never takes off the queue a fire that
+   * `attemptFire` would only park again. The preview and a `whenBusy:
+   * "skip"` clip list need a bus nothing holds at all, which covers this
+   * question, and read that from the same list (`whyNotFree`).
    */
-  private belowFloor(
-    state: BusView,
-    contract: Pick<ScenarioContract, "focusOwner" | "playsWhilePaused"> | undefined,
-    weight: number,
-  ): boolean {
-    const focus = state.schedule.focus;
+  private heldBy(state: BusView, line: HeldLine, weight: number): BusHold | null {
+    return holdInTheWay(state.schedule.holds, line, weight, this.paused);
+  }
 
-    if (focus === null || contract?.focusOwner === focus.ownerId || weight >= focus.floor) return false;
+  /**
+   * Whether a contract's fire may start on a bus as it is now: the pause
+   * first, then the holds. Only `attemptFire` asks: a clip list and the
+   * preview play while the sim is paused, so for them there is no `refused`.
+   * Reads the bus with `peek`: a fire refused here adds no table entry.
+   */
+  private mayStart(bus: AudioBus, line: HeldLine, weight: number): StartAnswer {
+    if (this.paused && line.playsWhilePaused !== true) return { kind: "refused" };
 
-    return !(this.paused && contract?.playsWhilePaused === true);
+    const state = this.buses.peek(bus);
+    const hold = state === undefined ? null : this.heldBy(state, line, weight);
+
+    return hold === null ? { kind: "free" } : { kind: "held", hold };
   }
 
   /** Defer a fire for idle-replay when `queueable`, otherwise drop it. */
@@ -935,7 +1015,8 @@ export class Scheduler implements PlaybackListener {
    * A context edge (issue #1185, #1759): what was waiting is no longer about
    * the sim on screen. Opens a new `contextGeneration` recording `reason`, so
    * a line still playing is not stashed if an interrupt cuts it later (see
-   * `stashRunningIfQueueable`), and clears every bus's queue, stashes
+   * `stashRunningIfQueueable`), ends the holds whose kind says so
+   * (`HOLD_KINDS`), and clears every bus's queue, stashes
    * included, logging each fire with `reason`. `"session changed"` and `"sim
    * paused"` clear everything; `"live view left"` keeps a fire whose contract
    * sets `keepOnLiveViewExit`. A bus whose queue the clear emptied has its
@@ -956,7 +1037,9 @@ export class Scheduler implements PlaybackListener {
         ? (e: QueuedFire<WaitingFire>) => this.deps.contracts.get(e.id)?.raw.keepOnLiveViewExit === true
         : undefined;
 
-    for (const state of this.buses.values()) {
+    for (const [bus, state] of this.buses.entries()) {
+      // First, so that a kept fire drained below meets the holds as they now are.
+      this.endHolds(bus, state, reason);
       this.logQueueDrops(state.schedule.queue.clear(reason, keep));
 
       if (state.schedule.queue.size === 0) {
@@ -993,7 +1076,8 @@ export class Scheduler implements PlaybackListener {
    *    (Niklas, 2026-11-22). A bus whose fire a completion already replaced
    *    is skipped: a sound the driver starts after the edge is heard.
    *
-   * Focus floors are kept: they describe the sim, which is frozen, not over.
+   * The clear also ends the holds whose kind says a pause ends them. The
+   * focus floor stays: it describes the sim, which is frozen, not over.
    */
   cutForPause(): void {
     this.paused = true;
@@ -1304,7 +1388,7 @@ export class Scheduler implements PlaybackListener {
     // was told when it first started, so it is not told again. Before the
     // first step, so a fire that finishes inside it and drains the next one
     // is never told after that one.
-    if (!admitted && bus === AudioBus.Voice) this.notifyCalloutStarted(entry.raw.id);
+    if (!admitted && SPEECH_BUSES.has(bus)) this.notifyCalloutStarted(entry.raw.id);
 
     if (sourceStart > 0) {
       this.logger.info(`Resuming scenario "${entry.raw.id}"`);
@@ -1353,8 +1437,8 @@ export class Scheduler implements PlaybackListener {
    * replay expansion rather than from the frozen event payload.
    *
    * The queue hands out the first entry, in play order, that `attemptFire`
-   * would let take an idle bus: not below a held focus floor (the same
-   * predicate, `belowFloor`), and not a fire one of whose `queueBehind`
+   * would let take an idle bus: not one a hold is in the way of (the same
+   * function, `heldBy`), and not a fire one of whose `queueBehind`
    * leaders is still waiting (the idle-bus check in `attemptFire`). Skipped
    * entries keep their places, and a follower is never handed out ahead of
    * the leader it is linked behind. What the queue expired on the way is
@@ -1384,7 +1468,7 @@ export class Scheduler implements PlaybackListener {
       // Deferred again: it is back in the queue with its original `dueAt`
       // — stop, rather than take the same fire off the queue in a loop. A
       // defensive bound: `playableAtIdle` filters out every idle-bus
-      // re-deferral `attemptFire` knows today (the focus floor, a waiting
+      // re-deferral `attemptFire` knows today (a hold in the way, a waiting
       // `queueBehind` leader), so this should not trigger; it is what keeps
       // a future disagreement between the two from looping.
       // Only an entry the replay added counts: another fire of the same
@@ -1398,7 +1482,7 @@ export class Scheduler implements PlaybackListener {
    * rather than park it again: the drain's filter (see `drainPending`).
    */
   private playableAtIdle(state: BusView, e: QueuedFire<WaitingFire>): boolean {
-    if (this.belowFloor(state, this.deps.contracts.get(e.id)?.raw, e.weight)) return false;
+    if (this.heldBy(state, this.deps.contracts.get(e.id)?.raw ?? {}, e.weight) !== null) return false;
 
     return !state.schedule.queue.hasLeaderFor(e.id, Date.now());
   }
