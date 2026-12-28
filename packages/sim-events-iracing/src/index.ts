@@ -265,3 +265,4 @@ export {
   TICK_ORDER,
   type TickStage,
 } from "./tick-order.js";
+export { TRANSLATOR_STATE_GROUPS } from "./state-groups.js";

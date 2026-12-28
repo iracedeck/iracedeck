@@ -7,7 +7,7 @@ import { type AudioAssetsManifest, scanRaceEngineerVoices, selectableDriverNames
 import type { PitCrewDeps } from "@iracedeck/audio-scenarios/pit-crew";
 import type { IEventBus } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
-import { createIracingSimRuntime, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
+import { createIracingSimRuntime, createIracingStateSource, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
 
 import { HARNESS_DEVELOPMENT_FLAGS } from "./development-flags.js";
 import { harnessRaceEngineerOverrides } from "./race-engineer-overrides.js";
@@ -46,7 +46,7 @@ export function wireHarnessRaceEngineer(
 ): Readonly<PitCrewDeps> {
   return wireRaceEngineer(bus, {
     logger: logger.createScope("RaceEngineer"),
-    sim: createIracingSimRuntime(),
+    sim: createIracingSimRuntime(createIracingStateSource(logger.createScope("SimState"))),
     voice: voices,
     trafficRejoin: HARNESS_DEVELOPMENT_FLAGS.trafficRejoin,
     overrides: harnessRaceEngineerOverrides(),

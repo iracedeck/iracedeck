@@ -79,6 +79,7 @@ export function smartAppControlMock(): Record<string, unknown> {
 export function raceEngineerWiringMock(): Record<string, unknown> {
   return {
     createIracingSimRuntime: stub("createIracingSimRuntime"),
+    createIracingStateSource: stub("createIracingStateSource"),
     createIracingTranslatorOptions: stub("createIracingTranslatorOptions"),
     wireRaceEngineer: stub("wireRaceEngineer"),
   };

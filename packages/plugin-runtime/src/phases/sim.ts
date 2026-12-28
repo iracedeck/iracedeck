@@ -1,21 +1,26 @@
 /**
- * Phase 3 (#1349; 2 until #1112): the sim translator, the live race order it feeds the
- * template context, the camera catalog (#1653), and the read surfaces it hands
- * on — the query-side runtime the Race Engineer reads (#1378), the host
+ * Phase 3 (#1349; 2 until #1112): the sim translator, the neutral state and the
+ * commander (#714), the live race order the translator feeds the template
+ * context, the camera catalog (#1653), and the read surfaces it hands on — the query-side runtime the Race Engineer reads (#1378), the host
  * extension's sim (#1500), so a plugin shell reads the session kind and the
  * tick without importing a sim package, the usage data client's sim (#1814),
  * and the camera catalog the settings window and the services phase use.
  */
 import type { ProfileSwitchSessionKind } from "@iracedeck/app-constants";
-import { getPluginPlatform } from "@iracedeck/deck-core";
+import { getPluginPlatform, initializeSimCommander, initializeSimState } from "@iracedeck/deck-core";
 import {
   createCameraCatalogRejectionReporter,
   createCameraCatalogService,
+  createIracingCommander,
   onIRacingTerminated,
   resolveCameraCatalogPath,
   unitSystemOf,
 } from "@iracedeck/deck-iracing";
-import { createIracingSimRuntime, createIracingTranslatorOptions } from "@iracedeck/race-engineer-wiring";
+import {
+  createIracingSimRuntime,
+  createIracingStateSource,
+  createIracingTranslatorOptions,
+} from "@iracedeck/race-engineer-wiring";
 import { resolveSettingsStorePath } from "@iracedeck/settings";
 import {
   getLiveRacePositions,
@@ -75,6 +80,15 @@ export function initSim(core: Core, trackData: TrackData): Sim {
     trafficRejoin: core.features.trafficRejoin === true,
   });
 
+  // The two halves of the neutral contract (#714), iRacing's side of each: the
+  // state every button and callout reads, and the commander every button sends
+  // through. The state is built right after the translator, so that it hears of
+  // a tick before any reader does.
+  const state = createIracingStateSource(core.adapter.createLogger("SimState"));
+
+  initializeSimState(state);
+  initializeSimCommander(createIracingCommander(core.adapter.createLogger("SimCommander")));
+
   // Feed the translator's live per-car race order into the template-context builder
   // so Telemetry Display / Chat / Race Admin driver prefixes report the same
   // continuously-updating positions (overall + class) as the Session Info display,
@@ -112,7 +126,7 @@ export function initSim(core: Core, trackData: TrackData): Sim {
 
   // The one place a sim translator is chosen and constructed (#1349); a second
   // one slots in here (#1351).
-  return { runtime: createIracingSimRuntime(), host, usage, cameraCatalog };
+  return { runtime: createIracingSimRuntime(state), host, usage, cameraCatalog };
 }
 
 /**

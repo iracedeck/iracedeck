@@ -7,11 +7,12 @@
  * package's test reads a capture by package name rather than by a relative
  * path into this package's `src/`. `raceTicks` and `raceSessionInfo` hand out
  * the recorded race the same way, for a check that replays one through the deck
- * (#2140). Nothing here imports `vitest`.
+ * (#2140), and `FakeSdkController` is the controller to deliver its ticks through. Nothing here imports `vitest`.
  */
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+export { FakeSdkController } from "./fake-sdk-controller.test-support.js";
 export { raceSessionInfo, type RaceTapeOptions, raceTicks } from "./race-replay.test-support.js";
 
 /**

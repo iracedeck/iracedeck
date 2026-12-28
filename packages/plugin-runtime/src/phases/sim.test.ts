@@ -70,7 +70,7 @@ describe("initSim", () => {
   afterEach(() => vi.restoreAllMocks());
   afterAll(() => cleanupTempBinDirs());
 
-  it("builds the translator's options, constructs the translator, feeds live positions through core.controller, starts the camera catalog, then hands out the runtime and the host's sim", () => {
+  it("builds the translator's options, constructs the translator, installs the neutral state and commander, feeds live positions through core.controller, starts the camera catalog, then hands out the runtime and the host's sim", () => {
     const host = createHost();
     const core = initCore(host);
     callLog.length = 0;
@@ -84,6 +84,10 @@ describe("initSim", () => {
     expect(callLog.filter((n) => n !== "getGlobalSettings")).toEqual([
       "createIracingTranslatorOptions",
       "initializeSimEventsIracing",
+      "createIracingStateSource",
+      "initializeSimState",
+      "createIracingCommander",
+      "initializeSimCommander",
       "getController().setLivePositionsProvider",
       // The camera catalog (#1653): its path beside the settings file, its banner, its load.
       "getPluginPlatform",
@@ -94,7 +98,7 @@ describe("initSim", () => {
       "createCameraCatalogService().start",
       "createIracingSimRuntime",
     ]);
-    expect(host.adapter.scopes).toEqual(["SimEventsIracing", "CameraCatalog"]);
+    expect(host.adapter.scopes).toEqual(["SimEventsIracing", "SimState", "SimCommander", "CameraCatalog"]);
   });
 
   it("builds the camera catalog beside the settings file, with the rejection banner, flushes it on exit and hands it out (#1653)", () => {
@@ -138,6 +142,23 @@ describe("initSim", () => {
     implement("createIracingSimRuntime", () => runtime);
 
     expect(initSim(initCore(createHost()), trackData()).runtime).toBe(runtime);
+  });
+
+  it("gives the deck and the Race Engineer the same state source, and the deck iRacing's commander (#714)", () => {
+    const state = { name: "state" };
+    const commander = { name: "commander" };
+    const installed: Record<string, unknown> = {};
+    implement("createIracingStateSource", () => state);
+    implement("createIracingCommander", () => commander);
+    implement("initializeSimState", (source) => (installed.state = source));
+    implement("initializeSimCommander", (given) => (installed.commander = given));
+    implement("createIracingSimRuntime", (source) => (installed.runtimeState = source));
+
+    initSim(initCore(createHost()), trackData());
+
+    expect(installed.state).toBe(state);
+    expect(installed.commander).toBe(commander);
+    expect(installed.runtimeState).toBe(state);
   });
 
   describe("the host's sim (#1500)", () => {
