@@ -147,6 +147,7 @@ vi.mock("./diff/pit-stop-position.js", async (io) => harness.spy(await io(), { d
 vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 8 }));
 vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffStartSettled: 7 }));
 vi.mock("./diff/gaps.js", async (io) => harness.spy(await io(), { diffGaps: 7 }));
+vi.mock("./diff/class-neighbors.js", async (io) => harness.spy(await io(), { diffClassNeighbors: 3 }));
 vi.mock("./diff/pit-box-countdown.js", async (io) => harness.spy(await io(), { diffPitBoxCountdown: 4 }));
 vi.mock("./diff/pit-lane-landmarks.js", async (io) => harness.spy(await io(), { diffPitLaneLandmarks: 6 }));
 vi.mock("./diff/incident-ahead.js", async (io) => harness.spy(await io(), { diffIncidentAhead: 4 }));

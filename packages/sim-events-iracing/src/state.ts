@@ -16,6 +16,8 @@ import {
 } from "@iracedeck/event-bus";
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import {
+  type ClassNeighborsState,
+  createClassNeighborsState,
   createGapStabilityState,
   type GapStabilityState,
   type GapTrendDirection,
@@ -3573,6 +3575,8 @@ export type TranslatorState = {
   fasterClass: FasterClassState;
   /** See {@link ClosingCarState}. Wiped with the rest of the state on a replay glance. */
   closingCar: ClosingCarState;
+  /** The class neighbors the briefing follows (issue #1117). Wiped with the rest of the state on a replay glance. */
+  classNeighbors: ClassNeighborsState;
 
   // ── Pit-lane landmarks (issue #1112) ───────────────────────────────────
   /** See {@link PitLaneLandmarksState}. Wiped with the rest of the state on a replay glance. */
@@ -4165,6 +4169,7 @@ export function createInitialState(): TranslatorState {
     roadCars: createRoadCarsState(),
     fasterClass: createFasterClassState(),
     closingCar: createClosingCarState(),
+    classNeighbors: createClassNeighborsState(),
 
     pitLaneLandmarks: createPitLaneLandmarksState(),
     trafficArrival: createTrafficArrivalState(),

@@ -33,6 +33,7 @@
 import type { SimEventName } from "@iracedeck/event-bus";
 
 import { CAUTION_EVENTS } from "./diff/caution.js";
+import { CLASS_NEIGHBORS_EVENTS } from "./diff/class-neighbors.js";
 import { CLOSING_CAR_EVENTS } from "./diff/closing-car.js";
 import { CORNER_NAME_EVENTS } from "./diff/corner-name.js";
 import { DAMAGE_EVENTS } from "./diff/damage.js";
@@ -202,6 +203,7 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "diffOvertakes", source: "diff/overtakes.ts", via: "pending", events: OVERTAKES_EVENTS },
   { stage: "diffStartSettled", source: "diff/start-settled.ts", via: "pending", events: START_SETTLED_EVENTS },
   { stage: "diffGaps", source: "diff/gaps.ts", via: "pending", events: GAPS_EVENTS },
+  { stage: "diffClassNeighbors", source: "diff/class-neighbors.ts", via: "pending", events: CLASS_NEIGHBORS_EVENTS },
   {
     stage: "diffPitBoxCountdown",
     source: "diff/pit-box-countdown.ts",

@@ -45,6 +45,7 @@ import {
   extractQualifyResults,
   extractSectorStarts,
   getCarNumberFromSessionInfo,
+  getDriverFirstNameFromSessionInfo,
   IRSDK_UNLIMITED_LAPS,
   isPlayerInPitStall,
   isPostRace,
@@ -89,6 +90,7 @@ import {
 } from "./diff/car-progress.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-gap.js";
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
+import { diffClassNeighbors } from "./diff/class-neighbors.js";
 import { diffClosingCar } from "./diff/closing-car.js";
 import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corner-name.js";
 import { diffDamage } from "./diff/damage.js";
@@ -112,7 +114,13 @@ import {
   type FuelLapTracker,
   type FuelStats,
 } from "./diff/fuel-laps.js";
-import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, isStartOrRestartLap } from "./diff/gaps.js";
+import {
+  diffGaps,
+  GAP_DEFAULT_ALERT_THRESHOLD_S,
+  GAP_DEFAULT_MIN_CHANGE_S,
+  isStartOrRestartLap,
+  readNeighborGap,
+} from "./diff/gaps.js";
 import { diffIncidentAhead } from "./diff/incident-ahead.js";
 import {
   COLLISION_CAR_VALUE_PAVEMENT,
@@ -267,7 +275,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 85 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 86 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -4703,15 +4711,7 @@ function handleLiveSteps(
       telemetry,
       {
         roadCars: self.state.roadCars.live,
-        racing:
-          isRaceSession &&
-          !isPreGreen(telemetry) &&
-          telemetry.SessionState !== SessionState.CoolDown &&
-          !hasPlayerFinished(self.state, telemetry) &&
-          self.state.cautionPhase === "none" &&
-          telemetry.PlayerTrackSurface === TrkLoc.OnTrack &&
-          playerProgress !== null &&
-          !isStartOrRestartLap(self.state, telemetry, playerProgress),
+        racing: isRaceSession && playerProgress !== null && isRacingCleanLap(self.state, telemetry, playerProgress),
         ratings: resolveDriverRatings(sessionInfo),
       },
       emit,
@@ -5370,7 +5370,46 @@ function handleOrderSteps(
     ),
   );
 
+  // The cars one place ahead and behind in class, for the briefing (issue
+  // #1117): after `diffGaps`, whose neighbours, gaps and lap rate it hands on.
+  steps.live("diffClassNeighbors", pending, () => {
+    const playerProgress = carProgressTick?.progress[playerCarIdx] ?? null;
+    const isPlayerRacing =
+      isRaceSession && playerProgress !== null && isRacingCleanLap(self.state, telemetry, playerProgress);
+
+    diffClassNeighbors(
+      self.state.classNeighbors,
+      telemetry,
+      {
+        progressTick: isPlayerRacing ? carProgressTick : null,
+        playerCarIdx,
+        neighbors: classNeighbors,
+        trackLengthMeters,
+        readGap: (side) => readNeighborGap(self.state, side),
+        ratings: resolveDriverRatings(sessionInfo),
+        readFirstName: (carIdx) => getDriverFirstNameFromSessionInfo(sessionInfo, carIdx),
+      },
+      emit,
+    );
+  });
+
   return carProgressTick;
+}
+
+/**
+ * Whether the player is racing on the racing surface: under green, past the
+ * race's first lap and the lap after a restart, where the whole field is nose
+ * to tail, and not yet finished. For a race session only.
+ */
+function isRacingCleanLap(state: TranslatorState, telemetry: TelemetryData, playerProgress: number): boolean {
+  return (
+    !isPreGreen(telemetry) &&
+    telemetry.SessionState !== SessionState.CoolDown &&
+    !hasPlayerFinished(state, telemetry) &&
+    state.cautionPhase === "none" &&
+    telemetry.PlayerTrackSurface === TrkLoc.OnTrack &&
+    !isStartOrRestartLap(state, telemetry, playerProgress)
+  );
 }
 
 /**

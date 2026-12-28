@@ -7,6 +7,16 @@
  * or reads a clock, a file or a setting.
  */
 export {
+  type ClassNeighborMoment,
+  type ClassNeighborReading,
+  type ClassNeighborsState,
+  createClassNeighborsState,
+  isCarCrawling,
+  NEIGHBOR_SETTLE_SECONDS,
+  pauseClassNeighbors,
+  stepClassNeighbors,
+} from "./class-neighbor-watch.js";
+export {
   createGapStabilityState,
   GAP_GLITCH_JUMP_S,
   GAP_MAX_RATE,

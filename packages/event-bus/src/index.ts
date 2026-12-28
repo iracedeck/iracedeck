@@ -17,6 +17,7 @@ export {
 export type {
   CarIdentity,
   CautionLine,
+  ClassNeighborOffered,
   ClosingCarEntered,
   CountedLapCompleted,
   DriverRating,

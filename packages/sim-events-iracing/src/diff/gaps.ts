@@ -32,6 +32,7 @@
 import type { SimEventName } from "@iracedeck/event-bus";
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import {
+  classifyGapTrend,
   classifyTrendRate,
   createTrendChain,
   GAP_CHECKPOINT_STEP,
@@ -623,6 +624,24 @@ export function isStartOrRestartLap(
   playerProgress: number,
 ): boolean {
   return isFirstLap(telemetry) || (state.gapRestartMark !== null && playerProgress < state.gapRestartMark);
+}
+
+/**
+ * One side's gap now, and which way it moves from one lap to the next, for the
+ * briefing (issue #1117). The trend is the calls' own lap rate and bar, so a
+ * briefing never contradicts a call, where the display trend would: that one
+ * measures a part of the lap.
+ */
+export function readNeighborGap(
+  state: TranslatorState,
+  side: Side,
+): { gapSeconds: number | null; trend: GapTrendDirection | null } {
+  const live = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
+
+  return {
+    gapSeconds: live?.lapDelta === 0 ? live.gapSeconds : null,
+    trend: classifyGapTrend(readLapRate(lapRateChain(state, side)), GAP_CLOSING_MIN_RATE_S_PER_LAP),
+  };
 }
 
 /** Whether the neighbor's own state suppresses trend/threshold processing. */

@@ -142,6 +142,7 @@ vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvert
 vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffStartSettled: 7 }));
 vi.mock("./diff/car-progress.js", async (io) => harness.spy(await io(), { stepCarProgress: null }));
 vi.mock("./diff/gaps.js", async (io) => harness.spy(await io(), { diffGaps: 7 }));
+vi.mock("./diff/class-neighbors.js", async (io) => harness.spy(await io(), { diffClassNeighbors: 3 }));
 vi.mock("./diff/sector-times.js", async (io) => harness.spy(await io(), { diffSectorTimes: null }));
 vi.mock("./diff/track-gaps.js", async (io) => harness.spy(await io(), { diffTrackGaps: null }));
 vi.mock("./diff/road-cars.js", async (io) => harness.spy(await io(), { stepRoadCars: null }));
@@ -191,6 +192,7 @@ const ORDER_CONSUMERS = [
   "diffStartSettled",
   "diffGaps",
   "diffSectorTimes",
+  "diffClassNeighbors",
 ];
 
 /** The subscriber a stage runs in. */
