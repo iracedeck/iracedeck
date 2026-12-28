@@ -450,9 +450,9 @@ export function boardItemForIssue(issueNumber, cwd) {
  * `Next` is the PO's (#1520): it orders the milestone
  * Niklas planned, so a card enters from Backlog or Planned, never back from
  * work that has started. `Dropped` is for an issue closed as not planned or a
- * duplicate, which whoever closes it moves by hand (`build-and-commit.md`): from
+ * duplicate, which whoever closes it moves by hand (`roadmap-board.md`): from
  * any lane before Testing, since a merged or shipped card is never dropped.
- * `Done` is the release step's (`build-and-commit.md`, *Releasing*): a card
+ * `Done` is the release step's (the `release` skill, *Releasing*): a card
  * of the released milestone moves from Testing only, since a raw lane edit is
  * refused (#1574).
  */

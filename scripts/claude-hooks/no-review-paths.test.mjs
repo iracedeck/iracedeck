@@ -132,10 +132,10 @@ describe("isNoReviewPath", () => {
   });
 });
 
-// The rule states the list in prose; this holds the two together (#1648).
-describe("code-review.md states the same list", () => {
+// The skill states the list in prose; this holds the two together (#1648).
+describe("the review-process skill states the same list", () => {
   const HEADING = "## PRs that skip CodeRabbit (#1648)";
-  const rule = readFileSync(path.join(import.meta.dirname, "../../.claude/rules/code-review.md"), "utf8");
+  const rule = readFileSync(path.join(import.meta.dirname, "../../.claude/skills/review-process/SKILL.md"), "utf8");
 
   /**
    * The backticked items of the first bullet list under the heading, or

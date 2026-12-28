@@ -9,7 +9,7 @@ name: Typecheck
 # master through a back-merge, so a post-merge gap there is the same gap one
 # branch removed. This job carried the push trigger alone until #1070 gave the
 # other three the same one; who answers for a red master is a convention now
-# stated in `.claude/rules/issue-workflow.md`, not a property of this file.
+# stated in `.claude/skills/issue-lead/gates.md`, not a property of this file.
 on:
   pull_request:
   push:
