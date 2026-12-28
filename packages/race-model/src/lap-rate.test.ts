@@ -46,6 +46,18 @@ describe("the lap rate", () => {
     expect(readLapRate(chain)).toBeNull();
   });
 
+  it("starts the changes again after a hole, though the readings a lap back are whole", () => {
+    const chain = fed(1.3, () => 5);
+
+    // Lap 3.3 to 3.5 unread; then four changes of -2 are too few to say.
+    for (let i = 0; i < 4; i++) updateLapRateChain(chain, 3.5 + i * STEP, 3);
+
+    expect(readLapRate(chain)).toBeNull();
+
+    updateLapRateChain(chain, 3.58, 3);
+    expect(readLapRate(chain)).toBeCloseTo(-2, 6);
+  });
+
   it("starts again on a jump backwards, and ignores the same checkpoint again", () => {
     const chain = fed(1.5, () => 5);
     const before = structuredClone(chain);

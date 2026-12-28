@@ -954,6 +954,12 @@ describe("the state-slice scanner (positive controls)", () => {
 
         expect(violationNames(scanImporting(BOTH, arrow))).toEqual(["A:LeaderWhiteState.fired"]);
       });
+
+      it("reports a type two modules of the package export: which one it hands out is not read", () => {
+        const twice = new Map([["a.ts", "export type LeaderWhiteState = { other: number };"], ...PACKAGE]);
+
+        expect(violationNames(scanImporting(BOTH, twice))).toEqual(["A:leaderWhite"]);
+      });
     });
 
     it("reports a member before any heading", () => {

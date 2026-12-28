@@ -59,6 +59,10 @@ export function updateLapRateChain(chain: LapRateChain, progress: number, gapSec
 
   const { history, changes } = chain;
 
+  // The changes must not straddle a hole in the readings: those before it
+  // describe track that is no longer the last 0.2 lap.
+  if (last !== undefined && progress - last.progress > GAP_TREND_MAX_STEP_LAPS) changes.length = 0;
+
   history.push({ progress, gapSeconds });
 
   // Keep exactly one reading at or before the lookup point: it is the lower

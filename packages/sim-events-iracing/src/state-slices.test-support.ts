@@ -348,27 +348,30 @@ function functionConstants(statement: ts.VariableStatement): string[] {
  * The exported object of `name` in a sim-neutral package's sources: its type
  * alias, or `"function"` for a function declaration, or a constant holding one.
  * What is not exported where it is declared does not count: another
- * declaration of the name may be the one the package hands out.
+ * declaration of the name may be the one the package hands out. A name two
+ * modules export is not found either, since this reads no index to tell which.
  */
 function findInPackage(
   modules: ReadonlyMap<string, string>,
   name: string,
 ): ts.TypeAliasDeclaration | "function" | undefined {
+  const found: (ts.TypeAliasDeclaration | "function")[] = [];
+
   for (const [path, text] of modules) {
     if (!text.includes(name)) continue;
 
     for (const statement of ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true).statements) {
       if (!isExported(statement)) continue;
 
-      if (ts.isTypeAliasDeclaration(statement) && statement.name.text === name) return statement;
+      if (ts.isTypeAliasDeclaration(statement) && statement.name.text === name) found.push(statement);
 
-      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return "function";
+      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) found.push("function");
 
-      if (ts.isVariableStatement(statement) && functionConstants(statement).includes(name)) return "function";
+      if (ts.isVariableStatement(statement) && functionConstants(statement).includes(name)) found.push("function");
     }
   }
 
-  return undefined;
+  return found.length === 1 ? found[0] : undefined;
 }
 
 function readStateFile(
@@ -510,7 +513,7 @@ function sliceTypeOf(
 
   if (alias === undefined) {
     return {
-      reason: `its type \`${type}\` is neither a type alias declared in state.ts nor one imported by name from a sim-neutral package (SIM_NEUTRAL_PACKAGES in eslint.config.js)`,
+      reason: `its type \`${type}\` is neither a type alias declared in state.ts nor one imported by name from a sim-neutral package (SIM_NEUTRAL_PACKAGES in eslint.config.js) that exports it from one module`,
     };
   }
 
