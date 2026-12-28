@@ -20,7 +20,7 @@ paths:
 - **A required step that resolves to nothing aborts the whole callout** (#835), never a fragment of it.
 - **Every first-party voice makes every callout the default voice makes.** ElevenLabs is a paid API: never run an unfiltered `generate`.
 - **The catalog reads the running sim only through `SimRuntime` and `PitCrewDeps`**, never a `sim-events-iracing` getter (#1378).
-- **Never read `telemetry.IsReplayPlaying` for an "in a replay" decision** (#1324): `getReplayState().inReplay` is the one debounced answer. An event published before the translator's replay guard (`session.changed`, the start countdown) gates on `isReplayOnlySession(sessionInfo)` instead, never on that state: it must reach a driver who is out of the car (#568, #829). `driver.firstOnTrack` is the exception: it means the driver is in the car, so it reads `inReplay`.
+- **Never read `telemetry.IsReplayPlaying` for an "in a replay" decision** (#1324): `getReplayState().inReplay` is the one debounced answer. Only an event that must reach a driver who is out of the car (`session.changed`, the start countdown; published before the translator's replay guard) gates on `isReplayOnlySession(sessionInfo)` instead (#568, #829). The other events published there, `driver.firstOnTrack` and `sim.liveViewChanged`, read `inReplay`.
 - **A new imperative engine stops itself on a paused sim** (#1759) and never calls `stopAllChannels()`.
 - **A `calloutEnabled*` key is never renamed, dropped or re-defaulted without a migration**, and is declared only in `packages/callout-settings/src/families/`.
 - After a script or clip change to a packed voice the pack record is stale and `pnpm test` says so: `pack:voice`, on Linux only.
