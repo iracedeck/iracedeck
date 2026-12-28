@@ -76,16 +76,18 @@ function order(...cars: number[]): number[] {
 
 function setup(state: TranslatorState = createInitialState()) {
   const events: PendingEvent[] = [];
+  const emit = (e: PendingEvent): void => void events.push(e);
   const run = (
     t: Tick,
     positions: number[] | null = order(LEADER, SECOND, PLAYER),
     options: CautionDiffOptions = { trackLengthMeters: LAP },
     info: Record<string, unknown> | null = sessionInfo,
-  ): void => diffCaution(state, tick(t), info, positions, (e) => events.push(e), options);
+  ): void => diffCaution(state, tick(t), info, positions, emit, options);
 
   return {
     state,
     run,
+    emit,
     names: (): string[] => events.map((e) => e.event),
     catches: (): unknown[] => events.filter((e) => e.event === "caution.leaderCaughtPaceCar").map((e) => e.data),
   };
@@ -313,12 +315,39 @@ describe("the leader catching the pace car (issue #1170)", () => {
         carIdx: PACE,
         surface: TrkLoc.OnTrack,
         place: PACE_CAR_PLACE - 0.01,
-        isStale: false,
+        isSurfaceStale: false,
+        isPlaceStale: false,
       };
       lookAway(s);
       s.run({ gaps: FAR });
       s.run({ gaps: NEAR });
       expect(s.names()).toEqual(["caution.leaderCaughtPaceCar"]);
+    });
+
+    it("still comes when the first ticks back know the pace car's surface but not its place", () => {
+      const s = setup();
+      const withoutPlaces = (t: Tick): void =>
+        diffCaution(s.state, { ...tick(t), CarIdxLapDistPct: undefined }, sessionInfo, null, s.emit, {
+          trackLengthMeters: LAP,
+        });
+
+      s.run({ gaps: FAR });
+      s.state.cautionPaceCarSurface = { ...s.state.cautionPaceCarSurface!, place: PACE_CAR_PLACE - 0.01 };
+      lookAway(s);
+      withoutPlaces({ gaps: FAR });
+      withoutPlaces({ gaps: FAR });
+      s.run({ gaps: FAR });
+      s.run({ gaps: NEAR });
+      expect(s.names()).toEqual(["caution.leaderCaughtPaceCar"]);
+
+      // The surface was never in doubt, so its own change is still news while the place is.
+      const off = setup();
+
+      off.run({ gaps: FAR });
+      lookAway(off);
+      diffCaution(off.state, { ...tick({ gaps: FAR }), CarIdxLapDistPct: undefined }, sessionInfo, null, off.emit);
+      off.run({ paceCar: TrkLoc.AproachingPits, gaps: FAR });
+      expect(off.names()).toEqual(["paceCar.off"]);
     });
 
     it("comes in a second caution when the first one, already reported, ended meanwhile", () => {

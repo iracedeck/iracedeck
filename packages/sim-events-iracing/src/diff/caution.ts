@@ -1004,7 +1004,9 @@ function diffPaceCar(
   // compares with a reading from before the glance, so a move it finds is no
   // news either.
   if (surface === undefined || paceCarIdx === null) {
-    if (seeding && state.cautionPaceCarSurface !== null) state.cautionPaceCarSurface.isStale = true;
+    if (seeding && state.cautionPaceCarSurface !== null) {
+      state.cautionPaceCarSurface = { ...state.cautionPaceCarSurface, isSurfaceStale: true, isPlaceStale: true };
+    }
 
     return { move: null, isUnseen: false };
   }
@@ -1013,12 +1015,12 @@ function diffPaceCar(
   const last = state.cautionPaceCarSurface?.carIdx === paceCarIdx ? state.cautionPaceCarSurface : null;
   const place = carLapPosition(telemetry, paceCarIdx);
 
-  state.cautionPaceCarSurface = { carIdx: paceCarIdx, surface, place, isStale: false };
+  state.cautionPaceCarSurface = { carIdx: paceCarIdx, surface, place, isSurfaceStale: false, isPlaceStale: false };
 
   if (last === null) return { move: null, isUnseen: false };
 
   const was = last.surface;
-  const isUnseen = seeding || last.isStale;
+  const isUnseen = seeding || last.isSurfaceStale;
 
   // The pace car is on the road when its surface is a track surface rather
   // than a pit one — the test the catch-up measurement stands down on too.
@@ -1034,7 +1036,15 @@ function diffPaceCar(
     return { move: "off", isUnseen };
   }
 
-  if (isUnseen && isRacingSurface(surface) && hasDrivenOff(last.place, place)) return { move: "deployed", isUnseen };
+  if ((seeding || last.isPlaceStale) && isRacingSurface(surface)) {
+    if (hasDrivenOff(last.place, place)) return { move: "deployed", isUnseen: true };
+
+    // On the track before and after, but where is not known yet: the comparison
+    // of places waits for the next tick that has one, and the surface's does not.
+    if (place === null) {
+      state.cautionPaceCarSurface = { ...state.cautionPaceCarSurface, place: last.place, isPlaceStale: true };
+    }
+  }
 
   return { move: null, isUnseen };
 }
