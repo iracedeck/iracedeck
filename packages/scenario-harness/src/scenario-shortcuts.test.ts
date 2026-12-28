@@ -927,6 +927,15 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
       { event: "opponentPit.entered", data: { relation: "leader", carIdx: 1, position: 1, isMultiClass: false } },
     ]);
   });
+
+  it("opponent-pit-leader-entry names the leader on every press, since each starts the session clock again", () => {
+    const entered = {
+      event: "opponentPit.entered",
+      data: { relation: "leader", carIdx: 1, position: 1, isMultiClass: false },
+    };
+
+    expect(press("opponent-pit-leader-entry", 2)).toEqual([entered, entered]);
+  });
 });
 
 describe("the two Tire Wear shortcuts (issue #1108)", () => {
