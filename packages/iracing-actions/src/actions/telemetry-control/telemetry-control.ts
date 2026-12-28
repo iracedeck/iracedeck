@@ -508,6 +508,7 @@ export class TelemetryControl extends SimIRacingAction<TelemetryControlSettings>
    * Reads the telemetry + session info and the plugin's own state (#1387), and
    * writes a timestamped JSON snapshot plus a Markdown companion report.
    * Feedback is log-only: success at info level, failures at warn/error level.
+   * What each line tells support is in `.claude/rules/logging-internals.md`.
    *
    * The JSON file is what a user sends in, so nothing optional can cost it: a
    * failure collecting the plugin's state becomes an error entry inside it, and
