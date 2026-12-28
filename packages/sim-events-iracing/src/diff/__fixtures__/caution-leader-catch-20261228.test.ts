@@ -28,8 +28,9 @@ const sessionInfo = {
 };
 
 const cautions = [
-  { name: "thrown with the leader on the back straight", from: 146, to: 225 },
-  { name: "thrown with the leader just past the line", from: 386, to: 474 },
+  { name: "thrown with the leader on the back straight", from: 146, to: 225, isPickedUp: true },
+  { name: "thrown with the leader just past the line", from: 386, to: 474, isPickedUp: true },
+  { name: "thrown with the leader just short of the line", from: 715, to: 790, isPickedUp: false },
 ].map((caution) => ({ ...caution, ticks: ticks.filter(({ t }) => t >= caution.from && t <= caution.to) }));
 
 const gapAt = (tick: FixtureTick): number =>
@@ -80,32 +81,36 @@ function replay(readings: FixtureTick[]): Array<{ event: string; data: unknown; 
 }
 
 describe("the 2026-12-28 capture of a leader catching the pace car", () => {
-  it.each(cautions)("reports the catch once, before the leader brakes, in the caution $name", ({ ticks: readings }) => {
-    const events = replay(readings);
+  it.each(cautions)(
+    "reports the catch once, before the leader brakes, in the caution $name",
+    ({ ticks: readings, isPickedUp }) => {
+      const events = replay(readings);
 
-    expect(events.map(({ event }) => event)).toEqual([
-      "paceCar.deployed",
-      "caution.leaderCaughtPaceCar",
-      "caution.fieldCaught",
-    ]);
+      expect(events.map(({ event }) => event)).toEqual([
+        "paceCar.deployed",
+        "caution.leaderCaughtPaceCar",
+        ...(isPickedUp ? ["caution.fieldCaught"] : []),
+      ]);
 
-    const [, caught] = events;
+      const [, caught] = events;
 
-    expect(caught.data).toEqual({ leaderCarNumber: "07", playerAtFront: false });
-    expect(caught.tick).toBe(
-      readings.find((tick) => tick.t >= events[0].tick.t && gapAt(tick) <= LEADER_CATCH_DISTANCE_M),
-    );
+      expect(caught.data).toEqual({ leaderCarNumber: "07", playerAtFront: false });
+      expect(caught.tick).toBe(
+        readings.find((tick) => tick.t >= events[0].tick.t && gapAt(tick) <= LEADER_CATCH_DISTANCE_M),
+      );
 
-    expect(caught.tick.t).toBeLessThan(brakingReading(readings)?.t ?? Number.NEGATIVE_INFINITY);
-  });
+      expect(caught.tick.t).toBeLessThan(brakingReading(readings)?.t ?? Number.NEGATIVE_INFINITY);
+    },
+  );
 
-  it("has the leader braking 142 and 160 m behind the pace car, which the distance rounds up from", () => {
-    const [first, second] = cautions.map((caution) => gapAt(brakingReading(caution.ticks) as FixtureTick));
+  it("has the leader braking 142, 160 and 159 m behind the pace car, which the distance rounds up from", () => {
+    const [first, second, third] = cautions.map((caution) => gapAt(brakingReading(caution.ticks) as FixtureTick));
 
     // The kept readings are 0.05 s apart, up to 2 m of closing.
     expect(Math.abs(first - 142.5)).toBeLessThan(3);
     expect(Math.abs(second - 159.6)).toBeLessThan(3);
-    expect(LEADER_CATCH_DISTANCE_M).toBe(Math.ceil(Math.max(first, second) / 25) * 25);
+    expect(Math.abs(third - 158.8)).toBeLessThan(3);
+    expect(LEADER_CATCH_DISTANCE_M).toBe(Math.ceil(Math.max(first, second, third) / 25) * 25);
   });
 
   it("has no car closer behind the pace car than the leader when they brake", () => {
@@ -119,12 +124,12 @@ describe("the 2026-12-28 capture of a leader catching the pace car", () => {
     }
   });
 
-  it("has the pace car coming out 1,100 and 1,800 m ahead of the leader, and the caught leader settling 20 m behind it", () => {
+  it("has the pace car coming out 1,100 to 1,800 m ahead of the leader, and the caught leader settling 20 m behind it", () => {
     const deployed = cautions.map((caution) => replay(caution.ticks)[0].tick);
 
-    expect(deployed.map((tick) => Math.round(gapAt(tick) / 100) * 100)).toEqual([1100, 1800]);
+    expect(deployed.map((tick) => Math.round(gapAt(tick) / 100) * 100)).toEqual([1100, 1800, 1700]);
 
-    for (const { ticks: readings } of cautions) {
+    for (const { ticks: readings } of cautions.filter(({ isPickedUp }) => isPickedUp)) {
       expect(gapAt(readings.at(-1) as FixtureTick)).toBeCloseTo(19.8, 0);
     }
   });

@@ -15,8 +15,8 @@
 /**
  * How close (m, along the track) the leader has to be to the pace car: the
  * largest gap at which a recorded leader began to brake for it, rounded up to
- * the next 25 m, so the call comes before the braking. They began at 142 and
- * 160 m in the two cautions of `caution-leader-catch-20261228.json` (in
+ * the next 25 m, so the call comes before the braking. They began at 142, 160
+ * and 159 m in the cautions of `caution-leader-catch-20261228.json` (in
  * `sim-events-iracing`), whose test holds this number to them. A caught leader
  * settles about 20 m behind.
  */
