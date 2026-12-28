@@ -227,7 +227,7 @@ describe("Briefing group (#1117)", () => {
 });
 
 describe("Closing Cars group (#1199)", () => {
-  it("renders the readout, the warning and the iRating under its own heading, between Briefing and Spotter", () => {
+  it("renders the readout, the warning, the iRating and the class under its own heading, between Briefing and Spotter", () => {
     const ids: string[] = CALLOUT_PI_GROUPS.map((g) => g.id);
     const at = ids.indexOf("closing-cars");
     const group = CALLOUT_PI_GROUPS[at];
@@ -240,6 +240,7 @@ describe("Closing Cars group (#1199)", () => {
       ["calloutEnabledClosingCarReadout", "Safety rating readout"],
       ["calloutEnabledClosingCarWarning", "Low safety rating warning"],
       ["calloutEnabledClosingCarIrating", "Add the driver's iRating"],
+      ["calloutEnabledClosingCarClassAhead", "Slower or faster class ahead"],
     ]);
   });
 });

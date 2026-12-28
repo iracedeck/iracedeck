@@ -84,6 +84,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): no number that is only a guess; a follow-up tied to its first call by id; refined by #1199.
 - `1199-closing-car-safety-rating.md` — **Closing car's rating** (#1199): refines #1119 — offered until heard, remembered by approach id; the side read live.
 - `1117-briefing-on-the-class-neighbors.md` — **Briefing on the class neighbors** (#1117): a clock in the catalog over offers from `race-model`; ratings said once through the shared record; the gate refuses a line whose every clause is empty.
+- `2064-class-of-car-ahead.md` — **Class of the car ahead** (#2064): refines #1199 — one function names the line due among three contracts; a case tells the gate what the script said.
 
 ## Lap times, sectors and corner names
 

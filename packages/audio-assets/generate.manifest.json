@@ -87008,6 +87008,70 @@
           "DM5MxPQr7d3MMGmq8s69"
         ]
       }
+    },
+    "voice/default/driver-rating/slower-car-ahead-01.mp3": {
+      "hash": "665ecc0ff5a7c3f8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Slower car ahead,",
+      "generatedAt": "2026-12-28T15:30:24.307Z",
+      "requestId": "3fXzR5crnxGFT9O2qBAQ"
+    },
+    "voice/default/driver-rating/faster-car-ahead-01.mp3": {
+      "hash": "2b4b18c3e30cb21d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car ahead,",
+      "generatedAt": "2026-12-28T15:30:25.193Z",
+      "requestId": "tq2SlGePDbhFs5sYFBN7"
+    },
+    "voice/default/driver-rating/slower-car-ahead-alone-01.mp3": {
+      "hash": "884df440b57b91a5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Slower car ahead.",
+      "generatedAt": "2026-12-28T15:30:26.109Z",
+      "requestId": "xFAUSX6huXD03e2gXuJI"
+    },
+    "voice/default/driver-rating/faster-car-ahead-alone-01.mp3": {
+      "hash": "cf20eb83dde8e471",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car ahead.",
+      "generatedAt": "2026-12-28T15:30:27.097Z",
+      "requestId": "spMoGTNxmiTvAujBLJ1g"
+    },
+    "voice/shawn/driver-rating/slower-car-ahead-01.mp3": {
+      "hash": "665ecc0ff5a7c3f8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Slower car ahead,",
+      "generatedAt": "2026-12-28T15:30:27.271Z",
+      "requestId": "3fXzR5crnxGFT9O2qBAQ"
+    },
+    "voice/shawn/driver-rating/faster-car-ahead-01.mp3": {
+      "hash": "2b4b18c3e30cb21d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car ahead,",
+      "generatedAt": "2026-12-28T15:30:27.299Z",
+      "requestId": "tq2SlGePDbhFs5sYFBN7"
+    },
+    "voice/shawn/driver-rating/slower-car-ahead-alone-01.mp3": {
+      "hash": "884df440b57b91a5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Slower car ahead.",
+      "generatedAt": "2026-12-28T15:30:27.326Z",
+      "requestId": "xFAUSX6huXD03e2gXuJI"
+    },
+    "voice/shawn/driver-rating/faster-car-ahead-alone-01.mp3": {
+      "hash": "cf20eb83dde8e471",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Faster car ahead.",
+      "generatedAt": "2026-12-28T15:30:27.360Z",
+      "requestId": "spMoGTNxmiTvAujBLJ1g"
     }
   }
 }
