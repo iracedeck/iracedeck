@@ -3,6 +3,8 @@
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 >
 > **Amended on 2026-12-27:** where they differ, *After the first online race* in `2026-12-22-issue-1973-cars-closing-on-you.md` goes before this spec: the warning starts below 1.95, there is no stronger line, and a car of another class gets a rating only ahead, while the player is catching it.
+>
+> **Amended on 2026-12-28 (#2164):** *Ratings are said once per session*, at the end, replaces the repeat after ten seconds away in *What ships* and decision 3.
 
 # Race Engineer: the licence and safety rating of a car closing on you
 
@@ -343,3 +345,22 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
 4. The trigger is the car directly ahead or behind on the road, in any class, lapped cars included, whose road gap to the player falls to 2.0 s. The pace car, spectators and AI cars are skipped. A Rookie 2.50 gets the plain readout.
 5. There is no time limit. A car announced once is not announced again until its road gap to the player has gone past 10 s, whatever the cause. The rule is per car, and nothing is shared with #1117.
 6. There are two opt-ins, both on by default under the Race Engineer master: the readout (2.5 and above) and the warning (below 2.5). The iRating's own, also on by default, came on 2026-12-25.
+
+## Amended on 2026-12-28: ratings are said once per session (#2164)
+
+Niklas, after a race: hearing the same ratings again and again for the same car gets annoying quickly, above all in a 24-hour race.
+
+- **Once per driver and session.** After a car's ratings have been said, the car gets no closing car line for the rest of the session, however often it goes away and comes back.
+- **A driver change counts as new.** A team car whose license or safety rating differs from the one last said is introduced again. That includes a driver who gets back in after a teammate's stint.
+- **A line that was not heard does not count.** The rules for a cut line stay as they are.
+- **The approach stays**, but only to tell the offers of one visit apart. It no longer allows a repeat.
+- **From 3.13, any line counts.** The call asks the shared record (#2110). If the briefing (#1117) has given the ratings, the readout is not said.
+- **The warning is a fact of its own in that record.** If the briefing gave the ratings of a driver below 1.95, the closing car call still warns once, without the figures: "Car behind, be careful with that car."
+
+Rejected: a time limit, such as once an hour, since the ratings do not change during a session; and repeating the warning on every approach, which is the same annoyance with fewer words.
+
+What a car of another class gets on a later approach is #2064's: its class, without ratings.
+
+**Sim boundary:** the rule is in `audio-scenarios`, which is sim-neutral. Nothing changes in an iRacing package.
+
+**Testing:** unit tests for a second approach, a new session, a driver change and a cut line. By hand in the harness: one car twice, then another car.
