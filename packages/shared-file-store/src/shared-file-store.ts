@@ -120,7 +120,11 @@ export interface SharedFileStoreOptions {
   pid?: number;
 }
 
-/** One entry's file, read when it was opened. */
+/**
+ * One entry's file, read when it was opened. Use it at once and open it again
+ * next time: after another identity of the entry was opened, a kept one would
+ * record into that identity's sections.
+ */
 export interface OpenSharedFile<Slots> {
   /**
    * `false` when the file exists but cannot be read right now (a lock, a
@@ -186,8 +190,11 @@ interface Entry<Identity, Head extends object, Sections extends object, Slots> {
   verifyPending: boolean;
   retryAttempt: number;
   timer?: ReturnType<typeof setTimeout>;
-  /** The sections whose unsaved records were held back: what `flushSync` offers once more. */
-  heldBack: Set<string>;
+  /**
+   * The sections the last merge held back. Their unsaved records stay dirty,
+   * so the next write or the shutdown flush offers them again.
+   */
+  heldBack: ReadonlySet<PropertyKey>;
   /** Once-warnings already given for this entry. */
   warned: Set<string>;
 }
@@ -288,8 +295,16 @@ export function createSharedFileStore<
     return slotsOf(entry).some((slot) => slot.dirty);
   }
 
+  /** Whether a save is due for any section: a record held back waits for the next one instead. */
+  function isSaveDue(entry: StoreEntry): boolean {
+    return sectionKeys.some((name) => entry.slots[name].dirty && !entry.heldBack.has(name));
+  }
+
+  /** After a write that left nothing to save but what was held back. */
   function clearDirty(entry: StoreEntry): void {
-    for (const slot of slotsOf(entry)) slot.dirty = false;
+    for (const name of sectionKeys) {
+      if (!entry.heldBack.has(name)) entry.slots[name].dirty = false;
+    }
   }
 
   function storedSection<K extends keyof Sections>(entry: StoreEntry, name: K): Sections[K] | undefined {
@@ -335,6 +350,7 @@ export function createSharedFileStore<
 
     entry.renamed = null;
     entry.newer = {};
+    entry.heldBack = new Set();
 
     switch (result.kind) {
       case "absent":
@@ -577,6 +593,7 @@ export function createSharedFileStore<
   /** The sections to write, what they gain, and whether one of them has a record not yet on disk. */
   function mergeSections(entry: StoreEntry): { sections: Partial<Sections>; missing: number; unsaved: boolean } {
     const sections: Partial<Sections> = {};
+    const heldBack = new Set<PropertyKey>();
     let missing = 0;
     let unsaved = false;
 
@@ -587,9 +604,13 @@ export function createSharedFileStore<
 
       if (merged.section !== undefined) sections[name] = merged.section;
 
+      if (merged.held) heldBack.add(name);
+
       missing += merged.missing;
       unsaved ||= merged.unsaved;
     }
+
+    entry.heldBack = heldBack;
 
     return { sections, missing, unsaved };
   }
@@ -598,23 +619,19 @@ export function createSharedFileStore<
   function mergeSection<K extends keyof Sections & string>(
     entry: StoreEntry,
     name: K,
-  ): { section: Sections[K] | undefined; missing: number; unsaved: boolean } {
+  ): { section: Sections[K] | undefined; missing: number; unsaved: boolean; held: boolean } {
     const slots: SectionSlots<Identity, Sections> = entry.slots;
     const slot = slots[name];
     const stored = storedSection(entry, name);
     const merged = slot.merge(stored);
 
     if (merged.held === undefined) {
-      entry.heldBack.delete(name);
-
-      return { ...merged, unsaved: slot.dirty };
+      return { section: merged.section, missing: merged.missing, unsaved: slot.dirty, held: false };
     }
-
-    if (slot.dirty) entry.heldBack.add(name);
 
     warnOnce(entry, `held:${name}:${merged.held.key}`, merged.held.message(entry.label));
 
-    return { section: stored, missing: 0, unsaved: false };
+    return { section: stored, missing: 0, unsaved: false, held: true };
   }
 
   function writeEntryOnce(entry: StoreEntry, mode: WriteMode): WriteOutcome | "changed" {
@@ -717,8 +734,10 @@ export function createSharedFileStore<
         arm(entry, debounceMs);
         break;
       case "unchanged":
-        // Unsaved here only when it belongs to a newer build's section or a held one, kept in memory.
+        // Unsaved here only when it belongs to a newer build's section, kept in memory, or a held one.
         clearDirty(entry);
+        // A held section may lack a record another process dropped. No timer: the shutdown flush looks again.
+        entry.verifyPending = entry.heldBack.size > 0;
         break;
       case "refused":
         // Kept in memory; a newer or foreign file is never written.
@@ -750,7 +769,7 @@ export function createSharedFileStore<
   function scheduleSave(entry: StoreEntry, slot: { dirty: boolean }): void {
     const nowMs = now().getTime();
 
-    if (!isDirty(entry)) entry.firstDirtyAt = nowMs;
+    if (!isSaveDue(entry)) entry.firstDirtyAt = nowMs;
 
     slot.dirty = true;
 
@@ -797,9 +816,7 @@ export function createSharedFileStore<
           entry.timer = undefined;
         }
 
-        // The last chance of a record that was held back: written if the hold has ended.
-        const verify = entry.verifyPending || entry.heldBack.size > 0;
-        const mode: WriteMode | undefined = isDirty(entry) ? "save" : verify ? "verify" : undefined;
+        const mode: WriteMode | undefined = isDirty(entry) ? "save" : entry.verifyPending ? "verify" : undefined;
 
         if (mode === undefined) continue;
 

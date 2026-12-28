@@ -269,6 +269,83 @@ describe("a held record at shutdown", () => {
   });
 });
 
+describe("a held record that has not been written", () => {
+  const locked = { ...list("x"), lockedBy: "b" };
+
+  function heldRecord(options: Partial<SharedFileStoreOptions> = {}): NotesStore {
+    put({ ...head, words: locked });
+
+    const store = makeStore(options);
+
+    add(store, "words", "a");
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+
+    return store;
+  }
+
+  it("sets a renamed file aside at shutdown, as any unsaved record does", () => {
+    const store = heldRecord();
+
+    put({ ...head, name: "old", words: list("x") });
+    store.flushSync();
+
+    expect(readdirSync(folder).some((name) => name.startsWith("topic_7.mismatch-"))).toBe(true);
+    expect(onDisk().words).toEqual(list("a"));
+  });
+
+  it("is still offered when a write failed and the hold came back in between", () => {
+    let refuse = false;
+    const io: PersistedFileIo = {
+      ...nodePersistedFileIo,
+      rename: (from, to) => {
+        if (refuse) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+
+        nodePersistedFileIo.rename(from, to);
+      },
+    };
+    const store = heldRecord({ io, retryDelaysMs: [100] });
+
+    put({ ...head, words: list("x") });
+    refuse = true;
+    add(store, "numbers", "1");
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    refuse = false;
+    put({ ...head, words: locked });
+    vi.advanceTimersByTime(100);
+    expect(onDisk()).toEqual({ ...head, words: locked, numbers: list("1") });
+
+    put({ ...head, words: list("x"), numbers: list("1") });
+    store.flushSync();
+    expect(onDisk().words).toEqual(list("x", "a"));
+    expect(messages("debug").some((message) => message.includes("had dropped"))).toBe(false);
+  });
+
+  it("does not make the next record's write come early", () => {
+    const store = heldRecord();
+
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_MAX_WAIT_MS);
+    add(store, "numbers", "1");
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS - 1);
+    expect(onDisk().numbers).toBeUndefined();
+    vi.advanceTimersByTime(1);
+    expect(onDisk().numbers).toEqual(list("1"));
+  });
+
+  it("is repaired at shutdown when another process dropped it and held the section", () => {
+    const store = makeStore();
+
+    add(store, "words", "a");
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    put({ ...head, words: locked });
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    expect(vi.getTimerCount()).toBe(0);
+    put({ ...head, words: list("x") });
+    store.flushSync();
+
+    expect(onDisk().words).toEqual(list("x", "a"));
+  });
+});
+
 describe("a file that is not used", () => {
   it("has a malformed section: set aside whole, and started afresh", () => {
     const text = JSON.stringify({ ...head, words: list("x"), numbers: { version: 1 } });
