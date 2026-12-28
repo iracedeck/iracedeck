@@ -75,6 +75,8 @@ const SCRIPTED_GROUPS_FLOOR = 29;
  * a resolver that went away, and the allowlist test below says so.
  */
 const VAR_DRIVEN_BASES: readonly { pattern: RegExp; resolver: string }[] = [
+  { pattern: /^driver-rating\/car-(ahead|behind)$/, resolver: "closingCar.side" },
+  { pattern: /^driver-rating\/license-[rdcba]$/, resolver: "closingCar.license" },
   { pattern: /^incidents\/points-\d+$/, resolver: "incident.points" },
   { pattern: /^pit-limiter\/unit-(kmh|mph)$/, resolver: "pitSpeed.limitUnit" },
   { pattern: /^session-start\/session-(practice|qualifying|race)$/, resolver: "sessionStart.sessionLine" },
