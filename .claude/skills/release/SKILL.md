@@ -29,17 +29,22 @@ What to get right:
 
 Rare, since a release branch takes its own fixes. It is a pull request from `master` into `release/<x.y>`, merged with a **merge commit** (#2113): `node scripts/merge-pr.mjs <pr>` picks that itself, and the gate refuses a squash. It needs green checks and no review, because `master` was reviewed on the way there; never ask CodeRabbit for one.
 
-The version numbers nearly always conflict, and nothing can be committed to `master` to solve that. So resolve on a branch with this exact name, which is how the gate knows it:
+Nearly always it needs a branch of its own, with this exact name, which is how the gate knows it. Either something conflicts, or git silently takes `master`'s version numbers: it does that without a conflict while the release branch has not changed its own since it was cut, and the *PR title and specs* check then refuses the pull request.
 
 ```bash
 git fetch origin
 git switch -c sync/master-into-<x.y> origin/release/<x.y>
-git merge --no-ff origin/master     # keep the release branch's versions
+git merge --no-ff --no-commit origin/master
+# resolve the conflicts, and give every version file the release branch's version back, conflict or not
+git diff --cached -G'"[Vv]ersion": ' --stat -- '*package.json' '*manifest.json'
+git commit
 pnpm install && pnpm build && pnpm test
 git push -u origin sync/master-into-<x.y>
 ```
 
-Its pull request into `release/<x.y>` gets an ordinary CodeRabbit review, since the resolution is new, and is merged the same way. After a later push ask `@coderabbitai full review`: the gate takes only a review of the head itself there.
+Its pull request into `release/<x.y>` gets an ordinary CodeRabbit review, since the resolution is new, and is merged the same way. After a later push ask `@coderabbitai full review`: the gate takes only a review of the head itself there. If CodeRabbit refuses it for having too many files, Niklas pushes the merge over `trunk` himself, as for a back-merge; no gate is loosened for it.
+
+A merge of one release branch into another keeps its history the same way, with a review.
 
 ## Releasing
 

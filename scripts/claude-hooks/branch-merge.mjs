@@ -12,6 +12,7 @@ import { MAIN_BRANCH } from "./lib.mjs";
 export const BACK_MERGE = "back-merge";
 export const SYNC = "sync";
 export const RESOLVED_SYNC = "resolved-sync";
+export const RELEASE_MERGE = "release-merge";
 
 const RELEASE_PREFIX = "release/";
 const SYNC_PREFIX = `sync/${MAIN_BRANCH}-into-`;
@@ -33,11 +34,13 @@ export const syncBranchFor = (releaseBranch) => SYNC_PREFIX + releaseBranch.slic
  * - `back-merge`: a release branch into `master`. Never merged as a pull request.
  * - `sync`: `master` itself into a release branch.
  * - `resolved-sync`: the same with its conflicts resolved, on {@link syncBranchFor}'s branch.
+ * - `release-merge`: one release branch into another.
  */
 export function branchMergeKind({ headRefName: head, baseRefName: base, isCrossRepository }) {
   if (isCrossRepository !== false) return undefined;
   if (base === MAIN_BRANCH) return isReleaseBranch(head) ? BACK_MERGE : undefined;
   if (!isReleaseBranch(base)) return undefined;
   if (head === MAIN_BRANCH) return SYNC;
+  if (isReleaseBranch(head)) return RELEASE_MERGE;
   return head === syncBranchFor(base) ? RESOLVED_SYNC : undefined;
 }

@@ -8,7 +8,7 @@
  * rule's entry, in its place in the rule order, and delegates to
  * {@link mergeGateVerdict}; `post-bash.mjs` reads its trigger, {@link firstMerge}.
  */
-import { BACK_MERGE, branchMergeKind, SYNC, syncBranchFor } from "./branch-merge.mjs";
+import { BACK_MERGE, branchMergeKind, RESOLVED_SYNC, SYNC, syncBranchFor } from "./branch-merge.mjs";
 import { FULL_SHA, rangeChain, readSummary } from "./coderabbit-summary.mjs";
 import { frontmatterChanged, hasConfigFrontmatter, isNoReviewPath, NO_REVIEW_PATHS } from "./no-review-paths.mjs";
 import { assignedGhRepo, HOME_REPO, isHomeRepo, mergeRepo, repoOfUrl } from "./rules-post.mjs";
@@ -81,6 +81,8 @@ const newestReview = (reviews) => reviews.reduce((a, b) => ((b.submittedAt ?? ""
 export const MERGE_GATE_CHECK = "Merge gate";
 export const MERGE_GATE_JOB = "Judge the review";
 export const MERGE_GATE_SIGNAL = "Signal the merge gate";
+/** The job of `pr-rules.yml`, which runs on a pull request alone and never on a push. */
+export const PR_RULES_JOB = "PR title and specs";
 /** What this gate never waits for: it judges the same itself, and a job that failed once stays red beside a later pass. */
 const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL]);
 
@@ -807,14 +809,17 @@ export function mergeGateVerdict(c, ctx) {
   const squash = flag("--squash", "-s");
   const rebase = flag("--rebase", "-r");
   const regular = flag("--merge", "-m");
-  // A sync keeps `master`'s history (#1820, #2113): a rebase rewrites its
+  // It keeps the source's history (#1820, #2113): a rebase rewrites its
   // commits as surely as a squash flattens them, and a merge naming no method
   // leaves it to gh, which refuses or prompts, so only `--merge` passes.
   if (kind && (squash || rebase))
-    problems.push("a sync into a release branch is a regular merge (--merge), never a squash or a rebase");
-  else if (kind && !regular) problems.push("a sync into a release branch is a regular merge: add `--merge`");
+    problems.push("a branch merge into a release branch is a regular merge (--merge), never a squash or a rebase");
+  else if (kind && !regular) problems.push("a branch merge into a release branch is a regular merge: add `--merge`");
   if (!kind && !squash) problems.push("feature/fix PRs are squash-merged (--squash)");
   if (!kind && (regular || rebase)) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
+  // The source lives on: `master`, or a release branch.
+  if (kind && kind !== RESOLVED_SYNC && flag("--delete-branch", "-d"))
+    problems.push(`\`--delete-branch\` would delete \`${pr.headRefName}\`, so leave it out`);
   // Every verdict below is about the head gh reported, read before the command
   // runs, so every merge carries that head as its pin (#1820): a push between
   // the read and the merge then makes gh refuse rather than merge a head no
@@ -847,6 +852,11 @@ export function mergeGateVerdict(c, ctx) {
   const pending = rollup.filter((x) => classifyCheck(x) === "pending").map(checkName);
   const bad = rollup.filter((x) => classifyCheck(x) !== "pending" && classifyCheck(x) !== "ok").map(checkName);
   if (rollup.length === 0) problems.push("no checks reported at all");
+  // `master`'s own push already left green checks on a sync's head, and a pull request that conflicts gets no run.
+  else if (kind === SYNC && !rollup.some((x) => checkName(x) === PR_RULES_JOB))
+    problems.push(
+      `no check has run on the merge itself, only on \`${pr.headRefName}\` ("${PR_RULES_JOB}" is missing): wait for it, or, where GitHub started none because the pull request had conflicts, merge \`${syncBranchFor(pr.baseRefName)}\` instead (the \`release\` skill)`,
+    );
   if (pending.length) problems.push(`checks still pending: ${pending.join(", ")}`);
   if (bad.length) problems.push(`checks not green: ${bad.join(", ")}`);
   if (pr.mergeStateStatus === "DIRTY" || (pr.mergeStateStatus === "BLOCKED" && !unapproved))

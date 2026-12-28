@@ -378,6 +378,18 @@ describe("post-bash.mjs acts on iracedeck/iracedeck only (#1527)", { timeout: 30
       "api graphql": boardItem("In progress"),
     });
 
+    it("moves no card for a branch merge, whatever issue its title names (#2113)", () => {
+      const replies = merged("https://github.com/iracedeck/iracedeck/pull/1529", [], "chore: sync 3.12 (#1527)");
+      Object.assign(replies["pr view"], {
+        headRefName: "sync/master-into-3.12",
+        baseRefName: "release/3.12",
+        isCrossRepository: false,
+      });
+      const { note, calls } = fireWithGh("gh pr merge 1529 --merge", replies);
+      expect(note).toContain("PR #1529 merged a branch into release/3.12: no Roadmap card moves.");
+      expect(graphqlFor(calls)).toEqual([]);
+    });
+
     it("moves the closing issues of iracedeck/iracedeck and names the others — the positive control", () => {
       const { note, calls } = fireWithGh(
         "gh pr merge 1529 --squash",
