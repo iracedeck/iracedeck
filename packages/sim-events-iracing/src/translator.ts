@@ -69,6 +69,7 @@ import { readPairGap, type StandingsNeighbors } from "@iracedeck/race-model";
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
+  createPitZoneMemory,
   type FuelHistoryIdentity,
   type FuelLapsLoader,
   lastZoneEntryPace,
@@ -78,6 +79,8 @@ import {
   type PitLaneLandmarksLoader,
   type PitLaneResolvedLandmark,
   type PitLaneTrackIdentity,
+  type PitZoneLoader,
+  type PitZoneMemory,
   resolveCornerMarkers,
   resolvePitLaneLandmarks,
 } from "@iracedeck/track-data";
@@ -165,7 +168,7 @@ import { diffPitSpeeding } from "./diff/pit-speeding.js";
 import { diffPitStatus } from "./diff/pit-status.js";
 import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
 import { diffPitStopSummary } from "./diff/pit-stop-summary.js";
-import { createPitZoneClips, type PitZoneClips, recordPitZoneClips } from "./diff/pit-zone-clips.js";
+import { diffPitZoneClips, seedPitZoneMemory } from "./diff/pit-zone-clips.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
 import { diffRaceDistance } from "./diff/race-distance.js";
 import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
@@ -276,7 +279,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 88 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 90 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -483,12 +486,16 @@ type TranslatorInstance = {
    * unwritten samples.
    */
   pitLaneLearner: PitLaneLandmarkLearner;
-  /** Whether the racing line clips this track's approach zone, learned since the connect (#1728, `diff/pit-zone-clips.ts`). */
-  pitZoneClips: PitZoneClips;
+  /**
+   * Whether the racing line clips this track's approach zone: learned since the
+   * connect (#1728, `diff/pit-zone-clips.ts`), or known from the track's file
+   * (#2067), which {@link loadPitZone} reads.
+   */
+  pitZone: PitZoneMemory;
   /**
    * How the player usually drives past the pit entry of this track in this car
    * (#2066, `diff/pit-entry-pace.ts`). Instance-level — NOT `TranslatorState` —
-   * like {@link pitZoneClips}: a practice teaches the race after it.
+   * like {@link pitZone}: a practice teaches the race after it.
    */
   pitEntryPace: PitEntryPaceMemory;
   /**
@@ -546,6 +553,8 @@ type TranslatorInstance = {
   } | null;
   /** The store's loader the fuel history is seeded from (issue #1081); `null` when none was given (start empty). */
   loadFuelLaps: FuelLapsLoader | null;
+  /** The store's loader of the track's pit-zone clips (issue #2067); `null` when none was given (each connection learns them). */
+  loadPitZone: PitZoneLoader | null;
   /** The store's loader the learner is seeded from (issue #1112); `null` when none was given (learn from empty). */
   loadPitLaneLandmarks: PitLaneLandmarksLoader | null;
   /** Scoped logger for the pit-lane landmark edge diagnostics (issue #1112), all at debug. */
@@ -772,6 +781,14 @@ export type SimEventsIracingOptions = SimEventsIracingSettingsOptions & {
    */
   loadFuelLaps?: FuelLapsLoader;
   /**
+   * The same store's reader of the cars seen clipping a track's pit approach
+   * zone (issue #2067); `pitLane.zoneClipped` is how they get there. Called
+   * from a live tick, once per track and connection. A throw or a `null` leaves
+   * the zone to be learned again. Default: no loader, so every connection
+   * learns it.
+   */
+  loadPitZone?: PitZoneLoader;
+  /**
    * Run the rejoin detector (issue #1113): the `trafficRejoin` platform flag,
    * which no setting backs. The rejoin warnings do not ship (the spec's fourth
    * amendment, 2026-11-21): every plugin's committed `platform-features.json`
@@ -887,11 +904,12 @@ export function initializeSimEventsIracing(
     freshConnectReplaySkipLogged: false,
     fuelLaps: createFuelLapTracker(),
     pitLaneLearner: createPitLaneLandmarkLearner(),
-    pitZoneClips: createPitZoneClips(),
+    pitZone: createPitZoneMemory(),
     pitEntryPace: createPitEntryPaceMemory(),
     pitLaneTrackMemo: null,
     fuelHistoryMemo: null,
     loadFuelLaps: options.loadFuelLaps ?? null,
+    loadPitZone: options.loadPitZone ?? null,
     trafficClassMemo: null,
     sessionDescriptorMemo: null,
     loadPitLaneLandmarks: options.loadPitLaneLandmarks ?? null,
@@ -3466,7 +3484,7 @@ function handleDisconnect(self: TranslatorInstance): void {
   // on the first live tick after a reconnect.
   self.pitLaneLearner = createPitLaneLandmarkLearner();
   // The next connection may be at another track.
-  self.pitZoneClips = createPitZoneClips();
+  self.pitZone = createPitZoneMemory();
   self.pitEntryPace = createPitEntryPaceMemory();
   self.pitLaneTrackMemo = null;
   self.fuelHistoryMemo = null;
@@ -4420,7 +4438,7 @@ function handleLiveSteps(
       approach: self.state.pitApproach,
       learner: self.pitLaneLearner,
       trackLengthM: trackLengthMeters,
-      zoneClipped: self.pitZoneClips.clipped,
+      zoneClipped: self.pitZone.clipped,
       firstRacingLapDone,
       now,
     }),
@@ -4644,6 +4662,12 @@ function handleLiveSteps(
   );
   steps.run("seedPitLaneLandmarkLearner", () =>
     seedPitLaneLandmarkLearner(self.pitLaneLearner, pitLaneTrack, self.loadPitLaneLandmarks, now, self.logger),
+  );
+  // The same track's stored pit-zone clips (#2067), once per track and
+  // connection, and on the same back-off. What it settles is what
+  // `readPitEntrySigns` is told from the next tick on.
+  steps.run("seedPitZoneMemory", () =>
+    seedPitZoneMemory(self.pitZone, pitLaneTrack, self.loadPitZone, now, self.logger),
   );
   steps.live("diffPitLaneLandmarks", pending, () =>
     diffPitLaneLandmarks(
@@ -5095,31 +5119,24 @@ function handleOrderSteps(
   // that edge would be lost. Directly before `diffOpponentPit`, its first
   // reader. Its seed tick and a throw hand on `null`, never a stale view; a
   // throw leaves the baseline for the next tick, which then sees the edge.
-  // The cars it saw clip the approach zone are what `diffPitApproach` is told
-  // from the next tick on (#1728).
-  const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () => {
-    const view = stepCarPitPlaces(
-      self.state.carPitPlace,
-      telemetry,
-      trackLengthMeters,
-      firstRacingLapDone,
-      steps.runUnit,
-    );
-
-    if (view !== null) {
-      const trackId = resolvePitLaneTrackMemoised(self, sessionInfo)?.trackId ?? null;
-
-      recordPitZoneClips(
-        self.pitZoneClips,
-        view.clipped,
+  const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () =>
+    stepCarPitPlaces(self.state.carPitPlace, telemetry, trackLengthMeters, firstRacingLapDone, now, steps.runUnit),
+  );
+  // The cars it saw clip the approach zone (#1728), which `diffPitApproach` is
+  // told from the next tick on, and the store for the next visit (#2067).
+  steps.live("diffPitZoneClips", pending, () =>
+    diffPitZoneClips(
+      self.pitZone,
+      carPitPlaces?.clipped ?? [],
+      {
         playerCarIdx,
-        trackId,
-        lastZoneEntryPace(self.pitEntryPace.pace),
-      );
-    }
-
-    return view;
-  });
+        subSessionId: readSubSessionId(sessionInfo),
+        sessionNum: telemetry.SessionNum ?? null,
+        playerPace: lastZoneEntryPace(self.pitEntryPace.pace),
+      },
+      emit,
+    ),
+  );
 
   // Opponent pit entries (issue #622) — consumes the same canonical frozen
   // order as diffOvertakes on the same tick, and the tracker's view above for

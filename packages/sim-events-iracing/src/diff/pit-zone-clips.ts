@@ -1,72 +1,95 @@
 /**
- * Whether the racing line runs through this track's pit approach zone, learned
- * from the cars that drive it (issue #1728).
+ * The cars driving through this track's pit approach zone and back onto the
+ * track (issues #1728, #2067): iRacing's half, which names the clips, publishes
+ * the ones to save and logs the load. What they add up to, for the session and
+ * for the next visit, is track-data's (`pit-zone-memory.ts` there).
  *
- * At most tracks a car in the zone is on its way into the pits, so the player's
- * entry can be called at the zone's edge, early enough for its limiter reminder
- * to help. At a few (Oran Park) the racing line clips the zone, and the call has
- * to wait for its confirmation (`pit-approach-episode.ts`). Nothing in the
- * telemetry says which kind a track is, but a clip does: a car whose approach
- * ended back on the track and that then stayed out of the pits, as the
- * pit-place tracker sees it
- * (`CarPitPlaceTick.clipped`).
+ * Which car clipped it comes from the pit-place tracker
+ * (`CarPitPlaceTick.clipped`), which never names one that came into the zone
+ * before the player had completed the first racing lap (#2066).
  *
- * One clip by the player settles it, since that is the call it would repeat,
- * unless they came into the zone well below their usual speed there: that was a
- * mistake, not the racing line (#2066). Nor does any car's before the player has
- * completed the first racing lap, which `stepCarPitPlaces` never names.
- * Another car's may be a driver who changed their mind, so those count from
- * {@link PIT_ZONE_CLIP_RIVALS} different cars on. Once settled it stays so until
- * the disconnect or another track: the memory lives on the translator, not in
- * `TranslatorState`, so a session change and a replay glance keep it. It is not
- * saved.
+ * The memory lives on the translator, not in `TranslatorState`, so a session
+ * change and a replay glance keep it; a disconnect empties it, and another
+ * track or length does in `loadPitZoneMemory`.
  */
-import type { PitZoneEntryPace } from "@iracedeck/track-data";
+import type { SimEventName } from "@iracedeck/event-bus";
+import type { ILogger } from "@iracedeck/logger";
+import {
+  loadPitZoneMemory,
+  type PitLaneTrackIdentity,
+  type PitZoneClip,
+  type PitZoneEntryPace,
+  type PitZoneLoader,
+  type PitZoneMemory,
+  recordPitZoneClips,
+} from "@iracedeck/track-data";
 
-/** How many different cars other than the player must clip the zone before it counts as clipped. */
-export const PIT_ZONE_CLIP_RIVALS = 2;
+import type { PitZoneClipSeen } from "./car-pit-place.js";
+import type { EmitFn } from "./types.js";
 
-/** The cars seen clipping the zone of one track since the connect. */
-export type PitZoneClips = {
-  /** The track it was learned at (`WeekendInfo.TrackID`); `null` until one is known. */
-  trackId: number | null;
-  /** Whether the racing line is known to run through the zone. */
-  clipped: boolean;
-  /** The cars other than the player seen clipping it (carIdx), until {@link clipped} is settled. */
-  rivals: number[];
-};
+/** The events {@link diffPitZoneClips} emits (issue #2067): its emitter's type, and its row in `TICK_ORDER`. */
+export const PIT_ZONE_CLIPS_EVENTS = ["pitLane.zoneClipped"] as const satisfies readonly SimEventName[];
 
-/** Nothing seen: a new connection. */
-export function createPitZoneClips(): PitZoneClips {
-  return { trackId: null, clipped: false, rivals: [] };
+/** Load the stored clips of the track in session, and log what came of it. A no-op on the usual tick. */
+export function seedPitZoneMemory(
+  memory: PitZoneMemory,
+  track: PitLaneTrackIdentity | null,
+  loader: PitZoneLoader | null,
+  now: number,
+  logger: ILogger,
+): void {
+  const outcome = loadPitZoneMemory(memory, track, loader, now);
+
+  if (outcome.kind === "kept" || track === null) return;
+
+  const what = `Pit approach zone: the stored clips for track ${track.trackId}`;
+
+  if (outcome.kind === "unavailable") {
+    const message = `${what} cannot be read yet (attempt ${outcome.attempt}); retrying in ${Math.round(outcome.retryInMs / 1000)} s`;
+
+    if (outcome.attempt === 1) logger.warn(message);
+    else logger.debug(message);
+  } else if (outcome.kind === "threw") {
+    logger.warn(`${what} could not be loaded (${String(outcome.error)}); starting without them`);
+  } else {
+    logger.debug(
+      `${what}: ${outcome.clips}; the racing line ${outcome.known ? "runs" : "is not known to run"} through the zone`,
+    );
+  }
 }
 
-/**
- * Take in the cars that clipped the zone on this tick. Safe to run twice on a
- * tick. A `trackId` other than the one it holds starts it over; `null` (session
- * info not loaded) keeps it.
- *
- * @param playerPace - How the player's speed on entering the zone compared with their usual one (`lastZoneEntryPace`)
- */
-export function recordPitZoneClips(
-  memory: PitZoneClips,
-  clipped: readonly number[],
-  playerCarIdx: number,
-  trackId: number | null,
-  playerPace: PitZoneEntryPace,
+/** The session and the player, as {@link diffPitZoneClips} reads them off the tick. */
+export type PitZoneClipContext = {
+  playerCarIdx: number;
+  /** `readSubSessionId`'s answer; `null`, unreadable, saves nothing. */
+  subSessionId: number | null;
+  /** `SessionNum`; `null`, unreadable, saves nothing. */
+  sessionNum: number | null;
+  /** How the player's speed on entering the zone compared with their usual one (`lastZoneEntryPace`). */
+  playerPace: PitZoneEntryPace;
+};
+
+/** Take in the cars seen clipping the zone on this tick, and publish each clip the track's file should have. */
+export function diffPitZoneClips(
+  memory: PitZoneMemory,
+  seen: readonly PitZoneClipSeen[],
+  { playerCarIdx, subSessionId, sessionNum, playerPace }: PitZoneClipContext,
+  emit: EmitFn<(typeof PIT_ZONE_CLIPS_EVENTS)[number]>,
 ): void {
-  if (trackId !== null && trackId !== memory.trackId) {
-    if (memory.trackId !== null) Object.assign(memory, createPitZoneClips());
+  if (seen.length === 0) return;
 
-    memory.trackId = trackId;
+  // A value that could not be read makes a clip that settles the session and is not saved.
+  const clips = seen.map(({ carIdx, lap, leftAt }): PitZoneClip => ({
+    by: carIdx === playerCarIdx ? "player" : "other",
+    subSessionId: subSessionId ?? Number.NaN,
+    sessionNum: sessionNum ?? Number.NaN,
+    carIdx,
+    lap: lap ?? Number.NaN,
+    at: new Date(leftAt).toISOString(),
+  }));
+
+  for (const clip of recordPitZoneClips(memory, clips, playerPace)) {
+    // Set by the load, without which no clip is accepted.
+    if (memory.track !== null) emit({ event: "pitLane.zoneClipped", data: { track: { ...memory.track }, clip } });
   }
-
-  if (memory.clipped) return;
-
-  for (const carIdx of clipped) {
-    if (carIdx !== playerCarIdx && !memory.rivals.includes(carIdx)) memory.rivals.push(carIdx);
-  }
-
-  memory.clipped =
-    (clipped.includes(playerCarIdx) && playerPace !== "slow") || memory.rivals.length >= PIT_ZONE_CLIP_RIVALS;
 }
