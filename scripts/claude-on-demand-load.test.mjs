@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // The on-demand half of the instruction budget (#1745). `claude-rules-frontmatter.test.mjs`
 // bounds what loads in every session; this bounds what a task loads on top of it when it
@@ -164,17 +164,24 @@ const listing = (parts) => parts.map((p) => `${p.name} (${p.size})`).join(", ");
 const packages = [...new Set(packageFiles.map((f) => f.split("/")[1]))];
 
 describe("on-demand instruction load", () => {
+  let raceEngineer;
+  let loads;
+  beforeAll(() => {
+    raceEngineer = heaviestSourceFile(RACE_ENGINEER_PACKAGE);
+    loads = new Map(packages.map((pkg) => [pkg, packageLoad(pkg)]));
+  }, 60_000);
+
   it("can see its inputs", () => {
     // Positive control: the matcher and the walk must find the Race Engineer rules, or every
     // bound below would pass on an empty sum.
-    const names = heaviestSourceFile(RACE_ENGINEER_PACKAGE).parts.map((p) => p.name);
+    const names = raceEngineer.parts.map((p) => p.name);
     expect(names).toContain("race-engineer-callouts.md");
     expect(names).toContain(`packages/${RACE_ENGINEER_PACKAGE}/CLAUDE.md`);
-    expect(packageLoad(ACTIONS_PACKAGE).parts.map((p) => p.name)).toContain("stream-deck-actions.md");
+    expect(loads.get(ACTIONS_PACKAGE).parts.map((p) => p.name)).toContain("stream-deck-actions.md");
   });
 
   it(`keeps what one Race Engineer source file loads within ${RACE_ENGINEER_LIMIT} chars`, () => {
-    const { file, total, parts } = heaviestSourceFile(RACE_ENGINEER_PACKAGE);
+    const { file, total, parts } = raceEngineer;
     console.info(`Race Engineer on-demand instructions: ${total} of ${RACE_ENGINEER_LIMIT} chars (${file})`);
     expect(
       total,
@@ -183,14 +190,14 @@ describe("on-demand instruction load", () => {
   });
 
   it(`keeps ${ACTIONS_PACKAGE} from growing past ${ACTIONS_LIMIT} chars`, () => {
-    const report = packages
-      .map((pkg) => ({ pkg, total: packageLoad(pkg).total }))
+    const report = [...loads]
+      .map(([pkg, { total }]) => ({ pkg, total }))
       .sort((a, b) => b.total - a.total)
       .map((r) => `${r.pkg} ${r.total}`)
       .join(", ");
     // Logged so the cost stays visible (`--reporter=verbose` shows it on a pass).
     console.info(`on-demand instructions per package: ${report}`);
-    const { total, parts } = packageLoad(ACTIONS_PACKAGE);
+    const { total, parts } = loads.get(ACTIONS_PACKAGE);
     expect(
       total,
       `${ACTIONS_PACKAGE} loads ${total} chars, over ${ACTIONS_LIMIT}: ${listing(parts)}`,

@@ -6,7 +6,7 @@ Where iRaceDeck's own files live and how they are written (#1741): the atomic re
 
 - **Ownership.** While the discipline lived in the settings store, the replay and track stores borrowed one store's internals and kept their own copies, and one drifted: the replay store's identical-aside check never got #1036's unreadable-aside guard. In a leaf every store is one consumer, and a fix lands where all of them read.
 - **Dependency weight.** `settings` pulls in the callout registry, the voice-pack grammar, `zod` and `semver`. A store that only writes a file atomically, or finds `%LOCALAPPDATA%`, takes none of that; with the path helpers here too, replay-store and track-store depend on no part of `settings`.
-- **The `xhigh` surface stays visible.** Every decision in `preserveAside` and the atomic write is a decision about whether a user's file is written over, so the package is named in the `review` skill's `xhigh` row.
+- **The `xhigh` surface stays visible.** Every decision in `preserveAside` and the atomic write is a decision about whether a user's file is written over, so the package is named in the `review-process` skill's `xhigh` row.
 
 Not `logger` (its `./file-sink` writes logs, not stores), and never `fetch-utils` or `app-constants`, which the Property Inspector bundle takes and which must not import `node:*`. `settings` does not re-export any of these names: import them from here only.
 

@@ -549,7 +549,7 @@ export const rules = [
     occurrence: true,
     test: (c) =>
       has(c, CODE_REVIEW_FIX) &&
-      "Never run /code-review with --fix: findings are candidates, not verdicts, and one bare run wrote eight files into master. Report only; apply verified findings by hand (.claude/skills/review/SKILL.md).",
+      "Never run /code-review with --fix: findings are candidates, not verdicts, and one bare run wrote eight files into master. Report only; apply verified findings by hand (.claude/skills/review-process/SKILL.md).",
   },
   {
     // Only a tag push asks. The plain push and `gh pr create` asks were dropped

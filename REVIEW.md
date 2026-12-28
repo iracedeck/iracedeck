@@ -1,6 +1,6 @@
 # What a review checks
 
-For whoever reviews a change here: `/code-review` and CodeRabbit. How a review is run, and at which level, is the `review` skill.
+For whoever reviews a change here: `/code-review` and CodeRabbit. How a review is run, and at which level, is the `review-process` skill.
 
 ## Check on every change
 
@@ -25,7 +25,7 @@ Worst first:
 
 - Formatting, import order and lint style: Prettier and ESLint own them.
 - Type errors: `pnpm typecheck` runs on every pull request.
-- Generated files, committed as their generator writes them: `packages/icons/preview/`, `icon-defaults.json`, `action-comms.json`, `pack-reference.json`, `pnpm-lock.yaml`. A stale one fails a test.
+- Generated files, committed as their generator writes them: `packages/icons/preview/`, `icon-defaults.json`, `action-comms.json`, `pack-reference.json`. A stale one fails a test. Not `pnpm-lock.yaml`: a changed resolution or integrity value with no manifest change behind it is a finding.
 - `as any` in a test, which is the repository's declared exception.
 - A choice that a spec, a rule or a comment outside the change says is deliberate.
 - A problem the change neither introduced nor touched.

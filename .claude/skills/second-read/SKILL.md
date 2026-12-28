@@ -32,7 +32,7 @@ The list is a judgement, not a path filter: a comment edit under `scripts/` does
    - **narrow, and it holds** — fix it on the branch when the fix is small and inside the change's scope; otherwise propose an issue (`file-issue` skill; it is filed once Niklas approves), or decline it with the reason;
    - **does not hold** — if the reviewer will raise the same class again, add a non-finding line to `learnings.md`.
 
-   Whoever wrote the code does not decline its findings alone: every "decline", "does not hold" and "file an issue" (a held finding left unfixed on the branch) first goes to a fresh judge, as the `review` skill says (the brief is in the `issue-lead` skill, step 7), and an overruled one is fixed, unless the ruling contradicts a decision a spec or rule file records, which goes to the PO (or, outside the agent team, is settled by the thorough option) with both. Add a `learnings.md` non-finding only for one the judge upheld.
+   Whoever wrote the code does not decline its findings alone: every "decline", "does not hold" and "file an issue" (a held finding left unfixed on the branch) first goes to a fresh judge, as the `review-process` skill says (the brief is in the `issue-lead` skill, step 7), and an overruled one is fixed, unless the ruling contradicts a decision a spec or rule file records, which goes to the PO (or, outside the agent team, is settled by the thorough option) with both. Add a `learnings.md` non-finding only for one the judge upheld.
 6. Tell the maintainer the tally and anything that needs a decision. Never forward the raw report.
 7. Put one line in the PR body: `Second read: N raised, H held — A fixed, F filed, D declined.` `H` counts every finding whose mechanism was real, whatever was then done with it; it is the number the ten-run check reads.
 
@@ -126,7 +126,7 @@ A run that teaches nothing adds nothing. Keep it short enough to read in a minut
 After ten runs on real branches, add up `H` from the PR bodies' tally lines. If it is zero, the step is removed, in every place that names it:
 
 - this directory;
-- `.claude/skills/review/SKILL.md` — the section *The second read* and its clause in the last sentence of rule 4 in *How reviews are staged inside an issue*;
+- `.claude/skills/review-process/SKILL.md` — the section *The second read* and its clause in the last sentence of rule 4 in *How reviews are staged inside an issue*;
 - `.claude/rules/issue-workflow.md` — the second-read clause in the step 7 row;
 - `.claude/skills/issue-lead/gates.md` — the second-read sentences under *(7)*;
 - `.claude/skills/issue-lead/SKILL.md` — item 2 of step 7, the count of rounds in item 4, the `second read` source in its judged-declines line and the second-read tally line in step 9's PR body.

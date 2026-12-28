@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // The core only points: a step names a skill, a skill names the file beside it, a rule names
 // another rule (#2112). A pointer to a file that moved sends a session nowhere, in silence, so
-// every Markdown file, repository script and skill an instruction file names has to exist.
+// every Markdown page, repository script and skill an instruction file names has to exist.
 
 const repoRoot = join(import.meta.dirname, "..");
 
@@ -37,10 +37,13 @@ const EXAMPLES = new Set([
 // Skills Claude Code or a plugin brings.
 const SKILLS_ELSEWHERE = new Set(["/code-review", "artifact-design"]);
 
+// Where a path may start: the repository, or a root the prose leaves out (a package by its folder,
+// a file of the website, a page of the site).
+const ROOTS = ["", "packages", "packages/website", "packages/website/src/content/docs"];
+
 /** Whether `target`, as written in `from`, names a file of this repository. */
 function resolves(from, target) {
-  if (target.includes("/"))
-    return [target, posix.join(posix.dirname(from), target)].some((p) => known.has(posix.normalize(p)));
+  if (target.includes("/")) return [...ROOTS, posix.dirname(from)].some((root) => known.has(posix.join(root, target)));
   // A bare name: the prose around it says where, so any file of that name will do.
   return markdownNames.has(target);
 }
@@ -53,11 +56,10 @@ function danglingIn(from, text) {
     const target = raw.replace(/^@/, "");
     // A glob, a placeholder, a command or a URL names no one file.
     if (/[*<>{}\s$:…]/.test(target)) continue;
-    const inInstructions = /^\.claude\/[^ ]+\.md$/.test(target);
     const isBareName = /^[^/.][^/]*\.md$/.test(target);
+    const isPagePath = /^[^/].*\/[^/]+\.mdx?$/.test(target);
     const isScript = /^scripts\/[^ ]+\.mjs$/.test(target);
-    if ((inInstructions || isBareName || isScript) && !EXAMPLES.has(target) && !resolves(from, target))
-      found.push(target);
+    if ((isPagePath || isBareName || isScript) && !EXAMPLES.has(target) && !resolves(from, target)) found.push(target);
   }
   for (const [, name] of prose.matchAll(/`([a-z/][a-z0-9-]*)`(?: |-)skill\b/g))
     if (!skills.has(name) && !SKILLS_ELSEWHERE.has(name)) found.push(`${name} skill`);
@@ -65,15 +67,19 @@ function danglingIn(from, text) {
 }
 
 describe("what the instruction files point at", () => {
+  let dangling;
+  beforeAll(() => {
+    dangling = instructionFiles.flatMap((f) =>
+      danglingIn(f, readFileSync(join(repoRoot, f), "utf8").replace(/\r\n/g, "\n")).map((t) => `${f}: ${t}`),
+    );
+  }, 60_000);
+
   it("can see its inputs", () => {
     expect(instructionFiles).toEqual(expect.arrayContaining([".claude/CLAUDE.md", "REVIEW.md"]));
-    expect(skills.has("review")).toBe(true);
+    expect(skills.has("review-process")).toBe(true);
   });
 
   it("exists", () => {
-    const dangling = instructionFiles.flatMap((f) =>
-      danglingIn(f, readFileSync(join(repoRoot, f), "utf8").replace(/\r\n/g, "\n")).map((t) => `${f}: ${t}`),
-    );
     expect(dangling).toEqual([]);
   });
 
@@ -84,7 +90,8 @@ describe("what the instruction files point at", () => {
       ".claude/rules/gone.md",
       "scripts/gone.mjs",
     ]);
-    expect(danglingIn(from, "the `gone` skill, the `review` skill")).toEqual(["gone skill"]);
+    expect(danglingIn(from, "the `gone` skill, the `review-process` skill")).toEqual(["gone skill"]);
+    expect(danglingIn(from, "read `docs/gone.md` and `docs/PRODUCT.md`")).toEqual(["docs/gone.md"]);
     expect(danglingIn(from, "`gates.md`, `testing.md`, `specs/<n>.md`, `**/*.md`")).toEqual([]);
   });
 });

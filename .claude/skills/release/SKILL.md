@@ -1,6 +1,6 @@
 ---
 name: release
-description: Use when cutting a release, back-merging a release branch into master, or syncing master and a release branch: the facts that are easy to get wrong, and the steps nothing automates.
+description: Use when cutting a release, back-merging a release branch into master, or syncing master and a release branch. Holds the facts that are easy to get wrong, and the steps nothing automates.
 ---
 
 # Releases and release branches

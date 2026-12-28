@@ -630,7 +630,7 @@ function adminVerdict(pr, ctx, isBackMerge, dir) {
   const at = `PR #${pr.number} at ${head.slice(0, 9)}`;
   if (pr.reviewDecision === "CHANGES_REQUESTED")
     return `Not merging ${at}: a review asked for changes (CHANGES_REQUESTED), which \`--admin\` never passes.`;
-  const list = `${NO_REVIEW_PATHS.join(", ")}; .claude/skills/review/SKILL.md, "PRs that skip CodeRabbit"`;
+  const list = `${NO_REVIEW_PATHS.join(", ")}; .claude/skills/review-process/SKILL.md, "PRs that skip CodeRabbit"`;
   const q = adminQualifies(pr, ctx, isBackMerge, dir);
   if (!q.ok) {
     if (pr.mergeStateStatus === "BLOCKED")

@@ -5,14 +5,14 @@
 ```bash
 pnpm install
 pnpm build                  # everything; pnpm build:ts skips the native addons
-pnpm typecheck              # the type gate: tsc --noEmit per package (#987)
+pnpm typecheck              # the type gate: tsc --noEmit per package, astro check for the website (#987)
 pnpm format                 # pnpm format:fix to repair
 pnpm lint                   # pnpm lint:fix to repair
 node scripts/build-for-tests.mjs  # once in a fresh checkout: the built packages a few tests load (#2089)
 pnpm test                   # the whole suite; pnpm test <path> for a part of it
 ```
 
-All new code has unit tests (Vitest, `foo.ts` → `foo.test.ts`); how they are written is `testing.md`, which loads with a test file. Run a subset only as `pnpm test <path>`: vitest under a package runner drops the native config loader.
+All new code has unit tests (Vitest, `foo.ts` → `foo.test.ts`); how they are written is `testing.md`, which loads with a test file. Run a subset as `pnpm test <path>`, or a package's with `pnpm --filter <pkg> test`, never as `pnpm exec vitest` or `npx vitest`, which drop the native config loader.
 
 `build:with-restart`, `build:stream-deck`, `restart:*`, `start:*`, `stop:*`, `watch:*`, `link:*`, `relink:*` and `unlink:*` act on a deck host: see *Never* in `issue-workflow.md`.
 
@@ -34,7 +34,7 @@ A new dependency with an install script needs its `allowBuilds` decision in the 
 
 ## Worktrees and branches
 
-**All work happens in a sibling worktree and ends in a PR (#1044, #1520).** Never ask which work mode to use; work with no issue gets one filed first.
+**All work happens in a sibling worktree and ends in a PR (#1044, #1520)**, a spec aside, which reaches `master` on its own (`issue-workflow.md`). Never ask which work mode to use; work with no issue gets one filed first.
 
 ```bash
 git fetch origin
@@ -56,6 +56,6 @@ The worktree is a sibling of the main checkout, never inside it, cut from a fres
 
 - The title is `<type>(<scope>): <description> (#<issue>)`, e.g. `feat(actions): add Camera Focus action (#42)`. A PR is **squash-merged**, so the title is the commit message that lands, and its prefix (`feat`, `improve`, `fix`, `perf`, `refactor`, `docs`, `ci`, `chore`) sets the label and the release-notes section.
 - The body follows `.github/pull_request_template.md`, every section filled in, `N/A` where one does not apply.
-- **Run the code review before the manual test, at the level the `review` skill's table gives**, without asking.
+- **Run the code review before the manual test, at the level the `review-process` skill's table gives**, without asking.
 - **A user-facing change adds a changelog fragment in `changelog.d/` in the same PR**, or edits the fragment of the change it refines. User-facing means a user can see or do something different: actions, modes, settings, callouts, icons, behaviour, the website. Never write a section in `changelog.mdx`. The format is `changelog.md`, which loads with that folder.
 - Branch-to-branch merges are never squashed (`release` skill). Merging, the labels and the `--admin` exception are `pull-requests.md` beside the `issue-lead` skill.

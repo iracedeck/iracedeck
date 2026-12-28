@@ -2,7 +2,7 @@
 # Every PR here is authored as niklam, so all reviews share one per-author
 # allowance. Nothing is reviewed on its own, a new PR included: every review is
 # asked for with `@coderabbitai review`, and a `no-coderabbit` PR (Claude-facing prose or
-# specs only) never is. The rules: `.claude/skills/review/SKILL.md` (#1648, #1649).
+# specs only) never is. The rules: `.claude/skills/review-process/SKILL.md` (#1648, #1649).
 reviews:
   poem: true
   auto_review:

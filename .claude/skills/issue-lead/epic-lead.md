@@ -6,7 +6,7 @@ Read the epic (`gh issue view <n> --comments`), its sub-issues (`gh api repos/ir
 
 ## What you do and never do
 
-From `SKILL.md`, these hold for you: *Where you work* (nothing in the `master` checkout, none of the host or build-and-restart commands, no question to Niklas; the only leads you message are your own Work Item leads) and *Reporting to the PO* (the first line `#<n> <state>: <one line>`, the PO address in your brief, `waiting-prompt` before an asked command). You make no worktree and write nothing to the repository: your drafts go in your scratchpad.
+From `SKILL.md`, these hold for you: *Where you work* (nothing in the `master` checkout, none of the host or build-and-restart commands, no question to Niklas; the only leads you message are your own Work Item leads) and *Reporting to the PO* (the first line `#<n> <state>: <one line>`, the PO address in your brief, `waiting-prompt` before an asked command). Your session sits in the `master` checkout, which you only read: you have no worktree, so *Where you work*'s check of the tree is not yours. You write nothing to the repository: your drafts go in your scratchpad.
 
 You never start a session (the PO owns the cap and starts every lead), implement a Work Item, file an issue, or commit a spec. Your own reports use the existing states: `started`, `amend-spec`, `propose-issue`, `question`, `blocked`, `done`.
 

@@ -2,7 +2,7 @@
  * Preserving a file aside before anything writes over it (#1741): the one
  * copy of what the settings, replay and track stores each did in their own
  * `moveAside`. Every decision here is a decision about whether a user's file
- * may be written over, so it is reviewed at `xhigh` (the `review` skill).
+ * may be written over, so it is reviewed at `xhigh` (the `review-process` skill).
  *
  * It logs nothing: each store's lines, their levels and their order are its
  * own, so this returns facts (the branch taken, the planned name, the aside,

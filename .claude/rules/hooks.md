@@ -39,5 +39,5 @@ The table is `.claude/skills/cloud-thread/guards.md`, one row per guard: a cloud
 ## What is deliberately not a hook
 
 - Editing files in another worktree. A session Niklas drives from `master` may edit an issue's tree, so a path-based guard would fire on legitimate edits.
-- The post-review "every worktree is clean" check. The Skill tool returns before a review finishes, so there is no event to hang it on; the SessionStart report shows dirty trees, and the rule in the `review` skill stands.
+- The post-review "every worktree is clean" check. The Skill tool returns before a review finishes, so there is no event to hang it on; the SessionStart report shows dirty trees, and the rule in the `review-process` skill stands.
 - Formatting at commit (`scripts/format-staged.mjs`, #1402), its gaps (`.ejs`, which neither ESLint nor Prettier reads) and the commit trailer: those belong to husky, where they apply to every committer.

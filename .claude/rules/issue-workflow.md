@@ -14,7 +14,7 @@ In the agent team (#1520) the PO (`/po`) runs steps 1–2 and is the only team s
 | 4   | Implement, committing as you go | Niklas approves each clip and icon | `issue-lead` skill, `review-page` skill, and the rules of the files you touch |
 | 5   | `install` → `build` → `typecheck` → `format` → `lint` → `test`, by hand | all green | `build-and-commit.md` |
 | 6   | Document it: the website and a changelog fragment, in the same PR | required if user-facing | `website` skill |
-| 7   | Run the code review, the second read where it applies, then the CodeRabbit CLI | — | `review` skill |
+| 7   | Run the code review, the second read where it applies, then the CodeRabbit CLI | — | `review-process` skill |
 | 8   | Manual testing | **blocks the PR** | `issue-lead` skill |
 | 9   | Push, open the PR | — | `issue-lead` skill |
 | 10  | Babysit the review | every thread answered | `issue-lead` skill |
@@ -22,7 +22,7 @@ In the agent team (#1520) the PO (`/po`) runs steps 1–2 and is the only team s
 | 12  | Watch **all four** post-merge runs to completion | a red result goes to the PO | `issue-lead` skill |
 | 13  | Remove the worktree | — | `issue-lead` skill |
 
-Cutting a release or back-merging a release branch is the `release` skill. How Roadmap cards move is `roadmap-board.md`, which a skill has you open.
+Cutting a release or back-merging a release branch is the `release` skill. How Roadmap cards move is `.claude/rules/roadmap-board.md`: open it before you move one. Whoever closes an issue without a merged PR moves its card, to `Dropped`, or to `Testing` when it shipped through a commit.
 
 ## Never
 
@@ -36,7 +36,7 @@ These hold in every session, and in a cloud thread no hook stops you.
 - **Never generate or regenerate a voice clip** before he approves its text, since generating costs ElevenLabs credit, and never commit a clip or icon design before he approves it on a review page.
 - **Never open a PR before the manual test has passed.** Niklas tests what he sees or hears; dev tooling is tested for real by an agent. Text a user reads is shown to him in full instead; rule and `CLAUDE.md` prose needs no approval.
 - **Never act on a red `master` yourself.** Report it; Niklas decides.
-- **Never let an agent's finding be declined by the code's author alone** (#1528): a fresh judge rules on it (`review` skill).
+- **Never let an agent's finding be declined by the code's author alone** (#1528): a fresh judge rules on it (`review-process` skill).
 - **Never offer Niklas a cheaper, worse option.** Build the thorough one and report what it cost.
 
 ## Which issues get a spec

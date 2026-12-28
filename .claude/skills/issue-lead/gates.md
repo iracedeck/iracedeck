@@ -42,11 +42,11 @@ No clip is generated or regenerated before he approves its text, since generatin
 
 ## The code review: the issue lead runs it (7)
 
-Nobody is asked whether to run it: the issue lead runs it at the level from the table in the `review` skill and says which row the change landed in. Target the worktree explicitly, in the form that skill prescribes — the hook now refuses an untargeted call. A session in the `master` checkout that is careless here reviews the wrong tree, and one once wrote eight files of edits into `master`. Afterwards, check every worktree is still clean, not just the target.
+Nobody is asked whether to run it: the issue lead runs it at the level from the table in the `review-process` skill and says which row the change landed in. Target the worktree explicitly, in the form that skill prescribes — the hook now refuses an untargeted call. A session in the `master` checkout that is careless here reviews the wrong tree, and one once wrote eight files of edits into `master`. Afterwards, check every worktree is still clean, not just the target.
 
-Findings are candidates: verify each against the code, apply the ones that hold, and say which you declined and why — after a fresh judge has ruled on each decline (`review` skill).
+Findings are candidates: verify each against the code, apply the ones that hold, and say which you declined and why — after a fresh judge has ruled on each decline (`review-process` skill).
 
-Some diffs then get the second read, on the code with those findings applied. the `review` skill says which, and why it is not a second full review. Every branch then gets the CodeRabbit CLI round, which that skill also covers; it may overlap the manual test, but the head the PR opens at must be one it reviewed.
+Some diffs then get the second read, on the code with those findings applied. the `review-process` skill says which, and why it is not a second full review. Every branch then gets the CodeRabbit CLI round, which that skill also covers; it may overlap the manual test, but the head the PR opens at must be one it reviewed.
 
 Run the code review and the second read before **manual testing**, not after, because a finding can change what there is to test.
 
@@ -58,17 +58,17 @@ Run the code review and the second read before **manual testing**, not after, be
 
 For a change with nothing runnable to test — a website or other user-facing docs change — the gate does not disappear, it changes shape: show the drafted text **in full** and get it approved before opening the PR. "There was nothing to test" is not an exemption. Rule and `CLAUDE.md` prose is the one exception: it is written for Claude, and its size is held by the budget test and the architecture reviews, so it needs no draft approval.
 
-Once the test passes, the issue lead pushes and opens the PR without asking, with `--label no-coderabbit` when it qualifies under *PRs that skip CodeRabbit* (`review` skill); on any other PR it comments `@coderabbitai review` at once, since no review starts by itself. In the integration build (`scripts/integration-build.mjs`) he passes or fails each issue, and the pass belongs to the issue at the head sha the build merged.
+Once the test passes, the issue lead pushes and opens the PR without asking, with `--label no-coderabbit` when it qualifies under *PRs that skip CodeRabbit* (`review-process` skill); on any other PR it comments `@coderabbitai review` at once, since no review starts by itself. In the integration build (`scripts/integration-build.mjs`) he passes or fails each issue, and the pass belongs to the issue at the head sha the build merged.
 
 ## Babysit the review (10)
 
 CodeRabbit is the reviewer. **Do not wait for a human code review** — the maintainer is the tester and the approver, not a second reviewer.
 
-Poll the PR, fix every finding **that holds — nitpicks included**, and answer every thread: cite the fix commit where you applied it, the reasoning where you did not. CodeRabbit reviews a PR only when asked, the first time too, because every review spends one allowance all PRs share (`review` skill): ask `@coderabbitai review` when the PR opens, then once per round, after pushing its fixes together; a pure rebase needs no ask. A clean incremental review only updates its summary comment. A summary that says CodeRabbit was **rate limited** means it was not reviewed: wait for the limit to reset, then ask again. Stop polling once the review is done. A `no-coderabbit` PR (prose only, same section) gets no PR review at all.
+Poll the PR, fix every finding **that holds — nitpicks included**, and answer every thread: cite the fix commit where you applied it, the reasoning where you did not. CodeRabbit reviews a PR only when asked, the first time too, because every review spends one allowance all PRs share (`review-process` skill): ask `@coderabbitai review` when the PR opens, then once per round, after pushing its fixes together; a pure rebase needs no ask. A clean incremental review only updates its summary comment. A summary that says CodeRabbit was **rate limited** means it was not reviewed: wait for the limit to reset, then ask again. Stop polling once the review is done. A `no-coderabbit` PR (prose only, same section) gets no PR review at all.
 
 Nitpicks are in scope precisely because they are the ones it is tempting to wave through; "it's only a nitpick" is not a reason to skip one, and it is not a reason to apply one that is wrong either.
 
-**Rejecting a finding is a normal outcome.** A review can be confidently wrong, or right in general and wrong for this project. Reject it in the thread with the reasoning stated, once the judge has upheld the rejection — the same standard the `review` skill sets for the local reviewer. What is not acceptable is silently ignoring one.
+**Rejecting a finding is a normal outcome.** A review can be confidently wrong, or right in general and wrong for this project. Reject it in the thread with the reasoning stated, once the judge has upheld the rejection — the same standard the `review-process` skill sets for the local reviewer. What is not acceptable is silently ignoring one.
 
 One trap with no other home: `gh pr checks` exits non-zero (8) while any check is still pending, so a non-zero exit there is not a failure.
 
@@ -92,4 +92,4 @@ Since #1070 every CI workflow also runs on pushes to `master` and `release/*` �
 
 There is deliberately no flake caveat here. `gh run list` reports a run at its latest attempt, so a failure that passed on a re-run counts as a success — a green history (58 of 60 `ci-test` runs on 2026-09-01, while #1088's flake hid inside it twice) is evidence that the instrument cannot tell, not that reds are usually spurious. Treat a red as real until shown otherwise, and re-run to diagnose rather than to clear.
 
-Then remove the worktree — unless a deck host is linked to it. **Never relink a host on your own, not even back to `master`** (Niklas, 2026-09-25): the link is his to point, and a relink swaps the plugin out from under whatever he or another session is testing. Leave the link and the worktree as they are and tell him; removing the tree under a live link would silently break his installed plugin, which is why the hook refuses it.
+Then the worktree goes — removed by the PO once the lead's session is closed (step 13), and not while a deck host is linked to it. **Never relink a host on your own, not even back to `master`** (Niklas, 2026-09-25): the link is his to point, and a relink swaps the plugin out from under whatever he or another session is testing. Leave the link and the worktree as they are and tell him; removing the tree under a live link would silently break his installed plugin, which is why the hook refuses it.

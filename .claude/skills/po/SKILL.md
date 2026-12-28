@@ -86,6 +86,8 @@ git fetch origin
 git worktree add ../ir-<n> -b <type>/<n>-<short-description> origin/master
 ```
 
+On a resume, take what is there: when `git worktree list` shows `../ir-<n>`, start the lead in it; when only the branch exists, `git worktree add ../ir-<n> <branch>`.
+
 Branch naming: `build-and-commit.md`. The hook moves the card to `In progress`; if it reports it could not, make the move with its helper.
 
 Load `mcp__ccd_session__start_session` with ToolSearch (`select:mcp__ccd_session__start_session`), then:

@@ -1,6 +1,6 @@
 ---
-name: review
-description: Use before manual testing or a pull request, whenever a branch, spec or fix is to be reviewed: which /code-review level, how to target it, the order of the reviews, who judges a declined finding, the CodeRabbit rounds, and which pull requests skip CodeRabbit.
+name: review-process
+description: Use before manual testing or a pull request, whenever a branch, spec or fix is to be reviewed. It says which /code-review level, how to target it, the order of the reviews, who judges a declined finding, the CodeRabbit rounds, and which pull requests skip CodeRabbit.
 ---
 
 # Code Review
