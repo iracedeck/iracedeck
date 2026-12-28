@@ -4,6 +4,12 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+**Amended 2026-12-28 for #714, before implementation.** The neutral state groups become template namespaces that `deck-core` owns and the sim feeds (`2026-12-28-issue-714-neutral-deck-contract.md`, decisions 17 to 22). Where the text below differs, these three points win:
+
+- **Registration.** One source may register several names with one change signal, and may be marked as the sim's. A lookup that reaches a marked source counts as reading the sim, so it does not set `hasSource` by itself: with the sim closed such a key looks as a `telemetry.*` key does.
+- **One exception to one owner per name.** A source marked as the sim's may share a name the sim claims (`session`), and answers first. `registerTemplateNamespace`, `initializeSimConnection` and `combineTemplateContexts` allow that case and refuse every other. On a lookup the source does not answer, the sim's context gets the full path; it is asked for only then, at most once per resolution.
+- **Chat's and Race Admin's sends** resolve through the combined context too. `getTemplateContext(simContext?)`, planned in #1730, is built here; the send paths pass `buildTemplateContext(sdkController)`, and the shared-name fallback reads that same context.
+
 Related: #1351 (the sim seam), #1339 (the lazy context), #1337 and #1345 (no template work per tick), #899 (live titles), #192 (expressions), #1730 (SimHub properties, blocked by this).
 
 ## The decision in one paragraph
