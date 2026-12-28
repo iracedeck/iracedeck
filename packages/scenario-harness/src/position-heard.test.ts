@@ -205,6 +205,7 @@ describe("what the position buttons are heard to do on track (issue #1722)", () 
     "flag-caution-lineup-change",
     "flag-caution-extra-lap",
     "flag-caution-catch-up",
+    "flag-caution-leader-caught",
     "incident-crash-into-full-course-caution",
   ])('"Pit stop changed nothing" stays silent after %s, at speed with the tick loop running', (caution) => {
     boot("race");

@@ -1,4 +1,4 @@
-import { lapPosition } from "@iracedeck/race-model";
+import { forwardDistanceMeters, lapPosition } from "@iracedeck/race-model";
 
 import { TrkLoc } from "./types.js";
 import type { TelemetryData } from "./types.js";
@@ -228,6 +228,18 @@ export function nearestCarGapMeters(
 }
 
 /**
+ * Where one car is on the lap, in `[0, 1)`, or `null` when it is not in the
+ * world by the shared {@link carInWorld} rule or the tick carries no lap
+ * distances. For a caller that hands places round the lap to sim-neutral code
+ * (#1170) rather than asking for a gap here.
+ */
+export function carLapPosition(telemetry: TelemetryData | null, carIdx: number): number | null {
+  if (!telemetry?.CarIdxLapDistPct || !carInWorld(telemetry)(carIdx)) return null;
+
+  return lapPosition((telemetry.CarIdxLapDistPct as number[])[carIdx]);
+}
+
+/**
  * The distance (meters) from one named car FORWARD round the lap to another:
  * how far `fromIdx` must travel to reach where `toIdx` is now, from
  * `CarIdxLapDistPct` × `trackLengthMeters`. Always in `[0, trackLength)`, so
@@ -272,9 +284,6 @@ export function forwardGapMeters(
   if (!present(fromIdx) || !present(toIdx)) return null;
 
   const lapDistPct = telemetry.CarIdxLapDistPct as number[];
-  const delta = lapPosition(lapDistPct[toIdx]) - lapPosition(lapDistPct[fromIdx]);
 
-  // Forward round the lap: a target behind on the lap fraction is ahead across
-  // the start/finish line.
-  return (delta < 0 ? delta + 1 : delta) * trackLengthMeters;
+  return forwardDistanceMeters(lapPosition(lapDistPct[fromIdx]), lapPosition(lapDistPct[toIdx]), trackLengthMeters);
 }

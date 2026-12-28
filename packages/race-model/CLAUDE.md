@@ -12,6 +12,7 @@ What is here:
 - **The cars around the player on the road** (`road-cars.ts`, slice in `road-cars-state.ts`): the nearest car on each side and every faster-class car behind, each with its gap, trend and approach. What ends an approach, and what a replay glance keeps, is in the module header. A sim hands it one `RoadCarReading` per competitor; an index it leaves undefined is no competitor.
 - **Which pit entries of the other cars are called** (`opponent-pit.ts`, slice in `opponent-pit-state.ts`): the leader's and the near ones, a pit train as one call. What makes an entry is the sim's: the caller names the cars whose entry was confirmed on the step.
 - **The class neighbours in an order** (`resolveClassNeighbors`), and when there is something to say about them (`class-neighbor-watch.ts`, #1117): one has settled, offered again every few seconds while it stays. Whether to say it is the catalog's.
+- **When the leader has caught the pace car** (`leader-catch.ts`, #1170): a distance along the track, measured only from the pace car seen coming out until the pickup. Never from its presence, since a waiting one can read as on track. Also `forwardDistanceMeters`, the one forward distance round the lap.
 
 ## Rules
 
