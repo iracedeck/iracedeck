@@ -5130,6 +5130,7 @@ function handleOrderSteps(
       carPitPlaces?.clipped ?? [],
       {
         playerCarIdx,
+        paceCars,
         subSessionId: readSubSessionId(sessionInfo),
         sessionNum: telemetry.SessionNum ?? null,
         playerPace: lastZoneEntryPace(self.pitEntryPace.pace),

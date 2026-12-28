@@ -15,7 +15,8 @@
  * there: that was a mistake, not the racing line (#2066). Another car's may be
  * a driver who changed their mind, so those count from
  * {@link PIT_ZONE_CLIP_RIVALS} different cars on. Or the stored clips, once
- * they make the track a known one ({@link isPitZoneClipped}).
+ * they make the track a known one ({@link isPitZoneClipped}), alone or with a
+ * new one.
  *
  * **What is saved** is stricter for the player, because it outlives the
  * session: only a clip at their usual speed, and only while that is known.
@@ -198,6 +199,9 @@ export function recordPitZoneClips(
 
     memory.section = result.section;
     accepted.push(clip);
+
+    // Together with the stored ones it can make the track a known one, after a reconnect in the same session.
+    if (!memory.clipped && isPitZoneClipped(result.section, Date.parse(clip.at))) settle(memory);
   }
 
   return accepted;

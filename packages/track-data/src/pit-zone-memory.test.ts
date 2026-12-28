@@ -128,6 +128,14 @@ describe("loadPitZoneMemory (#2067)", () => {
     expect(memory.section?.clips).toEqual([player(3), player(4)]);
   });
 
+  it("a new clip settles the session together with the stored ones, as after a restart of the plugin", () => {
+    const memory = loaded(() => stored(other(3)));
+
+    expect(memory.clipped).toBe(false);
+    recordPitZoneClips(memory, [other(5)], "unknown");
+    expect(memory).toMatchObject({ clipped: true, rivals: [] });
+  });
+
   it.each([
     ["track", { trackId: 7 }],
     ["length", { trackLength: "2.70 km", trackLengthM: 2700 }],

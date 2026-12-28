@@ -64,6 +64,11 @@ describe("isPitZoneClipped", () => {
       false,
     ],
     [
+      "the player on lap 3 of two offline sessions an hour apart",
+      [clip({ subSessionId: 0 }), clip({ subSessionId: 0, at: T0 + HOUR })],
+      true,
+    ],
+    [
       "the player on lap 3 of two offline sessions a week apart",
       [clip({ subSessionId: 0 }), clip({ subSessionId: 0, at: T0 + 7 * DAY })],
       true,

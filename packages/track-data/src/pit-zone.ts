@@ -34,6 +34,13 @@ export const PIT_ZONE_CLIPS_CAP = 5;
  */
 export const PIT_ZONE_DUPLICATE_WINDOW_MS = 10_000;
 
+/**
+ * How far apart two clips by the player with the same session and lap numbers
+ * may be and still be of one lap, in milliseconds. Offline those numbers start
+ * over with every visit, and at the start/finish line two laps can share one.
+ */
+export const PIT_ZONE_SAME_LAP_MS = 60_000;
+
 /** How far apart two clips of one session can be, in milliseconds: an offline session's id is always 0. */
 export const PIT_ZONE_SESSION_MS = 24 * 60 * 60 * 1000;
 
@@ -175,9 +182,14 @@ export function foldPitZoneClip(section: PitZoneSection, clip: PitZoneClip): Pit
     : { accepted: false, reason: "stale" };
 }
 
-/** Whether two clips by the player are of two laps: another lap, another session, or the same numbers on another day. */
+/** Whether two clips by the player are of two laps: other numbers, or the same ones too far apart ({@link PIT_ZONE_SAME_LAP_MS}). */
 function areTwoLaps(a: PitZoneClip, b: PitZoneClip): boolean {
-  return a.sessionNum !== b.sessionNum || a.lap !== b.lap || !isSameSession(a, b);
+  return (
+    a.subSessionId !== b.subSessionId ||
+    a.sessionNum !== b.sessionNum ||
+    a.lap !== b.lap ||
+    apartMs(a, b) > PIT_ZONE_SAME_LAP_MS
+  );
 }
 
 /**

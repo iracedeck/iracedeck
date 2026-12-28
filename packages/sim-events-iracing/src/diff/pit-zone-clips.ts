@@ -61,6 +61,8 @@ export function seedPitZoneMemory(
 /** The session and the player, as {@link diffPitZoneClips} reads them off the tick. */
 export type PitZoneClipContext = {
   playerCarIdx: number;
+  /** `resolvePaceCars`'s answer: a pace car rolling through the zone says nothing of the racing line. */
+  paceCars: ReadonlySet<number>;
   /** `readSubSessionId`'s answer; `null`, unreadable, saves nothing. */
   subSessionId: number | null;
   /** `SessionNum`; `null`, unreadable, saves nothing. */
@@ -73,13 +75,15 @@ export type PitZoneClipContext = {
 export function diffPitZoneClips(
   memory: PitZoneMemory,
   seen: readonly PitZoneClipSeen[],
-  { playerCarIdx, subSessionId, sessionNum, playerPace }: PitZoneClipContext,
+  { playerCarIdx, paceCars, subSessionId, sessionNum, playerPace }: PitZoneClipContext,
   emit: EmitFn<(typeof PIT_ZONE_CLIPS_EVENTS)[number]>,
 ): void {
-  if (seen.length === 0) return;
+  const cars = seen.filter(({ carIdx }) => !paceCars.has(carIdx));
+
+  if (cars.length === 0) return;
 
   // A value that could not be read makes a clip that settles the session and is not saved.
-  const clips = seen.map(({ carIdx, lap, leftAt }): PitZoneClip => ({
+  const clips = cars.map(({ carIdx, lap, leftAt }): PitZoneClip => ({
     by: carIdx === playerCarIdx ? "player" : "other",
     subSessionId: subSessionId ?? Number.NaN,
     sessionNum: sessionNum ?? Number.NaN,
