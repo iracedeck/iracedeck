@@ -25,6 +25,7 @@ import {
   readInput,
   setBoardStatus,
   setHookDeadline,
+  SPEC_DIR,
 } from "./lib.mjs";
 import { firstMerge } from "./merge-gate.mjs";
 import { GIT_WORKTREE_ADD, issueEdits, issueFromWorktreePath, worktreeAddTarget } from "./rules-bash.mjs";
@@ -158,6 +159,15 @@ if (typeof raw === "string") {
 }
 
 /**
+ * Whether the PR changes specs alone, whose push starts none of the CI workflows
+ * (their `paths-ignore`). gh lists a PR's first files only, so a longer list is a no.
+ */
+function bringsOnlySpecs({ files, changedFiles }) {
+  if (!files?.length || files.length !== changedFiles) return false;
+  return files.every(({ path: file }) => file.startsWith(SPEC_DIR) && file.endsWith(".md"));
+}
+
+/**
  * `merge` is the merge's own arguments (`parseMerge`), so a pin or a body value
  * is never read as the PR. The PR is read back from the repository the merge
  * named, in the directory it ran in, and only one in {@link HOME_REPO} moves a
@@ -199,7 +209,7 @@ function afterMerge(merge, command, cwd, shell) {
       "view",
       ...(merge.ref ? [merge.ref] : []),
       "--json",
-      "number,state,title,url,mergeCommit,closingIssuesReferences,headRefName,baseRefName,isCrossRepository",
+      "number,state,title,url,mergeCommit,closingIssuesReferences,headRefName,baseRefName,isCrossRepository,changedFiles,files",
     ],
     existsSync(ran) ? ran : cwd,
     named && !repoOfUrl(merge.ref) ? { env: { GH_REPO: named } } : undefined,
@@ -221,12 +231,12 @@ function afterMerge(merge, command, cwd, shell) {
   if (foreign.length) out.push(`Closing issues outside ${HOME_REPO} have no Roadmap card: ${foreign.join(", ")}.`);
   if (kind)
     out.push(
-      `PR #${pr.number} merged a branch into ${pr.baseRefName}: no Roadmap card moves. One that brings only specs starts no post-merge run.`,
+      `PR #${pr.number} merged a branch into ${pr.baseRefName}: no Roadmap card moves.${bringsOnlySpecs(pr) ? " It brings only specs, so no CI runs on the merge commit." : ""}`,
     );
   else if (issues.length === 0)
     out.push("No closing issue on the PR; move its Roadmap card to Testing by hand if there is one.");
   const sha = pr.mergeCommit?.oid;
-  if (sha) {
+  if (sha && !(kind && bringsOnlySpecs(pr))) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 8_000); // give Actions a moment to create the runs
     const runs =
       ghJson(
