@@ -22,7 +22,7 @@ import {
   type LeaderGap,
   leaderWhiteCrossingIndex,
   predictLeaderChequered,
-  readLapFraction,
+  readLapProgress,
   readLeaderGap,
   readLeaderGapAt,
   resolveLeaderFinish,
@@ -271,26 +271,26 @@ describe("predictLeaderChequered — crossings and seconds from one count", () =
   });
 });
 
-describe("readLapFraction", () => {
+describe("readLapProgress", () => {
   const pcts = (values: number[]): TelemetryData => ({ CarIdxLapDistPct: values }) as TelemetryData;
 
   it("reads a position on the lap, the line included", () => {
-    expect(readLapFraction(pcts([0, 0.5, 0.999]), 0)).toBe(0);
-    expect(readLapFraction(pcts([0, 0.5, 0.999]), 1)).toBe(0.5);
-    expect(readLapFraction(pcts([0, 0.5, 0.999]), 2)).toBe(0.999);
+    expect(readLapProgress(pcts([0, 0.5, 0.999]), 0)).toBe(0);
+    expect(readLapProgress(pcts([0, 0.5, 0.999]), 1)).toBe(0.5);
+    expect(readLapProgress(pcts([0, 0.5, 0.999]), 2)).toBe(0.999);
   });
 
   it("reads nothing that is not one", () => {
-    // Off world, a full lap or more, not a number.
-    for (const value of [-1, 1, 1.2, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(readLapFraction(pcts([value]), 0)).toBeNull();
+    // Off world, the line itself (#2108), a full lap or more, not a number.
+    for (const value of [-1, -0.00004, 1, 1.2, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(readLapProgress(pcts([value]), 0)).toBeNull();
     }
 
     // No such car, no array.
-    expect(readLapFraction(pcts([0.5]), 1)).toBeNull();
-    expect(readLapFraction(pcts([0.5]), -1)).toBeNull();
-    expect(readLapFraction(pcts([0.5]), 0.5)).toBeNull();
-    expect(readLapFraction({} as TelemetryData, 0)).toBeNull();
+    expect(readLapProgress(pcts([0.5]), 1)).toBeNull();
+    expect(readLapProgress(pcts([0.5]), -1)).toBeNull();
+    expect(readLapProgress(pcts([0.5]), 0.5)).toBeNull();
+    expect(readLapProgress({} as TelemetryData, 0)).toBeNull();
   });
 });
 

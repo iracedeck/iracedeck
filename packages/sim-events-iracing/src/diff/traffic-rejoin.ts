@@ -185,7 +185,7 @@ import {
   curveReferenceSource,
   elapsed,
   isFiniteNumber,
-  normalizeLapPosition,
+  readLapPosition,
   resolveCarClassId,
   scaledReferenceSource,
   type TimedArrival,
@@ -354,10 +354,10 @@ function failedGate(telemetry: TrafficRejoinTelemetry, playerCarIdx: number): Re
 /**
  * The player's lap position in [0, 1), `null` when unknown: on the
  * start/finish line, read as 1 or a hair past it, it is that hair past 0
- * (`normalizeLapPosition`), so a car stopped on the line is on the lap.
+ * (`readLapPosition`), so a car stopped on the line is on the lap.
  */
 function playerLapPosition(telemetry: TrafficRejoinTelemetry, playerCarIdx: number): number | null {
-  return normalizeLapPosition(playerCarIdx >= 0 ? telemetry.CarIdxLapDistPct?.[playerCarIdx] : undefined);
+  return readLapPosition(playerCarIdx >= 0 ? telemetry.CarIdxLapDistPct?.[playerCarIdx] : undefined);
 }
 
 /** "car 5 at 4.62 s via curve", or what stands in for it when no car was timed. */
@@ -566,7 +566,7 @@ type FollowContext = {
  * just past it.
  */
 function distanceToPlayer(ctx: FollowContext, carIdx: number): number | null {
-  const position = normalizeLapPosition(ctx.telemetry.CarIdxLapDistPct?.[carIdx]);
+  const position = readLapPosition(ctx.telemetry.CarIdxLapDistPct?.[carIdx]);
 
   return position === null ? null : normalizePitLanePct(ctx.playerPct - position);
 }

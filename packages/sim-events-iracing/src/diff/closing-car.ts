@@ -20,6 +20,7 @@
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import type { DriverRating, TelemetryData } from "@iracedeck/iracing-sdk";
+import type { RaceMoment } from "@iracedeck/race-model";
 import { GAP_GLITCH_JUMP_S } from "@iracedeck/race-model";
 
 import type { ClosingCarSide, ClosingCarState, RoadCar, RoadCars } from "../state.js";
@@ -47,6 +48,18 @@ export type ClosingCarContext = {
   /** Each driver's ratings (`resolveDriverRatings`). */
   ratings: ReadonlyMap<number, DriverRating>;
 };
+
+/** The facts about the moment a closing car is called by: {@link ClosingCarContext.racing}. */
+export function isRacingForClosingCar(
+  moment: Pick<RaceMoment, "greenRunning" | "finished" | "startOrRestartLap" | "playerOnRacingSurface">,
+): boolean {
+  return (
+    moment.greenRunning &&
+    !moment.finished &&
+    moment.startOrRestartLap === false &&
+    moment.playerOnRacingSurface === true
+  );
+}
 
 /** Publishes the cars about to be beside the player. The car ahead goes first: it is the one being looked at. */
 export function diffClosingCar(

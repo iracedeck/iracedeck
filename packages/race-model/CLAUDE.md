@@ -7,6 +7,8 @@ What is here:
 - **The gap between two cars** (`pair-gap.ts`, over `gap-utils.ts`): `readPairGap` for cars on the same lap count, `readRoadGap` for neighbours on the road. A gap is the time since the leader was where the chaser is now, read from the leader's trace; behind a crawling leader it is the chaser's arrival instead.
 - **Which way a gap moves** (`gap-trend.ts`, `lap-rate.ts`): the display trend over the last checkpoints, and the change per lap measured against the same place a lap back.
 - **Whether a gap can be trusted** (`gap-stability.ts`): it has held for a time without a jump or a hole in the readings. A jump is judged against how the gap was moving, up to `GAP_MAX_RATE`, since a real gap can lose half a second between two readings at 5 a second.
+- **Where a lap-distance reading sits on the lap** (`lapPosition`): in [0, 1), for distances round the lap. Adding laps and fraction takes the reading as it stands. Whether a reading is one at all is the sim's own reader's question.
+- **The facts about the moment** (`RaceMoment`): green running, slow running, a start or restart lap, the player's finish, the racing surface and pit road. The translator works them out once per tick; a call names the ones it needs with `Pick`. A set, not one yes or no, because the calls differ on purpose.
 - **The class neighbours in an order** (`resolveClassNeighbors`).
 
 ## Rules

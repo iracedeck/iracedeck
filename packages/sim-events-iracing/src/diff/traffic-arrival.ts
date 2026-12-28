@@ -37,7 +37,11 @@
  *   bins extrapolate to 0 at 0, and the two samples in that capture read on the
  *   line itself had a position of 1.00001 with the time already restarted —
  *   so every traffic reader, the curve and the motion measurement included,
- *   reads such a position as that hair past 0 ({@link normalizeLapPosition}).
+ *   reads such a position as that hair past 0 ({@link readLapPosition}).
+ *   A car just over the line can also read a hair under 0 for a tick (#1682).
+ *   No capture shows its estTime then, and restarted against a position of
+ *   0.99996 it would time the car a lap late, a false clear: so that car is
+ *   placed and its speed measured, but it is neither timed nor a sample.
  *
  * **What a curve is.** {@link TRAFFIC_CURVE_BINS} fixed bins over [0, 1), each
  * a running mean of the samples that fell into it (`TrafficCurveBin` in
@@ -56,8 +60,8 @@
  * the racing surface (`OnTrack` or `OffTrack`): that leaves out exactly the
  * cars not in world and the cars in the pits (`InPitStall`,
  * `AproachingPits`). Only the surface decides: a racing-surface car whose
- * `CarIdxLapDistPct` is no lap position (missing, `NaN`, negative such as the
- * sim's −1, or clearly past 1) stays a candidate, untimed as `noPosition`, so
+ * `CarIdxLapDistPct` is no lap position to time from (missing, `NaN`, negative
+ * such as the sim's −1, or clearly past 1) stays a candidate, untimed as `noPosition`, so
  * an unreadable position never makes a car vanish from the picture and a call
  * read clear. `CarIdxOnPitRoad` is not read: it covers only the road between
  * the pit cones, and deciding by it would let in a car in the approach or on
@@ -94,7 +98,8 @@
  * Its progress is read before its curve sample and never waits on it. A close car that stops is therefore gone, as one that drove
  * by is, and comes back as a new car coming when it moves again.
  */
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { LAP_FRACTION_LINE_TOLERANCE, readLapFraction, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { lapPosition } from "@iracedeck/race-model";
 import { pitLaneSignedDeltaPct } from "@iracedeck/track-data";
 
 import {
@@ -215,10 +220,9 @@ export type TrafficReferenceSource = {
 
 /**
  * Why a candidate car has no arrival time: the target position is not a lap
- * position (`noTarget`), the car's own `CarIdxLapDistPct` is not one either
- * ({@link normalizeLapPosition} reads none: missing, `NaN`, negative — the
- * sim's −1 included, on a car whose surface still reads racing — infinite, or
- * past 1 by more than {@link TRAFFIC_LINE_OVERSHOOT_PCT}; `noPosition`), no
+ * position (`noTarget`), the car's own `CarIdxLapDistPct` is not one to time
+ * from (`noPosition`: {@link readLapPosition} reads none, on a car whose
+ * surface still reads racing, or it reads a hair under 0, module header), no
  * class for the car (`noClass`), no valid
  * `CarIdxEstTime` (`noEstTime`), no source answered for its class
  * (`noReference`), or it is ahead of P on the lap and its class's lap is
@@ -262,27 +266,24 @@ export function isLapFraction(value: unknown): value is number {
 }
 
 /**
- * How far past 1 (lap fraction) a `CarIdxLapDistPct` reading still counts as
- * the start/finish line itself: a thousandth of the lap, a few metres. The sim
- * reads a car on the line as 1 or a hair past it, its `CarIdxEstTime` already
- * restarted (1.00001 and 1.0000126 measured; module header), so such a reading
- * is that hair past 0. Anything farther past 1 is no lap position.
+ * A `CarIdxLapDistPct` as a lap position in [0, 1), or `null` when the car has
+ * none: the sim's one reader, put on the lap. A reading past 1 by more than the
+ * line's own noise is none here: placed on the lap it could put a car past P
+ * and let a call read clear. The rule every traffic module places a car by.
  */
-export const TRAFFIC_LINE_OVERSHOOT_PCT = 0.001;
+export function readLapPosition(value: unknown): number | null {
+  const reading = readLapFraction(value);
+
+  return reading === null || reading > 1 + LAP_FRACTION_LINE_TOLERANCE ? null : lapPosition(reading);
+}
 
 /**
- * A `CarIdxLapDistPct` reading as a lap position in [0, 1): itself in [0, 1);
- * 1, or at most {@link TRAFFIC_LINE_OVERSHOOT_PCT} past it, as that much past 0
- * (the line, module header); `null` for anything else — the sim's −1 for a car
- * not in world, any negative, `NaN`, an infinity, a value clearly past 1, a
- * non-number. The one rule every traffic module reads the line by.
+ * Whether a reading is just short of the line by its position while its
+ * `CarIdxEstTime` may already have restarted (module header): the two then
+ * disagree by a whole lap, so nothing is timed on the pair.
  */
-export function normalizeLapPosition(value: unknown): number | null {
-  if (typeof value !== "number" || !(value >= 0)) return null;
-
-  if (value < 1) return value;
-
-  return value - 1 <= TRAFFIC_LINE_OVERSHOOT_PCT ? value - 1 : null;
+function isTimeUnclearAtLine(value: unknown): boolean {
+  return typeof value === "number" && value < 0;
 }
 
 /** How long since `since` (ms); a clock that stepped back counts as just now. Shared by the traffic detectors. */
@@ -456,7 +457,7 @@ function nextMotion(
 
 /**
  * The live-tick update: every car on the racing surface (`OnTrack` or
- * `OffTrack`) with a class, a lap position ({@link normalizeLapPosition}, so
+ * `OffTrack`) with a class, a lap position ({@link readLapPosition}, so
  * a car read on the line a hair past 1 is that hair past 0) and a finite
  * non-negative `CarIdxEstTime` is a sample of its class's curve, the player's
  * car and the pace car included. Never a pit-lane car. A class gets its curve
@@ -516,7 +517,7 @@ export function updateTrafficReferenceCurves(
     // line, read a hair past 1, is that hair past 0. Gated on `[0, 1)` alone,
     // a car parked there would never be measured standing while the arrivals
     // time it as traffic, and one reset to the line would keep its old rate.
-    const pct = normalizeLapPosition(pcts[carIdx]);
+    const pct = readLapPosition(pcts[carIdx]);
 
     if (pct === null) {
       forgetMotion(slice, carIdx);
@@ -536,7 +537,7 @@ export function updateTrafficReferenceCurves(
 
     motionRead = true;
 
-    if (!isRacingSurface(surfaces[carIdx])) return;
+    if (!isRacingSurface(surfaces[carIdx]) || isTimeUnclearAtLine(pcts[carIdx])) return;
 
     const estTime = estTimes[carIdx];
     const classId = isReferenceTime(estTime) ? resolveCarClassId(telemetry, classes, carIdx) : null;
@@ -771,7 +772,7 @@ export function resolveClassLapTime(
  * before it reaches P (`targetPct`, in [0, 1)): exactly when it is ahead of P
  * on the lap. A position the sim reads as 1 or just past it (on the line, its
  * time already restarted) counts as that hair past 0
- * ({@link normalizeLapPosition}); a reading that is no lap position at all is
+ * ({@link readLapPosition}); a reading that is no lap position at all is
  * `false`, so a caller screens those out first. The wrap is decided here, by position,
  * never by the sign of `T(P) − estTime`: each car's estTime carries an offset
  * of its own (±0.2 s typically, about 1 s at worst; module header), so a car
@@ -780,7 +781,7 @@ export function resolveClassLapTime(
  * — and the second arriving now.
  */
 export function crossesLineBefore(carPct: number, targetPct: number): boolean {
-  const pct = normalizeLapPosition(carPct);
+  const pct = readLapPosition(carPct);
 
   return pct !== null && pct > targetPct;
 }
@@ -925,7 +926,7 @@ export function computeTrafficArrivals(
 
     found.onRacingSurface = true;
 
-    const position = normalizeLapPosition(pcts[carIdx]);
+    const position = readLapPosition(pcts[carIdx]);
 
     // Only a car with a lap position NOW is left out as standing still: its
     // rate was measured on readings it no longer gives, so one that reads no
@@ -945,8 +946,9 @@ export function computeTrafficArrivals(
     }
 
     // A racing-surface car whose position is no lap position cannot be placed
-    // against P: untimed, never left out, so it can never be a clear.
-    if (position === null) {
+    // against P, and one a hair under 0 cannot be timed from it: untimed, never
+    // left out, so it can never be a clear.
+    if (position === null || isTimeUnclearAtLine(pcts[carIdx])) {
       found.arrival = { carIdx, classId, timed: false, reason: "noPosition" };
 
       return;

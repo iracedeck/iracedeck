@@ -43,7 +43,8 @@
  * lose the call for the rest of that exit, since with the player already out
  * of the stall no departure edge can start another. A definite not-in-world
  * reading is the player leaving and ends it at once: `PlayerTrackSurface`
- * `NotInWorld`, or the player's position negative (the sim's −1).
+ * `NotInWorld`, or the player's position negative by more than a hair (the
+ * sim's −1).
  *
  * **The landmarks.** It needs both `pitRoadEnd` and `blendEnd` from #1112's
  * learner; with either unlearned it stays silent and logs once per episode at
@@ -91,7 +92,7 @@
  * in driving direction, never the shorter way round: a stall may lie more than
  * half a lap before `blendEnd` (a pit road along both straights of a short
  * oval), where the shorter way reads backwards. The player's own position is
- * read through `normalizeLapPosition`: on the start/finish line the sim reads
+ * read through `readLapPosition`: on the start/finish line the sim reads
  * 1 or a hair past it, with the time already restarted, which is that hair
  * past 0, so a pit exit across the line runs on through it. The player is short of
  * `pitRoadEnd` while the forward distance to `blendEnd` exceeds the forward
@@ -291,7 +292,7 @@ import {
   elapsed,
   isFiniteNumber,
   landmarkReferenceSource,
-  normalizeLapPosition,
+  readLapPosition,
   referenceTimeAt,
   resolveCarClassId,
   resolveClassLapTime,
@@ -426,7 +427,7 @@ type NoEtaReason = "noPlayerClass" | "noReference" | "noClassLap" | "noTrackLeng
 
 /**
  * The player's lap position this tick (module header): where on the lap,
- * normalized (`normalizeLapPosition`, so a player on the start/finish line,
+ * put on the lap (`readLapPosition`, so a player on the start/finish line,
  * read as 1 or a hair past it, is that hair past 0); the sim's definite
  * not-in-world reading; or nothing readable, which is data the sim did not send.
  */
@@ -437,11 +438,11 @@ type PlayerPosition =
 function readPlayerPosition(telemetry: TrafficPitExitTelemetry, raw: unknown): PlayerPosition {
   if (telemetry.PlayerTrackSurface === TrkLoc.NotInWorld) return { kind: "notInWorld" };
 
-  if (isFiniteNumber(raw) && raw < 0) return { kind: "notInWorld" };
+  const pct = readLapPosition(raw);
 
-  const pct = normalizeLapPosition(raw);
+  if (pct !== null) return { kind: "onLap", pct };
 
-  return pct === null ? { kind: "unavailable" } : { kind: "onLap", pct };
+  return isFiniteNumber(raw) && raw < 0 ? { kind: "notInWorld" } : { kind: "unavailable" };
 }
 
 /**
