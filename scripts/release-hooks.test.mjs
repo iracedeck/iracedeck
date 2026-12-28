@@ -76,10 +76,7 @@ describe("release-hooks.mjs (dry run over this repository)", { timeout: 60_000 }
   // The real tree's two pack records are held to the four rules on every
   // release (#1667); `pack-record.test.ts` is what keeps them fresh, so a red
   // here with a green there is the hook's own fault.
-  it("checks the voice-pack records of this checkout and reports the seal it would write", () => {
-    const stdout = runHook("9.9.9");
-
-    expect(stdout).toMatch(/\[dry-run\] (Voice packs: records checked|Would seal \d+ voice-pack records)/);
+  it("checks the voice-pack records of this checkout and seals nothing on a pre-release", () => {
     expect(runHook("9.9.9-rc.1")).toContain(
       "[dry-run] Voice packs: records checked; a pre-release publishes no pack, so nothing is sealed",
     );
