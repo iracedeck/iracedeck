@@ -30,6 +30,7 @@ import {
   type PaceLineup,
   parseTrackLengthMeters,
   resolveIsMultiClass,
+  resolvePaceCarIdx,
   resolvePaceCars,
   resolvePaceLineup,
   resolvePlayerCarIdx,
@@ -46,7 +47,7 @@ import {
   FORMATION_TRACK_SURFACE,
   MULTI_CLASS_OWN_PACE_CAR_IDX,
 } from "./rolling-start-grid.js";
-import { RACE_PRESET_PLAYER_CAR_IDX } from "./scenario-shortcuts.js";
+import { isLeaderCatchLap, RACE_PRESET_PLAYER_CAR_IDX } from "./scenario-shortcuts.js";
 import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
 
 /**
@@ -82,6 +83,10 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * read (#1168). The catch-up button's gap is a lap fraction times it; without
  * one the translator measures no gap on any tick, so the caution plays and
  * neither catch-up call ever does.
+ *
+ * `pace-car-gap` — session info names car {@link FORMATION_PACE_CAR_IDX} as the
+ * pace car and carries a track length close to the race presets' (#1170). The leader's catch is a distance
+ * between the leader and that car; without either the translator measures none.
  *
  * `clipped-track` — the session is at the track the harness's pit-zone loader
  * knows (#2067), so the first pass through the zone is a known clip.
@@ -171,6 +176,7 @@ export type ShortcutPrecondition =
   | "rolling-start-grid"
   | "rolling-start-oval-grid"
   | "track-length"
+  | "pace-car-gap"
   | "clipped-track"
   | "traffic-player-car"
   | "race-preset-roster"
@@ -359,6 +365,24 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       'would write (for example "2.38 km"). This run opens your gap to the car ahead by moving lap distances, and the ' +
       "translator turns a lap fraction into a gap by multiplying it by the track length: without one it measures no " +
       "gap at all, so the caution would play for a minute with neither catch-up call in it.",
+  },
+  "pace-car-gap": {
+    // The translator's own two reads, as for `track-length`.
+    satisfied: (state) => {
+      const trackLength = parseTrackLengthMeters(state.sessionInfo);
+
+      return (
+        resolvePaceCarIdx(state.sessionInfo) === FORMATION_PACE_CAR_IDX &&
+        trackLength !== null &&
+        isLeaderCatchLap(trackLength)
+      );
+    },
+    reason:
+      'Apply the "race" or "race-oval" session preset first. This run closes the leader up to the pace car, and the ' +
+      `translator measures that from the pace car's own slot (DriverInfo.PaceCarIdx, index ${FORMATION_PACE_CAR_IDX} here) and ` +
+      "the track length (WeekendInfo.TrackLength): without either it never sees the leader catch it, and the call is " +
+      "missing from the run. On a lap much shorter or longer than those presets' the leader's steps land on the wrong " +
+      "side of the distance that counts as caught.",
   },
   "clipped-track": {
     satisfied: (state) => readTrackId(state.sessionInfo) === CLIPPED_TRACK_ID,

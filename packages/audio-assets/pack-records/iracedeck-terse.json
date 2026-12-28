@@ -1,20 +1,20 @@
 {
   "id": "iracedeck-terse",
-  "version": "2.0.2",
-  "sha256": "e2003395eba52761b1f6e8b221f5b357639a53ca5841b278737d098f283e76b2",
+  "version": "2.1.0",
+  "sha256": "aca6b7e76d5c54e5090f6948be7873d1e9f658d9175a67f162b9f874ee356d49",
   "packedOn": {
     "platform": "linux-x64",
-    "sha256": "e2003395eba52761b1f6e8b221f5b357639a53ca5841b278737d098f283e76b2"
+    "sha256": "aca6b7e76d5c54e5090f6948be7873d1e9f658d9175a67f162b9f874ee356d49"
   },
   "inputs": {
     "pipeline": "ba964e9eb7218fb1969db4ef74b08ae4c7bca6dd5fcb4da1aed87b5dde18a09f",
     "archiveFormat": "dff24c496d1c311953f8cd6b9a8aeee12dc6eaca81e3bc3ad645794093cc71ca",
-    "manifest": "f69c4b37a7cb01266ff4e427ad66996506fbbed70fbfa21b7ebd1965b2571cb1",
+    "manifest": "e783cab6b4f73ec26f17729a3a972f748b5e01ba0148223f5d4a3f18f152cb39",
     "voices": {
       "shawn": {
-        "clips": 5227,
-        "clipsSha256": "d5ec9ca2285a263ffb56d4c131f6fdb938b00963cebbea8741788eece1efbb9f",
-        "script": "6f220cb69dc3155b63cefe26448737e9e6dea7c2a74771c49f20909faa90d307"
+        "clips": 5234,
+        "clipsSha256": "19b4d5965abb33ca6fb3675f95e6012280bfa07e3d0a8622e19de92c002e3149",
+        "script": "dfa3795f07405ad43aa8051565741fe79d02cf40f46cc6a9e753fdb0cf8d1cd7"
       }
     }
   },

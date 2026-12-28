@@ -3,6 +3,8 @@
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 >
 > **Amended on 2026-12-27:** where they differ, *After the first online race* in `2026-12-22-issue-1973-cars-closing-on-you.md` goes before this spec: the warning starts below 1.95, there is no stronger line, and a car of another class gets a rating only ahead, while the player is catching it.
+>
+> **Amended on 2026-12-28 (#2164):** *Four seconds, and thirty seconds away*, at the end, replaces the 2 s trigger and the 10 s release wherever this spec names them.
 
 # Race Engineer: the licence and safety rating of a car closing on you
 
@@ -343,3 +345,23 @@ Added on 2026-12-25 at Niklas's request. The safety rating says how carefully to
 4. The trigger is the car directly ahead or behind on the road, in any class, lapped cars included, whose road gap to the player falls to 2.0 s. The pace car, spectators and AI cars are skipped. A Rookie 2.50 gets the plain readout.
 5. There is no time limit. A car announced once is not announced again until its road gap to the player has gone past 10 s, whatever the cause. The rule is per car, and nothing is shared with #1117.
 6. There are two opt-ins, both on by default under the Race Engineer master: the readout (2.5 and above) and the warning (below 2.5). The iRating's own, also on by default, came on 2026-12-25.
+
+## Amended on 2026-12-28: four seconds, and thirty seconds away (#2164)
+
+Niklas, after a race: hearing the same ratings again and again for the same car gets annoying quickly, above all in a 24-hour race. With the car around you for a long time, dropping ten seconds back and returning was enough to hear them again.
+
+- **The call comes when a car is within 4 s on the road** (was 2 s).
+- **It is repeated only after the car has been more than 30 s away** (was 10 s). A driver change still counts as new, and so does a tow or a disconnect. The rest of decision 3 stands.
+- **Both are constants, not settings:** `CLOSING_CAR_TRIGGER_S` in `diff/closing-car.ts` and `ROAD_APPROACH_RELEASE_S` in `diff/road-cars.ts`. The faster class calls (#1119) have a rule of their own and don't change.
+
+What follows from it:
+
+- **A pit stop usually allows a repeat,** the player's or the other car's, since it costs more than 30 s on most tracks. A drive-through may not.
+- **On a lap under about a minute,** no car can be more than 30 s away on its nearer side. Each car is announced once per driver there, unless it is towed or disconnects.
+- **The first call comes earlier,** so in a close field more cars are announced than before, each once.
+
+Rejected: ratings once per driver and session, whatever the distance. It was this amendment's first version, on master for an hour. Niklas replaced it with the two numbers: a car that has been gone for a good while may be introduced again. The part about #1117 went with it: the closing car call keeps its own rule and doesn't ask the shared record (#2110).
+
+**Sim boundary:** two constants in the iRacing translator, where the measurement already is. No new logic.
+
+**Testing:** the unit tests of the trigger and of the approach at the new distances, and by hand in a race: a car first called at about 4 s, silent when it drops 10 to 20 s back and returns, and called again after a pit stop.

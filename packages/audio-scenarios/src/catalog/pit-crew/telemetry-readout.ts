@@ -64,6 +64,7 @@
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { TelemetryReadoutRequest, TelemetryReadoutUnit } from "@iracedeck/event-bus";
 
+import { HOLDS_FOR_A_COMING_CALL } from "../../bus-holds.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
@@ -239,6 +240,8 @@ function readoutContract(
     // The driver pressed the key: a paused sim does not refuse the answer
     // (issue #1759). The pause edge still cuts one playing.
     playsWhilePaused: true,
+    // Nor is it held back for a coming pit-exit call (issue #1999).
+    passes: HOLDS_FOR_A_COMING_CALL,
   };
 }
 

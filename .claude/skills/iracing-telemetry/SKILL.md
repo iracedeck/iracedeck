@@ -214,4 +214,4 @@ Each helper takes `TelemetryData | null` and returns `false` for `null`. In the 
 | `packages/iracing-sdk/src/IRacingSDK.ts` | Parses telemetry from shared memory buffer |
 | `packages/iracing-sdk/src/SDKController.ts` | 10 ms polling loop deduped on iRacing's `SessionTick` (#493), subscription management |
 | `packages/iracing-sdk/src/cli/telemetry-snapshot.ts` | CLI tool to capture one moment of live telemetry (`--vars=Speed,Gear`); formatting utils in `src/snapshot.ts`. `pnpm telemetry-snapshot` from the repository root writes to the root `local/` |
-| `packages/iracing-sdk/src/cli/telemetry-watch.ts` | CLI tool to record chosen variables to JSONL until stopped: `pnpm telemetry-watch --vars=Speed,Gear` from the repository root writes to the root `local/` |
+| `packages/iracing-sdk/src/cli/telemetry-watch.ts` | CLI tool to record chosen variables to JSONL until stopped: `pnpm telemetry-watch --vars=Speed,Gear`, or `--preset=caution` for everything a caution capture needs, from the repository root writes to the root `local/` |

@@ -20,10 +20,12 @@ import {
   type ClosingCarState,
   createClosingCarState,
   createGapStabilityState,
+  createLeaderCatchState,
   createOpponentPitState,
   createRoadCarsState,
   type GapStabilityState,
   type GapTrendDirection,
+  type LeaderCatchState,
   type OpponentPitState,
   type ProgressTrace,
   type RoadCarsState,
@@ -1894,6 +1896,8 @@ export type TrafficPitExitState = {
    * once and never sets it.
    */
   positionUnavailableSince: number | null;
+  /** In an episode: whether `traffic.pitExitApproaching` has been published (issue #1999); once per episode. */
+  approachPublished: boolean;
   /**
    * In an episode: whether the player has reached the call point, at an
    * evaluation that read the landmarks: `TRAFFIC_PIT_EXIT_CALL_LEAD_S` short
@@ -1959,6 +1963,7 @@ export function createTrafficPitExitState(): TrafficPitExitState {
     startPct: null,
     lastEvalAt: null,
     positionUnavailableSince: null,
+    approachPublished: false,
     callPointReached: false,
     settledVerdict: null,
     settledSeconds: null,
@@ -2548,8 +2553,14 @@ export type TranslatorState = {
   // ── Full-course caution (issue #1127) ───────────────────────────────────
   /** Whether the caution diff has seeded its baselines. The first tick never emits. */
   cautionInitialized: boolean;
-  /** Previous-tick pace-car track surface, for the deployed/off edges, and which pace car it was: another one's is no baseline. `null` until seeded. */
-  cautionPaceCarSurface: { carIdx: number | null; surface: number } | null;
+  /** Previous-tick pace-car track surface and place round the lap, for the deployed/off edges, and which pace car it was: another one's is no baseline. `null` until seeded, and kept across a replay glance (issue #1170); `isSurfaceStale` / `isPlaceStale` while the first ticks back have not read it, so the next reading is still compared with one from before the glance. */
+  cautionPaceCarSurface: {
+    carIdx: number | null;
+    surface: number;
+    place: number | null;
+    isSurfaceStale: boolean;
+    isPlaceStale: boolean;
+  } | null;
   /**
    * Where the current caution has got to. `"none"` when no full-course caution
    * is out. Deliberately NOT seeded from nothing on the diff's first tick — the
@@ -2673,6 +2684,13 @@ export type TranslatorState = {
    * reason as {@link cautionEpisodeId}.
    */
   cautionFirstFollowCarIdx: number | null;
+
+  // ── The leader catching the pace car (issue #1170) ──────────────────────
+  /**
+   * How far the leader's catch has come in this caution ({@link LeaderCatchState}).
+   * Kept whole across a replay glance, with {@link cautionPhase}.
+   */
+  leaderCatch: LeaderCatchState;
 
   // ── Caution catch-up (issue #1168) ──────────────────────────────────────
   /**
@@ -3804,6 +3822,8 @@ export function createInitialState(): TranslatorState {
     cautionCheckpointArmed: false,
     cautionEpisodeId: null,
     cautionFirstFollowCarIdx: null,
+
+    leaderCatch: createLeaderCatchState(),
 
     cautionProcedureJoined: false,
     cautionProcedureAwaySeen: false,

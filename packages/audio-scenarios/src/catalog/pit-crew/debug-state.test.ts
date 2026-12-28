@@ -17,6 +17,7 @@ import * as interpreterModule from "../../interpreter.js";
 import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "../../interpreter.js";
 import { isStatePartError, type StatePartError } from "../../state-part.js";
 import { _resetBackgroundTest, playBackgroundTest, readBackgroundTestDebugState } from "./background-test.js";
+import { _resetCallHoldEngine } from "./call-hold-engine.js";
 import { buildCautionContracts, readCautionDebugState } from "./caution.js";
 import { _resetClosingCarIntroductions } from "./closing-car.js";
 import { type RaceEngineerState, raceEngineerStateHeadline, readRaceEngineerState } from "./debug-state.js";
@@ -116,6 +117,7 @@ const manifest: AudioAssetsManifest = {
 /** Every key of `families`, sorted: one per pit-crew file that holds state. */
 const FAMILY_KEYS = [
   "backgroundTest",
+  "callHold",
   "caution",
   "closingCar",
   "fasterClass",
@@ -140,6 +142,7 @@ const FAMILY_KEYS = [
 /** What every family reads as before anything has happened — and before anything was registered. */
 const UNTOUCHED_FAMILIES = {
   backgroundTest: { testInFlight: false, builtInFramePlaying: false, pauseStopRegistered: false },
+  callHold: { registered: false, limitRunning: false },
   caution: { lastNamed: null, lastCatchUp: null },
   closingCar: { introducedApproach: [], classSaidApproach: [] },
   fasterClass: { heardFirstCalls: [] },
@@ -224,6 +227,7 @@ afterEach(() => {
   _resetPitSpeedingEngine();
   _resetPitExitCueEngine();
   _resetLimiterCueEngine();
+  _resetCallHoldEngine();
   _resetTrafficState();
   _resetBackgroundTest();
   _setFurledRaisedSpoken(false);
@@ -278,6 +282,7 @@ describe("readRaceEngineerState", () => {
     expect(state.families).toEqual({
       ...UNTOUCHED_FAMILIES,
       backgroundTest: { ...UNTOUCHED_FAMILIES.backgroundTest, pauseStopRegistered: true },
+      callHold: { ...UNTOUCHED_FAMILIES.callHold, registered: true },
       limiterCue: { ...UNTOUCHED_FAMILIES.limiterCue, registered: true },
       pitExitCue: { ...UNTOUCHED_FAMILIES.pitExitCue, registered: true },
       pitSpeeding: { ...UNTOUCHED_FAMILIES.pitSpeeding, registered: true },
@@ -434,7 +439,7 @@ describe("a part that cannot be read fails alone", () => {
     vi.restoreAllMocks();
   });
 
-  it("a family reader that throws leaves the engine and the other eleven families intact", () => {
+  it("a family reader that throws leaves the engine and the other families intact", () => {
     const engine = startEngine();
     const healthyEngine = engine.describeState();
 
@@ -452,7 +457,7 @@ describe("a part that cannot be read fails alone", () => {
     expect(JSON.parse(JSON.stringify(state))).toEqual(state);
   });
 
-  it("an engine that cannot describe itself leaves all fifteen families intact", () => {
+  it("an engine that cannot describe itself leaves every family intact", () => {
     const engine = startEngine();
 
     registerPitCrew(bus, SIM_READS);
@@ -467,6 +472,7 @@ describe("a part that cannot be read fails alone", () => {
       ...UNTOUCHED_FAMILIES,
       flagAlerts: { furledRaisedSpoken: true, blueFlagSpokenAt: null },
       backgroundTest: { ...UNTOUCHED_FAMILIES.backgroundTest, pauseStopRegistered: true },
+      callHold: { ...UNTOUCHED_FAMILIES.callHold, registered: true },
       limiterCue: { ...UNTOUCHED_FAMILIES.limiterCue, registered: true },
       pitExitCue: { ...UNTOUCHED_FAMILIES.pitExitCue, registered: true },
       pitSpeeding: { ...UNTOUCHED_FAMILIES.pitSpeeding, registered: true },
@@ -717,6 +723,7 @@ describe("the family readers", () => {
         getSessionClass: () => classifySession("Race"),
         getLatestTelemetry: () => null,
         getPlayerInPitLane: () => null,
+        getPlayerInPitStall: () => null,
       });
 
       expect(readCautionDebugState()).toEqual({ lastNamed: null, lastCatchUp: null });
@@ -744,6 +751,7 @@ describe("the family readers", () => {
       getSessionClass: () => classifySession("Race"),
       getLatestTelemetry: () => null,
       getPlayerInPitLane: () => null,
+      getPlayerInPitStall: () => null,
     });
     const catchUp = contracts.find((c) => c.id === "pit-crew.caution-catch-up");
 

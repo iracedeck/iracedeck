@@ -1,4 +1,4 @@
-import { WEIGHT } from "@iracedeck/audio-scenarios";
+import { HOLDS_FOR_A_COMING_CALL, WEIGHT } from "@iracedeck/audio-scenarios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 
@@ -1026,6 +1026,8 @@ describe("PitCrew action", () => {
       expect(scenarios.playClips).toHaveBeenCalledWith(RADIO_CHECK_CLIPS_ID, [NAME_CLIP, RADIO_CHECK_CLIP], {
         weight: WEIGHT.NORMAL,
         whenBusy: "skip",
+        // Nor does the hold before a pit-exit call keep it back (#1999).
+        passes: HOLDS_FOR_A_COMING_CALL,
       });
       expect(hoisted.playOnChannel).not.toHaveBeenCalled();
       expect(action["logger"].info).toHaveBeenCalledWith("Telemetry connected — playing radio check");

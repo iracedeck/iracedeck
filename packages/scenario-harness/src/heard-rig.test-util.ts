@@ -255,7 +255,9 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
       event,
       timestamp: Date.now(),
       telemetry: running().getState().telemetry,
-      data,
+      // A payload of its own per publish, as the request body's is: the
+      // pit-exit lines are told apart by theirs.
+      data: structuredClone(data),
     } as SimEventOf<SimEventName>);
   };
 
