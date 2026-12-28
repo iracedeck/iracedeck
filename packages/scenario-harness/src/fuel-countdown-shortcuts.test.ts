@@ -14,7 +14,7 @@
  */
 import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
-import { Flags, type SessionInfo, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { Flags, readSubSessionId, type SessionInfo, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import {
   _resetSimEventsIracing,
@@ -72,7 +72,14 @@ function presetNames(kind: "session" | "telemetry"): string[] {
 const SESSION_PRESETS = presetNames("session");
 
 /** The race presets: the only sessions "Enough fuel to finish" is heard in. */
-const RACE_PRESETS = ["race", "race-oval", "race-multi-class", "race-multi-class-start", "race-car-numbers"];
+const RACE_PRESETS = [
+  "race",
+  "race-oval",
+  "race-multi-class",
+  "race-multi-class-start",
+  "race-car-numbers",
+  "race-clipped-pit-entry",
+];
 
 const RUN_ID = "fuel-countdown-run";
 const RACE_COVERED_ID = "fuel-race-covered";
@@ -118,7 +125,7 @@ function stateWith(
         ? null
         : ({ ...BOOT_TELEMETRY, SessionNum: translatorSessionNum } as TelemetryData),
     playerFinalLapStarted: options.playerFinalLapStarted ?? (isConnected ? false : null),
-    translatorSubSessionId: null,
+    translatorSubSessionId: isConnected ? readSubSessionId(sessionInfo) : null,
     positionReadoutFree: true,
   };
 }
@@ -185,7 +192,8 @@ function runSteps(): readonly TelemetryStep[] {
 const EXPECTED_COUNTS = Array.from({ length: FUEL_LAPS_LEFT_MAX_COUNT + 1 }, (_, i) => FUEL_LAPS_LEFT_MAX_COUNT - i);
 
 function fuelEvents(events: readonly Published[]): Published[] {
-  return events.filter((e) => e.event.startsWith("fuel."));
+  // A recorded lap is for the store the harness has none of, not a line (#1081).
+  return events.filter((e) => e.event.startsWith("fuel.") && e.event !== "fuel.lapRecorded");
 }
 
 function countsOf(events: readonly Published[]): unknown[] {
@@ -971,6 +979,8 @@ describe("POST /api/shortcut/start for the Fuel buttons (issue #1702)", () => {
     expect(refused.error).toContain('"race" or "race-oval" session preset');
 
     controller.setSessionInfo(readPreset("session", "race") as unknown as SessionInfo);
+    // The translator reads the race on its next tick.
+    controller.tickOnce();
 
     expect((await start(RACE_COVERED_ID)).statusCode).toBe(204);
   });

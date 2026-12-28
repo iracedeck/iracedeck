@@ -39,6 +39,8 @@ export type {
   PitLaneLandmarkSummary,
   RecordedFuelLap,
   PitLaneTrackIdentity,
+  PitLaneZoneClipped,
+  PitZoneClip,
   PitReadbackSnapshot,
   PitServiceKind,
   QualifyingInvalidationSnapshot,

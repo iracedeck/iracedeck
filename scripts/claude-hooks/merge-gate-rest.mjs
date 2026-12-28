@@ -76,6 +76,8 @@ export async function readPr(read, repo, number, { wait = sleep, reviewOnly = fa
     author: prAuthor(pr.user),
     headRefOid: head,
     headRefName: pr.head.ref,
+    // A fork that was deleted leaves no repository on the head.
+    isCrossRepository: !pr.head.repo?.full_name || pr.head.repo.full_name !== pr.base.repo?.full_name,
     baseRefName: pr.base.ref,
     baseRefOid: pr.base.sha,
     reviewDecision: reviewDecision(views),

@@ -5,20 +5,22 @@
  * a file even when their ids collide; the store is told no sim of its own.
  *
  * It persists what the translator learns about a track, a section each: the
- * pit-lane landmarks, and the player's fuel laps per car (#1081). The
- * translator publishes each accepted edge as `pitLane.landmarkLearned` and
- * each valid lap as `fuel.lapRecorded`; the plugin hands the payloads to
- * {@link TrackStore.recordSample} and {@link TrackStore.recordFuelLap}, which
+ * pit-lane landmarks, the player's fuel laps per car (#1081), and the cars
+ * seen clipping the pit approach zone (#2067). The translator publishes each
+ * accepted edge as `pitLane.landmarkLearned`, each valid lap as
+ * `fuel.lapRecorded` and each clip as `pitLane.zoneClipped`; the plugin hands
+ * the payloads to {@link TrackStore.recordSample},
+ * {@link TrackStore.recordFuelLap} and {@link TrackStore.recordPitZoneClip}, which
  * fold them with `@iracedeck/track-data`'s models — the ones the translator
  * uses, never a copy — and schedule a write. At session start the plugin seeds
- * the translator from {@link TrackStore.load} and
- * {@link TrackStore.loadFuelLaps}.
+ * the translator from {@link TrackStore.load}, {@link TrackStore.loadFuelLaps}
+ * and {@link TrackStore.loadPitZone}.
  *
  * The folder is shared by every deck host (spec decision 3), so two plugin
  * processes may write one file. How that is made safe, and everything else
  * about the file, is `@iracedeck/shared-file-store`'s (#2111); what it holds
  * is described in `track-file.ts`, and what happens inside a section is its
- * slot's (`pit-lane-slot.ts`, `fuel-slot.ts`). Merging on every write is safe
+ * slot's (`pit-lane-slot.ts`, `fuel-slot.ts`, `pit-zone-slot.ts`). Merging on every write is safe
  * here, where the replay store had to go per ecosystem, because folding a
  * sample or a lap that is already on disk changes nothing, and nothing but a
  * track rebuild ever removes one.
@@ -37,10 +39,13 @@ import {
   isFuelCarIdentity,
   PIT_LANE_LANDMARK_NAMES,
   PIT_LANE_SECTION_UNAVAILABLE,
+  PIT_ZONE_UNAVAILABLE,
   type PitLaneLandmarkName,
   type PitLaneLandmarkSample,
   type PitLaneSection,
   type PitLaneTrackIdentity,
+  type PitZoneClip,
+  type PitZoneSection,
 } from "@iracedeck/track-data";
 
 import { TRACK_FILE_DESCRIPTION } from "./track-file.js";
@@ -66,6 +71,12 @@ export interface TrackStoreFuelLapInput {
   track: PitLaneTrackIdentity;
   car: FuelCarIdentity;
   lap: FuelHistoryLap;
+}
+
+/** The `pitLane.zoneClipped` payload. */
+export interface TrackStorePitZoneClipInput {
+  track: PitLaneTrackIdentity;
+  clip: PitZoneClip;
 }
 
 export interface TrackStore {
@@ -112,6 +123,20 @@ export interface TrackStore {
    * malformed lap changes nothing. Never throws.
    */
   recordFuelLap(input: TrackStoreFuelLapInput): boolean;
+  /**
+   * The track's stored pit-zone clips, with this process's not yet written
+   * among them: what the translator starts from. A copy. `null` when there are
+   * none, by the rules of {@link load}, or when they were seen at another track
+   * length; `PIT_ZONE_UNAVAILABLE` when the file cannot be read right now.
+   * SYNCHRONOUS, and never throws.
+   */
+  loadPitZone(track: PitLaneTrackIdentity): PitZoneSection | null | typeof PIT_ZONE_UNAVAILABLE;
+  /**
+   * Add one clip (the `pitLane.zoneClipped` payload) and schedule a write.
+   * Returns whether it was new; a duplicate, a stale or a malformed one
+   * changes nothing. Never throws.
+   */
+  recordPitZoneClip(input: TrackStorePitZoneClipInput): boolean;
   /**
    * Write every pending track SYNCHRONOUSLY, merged as any write is, for
    * `process.on("exit")`. Clears the timers; the store stays usable.
@@ -211,6 +236,44 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
         return true;
       } catch (error: unknown) {
         logger.error(`Fuel lap could not be recorded: ${String(error)}`);
+
+        return false;
+      }
+    },
+
+    loadPitZone(track) {
+      try {
+        const file = files.open(track);
+
+        if (file === null) return null;
+
+        if (!file.readable) return PIT_ZONE_UNAVAILABLE;
+
+        return file.slots.pitZone.read();
+      } catch (error: unknown) {
+        logger.error(`Pit-zone clips for track ${track.trackId} could not be loaded: ${String(error)}`);
+
+        return null;
+      }
+    },
+
+    recordPitZoneClip({ track, clip }) {
+      try {
+        const file = files.open(track);
+
+        if (file === null) return false;
+
+        const refused = file.record("pitZone", (slot) => slot.record(clip));
+
+        if (refused !== null) {
+          logger.debug(`Pit-zone clip not stored: ${refused}`);
+
+          return false;
+        }
+
+        return true;
+      } catch (error: unknown) {
+        logger.error(`Pit-zone clip could not be recorded: ${String(error)}`);
 
         return false;
       }

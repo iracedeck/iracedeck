@@ -229,6 +229,7 @@ export const CONTEXT_FIELDS = Object.freeze([
   "branchFiles",
   "pushRemote",
   "masterNews",
+  "masterText",
   "tracked",
   "issueLabels",
   "issueParent",
@@ -242,6 +243,7 @@ export const CONTEXT_FIELDS = Object.freeze([
   "prChangedFiles",
   "requiredChecks",
   "checkRuns",
+  "testRuns",
   "baseChangedSince",
   "prComments",
 ]);
@@ -360,6 +362,7 @@ export function fixedContext({ cwd, shell, workspace = NO_WORKSPACE }) {
     branchFiles: () => [],
     pushRemote: (dir, name = "origin") => ({ name, urls: ["https://github.com/iracedeck/iracedeck.git"] }),
     masterNews: () => [],
+    masterText: () => undefined,
     tracked: () => false,
     issueLabels: () => undefined,
     issueParent: () => undefined,
@@ -373,6 +376,7 @@ export function fixedContext({ cwd, shell, workspace = NO_WORKSPACE }) {
     prChangedFiles: () => failed("a PR's changed files"),
     requiredChecks: () => failed("the required checks"),
     checkRuns: () => failed("the head's check runs"),
+    testRuns: () => failed("the test runs of a sync"),
     baseChangedSince: () => undefined,
     prComments: () => undefined,
   };

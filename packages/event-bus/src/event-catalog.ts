@@ -811,6 +811,30 @@ export type PitLaneLandmarkLearned = {
   summary: PitLaneLandmarkSummary;
 };
 
+/**
+ * One car driving through the pit approach zone and back onto the track (issue
+ * #2067). Same shape as track-data's, which keeps it per track.
+ */
+export type PitZoneClip = {
+  by: "player" | "other";
+  /** The sim's id of the subsession; `0` offline. */
+  subSessionId: number;
+  /** The session within it. */
+  sessionNum: number;
+  /** The car's number in that session. */
+  carIdx: number;
+  /** The lap the car was on as it left the zone. */
+  lap: number;
+  /** ISO wall-clock time it left the zone. */
+  at: string;
+};
+
+/** Payload of `pitLane.zoneClipped` (issue #2067). */
+export type PitLaneZoneClipped = {
+  track: PitLaneTrackIdentity;
+  clip: PitZoneClip;
+};
+
 /** The car a fuel lap was driven in (issue #1081). Same shape as track-data's. */
 export type FuelCarIdentity = {
   /** The sim's id of the car. */
@@ -1071,8 +1095,11 @@ export type SimEventMap = {
    * The player is driving into the pits (issues #476, #1728), ahead of or at
    * the pit-road line and once per entry. Published at the edge of the sim's
    * approach zone, except where cars were seen clipping that zone on the racing
-   * line, as they do at some tracks: there it waits until the entry is
-   * confirmed. The first clip may therefore publish one that no entry follows.
+   * line, as they do at some tracks: there it waits until the driver slows for
+   * the pits where they usually speed up (#2066), or until the entry is
+   * confirmed. In a race every track waits for that confirmation until the
+   * first racing lap is done. The first clip may therefore publish one that no
+   * entry follows.
    * Never for a car placed in the pits (a tow, a reset, the garage) or on its
    * way out. `pitLane.entered` is the pit-road line itself, and may be
    * published before it on the same tick.
@@ -1094,6 +1121,16 @@ export type SimEventMap = {
    * harness. Nothing speaks on this event.
    */
   "pitLane.landmarkLearned": SimEvent<"pitLane.landmarkLearned", PitLaneLandmarkLearned>;
+  /**
+   * A car drove through the pit approach zone, back onto the track, and stayed
+   * out of the pits (issue #2067): a sign that the racing line runs through the
+   * zone here. Published 5 s after it left the zone, only for a clip the
+   * track's stored ones do not hold yet; one by the player only at their usual
+   * speed, and nobody's before the player has completed the first racing lap.
+   * From live, in-car telemetry only. The track store keeps it for the next
+   * visit. Nothing speaks on this event.
+   */
+  "pitLane.zoneClipped": SimEvent<"pitLane.zoneClipped", PitLaneZoneClipped>;
   "pitStall.entered": SimEvent<"pitStall.entered", EmptySimEventPayload>;
   "pitStall.departed": SimEvent<"pitStall.departed", EmptySimEventPayload>;
   /**

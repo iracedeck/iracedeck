@@ -9,7 +9,10 @@
  *   short of the pit-road line. Where cars were seen clipping the zone on the
  *   racing line (Oran Park, `pit-zone-clips.ts`) it waits until the episode is
  *   confirmed: at the pit-road line, or `PIT_APPROACH_CONFIRM_M` into the zone
- *   where the approach is longer than that; a clip closes the episode and
+ *   where the approach is longer than that; or, sooner, until the driver slows
+ *   for the pits where they usually speed up (#2066). In a race every track
+ *   waits like that until the first racing lap is done. Which of these counts
+ *   on a tick is track-data's to say (`PitEntrySigns`). A clip closes the episode and
  *   publishes nothing. A car that arrives with its pit-road flag already up is
  *   an entry there and then: it ran wide on its way in, or was never read in
  *   the zone short of the line. An arrival opens an episode only when the car
@@ -39,6 +42,7 @@
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { isPlayerInPitStall, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { PIT_ENTRY_REJOIN_S, type PitEntrySigns } from "@iracedeck/track-data";
 
 import type { PitApproachEpisode, PitApproachState } from "../state.js";
 import { TrackType } from "../track-type.js";
@@ -65,9 +69,10 @@ export const PIT_APPROACH_COOLDOWN_MS = 10_000;
 /**
  * How long after the car comes off pit road the zone's edge is no entry by
  * itself (#1728): the call then waits for the confirmation, as it does at a
- * track whose racing line clips the zone.
+ * track whose racing line clips the zone. The one rejoin wait the usual speed
+ * is learned by too.
  */
-export const PIT_REJOIN_SETTLE_MS = 20_000;
+export const PIT_REJOIN_SETTLE_MS = PIT_ENTRY_REJOIN_S * 1000;
 
 /** The events {@link diffPitApproach} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const PIT_APPROACH_EVENTS = ["pitLane.approaching"] as const satisfies readonly SimEventName[];
@@ -78,7 +83,7 @@ export const PIT_APPROACH_EVENTS = ["pitLane.approaching"] as const satisfies re
  *
  * @param slice - The `pitApproach` slice, this diff's own
  * @param trackLengthM - The track length in metres (`resolveTrackLengthMeters`); `null` when unknown, and only the pit-road line confirms then
- * @param zoneClipped - Whether the racing line is known to run through the zone (`PitZoneClips.clipped`): the call then waits for the confirmation
+ * @param signs - Which signs of an entry count on this tick (`stepPitEntryPace`): with none of them the call waits for the confirmation
  * @returns Whether an unconfirmed approach is open after this tick
  */
 export function diffPitApproach(
@@ -86,7 +91,7 @@ export function diffPitApproach(
   telemetry: TelemetryData,
   trackType: TrackType,
   trackLengthM: number | null,
-  zoneClipped: boolean,
+  signs: PitEntrySigns,
   now: number,
   emit: EmitFn<(typeof PIT_APPROACH_EVENTS)[number]>,
 ): boolean {
@@ -156,6 +161,14 @@ export function diffPitApproach(
 
     const arrivedOnPitRoad = onPitRoad && surface === TrkLoc.AproachingPits && isRacingSurface(slice.lastTrackSurface);
 
+    // Called before the confirmation, on one of the signs. iRacing paints the
+    // zone past some pit exits too, so a car just off pit road waits for it.
+    const callEarly = (): void => {
+      const justLeftPits = leftPitRoadAt !== null && now - leftPitRoadAt < PIT_REJOIN_SETTLE_MS;
+
+      if (!justLeftPits && !calledAtZone) calledAtZone = announce();
+    };
+
     const confirm = (): void => {
       // Set even when the cooldown keeps the publish back: the cooldown gates
       // the audio, not whether this was an entry.
@@ -170,11 +183,7 @@ export function diffPitApproach(
       else if (inZone && !alertFired && !fromPits) {
         episode = openPitApproachEpisode(reading);
 
-        // iRacing paints the zone past some pit exits too, so a car just off
-        // pit road waits for the confirmation.
-        const justLeftPits = leftPitRoadAt !== null && now - leftPitRoadAt < PIT_REJOIN_SETTLE_MS;
-
-        if (!zoneClipped && !justLeftPits && !calledAtZone) calledAtZone = announce();
+        if (signs.atZoneEdge || signs.slowing) callEarly();
       } else if (arrivedOnPitRoad && !alertFired && !placed && !exitingSuppressed) confirm();
     } else {
       const step: PitApproachStep = placed ? { outcome: "closed" } : stepPitApproachEpisode(episode, reading);
@@ -182,6 +191,7 @@ export function diffPitApproach(
       episode = step.outcome === "open" ? step.episode : null;
 
       if (step.outcome === "confirmed") confirm();
+      else if (step.outcome === "open" && signs.slowing) callEarly();
       // Put in its box while its surface still reads the zone: no arrival.
       else if (step.outcome === "closed" && inZone) exitingSuppressed = true;
     }

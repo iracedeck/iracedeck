@@ -30,17 +30,20 @@ vi.mock("@iracedeck/race-engineer-wiring", async () =>
 vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
 vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
 
-/** A track store whose loaders answer `section` and `laps`, and keep what they were asked. */
+/** A track store whose loaders answer `section`, `laps` and `zone`, and keep what they were asked. */
 function trackData(
   section: unknown = null,
   laps: unknown = null,
-): TrackData & { loads: unknown[]; fuelLoads: unknown[][] } {
+  zone: unknown = null,
+): TrackData & { loads: unknown[]; fuelLoads: unknown[][]; zoneLoads: unknown[] } {
   const loads: unknown[] = [];
   const fuelLoads: unknown[][] = [];
+  const zoneLoads: unknown[] = [];
 
   return {
     loads,
     fuelLoads,
+    zoneLoads,
     directory: "C:/data/Track Data",
     store: {
       directory: "C:/data/Track Data",
@@ -56,6 +59,12 @@ function trackData(
       },
       recordSample: () => true,
       recordFuelLap: () => true,
+      loadPitZone: (track) => {
+        zoneLoads.push(track);
+
+        return zone as ReturnType<TrackData["store"]["loadPitZone"]>;
+      },
+      recordPitZoneClip: () => true,
       flushSync: () => undefined,
     },
   };
@@ -353,7 +362,7 @@ describe("initSim", () => {
     },
   );
 
-  it("hands the translator the options the Race Engineer's wiring built, untouched (#1378), beside the track store's readers (#1112, #1081)", () => {
+  it("hands the translator the options the Race Engineer's wiring built, untouched (#1378), beside the track store's readers (#1112, #1081, #2067)", () => {
     const fuelMargin = (): number => 0.5;
     const options = { getFuelLapsLeftMarginLaps: fuelMargin };
     implement("createIracingTranslatorOptions", () => options);
@@ -361,7 +370,8 @@ describe("initSim", () => {
     implement("initializeSimEventsIracing", (...args) => seen.push(args));
     const section = { name: "pit-lane section" };
     const laps = [{ lap: 7 }];
-    const store = trackData(section, laps);
+    const zone = { clips: [] };
+    const store = trackData(section, laps, zone);
 
     const core = initCore(createHost());
     initSim(core, store);
@@ -370,11 +380,12 @@ describe("initSim", () => {
     expect(seen[0][0]).toBe(core.bus);
     expect(seen[0][1]).toBe(core.controller);
     const passed = seen[0][3] as Record<string, unknown>;
-    // Every option the wiring built, the same function, and only the two loaders and the rejoin flag added.
+    // Every option the wiring built, the same function, and only the three loaders and the rejoin flag added.
     expect(Object.keys(passed).sort()).toEqual([
       "getFuelLapsLeftMarginLaps",
       "loadFuelLaps",
       "loadPitLaneLandmarks",
+      "loadPitZone",
       "trafficRejoin",
     ]);
     expect(passed.getFuelLapsLeftMarginLaps).toBe(fuelMargin);
@@ -400,6 +411,8 @@ describe("initSim", () => {
     const car = { carId: 67, carPath: "mx5" };
     expect((passed.loadFuelLaps as (track: unknown, car: unknown) => unknown)(track, car)).toBe(laps);
     expect(store.fuelLoads).toEqual([[track, car]]);
+    expect((passed.loadPitZone as (track: unknown) => unknown)(track)).toBe(zone);
+    expect(store.zoneLoads).toEqual([track]);
   });
 });
 

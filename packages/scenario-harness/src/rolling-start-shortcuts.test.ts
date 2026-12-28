@@ -318,6 +318,7 @@ describe("the rolling-start shortcuts (issue #1167)", () => {
           race: [true, false],
           "race-multi-class": [true, false],
           "race-car-numbers": [true, false],
+          "race-clipped-pit-entry": [true, false],
         }[preset] ?? [false, false],
       );
     },
