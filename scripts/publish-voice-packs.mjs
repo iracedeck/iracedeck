@@ -41,10 +41,10 @@
  *   3. With `--publish` only: every pack's current version must be SEALED in
  *      its record (`isSealedAt`) — `released.version` equal to the version
  *      about to be published. A tag run's release commit has sealed it (the
- *      release hook does, on a final version), so this bites only a
- *      between-releases publish that skipped `pnpm seal:voice-packs`, or a
- *      pre-release tag, which publishes nothing by design. A version is
- *      published only once the tree says it is. A dry run does not need a seal:
+ *      release hook does, on a final version, the only one whose tag run
+ *      publishes), so this bites only a between-releases publish that skipped
+ *      `pnpm seal:voice-packs`. A version is published only once the tree
+ *      says it is. A dry run does not need a seal:
  *      it is how a maintainer confirms the runner reproduces the bytes BEFORE
  *      sealing and tagging.
  *
@@ -321,7 +321,7 @@ function assertEverySealed(packs, deps) {
   throw new Error(
     `${lines.join("\n")}\nRun \`pnpm seal:voice-packs ${ids}\` on master, commit ${COMMITTED_RECORD_DIR}/, and dispatch ` +
       "the publish again. A tag run's release commit seals every pack, so this is a between-releases publish that " +
-      "skipped the seal, or a pre-release, which publishes nothing. Nothing was packed or published.",
+      "skipped the seal. Nothing was packed or published.",
   );
 }
 
