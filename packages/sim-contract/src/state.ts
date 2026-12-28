@@ -25,7 +25,11 @@ export interface CarState {
   readonly tractionControl4: number | null;
 }
 
-/** Everything a sim says, in groups. One object is one moment: a change is a new object, never a changed one. */
+/**
+ * Everything a sim says, in groups. One object is one moment: a change is a new
+ * object, never a changed one. An object read in the middle of an update is
+ * replaced once the update has settled, so compare values, not objects.
+ */
 export interface SimState {
   readonly car: CarState;
 }

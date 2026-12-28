@@ -11,7 +11,11 @@ import type { SimState, SimStateGroup } from "./state.js";
 
 /** The sim's state now, and word of every change to it. */
 export interface SimStateSource {
-  /** The state as of the latest change, or `null` with no sim. The same object until something changes. */
+  /**
+   * The state as of the latest change, or `null` with no sim. The same object
+   * until something changes. An update that settles is a change as well: what
+   * was read in the middle of it is read again, whether or not a value differs.
+   */
   current(): SimState | null;
   /** Calls `listener` after every change, the sim going and coming included. Returns what ends it. */
   subscribe(listener: () => void): () => void;
@@ -25,7 +29,8 @@ export interface StateSignal {
    * What stands for the sim's latest update, compared by identity: another
    * object as soon as the sim has moved on, even before `onChange`. So code
    * that runs in the middle of an update, such as an event's handler, never
-   * gets the state of the update before.
+   * gets a state built for the update before. It gets what has been worked out
+   * so far; a value the update has yet to work out is right from `onChange` on.
    */
   moment(): unknown;
 }
@@ -119,6 +124,8 @@ export function createSimStateSource({ isPresent, groups, runListener }: SimStat
 
   for (const [signal, changed] of signals) {
     signal.onChange(() => {
+      // Even when the moment is the one already read: a group read in the
+      // middle of the update may hold what had not settled yet.
       forget(changed);
 
       for (const listener of [...listeners]) runListener(listener);

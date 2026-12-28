@@ -105,6 +105,27 @@ describe("createSimStateSource", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it("reads again what was read in the middle of an update, once it has settled", () => {
+    const { sim, source, readCar, change } = fakeSim();
+
+    sim.moment = {};
+    const midway = source.current();
+
+    expect(midway?.car.tractionControl1).toBe(3);
+
+    // Worked out later in the same update.
+    sim.tractionControl = 4;
+    expect(source.current()).toBe(midway);
+
+    change();
+    const settled = source.current();
+
+    expect(settled?.car.tractionControl1).toBe(4);
+    expect(source.current()).toBe(settled);
+    expect(midway?.car.tractionControl1).toBe(3);
+    expect(readCar).toHaveBeenCalledTimes(2);
+  });
+
   it("freezes a list and an object in a group too", () => {
     const { source, readCar } = fakeSim();
 
