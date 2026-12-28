@@ -8,9 +8,9 @@
  * them, never at any depth: one under the website's content folder would be
  * published as a page.
  *
- * The one list: `.claude/rules/code-review.md` ("PRs that skip CodeRabbit")
+ * The one list: `.claude/skills/review-process/SKILL.md` ("PRs that skip CodeRabbit")
  * states the same globs in prose, and `no-review-paths.test.mjs` fails when the
- * two differ, so widening it is an edit here plus that rule's sentence. Spec:
+ * two differ, so widening it is an edit here plus that section's list. Spec:
  * `docs/superpowers/specs/2026-11-07-issue-1648-no-coderabbit-admin-merge.md`.
  *
  * Pure: no git, no filesystem.

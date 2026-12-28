@@ -414,7 +414,7 @@ function composeTree(dir) {
 
 /**
  * Back-merge `branch` into the checked-out branch with a regular merge, as
- * build-and-commit.md prescribes: each conflict is resolved in the checked-out
+ * the `release` skill prescribes: each conflict is resolved in the checked-out
  * side's favour by stripping the markers in place, keeping that side's hunk and
  * everything git merged around it, never by taking the whole file. Returns the
  * paths that conflicted, sorted.
