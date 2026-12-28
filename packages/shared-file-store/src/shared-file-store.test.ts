@@ -344,6 +344,30 @@ describe("a held record that has not been written", () => {
     expect(messages("debug").some((message) => message.includes("had dropped"))).toBe(false);
   });
 
+  it("does not stop the retry of a repair that failed beside it", () => {
+    let refuse = false;
+    const io: PersistedFileIo = {
+      ...nodePersistedFileIo,
+      rename: (from, to) => {
+        if (refuse) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+
+        nodePersistedFileIo.rename(from, to);
+      },
+    };
+    const store = makeStore({ io, retryDelaysMs: [100] });
+
+    add(store, "words", "a");
+    vi.advanceTimersByTime(2 * SHARED_FILE_WRITE_DEBOUNCE_MS);
+    put({ ...head, words: list("b"), numbers: locked });
+    refuse = true;
+    add(store, "numbers", "1");
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    refuse = false;
+    vi.advanceTimersByTime(100);
+
+    expect(onDisk()).toEqual({ ...head, words: list("b", "a"), numbers: locked });
+  });
+
   it("does not make the next record's write come early", () => {
     const store = heldRecord();
 

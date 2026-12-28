@@ -750,7 +750,9 @@ export function createSharedFileStore<
         // would retry it as a save, which may do what a settle check must not
         // (set a renamed file aside, rebuild a section). A failed save is
         // still dirty.
-        if (mode === "verify") entry.verifyPending = true;
+        // So does a save whose records all turned out to be held: what failed
+        // was the repair of another section.
+        if (mode === "verify" || !isSaveDue(entry)) entry.verifyPending = true;
 
         const delay = retryDelaysMs[entry.retryAttempt];
 
