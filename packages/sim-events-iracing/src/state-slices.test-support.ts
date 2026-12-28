@@ -327,9 +327,28 @@ interface StateFile {
   readonly initial: ReadonlyMap<string, ts.ObjectLiteralElementLike> | null;
 }
 
+function isExported(statement: ts.Statement): boolean {
+  return (
+    ts.canHaveModifiers(statement) &&
+    (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+  );
+}
+
+/** The names of the constants in `statement` that hold an arrow function or a function expression. */
+function functionConstants(statement: ts.VariableStatement): string[] {
+  return statement.declarationList.declarations.flatMap((declaration) => {
+    const init = declaration.initializer === undefined ? undefined : unwrap(declaration.initializer);
+    const isFunction = init !== undefined && (ts.isArrowFunction(init) || ts.isFunctionExpression(init));
+
+    return ts.isIdentifier(declaration.name) && isFunction ? [declaration.name.text] : [];
+  });
+}
+
 /**
  * The exported object of `name` in a sim-neutral package's sources: its type
- * alias, or `"function"` for a function declaration of that name.
+ * alias, or `"function"` for a function declaration, or a constant holding one.
+ * What is not exported where it is declared does not count: another
+ * declaration of the name may be the one the package hands out.
  */
 function findInPackage(
   modules: ReadonlyMap<string, string>,
@@ -339,9 +358,13 @@ function findInPackage(
     if (!text.includes(name)) continue;
 
     for (const statement of ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true).statements) {
+      if (!isExported(statement)) continue;
+
       if (ts.isTypeAliasDeclaration(statement) && statement.name.text === name) return statement;
 
       if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return "function";
+
+      if (ts.isVariableStatement(statement) && functionConstants(statement).includes(name)) return "function";
     }
   }
 
@@ -389,13 +412,7 @@ function readStateFile(
     }
 
     if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) {
-        const init = declaration.initializer === undefined ? undefined : unwrap(declaration.initializer);
-
-        if (ts.isIdentifier(declaration.name) && init !== undefined) {
-          if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) functions.add(declaration.name.text);
-        }
-      }
+      for (const name of functionConstants(statement)) functions.add(name);
     }
   }
 
@@ -1114,8 +1131,37 @@ function scanModule(
   });
 
   const reads: { key: string; line: number; receiver: string }[] = [];
+  const isNeutralPackage = (specifier: ts.Expression): boolean =>
+    ts.isStringLiteral(specifier) && neutralPackages.has(specifier.text);
+  const neutralNamespaces = new Set(
+    file.statements.flatMap((statement) => {
+      if (!ts.isImportDeclaration(statement) || !isNeutralPackage(statement.moduleSpecifier)) return [];
+
+      const bindings = statement.importClause?.namedBindings;
+
+      return bindings !== undefined && ts.isNamespaceImport(bindings) ? [symbolOf(bindings.name)] : [];
+    }),
+  );
+  /** The name `node` takes from a sim-neutral package: `ns.X`, or `import("…").X`. */
+  const neutralExportOf = (node: ts.TypeReferenceNode | ts.ImportTypeNode): string | undefined => {
+    if (ts.isImportTypeNode(node)) {
+      const fromNeutral = ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal);
+
+      if (!fromNeutral || !neutralPackages.has((node.argument.literal as ts.StringLiteral).text)) return undefined;
+
+      return node.qualifier !== undefined && ts.isIdentifier(node.qualifier) ? node.qualifier.text : undefined;
+    }
+
+    const { typeName } = node;
+
+    if (!ts.isQualifiedName(typeName) || !ts.isIdentifier(typeName.left)) return undefined;
+
+    const namespace = symbolOf(typeName.left);
+
+    return namespace !== undefined && neutralNamespaces.has(namespace) ? typeName.right.text : undefined;
+  };
   const holdsSliceTypes = (specifier: ts.Expression): boolean =>
-    isStateModule(specifier) || (ts.isStringLiteral(specifier) && neutralPackages.has(specifier.text));
+    isStateModule(specifier) || isNeutralPackage(specifier);
 
   if (importsState) {
     const namedTypes = new Set<string>();
@@ -1128,7 +1174,7 @@ function scanModule(
 
         if (sliceTypes.has(imported)) typeName = imported;
       } else if (ts.isTypeReferenceNode(node) || ts.isImportTypeNode(node)) {
-        const exported = stateExportOf(node);
+        const exported = stateExportOf(node) ?? neutralExportOf(node);
 
         if (exported !== undefined && sliceTypes.has(exported)) typeName = exported;
       }

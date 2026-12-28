@@ -9,7 +9,7 @@
 /**
  * A reading this far (s) from what the last ones lead to is no real gap. It is
  * measured from the last reading, and from where the gap would be by now had it
- * kept moving as it did: a car that slows for the pits loses seconds of gap in a
+ * kept moving as it did over the two steps before ({@link movingRate}): a car that slows for the pits loses seconds of gap in a
  * second, more than this between two readings of a sim that reads 5 times a
  * second, while a bad reading comes out of nowhere at any rate.
  */
@@ -42,8 +42,10 @@ export type GapStabilitySide = {
   readAt: number | null;
   /** When the current steady run began; null = no run. */
   since: number | null;
-  /** How fast the gap moved between the last two readings of the run (s per s, at most {@link GAP_MAX_RATE}); 0 = the run has only one. */
+  /** How fast the gap moved over the last step of the run (s per s, at most {@link GAP_MAX_RATE}); 0 = no step yet. */
   rate: number;
+  /** The same over the step before it. */
+  earlierRate: number;
 };
 
 /** The steady runs of the gaps to the cars ahead and behind. */
@@ -55,7 +57,7 @@ export function createGapStabilityState(): GapStabilityState {
 }
 
 function createSide(): GapStabilitySide {
-  return { gapSeconds: null, readAt: null, since: null, rate: 0 };
+  return { gapSeconds: null, readAt: null, since: null, rate: 0, earlierRate: 0 };
 }
 
 /** Forget one side's run, in place. */
@@ -79,6 +81,7 @@ export function stepGapStability(side: GapStabilitySide, gapSeconds: number | nu
     if (gapSeconds === null) side.since = null;
     else if (rate === null) side.since = readAt;
 
+    side.earlierRate = rate === null ? 0 : side.rate;
     side.rate = rate ?? 0;
 
     side.gapSeconds = gapSeconds;
@@ -97,7 +100,18 @@ function rateFrom(side: GapStabilitySide, gapSeconds: number | null, readAt: num
   if (elapsed > GAP_READING_MAX_STEP_S) return null;
 
   const moved = gapSeconds - side.gapSeconds;
-  const isJump = Math.abs(moved) > GAP_GLITCH_JUMP_S && Math.abs(moved - side.rate * elapsed) > GAP_GLITCH_JUMP_S;
+  const isJump =
+    Math.abs(moved) > GAP_GLITCH_JUMP_S && Math.abs(moved - movingRate(side) * elapsed) > GAP_GLITCH_JUMP_S;
 
   return isJump ? null : Math.min(GAP_MAX_RATE, Math.max(-GAP_MAX_RATE, moved / elapsed));
+}
+
+/**
+ * How fast the gap is taken to be moving: what its last two steps agree on. One
+ * step alone may be the first half of a bad reading that arrives in two.
+ */
+function movingRate({ rate, earlierRate }: GapStabilitySide): number {
+  if (rate * earlierRate <= 0) return 0;
+
+  return Math.abs(rate) < Math.abs(earlierRate) ? rate : earlierRate;
 }

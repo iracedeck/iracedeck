@@ -933,6 +933,27 @@ describe("the state-slice scanner (positive controls)", () => {
 
         expect(violationNames(scan)).toEqual(["C:LeaderWhiteState"]);
       });
+
+      it("reports the same through a namespace import or an inline import type (rule C)", () => {
+        const scan = scanImporting(BOTH, PACKAGE, "", {
+          "inline.ts": `${IMPORT}export function diffInline(state: TranslatorState, slice: import("@iracedeck/race-model").LeaderWhiteState): void {}`,
+          "namespace.ts": `${IMPORT}import type * as model from "@iracedeck/race-model";\nexport function diffNamespace(state: TranslatorState, slice: model.LeaderWhiteState): void {}`,
+        });
+
+        expect(violationNames(scan)).toEqual(["C:LeaderWhiteState", "C:LeaderWhiteState"]);
+      });
+
+      it("takes a factory written as a constant, and the exported one of two types of a name", () => {
+        const arrow = new Map([
+          ["a.ts", "type LeaderWhiteState = { other: number };"],
+          [
+            "b.ts",
+            "export type LeaderWhiteState = { fired?: boolean };\nexport const createLeaderWhiteState = (): LeaderWhiteState => ({ fired: false });",
+          ],
+        ]);
+
+        expect(violationNames(scanImporting(BOTH, arrow))).toEqual(["A:LeaderWhiteState.fired"]);
+      });
     });
 
     it("reports a member before any heading", () => {
