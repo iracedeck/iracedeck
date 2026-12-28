@@ -4,6 +4,19 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **The spotter's bus counts as speech** in the one place that says so (#2109). Without that, usage data, which counts a callout as heard on the voice bus alone, would lose every spotter call.
+2. **Decision 6 is a hold** on the voice bus while a spotter clip plays, with a floor one above the clip's weight, so that only a heavier line starts.
+3. **Holds are per bus.** `stopAll` clears both lists. On a pause each kind does what it states: the spotter's focus floor stays, as today, and the hold for a clip's length ends, because the clip is cut.
+4. **Order:** last of the six that build on #2109.
+
+## Sim boundary
+
+None: buses, gains and channels are in `audio-service` and `audio-scenarios`, with no sim in them.
+
 ## Context
 
 The spotter made 16 of the 19 cuts of a queueable line in the maintainer's logs up to 2026-12-23. #1642 gives the Spotter role its own voice but keeps one voice bus: "they never talk over each other". This changes that for one kind of call, once the two voices differ. Two different speakers can be followed at the same time when one is in the background; the same speaker twice cannot. Niklas approved it on 2026-12-23.

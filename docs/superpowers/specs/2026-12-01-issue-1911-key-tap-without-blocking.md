@@ -4,6 +4,10 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Sim boundary
+
+None: `KeyboardService` in `deck-core` and the native key functions know no sim. Track Order's count is iRacing's camera order and stays in `iracing-actions`.
+
 A bug, but the fix changes the shape of every keystroke iRaceDeck sends, so it gets a spec. The issue carries the report; this records how a tap holds a key without blocking the main thread, and why that way.
 
 ## The code this changes

@@ -4,11 +4,15 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Sim boundary
+
+None: the usage endpoint's cloud setup.
+
 ## Context
 
 #1814 ships the opt-in usage endpoint with its Google Cloud setup done by hand from a maintainer checklist (`packages/usage-endpoint/CLAUDE.md`, *Maintainer checklist*, items 1 to 7). Some of that setup backs a promise the Privacy page makes. "No address is stored" holds only while the Cloud Logging exclusion of the `usage` service's request log exists and Firebase Hosting's Cloud Logging integration stays off. A hand-made setting can drift with nothing to notice it and no record of who changed it.
 
-Niklas asked whether new infrastructure should use Terraform (2026-11-30). The answer: yes, as this follow-up in 3.12.0, so #1814 ships on its checklist first.
+Niklas asked whether new infrastructure should use Terraform (2026-11-30). The answer: yes, as this follow-up in 3.13.0, so #1814 ships on its checklist first.
 
 ## Decisions
 

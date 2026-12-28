@@ -4,6 +4,19 @@
 
 # Recognise a real pit entry by how the player drives
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **The model lives in `track-data`,** beside the landmark learner, not in `diff/pit-entry-pace.ts`. That file only reads iRacing's values and hands them over.
+2. **Decision 3's table becomes one input,** "don't judge now", with its 3 s kept by the model. Another sim fills it from its own signs.
+3. **The memory keeps its place** beside `pitZoneClips`, outside `TranslatorState`, because it has to outlive a session. That is a named exception to #2108's decision 9. The model gives its type and an empty value. The translator empties it on a disconnect, another track or another car.
+4. **`getOvertakeTelemetryGate` is fixed here too.** It asks for exactly "on track", so a pass call can be lost where the racing line clips the pit entry. It becomes true in the approach zone as well, until the entry is confirmed, and by the confirmation, never by the early judgement. Off track, in the stall and out of the world still refuse, and each gets a test.
+
+## Sim boundary
+
+**Sim-neutral, in `track-data`:** the stretch, the passes, the usual speed and both judgements (decisions 1, 2, 7 and 8), on a lap position, a speed, a time, the track length, the learned start of the zone, when the car last left pit road, whether the first racing lap is done, and one yes or no: "don't judge now". **iRacing-only, in `sim-events-iracing`:** working out that yes or no from the table in decision 3, and saying when the car is in the approach zone and when an entry is confirmed.
+
 ## The problem
 
 Where the racing line runs through the pit approach zone, `pitLane.approaching` waits for its confirmation (#1728): the pit-road line, or 100 m into a longer zone. At Oran Park the zone is 82 m, so the readback starts at the line and its limiter reminder is lost on every stop.

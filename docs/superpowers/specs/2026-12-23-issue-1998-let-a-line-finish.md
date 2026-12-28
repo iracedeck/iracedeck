@@ -4,6 +4,18 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **`mayCut(running, incoming)` gets a third answer,** "when the line ends" (#2109). The two settings, `cutsAtOnce` and the time left are asked there, for contracts and clips alike, and nowhere else.
+2. **The waiting call asks `heldBy` before it starts,** so a hold it does not pass stops it too.
+3. **Order:** after #2109, #1999 and #1996.
+
+## Sim boundary
+
+None: how a playing line ends is in `audio-scenarios` and `audio-service`, with no sim in it.
+
 ## Context
 
 An `interrupt` contract of a higher weight stops the playing line at once, however little of it is left. The Stream Deck logs on the maintainer's machine up to 2026-12-23 hold 19 cuts of a queueable line: 16 by the spotter, two by pit-exit warnings, one by the pit box count. Three had under 1 s left, eight under 2 s, and seven were more than half said (lengths estimated from file sizes at 32 kbps).

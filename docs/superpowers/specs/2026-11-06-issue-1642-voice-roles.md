@@ -4,6 +4,10 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Sim boundary
+
+None: roles, packs and the voice for a line are in `callout-script`, `voice-packs`, `settings` and `audio-scenarios`. The callouts in the table are named by contract, and those only iRacing has keep their role with them.
+
 ## Context
 
 The engine resolves every clip, script and frame through one active voice: `getActiveVoice()`, threaded through `PoolStore`, `ScriptSet`, `Expansion`, `Scheduler` and the resume check in `@iracedeck/audio-scenarios`, and fed from the `raceEngineerVoice` setting through `resolveActiveRaceEngineerVoice`. A pack's `voice-pack.json` lists voices, but the user picks one of them for everything.

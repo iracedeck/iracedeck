@@ -4,6 +4,19 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **The quiet window is a hold** (#2109), of the kind `quiet`, with a floor no weight clears. `openQuietWindow` puts it on the bus, a timer takes it off, and a second press starts the timer again.
+2. **The spotter's two contracts pass it** with `passes: ["quiet"]`. The field `playsInQuietWindow` is not built. Key-press clips and the preview are held by the same function.
+3. **What clears it:** a session change, a pause and `stopAll`, which the kind states.
+4. **The first reason under *Rejected* is out of date.** The bus takes several holds now. The second still stands: a weight can't express the exception for "Clear".
+
+## Sim boundary
+
+Neutral: the hold is in `audio-scenarios`, the setting in `settings`. **iRacing-only:** the Damage Report key, in `iracing-actions`.
+
 ## Context
 
 Damage Report is a key binding: iRaceDeck presses it and iRacing's own spotter talks. iRacing does not tell us when that speech starts or ends, so the Race Engineer talks over it. Niklas asked for 5 seconds of quiet, with spotter calls the exception, and leaned toward the settings window over a per-key option.

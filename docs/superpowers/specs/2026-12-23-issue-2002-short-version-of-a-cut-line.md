@@ -4,6 +4,10 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Sim boundary
+
+None: a script entry's wording is in `callout-script` and `audio-scenarios`, with no sim in it.
+
 ## Context
 
 #1995 lets a cut pit, gap or position line come back once, after a quiet moment, when the driver had not heard most of it. It comes back whole. A shorter wording would do, since the driver has heard how it began. Shawn (Short callouts) is the same speaker and model as Shawn, so its clips can stand in Shawn's own pack. Niklas approved it on 2026-12-23.

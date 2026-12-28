@@ -4,6 +4,10 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Sim boundary
+
+**iRacing-only**, all of it: the repair flags it reacts to are already a neutral event, but pressing a key so that iRacing's own spotter speaks has no counterpart to share. It lives in `plugin-runtime` and uses the iRacing key binding. The part that keeps the engineer quiet is #1996's hold, which is neutral.
+
 ## Context
 
 `damage.repairNeeded.raised` fires when iRacing's repair bits have been set for 3 seconds, once per episode, and the engineer then says to ask the spotter for details. This presses the key for the driver instead.

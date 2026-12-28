@@ -4,6 +4,19 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **The gathering window is written in `race-model`,** in the decision half of `opponent-pit` (#2108, Work Item 4), and runs on session time.
+2. **`cutReplay` is asked of the queue's drain, beside `heldBy`** (#2109). The drain asks first whether a hold is in the way and then whether the quiet moment is over. Time under a hold is not quiet time.
+3. **A line asks again before it comes back.** The contracts that get `cutReplay` also get a `readmit`, which #1199 built: whether the car is still in the pits, the gap still true, the position still the one to report. Reading the number again is not enough, since the line itself may no longer be true. The leader and car-ahead pit lines lose their `dropWhenCut` (#1728), which excludes `cutReplay`, and their `readmit` also asks that you have not passed the car, which is why they had it. The other three pit lines have no gate today and get one that always admits, with a `readmit`.
+4. **Order:** #2108's Work Item 4 and #2109 first, then #1998, then this.
+
+## Sim boundary
+
+**Sim-neutral, in `race-model`:** gathering a wave, its order of importance and the two lines per episode. **Sim-neutral, in `audio-scenarios`:** how a cut line comes back. **iRacing-only, in `sim-events-iracing`:** telling that a car is on its way into the pits and when that is confirmed, handed over as a value for each car.
+
 ## Context
 
 A race log of 2026-12-23 shows two separate faults.
