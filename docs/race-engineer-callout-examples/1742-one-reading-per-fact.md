@@ -1,6 +1,6 @@
 # One reading per fact for every reader — race progress at the line, and the player's pit stall
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #1742 (refines #603, #697, #1572; extends #1548). Spec: `docs/superpowers/specs/2026-11-29-issue-1742-one-reader-per-fact.md`. No callout changed; two facts that each had several readers with different rules got one reader each. Four patterns are worth copying.
 

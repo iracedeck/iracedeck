@@ -292,4 +292,4 @@ Quote the value: unquoted, PowerShell passes `iracing,rasterizer` to `setx` as t
 - `scripts/lib/dev-voices.mjs` — `runDevVoices()`, behind `pnpm dev:voices on|off|auto`.
 - `packages/audio-assets/scripts/stage-dev-voices.mjs` — the `stage:dev-voices` turbo task every plugin `#build` depends on; `pack-voice.mjs --stage-only` is what it runs per pack.
 - `packages/voice-packs/src/voice-pack-scanner.ts` / `voice-pack-service.ts` / `voice-pack-launch.ts` / `voice-pack-catalog-service.ts` — the `devRoot` scan order, the `development` provenance, the ensure skip, and the catalog card's `installed` verdict.
-- `@.claude/rules/race-engineer-callouts.md` §11 — the same loop stated where a callout change is verified.
+- `harness-and-verification.md` beside the `callout` skill — the same loop stated where a callout change is verified.

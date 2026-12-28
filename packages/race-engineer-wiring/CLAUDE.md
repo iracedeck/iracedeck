@@ -16,7 +16,7 @@ The Race Engineer's wiring, in one place (#1349): the plugin-side bus caches the
 ## Rules
 
 - A new `PitCrewDeps` key fails `pnpm typecheck` until `buildPitCrewDeps` builds it (`Required<PitCrewDeps>`), so nothing is left to `DEFAULT_DEPS`.
-- A new live sim read goes on `SimRuntime` first (with its no-translator value on the member and in `createIracingSimRuntime`), then on `PitCrewDeps` as a key `buildPitCrewDeps` fills from that member; the catalog never reaches the translator for it (`.claude/rules/race-engineer-callouts.md`).
+- A new live sim read goes on `SimRuntime` first (with its no-translator value on the member and in `createIracingSimRuntime`), then on `PitCrewDeps` as a key `buildPitCrewDeps` fills from that member; the catalog never reaches the translator for it (`settings.md` beside the `callout` skill).
 - A cache the engine's `where:` clauses read is subscribed in `subscribeRaceEngineerCaches`, which runs before `registerPitCrew`.
 
 ## Build

@@ -2,7 +2,7 @@
 
 The Race Engineer's voice catalog: scenarios that subscribe to bus events and play voice clips through `@iracedeck/audio-service`.
 
-This file is an overview of the package: its structure, invariants and traps. The end-to-end "how to add a callout" walkthrough (bus, translator, audio-assets, deck-core, plugins, scenario-harness) and the field-by-field guidance on every contract knob are in `.claude/rules/race-engineer-callouts.md`. The mechanics of each module are stated in its own header comment; the design records are the specs in `docs/superpowers/specs/` (the engine: #1064, #1065, #1066, #1138, #1185, #1407, #1514), and the per-family issue history — the worked precedent of each past callout — lives in the entry files in `docs/race-engineer-callout-examples/`, indexed by `.claude/rules/race-engineer-callout-examples.md`.
+This file is an overview of the package: its structure, invariants and traps. The end-to-end "how to add a callout" walkthrough (bus, translator, audio-assets, deck-core, plugins, scenario-harness) and the guidance on when to reach for each contract knob (`contract.md`) are in the `callout` skill. The mechanics of each module are stated in its own header comment; the design records are the specs in `docs/superpowers/specs/` (the engine: #1064, #1065, #1066, #1138, #1185, #1407, #1514), and the per-family issue history — the worked precedent of each past callout — lives in the entry files in `docs/race-engineer-callout-examples/`, indexed by `.claude/skills/callout/examples.md`.
 
 ## Engine modules (`src/`)
 
@@ -67,7 +67,7 @@ Value-indexed clips (positions, lap-time digits, temperatures, speeds, names) ar
 
 ## Scenarios
 
-A `ScenarioContract` (`src/dsl.ts`) is the code-owned half of a callout — whether, when and how it plays; what it says is the pack's. A contract binds `id` (`pit-crew.<family>-<subject>`), `when: { event, where? }`, `description` (required for every catalog contract: one sentence for a pack author on WHEN it fires; `bundled-scripts.test.ts` enforces), `family`, `weight` (the `WEIGHT` bands; any integer allowed), `interrupt`, `queueable`, `resumable`, `dropWhenCut`, `keepOnLiveViewExit`, `playsWhilePaused`, `queueBehind`, `supersedeGroup`, `maxQueueWaitMs`, `speakGate`, `endsOn`, `pendingHoldMs`, `triggerDelay` / `settle`, `focusOwner` and `frame`. **What each knob does and when to reach for it is step 4a of `.claude/rules/race-engineer-callouts.md`**; the doc comments in `dsl.ts` are the reference. The invariants that cut across them:
+A `ScenarioContract` (`src/dsl.ts`) is the code-owned half of a callout — whether, when and how it plays; what it says is the pack's. A contract binds `id` (`pit-crew.<family>-<subject>`), `when: { event, where? }`, `description` (required for every catalog contract: one sentence for a pack author on WHEN it fires; `bundled-scripts.test.ts` enforces), `family`, `weight` (the `WEIGHT` bands; any integer allowed), `interrupt`, `queueable`, `resumable`, `dropWhenCut`, `keepOnLiveViewExit`, `playsWhilePaused`, `queueBehind`, `supersedeGroup`, `maxQueueWaitMs`, `speakGate`, `endsOn`, `pendingHoldMs`, `triggerDelay` / `settle`, `focusOwner` and `frame`. **What each knob does and when to reach for it is `contract.md` beside the `callout` skill**; the doc comments in `dsl.ts` are the reference. The invariants that cut across them:
 
 - **`where:` may stash what a var resolver will read; it never claims** (#1137). An expansion that aborts afterwards would burn the claim for a callout nobody heard, so the pure half of a cooldown check stays in `where:` and the `tryClaim…` goes in `speakGate.admit`.
 - **`speakGate`** (#1138, `2026-09-06-issue-1138-speak-time-gate.md`) is a whole-body re-check of live state, asked after expansion and before the bus; `false` drops the fire like a required-step abort. It is never asked again of a fire that already passed it (cut and stashed, resumed, or replayed whole), which a gated queueable contract must tolerate or answer with `readmit`; `release` gives a claim back when an admitted line ends unheard (#1199). A clause-level re-check stays a script `if`.
@@ -119,7 +119,7 @@ Telemetry Control's Take Snapshot writes the Race Engineer's state as the `raceE
 
 ## Adding a callout
 
-The full cross-package checklist is `.claude/rules/race-engineer-callouts.md`. What this package adds to it:
+The full cross-package checklist is the `callout` skill. What this package adds to it:
 
 - **A subject in an existing family** needs no `registerPitCrew` signature or wiring change: the family's id type and `enabledIn` gate derive from its registry family. Add the contract (and any new vocabulary, with a description), its `(group, base)` to `<FAMILY>_CLIP_SOURCES`, its script entry in `configs/default.voice.json`, its opt-in entry in `packages/callout-settings/src/families/<family>.ts`, and its line in `SCENARIO_ID_TO_<FAMILY>_ID`.
 - **A new family**: a file in the family shape above (and a state reader if it keeps module state); in `index.ts`, `<Family>CalloutId = CalloutIdOf<typeof <FAMILY>_CALLOUTS>`, a `SCENARIO_ID_TO_<FAMILY>_ID` map plus a row in `callout-settings-coverage.test.ts`'s `GATED` table, `enabledIn(<FAMILY>_CALLOUTS)`, the vocabulary registration beside the others before the loops, and a `wrapWithMaster(wrapCalloutScenario(...))` registration loop.

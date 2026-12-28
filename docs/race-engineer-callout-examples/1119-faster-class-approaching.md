@@ -1,6 +1,6 @@
 # Faster class approaching: a call that re-arms on its own rule
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #1119 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/specs/2026-09-04-issue-1119-faster-class-approaching.md` and `2026-12-22-issue-1973-cars-closing-on-you.md`. A car of a faster class catching the player is called as it comes near, with the cars in between, again when those get fewer, and once as it gets there. Six patterns are worth copying.
 
