@@ -170,9 +170,9 @@ describe("a recorded race through the translator (#2108)", () => {
         lines.flatMap((line) => {
           if (!("event" in line) || !line.event.startsWith("gap.")) return [];
 
-          const { side, carIdx } = line.data as { side: string; carIdx: number };
+          const { side, carIdx, direction } = line.data as { side: string; carIdx: number; direction?: string };
 
-          return [{ time: line.time, call: `${line.event} ${side} ${carIdx}` }];
+          return [{ time: line.time, call: [line.event, side, carIdx, direction].join(" ") }];
         });
       const full = calls(UPDATE_GOLDEN ? played.get(TAPES[0]!.name)! : golden.get(TAPES[0]!.name)!);
       const slow = calls(play("5 a second", { ...TAPES[0]!.options, everyNth: SLOW_EVERY_NTH }));

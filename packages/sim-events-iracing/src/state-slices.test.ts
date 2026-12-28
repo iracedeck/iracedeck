@@ -974,7 +974,18 @@ describe("the state-slice scanner (positive controls)", () => {
         expect(violationNames(scanImporting(BOTH, renamed))).toEqual(["A:LeaderWhiteState.fired"]);
       });
 
-      it("reports a type the package keeps to itself, or hands out through two stars", () => {
+      it("takes one declaration that reaches the index by two ways", () => {
+        const diamond = new Map([
+          ...PACKAGE,
+          ["a.ts", INDEX],
+          ["b.ts", `export * from "./leader-white.js";`],
+          ["index.ts", `export * from "./a.js";\nexport * from "./b.js";`],
+        ]);
+
+        expect(scanImporting(BOTH, diamond).violations).toEqual([]);
+      });
+
+      it("reports a type the package keeps to itself, or two declarations through two stars", () => {
         const internal = new Map([...PACKAGE, ["index.ts", "export {};"]]);
         const twice = new Map([
           ...PACKAGE,

@@ -344,40 +344,57 @@ function functionConstants(statement: ts.VariableStatement): string[] {
   });
 }
 
-/** What a sim-neutral package hands out under a name: a type alias, or a function (a constant holding one included). */
-type PackageExport = ts.TypeAliasDeclaration | "function";
+/** The declaration a sim-neutral package hands out under a name: a type alias, a function, or a constant holding one. */
+type PackageExport = ts.TypeAliasDeclaration | ts.FunctionDeclaration | ts.VariableStatement;
+
+/** A package's modules by path, each parsed once, so that one declaration is one node however it is reached. */
+type PackageModules = (path: string) => ts.SourceFile | undefined;
+
+function parsePackage(modules: ReadonlyMap<string, string>): PackageModules {
+  const parsed = new Map<string, ts.SourceFile>();
+
+  return (path) => {
+    const text = modules.get(path);
+
+    if (text === undefined) return undefined;
+
+    const file = parsed.get(path) ?? ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true);
+
+    parsed.set(path, file);
+
+    return file;
+  };
+}
 
 /** What `statement` declares as `name`, if anything a slice can use. */
 function declaredIn(statement: ts.Statement, name: string): PackageExport | undefined {
-  if (ts.isTypeAliasDeclaration(statement) && statement.name.text === name) return statement;
+  if (ts.isTypeAliasDeclaration(statement) || ts.isFunctionDeclaration(statement)) {
+    return statement.name?.text === name ? statement : undefined;
+  }
 
-  const isFunction =
-    (ts.isFunctionDeclaration(statement) && statement.name?.text === name) ||
-    (ts.isVariableStatement(statement) && functionConstants(statement).includes(name));
-
-  return isFunction ? "function" : undefined;
+  return ts.isVariableStatement(statement) && functionConstants(statement).includes(name) ? statement : undefined;
 }
 
 /**
  * What a sim-neutral package exports as `name`, followed from its `index.ts`
  * through each re-export to the declaration, as an import of the package is. As
  * in the language, a name exported outright wins over one that arrives through
- * `export *`, and one that arrives through two of them is not exported.
+ * `export *`, and two declarations that arrive that way are neither exported.
  * `undefined` for anything this can't follow, which refuses the slice: another
  * declaration of the name may be the one the package hands out.
  */
 function findInPackage(
-  modules: ReadonlyMap<string, string>,
+  modules: PackageModules,
   name: string,
   path = "index.ts",
   seen: ReadonlySet<string> = new Set(),
 ): PackageExport | undefined {
-  const text = modules.get(path);
+  const file = modules(path);
   const visit = `${path}:${name}`;
 
-  if (text === undefined || seen.has(visit)) return undefined;
+  if (file === undefined || seen.has(visit)) return undefined;
 
-  const { statements } = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true);
+  const { statements } = file;
   const follow = (specifier: ts.Expression, exported: string): PackageExport | undefined =>
     ts.isStringLiteral(specifier)
       ? findInPackage(
@@ -411,15 +428,17 @@ function findInPackage(
     return statements.map((candidate) => declaredIn(candidate, local)).find((candidate) => candidate !== undefined);
   }
 
-  const throughStars = statements.flatMap((statement) => {
-    if (!ts.isExportDeclaration(statement) || statement.exportClause !== undefined) return [];
+  const throughStars = new Set<PackageExport>();
+
+  for (const statement of statements) {
+    if (!ts.isExportDeclaration(statement) || statement.exportClause !== undefined) continue;
 
     const found = statement.moduleSpecifier === undefined ? undefined : follow(statement.moduleSpecifier, name);
 
-    return found === undefined ? [] : [found];
-  });
+    if (found !== undefined) throughStars.add(found);
+  }
 
-  return throughStars.length === 1 ? throughStars[0] : undefined;
+  return throughStars.size === 1 ? [...throughStars][0] : undefined;
 }
 
 function readStateFile(
@@ -428,6 +447,7 @@ function readStateFile(
   violations: SliceViolation[],
 ): StateFile {
   const file = ts.createSourceFile("state.ts", text, ts.ScriptTarget.ESNext, true);
+  const packages = new Map([...neutral].map(([name, modules]) => [name, parsePackage(modules)]));
   const aliases = new Map<string, ts.TypeAliasDeclaration>();
   const functions = new Set<string>();
   const imported = new Map<string, string>();
@@ -435,7 +455,7 @@ function readStateFile(
 
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
-      const modules = neutral.get(statement.moduleSpecifier.text);
+      const modules = packages.get(statement.moduleSpecifier.text);
       const bindings = statement.importClause?.namedBindings;
 
       if (modules === undefined || bindings === undefined || !ts.isNamedImports(bindings)) continue;
@@ -447,8 +467,8 @@ function readStateFile(
 
         if (found === undefined) continue;
 
-        if (found === "function") functions.add(element.name.text);
-        else aliases.set(element.name.text, found);
+        if (ts.isTypeAliasDeclaration(found)) aliases.set(element.name.text, found);
+        else functions.add(element.name.text);
 
         imported.set(element.name.text, statement.moduleSpecifier.text);
       }
