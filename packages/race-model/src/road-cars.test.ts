@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { appendProgressSample, type ProgressTrace } from "./gap-utils.js";
 import { createRoadCarsState, resetRoadCarsForReplay, type RoadCars, type RoadCarsState } from "./road-cars-state.js";
-import { type RoadCarReading, stepRoadCars } from "./road-cars.js";
+import { type RoadCarReading, type RoadCarsInput, stepRoadCars } from "./road-cars.js";
 
 /** A 100 s lap: a gap of 0.01 lap is one second. */
 const V = 1 / 100;
@@ -40,25 +40,29 @@ class Field {
     return this;
   }
 
+  /** Car `idx` as it reads at `t`; its trace takes the sample. */
+  reading(idx: number, t: number): RoadCarReading {
+    const at: CarAt = idx === 0 ? () => ({ behind: 0 }) : this.others[idx - 1]!;
+    const { behind, ...change } = at(t) ?? { behind: 0, lapReading: null };
+    const progress = 1.5 + V * (t - behind);
+
+    if (change.lapReading !== null) appendProgressSample((this.traces[idx] ??= []), progress, t);
+
+    return {
+      lapReading: progress % 1,
+      progress,
+      trace: this.traces[idx],
+      onRacingSurface: true,
+      onPitRoad: false,
+      classId: 1,
+      classLapSeconds: 100,
+      driverId: idx,
+      ...change,
+    };
+  }
+
   read(t: number): void {
-    const cars = [(): ReturnType<CarAt> => ({ behind: 0 }), ...this.others].map((at, idx): RoadCarReading => {
-      const { behind, ...change } = at(t) ?? { behind: 0, lapReading: null };
-      const progress = 1.5 + V * (t - behind);
-
-      if (change.lapReading !== null) appendProgressSample((this.traces[idx] ??= []), progress, t);
-
-      return {
-        lapReading: progress % 1,
-        progress,
-        trace: this.traces[idx],
-        onRacingSurface: true,
-        onPitRoad: false,
-        classId: 1,
-        classLapSeconds: 100,
-        driverId: idx,
-        ...change,
-      };
-    });
+    const cars = Array.from({ length: this.others.length + 1 }, (_, idx) => this.reading(idx, t));
 
     stepRoadCars(this.slice, {
       sessionTime: t,
@@ -148,6 +152,33 @@ describe("stepRoadCars", () => {
     expect(field.run(29.95 + 1 / 60, 60).approach(1)).toBe(id);
   });
 
+  it.each([
+    ["no cars at all", null],
+    ["the car left out", undefined],
+    ["its measurement failing", "throws"],
+  ])("does not count time with %s as a hold", (_, missing) => {
+    const field = new Field([(t) => ({ behind: Math.abs(t - 30) < 0.01 || t > 30.19 ? 14 : 5 })], 60).run(0, 30);
+    const id = field.approach(1);
+    const { slice } = field;
+    const input: RoadCarsInput = {
+      sessionTime: 30.1,
+      cars: [undefined, { ...field.reading(1, 30.1) }],
+      playerCarIdx: 0,
+      playerInPitLane: false,
+      playerOutOfCar: false,
+      trackLengthMeters: 4000,
+      nextApproachId: () => 99,
+    };
+
+    expect(slice.cars[1]!.farSince).not.toBeNull();
+
+    if (missing === "throws") stepRoadCars(slice, input, () => false);
+    else stepRoadCars(slice, missing === null ? null : { ...input, cars: [] });
+
+    field.read(30.2);
+    expect(field.approach(1)).toBe(id);
+  });
+
   it("measures an absence afresh on a clock that went back, not as one without end", () => {
     const field = new Field([(t) => (t > 30 || t < 10.3 ? null : { behind: 5 })], 10).run(11, 30.2);
     const id = field.approach(1);
@@ -208,7 +239,11 @@ describe("stepRoadCars", () => {
         nextApproachId: () => 99,
       },
       (measure) => {
-        if (++measured > 1) measure();
+        const isFirst = ++measured === 1;
+
+        if (!isFirst) measure();
+
+        return !isFirst;
       },
     );
 

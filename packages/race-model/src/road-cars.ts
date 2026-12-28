@@ -36,6 +36,7 @@
  * ({@link GAP_READING_MAX_STEP_S}) starts it again, and so do a tick on which
  * the pair is not measured and a clock that went back.
  */
+import { type CarRunner, runCarDirectly } from "./car-runner.js";
 import { GAP_READING_MAX_STEP_S, GAP_STABLE_SECONDS } from "./gap-stability.js";
 import { classifyTrendChain, GAP_CHECKPOINT_STEP, resetTrendChain, updateTrendChain } from "./gap-trend.js";
 import { type ReadonlyProgressTrace, recentProgressRate } from "./gap-utils.js";
@@ -113,11 +114,6 @@ export type RoadCarsInput = {
   readonly nextApproachId: () => number;
 };
 
-/** Runs one car's measurement, so that the caller can keep one car's throw from the others. */
-export type RoadCarRunner = (measure: () => void) => void;
-
-const runDirectly: RoadCarRunner = (measure) => measure();
-
 /** Where the player is this tick, and whether the trends take a sample. */
 type PlayerPlace = {
   position: number;
@@ -143,11 +139,15 @@ type Placement = { side: RoadCar["side"]; separation: number };
 export function stepRoadCars(
   slice: RoadCarsState,
   input: RoadCarsInput | null,
-  runCar: RoadCarRunner = runDirectly,
+  runCar: CarRunner = runCarDirectly,
 ): void {
   slice.live = null;
 
-  if (input === null) return;
+  if (input === null) {
+    restartUnmeasuredHolds(slice, []);
+
+    return;
+  }
 
   followClock(slice, input.sessionTime);
   settleReturn(slice, input);
@@ -163,6 +163,8 @@ export function stepRoadCars(
       measured[idx] = measureCar(slice, input, player, reading, idx);
     });
   });
+
+  restartUnmeasuredHolds(slice, measured);
 
   if (player === null || player.inPitLane || input.playerOutOfCar) return;
 
@@ -317,9 +319,6 @@ function measureCar(
   const playerReading = cars[playerCarIdx];
 
   if (!isPlaced(reading) || player === null) {
-    // Nothing says a gap held while it was not read.
-    restartHolds(car);
-
     // The player on the road without progress is only not measured: what is
     // remembered stands (a racing line over the pit approach, #1728).
     if (isPlaced(reading) && isPlaced(playerReading) && !playerReading.onPitRoad) {
@@ -419,6 +418,13 @@ function followApproach(car: RoadCarMemory, gapSeconds: number | null, input: Ro
   car.farSince = far ? (car.farSince ?? input.sessionTime) : null;
 
   if (hasHeld(car.farSince, input.sessionTime)) endApproach(car, input);
+}
+
+/** Nothing says a gap held while it was not measured: missing, left out by the caller or failed. */
+function restartUnmeasuredHolds(slice: RoadCarsState, measured: readonly (RoadCar | undefined)[]): void {
+  slice.cars.forEach((car, idx) => {
+    if (car !== undefined && measured[idx] === undefined) restartHolds(car);
+  });
 }
 
 /** Ends what was holding, near and far: the next reading starts again. */

@@ -687,7 +687,38 @@ describe("stepRoadCars: approaches", () => {
 
     expect(caught).toHaveLength(1);
     expect(road.slice.cars[2]?.absentSince).toBeNull();
+    // The car behind it does not take its place.
+    expect(road.live?.behind?.carIdx).toBe(1);
+  });
+
+  it("leaves no answer standing when the player cannot be read", () => {
+    const road = new Road({ cars: [steady(0.5), steady(0.45)] }).to(20);
+    const unreadable = new Proxy([0.7, 0.65], {
+      get: (target, key) => {
+        if (key === "0") throw new Error("broken player");
+
+        return Reflect.get(target, key) as unknown;
+      },
+    });
+
     expect(road.live).not.toBeNull();
+    expect(() =>
+      stepRoadCars(
+        road.slice,
+        { sessionTime: 20.1, progress: unreadable, traces: road.traces },
+        { SessionTime: 20.1, CarIdxLapDistPct: [0.7, 0.65] } as unknown as TelemetryData,
+        {
+          playerCarIdx: 0,
+          playerInPitLane: false,
+          paceCarIdx: null,
+          roster: resolveRoadRoster(null),
+          classes: null,
+          trackLengthMeters: TRACK_M,
+          nextApproachId: () => 99,
+        },
+      ),
+    ).toThrow("broken player");
+    expect(road.live).toBeNull();
   });
 });
 

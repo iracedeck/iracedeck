@@ -6,6 +6,7 @@
  * value, the race order and the session time included. Nothing here ranks cars
  * or reads a clock, a file or a setting.
  */
+export { type CarRunner, runCarDirectly } from "./car-runner.js";
 export {
   createGapStabilityState,
   GAP_GLITCH_JUMP_S,
@@ -81,6 +82,5 @@ export {
   ROAD_FASTER_WINDOW_S,
   type RoadCarReading,
   type RoadCarsInput,
-  type RoadCarRunner,
   stepRoadCars,
 } from "./road-cars.js";

@@ -61,6 +61,9 @@ export function stepRoadCars(
   context: RoadCarsContext,
   runUnit: UnitRunner = runUnitsDirectly,
 ): void {
+  // First, so that a throw below leaves no answer rather than the last tick's.
+  slice.live = null;
+
   const dists = telemetry.CarIdxLapDistPct as number[] | undefined;
 
   if (traces === null || !Array.isArray(dists)) {
@@ -75,7 +78,8 @@ export function stepRoadCars(
   dists.forEach((dist, idx) => {
     if (idx === playerCarIdx) cars[idx] = readCar(dist, traces, telemetry, context, idx);
     else if (isTraffic(context, idx)) {
-      // A car whose reading throws is left out of this tick, as one whose measurement does.
+      // A car whose reading throws is still there: no car further away stands in for it.
+      cars[idx] = { ...UNREAD_CAR, lapReading: readPlace(dist, telemetry, idx) };
       runUnit(noEvents, () => {
         cars[idx] = readCar(dist, traces, telemetry, context, idx);
       });
@@ -97,12 +101,31 @@ export function stepRoadCars(
   );
 }
 
+/** What is known of a car when nothing but its place was read. */
+const UNREAD_CAR: Omit<RoadCarReading, "lapReading"> = {
+  progress: null,
+  trace: undefined,
+  onRacingSurface: null,
+  onPitRoad: false,
+  classId: null,
+  classLapSeconds: null,
+  driverId: null,
+};
+
 /** The step's units emit nothing. */
 const noEvents = (): void => undefined;
 
 /** Whether a car index is a competitor: not the pace car, by either of the sim's two ways to name it, nor a spectator. */
 function isTraffic({ paceCarIdx, roster }: RoadCarsContext, idx: number): boolean {
   return idx !== paceCarIdx && !roster.paceCars.has(idx) && !roster.spectators.has(idx);
+}
+
+const surfaceOf = (telemetry: TelemetryData, idx: number): number | undefined =>
+  (telemetry.CarIdxTrackSurface as number[] | undefined)?.[idx];
+
+/** A car's lap-distance reading; null when it is not in the world. */
+function readPlace(dist: number, telemetry: TelemetryData, idx: number): number | null {
+  return surfaceOf(telemetry, idx) === TrkLoc.NotInWorld ? null : readLapFraction(dist);
 }
 
 function readCar(
@@ -112,12 +135,12 @@ function readCar(
   { classes, roster }: RoadCarsContext,
   idx: number,
 ): RoadCarReading {
-  const surface = (telemetry.CarIdxTrackSurface as number[] | undefined)?.[idx];
+  const surface = surfaceOf(telemetry, idx);
   const onPitRoad = (telemetry.CarIdxOnPitRoad as boolean[] | undefined)?.[idx];
   const classId = resolveCarClassId(telemetry, classes, idx);
 
   return {
-    lapReading: surface === TrkLoc.NotInWorld ? null : readLapFraction(dist),
+    lapReading: readPlace(dist, telemetry, idx),
     progress: traces.progress[idx] ?? null,
     trace: traces.traces[idx],
     onRacingSurface: surface === undefined ? null : surface === TrkLoc.OnTrack,
