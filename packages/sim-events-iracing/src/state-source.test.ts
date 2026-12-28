@@ -64,12 +64,12 @@ describe("createIracingStateSource", () => {
       if (source.current()?.car.tractionControl1 !== level) stale.push(event);
     });
 
-    for (const next of raceTicks({ from: 300, until: 420 })) {
+    for (const next of raceTicks({ from: 300, until: 420, everyNth: 12 })) {
       level += 1;
       controller.deliver({ ...next, dcTractionControl: level }, session);
     }
 
-    expect(events).toBeGreaterThan(0);
+    expect(events).toBeGreaterThan(50);
     expect(stale).toEqual([]);
   });
 
