@@ -11,3 +11,5 @@ issue #2064, on #1199's introductions. Spec: `docs/superpowers/specs/2026-12-27-
 **A case can tell the gate what was said.** The script decides whether the class is part of a line, and an older pack leaves it out. The resolver writes the key it returned to `ctx.vars`, which an abandoned `optional` clause rolls back, and the gate remembers the class only when it finds one there.
 
 **Two facts, two memories.** The class is remembered apart from the introduction. A cut introduction may come back on a steady gap as "Car ahead"; `readmit` then takes the class back, and the line by itself may follow once.
+
+**A reference lap is not exact.** iRacing gives each car its own, up to 1.9 % apart within one class, and the class's is that of the first car listed. So two classes within `CLASS_PACE_MARGIN` count as the same pace, and the line stays "Car ahead". #1119's faster cars behind keep counting any difference.

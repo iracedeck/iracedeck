@@ -79,6 +79,14 @@ export const ROAD_FASTER_WINDOW_S = 30;
  */
 export const ROAD_ABSENCE_GRACE_S = 0.5;
 
+/**
+ * How far apart two classes' reference laps must be, as a share of the
+ * shorter, before one is called slower or faster (#2064). A sim may give one
+ * reference lap per car, up to 1.9 % apart inside one class (iRacing at Monza),
+ * so a smaller difference may only be which car the class's lap came from.
+ */
+export const CLASS_PACE_MARGIN = 0.02;
+
 /** One competitor as the sim gives it at one tick. */
 export type RoadCarReading = {
   /** Its lap-distance reading, raw; null = it is not in the world. */
@@ -548,7 +556,8 @@ function fasterBehind(
   const own = cars[playerCarIdx]?.classLapSeconds ?? null;
   const other = reading.classLapSeconds;
 
-  if (car.classPace !== "faster" || own === null || other === null) return null;
+  // Any difference counts here, not only a clear one (CLASS_PACE_MARGIN): the closing rate already weighs it.
+  if (own === null || other === null || other >= own) return null;
 
   const { separation: reach } = placeFrom(player, reading.lapReading);
 
@@ -569,7 +578,11 @@ function isBetween(player: PlayerPlace, reading: RoadCarReading | undefined, rea
   return side === "behind" && separation < reach;
 }
 
-/** How the other car's class compares with the player's: by the two reference laps, unless it is the same class. */
+/**
+ * How the other car's class compares with the player's: by the two reference
+ * laps, unless it is the same class. Within {@link CLASS_PACE_MARGIN} the two
+ * count as the same pace.
+ */
 function compareClasses(player: RoadCarReading | undefined, other: RoadCarReading): ClassPace | null {
   if (other.classId !== null && other.classId === player?.classId) return "same";
 
@@ -578,7 +591,7 @@ function compareClasses(player: RoadCarReading | undefined, other: RoadCarReadin
 
   if (ownLap === null || otherLap === null) return null;
 
-  if (otherLap === ownLap) return "same";
+  if (Math.abs(otherLap - ownLap) <= Math.min(otherLap, ownLap) * CLASS_PACE_MARGIN) return "same";
 
   return otherLap < ownLap ? "faster" : "slower";
 }

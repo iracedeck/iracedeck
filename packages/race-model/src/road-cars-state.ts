@@ -1,7 +1,7 @@
 import { createTrendChain, type TrendChain } from "./gap-trend.js";
 import type { GapTrendDirection } from "./gap-utils.js";
 
-/** How a car's class compares with the player's on their reference laps. */
+/** How a car's class compares with the player's on their reference laps; "same" is within `CLASS_PACE_MARGIN`. */
 export type ClassPace = "slower" | "same" | "faster";
 
 /** A car near the player on the road, as {@link stepRoadCars} reads it (issue #1981). */
