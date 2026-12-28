@@ -3,7 +3,7 @@ import type { DriverRating, TelemetryData } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import { createClosingCarState, type RoadCar } from "../state.js";
-import { CLOSING_CAR_REOFFER_S, diffClosingCar } from "./closing-car.js";
+import { CLOSING_CAR_REOFFER_S, diffClosingCar, isRacingForClosingCar } from "./closing-car.js";
 import { GAP_STABLE_TICKS_FOR_CALLOUTS } from "./gaps.js";
 
 const TICK = 1 / 60;
@@ -154,5 +154,24 @@ describe("diffClosingCar (issue #1199)", () => {
     expect(run(1, { behind: { carIdx: 7, gapSeconds: 1 } })).toEqual(["behind 7"]);
     setTime(Number.NaN);
     expect(run(20, { behind: { carIdx: 8, gapSeconds: 1 } })).toEqual([]);
+  });
+});
+
+describe("isRacingForClosingCar (#2108)", () => {
+  const RACING = { greenRunning: true, finished: false, startOrRestartLap: false, playerOnRacingSurface: true };
+
+  it("holds in a race under green, on the racing surface", () => {
+    expect(isRacingForClosingCar(RACING)).toBe(true);
+  });
+
+  it.each([
+    { greenRunning: false },
+    { finished: true },
+    { startOrRestartLap: true },
+    { startOrRestartLap: null },
+    { playerOnRacingSurface: false },
+    { playerOnRacingSurface: null },
+  ])("does not with %o", (fact) => {
+    expect(isRacingForClosingCar({ ...RACING, ...fact })).toBe(false);
   });
 });
