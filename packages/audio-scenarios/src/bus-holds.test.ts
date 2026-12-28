@@ -36,6 +36,12 @@ describe("holdInTheWay", () => {
     expect(holdInTheWay([other, spotter], {}, 70, false)).toBeNull();
   });
 
+  it("keeps a line back when the floor is not a number", () => {
+    const broken = { ...spotter, floor: Number.NaN };
+
+    expect(holdInTheWay([broken], {}, 120, false)).toBe(broken);
+  });
+
   it("is never the line's own, nor of a kind the line passes", () => {
     expect(holdInTheWay([spotter], { focusOwner: "spotter" }, 10, false)).toBeNull();
     expect(holdInTheWay([spotter, other], { focusOwner: "spotter" }, 10, false)).toBe(other);

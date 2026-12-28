@@ -67,6 +67,8 @@ export function holdsAfter(holds: readonly BusHold[], end: HoldEnd, rules: HoldR
  * `playsWhilePaused` line passes every hold (issue #1759): the owners are
  * frozen with the sim, so a hold protects no call until the resume, and a
  * readout the driver asked for would only wait out its max wait behind it.
+ * Asked as "not at or above the floor", so a floor that is not a number
+ * keeps lines back rather than letting every one through.
  */
 export function holdInTheWay(
   holds: readonly BusHold[],
@@ -78,7 +80,7 @@ export function holdInTheWay(
 
   return (
     holds.find(
-      (hold) => hold.floor > weight && line.focusOwner !== hold.owner && line.passes?.includes(hold.kind) !== true,
+      (hold) => !(weight >= hold.floor) && line.focusOwner !== hold.owner && line.passes?.includes(hold.kind) !== true,
     ) ?? null
   );
 }
