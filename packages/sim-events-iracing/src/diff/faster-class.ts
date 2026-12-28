@@ -53,15 +53,9 @@
 import type { SimEventName, TrafficFasterClassCall } from "@iracedeck/event-bus";
 import { readLapFraction, type TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
-import type { RaceMoment } from "@iracedeck/race-model";
+import { type FasterCarBehind, type RaceMoment, ROAD_ABSENCE_GRACE_S } from "@iracedeck/race-model";
 
-import {
-  createFasterClassState,
-  type FasterCarBehind,
-  type FasterClassCarMemory,
-  type FasterClassState,
-} from "../state.js";
-import { ROAD_ABSENCE_GRACE_S } from "./road-cars.js";
+import { createFasterClassState, type FasterClassCarMemory, type FasterClassState } from "../state.js";
 import type { EmitFn } from "./types.js";
 
 /** The events {@link diffFasterClass} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
