@@ -2,7 +2,7 @@
 
 The order an issue is worked in, which steps are gates, and what nobody does without Niklas. How a step is performed is in the skill or rule its row names; why each gate exists is `gates.md` beside the `issue-lead` skill.
 
-In the agent team (#1520) the PO (`/po`) runs steps 1–2 and is the only team session that writes to `master` or asks Niklas anything (a session he drives directly may commit a spec there too, alone and pushed at once); the issue lead (`issue-lead` skill) runs 3–13 through its role agents, except that the PO makes and removes the worktree and sends every question to the PO.
+In the agent team (#1520) the PO (`/po`) runs steps 1–2 and is the only team session that writes to `master` or asks Niklas anything (a session he drives directly may commit a spec there too, alone and pushed at once); the issue lead (`issue-lead` skill) runs 3–13 through its role agents and sends every question to the PO, which also makes and removes the worktree.
 
 ## The pipeline
 
