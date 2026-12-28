@@ -117,7 +117,7 @@ packages/
   iracing-sdk/                 TypeScript SDK: telemetry, session info, broadcast commands
   event-bus/                   Typed pub/sub with the canonical sim-event catalog (sim- and audio-agnostic)
   sim-events-iracing/          The iRacing translator (SDK ticks to bus events) and the replay recorder
-  track-data/                  Bundled Lovely Sim Racing corner markers; the pit-lane landmark, pit entry and fuel lap models
+  track-data/                  Bundled Lovely Sim Racing corner markers; the pit-lane landmark, pit entry, pit-zone and fuel lap models
   race-model/                  The race around the player: gaps and their trends, for any sim
 
   # Audio and the Race Engineer
@@ -144,7 +144,7 @@ packages/
   settings/                    Global settings: schema, settings store, migrations, PI warnings, first run
   replay-store/                Per-session replay store: markers, laps, greens, session starts, incidents
   shared-file-store/           Engine for JSON files several plugin processes share: merge on write, dropped-write check
-  track-store/                 Per-track store: learned pit-lane landmarks and fuel laps, shared by every deck host
+  track-store/                 Per-track store: learned pit-lane landmarks, pit-zone clips and fuel laps, shared by every deck host
   replay-engine/               iRacing replay engine: command gate, cursor, jump playback, speed state, lap walks
   diagnostics/                 Self-diagnostics: watchdog, resource monitor, CPU profiles, snapshot sections
   app-updates/                 Version-upgrade changelog opener and the What's New update check
@@ -178,7 +178,7 @@ packages/
 | `@iracedeck/iracing-sdk` | TypeScript SDK: `SDKController`, session YAML and the broadcast `Commands` |
 | `@iracedeck/event-bus` | Typed pub/sub with the canonical sim-event catalog; depends on no simulator SDK |
 | `@iracedeck/sim-events-iracing` | The iRacing translator, from SDK ticks to bus events, the replay recorder, and the canonical live race order |
-| `@iracedeck/track-data` | Bundled corner markers from Lovely Sim Racing, keyed by track name, and the pure models of the pit-lane landmarks, the player's pace past the pit entry and the fuel laps learned from live telemetry |
+| `@iracedeck/track-data` | Bundled corner markers from Lovely Sim Racing, keyed by track name, and the pure models of the pit-lane landmarks, the player's pace past the pit entry, the cars that clip the pit approach zone and the fuel laps learned from live telemetry |
 | `@iracedeck/race-model` | The race around the player, worked out the same way for any sim: gaps between cars, their trends and when a gap can be trusted |
 | **Audio and the Race Engineer** | |
 | `@iracedeck/audio-native` | C++ Node.js addon around miniaudio: a six-channel mixer with device selection; mocked off Windows |
@@ -202,7 +202,7 @@ packages/
 | `@iracedeck/settings` | Global settings below the deck layer: schema, migrations, the plugin-owned settings store, PI warnings, first run |
 | `@iracedeck/replay-store` | The per-session replay store: markers, laps, greens, session starts and incidents, one file per `SubSessionID` |
 | `@iracedeck/shared-file-store` | The engine for JSON files several plugin processes share: judging a file and setting a bad one aside, merging on every write, retrying, and checking that no other process dropped the write; each store describes its file and its sections |
-| `@iracedeck/track-store` | The per-track store: the learned pit-lane landmarks and the player's fuel laps per car, one file per `TrackID` in a folder every deck host shares, merged on every write |
+| `@iracedeck/track-store` | The per-track store: the learned pit-lane landmarks, the cars seen clipping the pit approach zone and the player's fuel laps per car, one file per `TrackID` in a folder every deck host shares, merged on every write |
 | `@iracedeck/replay-engine` | The iRacing replay engine the replay actions share: the replay command gate, cursor, jump playback, speed state and lap walks |
 | `@iracedeck/diagnostics` | Self-diagnostics: the main-thread watchdog, the resource monitor, CPU profiles and the Telemetry Snapshot's state sections |
 | `@iracedeck/app-updates` | The version-upgrade changelog opener and the settings window's What's New update check |
