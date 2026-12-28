@@ -115,6 +115,23 @@ export const EVENT_TEMPLATES = [
       summary: { pct: 0.0631, estTimeByClass: { "0": 4.25 }, samples: 3, published: true },
     } satisfies PitLaneLandmarkLearnedData,
   },
+  {
+    name: "pitLane.zoneClipped",
+    description:
+      "A car drove through the pit approach zone, back onto the track, and stayed out of the pits (issue #2067) — the track store keeps it, so the next visit knows the racing line runs through the zone; no callout",
+    data: {
+      track: {
+        sim: "iracing",
+        trackId: 324,
+        trackName: "tsukuba 2kfull",
+        trackConfigName: "2000 Full",
+        trackVersion: "2025.09.30.01",
+        trackLength: "2.05 km",
+        trackLengthM: 2050,
+      },
+      clip: { by: "player", subSessionId: 0, sessionNum: 0, carIdx: 7, lap: 3, at: "2026-12-27T10:04:11.512Z" },
+    } satisfies SimEventMap["pitLane.zoneClipped"]["data"],
+  },
   { name: "pitStall.entered", description: "Stopped in your pit stall", data: {} },
   { name: "pitStall.departed", description: "Left pit stall", data: {} },
   {

@@ -74,6 +74,7 @@ export function initSim(core: Core, trackData: TrackData): Sim {
     ...createIracingTranslatorOptions(),
     loadPitLaneLandmarks: (track) => trackData.store.load(track),
     loadFuelLaps: (track, car) => trackData.store.loadFuelLaps(track, car),
+    loadPitZone: (track) => trackData.store.loadPitZone(track),
     trafficRejoin: core.features.trafficRejoin === true,
   });
 

@@ -12,7 +12,10 @@
  * it, the model of the fuel laps stored per car (`fuel-history.ts`, #1081) and
  * the rule that loads them into a session (`fuel-history-seed.ts`). And how the
  * player usually drives past the pit entry (`pit-entry-pace.ts`, #2066), which
- * is what a real entry is told from; it is kept in memory only.
+ * is what a real entry is told from; it is kept in memory only. And the cars
+ * seen driving through the pit approach zone and out of it again
+ * (`pit-zone.ts`, #2067), with what they say about the track in a running
+ * session (`pit-zone-memory.ts`).
  */
 export { CORNER_DATA_ATTRIBUTION } from "./attribution.js";
 export { type CornerMarker, listCornerNames, resolveCornerMarkers } from "./corner-data.js";
@@ -120,3 +123,37 @@ export {
   pitLaneTrackKey,
   resolvePitLaneLandmarks,
 } from "./pit-lane-learner.js";
+export {
+  applyPitZoneTrackLength,
+  createPitZoneSection,
+  dropPitZoneClipsAhead,
+  foldPitZoneClip,
+  foldPitZoneClips,
+  isDuplicatePitZoneClip,
+  isNewerPitZoneSection,
+  isPitZoneClip,
+  isPitZoneClipped,
+  normalizePitZoneSection,
+  PIT_ZONE_CLIP_MAX_AGE_MS,
+  PIT_ZONE_CLIPS_CAP,
+  PIT_ZONE_DUPLICATE_WINDOW_MS,
+  PIT_ZONE_KNOWN_PLAYER_LAPS,
+  PIT_ZONE_KNOWN_RIVALS,
+  PIT_ZONE_MAX_AHEAD_MS,
+  PIT_ZONE_SAME_LAP_MS,
+  PIT_ZONE_SECTION_VERSION,
+  PIT_ZONE_SESSION_MS,
+  type PitZoneClip,
+  type PitZoneFoldResult,
+  type PitZoneSection,
+} from "./pit-zone.js";
+export {
+  createPitZoneMemory,
+  loadPitZoneMemory,
+  PIT_ZONE_CLIP_RIVALS,
+  PIT_ZONE_UNAVAILABLE,
+  type PitZoneLoad,
+  type PitZoneLoader,
+  type PitZoneMemory,
+  recordPitZoneClips,
+} from "./pit-zone-memory.js";

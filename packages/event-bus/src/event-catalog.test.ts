@@ -184,6 +184,24 @@ describe("fuel.lapRecorded", () => {
   });
 });
 
+/** #2067: the same arrangement for a clip of the pit approach zone. */
+describe("pitLane.zoneClipped", () => {
+  it("carries the track and the clip", () => {
+    expectTypeOf<SimEventMap["pitLane.zoneClipped"]["event"]>().toEqualTypeOf<"pitLane.zoneClipped">();
+    expectTypeOf<SimEventMap["pitLane.zoneClipped"]["data"]>().toEqualTypeOf<{
+      track: PitLaneTrackIdentity;
+      clip: {
+        by: "player" | "other";
+        subSessionId: number;
+        sessionNum: number;
+        carIdx: number;
+        lap: number;
+        at: string;
+      };
+    }>();
+  });
+});
+
 /**
  * #1113: the approaching-traffic payloads are sim-neutral verdicts. A rejoin
  * verdict names a fixed band and only `near` carries a number, with whether it

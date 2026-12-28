@@ -105,6 +105,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "initializeTrackStore",
     "initializeEventBus().subscribe", // pitLane.landmarkLearned
     "initializeEventBus().subscribe", // fuel.lapRecorded
+    "initializeEventBus().subscribe", // pitLane.zoneClipped
     // 3 initSim
     "createIracingTranslatorOptions", // the six settings-backed options, built by the wiring (#1378)
     "initializeSimEventsIracing",
@@ -634,6 +635,7 @@ describe("startPlugin (#1349)", () => {
       "getFuelLapsLeftMarginLaps",
       "loadFuelLaps",
       "loadPitLaneLandmarks",
+      "loadPitZone",
       "trafficRejoin",
     ]);
     expect(translatorOptions[0].trafficRejoin).toBe(false);

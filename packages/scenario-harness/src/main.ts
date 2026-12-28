@@ -29,6 +29,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { getAudioAssetsManifest, seedGlobalSettings } from "./bootstrap-settings.js";
+import { loadHarnessPitZone } from "./clipped-track.js";
 import { HARNESS_DEVELOPMENT_FLAGS } from "./development-flags.js";
 import { MockPlatformAdapter } from "./mock-platform-adapter.js";
 import { MockSDKController } from "./mock-sdk-controller.js";
@@ -68,9 +69,11 @@ async function main(): Promise<void> {
   const controller = new MockSDKController({ logger: logger.createScope("MockSDK"), sessionClock: true });
   // The same settings-backed options the plugins hand the translator
   // (#1378), so the harness's seeded settings apply as they do in the plugin,
-  // and the harness's development flags: the rejoin detector runs here (#1113).
+  // the one track it knows from before (#2067), and its development flags: the
+  // rejoin detector runs here (#1113).
   initializeSimEventsIracing(eventBus, controller, logger.createScope("SimEventsIracing"), {
     ...createIracingTranslatorOptions(),
+    loadPitZone: loadHarnessPitZone,
     trafficRejoin: HARNESS_DEVELOPMENT_FLAGS.trafficRejoin,
   });
 

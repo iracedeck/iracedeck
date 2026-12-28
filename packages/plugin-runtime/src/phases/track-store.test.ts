@@ -42,6 +42,12 @@ describe("initTrackStore (#1112)", () => {
 
       return true;
     },
+    recordPitZoneClip: (input: unknown) => {
+      callLog.push("store.recordPitZoneClip");
+      recorded.push(input);
+
+      return true;
+    },
     flushSync: () => callLog.push("store.flushSync"),
   };
 
@@ -79,6 +85,7 @@ describe("initTrackStore (#1112)", () => {
       "initializeTrackStore",
       "bus.subscribe pitLane.landmarkLearned",
       "bus.subscribe fuel.lapRecorded",
+      "bus.subscribe pitLane.zoneClipped",
     ]);
     // The process environment, so IRACEDECK_TRACK_DATA_DIR reaches the resolver; no platform, since the folder is shared.
     expect(directoryOptions).toEqual([{ env: process.env }]);
@@ -127,6 +134,18 @@ describe("initTrackStore (#1112)", () => {
     handlers.get("fuel.lapRecorded")?.({ data });
 
     expect(callLog).toEqual(["store.recordFuelLap"]);
+    expect(recorded[0]).toBe(data);
+  });
+
+  it("hands every clip of the approach zone's payload to the store, whole (#2067)", () => {
+    const { core, handlers } = fakeCore();
+    initTrackStore(core);
+    callLog.length = 0;
+    const data = { track: { trackId: 1 }, clip: { by: "player", lap: 3 } };
+
+    handlers.get("pitLane.zoneClipped")?.({ data });
+
+    expect(callLog).toEqual(["store.recordPitZoneClip"]);
     expect(recorded[0]).toBe(data);
   });
 
