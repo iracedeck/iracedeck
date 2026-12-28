@@ -44,6 +44,7 @@
   "devDependencies": {
     "@iracedeck/audio-assets": "workspace:*",
     "@iracedeck/pi-components": "workspace:*",
+    "@iracedeck/race-engineer-wiring": "workspace:*",
     "@iracedeck/usage-report": "workspace:*",
     "@tsconfig/node22": "22.0.7",
     "@types/node": "26.6.11",

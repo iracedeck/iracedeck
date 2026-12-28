@@ -1,700 +1,322 @@
-import { getDualPressDirections } from "@iracedeck/deck-core";
-// ---------------------------------------------------------------------------
-// TC Toggle tri-state (#827)
-// ---------------------------------------------------------------------------
-import { renderIconTemplate, resolveBorderSettings } from "@iracedeck/deck-core";
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { dataUriToSvg, type KeyLook } from "@iracedeck/deck-core";
+import { silentLogger } from "@iracedeck/logger";
+import type { CarState } from "@iracedeck/sim-contract";
+import { carState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
-import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
+import { tcToggleState } from "./setup-traction-dial-surface.js";
 import {
-  generateSetupTractionSvg,
+  drawKey,
+  keyCommands,
   parseSetupTractionSettings,
-  SETUP_TRACTION_GLOBAL_KEYS,
   SetupTraction,
+  type SetupTractionSettings,
+  showKey,
 } from "./setup-traction.js";
-import { generateTcToggleSvg, tcToggleState } from "./setup-traction.js";
 
-// Convenience handle so dual-press tests can switch the live tap direction the same
-// way the runtime does (via the @iracedeck/deck-core getDualPressDirections reader).
-const mockGetDualPressDirections = getDualPressDirections as unknown as ReturnType<typeof vi.fn>;
+let deck: NeutralDeck;
 
-const { mockTapBinding } = vi.hoisted(() => ({
-  mockTapBinding: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("@iracedeck/icons/setup-traction/tc-toggle.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-toggle {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/setup-traction/tc-slot-1-increase.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-slot-1-increase {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/setup-traction/tc-slot-1-decrease.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-slot-1-decrease {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/setup-traction/tc-slot-2-increase.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-slot-2-increase {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/setup-traction/tc-slot-2-decrease.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-slot-2-decrease {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/setup-traction/tc-slot-3-increase.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-slot-3-increase {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/setup-traction/tc-slot-3-decrease.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-slot-3-decrease {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/setup-traction/tc-slot-4-increase.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-slot-4-increase {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/setup-traction/tc-slot-4-decrease.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">tc-slot-4-decrease {{mainLabel}} {{subLabel}}</svg>',
-}));
-
-vi.mock("@iracedeck/deck-core", async () => {
-  const { z } = await import("zod");
-  // The dial surface builds a real hold preview per context (#1120).
-  const dialGesture = await import("@iracedeck/deck-core/testing");
-
-  return {
-    createHoldPreview: dialGesture.createHoldPreview,
-    NOOP_HOLD_PREVIEW: dialGesture.NOOP_HOLD_PREVIEW,
-    IconUpdateThrottle: class {
-      schedule(_id: string, render: () => unknown): void {
-        try {
-          void Promise.resolve(render()).catch(() => {});
-        } catch {
-          // Swallow sync throws — matches the production render contract.
-        }
-      }
-      clear(): void {}
-      clearAll(): void {}
-    },
-    CommonSettings: {
-      // REAL zod semantics for the extended settings schema (defaults, enum
-      // validation, keyStyle/pairPosition catch-degradation) — only the
-      // CommonSettings base fields are absent.
-      extend: (shape: never) => z.object(shape).passthrough(),
-    },
-    // The settings half is the shared fake base, on the REAL ContextSettings
-    // (#1761, #1794): the writes under test merge onto the newest record.
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction
-      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
-    {
-      setDialImage = passThroughDialFunnel().setDialImage;
-      setDialNameCard = passThroughDialFunnel().setDialNameCard;
-      logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-      sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
-      setKeyImage = vi.fn();
-      setRegenerateCallback = vi.fn();
-      updateKeyImage = vi.fn().mockResolvedValue(true);
-      tapBinding = mockTapBinding;
-      holdBinding = vi.fn().mockResolvedValue(undefined);
-      releaseBinding = vi.fn().mockResolvedValue(undefined);
-      isBindingMissing = vi.fn(() => false);
-    },
-    DualPressTracker: class MockDualPressTracker {
-      recordKeyDown = vi.fn();
-      computeOutcome = vi.fn(() => undefined);
-      clear = vi.fn();
-      hasPending = vi.fn(() => false);
-    },
-    getDualPressThresholdMs: vi.fn(() => 500),
-    getDualPressDirections: vi.fn(() => "tap-increases"),
-    formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {
-      if (b.modifiers?.length) {
-        return `${b.modifiers.join("+")}+${b.key}`;
-      }
-
-      return b.key;
-    }),
-    generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
-    generateTitleText: vi.fn(({ text, fill }: { text: string; fill: string }) => {
-      if (!text) return "";
-
-      return `<text fill="${fill}">${text}</text>`;
-    }),
-    renderIconTemplate: vi.fn((_template: string, data: Record<string, string>) => {
-      return `<svg>${data.value ?? ""} ${data.titleContent ?? ""}</svg>`;
-    }),
-    svgToDataUri: vi.fn((svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`),
-    getGlobalBorderSettings: vi.fn(() => ({})),
-    getGlobalGraphicSettings: vi.fn(() => ({})),
-    getKeyboard: vi.fn(() => ({
-      sendKeyCombination: vi.fn().mockResolvedValue(true),
-    })),
-    LogLevel: { Info: 2 },
-    parseBinding: vi.fn(),
-    parseKeyBinding: vi.fn(),
-    isSimHubInitialized: vi.fn(() => false),
-    getSimHub: vi.fn(() => ({
-      startRole: vi.fn().mockResolvedValue(true),
-      stopRole: vi.fn().mockResolvedValue(true),
-    })),
-    getGlobalTitleSettings: vi.fn(() => ({})),
-    resolveIconColors: vi.fn((_svg, _global, _overrides) => ({})),
-    resolveBorderSettings: vi.fn((_svg: unknown, _global: unknown, _overrides?: unknown, _stateColor?: string) => ({
-      enabled: false,
-      borderWidth: 7,
-      borderColor: "#00aaff",
-      glowEnabled: true,
-      glowWidth: 18,
-    })),
-    resolveGraphicSettings: vi.fn(() => ({ scale: 1 })),
-    resolveTitleSettings: vi.fn((_svg: unknown, _global: unknown, _overrides: unknown, defaultTitle?: string) => ({
-      showTitle: true,
-      showGraphics: true,
-      titleText: defaultTitle ?? "",
-      bold: true,
-      fontSize: 18,
-      position: "bottom" as const,
-      customPosition: 0,
-    })),
-    applyBindingWarning: vi.fn((content: string) => `${content}<warn/>`),
-    // Dial-surface deck-core exports (#795) — referenced once the action hosts the
-    // dial surface. Only dial flows reach them (the keypad tests never hit them,
-    // but they must exist).
-    classifyDialRelease: (args: {
-      pressStartMs: number;
-      nowMs: number;
-      rotatedWhilePressed: boolean;
-      thresholdMs?: number;
-    }) => {
-      if (args.rotatedWhilePressed) return "push-turn";
-
-      return args.nowMs - args.pressStartMs >= (args.thresholdMs ?? 500) ? "long" : "short";
-    },
-    escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
-    assembleIcon: vi.fn(
-      ({
-        graphicSvg,
-        title,
-        bindingMissing,
-      }: {
-        graphicSvg: string;
-        colors: unknown;
-        title: { titleText: string };
-        bindingMissing?: boolean;
-      }) => {
-        const warn = bindingMissing ? "<warn/>" : "";
-        const encoded = encodeURIComponent(`<svg>${graphicSvg}${title?.titleText ?? ""}${warn}</svg>`);
-
-        return `data:image/svg+xml,${encoded}`;
-      },
-    ),
-  };
+beforeEach(async () => {
+  deck = await NeutralDeck.start();
 });
 
-vi.mock("@iracedeck/settings", () => ({
-  getGlobalColors: vi.fn(() => ({})),
-  getGlobalSettings: vi.fn(() => ({})),
-  isSimHubBinding: vi.fn(
-    (v: unknown) => v !== null && typeof v === "object" && (v as Record<string, unknown>).type === "simhub",
-  ),
-  // Dial surface (#795): onGlobalSettingsChange runs at construction.
-  onGlobalSettingsChange: vi.fn(() => vi.fn()),
-}));
+afterEach(() => {
+  deck.stop();
+  vi.useRealTimers();
+});
 
-/** Create a minimal fake event with the given action ID and settings. */
-function fakeEvent(actionId: string, settings: Record<string, unknown> = {}) {
+const parse = (settings: Record<string, unknown>): SetupTractionSettings => parseSetupTractionSettings(settings);
+
+/** A key on the deck, and the images it was sent. */
+function fakeEvent(id: string, settings: Record<string, unknown> = {}) {
+  const images: string[] = [];
+
   return {
-    action: { id: actionId, isKey: () => true, isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
+    images,
+    action: {
+      id,
+      isKey: () => true,
+      isDial: () => false,
+      dialCanvas: () => null,
+      setTitle: vi.fn(async () => {}),
+      setImage: vi.fn(async (image: string) => void images.push(dataUriToSvg(image))),
+      setSettings: vi.fn(async () => {}),
+    },
     payload: { settings },
+    isSuperseded: () => false,
+    hasAppearanceEnded: () => false,
   };
 }
 
-describe("SetupTraction", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+describe("what a key shows", () => {
+  const ird = { car: carState({ tractionControl1: 3, tractionControl2: 0 }) };
+  const shown = (settings: Record<string, unknown>) => showKey(ird, parse(settings));
+
+  it("is on, off or neither for the TC Toggle, from slot 1", () => {
+    expect(shown({ setting: "tc-toggle" })).toEqual({ toggle: "on" });
+    expect(tcToggleState({ car: carState({ tractionControl1: 0 }) })).toBe("off");
+    expect(tcToggleState({ car: carState({ tractionControl2: 3 }) })).toBe("na");
+    expect(tcToggleState(null)).toBe("na");
   });
 
-  describe("SETUP_TRACTION_GLOBAL_KEYS", () => {
-    it("should have correct mapping for tc-toggle", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-toggle"]).toBe("setupTractionTcToggle");
-    });
-
-    it("should have correct mapping for tc-slot-1-increase", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-slot-1-increase"]).toBe("setupTractionTcSlot1Increase");
-    });
-
-    it("should have correct mapping for tc-slot-1-decrease", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-slot-1-decrease"]).toBe("setupTractionTcSlot1Decrease");
-    });
-
-    it("should have correct mapping for tc-slot-2-increase", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-slot-2-increase"]).toBe("setupTractionTcSlot2Increase");
-    });
-
-    it("should have correct mapping for tc-slot-2-decrease", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-slot-2-decrease"]).toBe("setupTractionTcSlot2Decrease");
-    });
-
-    it("should have correct mapping for tc-slot-3-increase", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-slot-3-increase"]).toBe("setupTractionTcSlot3Increase");
-    });
-
-    it("should have correct mapping for tc-slot-3-decrease", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-slot-3-decrease"]).toBe("setupTractionTcSlot3Decrease");
-    });
-
-    it("should have correct mapping for tc-slot-4-increase", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-slot-4-increase"]).toBe("setupTractionTcSlot4Increase");
-    });
-
-    it("should have correct mapping for tc-slot-4-decrease", () => {
-      expect(SETUP_TRACTION_GLOBAL_KEYS["tc-slot-4-decrease"]).toBe("setupTractionTcSlot4Decrease");
-    });
-
-    it("should have exactly 9 entries", () => {
-      expect(Object.keys(SETUP_TRACTION_GLOBAL_KEYS)).toHaveLength(9);
-    });
+  it("is the slot's level for a View key and for a paired style with a value", () => {
+    expect(shown({ setting: "view-tc-slot-1" }).reading?.value).toBe(3);
+    expect(shown({ setting: "view-tc-slot-2" }).reading?.value).toBe(0);
+    expect(shown({ setting: "view-tc-slot-3" }).reading?.value).toBeNull();
+    expect(shown({ setting: "tc-slot-1", keyStyle: "split" }).reading?.value).toBe(3);
   });
 
-  describe("generateSetupTractionSvg", () => {
-    it("should generate a valid data URI for tc-toggle", () => {
-      const result = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-toggle", direction: "increase" }),
-      );
+  it("is nothing of the car for a style without a value", () => {
+    expect(shown({ setting: "tc-slot-1", keyStyle: "legacy" })).toEqual({});
+    expect(shown({ setting: "tc-slot-1", keyStyle: "big-glyph" })).toEqual({});
+  });
+});
 
-      expect(result).toContain("data:image/svg+xml");
+describe("what a key needs bound", () => {
+  it("is both steps for a View key, and nothing for one a press does nothing on", () => {
+    expect(keyCommands(parse({ setting: "view-tc-slot-2" }))).toEqual({
+      kind: "all",
+      intents: ["tractionControl.slot2.increase", "tractionControl.slot2.decrease"],
     });
+    expect(keyCommands(parse({ setting: "view-tc-slot-2", dualPressEnabled: false }))).toBeNull();
+  });
+});
 
-    it("should generate a valid data URI for tc-slot-1 increase", () => {
-      const result = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-slot-1", direction: "increase" }),
-      );
+describe("drawKey", () => {
+  const look: KeyLook = { bindingMissing: false };
+  const draw = (settings: Record<string, unknown>, car: Partial<CarState> = {}, its: KeyLook = look): string => {
+    const parsed = parse(settings);
 
-      expect(result).toContain("data:image/svg+xml");
-    });
+    return dataUriToSvg(drawKey(showKey({ car: carState(car) }, parsed), parsed, its));
+  };
 
-    it("should generate valid data URIs for all setting + direction combinations", () => {
-      const settings = ["tc-toggle", "tc-slot-1", "tc-slot-2", "tc-slot-3", "tc-slot-4"] as const;
-      const directions = ["increase", "decrease"] as const;
+  it("titles each slot's icon and draws its two directions apart", () => {
+    for (const slot of [1, 2, 3, 4]) {
+      const increase = draw({ setting: `tc-slot-${slot}`, direction: "increase" });
+      const decrease = draw({ setting: `tc-slot-${slot}`, direction: "decrease" });
 
-      for (const setting of settings) {
-        for (const direction of directions) {
-          const result = generateSetupTractionSvg(parseSetupTractionSettings({ setting, direction }));
-          expect(result).toContain("data:image/svg+xml");
-        }
-      }
-    });
-
-    it("should produce different icons for different settings", () => {
-      const tcToggle = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-toggle", direction: "increase" }),
-      );
-      const tcSlot1 = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-slot-1", direction: "increase" }),
-      );
-
-      expect(tcToggle).not.toBe(tcSlot1);
-    });
-
-    it("should produce different icons for increase vs decrease on directional controls", () => {
-      const increase = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-slot-1", direction: "increase" }),
-      );
-      const decrease = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-slot-1", direction: "decrease" }),
-      );
-
+      expect(increase).toContain(`>TC${slot}<`);
+      expect(decrease).toContain(`>TC${slot}<`);
       expect(increase).not.toBe(decrease);
-    });
+    }
+  });
 
-    it("should produce same icon for non-directional controls regardless of direction", () => {
-      const increase = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-toggle", direction: "increase" }),
-      );
-      const decrease = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-toggle", direction: "decrease" }),
-      );
+  it("shows the toggle's state in its status bar and in the colour of the border", () => {
+    expect(draw({ setting: "tc-toggle" }, { tractionControl1: 2 })).toContain(">ON</text>");
+    expect(draw({ setting: "tc-toggle" }, { tractionControl1: 0 })).toContain(">OFF</text>");
 
-      expect(increase).toBe(decrease);
-    });
+    const unknown = draw({ setting: "tc-toggle" }, {}, { bindingMissing: false, borderOverrides: { enabled: true } });
 
-    it("should include correct labels for tc-toggle", () => {
-      const result = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-toggle", direction: "increase" }),
-      );
-      const decoded = decodeURIComponent(result);
+    expect(unknown).toContain(">N/A</text>");
+    expect(unknown).toContain("#888888");
+  });
 
-      expect(decoded).toContain("TC");
-      expect(decoded).toContain("TOGGLE");
-    });
+  it("puts the warning over every kind of key", () => {
+    for (const settings of [
+      { setting: "tc-toggle" },
+      { setting: "tc-slot-1" },
+      { setting: "view-tc-slot-1" },
+      { setting: "tc-slot-1", keyStyle: "split" },
+      { setting: "tc-slot-1", keyStyle: "big-glyph" },
+    ]) {
+      expect(draw(settings), JSON.stringify(settings)).not.toContain("<polygon");
+      expect(draw(settings, {}, { bindingMissing: true }), JSON.stringify(settings)).toContain("<polygon");
+    }
+  });
+});
 
-    it("should include correct labels for tc-slot-1 increase", () => {
-      const result = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-slot-1", direction: "increase" }),
-      );
-      const decoded = decodeURIComponent(result);
+describe("SetupTraction", () => {
+  let action: SetupTraction;
 
-      expect(decoded).toContain("TC1");
-      expect(decoded).not.toContain("INCREASE");
-    });
-
-    it("should include correct labels for tc-slot-1 decrease", () => {
-      const result = generateSetupTractionSvg(
-        parseSetupTractionSettings({ setting: "tc-slot-1", direction: "decrease" }),
-      );
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("TC1");
-      expect(decoded).not.toContain("DECREASE");
-    });
-
-    it("should include correct labels for all combinations", () => {
-      const expectedLabels: Record<string, Record<string, { mainLabel: string; subLabel: string }>> = {
-        "tc-toggle": {
-          increase: { mainLabel: "TC", subLabel: "TOGGLE" },
-          decrease: { mainLabel: "TC", subLabel: "TOGGLE" },
-        },
-        "tc-slot-1": {
-          increase: { mainLabel: "TC1", subLabel: "TC1</svg>" },
-          decrease: { mainLabel: "TC1", subLabel: "TC1</svg>" },
-        },
-        "tc-slot-2": {
-          increase: { mainLabel: "TC2", subLabel: "TC2</svg>" },
-          decrease: { mainLabel: "TC2", subLabel: "TC2</svg>" },
-        },
-        "tc-slot-3": {
-          increase: { mainLabel: "TC3", subLabel: "TC3</svg>" },
-          decrease: { mainLabel: "TC3", subLabel: "TC3</svg>" },
-        },
-        "tc-slot-4": {
-          increase: { mainLabel: "TC4", subLabel: "TC4</svg>" },
-          decrease: { mainLabel: "TC4", subLabel: "TC4</svg>" },
-        },
-      };
-
-      for (const [setting, directions] of Object.entries(expectedLabels)) {
-        for (const [direction, labels] of Object.entries(directions)) {
-          const result = generateSetupTractionSvg(
-            parseSetupTractionSettings({
-              setting: setting,
-              direction: direction,
-            }),
-          );
-          const decoded = decodeURIComponent(result);
-
-          expect(decoded).toContain(labels.mainLabel);
-          expect(decoded).toContain(labels.subLabel);
-        }
-      }
-    });
+  beforeEach(() => {
+    action = new SetupTraction(silentLogger);
   });
 
   describe("tap behavior", () => {
-    let action: SetupTraction;
+    it.each([
+      [{ setting: "tc-toggle" }, "setupTractionTcToggle"],
+      ...[1, 2, 3, 4].flatMap(
+        (slot) =>
+          [
+            [{ setting: `tc-slot-${slot}`, direction: "increase" }, `setupTractionTcSlot${slot}Increase`],
+            [{ setting: `tc-slot-${slot}`, direction: "decrease" }, `setupTractionTcSlot${slot}Decrease`],
+          ] as const,
+      ),
+    ] as const)("%o taps %s once", async (settings, binding) => {
+      await action.onKeyDown(fakeEvent("action-1", settings) as any);
 
-    beforeEach(() => {
-      action = new SetupTraction();
-    });
-
-    it("should call tapGlobalBinding on keyDown for tc-toggle", async () => {
-      await action.onKeyDown(fakeEvent("action-1", { setting: "tc-toggle" }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcToggle");
-    });
-
-    it("should call tapGlobalBinding for tc-slot-1 increase", async () => {
-      await action.onKeyDown(fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase" }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
-    });
-
-    it("should call tapGlobalBinding for tc-slot-1 decrease", async () => {
-      await action.onKeyDown(fakeEvent("action-1", { setting: "tc-slot-1", direction: "decrease" }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Decrease");
-    });
-
-    it("should call tapGlobalBinding for tc-slot-2 increase", async () => {
-      await action.onKeyDown(fakeEvent("action-1", { setting: "tc-slot-2", direction: "increase" }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot2Increase");
-    });
-
-    it("should call tapGlobalBinding for tc-slot-3 decrease", async () => {
-      await action.onKeyDown(fakeEvent("action-1", { setting: "tc-slot-3", direction: "decrease" }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot3Decrease");
-    });
-
-    it("should call tapGlobalBinding even when no key binding is configured", async () => {
-      await action.onKeyDown(fakeEvent("action-1", { setting: "tc-toggle" }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcToggle");
-    });
-
-    it("should call tapGlobalBinding for directional settings", async () => {
-      await action.onKeyDown(fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase" }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
+      expect(deck.tap.mock.calls).toEqual([[binding]]);
     });
   });
 
   // Dial-surface behavior (rotate / press / touch / feedback) is exercised by the
-  // dedicated setup-traction-dial-surface.test.ts (#795); the former "encoder
-  // behavior" block tested the pre-dial-surface coupling and is superseded.
+  // dedicated setup-traction-dial-surface.test.ts (#795).
 
-  describe("view sub-modes (issue #541)", () => {
-    let action: SetupTraction;
-
+  describe("drawing a key on the deck", () => {
     beforeEach(() => {
-      action = new SetupTraction();
-      vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({
-        dcTractionControl: 3,
-        dcTractionControl2: 5,
-      } as TelemetryData);
+      vi.useFakeTimers();
+      deck.car({ tractionControl1: 3, tractionControl2: 5 });
     });
 
-    it("renders the formatted telemetry value for View TC1", async () => {
-      const ev = fakeEvent("action-1", { setting: "view-tc-slot-1" }) as any;
-      await action.onWillAppear(ev);
-      const [[, image]] = vi.mocked(action["setKeyImage"]).mock.calls;
-      const svg = decodeURIComponent(image as string);
-      expect(svg).toContain("3");
+    it("draws the level of the View's own slot, and draws again when that changes", async () => {
+      const ev = fakeEvent("action-1", { setting: "view-tc-slot-2" });
+      await action.onWillAppear(ev as any);
+
+      expect(ev.images.at(-1)).toContain(">5<");
+      ev.images.length = 0;
+
+      deck.car({ tractionControl1: 4, tractionControl2: 5 });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(ev.images).toEqual([]);
+
+      deck.car({ tractionControl1: 4, tractionControl2: 6 });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(ev.images).toHaveLength(1);
+      expect(ev.images[0]).toContain(">6<");
     });
 
-    it("reads the per-slot dc field for View TC2", async () => {
-      const ev = fakeEvent("action-1", { setting: "view-tc-slot-2" }) as any;
-      await action.onWillAppear(ev);
-      const [[, image]] = vi.mocked(action["setKeyImage"]).mock.calls;
-      const svg = decodeURIComponent(image as string);
-      expect(svg).toContain("5");
+    it("draws the toggle again only when it goes on or off", async () => {
+      const ev = fakeEvent("action-1", { setting: "tc-toggle" });
+      await action.onWillAppear(ev as any);
+      ev.images.length = 0;
+
+      deck.car({ tractionControl1: 4 });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(ev.images).toEqual([]);
+
+      deck.car({ tractionControl1: 0 });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(ev.images).toHaveLength(1);
+      expect(ev.images[0]).toContain(">OFF<");
     });
 
-    it("does not fire a binding when a View setting is pressed", async () => {
-      // A dial is its own context, already on the deck: an input event never
-      // creates one (#1329).
-      const dialEv = {
-        action: {
-          id: "dial-1",
-          isKey: () => false,
-          isDial: () => true,
-          dialCanvas: () => null,
-          setTitle: vi.fn(),
-          setImage: vi.fn(),
-          setSettings: vi.fn().mockResolvedValue(undefined),
-          setTriggerDescription: vi.fn().mockResolvedValue(undefined),
-        },
-        payload: { settings: { setting: "view-tc-slot-1" } },
-      };
-      await action.onWillAppear(dialEv as any);
-      await action.onKeyDown(fakeEvent("action-1", { setting: "view-tc-slot-1" }) as any);
-      await action.onDialDown(dialEv as any);
+    it("warns while a binding the key needs is not set, and stops when it is", async () => {
+      const ev = fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase" });
+      await action.onWillAppear(ev as any);
 
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      expect(ev.images.at(-1)).toContain("<polygon");
 
-      // A dialDown arms the real #1120 hold-preview timer; disappear (rather
-      // than release) clears it without classifying the press.
-      await action.onWillDisappear(dialEv as any);
+      deck.bind("setupTractionTcSlot1Decrease");
+      await vi.advanceTimersByTimeAsync(200);
+      expect(ev.images.at(-1)).toContain("<polygon");
+
+      deck.bind("setupTractionTcSlot1Increase");
+      await vi.advanceTimersByTimeAsync(200);
+      expect(ev.images.at(-1)).not.toContain("<polygon");
     });
   });
 
   describe("dual-press dispatch (issue #540)", () => {
-    let action: SetupTraction;
-
     beforeEach(() => {
-      action = new SetupTraction();
+      vi.useFakeTimers();
+      // It takes its clock when it is built.
+      action = new SetupTraction(silentLogger);
     });
 
-    it("records keyDown on View + dual-press enabled and does not fire on its own", async () => {
-      const tracker = (action as any).dualPress as { recordKeyDown: ReturnType<typeof vi.fn> };
-      await action.onKeyDown(fakeEvent("action-1", { setting: "view-tc-slot-1", dualPressEnabled: true }) as any);
+    const view = { setting: "view-tc-slot-1", dualPressEnabled: true };
+    /** Holds a View key for `ms`. */
+    const press = async (ms: number, settings: Record<string, unknown> = view): Promise<void> => {
+      await action.onKeyDown(fakeEvent("action-1", settings) as any);
+      expect(deck.tap).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(ms);
+      await action.onKeyUp(fakeEvent("action-1", settings) as any);
+    };
 
-      expect(tracker.recordKeyDown).toHaveBeenCalledWith("action-1");
-      expect(mockTapBinding).not.toHaveBeenCalled();
+    it("steps up on a short press and down on a long one, by default", async () => {
+      await press(100);
+      expect(deck.tap.mock.calls).toEqual([["setupTractionTcSlot1Increase"]]);
+
+      deck.tap.mockClear();
+      await press(600);
+      expect(deck.tap.mock.calls).toEqual([["setupTractionTcSlot1Decrease"]]);
     });
 
-    it("does not record keyDown when dual-press is disabled", async () => {
-      const tracker = (action as any).dualPress as { recordKeyDown: ReturnType<typeof vi.fn> };
-      await action.onKeyDown(fakeEvent("action-1", { setting: "view-tc-slot-1", dualPressEnabled: false }) as any);
+    it("turns the two round with the plugin-wide setting", async () => {
+      deck.set({ dualPressDirections: "tap-decreases" });
+      await press(100);
+      expect(deck.tap.mock.calls).toEqual([["setupTractionTcSlot1Decrease"]]);
 
-      expect(tracker.recordKeyDown).not.toHaveBeenCalled();
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      deck.tap.mockClear();
+      await press(600);
+      expect(deck.tap.mock.calls).toEqual([["setupTractionTcSlot1Increase"]]);
     });
 
-    it("fires the increase binding on a short press with tap-increases", async () => {
-      const tracker = (action as any).dualPress as { computeOutcome: ReturnType<typeof vi.fn> };
-      mockGetDualPressDirections.mockReturnValue("tap-increases");
-      tracker.computeOutcome.mockReturnValue("increase");
+    it("sends nothing for a key-up without a key-down", async () => {
+      await action.onKeyUp(fakeEvent("action-1", view) as any);
 
-      await action.onKeyUp(fakeEvent("action-1", { setting: "view-tc-slot-1", dualPressEnabled: true }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
+      expect(deck.tap).not.toHaveBeenCalled();
     });
 
-    it("fires the decrease binding on a long press with tap-increases", async () => {
-      const tracker = (action as any).dualPress as { computeOutcome: ReturnType<typeof vi.fn> };
-      mockGetDualPressDirections.mockReturnValue("tap-increases");
-      tracker.computeOutcome.mockReturnValue("decrease");
+    it("sends nothing with dual-press off", async () => {
+      await press(100, { ...view, dualPressEnabled: false });
 
-      await action.onKeyUp(fakeEvent("action-1", { setting: "view-tc-slot-1", dualPressEnabled: true }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Decrease");
+      expect(deck.tap).not.toHaveBeenCalled();
     });
 
-    it("inverts directions when the global dualPressDirections is tap-decreases", async () => {
-      const tracker = (action as any).dualPress as { computeOutcome: ReturnType<typeof vi.fn> };
-      mockGetDualPressDirections.mockReturnValue("tap-decreases");
-      // The mock passes the chosen outcome through computeOutcome unchanged, so
-      // we set the return based on what the tap direction should be.
-      tracker.computeOutcome.mockImplementation((_id: string, tap: string, _long: string) => tap);
+    it.each([
+      [
+        "the mode has changed by the key-up",
+        () => action.onKeyUp(fakeEvent("action-1", { setting: "tc-slot-1" }) as any),
+      ],
+      ["the key has disappeared", () => action.onWillDisappear(fakeEvent("action-1", view) as any)],
+    ])("forgets the press when %s", async (_case, end) => {
+      await action.onKeyDown(fakeEvent("action-1", view) as any);
+      await end();
+      await action.onKeyUp(fakeEvent("action-1", view) as any);
 
-      await action.onKeyUp(fakeEvent("action-1", { setting: "view-tc-slot-1", dualPressEnabled: true }) as any);
-
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Decrease");
-    });
-
-    it("does not fire when the tracker returns undefined (stray key-up)", async () => {
-      const tracker = (action as any).dualPress as { computeOutcome: ReturnType<typeof vi.fn> };
-      mockGetDualPressDirections.mockReturnValue("tap-increases");
-      tracker.computeOutcome.mockReturnValue(undefined);
-
-      await action.onKeyUp(fakeEvent("action-1", { setting: "view-tc-slot-1", dualPressEnabled: true }) as any);
-
-      expect(mockTapBinding).not.toHaveBeenCalled();
-    });
-
-    it("does not fire when dual-press is disabled on key-up", async () => {
-      const tracker = (action as any).dualPress as {
-        computeOutcome: ReturnType<typeof vi.fn>;
-        clear: ReturnType<typeof vi.fn>;
-      };
-
-      await action.onKeyUp(fakeEvent("action-1", { setting: "view-tc-slot-1", dualPressEnabled: false }) as any);
-
-      expect(tracker.computeOutcome).not.toHaveBeenCalled();
-      expect(tracker.clear).toHaveBeenCalledWith("action-1");
-      expect(mockTapBinding).not.toHaveBeenCalled();
-    });
-
-    it("clears tracker on key-up for non-View settings (so future View presses start clean)", async () => {
-      const tracker = (action as any).dualPress as { clear: ReturnType<typeof vi.fn> };
-
-      await action.onKeyUp(fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase" }) as any);
-
-      expect(tracker.clear).toHaveBeenCalledWith("action-1");
-    });
-
-    it("clears tracker on willDisappear", async () => {
-      const tracker = (action as any).dualPress as { clear: ReturnType<typeof vi.fn> };
-
-      await action.onWillDisappear({
-        action: { id: "action-1" },
-        payload: { settings: { setting: "view-tc-slot-1" } },
-      } as any);
-
-      expect(tracker.clear).toHaveBeenCalledWith("action-1");
+      expect(deck.tap).not.toHaveBeenCalled();
     });
   });
 
   describe("paired key styles", () => {
     it("parses keyStyle/pairPosition with defaults and catch-degradation", () => {
-      const parsed = parseSetupTractionSettings({ setting: "tc-slot-1" });
+      const parsed = parse({ setting: "tc-slot-1" });
       expect(parsed.keyStyle).toBe("legacy");
       expect(parsed.pairPosition).toBe("auto");
-      const degraded = parseSetupTractionSettings({ setting: "tc-slot-1", keyStyle: "hologram" });
+      const degraded = parse({ setting: "tc-slot-1", keyStyle: "hologram" });
       expect(degraded.keyStyle).toBe("legacy");
       expect(degraded.setting).toBe("tc-slot-1"); // catch keeps the rest of the parse alive
     });
   });
 
   describe("hold-to-repeat wiring", () => {
-    it("arms repeat for a paired-style key and fires repeatedly while held", async () => {
+    beforeEach(() => {
       vi.useFakeTimers();
-      const action = new SetupTraction();
-      const ev = fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase", keyStyle: "split" });
+    });
 
-      await action.onKeyDown(ev as any);
-      expect(mockTapBinding).toHaveBeenCalledTimes(1); // immediate first step
+    it("steps again and again while a paired-style key is held", async () => {
+      const send = vi.spyOn(action as any, "sendIntent");
+      const settings = { setting: "tc-slot-1", direction: "increase", keyStyle: "split" };
+
+      await action.onKeyDown(fakeEvent("action-1", settings) as any);
+      expect(deck.tap).toHaveBeenCalledTimes(1); // immediate first step
 
       await vi.advanceTimersByTimeAsync(500 + 150 * 3 + 20); // hold threshold + 3 intervals
-      expect(mockTapBinding.mock.calls.length).toBeGreaterThanOrEqual(3);
+      expect(deck.tap.mock.calls.length).toBeGreaterThanOrEqual(3);
 
-      await action.onKeyUp(
-        fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase", keyStyle: "split" }) as any,
-      );
-      const after = mockTapBinding.mock.calls.length;
+      await action.onKeyUp(fakeEvent("action-1", settings) as any);
+      const after = deck.tap.mock.calls.length;
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect(mockTapBinding.mock.calls.length).toBe(after); // stopped on release
+      expect(deck.tap.mock.calls.length).toBe(after); // stopped on release
 
-      vi.useRealTimers();
+      // Only the first is a new press; the sim is told the others are the same one, held.
+      expect(send.mock.calls.map(([, options]) => (options as any).origin.isRepeat ?? false)).toEqual([
+        false,
+        ...Array.from({ length: after - 1 }, () => true),
+      ]);
     });
 
     it("does not arm repeat for a legacy-style key", async () => {
-      vi.useFakeTimers();
-      const action = new SetupTraction();
-
       await action.onKeyDown(
         fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase", keyStyle: "legacy" }) as any,
       );
       await vi.advanceTimersByTimeAsync(2000);
 
-      expect(mockTapBinding).toHaveBeenCalledTimes(1);
-
-      vi.useRealTimers();
+      expect(deck.tap).toHaveBeenCalledTimes(1);
     });
-  });
-});
-
-describe("tcToggleState", () => {
-  it("returns na without telemetry", () => {
-    expect(tcToggleState(null)).toBe("na");
-  });
-
-  it("returns na when dcTractionControl is absent", () => {
-    expect(tcToggleState({} as never)).toBe("na");
-  });
-
-  it("returns on for a positive TC level", () => {
-    expect(tcToggleState({ dcTractionControl: 2 } as never)).toBe("on");
-  });
-
-  it("returns off for a zero TC level", () => {
-    expect(tcToggleState({ dcTractionControl: 0 } as never)).toBe("off");
-  });
-
-  it("returns na for a non-finite TC level", () => {
-    expect(tcToggleState({ dcTractionControl: Number.NaN } as never)).toBe("na");
-    expect(tcToggleState({ dcTractionControl: Number.POSITIVE_INFINITY } as never)).toBe("na");
-  });
-});
-
-describe("generateTcToggleSvg", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("renders the tri-state template with the matching status bar", () => {
-    const result = generateTcToggleSvg(parseSetupTractionSettings({ setting: "tc-toggle" }), "on");
-
-    expect(result).toContain("data:image/svg+xml");
-
-    const call = vi.mocked(renderIconTemplate).mock.calls.at(-1);
-
-    expect(call?.[1]?.iconContent).toContain(">ON</text>");
-  });
-
-  it("passes the state color into border resolution", () => {
-    generateTcToggleSvg(parseSetupTractionSettings({ setting: "tc-toggle" }), "na");
-
-    const call = vi.mocked(resolveBorderSettings).mock.calls.at(-1);
-
-    expect(call?.[3]).toBe("#888888");
-  });
-
-  it("dims behind the warning when the binding is missing", () => {
-    generateTcToggleSvg(parseSetupTractionSettings({ setting: "tc-toggle" }), "off", true);
-
-    const call = vi.mocked(renderIconTemplate).mock.calls.at(-1);
-
-    expect(call?.[1]?.iconContent).toContain(">OFF</text>");
-    expect(call?.[1]?.iconContent).toContain("<warn/>");
   });
 });
 
@@ -708,13 +330,24 @@ describe("generateTcToggleSvg", () => {
 describe("settings writes onto the newest record (#1928)", () => {
   const STAMP = "3.10.0";
 
-  afterEach(() => {
-    ContextSettingsActionBase.stampVersion = undefined;
-  });
+  /** The action in a plugin that stamps new keys with its version. */
+  async function stamped(warn: (message: string) => void = () => {}): Promise<SetupTraction> {
+    deck.stop();
+    deck = await NeutralDeck.start({ version: STAMP });
 
-  /** The settings the keypad draws from: what the action last recorded for the context. */
-  function drawn(action: SetupTraction, host: OrderedActionHost) {
-    return action["activeContexts"].get(host.context.id);
+    return new SetupTraction({ ...silentLogger, warn });
+  }
+
+  /** The action with no stamp, so a write is the action's own. */
+  function unstamped(): SetupTraction {
+    return new SetupTraction(silentLogger);
+  }
+
+  /** The settings the key was last drawn with. */
+  function lastDrawn(action: SetupTraction): () => SetupTractionSettings | undefined {
+    const draw = vi.spyOn(action["keyView"], "draw");
+
+    return () => draw.mock.lastCall?.[1] as SetupTractionSettings | undefined;
   }
 
   describe.each([
@@ -723,8 +356,8 @@ describe("settings writes onto the newest record (#1928)", () => {
   ] as const)("over a host whose sends %s", (_case, holdSends) => {
     describe("keypad keyStyle seed", () => {
       it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
-        ContextSettingsActionBase.stampVersion = STAMP;
-        const action = new SetupTraction();
+        const action = await stamped();
+        const drawn = lastDrawn(action);
         const host = new OrderedActionHost(action, { holdSends });
         const change = { setting: "tc-slot-2", direction: "decrease" };
 
@@ -735,13 +368,13 @@ describe("settings writes onto the newest record (#1928)", () => {
         expect(host.stored).toEqual({ ...change, keyStyle: "split", addedWithVersion: STAMP });
         expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
         // Drawn from the record: the PI's payload carried no keyStyle.
-        expect(drawn(action, host)).toMatchObject({ setting: "tc-slot-2", direction: "decrease", keyStyle: "split" });
+        expect(drawn()).toMatchObject({ setting: "tc-slot-2", direction: "decrease", keyStyle: "split" });
         host.expectNoHandlerErrors();
       });
 
       it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
-        ContextSettingsActionBase.stampVersion = STAMP;
-        const action = new SetupTraction();
+        const action = await stamped();
+        const drawn = lastDrawn(action);
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({});
@@ -758,13 +391,14 @@ describe("settings writes onto the newest record (#1928)", () => {
           { setting: "tc-slot-2", keyStyle: "split", addedWithVersion: STAMP },
         ]);
         expect(host.stored).toEqual({ setting: "tc-slot-2", keyStyle: "split", addedWithVersion: STAMP });
-        expect(drawn(action, host)?.keyStyle).toBe("split");
+        expect(drawn()?.keyStyle).toBe("split");
         host.expectNoHandlerErrors();
       });
 
       it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
-        ContextSettingsActionBase.stampVersion = STAMP;
-        const action = new SetupTraction();
+        const warn = vi.fn();
+        const action = await stamped(warn);
+        const drawn = lastDrawn(action);
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({ setting: "tc-slot-1" });
@@ -784,15 +418,16 @@ describe("settings writes onto the newest record (#1928)", () => {
           { setting: "tc-slot-2", direction: "decrease", addedWithVersion: STAMP },
         ]);
         expect(host.stored).toEqual({ setting: "tc-slot-2", direction: "decrease", addedWithVersion: STAMP });
-        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        expect(drawn()?.keyStyle).toBe("legacy");
         // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
-        expect(action["logger"].warn).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
       it("never overwrites a stored keyStyle", async () => {
-        ContextSettingsActionBase.stampVersion = STAMP;
-        const action = new SetupTraction();
+        const warn = vi.fn();
+        const action = await stamped(warn);
+        const drawn = lastDrawn(action);
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({ setting: "tc-slot-2", keyStyle: "legacy" });
@@ -804,15 +439,16 @@ describe("settings writes onto the newest record (#1928)", () => {
           { setting: "tc-slot-2", keyStyle: "edge-chevrons", addedWithVersion: STAMP },
         ]);
         expect(host.stored).toEqual({ setting: "tc-slot-2", keyStyle: "edge-chevrons", addedWithVersion: STAMP });
-        expect(drawn(action, host)?.keyStyle).toBe("edge-chevrons");
+        expect(drawn()?.keyStyle).toBe("edge-chevrons");
         // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
-        expect(action["logger"].warn).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
       it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
-        ContextSettingsActionBase.stampVersion = STAMP;
-        const action = new SetupTraction();
+        const warn = vi.fn();
+        const action = await stamped(warn);
+        const drawn = lastDrawn(action);
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({});
@@ -829,15 +465,15 @@ describe("settings writes onto the newest record (#1928)", () => {
           { keyStyle: "legacy", setting: "tc-slot-2", addedWithVersion: STAMP },
         ]);
         expect(host.stored).toEqual({ keyStyle: "legacy", setting: "tc-slot-2", addedWithVersion: STAMP });
-        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        expect(drawn()?.keyStyle).toBe("legacy");
         // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
-        expect(action["logger"].warn).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
       it("keeps both the stamp and the seed through one appearance", async () => {
-        ContextSettingsActionBase.stampVersion = STAMP;
-        const action = new SetupTraction();
+        const action = await stamped();
+        const drawn = lastDrawn(action);
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({});
@@ -845,13 +481,13 @@ describe("settings writes onto the newest record (#1928)", () => {
 
         expect(host.sent).toEqual([{ addedWithVersion: STAMP, keyStyle: "split" }]);
         expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
-        expect(drawn(action, host)?.keyStyle).toBe("split");
+        expect(drawn()?.keyStyle).toBe("split");
         host.expectNoHandlerErrors();
       });
 
       it("keeps the stamp, the seed and a PI change made during the appear", async () => {
-        ContextSettingsActionBase.stampVersion = STAMP;
-        const action = new SetupTraction();
+        const action = await stamped();
+        const drawn = lastDrawn(action);
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({});
@@ -859,13 +495,13 @@ describe("settings writes onto the newest record (#1928)", () => {
         await host.drain();
 
         expect(host.stored).toEqual({ setting: "tc-slot-3", keyStyle: "split", addedWithVersion: STAMP });
-        expect(drawn(action, host)).toMatchObject({ setting: "tc-slot-3", keyStyle: "split" });
+        expect(drawn()).toMatchObject({ setting: "tc-slot-3", keyStyle: "split" });
         host.expectNoHandlerErrors();
       });
     });
 
     describe("dial dial.setting seed", () => {
-      /** The dial surface, its lifecycle members spied (they draw through the host, which the mock base lacks). */
+      /** The dial surface, its lifecycle members spied. */
       function spyDialSurface(action: SetupTraction) {
         const surface = action["dialSurface"];
 
@@ -876,7 +512,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       }
 
       it("lands the seed and keeps a PI change made during the appear", async () => {
-        const action = new SetupTraction();
+        const action = unstamped();
         const surface = spyDialSurface(action);
         const host = new OrderedActionHost(action, { surface: "dial", holdSends });
 
@@ -897,7 +533,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("keeps a stored dial's own setting, from a PI change during the appear", async () => {
-        const action = new SetupTraction();
+        const action = unstamped();
         const surface = spyDialSurface(action);
         const host = new OrderedActionHost(action, { surface: "dial", holdSends });
 
@@ -915,7 +551,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("never seeds a dial delivered with a dial stored", async () => {
-        const action = new SetupTraction();
+        const action = unstamped();
         const surface = spyDialSurface(action);
         const host = new OrderedActionHost(action, { surface: "dial", holdSends });
 
@@ -932,8 +568,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("hands the dial surface the record on appear and after a PI write that dropped the seed", async () => {
-        ContextSettingsActionBase.stampVersion = STAMP;
-        const action = new SetupTraction();
+        const action = await stamped();
         const surface = spyDialSurface(action);
         const host = new OrderedActionHost(action, { surface: "dial", holdSends });
 

@@ -106,6 +106,28 @@ describe("Setup Traction over a recorded race", () => {
     expect(seen).toEqual(JSON.parse(readFileSync(GOLDEN_URL, "utf-8")));
   });
 
+  it("shows what a fresh drawing would, though it draws only what has changed", { timeout: 120_000 }, async () => {
+    const live = await startDeck(tractionSlots(new SetupTraction()));
+    const stale: string[] = [];
+    let compared = 0;
+
+    await live.play(RACE_FROM, RACE_FROM + 30, async (second) => {
+      const shown = new Map([...live.outputs].map(([id, output]) => [id, { ...output }]));
+
+      await live.drawAll();
+
+      for (const [id, { image, draws }] of live.outputs) {
+        expect(draws, `${id} was drawn afresh`).toBeGreaterThan(shown.get(id)!.draws);
+        compared += 1;
+
+        if (image !== shown.get(id)!.image) stale.push(`${second} ${id}`);
+      }
+    });
+
+    expect(compared).toBeGreaterThan(1000);
+    expect(stale).toEqual([]);
+  });
+
   it.runIf(PRINT_COST)("costs", { timeout: 300_000 }, async () => {
     const display = new TelemetryDisplay();
     const slots: DeckSlot[] = [

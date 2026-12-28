@@ -1,97 +1,23 @@
+import { dataUriToSvg } from "@iracedeck/deck-core";
+import { silentLogger } from "@iracedeck/logger";
+import type { SimState } from "@iracedeck/sim-contract";
+import { carState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
+import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
 import {
   buildTriggerDescription,
   DialSettings,
-  formatDialValue,
   pendingGesturePreview,
+  showDial,
 } from "./setup-traction-dial-surface.js";
 import { SetupTraction } from "./setup-traction.js";
 
-const { mockGetCurrentTelemetry, mockTapBinding, mockIsBindingMissing, mockDualPressThreshold, globalListeners } =
-  vi.hoisted(() => ({
-    mockGetCurrentTelemetry: vi.fn<() => unknown>(() => null),
-    mockTapBinding: vi.fn().mockResolvedValue(undefined),
-    mockIsBindingMissing: vi.fn(() => false),
-    mockDualPressThreshold: { value: 500 },
-    globalListeners: [] as Array<() => void>,
-  }));
+let deck: NeutralDeck;
 
-vi.mock("@iracedeck/deck-core", async () => {
-  const { z } = await import("zod");
-  // The REAL hold preview: its timer behaviour is under test, and a stub would only assert the stub.
-  const dialGesture = await import("@iracedeck/deck-core/testing");
-
-  return {
-    createHoldPreview: dialGesture.createHoldPreview,
-    NOOP_HOLD_PREVIEW: dialGesture.NOOP_HOLD_PREVIEW,
-    IconUpdateThrottle: class {
-      schedule(_id: string, render: () => unknown): void {
-        try {
-          void Promise.resolve(render()).catch(() => {});
-        } catch {
-          // Swallow sync throws — matches the production render contract.
-        }
-      }
-      clear(): void {}
-      clearAll(): void {}
-    },
-    CommonSettings: {
-      extend: (shape: never) => z.object(shape).passthrough(),
-    },
-    // The settings half is the shared fake base, on the REAL ContextSettings
-    // (#1761, #1794): the writes under test merge onto the newest record.
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction
-      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
-    {
-      setDialImage = passThroughDialFunnel().setDialImage;
-      setDialNameCard = passThroughDialFunnel().setDialNameCard;
-      logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-      sdkController = {
-        subscribe: vi.fn(),
-        unsubscribe: vi.fn(),
-        getCurrentTelemetry: mockGetCurrentTelemetry,
-        getSessionInfo: vi.fn(() => null),
-      };
-      setKeyImage = vi.fn().mockResolvedValue(undefined);
-      setRegenerateCallback = vi.fn();
-      updateKeyImage = vi.fn().mockResolvedValue(false);
-      tapBinding = mockTapBinding;
-      isBindingMissing = mockIsBindingMissing;
-    },
-    DualPressTracker: class {
-      recordKeyDown = vi.fn();
-      computeOutcome = vi.fn(() => undefined);
-      clear = vi.fn();
-    },
-    getDualPressDirections: vi.fn(() => "tap-increases"),
-    getDualPressThresholdMs: () => mockDualPressThreshold.value,
-    classifyDialRelease: (args: {
-      pressStartMs: number;
-      nowMs: number;
-      rotatedWhilePressed: boolean;
-      thresholdMs?: number;
-    }) => {
-      if (args.rotatedWhilePressed) return "push-turn";
-
-      return args.nowMs - args.pressStartMs >= (args.thresholdMs ?? 500) ? "long" : "short";
-    },
-    applyBindingWarning: (content: string) => `${content}<binding-warning/>`,
-    escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
-    svgToDataUri: vi.fn((svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`),
-  };
-});
-
-vi.mock("@iracedeck/settings", () => ({
-  onGlobalSettingsChange: vi.fn((listener: () => void) => {
-    globalListeners.push(listener);
-
-    return vi.fn();
-  }),
-}));
+const carWith = (values: Parameters<typeof carState>[0]): SimState => ({ car: carState(values) });
 
 const STRIP = { id: "sd-plus-strip", width: 200, height: 100 } as const;
 const KNOB = { id: "stream-dock-knob", width: 176, height: 112 } as const;
@@ -118,7 +44,7 @@ function rotateEvent(action: DialContext, settings: Record<string, unknown>, tic
 }
 
 function basicEvent(action: DialContext, settings: Record<string, unknown> = {}) {
-  return { action, payload: { settings } };
+  return { action, payload: { settings }, isSuperseded: () => false, hasAppearanceEnded: () => false };
 }
 
 function touchTapEvent(action: DialContext, settings: Record<string, unknown>, hold: boolean) {
@@ -131,14 +57,17 @@ function dialSettings(dial: Record<string, unknown>) {
 }
 
 describe("setup-traction dial-surface pure helpers", () => {
-  describe("formatDialValue", () => {
-    it("formats TC slot values as plain integers", () => {
-      expect(formatDialValue("tc-slot-1", { dcTractionControl: 3 } as never)).toBe("3");
-      expect(formatDialValue("tc-slot-2", { dcTractionControl2: 5 } as never)).toBe("5");
+  describe("showDial", () => {
+    const shown = (setting: string, ird: SimState | null) => showDial(ird, DialSettings.parse({ setting }), null).value;
+
+    it("shows the level of the slot the dial turns, as a plain integer", () => {
+      expect(shown("tc-slot-1", carWith({ tractionControl1: 3 }))).toBe("3");
+      expect(shown("tc-slot-2", carWith({ tractionControl2: 5 }))).toBe("5");
     });
 
-    it("shows the placeholder when telemetry is unavailable", () => {
-      expect(formatDialValue("tc-slot-1", null)).toBe("---");
+    it("shows the placeholder with no sim, and on a car without the slot", () => {
+      expect(shown("tc-slot-1", null)).toBe("---");
+      expect(shown("tc-slot-3", carWith({ tractionControl1: 3 }))).toBe("---");
     });
   });
 
@@ -180,30 +109,28 @@ describe("setup-traction dial-surface pure helpers", () => {
 
   describe("pendingGesturePreview (#1120)", () => {
     it("previews the flip of the live TC state", () => {
-      expect(pendingGesturePreview("toggle-tc", { dcTractionControl: 3 } as never, "#3498db")).toEqual({
+      expect(pendingGesturePreview("toggle-tc", carWith({ tractionControl1: 3 }), "#3498db")).toEqual({
         text: "TC OFF",
         color: "#3498db",
       });
-      expect(pendingGesturePreview("toggle-tc", { dcTractionControl: 0 } as never, "#3498db")).toEqual({
+      expect(pendingGesturePreview("toggle-tc", carWith({ tractionControl1: 0 }), "#3498db")).toEqual({
         text: "TC ON",
         color: "#3498db",
       });
     });
 
     it("reads the canonical TC slot, not the slot the dial rotates", () => {
-      // `dcTractionControl` is slot 1; a car with several presets exposes the
-      // others as dcTractionControl2/3/4. The TC Toggle binding this gesture
-      // taps acts on the canonical one, so the preview must too.
-      expect(pendingGesturePreview("toggle-tc", { dcTractionControl2: 5 } as never, "#3498db")).toBeNull();
+      // The toggle this gesture asks for acts on slot 1, so the preview must too.
+      expect(pendingGesturePreview("toggle-tc", carWith({ tractionControl2: 5 }), "#3498db")).toBeNull();
       expect(
-        pendingGesturePreview("toggle-tc", { dcTractionControl: 0, dcTractionControl2: 5 } as never, "#3498db"),
+        pendingGesturePreview("toggle-tc", carWith({ tractionControl1: 0, tractionControl2: 5 }), "#3498db"),
       ).toEqual({ text: "TC ON", color: "#3498db" });
     });
 
     it("previews nothing without a TC reading, and nothing for a none slot", () => {
       expect(pendingGesturePreview("toggle-tc", null, "#3498db")).toBeNull();
-      expect(pendingGesturePreview("toggle-tc", {} as never, "#3498db")).toBeNull();
-      expect(pendingGesturePreview("none", { dcTractionControl: 3 } as never, "#3498db")).toBeNull();
+      expect(pendingGesturePreview("toggle-tc", carWith({}), "#3498db")).toBeNull();
+      expect(pendingGesturePreview("none", carWith({ tractionControl1: 3 }), "#3498db")).toBeNull();
     });
   });
 });
@@ -211,17 +138,16 @@ describe("setup-traction dial-surface pure helpers", () => {
 describe("SetupTraction dial surface", () => {
   let action: SetupTraction;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeEach(async () => {
     vi.useFakeTimers();
-    mockDualPressThreshold.value = 500;
-    mockIsBindingMissing.mockReturnValue(false);
-    mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 3, dcTractionControl2: 5 });
-    globalListeners.length = 0;
-    action = new SetupTraction();
+    deck = await NeutralDeck.start();
+    deck.bind("setupTractionTcSlot1Increase", "setupTractionTcSlot1Decrease", "setupTractionTcToggle");
+    deck.car({ tractionControl1: 3, tractionControl2: 5 });
+    action = new SetupTraction(silentLogger);
   });
 
   afterEach(() => {
+    deck.stop();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -236,7 +162,7 @@ describe("SetupTraction dial surface", () => {
     ...actionPressShapes(() => action, dialSettings),
     gesture: "toggle-tc",
     setThresholdMs: (ms) => {
-      mockDualPressThreshold.value = ms;
+      deck.set({ dualPressThresholdMs: ms });
     },
     readsStoredSettings: false,
     keyCases: [
@@ -280,7 +206,7 @@ describe("SetupTraction dial surface", () => {
     touchTap: (ctx, hold) => action.onTouchTap(touchTapEvent(ctx, lateInputSettings, hold) as never),
     contexts: () => action["dialSurface"]["contextsState"],
     sent: (ctx) => ({
-      tapBinding: mockTapBinding,
+      tapBinding: deck.tap,
       setDialCanvas: ctx.setDialCanvas,
       setFeedback: ctx.setFeedback,
       setImage: ctx.setImage,
@@ -294,45 +220,45 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("d1");
       const settings = dialSettings({ setting: "tc-slot-1" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
     });
 
     it("taps the decrease binding on a counter-clockwise turn", async () => {
       const ctx = dialContext("d2");
       const settings = dialSettings({ setting: "tc-slot-1" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, -1) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Decrease");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcSlot1Decrease");
     });
 
     it("resolves the binding per selected setting", async () => {
       const ctx = dialContext("d3");
       const settings = dialSettings({ setting: "tc-slot-2" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot2Increase");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcSlot2Increase");
     });
 
     it("dispatches one tap per rotate event regardless of tick magnitude", async () => {
       const ctx = dialContext("d4");
       const settings = dialSettings({ setting: "tc-slot-1" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, 3) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledTimes(1);
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
+      expect(deck.tap).toHaveBeenCalledTimes(1);
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
     });
   });
 
@@ -341,25 +267,25 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("p1");
       const settings = dialSettings({ setting: "tc-slot-1", pressAction: "toggle-tc" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcToggle");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcToggle");
     });
 
     it("fires the long-press action when held past the threshold", async () => {
       const ctx = dialContext("p2");
       const settings = dialSettings({ setting: "tc-slot-1", pressAction: "none", longPressAction: "toggle-tc" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       vi.advanceTimersByTime(600);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcToggle");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcToggle");
     });
 
     it("fires no gesture on a push+turn (rotated while pressed)", async () => {
@@ -370,24 +296,24 @@ describe("SetupTraction dial surface", () => {
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
-      mockTapBinding.mockClear();
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
+      deck.tap.mockClear();
 
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockTapBinding).not.toHaveBeenCalledWith("setupTractionTcToggle");
+      expect(deck.tap).not.toHaveBeenCalledWith("setupTractionTcToggle");
     });
 
     it("does nothing when the press action is none", async () => {
       const ctx = dialContext("p4");
       const settings = dialSettings({ setting: "tc-slot-1", pressAction: "none" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      expect(deck.tap).not.toHaveBeenCalled();
     });
   });
 
@@ -396,22 +322,22 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("t1");
       const settings = dialSettings({ setting: "tc-slot-1", tapAction: "toggle-tc", longTouchAction: "none" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onTouchTap(touchTapEvent(ctx, settings, false) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcToggle");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcToggle");
     });
 
     it("fires the long-touch action on a long touch", async () => {
       const ctx = dialContext("t2");
       const settings = dialSettings({ setting: "tc-slot-1", tapAction: "none", longTouchAction: "toggle-tc" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onTouchTap(touchTapEvent(ctx, settings, true) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcToggle");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcToggle");
     });
 
     it("does nothing when dial feedback is disabled", async () => {
@@ -419,11 +345,11 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("t3");
       const settings = dialSettings({ setting: "tc-slot-1", tapAction: "toggle-tc" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onTouchTap(touchTapEvent(ctx, settings, false) as never);
 
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      expect(deck.tap).not.toHaveBeenCalled();
     });
   });
 
@@ -432,7 +358,7 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("c1", STRIP);
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
 
-      const decoded = decodeURIComponent(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
+      const decoded = dataUriToSvg(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
 
       expect(decoded).toContain('viewBox="0 0 200 100"');
       expect(decoded).toContain(">TC1<");
@@ -444,7 +370,7 @@ describe("SetupTraction dial surface", () => {
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
 
       expect(ctx.setImage).not.toHaveBeenCalled();
-      const decoded = decodeURIComponent(ctx.setDialCanvas.mock.calls[0][0] as string);
+      const decoded = dataUriToSvg(ctx.setDialCanvas.mock.calls[0][0] as string);
 
       expect(decoded).toContain('viewBox="0 0 176 112"');
       expect(decoded).toContain(">TC1<");
@@ -464,7 +390,7 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("c4", STRIP);
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
 
-      expect(decodeURIComponent(ctx.setImage.mock.calls.at(-1)?.[0] as string)).toContain(">TRACTION<");
+      expect(dataUriToSvg(ctx.setImage.mock.calls.at(-1)?.[0] as string)).toContain(">TRACTION<");
     });
 
     it("pushes the dash box as a single dial-canvas pixmap on a dial", async () => {
@@ -475,7 +401,7 @@ describe("SetupTraction dial surface", () => {
       const box = ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string;
 
       expect(box).toContain("data:image/svg+xml");
-      const decoded = decodeURIComponent(box);
+      const decoded = dataUriToSvg(box);
 
       expect(decoded).toContain(">TC1<");
       expect(decoded).toContain(">3<");
@@ -491,7 +417,7 @@ describe("SetupTraction dial surface", () => {
         }),
       );
 
-      const decoded = decodeURIComponent(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
+      const decoded = dataUriToSvg(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
 
       expect(decoded).toContain('stroke="#112233"');
       expect(decoded).toContain('fill="#445566"');
@@ -508,55 +434,57 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("f7");
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
 
-      const img = decodeURIComponent(ctx.setImage.mock.calls.at(-1)?.[0] as string);
+      const img = dataUriToSvg(ctx.setImage.mock.calls.at(-1)?.[0] as string);
 
       expect(img).toContain(">SETUP<");
       expect(img).toContain(">TRACTION<");
     });
 
-    it("throttles feedback to the change-render window so the push cap holds", async () => {
+    it("draws at most ten times a second, and always the last level", async () => {
       const ctx = dialContext("f4");
-      mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 3 });
+      deck.car({ tractionControl1: 3 });
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
 
-      const onTick = (
-        action as unknown as { sdkController: { subscribe: ReturnType<typeof vi.fn> } }
-      ).sdkController.subscribe.mock.calls.at(-1)?.[1] as (telemetry: unknown) => void;
       ctx.setDialCanvas.mockClear();
 
-      vi.advanceTimersByTime(50);
-      mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 4 });
-      onTick({ dcTractionControl: 4 });
+      for (const level of [4, 5, 6, 7]) {
+        deck.car({ tractionControl1: level });
+        await vi.advanceTimersByTimeAsync(20);
+      }
+
+      expect(ctx.setDialCanvas.mock.calls.length).toBeLessThanOrEqual(1);
+
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(ctx.setDialCanvas.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(dataUriToSvg(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string)).toContain(">7<");
+    });
+
+    it("draws nothing for a change of another slot", async () => {
+      const ctx = dialContext("f8");
+      deck.car({ tractionControl1: 3, tractionControl2: 5 });
+      await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
+      ctx.setDialCanvas.mockClear();
+
+      deck.car({ tractionControl1: 3, tractionControl2: 6 });
+      await vi.advanceTimersByTimeAsync(200);
 
       expect(ctx.setDialCanvas).not.toHaveBeenCalled();
-
-      vi.advanceTimersByTime(100);
-      mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 5 });
-      onTick({ dcTractionControl: 5 });
-
-      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
-      const decoded = decodeURIComponent(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
-
-      expect(decoded).toContain(">5<");
     });
 
     it("dims the strip under the #612 warning when a rotation binding is missing", async () => {
-      mockIsBindingMissing.mockReturnValue(true);
+      // Slot 1 has both its bindings, slot 2 neither.
       const ctx = dialContext("f6");
-      await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
+      await appear(ctx, dialSettings({ setting: "tc-slot-2" }));
 
-      const decoded = decodeURIComponent(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
+      const decoded = dataUriToSvg(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
 
-      expect(mockIsBindingMissing).toHaveBeenCalledWith([
-        "setupTractionTcSlot1Increase",
-        "setupTractionTcSlot1Decrease",
-      ]);
-      expect(decoded).toContain("binding-warning");
+      expect(decoded).toContain("<polygon");
     });
 
     it("re-renders the box and trigger description when the setting changes", async () => {
       const ctx = dialContext("f5");
-      mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 3, dcTractionControl2: 5 });
+      deck.car({ tractionControl1: 3, tractionControl2: 5 });
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
       ctx.setDialCanvas.mockClear();
       ctx.setTriggerDescription.mockClear();
@@ -564,7 +492,7 @@ describe("SetupTraction dial surface", () => {
       await action.onDidReceiveSettings(basicEvent(ctx, dialSettings({ setting: "tc-slot-2" })) as never);
 
       expect(ctx.setTriggerDescription).toHaveBeenCalled();
-      const decoded = decodeURIComponent(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
+      const decoded = dataUriToSvg(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
 
       expect(decoded).toContain(">TC2<");
       expect(decoded).toContain(">5<");
@@ -574,7 +502,7 @@ describe("SetupTraction dial surface", () => {
   describe("hold preview (#1120)", () => {
     /** The last pushed dial-canvas pixmap, decoded back to SVG. */
     function lastBox(ctx: DialContext): string {
-      return decodeURIComponent(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
+      return dataUriToSvg(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
     }
 
     const held = (dial: Record<string, unknown> = {}) =>
@@ -583,7 +511,7 @@ describe("SetupTraction dial surface", () => {
     it("draws the TC flip when the hold passes the threshold, and not before", async () => {
       const ctx = dialContext("hp1");
       const settings = held();
-      mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 3 });
+      deck.car({ tractionControl1: 3 });
       await appear(ctx, settings);
       ctx.setDialCanvas.mockClear();
 
@@ -607,7 +535,7 @@ describe("SetupTraction dial surface", () => {
     it("previews TC ON while TC is off", async () => {
       const ctx = dialContext("hp2");
       const settings = held();
-      mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 0 });
+      deck.car({ tractionControl1: 0 });
       await appear(ctx, settings);
       ctx.setDialCanvas.mockClear();
 
@@ -618,7 +546,7 @@ describe("SetupTraction dial surface", () => {
     });
 
     it("follows the configured long-press threshold rather than a constant", async () => {
-      mockDualPressThreshold.value = 900;
+      deck.set({ dualPressThresholdMs: 900 });
       const ctx = dialContext("hp3");
       const settings = held();
       await appear(ctx, settings);
@@ -697,13 +625,13 @@ describe("SetupTraction dial surface", () => {
     it("previews NOTHING when telemetry does not report a TC state", async () => {
       // The honesty case: with no reading the plugin cannot say which way the
       // toggle goes, so the strip stays still rather than guessing.
-      for (const [id, telemetry] of [
+      for (const [id, car] of [
         ["hp7", null],
-        ["hp8", { dcTractionControl2: 5 }],
+        ["hp8", { tractionControl2: 5 }],
       ] as const) {
         const ctx = dialContext(id);
         const settings = held();
-        mockGetCurrentTelemetry.mockReturnValue(telemetry);
+        deck.car(car);
         await appear(ctx, settings);
         ctx.setDialCanvas.mockClear();
 
@@ -732,13 +660,9 @@ describe("SetupTraction dial surface", () => {
 
     it("keeps the preview up when telemetry ticks mid-hold", async () => {
       const ctx = dialContext("hp10");
-      mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 3 });
+      deck.car({ tractionControl1: 3 });
       const settings = held();
       await appear(ctx, settings);
-
-      const onTick = (
-        action as unknown as { sdkController: { subscribe: ReturnType<typeof vi.fn> } }
-      ).sdkController.subscribe.mock.calls.at(-1)?.[1] as (telemetry: unknown) => void;
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       vi.advanceTimersByTime(500);
@@ -746,10 +670,11 @@ describe("SetupTraction dial surface", () => {
 
       // Past the change-render throttle window, with a moved live value.
       vi.advanceTimersByTime(150);
-      mockGetCurrentTelemetry.mockReturnValue({ dcTractionControl: 4 });
-      onTick({ dcTractionControl: 4 });
+      deck.car({ tractionControl1: 0 });
+      await vi.advanceTimersByTimeAsync(150);
 
-      // The tick re-renders, and the re-render still carries the preview.
+      // The new level is drawn, and the drawing still carries the preview.
+      expect(ctx.setDialCanvas).toHaveBeenCalled();
       expect(lastBox(ctx)).toContain(">TC OFF<");
       expect(lastBox(ctx)).toContain("data-pending-bar");
     });
@@ -794,14 +719,14 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("x1", KNOB);
       const settings = dialSettings({ setting: "tc-slot-1", tapAction: "toggle-tc" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       expect(ctx.setDialCanvas).toHaveBeenCalled();
       expect(ctx.setTriggerDescription).not.toHaveBeenCalled();
 
       await action.onTouchTap(touchTapEvent(ctx, settings, false) as never);
 
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      expect(deck.tap).not.toHaveBeenCalled();
     });
 
     it("classifies every release as a short press, however long the hold", async () => {
@@ -809,13 +734,13 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("x2", KNOB);
       const settings = dialSettings({ setting: "tc-slot-1", pressAction: "toggle-tc", longPressAction: "none" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       vi.advanceTimersByTime(2000);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcToggle");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcToggle");
     });
 
     it("never fires a long-press action a knob cannot reach", async () => {
@@ -823,13 +748,13 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("x3", KNOB);
       const settings = dialSettings({ setting: "tc-slot-1", pressAction: "none", longPressAction: "toggle-tc" });
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       vi.advanceTimersByTime(2000);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      expect(deck.tap).not.toHaveBeenCalled();
     });
   });
 
@@ -840,11 +765,11 @@ describe("SetupTraction dial surface", () => {
       await appear(ctx, legacy);
 
       expect(ctx.setSettings).toHaveBeenCalledWith({ ...legacy, dial: { setting: "tc-slot-2" } });
-      mockTapBinding.mockClear();
+      deck.tap.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, { ...legacy, dial: { setting: "tc-slot-2" } }, 1) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("setupTractionTcSlot2Increase");
+      expect(deck.tap).toHaveBeenCalledWith("setupTractionTcSlot2Increase");
     });
 
     it("does not seed when a dial object is already persisted or the flat setting is not a rotation value", async () => {
@@ -870,36 +795,44 @@ describe("SetupTraction dial surface", () => {
       const ctx = dialContext("g1");
       await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
 
-      expect(globalListeners.length).toBeGreaterThan(0);
+      expect(dataUriToSvg(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string)).not.toContain("<polygon");
       ctx.setDialCanvas.mockClear();
 
-      mockIsBindingMissing.mockReturnValue(true);
-
-      for (const listener of globalListeners) listener();
+      deck.set({ setupTractionTcSlot1Decrease: "" });
 
       expect(ctx.setDialCanvas).toHaveBeenCalled();
-      const decoded = decodeURIComponent(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
+      const decoded = dataUriToSvg(ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string);
 
-      expect(decoded).toContain("binding-warning");
+      expect(decoded).toContain("<polygon");
     });
   });
 
-  describe("subscription lifecycle", () => {
-    it("subscribes on appear and unsubscribes on disappear", async () => {
-      const ctx = dialContext("s1");
-      await appear(ctx, dialSettings({ setting: "tc-slot-1" }));
+  it("listens to the sim only while a dial is on the deck", async () => {
+    const ctx = dialContext("s1");
+    const settings = dialSettings({ setting: "tc-slot-1" });
+    await appear(ctx, settings);
 
-      const sdk = (
-        action as unknown as {
-          sdkController: { subscribe: ReturnType<typeof vi.fn>; unsubscribe: ReturnType<typeof vi.fn> };
-        }
-      ).sdkController;
+    expect(deck.listenerCount()).toBe(1);
 
-      expect(sdk.subscribe).toHaveBeenCalled();
+    await action.onWillDisappear(basicEvent(ctx, settings) as never);
 
-      await action.onWillDisappear(basicEvent(ctx, dialSettings({ setting: "tc-slot-1" })) as never);
+    expect(deck.listenerCount()).toBe(0);
+  });
 
-      expect(sdk.unsubscribe).toHaveBeenCalledWith("s1");
-    });
+  it("draws the preview over neither the old nor the new settings, when they change while it is up", async () => {
+    const ctx = dialContext("s2");
+    const held = dialSettings({ setting: "tc-slot-1", longPressAction: "toggle-tc" });
+    await appear(ctx, held);
+    await action.onDialDown(basicEvent(ctx, held) as never);
+    vi.advanceTimersByTime(500);
+    ctx.setDialCanvas.mockClear();
+
+    await action.onDidReceiveSettings(
+      basicEvent(ctx, dialSettings({ setting: "tc-slot-2", longPressAction: "none" })) as never,
+    );
+
+    for (const [image] of ctx.setDialCanvas.mock.calls) {
+      expect(dataUriToSvg(image as string)).not.toContain("data-pending-bar");
+    }
   });
 });

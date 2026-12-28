@@ -1,7 +1,7 @@
 /**
  * A deck of keys and dials over a recorded race, with everything between the
  * telemetry and the image real: the SDK controller and its poll, the
- * translator, the settings, the bindings and the actions. Only the SDK's
+ * translator, the neutral state, the settings, the bindings and the actions. Only the SDK's
  * shared memory, the settings file and the device are stand-ins, and the
  * clock is the test's fake one.
  *
@@ -16,18 +16,24 @@
 import {
   _resetBindingDispatcher,
   _resetPluginConfig,
+  _resetSimCommander,
+  _resetSimState,
   type BaseAction,
   type IDeckActionContext,
+  type IDeckDidReceiveSettingsEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
   initializeBindingDispatcher,
+  initializeSimCommander,
+  initializeSimState,
   initPluginConfig,
   SD_PLUS_STRIP_CANVAS,
 } from "@iracedeck/deck-core";
-import { _resetSDK, initializeSDK } from "@iracedeck/deck-iracing";
+import { _resetSDK, createIracingCommander, initializeSDK } from "@iracedeck/deck-iracing";
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
+import { createIracingStateSource } from "@iracedeck/race-engineer-wiring";
 import { _resetGlobalSettings, initGlobalSettings } from "@iracedeck/settings";
 import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
 import { raceSessionInfo, raceTicks } from "@iracedeck/sim-events-iracing/testing";
@@ -62,6 +68,9 @@ const BOUND = [
   ...[1, 2, 3, 4].map((slot) => `setupTractionTcSlot${slot}Increase`),
   ...[1, 2, 3].map((slot) => `setupTractionTcSlot${slot}Decrease`),
 ];
+
+/** Longer than any key holds a drawing back. */
+const SETTLE_MS = 250;
 
 /** iRacing's shared memory, one tape tick at a time, a tick readable once as the real one is. */
 class TapeSdk {
@@ -130,6 +139,8 @@ export class LiveDeck {
 
     readsFrom(sdk, this.tape);
     initializeSimEventsIracing(getEventBus(), controller, silentLogger);
+    initializeSimState(createIracingStateSource(silentLogger));
+    initializeSimCommander(createIracingCommander(silentLogger));
     await this.options.advance(0);
 
     for (const slot of this.options.slots) {
@@ -145,8 +156,11 @@ export class LiveDeck {
     }
   }
 
-  /** Plays the race between two session times, `onSecond` called after each whole second of it. */
-  async play(from: number, until: number, onSecond: (second: number) => void = () => {}): Promise<void> {
+  /**
+   * Plays the race between two session times, `onSecond` called after each
+   * whole second of it, once every key has had time to draw its newest value.
+   */
+  async play(from: number, until: number, onSecond?: (second: number) => void | Promise<void>): Promise<void> {
     let previous: number | null = null;
     let second = Math.floor(from);
 
@@ -164,11 +178,26 @@ export class LiveDeck {
         dcTractionControl4: tc4,
       } as TelemetryData;
 
-      if (Math.floor(time) > second) {
+      if (onSecond && Math.floor(time) > second) {
         second = Math.floor(time);
-        onSecond(second);
+        await this.options.advance(SETTLE_MS);
+        await onSecond(second);
       }
     }
+  }
+
+  /** Draws every key and dial afresh, whether or not it thinks it has anything new to show. */
+  async drawAll(): Promise<void> {
+    for (const slot of this.options.slots) {
+      await slot.action.onDidReceiveSettings({
+        action: this.contexts.get(slot.id)!,
+        payload: { settings: { ...slot.settings, addedWithVersion: "9.9.9" }, controller: "Keypad" },
+        isSuperseded: () => false,
+        hasAppearanceEnded: () => false,
+      } as unknown as IDeckDidReceiveSettingsEvent<Record<string, unknown>>);
+    }
+
+    await this.options.advance(0);
   }
 
   /** The sim goes away or comes back; the clock moves on for the controller to see it. */
@@ -188,6 +217,8 @@ export class LiveDeck {
       } as unknown as IDeckWillDisappearEvent<Record<string, unknown>>);
     }
 
+    _resetSimCommander();
+    _resetSimState();
     _resetSimEventsIracing();
     _resetEventBus();
     _resetSDK();

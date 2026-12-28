@@ -5,78 +5,61 @@
  * feature (#810): key styles govern the keypad key rendering, this governs the
  * encoder surface — the two are orthogonal.
  *
- * This module is a self-contained leaf: it owns the `dial` settings schema and
- * all dial key bindings, and the owning action imports the schema + surface from
- * here (so there is no import cycle with the action's inline keypad settings).
- * Its methods operate on the `dial` sub-object (a {@link DialSettings}).
+ * This module is a self-contained leaf: it owns the `dial` settings schema, and
+ * the owning action imports the schema + surface from here (so there is no
+ * import cycle with the action's inline keypad settings). Its methods operate on
+ * the `dial` sub-object (a {@link DialSettings}).
  *
- * Rotating adjusts one TC slot (TC1–TC4) via the same key bindings as the keypad
- * surface; the dial's own screen — the Stream Deck+ strip or the Stream Dock
- * knob segment — shows the live telemetry value in a color-coded "dash box". Pressing runs a configurable gesture (default: toggle TC). The dash box
- * also ships a label-only (identity-only) branch — an empty value draws just the
- * centered label — for family uniformity with the setup dials whose values
- * iRacing exposes no `dc*` telemetry for. No Traction setting triggers it.
+ * Rotating adjusts one TC slot (TC1–TC4), as the keypad surface does; the dial's
+ * own screen — the Stream Deck+ strip or the Stream Dock knob segment — shows the
+ * slot's level in a color-coded "dash box". Pressing runs a configurable gesture
+ * (default: toggle TC).
+ *
+ * The surface class takes the turns, presses and touches. What the screen shows
+ * is {@link showDial} and how it is drawn {@link drawDial}: the action hands both
+ * to `BaseAction`, which decides when (#714).
  */
 import {
   createHoldPreview,
   type DeckTriggerDescription,
+  type DialLook,
   getDualPressThresholdMs,
   type HoldPreview,
   type IDeckActionContext,
   NOOP_HOLD_PREVIEW,
   svgToDataUri,
 } from "@iracedeck/deck-core";
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import type { ModeCommands, SimIntent, SimState } from "@iracedeck/sim-contract";
 import z from "zod";
 
-import { toggleStateFromLevel } from "../../icons/status-bar.js";
+import { type ToggleState, toggleStateFromLevel } from "../../icons/status-bar.js";
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
-import { readingOf } from "../../shared/setup-view-telemetry.js";
-import { formatViewValue, type ViewSettingId } from "../../shared/setup-view.js";
-
-/** Minimum gap (ms) between change-driven feedback pushes (≤10 pushes/s/dial on the strip). */
-const CHANGE_RENDER_MIN_INTERVAL_MS = 100;
+import { formatViewValue } from "../../shared/setup-view.js";
+import {
+  type AdjustDirection,
+  SETUP_TRACTION_DIAL_COMMANDS,
+  SLOT_STEPS,
+  slotReading,
+  TC_SLOTS,
+  TC_TOGGLE,
+  type TcSlot,
+} from "./setup-traction-slots.js";
 
 /**
  * The directional TC-slot adjustments the dial can drive. Mirrors the directional
  * subset of the keypad surface (View sub-modes and TC Toggle are omitted — the
  * dial display shows the live value; on/off doesn't map to a rotary).
  */
-export const ROTATION_SETTINGS = ["tc-slot-1", "tc-slot-2", "tc-slot-3", "tc-slot-4"] as const;
-export type SetupTractionDialSetting = (typeof ROTATION_SETTINGS)[number];
+export const ROTATION_SETTINGS = TC_SLOTS;
 
-/** Gesture slots. `toggle-tc` taps the shared Setup Traction TC Toggle binding. */
+/** Gesture slots. `toggle-tc` asks for what the keypad's TC Toggle asks for. */
 export const GESTURE_ACTIONS = ["toggle-tc", "none"] as const;
 export type GestureSlot = (typeof GESTURE_ACTIONS)[number];
-
-export type SetupTractionDirection = "increase" | "decrease";
-
-/**
- * Global key bindings the dial taps. These mirror the keypad
- * `SETUP_TRACTION_GLOBAL_KEYS` entries; kept here (not imported) so this module
- * stays a leaf with no cycle back to the action's inline settings.
- */
-const DIAL_ROTATION_KEYS: Record<string, string> = {
-  "tc-slot-1-increase": "setupTractionTcSlot1Increase",
-  "tc-slot-1-decrease": "setupTractionTcSlot1Decrease",
-  "tc-slot-2-increase": "setupTractionTcSlot2Increase",
-  "tc-slot-2-decrease": "setupTractionTcSlot2Decrease",
-  "tc-slot-3-increase": "setupTractionTcSlot3Increase",
-  "tc-slot-3-decrease": "setupTractionTcSlot3Decrease",
-  "tc-slot-4-increase": "setupTractionTcSlot4Increase",
-  "tc-slot-4-decrease": "setupTractionTcSlot4Decrease",
-};
-const TC_TOGGLE_KEY = "setupTractionTcToggle";
-
-/** Resolves the shared increase/decrease binding for a dial setting + direction. */
-export function rotationKey(setting: SetupTractionDialSetting, direction: SetupTractionDirection): string | undefined {
-  return DIAL_ROTATION_KEYS[`${setting}-${direction}`];
-}
 
 /**
  * Dial-surface settings, stored under the `dial` root key of the action settings.
@@ -117,23 +100,11 @@ export function seedDialFromLegacySetting(raw: unknown): Record<string, unknown>
 }
 
 /**
- * Maps each rotation setting to its shared `view-*` definition so the live value
- * reuses the same telemetry field + formatter the View sub-modes use (#541). A
- * setting with no entry (`undefined`) is identity-only and renders label-only.
- */
-const VIEW_ID: Record<SetupTractionDialSetting, ViewSettingId | undefined> = {
-  "tc-slot-1": "view-tc-slot-1",
-  "tc-slot-2": "view-tc-slot-2",
-  "tc-slot-3": "view-tc-slot-3",
-  "tc-slot-4": "view-tc-slot-4",
-};
-
-/**
  * @internal Exported for testing
  *
  * Short label drawn on the dash box.
  */
-export const MODE_ABBR: Record<SetupTractionDialSetting, string> = {
+export const MODE_ABBR: Record<TcSlot, string> = {
   "tc-slot-1": "TC1",
   "tc-slot-2": "TC2",
   "tc-slot-3": "TC3",
@@ -141,7 +112,7 @@ export const MODE_ABBR: Record<SetupTractionDialSetting, string> = {
 };
 
 /** Per-setting accent — the DEFAULT dash-box border/label/value color, overridable per dial (#811). */
-const MODE_COLOR: Record<SetupTractionDialSetting, string> = {
+const MODE_COLOR: Record<TcSlot, string> = {
   "tc-slot-1": "#3498db",
   "tc-slot-2": "#2ecc71",
   "tc-slot-3": "#f39c12",
@@ -149,27 +120,12 @@ const MODE_COLOR: Record<SetupTractionDialSetting, string> = {
 };
 
 /** Friendly mode name for the encoder trigger description ("Adjust …"). */
-const MODE_LABEL: Record<SetupTractionDialSetting, string> = {
+const MODE_LABEL: Record<TcSlot, string> = {
   "tc-slot-1": "TC 1",
   "tc-slot-2": "TC 2",
   "tc-slot-3": "TC 3",
   "tc-slot-4": "TC 4",
 };
-
-/**
- * @internal Exported for testing
- *
- * The dash-box value string — the live telemetry value WITHOUT a trailing `%`.
- * Returns an empty string for an identity-only setting (no `view-*` mapping),
- * which the renderer draws as label-only.
- */
-export function formatDialValue(setting: SetupTractionDialSetting, telemetry: TelemetryData | null): string {
-  const viewId = VIEW_ID[setting];
-
-  if (!viewId) return "";
-
-  return formatViewValue(viewId, readingOf(viewId, telemetry)).replace(/%$/, "");
-}
 
 /**
  * @internal Exported for testing
@@ -207,6 +163,11 @@ export function buildTriggerDescription(dial: DialSettings): DeckTriggerDescript
   return description;
 }
 
+/** Whether traction control is on, from slot 1; `na` when the car reports none. */
+export function tcToggleState(ird: SimState | null): ToggleState {
+  return toggleStateFromLevel(ird?.car.tractionControl1);
+}
+
 /** Human-readable label for a gesture slot (for the trigger description). */
 function gestureLabel(action: GestureSlot): string | undefined {
   switch (action) {
@@ -227,30 +188,51 @@ function gestureLabel(action: GestureSlot): string | undefined {
  * a guess drawn as a promise is worse than a strip that stays still, so it
  * previews nothing and the helper arms no revert.
  *
- * The tri-state comes from the one shared rule the keypad's TC Toggle key uses
- * (`toggleStateFromLevel`: `dcTractionControl > 0` is on). Note that
- * `dcTractionControl` is slot 1 only (see `shared/setup-view.ts`, `view-tc-slot-1`):
- * a car with several TC presets exposes the others as `dcTractionControl2`/`3`/`4`,
- * so the preview predicts the CANONICAL TC — which is exactly what the TC Toggle
- * binding this gesture taps acts on, whichever slot the dial happens to rotate.
- *
- * It is imported from `icons/status-bar.ts` rather than from `setup-traction.ts`'s
- * `tcToggleState` wrapper, which names the same field: `setup-traction.ts`
- * imports THIS module, so reaching back into it would close a workspace import
- * cycle, which the plugin build fails on (#1176).
+ * The state is {@link tcToggleState}, the keypad's TC Toggle key's own, which
+ * reads slot 1 whichever slot the dial happens to rotate: that is the one the
+ * toggle acts on.
  */
 export function pendingGesturePreview(
   gesture: GestureSlot,
-  telemetry: TelemetryData | null,
+  ird: SimState | null,
   color: string,
 ): DialPendingPreview | null {
   if (gesture !== "toggle-tc") return null;
 
-  const state = toggleStateFromLevel(telemetry?.dcTractionControl);
+  const state = tcToggleState(ird);
 
   if (state === "na") return null;
 
   return { text: state === "on" ? "TC OFF" : "TC ON", color };
+}
+
+/** What the dial's screen shows. */
+export interface DialShown {
+  readonly value: string;
+  /** What a long press would do, while one is held; it takes the value's place. */
+  readonly preview: DialPendingPreview | null;
+}
+
+/** What a turn of the dial needs, for the missing-binding warning. */
+export function dialCommands(dial: DialSettings): ModeCommands {
+  return SETUP_TRACTION_DIAL_COMMANDS[dial.setting];
+}
+
+export function showDial(ird: SimState | null, dial: DialSettings, preview: DialPendingPreview | null): DialShown {
+  return { value: formatViewValue(`view-${dial.setting}`, slotReading(ird, dial.setting)), preview };
+}
+
+export function drawDial({ value, preview }: DialShown, dial: DialSettings, look: DialLook): string {
+  return svgToDataUri(
+    renderDialBox(look.canvas, {
+      abbr: MODE_ABBR[dial.setting],
+      value,
+      colors: resolveDialBoxColors(dial.colors, MODE_COLOR[dial.setting]),
+      identityLabelScale: 0.24,
+      bindingMissing: look.bindingMissing,
+      pending: preview,
+    }),
+  );
 }
 
 /** Per-context runtime state. */
@@ -259,16 +241,6 @@ interface SetupTractionDialContext {
   action: IDeckActionContext;
   pressStart: number;
   rotatedWhilePressed: boolean;
-  lastRenderSig: string | null;
-  lastChangeRenderAt: number;
-  /**
-   * The pending long-press outcome currently on the strip (#1120), or null for
-   * the normal display. Read by EVERY render path rather than pushed as a
-   * one-off frame: a telemetry tick mid-hold would otherwise redraw the live
-   * value over the preview, and the baseline that one-off frame stamped would
-   * make the revert look like "nothing changed".
-   */
-  preview: DialPendingPreview | null;
   /** Arms the preview at the long-press threshold and reverts it on release. */
   holdPreview: HoldPreview;
 }
@@ -278,17 +250,18 @@ interface SetupTractionDialContext {
  */
 export interface SetupTractionDialHost {
   readonly logger: ILogger;
-  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
   setDialNameCard(action: IDeckActionContext, image: string): void;
-  getTelemetry(): TelemetryData | null;
-  tapBinding(settingKey: string): Promise<boolean>;
-  isBindingMissing(keys: string | string[] | null | undefined): boolean;
+  /** The sim now: a long press's preview comes from a timer. */
+  getState(): SimState | null;
+  /** Asks the sim for something on the dial's behalf. */
+  send(intent: SimIntent, contextId: string): Promise<unknown>;
+  /** Puts a long press's preview on the dial's screen, or takes it off. */
+  setPreview(contextId: string, preview: DialPendingPreview | null): void;
 }
 
 /**
- * Owns all per-dial-context state, dispatches rotations and gestures, and renders
- * the dial-screen feedback. The owning action routes every dial lifecycle/input
- * event here and forwards telemetry ticks per subscribed context.
+ * Owns the state of each dial's press and carries out its rotations and
+ * gestures. The owning action routes every dial lifecycle/input event here.
  */
 export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTractionDialContext, DialSettings> {
   constructor(protected override readonly host: SetupTractionDialHost) {
@@ -304,7 +277,6 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
     );
 
     await this.applyTriggerDescription(ctx);
-    await this.renderFeedback(ctx);
   }
 
   willDisappear(actionId: string): void {
@@ -317,14 +289,12 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
   async didReceiveSettings(action: IDeckActionContext, dial: DialSettings): Promise<void> {
     const ctx = this.ensureContext(action, dial);
     // The gesture may be the thing that just changed, so a preview armed under
-    // the old one is void. Drop it without a revert frame — the re-render below
-    // IS the revert.
+    // the old one is void: its timer, and what it drew if it fired while the
+    // new settings were being drawn.
     ctx.holdPreview.dispose();
-    ctx.preview = null;
-    ctx.lastRenderSig = null;
+    this.host.setPreview(action.id, null);
 
     await this.applyTriggerDescription(ctx);
-    await this.renderFeedback(ctx);
   }
 
   async rotate(action: IDeckActionContext, dial: DialSettings, ticks: number, pressed: boolean): Promise<void> {
@@ -340,7 +310,7 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
       ctx.holdPreview.rotated();
     }
 
-    const direction: SetupTractionDirection = ticks > 0 ? "increase" : "decrease";
+    const direction: AdjustDirection = ticks > 0 ? "increase" : "decrease";
     await this.dispatchRotation(ctx, direction);
   }
 
@@ -387,7 +357,7 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
     if (action === "none") return;
 
     this.host.logger.info(kind === "long" ? "Setup traction dial long-pressed" : "Setup traction dial pressed");
-    await this.doGesture(action);
+    await this.doGesture(ctx, action);
   }
 
   async touchTap(action: IDeckActionContext, dial: DialSettings, hold: boolean): Promise<void> {
@@ -397,38 +367,12 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
 
     if (gesture === "none") return;
 
-    if (!this.inputContext(action, dial, "touchTap")) return;
-
-    this.host.logger.info(hold ? "Setup traction dial long touch" : "Setup traction dial tap");
-    await this.doGesture(gesture);
-  }
-
-  onTelemetry(actionId: string, _telemetry: TelemetryData | null): void {
-    const ctx = this.contextsState.get(actionId);
+    const ctx = this.inputContext(action, dial, "touchTap");
 
     if (!ctx) return;
 
-    const sig = this.displayedSignature(ctx);
-
-    if (sig === ctx.lastRenderSig) return;
-
-    if (Date.now() - ctx.lastChangeRenderAt < CHANGE_RENDER_MIN_INTERVAL_MS) return;
-
-    ctx.lastRenderSig = sig;
-    ctx.lastChangeRenderAt = Date.now();
-    this.renderFeedback(ctx).catch((err) => {
-      this.host.logger.debug(`Dial feedback render failed: ${String(err)}`);
-    });
-  }
-
-  /** Re-renders every dial context so the #612 warning tracks live bindings offline. */
-  refreshAll(): void {
-    for (const ctx of this.contextsState.values()) {
-      ctx.lastRenderSig = null;
-      this.renderFeedback(ctx).catch((err) => {
-        this.host.logger.debug(`Dial feedback refresh failed: ${String(err)}`);
-      });
-    }
+    this.host.logger.info(hold ? "Setup traction dial long touch" : "Setup traction dial tap");
+    await this.doGesture(ctx, gesture);
   }
 
   protected override createContext(action: IDeckActionContext, dial: DialSettings): SetupTractionDialContext {
@@ -437,9 +381,6 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
       action,
       pressStart: 0,
       rotatedWhilePressed: false,
-      lastRenderSig: null,
-      lastChangeRenderAt: 0,
-      preview: null,
       // Replaced immediately below — the preview's callbacks close over the
       // very context being built. On a host with no long press the
       // no-op is what stays.
@@ -484,103 +425,40 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
   private showPreview(ctx: SetupTractionDialContext): boolean {
     const pending = pendingGesturePreview(
       ctx.dial.longPressAction,
-      this.host.getTelemetry(),
+      this.host.getState(),
       resolveDialBoxColors(ctx.dial.colors, MODE_COLOR[ctx.dial.setting]).value,
     );
 
     if (!pending) return false;
 
-    ctx.preview = pending;
-    this.renderFeedback(ctx).catch((err) => {
-      this.host.logger.debug(`Dial hold preview render failed: ${String(err)}`);
-    });
+    this.host.setPreview(ctx.action.id, pending);
 
     return true;
   }
 
   /** Reverts to the normal strip after a preview that was showing. */
   private hidePreview(ctx: SetupTractionDialContext): void {
-    ctx.preview = null;
-    this.renderFeedback(ctx).catch((err) => {
-      this.host.logger.debug(`Dial hold preview revert failed: ${String(err)}`);
-    });
+    this.host.setPreview(ctx.action.id, null);
   }
 
-  private async dispatchRotation(ctx: SetupTractionDialContext, direction: SetupTractionDirection): Promise<void> {
-    const key = rotationKey(ctx.dial.setting, direction);
-
-    if (!key) {
-      this.host.logger.warn(`No global key mapping for ${ctx.dial.setting} ${direction}`);
-
-      return;
-    }
-
+  private async dispatchRotation(ctx: SetupTractionDialContext, direction: AdjustDirection): Promise<void> {
     this.host.logger.info("Setup traction dial rotated");
     this.host.logger.debug(`${ctx.dial.setting} ${direction}`);
-    await this.host.tapBinding(key);
+    await this.host.send(SLOT_STEPS[ctx.dial.setting][direction], ctx.action.id);
   }
 
-  private async doGesture(action: GestureSlot): Promise<void> {
+  private async doGesture(ctx: SetupTractionDialContext, action: GestureSlot): Promise<void> {
     if (action === "none") return;
 
     if (action === "toggle-tc") {
       this.host.logger.info("Setup traction dial toggled TC");
-      await this.host.tapBinding(TC_TOGGLE_KEY);
+      await this.host.send(TC_TOGGLE, ctx.action.id);
     }
-  }
-
-  private computeBindingMissing(dial: DialSettings): boolean {
-    const keys = [rotationKey(dial.setting, "increase"), rotationKey(dial.setting, "decrease")].filter(
-      (key): key is string => key !== undefined,
-    );
-
-    return this.host.isBindingMissing(keys);
-  }
-
-  /**
-   * The pending preview is part of the DISPLAYED state, so it belongs in the
-   * signature: without it, arming and reverting a preview would both leave the
-   * baseline unchanged and the next telemetry tick would decide the strip was
-   * already correct.
-   */
-  private displayedSignature(ctx: SetupTractionDialContext): string {
-    const value = formatDialValue(ctx.dial.setting, this.host.getTelemetry());
-
-    return [
-      ctx.dial.setting,
-      value,
-      this.computeBindingMissing(ctx.dial) ? "warn" : "",
-      ctx.preview ? `pending:${ctx.preview.text}` : "",
-    ].join("|");
   }
 
   private async applyTriggerDescription(ctx: SetupTractionDialContext): Promise<void> {
     if (!__FEATURE_DIAL_EXTENDED_GESTURES__ || !ctx.action.isDial()) return;
 
     await ctx.action.setTriggerDescription(buildTriggerDescription(ctx.dial));
-  }
-
-  private async renderFeedback(ctx: SetupTractionDialContext): Promise<void> {
-    // The dial's own screen decides the drawing; a key or a host with no dial
-    // screen has nothing to draw on (#1013).
-    const canvas = ctx.action.dialCanvas();
-
-    if (!canvas) return;
-
-    const setting = ctx.dial.setting;
-    const boxSvg = renderDialBox(canvas, {
-      abbr: MODE_ABBR[setting],
-      value: formatDialValue(setting, this.host.getTelemetry()),
-      colors: resolveDialBoxColors(ctx.dial.colors, MODE_COLOR[setting]),
-      identityLabelScale: 0.24,
-      bindingMissing: this.computeBindingMissing(ctx.dial),
-      // EVERY render path carries the pending preview, so a telemetry tick or a
-      // global-settings refresh mid-hold redraws it instead of wiping it.
-      pending: ctx.preview,
-    });
-    await this.host.setDialImage(ctx.action, svgToDataUri(boxSvg));
-
-    ctx.lastRenderSig = this.displayedSignature(ctx);
-    ctx.lastChangeRenderAt = Date.now();
   }
 }

@@ -42,6 +42,8 @@ export const IRACING_PACKAGES = [
  * @type {Record<string, string>}
  */
 export const ADDED = {
+  "packages/iracing-actions/src/actions/comms-catalog.ts":
+    "joins the commands of the actions that have moved with iRacing's routes; it goes when the last action has moved (#714)",
   "packages/iracing-actions/src/shared/setup-view-telemetry.ts":
     "the setup actions #714 has not reached yet read the value they show here; it goes with the last of them",
 };
@@ -135,8 +137,6 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/setup-fuel/setup-fuel.ts",
   "packages/iracing-actions/src/actions/setup-hybrid/setup-hybrid-dial-surface.ts",
   "packages/iracing-actions/src/actions/setup-hybrid/setup-hybrid.ts",
-  "packages/iracing-actions/src/actions/setup-traction/setup-traction-dial-surface.ts",
-  "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts",
   "packages/iracing-actions/src/actions/telemetry-control/telemetry-control.ts",
   "packages/iracing-actions/src/actions/telemetry-display/telemetry-display.ts",
   "packages/iracing-actions/src/actions/tire-service/tire-service.ts",
@@ -156,6 +156,8 @@ export const EXISTING = [
  * @type {string[]}
  */
 export const LEFT = [
+  "packages/iracing-actions/src/actions/setup-traction/setup-traction-dial-surface.ts",
+  "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts",
   "packages/iracing-actions/src/shared/adjust-styles.ts",
   "packages/iracing-actions/src/shared/setup-view.ts",
 ];

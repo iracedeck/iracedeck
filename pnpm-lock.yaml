@@ -795,6 +795,9 @@ importers:
       '@iracedeck/pi-components':
         specifier: workspace:*
         version: link:../pi-components
+      '@iracedeck/race-engineer-wiring':
+        specifier: workspace:*
+        version: link:../race-engineer-wiring
       '@iracedeck/usage-report':
         specifier: workspace:*
         version: link:../usage-report
