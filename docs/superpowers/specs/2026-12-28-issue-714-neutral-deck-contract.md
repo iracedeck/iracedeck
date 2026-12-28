@@ -77,6 +77,28 @@ It does not wait for a second sim. #714 did, so as not to guess at a sim we don'
 21. **The neutral names are the ones we recommend.** On the Template Variables page they come first, together with the driver namespaces (`self`, `track_ahead`, `track_behind`, `race_ahead`, `race_behind`, `focused`) and `track`, which stay as they are. What only iRacing has follows under a heading that says so: `telemetry.*`, `sessionInfo.*`, `session.sof`, and the driver fields for iRating and license. A row with a neutral equivalent names it, the older `session` names included. The hints on the settings pages and every example in the docs use a neutral name where one exists. Nothing is deprecated, and no stored template is rewritten or shows anything else.
 22. **A field name is public once Work Item 8 has shipped.** After that it is not renamed or given another meaning or unit, since a user's template holds it.
 
+### In the actions
+
+The names here (`view`, `draw`, `look`, `onState`, `shouldUpdate`) are working names. What they do is decided, the names are not.
+
+23. **Every action gets the state, named `ird`, without asking for it.** It comes with every event, appearing included, and with every redraw. A wrapper around each action in `register-actions.ts`, innermost of those there, puts it on the event, so the three adapters and their event types don't change and a press that waited for the sim's window still gets the current state. With no sim it is `null`. An action doesn't subscribe and doesn't keep `ird`. Code that runs later, in a timer or after an `await`, asks `BaseAction` for the current one.
+24. **What a key shows is split from how it is drawn.**
+    - `view(ird, settings, local)` returns the few plain values the image depends on, such as `{ label: "P3", color: "green" }`. It is synchronous and pure: no clock, no other source.
+    - `draw(view, settings, look)` makes the image. `look` is what `BaseAction` knows about every key: the resolved title, colours, borders and whether a binding is missing.
+    - `local` is what the action itself remembers, such as a flash that is on. Changing it asks for a redraw.
+    - `onState(ird, previous, settings)` is optional. It runs on every update in which a value it read has changed, without the limit below, and may change `local`. A flag that shows for a moment, or a new incident, starts its flash there.
+
+    A dial's strip works the same way.
+25. **One check in `BaseAction` (`shouldUpdate`) decides for every key and dial**, in this order:
+    - The values `view` read from `ird` last time are noted. If all of them are the same after an update, nothing runs. No action declares what it reads, and a group that no visible key reads is never built.
+    - If one has changed, `view` runs, at most 10 times a second for a key, on the newest state. The last change always gets its turn.
+    - If `view` and `look` are the same as last time, nothing is drawn. Speed changes on every update, but a key that shows whole km/h is drawn only when that number changes.
+
+    New settings, a global setting and a key that has just appeared always draw. A change in `local` skips the first step and the limit.
+26. **Noting works on single values.** `view` and `onState` get a reading copy of `ird` that notes each value, a list's length and items, which keys were listed, and whether `ird` was `null`. It stops working when the function returns. Events get the plain, frozen `ird`.
+27. **`BaseAction` resolves templated text**, not only key titles but Telemetry Display's value and Chat's text on the key too, and hands over the result. `ird` names in it are noted like any other read. A text with an older name is resolved again up to 10 times a second, as today. This comes with Work Item 8, since the `ird` names do.
+28. **An action moves by getting a `view`.** One without it works exactly as today. One with it leaves the old title watcher, the old limit and the state key it builds by hand, which 14 actions do for their keys today and most dials do for their strips. The flag overlay, the disconnected look and the deprecation badge stay where they are, on the finished image.
+
 **What this asks of #1736**, whose spec is approved and not built. It is amended with these before it is:
 
 - A namespace may be marked as the sim's. A marked one counts as the sim for `hasSource` and for the disconnected look, in #1730's rule as well.
@@ -87,14 +109,14 @@ It does not wait for a second sim. #714 did, so as not to guess at a sim we don'
 
 | # | Work Item | Kind |
 | --- | --- | --- |
-| 1 | The cost baseline, the package with the field catalog and its case test, both seams, iRacing's table and state source, and Setup Traction on both, key and dial. The drawing helpers all seven setup actions share (`setup-view.ts`, `adjust-styles.ts`) take neutral input. The rule change | Groundwork |
+| 1 | The cost baseline, the package with the field catalog and its case test, both seams, iRacing's table and state source, and Setup Traction on both, key and dial. Decisions 23 to 26 and 28. The drawing helpers all seven setup actions share (`setup-view.ts`, `adjust-styles.ts`) take neutral input. The rule change | Groundwork |
 | 2 | Replay Control's key modes through the engine, and the `replay` group | Groundwork, tested by an agent against iRacing |
 | 3 | Position, laps and session state: Session Info, and the callouts that read the same values | Complete slice |
 | 4 | Display units in every action, and Replay Control's dial | Groundwork, tested by an agent against iRacing |
 | 5 | The other six setup actions | Groundwork |
 | 6 | Fuel, tires and pit service | Groundwork |
-| 7 | The remaining actions' commands, and `comms-catalog.ts` removed | Groundwork |
-| 8 | Neutral template names (decisions 17 to 22): the `ird` namespace, the formatters, the fields people put on keys (speed, gear, engine speed, lap times, temperatures), the Template Variables page with its generated table and that generator's `turbo.json` inputs, the hints and the examples | Complete slice |
+| 7 | The remaining actions' commands, the keys and dial strips that still decide for themselves when to redraw, and `comms-catalog.ts` removed | Groundwork |
+| 8 | Neutral template names (decisions 17 to 22 and 27): the `ird` namespace, the formatters, the fields people put on keys (speed, gear, engine speed, lap times, temperatures), the Template Variables page with its generated table and that generator's `turbo.json` inputs, the hints and the examples | Complete slice |
 
 1 merges first, then 2. After those the design is judged: if Replay Control needed anything beside the contract, this spec is amended before any other starts. 3 to 6 can then run beside each other, and 7 is the last move. 8 needs #1736 and 3. It can run beside 4 to 7, but a field that one of those adds after 8 is a template variable at once, so that Work Item then documents it, writes a changelog fragment and has its new names tried by hand.
 
@@ -113,6 +135,9 @@ Black boxes, pit macros, chat texts and the camera editor stay in iRacing's acti
 - **Moving every action at once.** About two thirds of the modes already press a key, so most of the risk would buy nothing.
 - **A state object that lives on and is updated in place.** A reader could see half a tick. A frozen group per tick cannot be changed under anyone.
 - **iRacing's telemetry list under new names.** It would keep every quirk, and every reader would still interpret it.
+- **Each action subscribes and fetches for itself.** Every action would repeat the code that decides when to redraw, and that is where they differ today.
+- **An action declares the groups it needs.** A forgotten one is a missing value, and every new use is a change in two places.
+- **Drawing every key at a fixed rate** and sending only changed images. It can't miss a change, but it draws all the time for nothing.
 - **State and commands on `SimConnection`.** Decision 2.
 - **One position field that also holds the grid and the result.** Decision 9.
 - **Commands as bus events.** An event has no answer, and a key needs to know whether its command went out.
@@ -135,7 +160,9 @@ Black boxes, pit macros, chat texts and the camera editor stay in iRacing's acti
 - Each moved action's existing tests pass with the same key taps and API calls. Before and after, the images each key draws from recorded telemetry are compared; a difference is listed or it is a defect.
 - `action-comms.json` is byte-identical before and after each move. Today's test compares parsed values, so Work Item 1 adds a comparison of the bytes.
 - Position and standing are tested on recorded ticks for each phase in decision 9, and are equal on every tick between the start of lap 1 and the finish.
-- Work Item 1 adds a benchmark: 32 visible keys, some with templated titles, over recorded ticks, measured before the change and after it. It must not cost more.
+- Work Item 1 adds a benchmark: 32 visible keys, some with templated titles and some showing speed, over recorded ticks, measured before the change and after it. It must not cost more, and an update that changes nothing a key shows draws nothing.
+- The check in decision 25: a noted value that changes, one that doesn't, a `view` that reads other fields after a branch changes, a list, the sim going and coming back, a change inside the limit that is still drawn, a new colour with an equal `view`, a flag shown for one update, and a `view` that keeps its `ird`, which fails.
+- For every moved action a test replays recorded ticks twice, with the check and with every update drawn. The image is the same each time the limit has passed.
 - Work Items 2 and 4: an agent runs every replay mode against a saved replay in iRacing on Niklas's PC, playing and paused, with his go.
 - Work Item 8: every variable documented today renders the same before and after. An `ird` name resolves in any case, in a placeholder and in an expression. Every catalog field resolves in a key title, Telemetry Display, Chat and Race Admin, in metric and in US units, and with no sim shows what a `telemetry.*` name shows there today. `null` is blank. One update refreshes each templated key once.
 - By hand: Work Items 3 and 8. For 8, Niklas puts a few neutral names on keys and sends one in a chat message. For 3, Niklas drives a race with a pit stop and watches the position key on the grid, on pit road and after the finish.
