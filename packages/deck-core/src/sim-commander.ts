@@ -116,17 +116,21 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     }
   };
 
-  /** Ends what the context holds. One that can't be ended is kept, for the next release to try again. */
-  const endHold = async (contextId: string): Promise<void> => {
+  /** Ends what the context holds, and answers whether it did. One that can't be ended is kept, for the next to try again. */
+  const endHold = async (contextId: string): Promise<boolean> => {
     const hold = held.get(contextId);
 
-    if (!hold) return;
+    if (!hold) return true;
 
     try {
       await hold.release();
       held.delete(contextId);
+
+      return true;
     } catch (error) {
       logger.warn(`Ending a hold failed: ${String(error)}`);
+
+      return false;
     }
   };
 
@@ -144,11 +148,8 @@ export function createRoutedCommander<Table extends SimRouteTable>(
 
     if (options.press !== "hold") return send();
 
-    return inTurn(contextId, async () => {
-      await endHold(contextId);
-
-      return send();
-    });
+    // Not beside one that is still on: the way to end that would be lost.
+    return inTurn(contextId, async () => ((await endHold(contextId)) ? send() : "not-sent"));
   };
 
   return {

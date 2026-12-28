@@ -12,7 +12,7 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
   const real = await importOriginal<typeof import("@iracedeck/deck-core")>();
 
   real.initializeBindingDispatcher();
-  vi.spyOn(real.getBindingDispatcher(), "tap").mockImplementation(tap);
+  vi.spyOn(real.getBindingDispatcher(), "tap").mockImplementation((binding) => tap(binding));
 
   return real;
 });

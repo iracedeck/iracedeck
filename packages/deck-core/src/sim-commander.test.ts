@@ -182,6 +182,20 @@ describe("createRoutedCommander", () => {
       expect(order).toEqual(["start 1", "end 1", "start 2", "end 2", "start 3", "end 3"]);
     });
 
+    it("does not start beside one that could not be ended", async () => {
+      const starts = vi.fn(() => ({ release }));
+      const api = held(starts);
+
+      await api.send(UP, { origin, press: "hold" });
+      release.mockRejectedValueOnce(new Error("busy"));
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("not-sent");
+      expect(starts).toHaveBeenCalledTimes(1);
+
+      await api.release("key-1");
+      expect(release).toHaveBeenCalledTimes(2);
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("sent");
+    });
+
     it("is ended by the next release when one failed", async () => {
       const api = held(() => ({ release }));
 
