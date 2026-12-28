@@ -59,7 +59,7 @@ describe("createIracingSimRuntime", () => {
       expect(sim[name as Query], name).toBe(translator[implementedBy]);
     }
 
-    expect(Object.keys(sim)).toHaveLength(32);
+    expect(Object.keys(sim)).toHaveLength(33);
   });
 
   it("pins each iRacing getter to the declared signature of the member it implements (type test)", () => {
