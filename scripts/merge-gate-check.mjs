@@ -11,7 +11,7 @@
  * reading as broken, and red only when the PR could not be judged.
  *
  * Specs: `docs/superpowers/specs/2026-12-25-issue-2011-protect-master.md` and
- * `docs/superpowers/specs/2026-12-28-issue-2113-release-branches.md on master`.
+ * `docs/superpowers/specs/2026-12-28-issue-2113-release-branches.md` on `master`.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";

@@ -5,7 +5,7 @@
  * between the two conflict. The merge gate, `merge-pr.mjs`, `pr-rules.mjs` and
  * the `Merge gate` check all ask {@link branchMergeKind}, so they cannot differ.
  *
- * Spec: `docs/superpowers/specs/2026-12-28-issue-2113-release-branches.md on master`.
+ * Spec: `docs/superpowers/specs/2026-12-28-issue-2113-release-branches.md` on `master`.
  */
 import { MAIN_BRANCH } from "./lib.mjs";
 
