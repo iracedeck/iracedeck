@@ -100,8 +100,9 @@ export function releaseMergeProblems({ read, repo, branch, root, mergeSha }) {
   const { version } = JSON.parse(Buffer.from(file, "base64").toString("utf8"));
   const specsAt = (ref) => {
     const folder = encodeURIComponent(`${ref}:${SPEC_DIR.replace(/\/$/, "")}`);
-    const tree = must(read(`repos/${repo}/git/trees/${folder}`)?.tree, `the specs of ${ref}`);
-    return new Map(tree.map((entry) => [entry.path, entry.sha]));
+    // Its subfolders too, where a spec would otherwise pass unseen. GitHub cuts a very long list short.
+    const { tree, truncated } = read(`repos/${repo}/git/trees/${folder}?recursive=1`) ?? {};
+    return new Map(must(truncated ? undefined : tree, `the specs of ${ref}`).map((entry) => [entry.path, entry.sha]));
   };
   return [
     versionProblem(branch, version, versionsIn(root)),

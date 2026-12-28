@@ -149,7 +149,7 @@ describe("a merge into a release branch (#2113)", () => {
     };
     write("package.json", JSON.stringify({ version: "3.12.0-dev.0" }));
     write("packages/a/package.json", JSON.stringify({ name: "a", version: "3.12.0-dev.0" }));
-    const specs = (ref) => `git/trees/${encodeURIComponent(`${ref}:docs/superpowers/specs`)}`;
+    const specs = (ref) => `git/trees/${encodeURIComponent(`${ref}:docs/superpowers/specs`)}?recursive=1`;
     const answers = {
       "git/commits/merge": { parents: [{ sha: "before" }, { sha: "head" }] },
       "contents/package.json?ref=before": { content: btoa(JSON.stringify({ version: "3.12.0-dev.0" })) },
@@ -179,6 +179,12 @@ describe("a merge into a release branch (#2113)", () => {
     it.each(Object.keys(answers))("throws when it cannot read %s", (at) =>
       expect(() => problems({ [at]: undefined })).toThrow(/could not read/),
     );
+
+    it("sees a spec in a subfolder, and throws on a list GitHub cut short", () => {
+      const nested = { tree: [...answers[specs("merge")].tree, { path: "nested/b.md", sha: "2" }] };
+      expect(problems({ [specs("merge")]: nested })).toEqual([expect.stringMatching(/specs\/nested\/b\.md/)]);
+      expect(() => problems({ [specs("merge")]: { ...nested, truncated: true } })).toThrow(/could not read the specs/);
+    });
 
     it("throws on a commit that is no merge", () =>
       expect(() => problems({ "git/commits/merge": { parents: [{ sha: "before" }] } })).toThrow(

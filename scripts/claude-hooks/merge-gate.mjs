@@ -912,10 +912,11 @@ export function mergeGateVerdict(c, ctx) {
       `a sync with conflicts is resolved on the branch \`${syncBranchFor(pr.baseRefName)}\`, in a pull request of its own (\`.claude/rules/build-and-commit.md\`)`,
     );
   if (problems.length === 0) {
-    if (admin) return adminVerdict(pr, ctx, kind, ahead.dir);
-    // Last, since it costs a read.
+    // After every check that costs nothing, since it costs a read, and under
+    // `--admin` too: that skips a review, never the tests.
     const untested = kind === SYNC && untestedSync(pr, ctx, ahead.dir);
     if (untested) return `Not merging PR #${pr.number} at ${pr.headRefOid.slice(0, 9)}: ${untested}.`;
+    if (admin) return adminVerdict(pr, ctx, kind, ahead.dir);
     return rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, kind, ahead.dir) : null;
   }
   if (unapproved)
