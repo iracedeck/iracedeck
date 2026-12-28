@@ -4,6 +4,21 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **The timer is #2075's, in `track-data`,** which ships first. Decision 2's clean flag per sector and the list of sectors closed on a tick are added to that timer, not to `diff/sector-times.ts`.
+2. **Decision 1's separate "player" scope is probably not needed.** #2075 times every car in races and in practice. What this issue adds is the other sessions with a session kind: qualifying, tests, heats and warmups. The race gaps go on answering only where they do today. Check this against #2075 as merged, before the work starts.
+3. **The store is built on the shared-folder engine** (#2111), not on `persisted-file` directly. That brings the check for a write another plugin dropped, which decision 5 left out. `sectors` and `previousSectors` are one section to the engine, since they are only right together.
+4. **`PersonalBestCombo` uses what the bus has now:** `{ driverId, car: CarIdentity, track: TrackIdentity }`. Both carry the sim, and they must agree. `TrackIdentity` has its name already, so no renaming or alias is left to do.
+5. **Why a file of its own,** restated, since the track file now holds the player's fuel laps too: a best belongs to a driver as well as a car and a track, and a driver who wants one gone can delete one file.
+6. **Its order:** #2111 and #2075, then this, then #1811.
+
+## Sim boundary
+
+**Sim-neutral:** the timer in `track-data`, the records and what beats what in `personal-bests`, the file in `personal-best-store`. **iRacing-only, in `sim-events-iracing`:** the wetness readings, the incident count, whether the player is in the car, and the ids of the driver, car and track. The file names its sim.
+
 Measured at `4a0683682`.
 
 ## The problem

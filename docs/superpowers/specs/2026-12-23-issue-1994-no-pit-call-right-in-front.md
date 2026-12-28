@@ -4,6 +4,17 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **It is written in `race-model`,** in the decision half of `opponent-pit` that #2108's Work Item 4 moves there, and starts after that. `readGapAt` and the type of the traces are in the same package by then. The traces themselves are recorded by the translator and arrive as input.
+2. **Time is session time**, for the gap and for the 30 s cooldown.
+
+## Sim boundary
+
+**Sim-neutral, in `race-model`:** the whole decision, on lap positions and the recorded traces it is given. **iRacing-only, in `sim-events-iracing`:** reading where each car is and when a pit entry is confirmed.
+
 ## Context
 
 `diffOpponentPit` calls the (class) leader and same-lap cars within two places when they enter the pits. It looks at places only, so it also calls a car the driver is following and can see turning in. Niklas asked for silence there, within about 3 seconds.

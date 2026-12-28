@@ -4,6 +4,18 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **`laps` is one more section** in the shared-folder engine's table (#2111), beside the sectors.
+2. **`combo` has the shape #1810's amendment gives it.**
+3. **Its call stays with the lap-time calls.** Nothing in it needs #2109.
+
+## Sim boundary
+
+**Sim-neutral:** the lap records and what beats what in `personal-bests`, the file in `personal-best-store`. **iRacing-only, in `sim-events-iracing`:** whether a lap counts, the wetness readings and whether the player drove it.
+
 Measured at `4a0683682`.
 
 ## The problem

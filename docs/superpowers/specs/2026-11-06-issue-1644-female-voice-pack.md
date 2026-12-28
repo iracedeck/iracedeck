@@ -4,6 +4,10 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Sim boundary
+
+None: this is a voice pack.
+
 ## Context
 
 #1642 adds a voice per role and launches with a Spotter that sounds different from the Race Engineer. Both first-party voices today are the same male speaker. Niklas decided on 2026-11-06 that the new voice is female, is a full pack covering every callout rather than the Spotter's alone, and is generated on the newest ElevenLabs model.

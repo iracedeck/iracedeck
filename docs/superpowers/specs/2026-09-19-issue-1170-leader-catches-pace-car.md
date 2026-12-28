@@ -4,6 +4,21 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **The decision lives in `race-model`** (#2108, Work Item 1), not as a fourth function in `diff/caution.ts`, and `LEADER_CATCH_DISTANCE_M` with it. `diff/caution.ts` supplies the phase, the pace car's edges and the leader, calls the model after `diffCautionEpisode` and publishes. `diffCaution` already receives the track length since #1168 shipped, and passes it on.
+2. **What it remembers is a slice** owned by the model, not a flat translator field. It is kept while the driver looks at a replay, as the caution's phase is, and reset when the phase returns to none.
+3. **`forwardGapMeters` exists since #1168,** in `iracing-sdk`. Its arithmetic, two lap positions and a length, moves to `race-model` under a name of its own. The function in the SDK keeps its checks that a car is in the world and calls it.
+4. **The player in the pit stall** is asked of the shared reader of the stall, not of `PlayerCarInPitStall` directly.
+5. **`CarIdxOnPitRoad` works.** The reading below, `true` for empty slots, was fixed in how we read it (#1930). Nothing here needed it, and nothing changes.
+6. **#1127 has merged.** The lines about waiting for it, and the names checked against its branch, are history. The names are checked again when the work starts.
+
+## Sim boundary
+
+**Sim-neutral, in `race-model`:** when the leader has caught the pace car. It takes the three positions round the lap, the track length, whether the pace car is out on track, and whether the caution is still in the phase before the field is picked up. It holds the armed state and the distance. **iRacing-only, in `diff/caution.ts`:** the caution's phases, the pace car's surface and who it is.
+
 ## The decision
 
 The translator measures, along the track, how far the race leader is behind the pace car. It does this only while a full-course caution is still **waving**, and only after the pace car has **deployed** in that caution. The first time the gap falls to `LEADER_CATCH_DISTANCE_M` it emits one `caution.leaderCaughtPaceCar`. A new caution contract speaks that event on every discipline, in every car except the one at the front. The constant is 150 m until the oval capture described below sets it.

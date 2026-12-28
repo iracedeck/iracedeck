@@ -4,6 +4,12 @@
 
 # A replay profile during a live session
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **Two profiles are remembered, one for each reason,** and never one for both: the profile from before the replay, which decision 6 returns to, and the one from before the first automatic switch, which decision 9 returns to when iRacing closes. Closing during a replay uses the second and forgets the first.
+
 ## Problem
 
 The automatic profile switch (#1111) treats only a saved replay as a replay. A driver who opens the replay during a practice, a qualifying or a race stays on that session's profile. #1111 decided that on purpose (its Decision 2): a quick look at an incident would swap the deck twice in a few seconds. Drivers who review a lot want the swap, so it becomes a choice, off by default. That decision stands for everyone who doesn't make it.

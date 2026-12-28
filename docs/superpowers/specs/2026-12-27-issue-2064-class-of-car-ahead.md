@@ -4,6 +4,19 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **The class comparison is part of `road-cars` in `race-model`** (#2108, Work Item 3), and so is `RoadCar` with its new field.
+2. **#1199 already leaves out a car of another class unless you are catching it.** So a car introduced as "Car ahead" before you began to catch it can only be of your own class, and the third case in decision 4 does not occur for a car of another class, except after a cut: a cut introduction can come back as "Car ahead" on a steady gap, and the class line may then follow once. What is left of decision 4 is a car without a rating, and one whose introduction is switched off.
+3. **It writes the fact `class`** to the record of what was said (#2110), when the line plays. Its own rule stays once per approach.
+4. **The trend is read again when a cut line comes back** (`readmit`).
+
+## Sim boundary
+
+**Sim-neutral, in `race-model`:** the class comparison and the trend, on each car's class and that class's reference lap. **In `audio-scenarios`:** which line is due and what was said. **iRacing-only, in `sim-events-iracing`:** reading the classes and their reference laps from the session info.
+
 ## Goal
 
 When you're catching a car from another class in a race, the Race Engineer says whether it is slower or faster:

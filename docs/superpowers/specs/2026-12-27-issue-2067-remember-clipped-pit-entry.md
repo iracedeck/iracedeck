@@ -4,6 +4,18 @@
 
 # Remember per track that the racing line clips the pit entry
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **It is built after #2111,** and adds one entry to the engine's table of sections instead of a third block written by hand.
+2. **A file at another track length** is answered through the engine's "held" (#2111, decision 4). `heldLength` is not made general in `track-store`.
+3. **The rule in decision 1 about the usual speed** asks #2066's model in `track-data`.
+
+## Sim boundary
+
+**Sim-neutral:** the clips, the rule for a known track and the section in the file, in `track-data` and `track-store`. **iRacing-only, in `sim-events-iracing`:** noticing that a car went through the zone and back. The file already names its sim.
+
 ## The problem
 
 `diff/pit-zone-clips.ts` learns that a track's racing line runs through the pit approach zone, and forgets it at the disconnect or another track. Until it is learned, the player's first pass through the zone is called as a pit entry. So a driver hears one mistaken readback each time they come back to Oran Park.

@@ -4,6 +4,18 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-28, after the architecture review
+
+Where this section and the text below differ, this one holds.
+
+1. **Next and Previous walk the landings, not the incidents.** The shared walk compares the replay's position with the entries' own frames. A step here lands five seconds before the incident, so the next press would find the same incident again. The list handed to the walk therefore holds each incident's landing as its frame. Decision 4 meant this, but the walk does not do it by itself.
+2. **One lead-in for this and the markers the plugin sets at your own incidents (#1854).** Those are stored five seconds before the recorded frame, without the 59 frames between live and replay numbering that decision 3 adds, so the two land about a second apart on the same incident. `replay-store` owns the lead-in and one rule for where a jump lands: for a recorded incident, its frame + 59 − 300; for a stored marker of this kind, its frame + 59, since the lead-in is already in it. Every read of a marker that compares it with the replay's position uses the same landing. Markers the driver places are unchanged, and nothing stored is rewritten. So `replay-store` does change, unlike *Affected artifacts* says.
+3. **`replay-record-walk.ts` is split while it is being changed:** the walk in one file, presses waiting for a search in another.
+
+## Sim boundary
+
+**iRacing-only for now.** The replay engine and its record are iRacing's (`replay-engine`), and there is no neutral way to steer a replay yet (#714). The target setting names no iRacing term, and the list of incidents is `replay-store`'s, which is neutral.
+
 Builds on the replay record's `incidents` section and the record walk (#1426, `2026-10-12-issue-1426-replay-record-steps.md`), the shared jump sequence (#1276) and the replay command gate (#1430), and restates none of them. #1426 records incidents and reads none of them; this is the section's first reader. The issue was filed by a user; the decisions below are the maintainer's.
 
 ## The decision
