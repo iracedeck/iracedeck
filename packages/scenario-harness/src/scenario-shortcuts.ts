@@ -3745,13 +3745,6 @@ const LEADER_CATCH_LAP_M = 2050;
 const LEADER_CATCH_OUTSIDE = 1.3;
 const LEADER_CATCH_INSIDE = 0.7;
 
-/** Whether the leader's two steps fall on either side of the catch on a lap this long (m). */
-export function isLeaderCatchLap(trackLengthMeters: number): boolean {
-  const stretch = trackLengthMeters / LEADER_CATCH_LAP_M;
-
-  return LEADER_CATCH_OUTSIDE * stretch > 1 && LEADER_CATCH_INSIDE * stretch < 1;
-}
-
 /** Where the pace car sits on the lap: late in it, so the field behind it is all on one lap. */
 const LEADER_CATCH_PACE_CAR_PCT = 0.9;
 
@@ -3767,6 +3760,14 @@ function leaderCatchLapDist(leaderGapMeters: number): number[] {
 
     return Number((LEADER_CATCH_PACE_CAR_PCT - behind).toFixed(4));
   });
+}
+
+/** Whether the leader's two steps, as rounded above, fall on either side of the catch on a lap this long (m). */
+export function isLeaderCatchLap(trackLengthMeters: number): boolean {
+  const gapAt = (share: number): number =>
+    (LEADER_CATCH_PACE_CAR_PCT - leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * share)[1]) * trackLengthMeters;
+
+  return gapAt(LEADER_CATCH_OUTSIDE) > LEADER_CATCH_DISTANCE_M && gapAt(LEADER_CATCH_INSIDE) < LEADER_CATCH_DISTANCE_M;
 }
 
 /** How long the leader is held just short of the catch: the tester hears that nothing is said yet. */
