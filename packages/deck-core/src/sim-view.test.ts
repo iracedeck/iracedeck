@@ -82,10 +82,6 @@ class ViewAction extends BaseAction<Raw> {
     this.setViewLocal(contextId, local);
   }
 
-  forget(contextId: string): void {
-    this.forgetViewLocal(contextId);
-  }
-
   write(ev: IDeckWillAppearEvent<Raw>, change: Raw): Promise<boolean> {
     return this.updateSettings(ev, (current) => ({ ...current, ...change }));
   }
@@ -346,15 +342,21 @@ describe("a key drawn from a view", () => {
 
     expect(key.images.slice(2).map(shownOf)).toEqual([{ value: 6, local: "flash" }, { value: 6 }]);
 
+    expect(() => action.setLocal("gone", "flash")).not.toThrow();
+  });
+
+  it("forgets what the action remembered under the old settings before it draws the new ones", async () => {
+    const key = device("a");
+    const action = new ViewAction();
+
+    await appear(action, key);
     action.setLocal("a", "flash");
-    action.forget("a");
-
-    expect(key.images).toHaveLength(5);
-
+    key.images.length = 0;
     await receive(action, key, {});
 
-    expect(shownOf(key.images.at(-1))).toEqual({ value: 6 });
-    expect(() => action.setLocal("gone", "flash")).not.toThrow();
+    expect(key.images.length).toBeGreaterThan(0);
+
+    for (const image of key.images) expect(shownOf(image)).not.toHaveProperty("local");
   });
 
   it("offers the current state to code that runs later", async () => {

@@ -173,11 +173,19 @@ export class SimViews {
     }
   }
 
-  /** Draws the context with new settings. `null` when it is not open or can't be drawn. */
+  /**
+   * Draws the context with new settings, and forgets what the action remembered
+   * under the old ones, so that a preview or a flash they started isn't drawn
+   * once more. `null` when the context is not open or can't be drawn.
+   */
   receiveSettings(contextId: string, stored: unknown): string | null {
     const view = this.views.get(contextId);
 
-    return view ? this.takeSettings(view, stored) : null;
+    if (!view) return null;
+
+    view.local = undefined;
+
+    return this.takeSettings(view, stored);
   }
 
   /** Whether `stored` is not the object the context was drawn with. */
@@ -214,13 +222,6 @@ export class SimViews {
     view.local = next;
 
     if (!view.isSettling) this.showIfChanged(view);
-  }
-
-  /** Forgets what the action remembers, without drawing: for right before a drawing that is coming anyway. */
-  forgetLocal(contextId: string): void {
-    const view = this.views.get(contextId);
-
-    if (view) view.local = undefined;
   }
 
   private takeSettings(view: OpenView, stored: unknown): string | null {

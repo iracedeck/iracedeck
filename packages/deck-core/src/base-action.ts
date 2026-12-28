@@ -917,7 +917,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     return getSimState();
   }
 
-  /** What this action remembers for the context, as its view gets it; `undefined` until something is. */
+  /** What this action remembers for the context, as its view gets it; `undefined` until something is, and again after new settings. */
   protected getViewLocal(contextId: string): unknown {
     return this.simViews.local(contextId);
   }
@@ -925,11 +925,6 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   /** Changes what the action remembers for the context, and draws it at once if that shows. */
   protected setViewLocal(contextId: string, local: unknown): void {
     this.simViews.setLocal(contextId, local);
-  }
-
-  /** Forgets it without drawing: for before new settings, which draw anyway. */
-  protected forgetViewLocal(contextId: string): void {
-    this.simViews.forgetLocal(contextId);
   }
 
   /** The view this action has for the context, or `null` when the action draws it itself. */
