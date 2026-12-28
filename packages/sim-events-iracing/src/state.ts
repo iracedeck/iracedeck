@@ -16,15 +16,19 @@ import {
 } from "@iracedeck/event-bus";
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import {
+  type CarPitPlace,
   createGapStabilityState,
+  createOpponentPitState,
+  createRoadCarsState,
   type GapStabilityState,
   type GapTrendDirection,
+  type OpponentPitState,
   type ProgressTrace,
+  type RoadCarsState,
   type TrendChain,
 } from "@iracedeck/race-model";
 import type { CornerMarker } from "@iracedeck/track-data";
 
-import type { CarPitPlace } from "./diff/car-pit-place.js";
 import type { CrossingCause } from "./diff/crossing-cause.js";
 import { createPitLapLatch, type PitLapFacts, type PitLapLatch } from "./diff/pit-lap.js";
 import type { TrafficReferenceSourceName } from "./diff/traffic-arrival.js";
@@ -276,123 +280,6 @@ export function createTrackGapsState(): TrackGapsState {
     lastCheckpoint: null,
     ahead: { carIdx: -1, trend: { lastCheckpoint: null, ema: null, samples: 0 }, live: null },
     behind: { carIdx: -1, trend: { lastCheckpoint: null, ema: null, samples: 0 }, live: null },
-  };
-}
-
-/** A car near the player on the road, as the cars-around-you step reads it (issue #1981). */
-export type RoadCar = {
-  carIdx: number;
-  /** Which way round the lap the car is nearer to the player. */
-  side: "ahead" | "behind";
-  /** The road gap in seconds, however many laps apart the two are; null while the traces can't say. */
-  gapSeconds: number | null;
-  /** Whether the gap is shrinking, growing or holding; null until about a tenth of a lap has been measured. */
-  trend: GapTrendDirection | null;
-  /**
-   * The car's approach, for a call made once in it. It changes when the car has
-   * gone away again, possibly several times while it does, when either car has
-   * been out of the world, or when the car has another driver. A pit stop ends
-   * it only through the gap it costs; `diff/road-cars.ts` has the player's
-   * exceptions. Never reused while the translator lives.
-   */
-  approachId: number;
-  /** Whether the car is of the player's class; also true when either class is unknown. */
-  isOwnClass: boolean;
-  /**
-   * The front car of the two is stopped or crawling, so `gapSeconds` is the
-   * time the one behind needs to reach it at its pace now.
-   */
-  leaderCrawling: boolean;
-};
-
-/** A car of a faster class coming up behind (issue #1119). */
-export type FasterCarBehind = RoadCar & {
-  /** Always measured: a car without a gap is not listed. */
-  gapSeconds: number;
-  /** How much its class gains on the player's (s per s driven), from the two reference laps. */
-  classClosingRate: number;
-  /** The cars on the road between it and the player, of any class; none in the pit lane counts. */
-  carsBetween: number;
-};
-
-/** The cars around the player on the road (issue #1981). */
-export type RoadCars = {
-  /** The nearest car ahead on the racing surface; null = none within half a lap. */
-  ahead: RoadCar | null;
-  /** The nearest car behind on the racing surface; null = none within half a lap. */
-  behind: RoadCar | null;
-  /** Every faster-class car up to `ROAD_FASTER_WINDOW_S` behind, or half a lap where that is less, nearest first. */
-  fasterBehind: readonly FasterCarBehind[];
-};
-
-/** What the cars-around-you step remembers about one car (issue #1981). */
-export type RoadCarMemory = {
-  approachId: number;
-  /** The smallest gap (s) that has held in this approach; null = none has yet. */
-  closest: number | null;
-  /** The run of readings nearer than `closest`: how many ticks, and the widest of them (s). */
-  nearer: { ticks: number; widest: number };
-  /** The car's `UserID` when last read; null = not read yet. */
-  userId: number | null;
-  /** Consecutive ticks the gap has read far enough to end the approach. */
-  farTicks: number;
-  /** `SessionTime` since which one of the pair has been off the road; null = both are on it. */
-  absentSince: number | null;
-  /** The car's progress when last on pit road, standing or crawling: its trace gives no gap from before it. */
-  roadFrom: number | null;
-  /** The side the trend was measured on; null = no trend. */
-  side: "ahead" | "behind" | null;
-  trend: TrendChain;
-};
-
-/** A car seen for the first time, or kept through a replay glance (issue #1981). */
-export function createRoadCarMemory(
-  approachId: number,
-  closest: number | null = null,
-  userId: number | null = null,
-): RoadCarMemory {
-  return {
-    approachId,
-    closest,
-    nearer: { ticks: 0, widest: 0 },
-    userId,
-    farTicks: 0,
-    absentSince: null,
-    roadFrom: null,
-    side: null,
-    trend: { lastCheckpoint: null, ema: null, samples: 0 },
-  };
-}
-
-/** The cars around the player on the road (issue #1981, `diff/road-cars.ts`). Holds no trace of its own. */
-export type RoadCarsState = {
-  /** Per car, sparse-indexed by carIdx. */
-  cars: (RoadCarMemory | undefined)[];
-  /** The player's progress and the `SessionTime` at the last trend checkpoint; null = none since the last break. */
-  lastCheckpoint: { progress: number; time: number } | null;
-  /** This tick's answer; null = the player is not on the road, or nothing could be measured. */
-  live: RoadCars | null;
-  /** Set by a replay glance until the player is next placed: on pit road then, they had left the car. */
-  backFromReplay: boolean;
-};
-
-/** An empty cars-around-you slice (issue #1981). */
-export function createRoadCarsState(): RoadCarsState {
-  return { cars: [], lastCheckpoint: null, live: null, backFromReplay: false };
-}
-
-/**
- * The part of a {@link RoadCarsState} a replay glance keeps (issue #1981):
- * each car's approach, so looking at a replay does not make the car beside the
- * player new. A garage visit wipes the state too, and ends every approach when
- * the player is back on pit road (`backFromReplay`). The measurements go,
- * because the wipe empties the traces they were read from.
- */
-export function resetRoadCarsForReplay(slice: RoadCarsState): RoadCarsState {
-  return {
-    ...createRoadCarsState(),
-    backFromReplay: true,
-    cars: slice.cars.map((car) => car && createRoadCarMemory(car.approachId, car.closest, car.userId)),
   };
 }
 
@@ -1184,79 +1071,6 @@ export type CarPitPlaceState = {
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
   return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], onFirstLap: [], seeded: false };
-}
-
-/**
- * The opponent pit-entry diff's memory (issues #622, #1926,
- * `diff/opponent-pit.ts`): the per-car cooldowns, the aggregation window, the
- * episode's aggregate flag and the pending-edge list. Written by
- * `diffOpponentPit` alone. Where each car is comes from the pit-place
- * tracker's view (`CarPitPlaceState`), not from here.
- *
- * Recreated with the state at a session change and a disconnect; a replay
- * glance keeps the episode ({@link resetOpponentPitForReplay}).
- */
-export type OpponentPitState = {
-  /**
-   * Per car, by carIdx: when it was last ahead of the player (epoch ms, #1728).
-   * A car the player passed as it slowed for the pits is not called: the driver
-   * saw it.
-   */
-  lastAheadAt: number[];
-  /**
-   * Per-car re-announce cooldown deadlines (epoch ms), indexed by carIdx — a
-   * car crawling back and forth across the pit-entry boundary can't
-   * re-announce (the #650 `<x>CooldownUntil` pattern, per car).
-   */
-  carCooldownUntil: number[];
-  /**
-   * Timestamps (epoch ms) of eligible pit entries inside the rolling
-   * aggregation window (the incident-burst shape). Pruned every tick; 12 s of
-   * quiet ends the episode.
-   */
-  recentEntries: number[];
-  /** Whether the aggregate tail already fired for the current episode. */
-  aggregateAnnounced: boolean;
-  /**
-   * The cars (carIdx) whose arrival edge is still to be judged on the next
-   * tick: those whose unit threw on it (#1559), and while the diff runs, every
-   * car at an edge this tick, so a throw in the step itself retries them all.
-   * The tracker's baseline has already moved past such an edge, so this list
-   * is what lets the next tick see it again: a listed car is judged while its
-   * place is still the pit lane or the stall its entry was confirmed in, kept through a `NotInWorld`
-   * blink (gated or not), and dropped once it is anywhere else or on a gated
-   * tick in the world.
-   */
-  pendingEdges: number[];
-};
-
-/** No entry seen and nothing pending (issue #622): the initial state. */
-export function createOpponentPitState(): OpponentPitState {
-  return {
-    lastAheadAt: [],
-    carCooldownUntil: [],
-    recentEntries: [],
-    aggregateAnnounced: false,
-    pendingEdges: [],
-  };
-}
-
-/**
- * The part of an {@link OpponentPitState} a replay glance keeps (issue #622,
- * as #1926 moves it here from the translator's wipe): the aggregation window,
- * the episode's aggregate flag and the per-car cooldowns survive, so glancing
- * at the incident replay mid-pit-train never makes a car the aggregate
- * already covered re-announce individually. The pending-edge list goes: the
- * tracker it pairs with re-seeds, so the edges it names are gone too. So does
- * who was last ahead, read again on the first tick back.
- */
-export function resetOpponentPitForReplay(slice: OpponentPitState): OpponentPitState {
-  return {
-    ...createOpponentPitState(),
-    carCooldownUntil: slice.carCooldownUntil,
-    recentEntries: slice.recentEntries,
-    aggregateAnnounced: slice.aggregateAnnounced,
-  };
 }
 
 /**

@@ -4,6 +4,12 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+**Amended 2026-12-28 for #714, before implementation.** The neutral state groups become a template namespace, `ird`, that `deck-core` owns and the sim feeds (`2026-12-28-issue-714-neutral-deck-contract.md`, decisions 17 to 22). Where the text below differs, these three points win:
+
+- **Marked as the sim's.** A registration may say that the sim feeds it. A lookup that reaches a marked namespace counts as reading the sim, so it does not set `hasSource` by itself: with the sim closed such a key looks as a `telemetry.*` key does.
+- **Any case.** A registration may ask to be matched in any case, its own name included; the namespace then gets the rest of the path as typed and matches it itself. Such a name is refused if it differs from a registered or claimed one only in case. Every other name keeps its exact match, and every name still has one owner.
+- **Chat's and Race Admin's sends** resolve through the combined context too. `getTemplateContext(simContext?)`, planned in #1730, is built here; the send paths pass `buildTemplateContext(sdkController)`.
+
 Related: #1351 (the sim seam), #1339 (the lazy context), #1337 and #1345 (no template work per tick), #899 (live titles), #192 (expressions), #1730 (SimHub properties, blocked by this).
 
 ## The decision in one paragraph

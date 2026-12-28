@@ -1,8 +1,9 @@
 import type { SimEventMap } from "@iracedeck/event-bus";
 import type { DriverRating, TelemetryData } from "@iracedeck/iracing-sdk";
+import type { RoadCar } from "@iracedeck/race-model";
 import { describe, expect, it } from "vitest";
 
-import { createClosingCarState, type RoadCar } from "../state.js";
+import { createClosingCarState } from "../state.js";
 import { CLOSING_CAR_REOFFER_S, diffClosingCar, isRacingForClosingCar } from "./closing-car.js";
 import { GAP_STABLE_TICKS_FOR_CALLOUTS } from "./gaps.js";
 

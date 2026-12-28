@@ -2791,6 +2791,13 @@ function leaderOn(surface: TrkLoc, onPitRoad = false): TelemetryStep["patch"] {
 }
 
 /**
+ * `SessionTime` (s) at the start of {@link leaderApproachShortcut}'s run. Every
+ * press starts here again, so the clock goes back from the last press's end and
+ * the leader's 30 s cooldown with it (#2108).
+ */
+const LEADER_RUN_START_S = 1000;
+
+/**
  * {@link playerApproachShortcut}'s pair for a rival (issue #1728): the race
  * leader through the approach zone, then back onto the track or over the
  * pit-road line. The order is seeded inside the opening bracket and taken out
@@ -2820,6 +2827,7 @@ function leaderApproachShortcut(
           SessionFlags: 0,
           ...pitStopRaceOrder(APPROACH_RACE_POSITION),
           ...leaderOn(TrkLoc.OnTrack),
+          SessionTime: LEADER_RUN_START_S,
         },
         holdMs: AUTO_FUEL_SEED_MS,
         tick: true,
@@ -2827,7 +2835,11 @@ function leaderApproachShortcut(
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
       SEEDED_TICK,
       { patch: leaderOn(TrkLoc.AproachingPits), holdMs: APPROACH_ZONE_MS, tick: true },
-      { patch: afterTheZone, holdMs: APPROACH_LISTEN_MS, tick: true },
+      {
+        patch: { ...afterTheZone, SessionTime: LEADER_RUN_START_S + APPROACH_ZONE_MS / 1000 },
+        holdMs: APPROACH_LISTEN_MS,
+        tick: true,
+      },
     ],
     teardownSequence: [
       {
@@ -2836,6 +2848,7 @@ function leaderApproachShortcut(
           ...RACE_ORDER_CLEAR,
           CarIdxTrackSurface: null,
           CarIdxOnPitRoad: null,
+          SessionTime: null,
         },
         holdMs: AUTO_FUEL_SEED_MS,
         tick: true,

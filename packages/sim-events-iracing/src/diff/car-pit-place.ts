@@ -31,6 +31,7 @@
  * and `docs/superpowers/specs/2026-11-21-issue-1728-pit-entry-on-racing-line.md`.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import type { CarPitPlace } from "@iracedeck/race-model";
 
 import type { CarPitPlaceState, PitApproachEpisode, PitApproachPosition } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
@@ -45,9 +46,6 @@ import {
 } from "./pit-approach-episode.js";
 import { elapsedSeconds } from "./pit-lane-landmarks.js";
 import { isPitLaneSurface, isRacingSurface } from "./track-surface.js";
-
-/** Where a car is relative to the pit lane, read from `CarIdxTrackSurface`, an entry once it is confirmed (#1728). */
-export type CarPitPlace = "circuit" | "pitLane" | "stall";
 
 /**
  * Every car's pit-lane place on one tick, valid for that tick only (the
@@ -76,7 +74,14 @@ export type CarPitPlaceTick = {
    * confirmed yet (#1728).
    */
   readonly approaching: readonly number[];
-  /** The cars (carIdx) whose pit entry was confirmed on this tick (#1728). */
+  /**
+   * The cars (carIdx) whose pit entry was confirmed on this tick (#1728): one
+   * that drove into the approach zone from the circuit, on this tick or an
+   * earlier one, and is now in the pit lane or, seen again only there, in its
+   * stall. Never the drive OUT of the stall, which iRacing reports as
+   * `AproachingPits` too (#1212), nor a car whose last place is unknown: it was
+   * placed, not driven in.
+   */
   readonly confirmed: readonly number[];
   /**
    * The cars (carIdx) that came back onto the track from an approach never
@@ -125,19 +130,6 @@ const noEmit = (): void => {};
 /** Where the car was last seen in the world, this tick included: `current` when in the world, else `previous`. */
 export function lastSeenPitPlace(view: CarPitPlaceTick, carIdx: number): CarPitPlace | null {
   return view.current[carIdx] ?? view.previous[carIdx] ?? null;
-}
-
-/**
- * Whether the car's pit entry was confirmed on this tick: it drove into the
- * approach zone from the circuit, on this tick or an earlier one, and is now in
- * the pit lane or, seen again only there, in its stall (#1728).
- *
- * From the circuit only: `stall → pitLane` is the drive OUT of the stall, which
- * iRacing reports as `AproachingPits` too (#1212), and a car whose last place
- * is unknown was placed, not driven in.
- */
-export function enteredPitLane(view: CarPitPlaceTick, carIdx: number): boolean {
-  return view.confirmed.includes(carIdx);
 }
 
 /**

@@ -8,6 +8,7 @@
  * translator-level tests are in `pit-stop-position.translator.test.ts`.
  */
 import { Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import type { CarPitPlace } from "@iracedeck/race-model";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -18,7 +19,6 @@ import {
   type PitStopPositionState,
   resetPitStopPositionForReplay,
 } from "../state.js";
-import type { CarPitPlace } from "./car-pit-place.js";
 import {
   diffPitStopPosition,
   keepPitStopPositionAcrossReplay,

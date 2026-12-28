@@ -6,6 +6,8 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+**Amended 2026-12-28 for #714, before implementation.** #1736 now builds `getTemplateContext(simContext?)` and lets a namespace be marked as the sim's. A Telemetry Display key that reads a marked namespace needs the sim, so `isDeckTemplateNamespace(name)` in section 5 answers false for one (`2026-12-28-issue-714-neutral-deck-contract.md`).
+
 Related: #192 (template expressions), #899 (live title templates), #1339 (the lazy template context), #1164 (SimHub commands, the other direction).
 
 ## The decision in one paragraph
