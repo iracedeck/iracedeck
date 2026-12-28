@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // The on-demand half of the instruction budget (#1745). `claude-rules-frontmatter.test.mjs`
 // bounds what loads in every session; this bounds what a task loads on top of it when it
@@ -15,16 +15,19 @@ const rulesDir = join(repoRoot, ".claude", "rules");
 const examplesIndex = join(rulesDir, "race-engineer-callout-examples.md");
 const examplesDir = join(repoRoot, "docs", "race-engineer-callout-examples");
 
-// What a Race Engineer task may load on demand, in characters. The floor is the same device
-// as the always-loaded budget's (#1501): the test fails once headroom drops below it, not at
-// the edge, so there is room to cut calmly. When it fails, trim what restates a spec or the
-// code (`audio-scenarios/CLAUDE.md` first), or move detail into an entry file read on demand;
-// never raise the budget or the floor to make it pass.
+// What one source file of the Race Engineer catalog may load, with the package's CLAUDE.md, in
+// characters (#2112). One file, because that is what a session opens: a rule scoped to test files
+// or manifests loads with those, not with an edit to a callout. When it fails, move detail into a
+// file read on demand; never raise a limit to make it pass.
 const RACE_ENGINEER_PACKAGE = "audio-scenarios";
-const RACE_ENGINEER_BUDGET = 250_000;
-const RACE_ENGINEER_FLOOR = 15_000;
+const RACE_ENGINEER_LIMIT = 222_000;
 
-// The ceiling `.claude/CLAUDE.md` states for a package CLAUDE.md: an overview, not a record of
+// The whole of the heaviest package. It is far too much; its rules get a split of their own, and
+// until then this only stops it growing (#2112). Lower it when it shrinks.
+const ACTIONS_PACKAGE = "iracing-actions";
+const ACTIONS_LIMIT = 620_000;
+
+// The ceiling `instruction-files.md` states for a package CLAUDE.md: an overview, not a record of
 // every decision. `scripts/CLAUDE.md` is held to it too: it loads whole for every task that
 // touches a script, exactly as a package's does. No file is above it since #1872, which trimmed
 // the five that were when it was set (#1745), so there is no list of exceptions: a file that
@@ -123,52 +126,82 @@ function matchesAny(files, glob) {
   });
 }
 
-/** What a task touching every file of `packages/<pkg>` loads on demand. */
-function onDemandLoad(pkg) {
-  const files = packageFiles.filter((f) => f.startsWith(`packages/${pkg}/`));
+/** What a task touching all of `files` loads on demand: the rules they match, and `claudeMds`. */
+function loadOf(files, claudeMds) {
   const matched = scopedRules.filter((r) => r.paths.some((g) => matchesAny(files, g)));
-  const loaded = [
-    ...matched.map((r) => `.claude/rules/${r.name}`),
-    ...files.filter((f) => posix.basename(f) === "CLAUDE.md"),
-  ];
+  const loaded = [...matched.map((r) => `.claude/rules/${r.name}`), ...claudeMds];
   const all = [...new Set(loaded.flatMap((rel) => [rel, ...importsOf(rel)]))];
-  const parts = all.map((rel) => ({ name: rel.replace(/^\.claude\/rules\//, ""), size: textOf(rel).length }));
+  const parts = all
+    .map((rel) => ({ name: rel.replace(/^\.claude\/rules\//, ""), size: textOf(rel).length }))
+    .sort((a, b) => b.size - a.size);
   return { total: parts.reduce((sum, p) => sum + p.size, 0), parts };
 }
+
+const filesOf = (pkg) => packageFiles.filter((f) => f.startsWith(`packages/${pkg}/`));
+const claudeMdsAbove = (file, files) =>
+  files.filter((f) => posix.basename(f) === "CLAUDE.md" && file.startsWith(`${posix.dirname(f)}/`));
+
+/** What a task touching every file of `packages/<pkg>` loads on demand. */
+function packageLoad(pkg) {
+  const files = filesOf(pkg);
+  return loadOf(
+    files,
+    files.filter((f) => posix.basename(f) === "CLAUDE.md"),
+  );
+}
+
+/** The heaviest load any one source file of `packages/<pkg>` brings, tests aside. */
+function heaviestSourceFile(pkg) {
+  const files = filesOf(pkg);
+  return files
+    .filter((f) => f.startsWith(`packages/${pkg}/src/`) && f.endsWith(".ts") && !f.endsWith(".test.ts"))
+    .map((file) => ({ file, ...loadOf([file], claudeMdsAbove(file, files)) }))
+    .reduce((heaviest, load) => (load.total > heaviest.total ? load : heaviest));
+}
+
+const listing = (parts) => parts.map((p) => `${p.name} (${p.size})`).join(", ");
 
 const packages = [...new Set(packageFiles.map((f) => f.split("/")[1]))];
 
 describe("on-demand instruction load", () => {
+  let raceEngineer;
+  let loads;
+  beforeAll(() => {
+    raceEngineer = heaviestSourceFile(RACE_ENGINEER_PACKAGE);
+    loads = new Map(packages.map((pkg) => [pkg, packageLoad(pkg)]));
+  }, 60_000);
+
   it("can see its inputs", () => {
     // Positive control: the matcher and the walk must find the Race Engineer rules, or every
     // bound below would pass on an empty sum.
-    const names = onDemandLoad(RACE_ENGINEER_PACKAGE).parts.map((p) => p.name);
+    const names = raceEngineer.parts.map((p) => p.name);
     expect(names).toContain("race-engineer-callouts.md");
-    expect(names).toContain("race-engineer-callout-examples.md");
     expect(names).toContain(`packages/${RACE_ENGINEER_PACKAGE}/CLAUDE.md`);
+    expect(loads.get(ACTIONS_PACKAGE).parts.map((p) => p.name)).toContain("stream-deck-actions.md");
   });
 
-  it(`keeps a Race Engineer task's on-demand load at least ${RACE_ENGINEER_FLOOR} under its ${RACE_ENGINEER_BUDGET}-char budget`, () => {
-    const report = packages
-      .map((pkg) => ({ pkg, ...onDemandLoad(pkg) }))
+  it(`keeps what one Race Engineer source file loads within ${RACE_ENGINEER_LIMIT} chars`, () => {
+    const { file, total, parts } = raceEngineer;
+    console.info(`Race Engineer on-demand instructions: ${total} of ${RACE_ENGINEER_LIMIT} chars (${file})`);
+    expect(
+      total,
+      `opening ${file} loads ${total} chars, over ${RACE_ENGINEER_LIMIT}; move detail into a file read on demand: ${listing(parts)}`,
+    ).toBeLessThanOrEqual(RACE_ENGINEER_LIMIT);
+  });
+
+  it(`keeps ${ACTIONS_PACKAGE} from growing past ${ACTIONS_LIMIT} chars`, () => {
+    const report = [...loads]
+      .map(([pkg, { total }]) => ({ pkg, total }))
       .sort((a, b) => b.total - a.total)
       .map((r) => `${r.pkg} ${r.total}`)
       .join(", ");
     // Logged so the cost stays visible (`--reporter=verbose` shows it on a pass).
     console.info(`on-demand instructions per package: ${report}`);
-
-    const { total, parts } = onDemandLoad(RACE_ENGINEER_PACKAGE);
-    const listing = parts
-      .sort((a, b) => b.size - a.size)
-      .map((p) => `${p.name} (${p.size})`)
-      .join(", ");
-    console.info(
-      `Race Engineer on-demand instructions: ${total} of ${RACE_ENGINEER_BUDGET} chars, ${RACE_ENGINEER_BUDGET - total} headroom`,
-    );
+    const { total, parts } = loads.get(ACTIONS_PACKAGE);
     expect(
       total,
-      `a Race Engineer task loads ${total} chars on demand, over the ${RACE_ENGINEER_BUDGET - RACE_ENGINEER_FLOOR} line (the ${RACE_ENGINEER_BUDGET} budget less its ${RACE_ENGINEER_FLOOR} floor); trim what restates a spec or the code (#1745): ${listing}`,
-    ).toBeLessThanOrEqual(RACE_ENGINEER_BUDGET - RACE_ENGINEER_FLOOR);
+      `${ACTIONS_PACKAGE} loads ${total} chars, over ${ACTIONS_LIMIT}: ${listing(parts)}`,
+    ).toBeLessThanOrEqual(ACTIONS_LIMIT);
   });
 
   it(`holds every package CLAUDE.md, and the scripts one, to the ${CLAUDE_MD_CEILING}-char ceiling`, () => {
