@@ -15,7 +15,7 @@ let controller: FakeSdkController;
 beforeEach(() => {
   controller = new FakeSdkController();
   initializeEventBus();
-  initializeSimEventsIracing(getEventBus(), controller, silentLogger);
+  initializeSimEventsIracing(getEventBus(), controller, silentLogger, { onStepError: "rethrow" });
 });
 
 afterEach(() => {
