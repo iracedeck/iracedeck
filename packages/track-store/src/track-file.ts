@@ -2,18 +2,18 @@
  * The per-track file (issue #1112): its envelope, its location, and how a
  * file read from disk is classified. Reading, merging and writing it are `@iracedeck/shared-file-store`'s
  * (#2111), which goes by the description at the end of this file;
- * the models of its two sections, the pit-lane landmarks and the fuel laps
- * (#1081), are `@iracedeck/track-data`'s and are never reimplemented here.
+ * the models of its sections, the pit-lane landmarks, the fuel laps (#1081) and
+ * the pit-zone clips (#2067), are `@iracedeck/track-data`'s and are never reimplemented here.
  *
  * `%LOCALAPPDATA%\iRaceDeck\Track Data\<sim>\track_<TrackID>.json` holds
  * what iRaceDeck learns about one track of one simulator: the folder is the
  * identity's `sim` (`iracing`), so two sims' track ids never share a name.
- * The file holds a `pitLane` and a `fuel` section, either of which may be
- * missing; the envelope carries the track identity as it was when written (the #1081 re-keying rule: the raw names
+ * The file holds a `pitLane`, a `fuel` and a `pitZone` section, any of which may
+ * be missing; the envelope carries the track identity as it was when written (the #1081 re-keying rule: the raw names
  * let a file be re-keyed rather than orphaned if the identity scheme
  * changes). The envelope's `version` covers the envelope only — each section
  * versions its own contents, and one written by a newer build is carried
- * through untouched while the other is read and written as usual.
+ * through untouched while the others are read and written as usual.
  *
  * Design: `docs/superpowers/specs/2026-09-04-issue-1112-pit-lane-landmarks.md`
  * with its 2026-11-09 amendments, and
@@ -31,16 +31,20 @@ import {
   type FuelSection,
   isNewerFuelSection,
   isNewerPitLaneSection,
+  isNewerPitZoneSection,
   normalizeFuelSection,
   normalizePitLaneSection,
+  normalizePitZoneSection,
   type PitLaneSection,
   type PitLaneTrackIdentity,
   pitLaneTrackKey,
+  type PitZoneSection,
 } from "@iracedeck/track-data";
 import { join } from "node:path";
 
 import { FuelSlot } from "./fuel-slot.js";
 import { PitLaneSlot } from "./pit-lane-slot.js";
+import { PitZoneSlot } from "./pit-zone-slot.js";
 
 /** The envelope version this build writes. */
 export const TRACK_FILE_VERSION = 1;
@@ -73,12 +77,15 @@ export interface TrackFileSections {
   pitLane?: PitLaneSection;
   /** The fuel laps per car (#1081). */
   fuel?: FuelSection;
+  /** The cars seen clipping the pit approach zone (#2067). */
+  pitZone?: PitZoneSection;
 }
 
 /** The slot of each section. */
 export interface TrackSlots {
   pitLane: PitLaneSlot;
   fuel: FuelSlot;
+  pitZone: PitZoneSlot;
 }
 
 /**
@@ -266,6 +273,12 @@ export const TRACK_FILE_DESCRIPTION: SharedFileDescription<
       isNewer: isNewerFuelSection,
       normalize: normalizeFuelSection,
       createSlot: () => new FuelSlot(),
+    },
+    pitZone: {
+      label: "pit-zone",
+      isNewer: isNewerPitZoneSection,
+      normalize: normalizePitZoneSection,
+      createSlot: (track, now) => new PitZoneSlot(track, now),
     },
   },
   locate: (track) => ({ folders: [track.sim], fileName: trackFileName(track.trackId) }),

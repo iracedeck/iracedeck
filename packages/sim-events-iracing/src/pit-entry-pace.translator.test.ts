@@ -5,7 +5,7 @@
  * and what keeps and clears that memory. The judgement itself is tested in
  * track-data, the signs of "don't judge now" in `diff/pit-entry-pace.test.ts`.
  */
-import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
+import { _resetEventBus, getEventBus, initializeEventBus, type PitLaneZoneClipped } from "@iracedeck/event-bus";
 import {
   CarLeftRight,
   ReplayStateTracker,
@@ -16,6 +16,7 @@ import {
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import { PIT_ZONE_UNAVAILABLE, type PitZoneClip, type PitZoneLoader, type PitZoneSection } from "@iracedeck/track-data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetSimEventsIracing, getOvertakeTelemetryGate, initializeSimEventsIracing } from "./translator.js";
@@ -124,6 +125,17 @@ describe("the pit entry called by the player's pace, through handleTick (issue #
     _resetEventBus();
     vi.useRealTimers();
   });
+
+  /** Start the translator over with the store's reader in place, and answer the clips it publishes from there on. */
+  function withStore(loadPitZone: PitZoneLoader): PitLaneZoneClipped[] {
+    const published: PitLaneZoneClipped[] = [];
+
+    _resetSimEventsIracing();
+    initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow", loadPitZone });
+    getEventBus().subscribe("pitLane.zoneClipped", (ev) => published.push(ev.data));
+
+    return published;
+  }
 
   /** One tick with the player, and two rivals where they are given, `metres` from the start of the zone. */
   function tick(
@@ -263,6 +275,130 @@ describe("the pit entry called by the player's pace, through handleTick (issue #
     drive(braking, { untilM: 90, pits: true });
     expect(calledAt).toHaveLength(1);
     expect(calledAt[0]).toBeLessThan(5);
+  });
+
+  describe("what is remembered per track (issue #2067)", () => {
+    const TRACK = {
+      sim: "iracing",
+      trackId: 123,
+      trackName: "testtrack",
+      trackConfigName: "",
+      trackVersion: null,
+      trackLength: "4.00 km",
+      trackLengthM: 4000,
+    };
+    const lap = (number: number): Partial<TelemetryData> => ({ Lap: number, LapCompleted: number - 1 });
+    const storedClip = (number: number): PitZoneClip => ({
+      by: "player",
+      subSessionId: 900,
+      sessionNum: 0,
+      carIdx: 0,
+      lap: number,
+      at: new Date(Date.now() - number * 3_600_000).toISOString(),
+    });
+    const stored = (...clips: PitZoneClip[]): PitZoneSection => ({ version: 1, trackLength: "4.00 km", clips });
+
+    it("a known track is silent on the first pass; control: an unknown one calls once and then not", () => {
+      withStore(() => stored(storedClip(2), storedClip(1)));
+      drive(usual);
+      expect(calledAt).toEqual([]);
+
+      withStore(() => stored(storedClip(1)));
+      drive(usual);
+      expect(calledAt).toHaveLength(1);
+      drive(usual);
+      expect(calledAt).toHaveLength(1);
+    });
+
+    it("at a known track, a stop after one lap is called at the pit-road line, and one after two while braking", () => {
+      for (const [laps, calls] of [
+        [1, [90]],
+        [2, [expect.closeTo(1, 0)]],
+      ] as const) {
+        withStore(() => stored(storedClip(2), storedClip(1)));
+        // Teaches the zone's start.
+        rivalsClipTheZone();
+        calledAt = [];
+
+        for (let done = 0; done < laps; done++) drive(usual);
+
+        drive(braking, { untilM: 90, pits: true });
+        tick({ metres: 90, mps: 20, surface: TrkLoc.AproachingPits, onPitRoad: true });
+        expect(calledAt, `${laps} laps`).toEqual(calls);
+      }
+    });
+
+    it("asks for the track once a connection", () => {
+      const loader = vi.fn<PitZoneLoader>(() => null);
+
+      withStore(loader);
+      drive(usual, { untilM: 0, more: { SessionNum: 0 } });
+      drive(usual, { untilM: 0 });
+      expect(loader.mock.calls).toEqual([[TRACK]]);
+
+      controller.__disconnect();
+      drive(usual, { untilM: 0 });
+      expect(loader).toHaveBeenCalledTimes(2);
+    });
+
+    it("a file that can't be read yet is asked for again, and counts from then on", () => {
+      let answer: ReturnType<PitZoneLoader> = PIT_ZONE_UNAVAILABLE;
+
+      withStore(() => answer);
+      drive(usual, { untilM: -100 });
+      answer = stored(storedClip(2), storedClip(1));
+      drive(usual);
+      expect(calledAt).toEqual([]);
+    });
+
+    it("starts over at another track, and at another length of the same", () => {
+      const weekend = controller.sessionInfo.WeekendInfo as Record<string, unknown>;
+
+      for (const changed of [{ TrackID: 124 }, { TrackLength: "4.05 km" }]) {
+        controller.sessionInfo = { ...controller.sessionInfo, WeekendInfo: weekend };
+        withStore((track) =>
+          track.trackId === 123 && track.trackLength === "4.00 km" ? stored(storedClip(2), storedClip(1)) : null,
+        );
+        calledAt = [];
+        drive(usual);
+        expect(calledAt).toEqual([]);
+
+        controller.sessionInfo = { ...controller.sessionInfo, WeekendInfo: { ...weekend, ...changed } };
+        drive(usual);
+        expect(calledAt).toHaveLength(1);
+      }
+    });
+
+    it("publishes the player's clips once the usual speed is known, a lap at a time, and not a slow one", () => {
+      const published = withStore(() => null);
+
+      rivalsClipTheZone();
+      expect(published.splice(0)).toMatchObject([
+        { track: TRACK, clip: { by: "other", subSessionId: 555, sessionNum: 1, carIdx: 1, lap: 4 } },
+        { track: TRACK, clip: { by: "other", carIdx: 2 } },
+      ]);
+
+      // The two laps that teach it say nothing.
+      drive(usual, { more: lap(5) });
+      drive(usual, { more: lap(6) });
+      expect(published).toEqual([]);
+
+      drive(usual, { more: { ...lap(7), CarIdxLap: [7, -1, -1, -1, -1, -1] } });
+      drive(() => 40, { more: lap(8) });
+      drive(usual, { more: { ...lap(9), CarIdxLap: [9, -1, -1, -1, -1, -1] } });
+      expect(published.map(({ clip }) => [clip.by, clip.carIdx, clip.lap])).toEqual([
+        ["player", 0, 7],
+        ["player", 0, 9],
+      ]);
+    });
+
+    it("publishes nobody's clip of the first racing lap, and none in a replay", () => {
+      const published = withStore(() => null);
+
+      rivalsClipTheZone({ LapCompleted: 0 });
+      rivalsClipTheZone({ IsReplayPlaying: true });
+      expect(published).toEqual([]);
+    });
   });
 
   describe("getOvertakeTelemetryGate().onTrack", () => {
