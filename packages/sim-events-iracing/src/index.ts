@@ -270,4 +270,3 @@ export {
   TICK_ORDER,
   type TickStage,
 } from "./tick-order.js";
-export type { RoadCars } from "./state.js";

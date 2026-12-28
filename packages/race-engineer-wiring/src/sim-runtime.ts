@@ -20,6 +20,7 @@ import type {
   SessionClass,
   SessionStartConditions,
 } from "@iracedeck/event-bus";
+import type { RoadCars } from "@iracedeck/race-model";
 import {
   type CautionEpisode,
   type CautionGap,
@@ -59,7 +60,6 @@ import {
   onTranslatorTick,
   type OvertakeTelemetryGate,
   type PaceLineup,
-  type RoadCars,
   type RollingStartFormation,
   type SectorComparisonSnapshot,
   type TelemetryData,

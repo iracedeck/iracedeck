@@ -6,6 +6,7 @@
  * value, the race order and the session time included. Nothing here ranks cars
  * or reads a clock, a file or a setting.
  */
+export { type CarRunner, runCarDirectly } from "./car-runner.js";
 export {
   createGapStabilityState,
   GAP_GLITCH_JUMP_S,
@@ -64,3 +65,22 @@ export {
   type RoadGapCar,
 } from "./pair-gap.js";
 export type { RaceMoment } from "./race-moment.js";
+export {
+  createRoadCarMemory,
+  createRoadCarsState,
+  type FasterCarBehind,
+  resetRoadCarsForReplay,
+  type RoadCar,
+  type RoadCarMemory,
+  type RoadCars,
+  type RoadCarsState,
+} from "./road-cars-state.js";
+export {
+  ROAD_ABSENCE_GRACE_S,
+  ROAD_APPROACH_MARGIN_S,
+  ROAD_APPROACH_RELEASE_S,
+  ROAD_FASTER_WINDOW_S,
+  type RoadCarReading,
+  type RoadCarsInput,
+  stepRoadCars,
+} from "./road-cars.js";

@@ -1,9 +1,10 @@
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
+import type { RoadCar } from "@iracedeck/race-model";
 import { describe, expect, it, vi } from "vitest";
 
-import { createFasterClassState, type RoadCar } from "../state.js";
+import { createFasterClassState } from "../state.js";
 import { diffFasterClass, type FasterClassContext } from "./faster-class.js";
 
 const LAP = 90;
