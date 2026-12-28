@@ -197,7 +197,12 @@ import {
   hasFlag,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
-import { type LeaderCatchWindowInput, readLeaderCatch, stepLeaderCatchWindow } from "@iracedeck/race-model";
+import {
+  createLeaderCatchState,
+  type LeaderCatchWindowInput,
+  readLeaderCatch,
+  stepLeaderCatchWindow,
+} from "@iracedeck/race-model";
 
 import type { TranslatorState } from "../state.js";
 import { isOvalTrack } from "../track-type.js";
@@ -982,7 +987,10 @@ function resolveLeaderLapCompleted(
  *
  * The baseline outlives a replay glance, so the first tick back can tell that
  * the pace car moved meanwhile. That move is news no more and emits nothing,
- * but it is returned: the leader may still be a minute from the pace car.
+ * but it is returned: the leader may still be a minute from the pace car. A
+ * pace car on the track before and after has come out too if it is somewhere
+ * else: on a road course it waits parked where it reads `OnTrack`, and the
+ * few seconds its roll-out reads otherwise fit inside a glance.
  *
  * @returns the move it saw, for {@link diffLeaderCatch}, so the two never read it twice
  */
@@ -1001,14 +1009,23 @@ function diffPaceCar(
   // kept through it, so a transition that straddles the gap is still an edge
   // on the next tick that can read; writing `null` here instead would turn
   // that tick into a fresh seed and swallow "Pace car's out" for good.
-  if (surface === undefined) return null;
+  // The seed is the exception: with no reading on the first tick back, a later
+  // one would report a move from before it as news.
+  if (surface === undefined || paceCarIdx === null) {
+    if (seeding) state.cautionPaceCarSurface = null;
+
+    return null;
+  }
 
   // Another pace car's surface is no baseline for this one's.
-  const was = state.cautionPaceCarSurface?.carIdx === paceCarIdx ? state.cautionPaceCarSurface.surface : null;
+  const last = state.cautionPaceCarSurface?.carIdx === paceCarIdx ? state.cautionPaceCarSurface : null;
+  const place = carLapPosition(telemetry, paceCarIdx);
 
-  state.cautionPaceCarSurface = { carIdx: paceCarIdx, surface };
+  state.cautionPaceCarSurface = { carIdx: paceCarIdx, surface, place };
 
-  if (was === null) return null;
+  if (last === null) return null;
+
+  const was = last.surface;
 
   // The pace car is on the road when its surface is a track surface rather
   // than a pit one — the test the catch-up measurement stands down on too.
@@ -1024,7 +1041,21 @@ function diffPaceCar(
     return "off";
   }
 
+  if (seeding && isRacingSurface(surface) && hasDrivenOff(last.place, place)) return "deployed";
+
   return null;
+}
+
+/** Far more than a parked car's place wavers, and far less than the pace car's roll-out covers: 5 m on a 5 km lap. */
+const PARKED_PLACE_TOLERANCE = 0.001;
+
+/** Whether a car is somewhere else round the lap than it was; an unknown place is no evidence that it moved. */
+function hasDrivenOff(was: number | null, is: number | null): boolean {
+  if (was === null || is === null) return false;
+
+  const apart = Math.abs(is - was);
+
+  return Math.min(apart, 1 - apart) > PARKED_PLACE_TOLERANCE;
 }
 
 /**
@@ -1049,9 +1080,17 @@ function diffLeaderCatch(
   trackLengthMeters: number | null,
   emit: EmitFn<(typeof CAUTION_EVENTS)[number]>,
 ): void {
+  // The pace car leaves the track only once a caution is over, so one that left
+  // during a replay glance means the catch remembered is an earlier caution's.
+  if (seeding && paceCarMove === "off") Object.assign(state.leaderCatch, createLeaderCatchState());
+
+  // The seed starts no phase, so a caution thrown during the glance is read off
+  // the flag here: the tick that starts its phase no longer sees the pace car's move.
+  const isThrownUnseen =
+    seeding && state.cautionPhase === "none" && hasFlag(telemetry.SessionFlags ?? 0, Flags.CautionWaving);
   const isArmed = stepLeaderCatchWindow(state.leaderCatch, {
-    isCautionOut: state.cautionPhase !== "none",
-    isBeforePickup: state.cautionPhase === "waving",
+    isCautionOut: state.cautionPhase !== "none" || isThrownUnseen,
+    isBeforePickup: state.cautionPhase === "waving" || isThrownUnseen,
     paceCarMove,
   });
 

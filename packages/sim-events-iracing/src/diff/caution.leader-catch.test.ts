@@ -277,4 +277,66 @@ describe("the leader catching the pace car (issue #1170)", () => {
     over.run({ flags: RACING, gaps: NEAR });
     expect(over.state.leaderCatch.phase).toBe("idle");
   });
+
+  describe("after a replay glance", () => {
+    /** The first tick back seeds again, on the state the replay wipe keeps. */
+    const lookAway = (s: ReturnType<typeof setup>): void => {
+      s.state.cautionInitialized = false;
+    };
+
+    it("still comes in a caution that was thrown, pace car and all, while the driver looked away", () => {
+      const s = setup();
+
+      s.run({ flags: RACING, paceCar: TrkLoc.AproachingPits, gaps: FAR });
+      lookAway(s);
+      s.run({ gaps: FAR });
+      s.run({ gaps: FAR });
+      expect(s.names()).toEqual([]);
+      s.run({ gaps: NEAR });
+
+      expect(s.names()).toEqual(["caution.leaderCaughtPaceCar"]);
+    });
+
+    it("still comes when a pace car that waits parked on the track drove off meanwhile, and not when it is parked yet", () => {
+      const parked = setup();
+
+      parked.run({ gaps: FAR });
+      lookAway(parked);
+      parked.run({ gaps: FAR });
+      parked.run({ gaps: NEAR });
+      expect(parked.names()).toEqual([]);
+
+      const s = setup();
+
+      s.run({ gaps: FAR });
+      s.state.cautionPaceCarSurface = { carIdx: PACE, surface: TrkLoc.OnTrack, place: PACE_CAR_PLACE - 0.01 };
+      lookAway(s);
+      s.run({ gaps: FAR });
+      s.run({ gaps: NEAR });
+      expect(s.names()).toEqual(["caution.leaderCaughtPaceCar"]);
+    });
+
+    it("comes in a second caution when the first one, already reported, ended meanwhile", () => {
+      const s = deployed();
+
+      s.run({ gaps: NEAR });
+      lookAway(s);
+      s.run({ paceCar: TrkLoc.AproachingPits, gaps: FAR });
+      s.run({ gaps: FAR });
+      s.run({ gaps: NEAR });
+
+      expect(s.catches()).toHaveLength(2);
+    });
+
+    it("does not report the pace car's move late when the first tick back cannot read it", () => {
+      const s = setup();
+
+      s.run({ flags: RACING, paceCar: TrkLoc.AproachingPits, gaps: FAR });
+      lookAway(s);
+      s.run({ gaps: FAR }, undefined, undefined, null);
+      s.run({ gaps: FAR });
+
+      expect(s.names()).toEqual([]);
+    });
+  });
 });
