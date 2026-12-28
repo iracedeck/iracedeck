@@ -36,6 +36,7 @@ import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import { formatViewValue, type ViewSettingId } from "../../shared/setup-view.js";
 
 /** Minimum gap (ms) between change-driven feedback pushes (≤10 pushes/s/dial on the strip). */
@@ -167,7 +168,7 @@ export function formatDialValue(setting: SetupTractionDialSetting, telemetry: Te
 
   if (!viewId) return "";
 
-  return formatViewValue(viewId, telemetry).replace(/%$/, "");
+  return formatViewValue(viewId, readingOf(viewId, telemetry)).replace(/%$/, "");
 }
 
 /**

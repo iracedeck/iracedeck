@@ -51,17 +51,19 @@ import {
   adjustStyleSettingsFields,
   freshKeyStyleFields,
   hasPairedValueSource,
-  pairedKeyNeedsTelemetry,
+  pairedKeyShowsValue,
   renderPairedIconOrNull,
-  telemetryMemoValue,
+  shownValueOf,
 } from "../../shared/adjust-styles.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
+  NO_READING,
   setupKeyPressShape,
 } from "../../shared/setup-view.js";
 import { DialSettings, seedDialFromLegacySetting, SetupTractionDialSurface } from "./setup-traction-dial-surface.js";
@@ -220,7 +222,7 @@ export function generateSetupTractionSvg(settings: SetupTractionSettings, bindin
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      telemetry: null,
+      reading: NO_READING,
       colorSourceSvg: tcSlot1IncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -345,10 +347,7 @@ export class SetupTraction extends SimIRacingAction<SetupTractionSettings> {
     this.sdkController.subscribe(ev.action.id, (telemetry) => {
       const stored = this.activeContexts.get(ev.action.id);
 
-      if (
-        stored &&
-        (stored.setting === "tc-toggle" || isViewSetting(stored.setting) || pairedKeyNeedsTelemetry(stored))
-      ) {
+      if (stored && (stored.setting === "tc-toggle" || isViewSetting(stored.setting) || pairedKeyShowsValue(stored))) {
         void this.updateDisplayFromTelemetry(ev.action.id, telemetry, stored);
       }
     });
@@ -595,7 +594,7 @@ export class SetupTraction extends SimIRacingAction<SetupTractionSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      telemetry: this.sdkController.getCurrentTelemetry(),
+      reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
       colorSourceSvg: tcSlot1IncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -608,7 +607,7 @@ export class SetupTraction extends SimIRacingAction<SetupTractionSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        telemetry: this.sdkController.getCurrentTelemetry(),
+        reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
         colorSourceSvg: tcSlot1IncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,
@@ -630,7 +629,7 @@ export class SetupTraction extends SimIRacingAction<SetupTractionSettings> {
       return toggleStateMemoKey("tc-toggle", tcToggleState(telemetry));
     }
 
-    return telemetryMemoValue(settings, telemetry);
+    return shownValueOf(settings, readingOf(settings.setting, telemetry));
   }
 
   private async updateDisplayFromTelemetry(

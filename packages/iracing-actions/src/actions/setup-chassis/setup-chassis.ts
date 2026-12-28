@@ -64,20 +64,22 @@ import {
   adjustStyleSettingsFields,
   freshKeyStyleFields,
   hasPairedValueSource,
-  pairedKeyNeedsTelemetry,
+  pairedKeyShowsValue,
   renderPairedIconOrNull,
-  telemetryMemoValue,
+  shownValueOf,
 } from "../../shared/adjust-styles.js";
 import { type BlackBoxId, showBlackBox } from "../../shared/black-box.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
+  NO_READING,
   setupKeyPressShape,
-  withUnitsPreference,
+  type ViewReading,
 } from "../../shared/setup-view.js";
 import { DialSettings, seedDialFromLegacySetting, SetupChassisDialSurface } from "./setup-chassis-dial-surface.js";
 
@@ -390,7 +392,7 @@ export function generateSetupChassisSvg(settings: SetupChassisSettings, bindingM
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      telemetry: null,
+      reading: NO_READING,
       colorSourceSvg: differentialPreloadIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -503,7 +505,7 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
     this.sdkController.subscribe(ev.action.id, (telemetry) => {
       const stored = this.activeContexts.get(ev.action.id);
 
-      if (stored && (isViewSetting(stored.setting) || pairedKeyNeedsTelemetry(stored))) {
+      if (stored && (isViewSetting(stored.setting) || pairedKeyShowsValue(stored))) {
         void this.updateDisplayFromTelemetry(ev.action.id, telemetry, stored);
       }
     });
@@ -747,12 +749,12 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
     ev: IDeckWillAppearEvent<SetupChassisSettings> | IDeckDidReceiveSettingsEvent<SetupChassisSettings>,
     settings: SetupChassisSettings,
   ): Promise<void> {
-    // One snapshot for both the icon and the memo, so they can't straddle a
-    // telemetry tick (and the units-forced copy is built once, not twice).
-    const telemetry = withUnitsPreference(this.sdkController.getCurrentTelemetry(), settings.units) ?? null;
-    const svgDataUri = this.renderIcon(settings, telemetry);
+    // One reading for both the icon and the memo, so they can't straddle a
+    // telemetry tick.
+    const reading = readingOf(settings.setting, this.sdkController.getCurrentTelemetry(), settings.units);
+    const svgDataUri = this.renderIcon(settings, reading);
 
-    const memo = telemetryMemoValue(settings, telemetry);
+    const memo = shownValueOf(settings, reading);
 
     if (memo !== null) {
       this.lastRenderedValue.set(ev.action.id, memo);
@@ -763,25 +765,19 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
     this.setRegenerateCallback(ev.action.id, () => this.renderIcon(settings));
   }
 
-  /**
-   * Renders the key icon. `telemetry` (already units-adjusted via
-   * `withUnitsPreference`) may be passed by callers that also need the same
-   * snapshot for the memo; omitted, a fresh one is fetched — the
-   * regenerate-callback and throttled-tick paths rely on that.
-   */
-  private renderIcon(settings: SetupChassisSettings, telemetry?: TelemetryData | null): string {
+  /** Renders the key icon, of what the car reports now unless `reading` is given. */
+  private renderIcon(
+    settings: SetupChassisSettings,
+    reading: ViewReading = readingOf(settings.setting, this.sdkController.getCurrentTelemetry(), settings.units),
+  ): string {
     const bindingMissing = this.computeBindingMissing(settings);
-    const resolvedTelemetry =
-      telemetry !== undefined
-        ? telemetry
-        : (withUnitsPreference(this.sdkController.getCurrentTelemetry(), settings.units) ?? null);
 
     const paired = renderPairedIconOrNull({
       setting: settings.setting,
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      telemetry: resolvedTelemetry,
+      reading,
       colorSourceSvg: differentialPreloadIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -794,7 +790,7 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        telemetry: resolvedTelemetry,
+        reading,
         colorSourceSvg: differentialPreloadIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,
@@ -811,7 +807,7 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
     telemetry: TelemetryData | null,
     settings: SetupChassisSettings,
   ): Promise<void> {
-    const memo = telemetryMemoValue(settings, withUnitsPreference(telemetry, settings.units) ?? null);
+    const memo = shownValueOf(settings, readingOf(settings.setting, telemetry, settings.units));
 
     if (memo === null) return;
 

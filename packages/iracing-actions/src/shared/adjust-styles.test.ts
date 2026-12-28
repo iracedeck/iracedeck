@@ -12,11 +12,11 @@ import {
   isPillMiddleStyle,
   isPillStyle,
   noValueFormOf,
-  pairedKeyNeedsTelemetry,
+  pairedKeyShowsValue,
   resolvePairPosition,
+  shownValueOf,
   stripUnit,
   styleShowsValue,
-  telemetryMemoValue,
 } from "./adjust-styles.js";
 import { renderAdjustStyleSvg, renderPairedIconOrNull } from "./adjust-styles.js";
 
@@ -157,21 +157,21 @@ describe("style predicates", () => {
   });
 });
 
-describe("telemetry wiring helpers", () => {
-  const telemetry = { dcBrakeBias: 54.0 } as never;
+describe("live value helpers", () => {
+  const reading = { value: 54, unitSystem: "metric" } as const;
 
-  it("pairedKeyNeedsTelemetry is true only for value-showing styles with a source", () => {
-    expect(pairedKeyNeedsTelemetry({ setting: "brake-bias", keyStyle: "split" })).toBe(true);
-    expect(pairedKeyNeedsTelemetry({ setting: "brake-bias", keyStyle: "big-glyph" })).toBe(false);
-    expect(pairedKeyNeedsTelemetry({ setting: "boost-level", keyStyle: "split" })).toBe(false);
-    expect(pairedKeyNeedsTelemetry({ setting: "brake-bias", keyStyle: "legacy" })).toBe(false);
+  it("pairedKeyShowsValue is true only for value-showing styles with a source", () => {
+    expect(pairedKeyShowsValue({ setting: "brake-bias", keyStyle: "split" })).toBe(true);
+    expect(pairedKeyShowsValue({ setting: "brake-bias", keyStyle: "big-glyph" })).toBe(false);
+    expect(pairedKeyShowsValue({ setting: "boost-level", keyStyle: "split" })).toBe(false);
+    expect(pairedKeyShowsValue({ setting: "brake-bias", keyStyle: "legacy" })).toBe(false);
   });
 
-  it("telemetryMemoValue returns the formatted value for views and paired adjust keys, null otherwise", () => {
-    expect(telemetryMemoValue({ setting: "view-brake-bias", keyStyle: "legacy" }, telemetry)).toBe("54.0%");
-    expect(telemetryMemoValue({ setting: "brake-bias", keyStyle: "split" }, telemetry)).toBe("54.0%");
-    expect(telemetryMemoValue({ setting: "brake-bias", keyStyle: "legacy" }, telemetry)).toBeNull();
-    expect(telemetryMemoValue({ setting: "brake-bias", keyStyle: "big-glyph" }, telemetry)).toBeNull();
+  it("shownValueOf returns the formatted value for views and paired adjust keys, null otherwise", () => {
+    expect(shownValueOf({ setting: "view-brake-bias", keyStyle: "legacy" }, reading)).toBe("54.0%");
+    expect(shownValueOf({ setting: "brake-bias", keyStyle: "split" }, reading)).toBe("54.0%");
+    expect(shownValueOf({ setting: "brake-bias", keyStyle: "legacy" }, reading)).toBeNull();
+    expect(shownValueOf({ setting: "brake-bias", keyStyle: "big-glyph" }, reading)).toBeNull();
   });
 });
 
@@ -504,7 +504,7 @@ describe("renderPairedIconOrNull", () => {
   const common = {
     direction: "increase",
     pairPosition: "auto",
-    telemetry: { dcBrakeBias: 54.0 } as never,
+    reading: { value: 54, unitSystem: "metric" },
     colorSourceSvg: `<svg><desc>{"colors":{"backgroundColor":"#3a2a1a","textColor":"#ffffff"}}</desc></svg>`,
   } as const;
 

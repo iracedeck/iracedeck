@@ -43,17 +43,19 @@ import {
   adjustStyleSettingsFields,
   freshKeyStyleFields,
   hasPairedValueSource,
-  pairedKeyNeedsTelemetry,
+  pairedKeyShowsValue,
   renderPairedIconOrNull,
-  telemetryMemoValue,
+  shownValueOf,
 } from "../../shared/adjust-styles.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
+  NO_READING,
   setupKeyPressShape,
 } from "../../shared/setup-view.js";
 import { DialSettings, seedDialFromLegacySetting, SetupEngineDialSurface } from "./setup-engine-dial-surface.js";
@@ -177,7 +179,7 @@ export function generateSetupEngineSvg(settings: SetupEngineSettings, bindingMis
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      telemetry: null,
+      reading: NO_READING,
       colorSourceSvg: enginePowerIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -281,7 +283,7 @@ export class SetupEngine extends SimIRacingAction<SetupEngineSettings> {
     this.sdkController.subscribe(ev.action.id, (telemetry) => {
       const stored = this.activeContexts.get(ev.action.id);
 
-      if (stored && (isViewSetting(stored.setting) || pairedKeyNeedsTelemetry(stored))) {
+      if (stored && (isViewSetting(stored.setting) || pairedKeyShowsValue(stored))) {
         void this.updateDisplayFromTelemetry(ev.action.id, telemetry, stored);
       }
     });
@@ -492,7 +494,7 @@ export class SetupEngine extends SimIRacingAction<SetupEngineSettings> {
   ): Promise<void> {
     const svgDataUri = this.renderIcon(settings);
 
-    const memo = telemetryMemoValue(settings, this.sdkController.getCurrentTelemetry());
+    const memo = shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry()));
 
     if (memo !== null) {
       this.lastRenderedValue.set(ev.action.id, memo);
@@ -511,7 +513,7 @@ export class SetupEngine extends SimIRacingAction<SetupEngineSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      telemetry: this.sdkController.getCurrentTelemetry(),
+      reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
       colorSourceSvg: enginePowerIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -524,7 +526,7 @@ export class SetupEngine extends SimIRacingAction<SetupEngineSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        telemetry: this.sdkController.getCurrentTelemetry(),
+        reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
         colorSourceSvg: enginePowerIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,
@@ -541,7 +543,7 @@ export class SetupEngine extends SimIRacingAction<SetupEngineSettings> {
     telemetry: TelemetryData | null,
     settings: SetupEngineSettings,
   ): Promise<void> {
-    const memo = telemetryMemoValue(settings, telemetry);
+    const memo = shownValueOf(settings, readingOf(settings.setting, telemetry));
 
     if (memo === null) return;
 
