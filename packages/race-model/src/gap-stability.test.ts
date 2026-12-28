@@ -35,6 +35,21 @@ describe("stepGapStability", () => {
     expect(read(5, [4.52, 4.33, 4.135, 3.762, 3.134, 2.5, 1.994, 1.247]).slice(1)).toEqual(Array(7).fill(true));
   });
 
+  it("starts again on a bad reading that arrives over two frames", () => {
+    const answers = read(60, [...Array<number>(12).fill(2.4), 1.92, 0.95]);
+
+    expect(answers.slice(-2)).toEqual([true, false]);
+  });
+
+  it("starts again after a hole in the readings, however well the next one fits", () => {
+    const side = createGapStabilityState().ahead;
+
+    stepGapStability(side, 2, 100);
+    expect(stepGapStability(side, 2.01, 100.2)).toBe(true);
+    expect(stepGapStability(side, 2.01, 103)).toBe(false);
+    expect(stepGapStability(side, 2.01, 103.2)).toBe(true);
+  });
+
   it("starts again after a missing gap", () => {
     expect(read(5, [2, 2, null, 2, 2])).toEqual([false, true, false, false, true]);
   });
@@ -54,7 +69,7 @@ describe("stepGapStability", () => {
     const side = createGapStabilityState().ahead;
 
     stepGapStability(side, 2, 100);
-    expect(stepGapStability(side, 2, 101)).toBe(true);
+    expect(stepGapStability(side, 2, 100.2)).toBe(true);
     expect(stepGapStability(side, 2, 0)).toBe(false);
     expect(stepGapStability(side, 2, 0.1)).toBe(false);
     expect(stepGapStability(side, 2, 0.2)).toBe(true);

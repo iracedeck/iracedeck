@@ -1405,7 +1405,7 @@ const BOOKKEEPING_AT_REST = {
   minSinceAnnounce: null,
   maxSinceAnnounce: null,
   thresholdArmed: false,
-  stability: { gapSeconds: null, readAt: null, since: null },
+  stability: { gapSeconds: null, readAt: null, since: null, rate: 0 },
 };
 
 describe("diffGaps — full-course caution (issue #1171)", () => {

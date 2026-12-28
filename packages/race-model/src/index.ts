@@ -9,6 +9,8 @@
 export {
   createGapStabilityState,
   GAP_GLITCH_JUMP_S,
+  GAP_MAX_RATE,
+  GAP_READING_MAX_STEP_S,
   GAP_STABLE_SECONDS,
   type GapStabilitySide,
   type GapStabilityState,

@@ -16,6 +16,17 @@
 export const GAP_GLITCH_JUMP_S = 0.5;
 
 /**
+ * The fastest a real gap is expected to move (s per s). Beyond it, the movement
+ * between two readings is not taken as where the gap is going: at 60 readings a
+ * second, noise of a hundredth already reads as most of a second per second, and
+ * a half-second glitch as thirty. A car braking for the pits measured 3.8.
+ */
+export const GAP_MAX_RATE = 5;
+
+/** Readings further apart than this (s) do not follow from each other: a run starts again after a hole. */
+export const GAP_READING_MAX_STEP_S = 0.5;
+
+/**
  * How long (s of session time) a gap must hold before a call may use it. Ten
  * readings at 60 a second are 0.167 s; the bar sits just under that, so
  * rounding in the clock can't cost an eleventh. At 5 a second it is the reading
@@ -31,7 +42,7 @@ export type GapStabilitySide = {
   readAt: number | null;
   /** When the current steady run began; null = no run. */
   since: number | null;
-  /** How fast the gap moved between the last two readings of the run (s per s); 0 = the run has only one. */
+  /** How fast the gap moved between the last two readings of the run (s per s, at most {@link GAP_MAX_RATE}); 0 = the run has only one. */
   rate: number;
 };
 
@@ -54,8 +65,9 @@ export function resetGapStability(side: GapStabilitySide): void {
 
 /**
  * Take one reading of a gap and say whether it has held for
- * {@link GAP_STABLE_SECONDS}. A missing gap ends the run, a jump
- * ({@link GAP_GLITCH_JUMP_S}) or a clock that went back starts a new one, and a
+ * {@link GAP_STABLE_SECONDS}. A missing gap ends the run; a jump
+ * ({@link GAP_GLITCH_JUMP_S}), a hole in the readings
+ * ({@link GAP_READING_MAX_STEP_S}) or a clock that went back starts a new one; a
  * reading of the same positions again changes nothing.
  *
  * @param readAt - When the positions behind the gap were read (session time, s)
@@ -81,8 +93,11 @@ function rateFrom(side: GapStabilitySide, gapSeconds: number | null, readAt: num
   if (gapSeconds === null || side.gapSeconds === null || side.readAt === null || readAt <= side.readAt) return null;
 
   const elapsed = readAt - side.readAt;
+
+  if (elapsed > GAP_READING_MAX_STEP_S) return null;
+
   const moved = gapSeconds - side.gapSeconds;
   const isJump = Math.abs(moved) > GAP_GLITCH_JUMP_S && Math.abs(moved - side.rate * elapsed) > GAP_GLITCH_JUMP_S;
 
-  return isJump ? null : moved / elapsed;
+  return isJump ? null : Math.min(GAP_MAX_RATE, Math.max(-GAP_MAX_RATE, moved / elapsed));
 }

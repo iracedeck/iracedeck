@@ -6,7 +6,7 @@ What is here:
 
 - **The gap between two cars** (`pair-gap.ts`, over `gap-utils.ts`): `readPairGap` for cars on the same lap count, `readRoadGap` for neighbours on the road. A gap is the time since the leader was where the chaser is now, read from the leader's trace; behind a crawling leader it is the chaser's arrival instead.
 - **Which way a gap moves** (`gap-trend.ts`, `lap-rate.ts`): the display trend over the last checkpoints, and the change per lap measured against the same place a lap back.
-- **Whether a gap can be trusted** (`gap-stability.ts`): it has held for a time without a jump.
+- **Whether a gap can be trusted** (`gap-stability.ts`): it has held for a time without a jump or a hole in the readings. A jump is judged against how the gap was moving, up to `GAP_MAX_RATE`, since a real gap can lose half a second between two readings at 5 a second.
 - **The class neighbours in an order** (`resolveClassNeighbors`).
 
 ## Rules
