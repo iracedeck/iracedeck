@@ -1720,6 +1720,7 @@
 {"tick":99683,"time":1470.833,"event":"pitLane.landmarkLearned","data":"54dbc7d2ecde669a"}
 {"tick":99688,"time":1470.917,"event":"pitLane.landmarkLearned","data":"edc0283c50d78d42"}
 {"tick":99822,"time":1473.15,"event":"pitLane.landmarkLearned","data":"94b3bbd83ec223c7"}
+{"tick":99899,"time":1474.433,"event":"pitLane.zoneClipped","data":{"track":{"sim":"iracing","trackId":202,"trackName":"oran gp","trackConfigName":"","trackLength":"2.6011 km","trackLengthM":2601.1,"trackVersion":null},"clip":{"by":"other","subSessionId":0,"sessionNum":0,"carIdx":3,"lap":13,"at":"2026-12-25T12:24:29.417Z"}}}
 {"tick":99936,"time":1475.05,"gaps":{"ahead":null,"behind":{"carIdx":22,"gapSeconds":45.3050428,"lapDelta":0,"trend":"opening"}}}
 {"tick":100236,"time":1480.05,"gaps":{"ahead":null,"behind":{"carIdx":22,"gapSeconds":45.5624299,"lapDelta":0,"trend":"opening"}}}
 {"tick":100349,"time":1481.933,"event":"traffic.rejoin","data":{"verdict":"pack"}}

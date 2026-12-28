@@ -2687,6 +2687,25 @@ const PACE_TAKEN_OUT: TelemetryStep["patch"] = {
   CarDistAhead: null,
 };
 
+/** The opening bracket of the pit entry pace buttons: out on track, past the first lap, nothing in the way. */
+const PACE_OPENING: TelemetryStep = {
+  patch: {
+    IsReplayPlaying: true,
+    IsOnTrack: true,
+    OnPitRoad: false,
+    PlayerCarInPitStall: false,
+    PitstopActive: false,
+    PlayerTrackSurface: TrkLoc.OnTrack,
+    EngineWarnings: 0,
+    dcPitSpeedLimiterToggle: false,
+    Speed: 60,
+    ...PAST_THE_FIRST_LAP,
+    ...PACE_CLEAR_ROAD,
+  },
+  holdMs: AUTO_FUEL_SEED_MS,
+  tick: true,
+};
+
 /**
  * The player past the pit entry of a track whose racing line runs through the
  * approach zone, driven through the TRANSLATOR (issue #2066). Every run teaches
@@ -2708,23 +2727,7 @@ function pitEntryPaceShortcut(
     description: `${description} Apply the "race" session preset first (the drive is laid out on its 2.05 km track), with the mock SDK CONNECTED.`,
     requires: ["sdk-connected", "track-length"],
     telemetrySequence: [
-      {
-        patch: {
-          IsReplayPlaying: true,
-          IsOnTrack: true,
-          OnPitRoad: false,
-          PlayerCarInPitStall: false,
-          PitstopActive: false,
-          PlayerTrackSurface: TrkLoc.OnTrack,
-          EngineWarnings: 0,
-          dcPitSpeedLimiterToggle: false,
-          Speed: 60,
-          ...PAST_THE_FIRST_LAP,
-          ...PACE_CLEAR_ROAD,
-        },
-        holdMs: AUTO_FUEL_SEED_MS,
-        tick: true,
-      },
+      PACE_OPENING,
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
       SEEDED_TICK,
       ...PACE_RIVALS_CLIP,
@@ -2771,6 +2774,23 @@ const PACE_SLOW_EXIT_SHORTCUT = pitEntryPaceShortcut(
   "Drives the TRANSLATOR at a track whose racing line runs through the approach zone: you leave the last corner far below your usual speed, and speed up. Expect NOTHING.",
   pacePass(400, paceSlowExit, PACE_REAL_TIME),
 );
+
+/** The first pass of a visit to a track known from an earlier one (issue #2067): nothing teaches it first. */
+const KNOWN_CLIPPED_TRACK_SHORTCUT: TelemetrySequenceShortcut = {
+  id: "pit-entry-known-track",
+  category: "Pit Lane",
+  label: "Clipped pit entry: first lap at a known track (silent)",
+  description:
+    'Drives the TRANSLATOR at a track known from an earlier visit for a racing line that runs through the approach zone: your first pass at racing speed. Expect NOTHING. Hearing the pit readback means the stored clips were not read. Needs the "race-clipped-pit-entry" session preset and the mock SDK CONNECTED.',
+  requires: ["sdk-connected", "clipped-track"],
+  telemetrySequence: [
+    PACE_OPENING,
+    { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+    SEEDED_TICK,
+    ...pacePass(200, paceUsual, PACE_REAL_TIME),
+  ],
+  teardownSequence: limiterCutTeardownWith(PACE_TAKEN_OUT),
+};
 
 /** The player's place in the #1728 opponent buttons: far enough back that the leader is only the leader. */
 const APPROACH_RACE_POSITION = 5;
@@ -4371,6 +4391,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   PACE_NORMAL_SHORTCUT,
   PACE_TRAFFIC_SHORTCUT,
   PACE_SLOW_EXIT_SHORTCUT,
+  KNOWN_CLIPPED_TRACK_SHORTCUT,
   { id: "pit-approaching", category: "Pit Lane", label: "Approaching", event: "pitLane.approaching", data: {} },
   { id: "pit-entered", category: "Pit Lane", label: "Entered Pit Lane", event: "pitLane.entered", data: {} },
 
