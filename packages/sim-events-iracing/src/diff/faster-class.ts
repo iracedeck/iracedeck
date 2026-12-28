@@ -29,8 +29,8 @@
  *
  * **Once per car.** A car called is not called again until it has passed the
  * player, or has not been within reach for a full lap of the player's class.
- * This is stricter than the measurement's approach id, which already changes
- * when the car drops ten seconds back.
+ * This differs from the measurement's approach id, which changes once the car
+ * is thirty seconds away.
  *
  * **Cars in a group.** A first call covers the whole train behind its car:
  * every closing car within {@link FASTER_CLASS_GROUP_S} of the one ahead of it.

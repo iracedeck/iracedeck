@@ -1,6 +1,6 @@
 /**
  * A car closing on you (issues #1199, #2064, epic #1973): its driver's license
- * and safety rating, said once as the car comes within two seconds on the
+ * and safety rating, said once as the car comes within four seconds on the
  * road in a race, with a warning below 1.95 and the iRating at the end. The
  * translator offers the car (`diff/closing-car.ts`) and goes on offering it
  * while it is near; this family decides whether to say it.
@@ -316,11 +316,11 @@ function lineDue(
 
 const DESCRIPTIONS: Record<ClosingCarLine, string> = {
   readout:
-    "In a race, the nearest car on the road is within two seconds, its driver rated 1.95 or more: your own class on either side, another class only ahead while you catch it; once until it has been away.",
+    "In a race, the nearest car on the road is within four seconds, its driver rated 1.95 or more: your own class on either side, another class only ahead while you catch it; once until it has been away.",
   warning:
-    "In a race, the nearest car on the road is within two seconds, its driver rated below 1.95: your own class on either side, another class only ahead while you catch it; once until it has been away.",
+    "In a race, the nearest car on the road is within four seconds, its driver rated below 1.95: your own class on either side, another class only ahead while you catch it; once until it has been away.",
   class:
-    "In a race, you are catching a car of another class, now within two seconds ahead, and neither closing-car line has said or will say its class; once until it has been away.",
+    "In a race, you are catching a car of another class, now within four seconds ahead, and neither closing-car line has said or will say its class; once until it has been away.",
 };
 
 function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): ScenarioContract {
