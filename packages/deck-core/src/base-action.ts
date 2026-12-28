@@ -287,7 +287,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
       this.onGlobalSettingsUpdated();
       this.refreshAllImages();
 
-      for (const contextId of this.simViews.dials()) this.showViewImage(contextId, this.simViews.redraw(contextId));
+      for (const contextId of this.simViews.dials()) this.simViews.redrawSoon(contextId);
 
       this.refreshDialDecorations();
     });
@@ -937,25 +937,25 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   }
 
   /** Draws a context that has appeared from its view, if it has one. */
-  private async openView(ev: IDeckWillAppearEvent<T>): Promise<void> {
+  private openView(ev: IDeckWillAppearEvent<T>): void {
     const { action } = ev;
     const surface = this.surfaceOf(action);
 
     if (!surface) return;
 
     this.viewContexts.set(action.id, action);
-    await this.sendFirstImage(
+    this.sendFirstImage(
       action,
       this.simViews.open(action.id, surface, this.getContextSettings(action.id) ?? ev.payload.settings),
     );
   }
 
   /** Draws a context with a view for the settings that have just arrived, even ones equal to the last. */
-  private async showReceivedSettings(ev: IDeckDidReceiveSettingsEvent<T>): Promise<void> {
+  private showReceivedSettings(ev: IDeckDidReceiveSettingsEvent<T>): void {
     if (!this.simViews.has(ev.action.id)) return;
 
     this.viewContexts.set(ev.action.id, ev.action);
-    await this.sendFirstImage(
+    this.sendFirstImage(
       ev.action,
       this.simViews.receiveSettings(ev.action.id, this.getContextSettings(ev.action.id) ?? ev.payload.settings),
     );
@@ -975,14 +975,21 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.viewContexts.delete(contextId);
   }
 
-  /** Sends the image of a context that has appeared or has new settings. A rejection reaches the caller. */
-  private async sendFirstImage(action: IDeckActionContext, image: string | null): Promise<void> {
+  /**
+   * Sends the image of a context that has appeared or has new settings. Nobody
+   * waits for it: a send that is slow or fails must not keep the action from
+   * its own work for the event, such as ending a repeat or making the dial's
+   * context.
+   */
+  private sendFirstImage(action: IDeckActionContext, image: string | null): void {
     if (action.isDial()) {
-      if (image !== null) await this.setDialImage(action, image);
-
-      return;
+      this.showViewImage(action.id, image);
+    } else {
+      this.logFailedSend(action.id, this.sendFirstKeyImage(action, image));
     }
+  }
 
+  private async sendFirstKeyImage(action: IDeckActionContext, image: string | null): Promise<void> {
     if (image !== null) this.keepViewImage(action, image);
 
     await action.setTitle("");
@@ -1005,6 +1012,10 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
     const sent = isDial ? this.setDialImage(action, image) : this.updateKeyImage(contextId, image);
 
+    this.logFailedSend(contextId, sent);
+  }
+
+  private logFailedSend(contextId: string, sent: Promise<unknown>): void {
     sent.catch((err: unknown) => {
       this.logger.debug(`Sending the image of context ${contextId} failed: ${String(err)}`);
     });
@@ -1054,7 +1065,8 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.syncTitleTemplateTracking(ev.action.id, settings);
 
     // After the stamp, whose write can add settings the key is drawn with.
-    await Promise.all([stamp, this.openView(ev)]);
+    this.openView(ev);
+    await stamp;
   }
 
   /**
@@ -1170,7 +1182,8 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     }
 
     this.syncTitleTemplateTracking(ev.action.id, settings);
-    await Promise.all([parkedWrites, this.showReceivedSettings(ev)]);
+    this.showReceivedSettings(ev);
+    await parkedWrites;
 
     // A second parked write re-runs only once the first one's write settles,
     // so its change to the record is seen here, not above.

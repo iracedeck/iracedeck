@@ -80,7 +80,7 @@ export interface IBindingDispatcher {
   tapSequence(settingKeys: string[], holdMs?: number): Promise<boolean>;
 
   /** Press and hold a binding from global settings. */
-  hold(actionId: string, settingKey: string): Promise<void>;
+  hold(actionId: string, settingKey: string): Promise<boolean>;
 
   /**
    * Release a previously held binding. Safe to call if nothing is held. A hold
@@ -208,8 +208,9 @@ class BindingDispatcher implements IBindingDispatcher {
    *
    * @param actionId - The action context ID (ev.action.id)
    * @param settingKey - The global settings key
+   * @returns Whether the press went out, whether or not it is still held
    */
-  async hold(actionId: string, settingKey: string): Promise<void> {
+  async hold(actionId: string, settingKey: string): Promise<boolean> {
     // Registered before the first await, so the release this press's key-up
     // sends always finds this hold, never an earlier one (#1693).
     const previous = this.pendingHolds.get(actionId);
@@ -227,12 +228,14 @@ class BindingDispatcher implements IBindingDispatcher {
       // the old one must not stay held (would cause a stuck key/role).
       await this.releaseHeld(actionId);
 
-      await this.pressHold(actionId, settingKey, pending);
+      const isSent = await this.pressHold(actionId, settingKey, pending);
 
       if (pending.released) {
         this.logger.debug("Hold was released while it was pressing; releasing it now");
         await this.releaseHeld(actionId);
       }
+
+      return isSent;
     } finally {
       if (this.pendingHolds.get(actionId) === pending) this.pendingHolds.delete(actionId);
 
@@ -240,11 +243,11 @@ class BindingDispatcher implements IBindingDispatcher {
     }
   }
 
-  /** Press a hold's binding and record it as held when the press went out. */
-  private async pressHold(actionId: string, settingKey: string, pending: PendingHold): Promise<void> {
+  /** Press a hold's binding and record it as held when the press went out, which it answers. */
+  private async pressHold(actionId: string, settingKey: string, pending: PendingHold): Promise<boolean> {
     const binding = this.resolveGlobalBinding(settingKey);
 
-    if (!binding) return;
+    if (!binding) return false;
 
     if (isSimHubBinding(binding)) {
       this.logger.info("Triggering SimHub role (hold)");
@@ -253,7 +256,7 @@ class BindingDispatcher implements IBindingDispatcher {
       if (!isSimHubInitialized()) {
         this.logger.warn("SimHub service not initialized");
 
-        return;
+        return false;
       }
 
       const role = binding.role;
@@ -278,7 +281,7 @@ class BindingDispatcher implements IBindingDispatcher {
         this.heldBindings.set(actionId, { type: "simhub", role });
       }
 
-      return;
+      return started;
     }
 
     const combination = this.toKeyCombination(binding);
@@ -292,6 +295,8 @@ class BindingDispatcher implements IBindingDispatcher {
     } else {
       this.logger.warn("Failed to press key");
     }
+
+    return success;
   }
 
   /**

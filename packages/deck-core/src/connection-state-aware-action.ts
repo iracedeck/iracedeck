@@ -200,7 +200,7 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
    * @param settingKey - The global settings key
    */
   protected async holdBinding(actionId: string, settingKey: string): Promise<void> {
-    return getBindingDispatcher().hold(actionId, settingKey);
+    await getBindingDispatcher().hold(actionId, settingKey);
   }
 
   /**

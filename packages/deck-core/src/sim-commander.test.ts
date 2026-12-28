@@ -22,7 +22,7 @@ import {
 
 const dispatcher = vi.hoisted(() => ({
   tap: vi.fn<(key: string) => Promise<boolean>>(),
-  hold: vi.fn<(id: string, key: string) => Promise<void>>(),
+  hold: vi.fn<(id: string, key: string) => Promise<boolean>>(),
   release: vi.fn<(id: string) => Promise<void>>(),
   isConfigured: vi.fn<(key: string) => boolean>(),
 }));
@@ -45,7 +45,7 @@ function tableWith(routes: Partial<SimRouteTable> = {}): SimRouteTable {
 beforeEach(() => {
   vi.resetAllMocks();
   dispatcher.tap.mockResolvedValue(true);
-  dispatcher.hold.mockResolvedValue(undefined);
+  dispatcher.hold.mockResolvedValue(true);
   dispatcher.release.mockResolvedValue(undefined);
   dispatcher.isConfigured.mockReturnValue(true);
 });
@@ -110,8 +110,8 @@ describe("createRoutedCommander", () => {
     expect(dispatcher.release).toHaveBeenCalledWith("key-1");
   });
 
-  it("says a hold with nothing bound was not sent", async () => {
-    dispatcher.isConfigured.mockReturnValue(false);
+  it("says a hold whose press did not go out was not sent", async () => {
+    dispatcher.hold.mockResolvedValue(false);
 
     expect(await commander.send(UP, { origin, press: "hold" })).toBe("not-sent");
   });

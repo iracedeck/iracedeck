@@ -120,6 +120,8 @@ interface OpenView {
   watchedState: SimState | null;
   /** What was drawn last; `null` until something was. */
   drawn: { readonly shown: unknown; readonly look: KeyLook | DialLook } | null;
+  /** Whether the next drawing goes out even if it shows the same. */
+  mustDraw: boolean;
   /** While `true` a drawing is coming anyway, so a change in `local` asks for none of its own. */
   isSettling: boolean;
   /** Whether the last run failed, so that one that keeps failing warns once. */
@@ -156,6 +158,7 @@ export class SimViews {
       watched: null,
       watchedState: null,
       drawn: null,
+      mustDraw: false,
       isSettling: false,
       hasFailed: false,
     };
@@ -204,6 +207,16 @@ export class SimViews {
     const view = this.views.get(contextId);
 
     return view ? this.draw(view, "always") : null;
+  }
+
+  /** The same within the limit on drawing, sent as a change of the state's is. */
+  redrawSoon(contextId: string): void {
+    const view = this.views.get(contextId);
+
+    if (!view) return;
+
+    view.mustDraw = true;
+    this.schedule(view);
   }
 
   /** Something the look depends on may have changed outside the state: checks it within the limit on drawing. */
@@ -263,7 +276,7 @@ export class SimViews {
   }
 
   private showIfChanged(view: OpenView): void {
-    const image = this.draw(view, "if-changed");
+    const image = this.draw(view, view.mustDraw ? "always" : "if-changed");
 
     if (image !== null) this.options.show(view.contextId, image);
   }
@@ -301,6 +314,8 @@ export class SimViews {
   /** The image, or `null` when nothing it shows has changed or it can't be drawn. */
   private draw(view: OpenView, when: "always" | "if-changed"): string | null {
     const noted = new NotedState(getSimState());
+
+    if (when === "always") view.mustDraw = false;
 
     try {
       const { surface, settings } = view;

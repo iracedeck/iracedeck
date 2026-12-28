@@ -528,10 +528,38 @@ describe("a dial drawn from a view", () => {
     await update({ tractionControl1: 6 });
     await receive(action, dial, {});
     settingsListeners.at(-1)!();
+    await vi.advanceTimersByTimeAsync(100);
 
     expect(dial.images.map(shownOf)).toEqual([{ value: 5 }, { value: 6 }, { value: 6 }, { value: 6 }]);
     expect(new Set(seen)).toEqual(new Set([SD_PLUS_STRIP_CANVAS]));
     expect(view).not.toHaveBeenCalled();
+  });
+
+  it("is drawn at most ten times a second for plugin-wide settings, the last one included", async () => {
+    const dial = device("d", SD_PLUS_STRIP_CANVAS);
+
+    await appear(new ViewAction({ dial: dialView() }), dial);
+    dial.images.length = 0;
+
+    for (let change = 0; change < 20; change++) {
+      settingsListeners.at(-1)!();
+      await vi.advanceTimersByTimeAsync(10);
+    }
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(dial.images).toHaveLength(3);
+  });
+
+  it("does not keep the action waiting for a first image that is slow or fails", async () => {
+    const dial = device("d", SD_PLUS_STRIP_CANVAS);
+    const action = new ViewAction({ dial: dialView() });
+    const send = vi.spyOn(dial.context, "setDialCanvas");
+
+    send.mockRejectedValueOnce(new Error("gone"));
+    await expect(appear(action, dial)).resolves.toBeUndefined();
+
+    send.mockReturnValueOnce(new Promise(() => {}));
+    await expect(receive(action, dial, {})).resolves.toBeUndefined();
   });
 
   it("is left to the action when that has a view for its keys alone", async () => {

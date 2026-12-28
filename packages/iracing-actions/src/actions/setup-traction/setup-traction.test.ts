@@ -309,6 +309,20 @@ describe("SetupTraction", () => {
       ]);
     });
 
+    it("stops for new settings though the title is slow to send", async () => {
+      const held = fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase", keyStyle: "split" });
+      const changed = fakeEvent("action-1", { setting: "tc-slot-2", direction: "increase", keyStyle: "split" });
+
+      await action.onWillAppear(held as any);
+      await action.onKeyDown(held as any);
+      changed.action.setTitle.mockReturnValue(new Promise(() => {}));
+      await action.onDidReceiveSettings(changed as any);
+      deck.tap.mockClear();
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(deck.tap).not.toHaveBeenCalled();
+    });
+
     it("does not arm repeat for a legacy-style key", async () => {
       await action.onKeyDown(
         fakeEvent("action-1", { setting: "tc-slot-1", direction: "increase", keyStyle: "legacy" }) as any,

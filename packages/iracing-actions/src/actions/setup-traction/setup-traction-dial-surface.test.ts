@@ -272,6 +272,17 @@ describe("SetupTraction dial surface", () => {
     });
   });
 
+  it("turns although its first image could not be sent", async () => {
+    const ctx = dialContext("dial-1");
+    const settings = dialSettings({ setting: "tc-slot-1" });
+
+    ctx.setDialCanvas.mockRejectedValueOnce(new Error("socket closed"));
+    await appear(ctx, settings);
+    await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+
+    expect(deck.tap).toHaveBeenCalledWith("setupTractionTcSlot1Increase");
+  });
+
   describe("press gestures", () => {
     it("fires the press action on a short press (toggle TC by default)", async () => {
       const ctx = dialContext("p1");

@@ -82,12 +82,7 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     if (press === "hold") {
       if (!isStillWanted()) return "not-sent";
 
-      const isBound = getBindingDispatcher().isConfigured(binding);
-
-      // Asked for even with nothing bound: the dispatcher's log says what was missing.
-      await getBindingDispatcher().hold(origin.contextId, binding);
-
-      return isBound ? "sent" : "not-sent";
+      return (await getBindingDispatcher().hold(origin.contextId, binding)) ? "sent" : "not-sent";
     }
 
     let sent = 0;

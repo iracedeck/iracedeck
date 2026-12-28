@@ -141,7 +141,7 @@ export class LiveDeck {
     const { sdk, controller } = initializeSDK();
 
     readsFrom(sdk, this.tape);
-    initializeSimEventsIracing(getEventBus(), controller, silentLogger);
+    initializeSimEventsIracing(getEventBus(), controller, silentLogger, { onStepError: "rethrow" });
     initializeSimState(createIracingStateSource(silentLogger));
     initializeSimCommander(createIracingCommander(silentLogger));
     await this.options.advance(0);
