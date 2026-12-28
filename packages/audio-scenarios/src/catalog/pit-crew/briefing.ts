@@ -19,18 +19,19 @@
  * since closer than that they can see it. A line left with nothing but "Car
  * ahead" is not spoken.
  *
- * **It is background talk.** Queueable, cuts nothing, and the lightest band
- * there is, since a line can take ten seconds and a call that can't wait has to
- * get past it. No `family`: that would let a gap call throw a briefing away, and
+ * **It is background talk.** Queueable, cuts nothing, and lighter than the other
+ * background lines ({@link BRIEFING_WEIGHT}), since a line can take ten seconds
+ * and a call that can't wait has to get past it. No `family`: that would let a gap call throw a briefing away, and
  * one briefing the other.
  *
  * The moment is asked in `where:` and again as the line is spoken, also after a
  * cut (`readmit`): the player racing cleanly, no caution, and the car still the
- * neighbor on that side.
+ * neighbor on that side and racing itself.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { BRIEFING_CALLOUTS, type CalloutIdOf } from "@iracedeck/callout-settings";
 import type { ClassNeighborOffered, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
+import type { RacingClassNeighbors } from "@iracedeck/race-model";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
@@ -55,6 +56,12 @@ const BRIEFING_GROUP = "briefing";
 /** How long a line may wait, or come back after a cut. The car still being the neighbor is what keeps it true. */
 export const BRIEFING_MAX_QUEUE_WAIT_MS = 30_000;
 
+/**
+ * Just under the other background lines: the lap time and the position wait only
+ * eight seconds, so a briefing in the queue must not play before them.
+ */
+export const BRIEFING_WEIGHT: number = WEIGHT.CHATTER - 1;
+
 /** Quiet time on one side before another car is briefed there. */
 export const BRIEFING_COOLDOWN_MS = 30_000;
 
@@ -72,8 +79,16 @@ export function resolveBriefingLaps(raw: unknown): number {
   return Math.min(20, Math.max(1, Math.round(laps)));
 }
 
+/**
+ * Resolver the plugin wires to `getRacingClassNeighbors()`: `null` when the
+ * player is not racing, `undefined` when nobody can say (the scenario harness),
+ * where the event is taken at its word.
+ */
+export type RacingClassNeighborsResolver = () => RacingClassNeighbors | null | undefined;
+
 /** The live reads of the family. */
 export type BriefingDeps = CleanRacingDeps & {
+  getRacingClassNeighbors: RacingClassNeighborsResolver;
   getLiveGaps: LiveGapsResolver;
   getSessionClass: () => SessionClass | null;
   /** How many laps pass between two briefings on the same car. */
@@ -95,10 +110,15 @@ type Told = { license: boolean; irating: boolean; gap: boolean };
 
 let toldBy = new WeakMap<ClassNeighborOffered, Told>();
 
-/** @internal Exported for test isolation only. */
-export function _resetBriefings(): void {
+/** Forgets the last briefings: the cars are others from here on, or the race begins anew. */
+export function forgetBriefings(): void {
   lastBriefing.ahead = null;
   lastBriefing.behind = null;
+}
+
+/** @internal Exported for test isolation only. */
+export function _resetBriefings(): void {
+  forgetBriefings();
   toldBy = new WeakMap();
 }
 
@@ -127,15 +147,11 @@ function isDue(offer: ClassNeighborOffered, now: number, everyLaps: number): boo
   return offer.lapsCompleted - last.lapsCompleted >= everyLaps;
 }
 
-/**
- * Whether the car is still the neighbor on its side. With no live gaps (the
- * scenario harness, a test) nobody can say, and the event is taken at its word;
- * a player who has stopped racing is refused by the moment.
- */
-function isStillNeighbor(offer: ClassNeighborOffered, getLiveGaps: LiveGapsResolver): boolean {
-  const live = getLiveGaps();
+/** Whether the car is still the neighbor on its side and racing: it may have pitted while the line waited. */
+function isStillNeighbor(offer: ClassNeighborOffered, { getRacingClassNeighbors }: BriefingDeps): boolean {
+  const now = getRacingClassNeighbors();
 
-  return live === null || live[offer.side]?.carIdx === offer.carIdx;
+  return now === undefined || now?.[offer.side] === offer.carIdx;
 }
 
 /** The gap the line tells, or null when it can't be read or isn't worth telling. */
@@ -280,13 +296,13 @@ function recordTold(ctx: ScenarioContext, offer: ClassNeighborOffered, deps: Bri
   const { carIdx, driver } = offer;
   const gap = ctx.vars[GAP_SECOND_VAR] ? gapToTell(offer, ctx.now, deps) : null;
   const told: Told = {
-    // A license nobody knows is no part of the line; one the voice has no clip for was left out.
-    license: Boolean(ctx.vars[SAFETY_RATING_VAR] && (driver?.licenseClass === null || ctx.vars[LICENSE_VAR])),
+    // The record holds the two as one, so a voice that says only one of them has told what it tells.
+    license: Boolean(ctx.vars[SAFETY_RATING_VAR] || ctx.vars[LICENSE_VAR]),
     irating: Boolean(ctx.vars[IRATING_VAR]),
     gap: gap !== null,
   };
 
-  if (!ctx.vars[SAFETY_RATING_VAR] && !ctx.vars[LICENSE_VAR] && !told.irating && !told.gap) return false;
+  if (!told.license && !told.irating && !told.gap) return false;
 
   toldBy.set(offer, told);
   recordSaid(
@@ -312,7 +328,7 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
-    weight: WEIGHT.CHATTER,
+    weight: BRIEFING_WEIGHT,
     interrupt: false,
     queueable: true,
     maxQueueWaitMs: BRIEFING_MAX_QUEUE_WAIT_MS,
@@ -339,7 +355,7 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
         // An imperative fire has no car to check or to remember.
         if (offer === null) return true;
 
-        if (!cleanRacingAllows(deps) || !isStillNeighbor(offer, deps.getLiveGaps)) return false;
+        if (!cleanRacingAllows(deps) || !isStillNeighbor(offer, deps)) return false;
 
         if (!isDue(offer, ctx.now, deps.getBriefingLaps()) || !recordTold(ctx, offer, deps)) return false;
 
@@ -367,7 +383,7 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
         if (wasHeard) keepSaid(ctx.event);
 
         // Said again from the start, so this is when it is heard.
-        return cleanRacingAllows(deps) && isStillNeighbor(offer, deps.getLiveGaps) && recordTold(ctx, offer, deps);
+        return cleanRacingAllows(deps) && isStillNeighbor(offer, deps) && recordTold(ctx, offer, deps);
       },
       release: (event) => {
         const offer = offerOf({ event });

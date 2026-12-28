@@ -141,6 +141,8 @@ import { registerBackgroundTestPauseStop } from "./background-test.js";
 import {
   BRIEFING_DEFAULT_LAPS,
   buildBriefingContracts,
+  forgetBriefings,
+  type RacingClassNeighborsResolver,
   registerBriefingVocabulary,
   SCENARIO_ID_TO_BRIEFING_ID,
 } from "./briefing.js";
@@ -387,6 +389,7 @@ export {
   BRIEFING_SCENARIO_IDS,
   type BriefingCalloutId,
   buildBriefingContracts,
+  forgetBriefings,
   registerBriefingVocabulary,
   resolveBriefingLaps,
   SCENARIO_ID_TO_BRIEFING_ID,
@@ -1143,6 +1146,10 @@ export type PitCrewDeps = {
   // time where the car is now. Default `() => undefined`: nobody can say, so
   // the event is taken at its word, as in the harness.
   getRoadNeighbors?: RoadNeighborsResolver;
+  // The class neighbors that are racing now (issue #1117). Plugins wire
+  // `getRacingClassNeighbors()` from the translator; a briefing asks it at speak
+  // time whether its car is still one. Default as `getRoadNeighbors`.
+  getRacingClassNeighbors?: RacingClassNeighborsResolver;
   // One car's number as the session spells it (issue #1172). Plugins wire
   // `getCarNumber()` from the translator, through the SDK's own session-info
   // reader; the gap callouts ask it at speak time for the car their event
@@ -1330,6 +1337,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getBriefingLaps: () => BRIEFING_DEFAULT_LAPS,
   getGapAlertThresholdSeconds: () => 1,
   getRoadNeighbors: () => undefined,
+  getRacingClassNeighbors: () => undefined,
   getCarNumber: () => null,
   getPaceLineup: () => null,
   getUnderFullCourseCaution: () => false,
@@ -1875,6 +1883,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // The briefing on the class neighbors (issue #1117): one line and one opt-in
   // per side. No `family`, so the two never cut each other.
   const briefingDeps = {
+    getRacingClassNeighbors: d.getRacingClassNeighbors,
     getLiveGaps: d.getLiveGaps,
     getSessionClass: d.getSessionClass,
     getRaceFinishedFired: d.getRaceFinishedFired,
@@ -1885,6 +1894,9 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   };
 
   registerBriefingVocabulary(engine, briefingDeps);
+  // The cars are others in a new session, and a race started again begins anew.
+  bus.subscribe("session.changed", forgetBriefings);
+  bus.subscribe("position.startSettled", forgetBriefings);
 
   for (const c of buildBriefingContracts(briefingDeps)) {
     engine.defineContract(

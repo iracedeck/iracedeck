@@ -4,6 +4,7 @@ import {
   type ClassNeighborReading,
   createClassNeighborsState,
   isCarCrawling,
+  NEIGHBOR_LAP_OFFER_DELAY_SECONDS,
   NEIGHBOR_SETTLE_SECONDS,
   pauseClassNeighbors,
   stepClassNeighbors,
@@ -64,6 +65,23 @@ describe.each([60, 5])("the class neighbors read %i times a second", (rate) => {
     ]);
   });
 
+  it("offers a lap a few seconds after it is done, so the news of the lap itself comes first", () => {
+    const { read } = race(rate);
+
+    read(0, 90, 7);
+    expect(read(90, 120, 7)[0].t).toBeCloseTo(100 + NEIGHBOR_LAP_OFFER_DELAY_SECONDS, 0);
+  });
+
+  it("knows which neighbors are racing now, and nobody during a break", () => {
+    const { state, read } = race(rate);
+
+    expect(state.racing).toBeNull();
+    read(0, 1, 7, { carIdx: 8, isRacing: false });
+    expect(state.racing).toEqual({ ahead: 7, behind: null });
+    pauseClassNeighbors(state);
+    expect(state.racing).toBeNull();
+  });
+
   it("says nothing of a car that took the place for a moment, nor of the one it was taken from", () => {
     const { read } = race(rate);
 
@@ -117,6 +135,32 @@ describe("the clock", () => {
     // The same car is new in a restarted session, whose laps count from the start.
     expect(read(0)).toEqual([]);
     expect(read(5)).toMatchObject([{ reason: "new" }]);
+  });
+});
+
+describe("a race started again", () => {
+  const read = (state: ReturnType<typeof createClassNeighborsState>, laps: number, from: number) => {
+    const reasons = [];
+
+    for (let t = from; t < from + 20; t++) {
+      const cars = { ahead: { carIdx: 7, isRacing: true }, behind: null };
+
+      reasons.push(...stepClassNeighbors(state, cars, laps, t).map((m) => m.reason));
+    }
+
+    return reasons;
+  };
+
+  // The caller pauses until the new race is under way, so the first reading comes after the break.
+  it.each([
+    ["the clock goes back", 100, 11],
+    ["the clock runs on and the laps go back", 5000, 1],
+  ])("makes the same car new when %s", (_name, from, laps) => {
+    const state = createClassNeighborsState();
+
+    expect(read(state, 11, 2000)).toEqual(["new"]);
+    pauseClassNeighbors(state);
+    expect(read(state, laps, from)).toEqual(["new"]);
   });
 });
 

@@ -16,6 +16,7 @@ import {
 import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { WEIGHT } from "../../dsl.js";
 import { _resetAudioScenarios, type AudioAssetsManifest, initializeAudioScenarios } from "../../interpreter.js";
 import {
   _resetBriefings,
@@ -24,9 +25,12 @@ import {
   BRIEFING_DRAWS,
   BRIEFING_MAX_QUEUE_WAIT_MS,
   BRIEFING_SCENARIO_IDS,
+  BRIEFING_WEIGHT,
   type BriefingDeps,
   buildBriefingContracts,
   firstNameSlug,
+  forgetBriefings,
+  type RacingClassNeighborsResolver,
   readBriefingDebugState,
   registerBriefingVocabulary,
   resolveBriefingLaps,
@@ -50,6 +54,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-ambient-pit.mp3",
     "test/blocker.mp3",
     "test/spotter.mp3",
+    "test/lap-time.mp3",
   ],
   ambientLoop: "sfx/IRD-ambient-pit.mp3",
   ticks: { open: "sfx/IRD-tick-open.mp3", close: "sfx/IRD-tick-close.mp3" },
@@ -115,6 +120,7 @@ describe("the briefing lines", () => {
   let audio: FakeAudio;
   let bus: IEventBus;
   let gaps: ReturnType<LiveGapsResolver>;
+  let racing: ReturnType<RacingClassNeighborsResolver>;
   let gate: ReturnType<BriefingDeps["getOvertakeGate"]>;
   let isUnderCaution: boolean;
   let isRaceFinished: boolean;
@@ -153,6 +159,7 @@ describe("the briefing lines", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     gaps = null;
+    racing = undefined;
     gate = PERMISSIVE_OVERTAKE_GATE;
     isUnderCaution = false;
     isRaceFinished = false;
@@ -163,6 +170,7 @@ describe("the briefing lines", () => {
 
     const engine = initializeAudioScenarios(bus, audio, manifest, silentLogger, () => VOICE);
     const deps: BriefingDeps = {
+      getRacingClassNeighbors: () => racing,
       getLiveGaps: () => gaps,
       getSessionClass: () => ({ category: isRace ? "race" : "practice", soloQualifying: false, testing: false }),
       getRaceFinishedFired: () => isRaceFinished,
@@ -181,6 +189,13 @@ describe("the briefing lines", () => {
     const other = { channel: AudioChannel.Voice, bus: contracts[0].bus, base: "", frame: null };
 
     engine.defineScenario({ ...other, id: "test.blocker", sequence: [{ clip: "test/blocker.mp3" }] } as never);
+    engine.defineScenario({
+      ...other,
+      id: "test.lapTime",
+      weight: WEIGHT.CHATTER,
+      queueable: true,
+      sequence: [{ clip: "test/lap-time.mp3" }],
+    } as never);
     engine.defineScenario({
       ...other,
       id: "test.spotter",
@@ -288,6 +303,16 @@ describe("the briefing lines", () => {
     });
   });
 
+  it.each([
+    ["license", "safety-rating/32"],
+    ["safety-rating", "driver-rating/license-b"],
+  ])("does not repeat the one rating of a voice without the %s clips", (missing, only) => {
+    dropClip(missing === "license" ? "license-" : "safety-rating/");
+    expect(say(offer())).toContain(only);
+    wait(60_000);
+    expect(say(offer({ lapsCompleted: 8 }))).not.toContain(only);
+  });
+
   describe("when a line is due", () => {
     it("comes back about the same car after the laps set, not before", () => {
       say(offer());
@@ -323,6 +348,14 @@ describe("the briefing lines", () => {
       expect(say(offer({ lapsCompleted: 1 }))).not.toEqual([]);
     });
 
+    it("starts over when the cars are forgotten", () => {
+      say(offer());
+      wait(60_000);
+      forgetBriefings();
+
+      expect(say(offer())).not.toEqual([]);
+    });
+
     it.each<[string, () => void]>([
       ["outside a race", () => (isRace = false)],
       ["after the finish", () => (isRaceFinished = true)],
@@ -336,16 +369,37 @@ describe("the briefing lines", () => {
   });
 
   describe("behind another line", () => {
-    it("waits for the radio, and is dropped once the car is no longer the neighbor", () => {
+    it("waits for the radio, and is dropped once the car is no longer the neighbor or not racing", () => {
       fire("test.blocker");
       publish(offer());
       expect(heard()).toEqual(expect.arrayContaining(["test/blocker", "driver-rating/car-ahead"]));
 
       fire("test.blocker");
       publish(offer({ side: "behind", carIdx: 8 }));
-      gaps = { ahead: null, behind: { carIdx: 9, gapSeconds: 2, lapDelta: 0, trend: null } } as never;
+      racing = { ahead: null, behind: 9 };
+      expect(heard()).toEqual(["test/blocker"]);
+
+      fire("test.blocker");
+      publish(offer({ side: "behind", carIdx: 8 }));
+      racing = { ahead: null, behind: null };
+      expect(heard()).toEqual(["test/blocker"]);
+
+      fire("test.blocker");
+      publish(offer({ side: "behind", carIdx: 8 }));
+      racing = null;
       expect(heard()).toEqual(["test/blocker"]);
       expect(readBriefingDebugState().behind).toBeNull();
+    });
+
+    it("lets the other background lines go first", () => {
+      fire("test.blocker");
+      publish(offer());
+      fire("test.lapTime");
+
+      const said = heard();
+
+      expect(said.slice(0, 3)).toEqual(["test/blocker", "test/lap-time", "driver-rating/car-ahead"]);
+      expect(BRIEFING_WEIGHT).toBeLessThan(WEIGHT.CHATTER);
     });
 
     it("is dropped when it waited too long", () => {

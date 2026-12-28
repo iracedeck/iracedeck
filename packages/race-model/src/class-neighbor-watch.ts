@@ -17,6 +17,12 @@ import { GAP_ETA_LEADER_CRAWL_MPS, GAP_RATE_WINDOW_S } from "./pair-gap.js";
 /** How long (s of session time) a car must be the neighbor, and racing, before it counts as settled. */
 export const NEIGHBOR_SETTLE_SECONDS = 5;
 
+/**
+ * How long (s of session time) after a lap is done it is offered. The lap time
+ * and the position it brought are news of the finished lap and come first.
+ */
+export const NEIGHBOR_LAP_OFFER_DELAY_SECONDS = 8;
+
 /** The class neighbor on one side now. */
 export type ClassNeighborReading = {
   carIdx: number;
@@ -33,6 +39,9 @@ export type ClassNeighborMoment = {
   lapsCompleted: number;
 };
 
+/** The class neighbors that are racing now, by car; null = none on that side. */
+export type RacingClassNeighbors = { ahead: number | null; behind: number | null };
+
 type NeighborWatchSide = {
   carIdx: number | null;
   /** When it became the neighbor, or was racing again (session time, s); null = not racing. */
@@ -47,14 +56,18 @@ type NeighborWatchSide = {
 export type ClassNeighborsState = {
   ahead: NeighborWatchSide;
   behind: NeighborWatchSide;
+  /** The laps the player has completed and when that was first read; null = nothing read yet. */
+  lap: { completed: number; since: number } | null;
   readAt: number | null;
+  /** The neighbors at the last reading, those that were racing; null = the player is not. */
+  racing: RacingClassNeighbors | null;
 };
 
 /** Nobody seen yet. */
 export function createClassNeighborsState(): ClassNeighborsState {
   const side = (): NeighborWatchSide => ({ carIdx: null, since: null, settledCarIdx: null, offeredLaps: 0 });
 
-  return { ahead: side(), behind: side(), readAt: null };
+  return { ahead: side(), behind: side(), lap: null, readAt: null, racing: null };
 }
 
 /**
@@ -64,7 +77,7 @@ export function createClassNeighborsState(): ClassNeighborsState {
 export function pauseClassNeighbors(state: ClassNeighborsState): void {
   state.ahead.since = null;
   state.behind.since = null;
-  state.readAt = null;
+  state.racing = null;
 }
 
 /**
@@ -79,26 +92,34 @@ export function stepClassNeighbors(
   playerProgress: number,
   readAt: number,
 ): ClassNeighborMoment[] {
-  // The clock goes back when a session is restarted.
-  if (state.readAt !== null && readAt < state.readAt) {
-    pauseClassNeighbors(state);
-    state.ahead.settledCarIdx = null;
-    state.behind.settledCarIdx = null;
+  const lapsCompleted = Math.floor(playerProgress);
+
+  // Both go back when a race is started again, in the same session too.
+  if ((state.readAt !== null && readAt < state.readAt) || (state.lap !== null && lapsCompleted < state.lap.completed)) {
+    Object.assign(state, createClassNeighborsState());
   }
 
-  const lapsCompleted = Math.floor(playerProgress);
+  if (state.lap?.completed !== lapsCompleted) state.lap = { completed: lapsCompleted, since: readAt };
+
+  const isLapDue = readAt - state.lap.since >= NEIGHBOR_LAP_OFFER_DELAY_SECONDS;
 
   state.readAt = readAt;
 
   const moments: ClassNeighborMoment[] = [];
 
   for (const side of ["ahead", "behind"] as const) {
-    const reason = stepSide(state[side], neighbors[side], readAt, lapsCompleted);
+    const reason = stepSide(state[side], neighbors[side], readAt, lapsCompleted, isLapDue);
 
     if (reason !== null) moments.push({ side, carIdx: neighbors[side]!.carIdx, reason, lapsCompleted });
   }
 
+  state.racing = { ahead: racingCar(neighbors.ahead), behind: racingCar(neighbors.behind) };
+
   return moments;
+}
+
+function racingCar(car: ClassNeighborReading | null): number | null {
+  return car?.isRacing ? car.carIdx : null;
 }
 
 function stepSide(
@@ -106,6 +127,7 @@ function stepSide(
   car: ClassNeighborReading | null,
   readAt: number,
   lapsCompleted: number,
+  isLapDue: boolean,
 ): ClassNeighborMoment["reason"] | null {
   if (car === null || car.carIdx !== side.carIdx || !car.isRacing) side.since = null;
 
@@ -119,7 +141,7 @@ function stepSide(
 
   const isNew = side.settledCarIdx !== car.carIdx;
 
-  if (!isNew && lapsCompleted <= side.offeredLaps) return null;
+  if (!isNew && (!isLapDue || lapsCompleted <= side.offeredLaps)) return null;
 
   side.settledCarIdx = car.carIdx;
   side.offeredLaps = lapsCompleted;

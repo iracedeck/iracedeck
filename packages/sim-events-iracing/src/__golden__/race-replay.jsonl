@@ -458,9 +458,9 @@
 {"tick":47289,"time":597.6,"event":"race.lapsRemaining.crossed","data":{"count":10,"atHalfway":false}}
 {"tick":47469,"time":600.6,"event":"lap.completed","data":{"lap":5,"sessionType":"race","lapsRemaining":10,"timeRemaining":85799.4,"position":1,"previousPosition":1,"classPosition":1,"previousClassPosition":1,"isMultiClass":false,"lapsSincePositionChange":2,"isOutLap":true,"lapTime":100.81666,"isBest":false,"isFirstValid":false}}
 {"tick":47514,"time":601.35,"gaps":{"ahead":null,"behind":{"carIdx":13,"gapSeconds":1.09287593,"lapDelta":0,"trend":"opening"}}}
-{"tick":47520,"time":601.45,"event":"classNeighbor.offered","data":{"side":"behind","carIdx":13,"reason":"lap","lapsCompleted":5,"gapSeconds":1.09225306,"trend":null,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2150},"driverFirstName":"Driver"}}
 {"tick":47529,"time":601.6,"event":"closingCar.entered","data":{"side":"behind","carIdx":13,"approachId":268,"isOwnClass":true,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2150},"gapSeconds":1.09121966}}
 {"tick":47696,"time":604.383,"event":"pitLane.landmarkLearned","data":"a216f17142c949db"}
+{"tick":47770,"time":605.617,"event":"classNeighbor.offered","data":{"side":"behind","carIdx":13,"reason":"lap","lapsCompleted":5,"gapSeconds":1.15144182,"trend":null,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2150},"driverFirstName":"Driver"}}
 {"tick":47814,"time":606.35,"gaps":{"ahead":null,"behind":{"carIdx":13,"gapSeconds":1.18025012,"lapDelta":0,"trend":"opening"}}}
 {"tick":47830,"time":606.617,"event":"closingCar.entered","data":{"side":"behind","carIdx":13,"approachId":268,"isOwnClass":true,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2150},"gapSeconds":1.18406693}}
 {"tick":47842,"time":606.817,"event":"opponentPit.entered","data":{"relation":"nearby","carIdx":9,"position":3,"isMultiClass":false}}
@@ -829,7 +829,6 @@
 {"tick":65059,"time":893.767,"event":"pitLane.landmarkLearned","data":"c27e409fd5d7168c"}
 {"tick":65079,"time":894.1,"event":"pitLane.landmarkLearned","data":"0c4a27d72b5e70a9"}
 {"tick":65083,"time":894.167,"event":"lap.started","data":{"lap":9}}
-{"tick":65083,"time":894.167,"event":"classNeighbor.offered","data":{"side":"behind","carIdx":10,"reason":"lap","lapsCompleted":8,"gapSeconds":13.3763004,"trend":null,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2000},"driverFirstName":"Driver"}}
 {"tick":65117,"time":894.733,"event":"closingCar.entered","data":{"side":"behind","carIdx":13,"approachId":104,"isOwnClass":false,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2150},"gapSeconds":0.107050585}}
 {"tick":65134,"time":895.017,"gaps":{"ahead":{"carIdx":22,"gapSeconds":10.0056346,"lapDelta":0,"trend":null},"behind":{"carIdx":10,"gapSeconds":13.5216821,"lapDelta":0,"trend":"opening"}}}
 {"tick":65188,"time":895.917,"event":"pitLane.landmarkLearned","data":"800393401e17ab16"}
@@ -859,6 +858,7 @@
 {"tick":66590,"time":919.283,"event":"closingCar.entered","data":{"side":"ahead","carIdx":27,"approachId":205,"isOwnClass":false,"isClosing":true,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2850},"gapSeconds":0.247181261}}
 {"tick":66624,"time":919.85,"event":"closingCar.entered","data":{"side":"behind","carIdx":13,"approachId":104,"isOwnClass":false,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2150},"gapSeconds":1.03006593}}
 {"tick":66634,"time":920.017,"gaps":{"ahead":null,"behind":{"carIdx":10,"gapSeconds":15.0058882,"lapDelta":0,"trend":null}}}
+{"tick":66679,"time":920.767,"event":"classNeighbor.offered","data":{"side":"behind","carIdx":10,"reason":"lap","lapsCompleted":8,"gapSeconds":15.0217827,"trend":null,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2000},"driverFirstName":"Driver"}}
 {"tick":66683,"time":920.833,"event":"pitLane.landmarkLearned","data":"54f52582da8c30cd"}
 {"tick":66700,"time":921.117,"event":"closingCar.entered","data":{"side":"behind","carIdx":27,"approachId":205,"isOwnClass":false,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2850},"gapSeconds":0.162188785}}
 {"tick":66706,"time":921.217,"event":"pitLane.landmarkLearned","data":"28542686f64afe26"}
@@ -917,7 +917,6 @@
 {"tick":69321,"time":964.8,"event":"closingCar.entered","data":{"side":"behind","carIdx":4,"approachId":207,"isOwnClass":true,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":1700},"gapSeconds":1.06946302}}
 {"tick":69334,"time":965.017,"gaps":{"ahead":null,"behind":{"carIdx":10,"gapSeconds":19.1473714,"lapDelta":0,"trend":"opening"}}}
 {"tick":69342,"time":965.15,"event":"lap.started","data":{"lap":10}}
-{"tick":69342,"time":965.15,"event":"classNeighbor.offered","data":{"side":"behind","carIdx":10,"reason":"lap","lapsCompleted":9,"gapSeconds":19.1612251,"trend":null,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2000},"driverFirstName":"Driver"}}
 {"tick":69519,"time":968.1,"event":"pitLane.landmarkLearned","data":"6bb9b7a9656baa7b"}
 {"tick":69522,"time":968.15,"event":"position.changed","data":{"lap":9,"position":1,"previousPosition":2,"classPosition":1,"previousClassPosition":2,"isMultiClass":true}}
 {"tick":69522,"time":968.15,"event":"lap.completed","data":{"lap":9,"sessionType":"race","lapsRemaining":6,"timeRemaining":85431.85,"position":1,"previousPosition":2,"classPosition":1,"previousClassPosition":2,"isMultiClass":true,"lapsSincePositionChange":0,"lapTime":70.9833288,"isBest":false,"isFirstValid":false}}
@@ -928,6 +927,7 @@
 {"tick":69716,"time":971.383,"event":"pitLane.landmarkLearned","data":"6e48afd6ed28551e"}
 {"tick":69726,"time":971.55,"event":"closingCar.entered","data":{"side":"ahead","carIdx":26,"approachId":295,"isOwnClass":true,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2800},"gapSeconds":0.982437061}}
 {"tick":69786,"time":972.55,"event":"closingCar.entered","data":{"side":"behind","carIdx":26,"approachId":295,"isOwnClass":true,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2800},"gapSeconds":0.137273214}}
+{"tick":69823,"time":973.167,"event":"classNeighbor.offered","data":{"side":"behind","carIdx":10,"reason":"lap","lapsCompleted":9,"gapSeconds":20.336092,"trend":null,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2000},"driverFirstName":"Driver"}}
 {"tick":69934,"time":975.017,"gaps":{"ahead":null,"behind":{"carIdx":10,"gapSeconds":20.42125,"lapDelta":0,"trend":"opening"}}}
 {"tick":69976,"time":975.717,"event":"pitLane.landmarkLearned","data":"4c567316febf8dc6"}
 {"tick":70080,"time":977.45,"event":"pitLane.landmarkLearned","data":"05167f5c8cb3157d"}
@@ -1499,9 +1499,9 @@
 {"tick":94730,"time":1388.283,"event":"pitLane.landmarkLearned","data":"bd2634dbc3562e6d"}
 {"tick":94836,"time":1390.05,"gaps":{"ahead":null,"behind":{"carIdx":10,"gapSeconds":43.4676937,"lapDelta":0,"trend":"closing"}}}
 {"tick":94890,"time":1390.95,"event":"lap.completed","data":{"lap":14,"sessionType":"race","lapsRemaining":1,"timeRemaining":85009.05,"position":1,"previousPosition":1,"classPosition":1,"previousClassPosition":1,"isMultiClass":true,"lapsSincePositionChange":5,"isOutLap":true,"lapTime":103.66666,"isBest":false,"isFirstValid":false}}
-{"tick":94934,"time":1391.683,"event":"classNeighbor.offered","data":{"side":"behind","carIdx":10,"reason":"lap","lapsCompleted":14,"gapSeconds":43.1472443,"trend":null,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2000},"driverFirstName":"Driver"}}
 {"tick":94943,"time":1391.833,"event":"closingCar.entered","data":{"side":"behind","carIdx":14,"approachId":590,"isOwnClass":true,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2200},"gapSeconds":1.08959422}}
 {"tick":95136,"time":1395.05,"gaps":{"ahead":null,"behind":{"carIdx":10,"gapSeconds":43.1894146,"lapDelta":0,"trend":"closing"}}}
+{"tick":95191,"time":1395.967,"event":"classNeighbor.offered","data":{"side":"behind","carIdx":10,"reason":"lap","lapsCompleted":14,"gapSeconds":43.1470834,"trend":null,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2000},"driverFirstName":"Driver"}}
 {"tick":95244,"time":1396.85,"event":"closingCar.entered","data":{"side":"behind","carIdx":14,"approachId":590,"isOwnClass":true,"isClosing":false,"driver":{"licenseClass":"b","safetyRatingHundredths":300,"irating":2200},"gapSeconds":0.951614313}}
 {"tick":95436,"time":1400.05,"gaps":{"ahead":null,"behind":{"carIdx":10,"gapSeconds":43.0628751,"lapDelta":0,"trend":"closing"}}}
 {"tick":95465,"time":1400.533,"event":"pitLane.landmarkLearned","data":"fb98b1afa67510ba"}

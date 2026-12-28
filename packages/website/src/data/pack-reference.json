@@ -126,8 +126,8 @@
       "event": "classNeighbor.offered",
       "description": "In a race, another car has settled one place ahead of you in your class, or it has been there for the number of laps set since the last briefing about it.",
       "frame": "radio",
-      "weight": 10,
-      "weightBand": "CHATTER",
+      "weight": 9,
+      "weightBand": null,
       "queueable": true,
       "interrupt": false,
       "speakGate": "The car is still your neighbor on that side, there is something about it to tell, and no caution, finish or incident has come since; speaking it starts the count of laps to the next briefing about it.",
@@ -164,8 +164,8 @@
       "event": "classNeighbor.offered",
       "description": "In a race, another car has settled one place behind you in your class, or it has been there for the number of laps set since the last briefing about it.",
       "frame": "radio",
-      "weight": 10,
-      "weightBand": "CHATTER",
+      "weight": 9,
+      "weightBand": null,
       "queueable": true,
       "interrupt": false,
       "speakGate": "The car is still your neighbor on that side, there is something about it to tell, and no caution, finish or incident has come since; speaking it starts the count of laps to the next briefing about it.",
@@ -7666,6 +7666,71 @@
     ]
   },
   "recordingScript": [
+    {
+      "group": "briefing",
+      "lines": [
+        {
+          "base": "ahead-closing",
+          "texts": [
+            "We're catching them."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "briefing.trend"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "ahead-opening",
+          "texts": [
+            "They're pulling away."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "briefing.trend"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "behind-closing",
+          "texts": [
+            "They're catching us."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "briefing.trend"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "behind-opening",
+          "texts": [
+            "We're pulling away."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "briefing.trend"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "gap-is",
+          "texts": [
+            "the gap is"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "briefing.gapIntro"
+          ],
+          "playedBy": null
+        }
+      ]
+    },
     {
       "group": "car-number",
       "lines": [
@@ -59301,7 +59366,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "ade",
@@ -59313,7 +59378,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "al",
@@ -59325,7 +59390,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "alex",
@@ -59337,7 +59402,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "alexei",
@@ -59349,7 +59414,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "andre",
@@ -59361,7 +59426,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "andrew",
@@ -59373,7 +59438,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "andris",
@@ -59385,7 +59450,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "andy",
@@ -59397,7 +59462,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "ant",
@@ -59409,7 +59474,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "anthony",
@@ -59421,7 +59486,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "bill",
@@ -59433,7 +59498,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "bird",
@@ -59445,7 +59510,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "bob",
@@ -59457,7 +59522,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "boss",
@@ -59469,7 +59534,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "brad",
@@ -59481,7 +59546,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "brandon",
@@ -59493,7 +59558,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "brant",
@@ -59505,7 +59570,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "brenton",
@@ -59517,7 +59582,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "carl",
@@ -59529,7 +59594,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "carlos",
@@ -59541,7 +59606,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "carter",
@@ -59553,7 +59618,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "casey",
@@ -59565,7 +59630,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "champ",
@@ -59577,7 +59642,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "chip",
@@ -59589,7 +59654,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "chris",
@@ -59601,7 +59666,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "christian",
@@ -59613,7 +59678,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "cole",
@@ -59625,7 +59690,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "craig",
@@ -59637,7 +59702,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "daniel",
@@ -59649,7 +59714,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "dave",
@@ -59661,7 +59726,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "david",
@@ -59673,7 +59738,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "dean",
@@ -59685,7 +59750,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "derek",
@@ -59697,7 +59762,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "dev",
@@ -59709,7 +59774,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "dominic",
@@ -59721,7 +59786,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "drew",
@@ -59733,7 +59798,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "driver",
@@ -59745,7 +59810,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "dustin",
@@ -59757,7 +59822,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "dylan",
@@ -59769,7 +59834,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "elias",
@@ -59781,7 +59846,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "felix",
@@ -59793,7 +59858,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "flat",
@@ -59805,7 +59870,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "fox",
@@ -59817,7 +59882,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "frano",
@@ -59829,7 +59894,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "fredrich",
@@ -59841,7 +59906,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "gary",
@@ -59853,7 +59918,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "glen",
@@ -59865,7 +59930,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "guido",
@@ -59877,7 +59942,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "hector",
@@ -59889,7 +59954,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "hesham",
@@ -59901,7 +59966,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "holger",
@@ -59913,7 +59978,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "hope",
@@ -59925,7 +59990,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "ivan",
@@ -59937,7 +60002,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "ivo",
@@ -59949,7 +60014,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jace",
@@ -59961,7 +60026,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jack",
@@ -59973,7 +60038,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jacob",
@@ -59985,7 +60050,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jakub",
@@ -59997,7 +60062,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "james",
@@ -60009,7 +60074,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jamison",
@@ -60021,7 +60086,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jasper",
@@ -60033,7 +60098,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jeff",
@@ -60045,7 +60110,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jimmy",
@@ -60057,7 +60122,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "johan",
@@ -60069,7 +60134,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jon",
@@ -60081,7 +60146,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jorge",
@@ -60093,7 +60158,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jorgen",
@@ -60105,7 +60170,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jose",
@@ -60117,7 +60182,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "juan",
@@ -60129,7 +60194,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jurgen",
@@ -60141,7 +60206,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "jurgmaister",
@@ -60153,7 +60218,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "justin",
@@ -60165,7 +60230,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "kanki",
@@ -60177,7 +60242,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "keith",
@@ -60189,7 +60254,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "kev",
@@ -60201,7 +60266,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "kevin",
@@ -60213,7 +60278,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "lance",
@@ -60225,7 +60290,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "lee",
@@ -60237,7 +60302,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "lex",
@@ -60249,7 +60314,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "liam",
@@ -60261,7 +60326,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "lorenzo",
@@ -60273,7 +60338,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "manfred",
@@ -60285,7 +60350,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "marco",
@@ -60297,7 +60362,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "marcus",
@@ -60309,7 +60374,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "mark",
@@ -60321,7 +60386,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "martin",
@@ -60333,7 +60398,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "marty",
@@ -60345,7 +60410,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "mate",
@@ -60357,7 +60422,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "matt",
@@ -60369,7 +60434,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "matthew",
@@ -60381,7 +60446,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "matthias",
@@ -60393,7 +60458,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "michael",
@@ -60405,7 +60470,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "miguel",
@@ -60417,7 +60482,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "mike",
@@ -60429,7 +60494,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "miquel",
@@ -60441,7 +60506,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "nick",
@@ -60453,7 +60518,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "niklas",
@@ -60465,7 +60530,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "noj",
@@ -60477,7 +60542,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "oivindl",
@@ -60489,7 +60554,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "olle",
@@ -60501,7 +60566,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "pablo",
@@ -60513,7 +60578,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "patrick",
@@ -60525,7 +60590,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "paulo",
@@ -60537,7 +60602,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "peter",
@@ -60549,7 +60614,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "raymond",
@@ -60561,7 +60626,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "rich",
@@ -60573,7 +60638,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "rickybobby",
@@ -60585,7 +60650,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "rob",
@@ -60597,7 +60662,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "robbie",
@@ -60609,7 +60674,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "robin",
@@ -60621,7 +60686,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "ron",
@@ -60633,7 +60698,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "roy",
@@ -60645,7 +60710,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "sander",
@@ -60657,7 +60722,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "schumi",
@@ -60669,7 +60734,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "senior",
@@ -60681,7 +60746,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "shamoy",
@@ -60693,7 +60758,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "shannon",
@@ -60705,7 +60770,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "shawn",
@@ -60717,7 +60782,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "slay",
@@ -60729,7 +60794,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "tim",
@@ -60741,7 +60806,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "tom",
@@ -60753,7 +60818,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "tony",
@@ -60765,7 +60830,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "ville",
@@ -60777,7 +60842,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "viperbiker",
@@ -60789,7 +60854,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "wesley",
@@ -60801,7 +60866,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "yeray",
@@ -60813,7 +60878,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "zeus",
@@ -60825,7 +60890,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
           "base": "zoltan",
@@ -60837,7 +60902,7 @@
           "viaVar": [
             "briefing.name"
           ],
-          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         }
       ]
     },

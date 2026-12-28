@@ -173,7 +173,7 @@ export const PLUGIN_PLAYED_CLIPS = Object.freeze([
  */
 function namesPlayedBy(aliases) {
   const opening =
-    "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting.";
+    "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. A callout can also use the clips, for another driver of that name.";
   const pairs = Object.entries(aliases)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([alias, canonical]) => `${alias} is spoken with ${canonical}'s clips`);

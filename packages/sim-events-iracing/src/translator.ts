@@ -66,7 +66,7 @@ import {
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
-import { readPairGap, type StandingsNeighbors } from "@iracedeck/race-model";
+import { type RacingClassNeighbors, readPairGap, type StandingsNeighbors } from "@iracedeck/race-model";
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
@@ -2094,6 +2094,17 @@ function liveProgressFor(self: TranslatorInstance, telemetry: TelemetryData): Pr
  */
 export function getRoadCars(): RoadCars | null {
   return instance && instance.latestTelemetry ? instance.state.roadCars.live : null;
+}
+
+export type { RacingClassNeighbors };
+
+/**
+ * The cars one place ahead and behind in class that are racing now (issue
+ * #1117): not in the pits, off the track or crawling. `null` when the player is
+ * not racing: no race, a caution, the lap after a start, off the track.
+ */
+export function getRacingClassNeighbors(): RacingClassNeighbors | null {
+  return instance && instance.latestTelemetry ? instance.state.classNeighbors.racing : null;
 }
 
 /**

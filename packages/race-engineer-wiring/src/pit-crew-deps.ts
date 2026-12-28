@@ -163,6 +163,7 @@ export function buildPitCrewDeps(
     getLiveGaps: () => sim.getLiveGaps(),
     getBriefingLaps: () => resolveBriefingLaps(getGlobalSettings().raceEngineerBriefingLaps),
     getGapAlertThresholdSeconds: () => sanitizeGapAlertThresholdSeconds(getGlobalSettings().gapAlertThresholdSeconds),
+    getRacingClassNeighbors: () => sim.getRacingClassNeighbors(),
     getRoadNeighbors: () => sim.getRoadCars(),
     // One car's number as the session spells it (#1172), which the gap
     // callouts ask at speak time for the car their event names.

@@ -12,8 +12,10 @@ export {
   type ClassNeighborsState,
   createClassNeighborsState,
   isCarCrawling,
+  NEIGHBOR_LAP_OFFER_DELAY_SECONDS,
   NEIGHBOR_SETTLE_SECONDS,
   pauseClassNeighbors,
+  type RacingClassNeighbors,
   stepClassNeighbors,
 } from "./class-neighbor-watch.js";
 export {

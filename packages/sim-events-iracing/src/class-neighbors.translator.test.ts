@@ -9,7 +9,7 @@ import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { startThreeCarSession } from "./three-car-session.test-support.js";
-import { _resetSimEventsIracing } from "./translator.js";
+import { _resetSimEventsIracing, getRacingClassNeighbors } from "./translator.js";
 
 const DRIVER = { LicString: "B 3.21", LicSubLevel: 321, IRating: 1523, UserName: "Marco Rossi" };
 const start = (sessionType: string) => startThreeCarSession("classNeighbor.offered", sessionType, {}, DRIVER);
@@ -48,6 +48,8 @@ describe("classNeighbor.offered through handleTick (issue #1117)", () => {
       },
     ]);
 
+    expect(getRacingClassNeighbors()).toEqual({ ahead: 2, behind: null });
+
     drive(40, 260, {}, ahead);
     expect(calls.slice(1)).toMatchObject([
       { reason: "lap", lapsCompleted: 6 },
@@ -83,6 +85,7 @@ describe("classNeighbor.offered through handleTick (issue #1117)", () => {
 
     drive(0, 60, telemetry, ahead);
     expect(calls).toEqual([]);
+    expect(getRacingClassNeighbors()?.ahead ?? null).toBeNull();
   });
 
   it("offers nobody who crawls", () => {
