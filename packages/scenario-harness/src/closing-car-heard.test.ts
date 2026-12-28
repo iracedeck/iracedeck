@@ -82,7 +82,8 @@ describe("how often a closing car is introduced (issue #2164)", () => {
 
     const introductionsUntil = drive();
 
-    expect(introductionsUntil(4.5, 20)).toBe(0);
+    // The briefing on the new class neighbor (#1117), which tells the ratings too.
+    expect(introductionsUntil(4.5, 20)).toBe(1);
     expect(introductionsUntil(3.5, 20)).toBe(1);
     expect(introductionsUntil(28, 10)).toBe(0);
     expect(introductionsUntil(1.5, 40)).toBe(0);
