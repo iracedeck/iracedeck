@@ -248,6 +248,27 @@ describe("a section that is not written", () => {
   });
 });
 
+describe("a held record at shutdown", () => {
+  it("is written when the hold has ended since", () => {
+    put({ ...head, words: { ...list("x"), lockedBy: "b" } });
+
+    const store = makeStore();
+
+    add(store, "words", "a");
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    put({ ...head, words: list("x") });
+    store.flushSync();
+
+    expect(onDisk().words).toEqual(list("x", "a"));
+
+    // Saved now, so a later flush has nothing to offer.
+    put({ ...head, words: list("y") });
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    store.flushSync();
+    expect(onDisk().words).toEqual(list("y"));
+  });
+});
+
 describe("a file that is not used", () => {
   it("has a malformed section: set aside whole, and started afresh", () => {
     const text = JSON.stringify({ ...head, words: list("x"), numbers: { version: 1 } });
@@ -348,6 +369,15 @@ describe("an entry", () => {
     expect(messages("warn")).toEqual(['No notes under ".."', 'No notes under "../x"']);
     store.flushSync();
     expect(readdirSync(root)).toEqual([]);
+  });
+
+  it("is refused for a file name the store may not use", () => {
+    const store = makeStore();
+
+    expect(store.open({ ...TOPIC, id: -1 })).toBeNull();
+    expect(messages("warn")).toEqual([
+      'Topic notes is not stored: "topic_-1.json" is not a file name of this store',
+    ]);
   });
 
   it("has as many folders as the store says", () => {

@@ -17,8 +17,8 @@ export interface SectionHold {
  * What a write puts in a section's place: the merged section, or `held` when
  * the section in the file must stay as it is (another build of the thing it
  * describes, say). A held section never keeps the others from being written.
- * Its records stay in memory, and the check after a later write offers them
- * again.
+ * Its records stay in memory, and the next write or the shutdown flush offers
+ * them again.
  */
 export type SectionMerge<S> =
   | {

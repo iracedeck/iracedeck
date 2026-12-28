@@ -16,9 +16,9 @@ The engine for JSON files several plugin processes share (#2111). Two deck hosts
 `SharedFileDescription`: the file `version`; its `head` (`keys`, `read`, `build`, and `compare`, which answers `foreign`, `renamed` or `null`); the `sections`; `locate`, the folders and file name of an entry; `names`, the names its folders and files can have; `identityKey`, which says whether an entry's identity changed; and the words for its log lines.
 
 - **The sections are one typed table, and the engine loops over it.** Write its type out with the sections named (`SectionTable<Identity, Sections, Slots>`, or the description's own type): inferred from the table itself, a missing section would compile, and the next write would erase it.
-- **`names` is a guard as well as the sweep's filter.** An entry whose folder fails its test is refused (`open` answers `null`, warned once per name), so a test must admit only what is safe as one path segment. The file name is not tested: `locate` must build it from values that cannot leave the folder.
+- **`names` is a guard as well as the sweep's filter.** An entry whose folder or file name fails its test is refused (`open` answers `null`, warned once per name), so a test must admit only what is safe as one path segment.
 - **A slot's `merge` must be safe to repeat.** A record the file already holds changes nothing and is not `missing`. Everything below rests on that. A store whose records can be deleted does not fit here: a merge would bring them back.
-- **`merge` may answer `held`** (a key and a message): the section stays as it is in the file and the others are written. It is warned about once per key and file, its records stay in memory, and the next write offers them again.
+- **`merge` may answer `held`** (a key and a message): the section stays as it is in the file and the others are written. It is warned about once per key and file, its records stay in memory, and the next write or the shutdown flush offers them again.
 - **Record through `file.record(section, add)`**, which schedules the write when the slot took the record. A slot changed any other way is not saved.
 
 ## The rules

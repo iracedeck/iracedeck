@@ -67,8 +67,8 @@ export interface SharedFileLocation {
 export interface SharedFileNames {
   /**
    * Which names a folder can have, one test per level. An entry whose folder
-   * fails its test is refused, so a test must admit only what is safe as one
-   * path segment.
+   * or file fails its test is refused, so a test must admit only what is safe
+   * as one path segment.
    */
   folders: readonly ((name: string) => boolean)[];
   file(name: string): boolean;
@@ -140,8 +140,8 @@ export interface SharedFileStore<Identity, Slots> {
   readonly directory: string;
   /**
    * The entry's file: read once and then served from memory, and read again
-   * after the identity changed. `null` for an entry whose folder is refused
-   * ({@link SharedFileNames.folders}; warned once). Never moves or writes a file.
+   * after the identity changed. `null` for an entry whose folder or file name is refused
+   * ({@link SharedFileNames}; warned once). Never moves or writes a file.
    */
   open(identity: Identity): OpenSharedFile<Slots> | null;
   /**
@@ -186,6 +186,8 @@ interface Entry<Identity, Head extends object, Sections extends object, Slots> {
   verifyPending: boolean;
   retryAttempt: number;
   timer?: ReturnType<typeof setTimeout>;
+  /** The sections whose unsaved records were held back: what `flushSync` offers once more. */
+  heldBack: Set<string>;
   /** Once-warnings already given for this entry. */
   warned: Set<string>;
 }
@@ -222,8 +224,8 @@ export function createSharedFileStore<
   const format = createFileFormat<Identity, Head, Sections>(description);
   const sectionKeys = sectionNames<Sections>(table);
   const entries = new Map<string, StoreEntry>();
-  /** The refused folder names already warned about. */
-  const warnedFolders = new Set<string>();
+  /** The refusals already warned about. */
+  const refusals = new Set<string>();
   const Data = capitalised(texts.data);
 
   removeStaleTempFiles();
@@ -409,22 +411,24 @@ export function createSharedFileStore<
     }
   }
 
-  /** Whether every folder of the location is one the store may use; one that is not is warned about once per name. */
-  function accepts({ folders }: SharedFileLocation): boolean {
+  /** Whether the location's names are all ones the store may use; one that is not is warned about once. */
+  function accepts({ folders, fileName }: SharedFileLocation): boolean {
     if (folders.length !== names.folders.length) {
       throw new RangeError(`${Data} is ${names.folders.length} folder(s) deep, not ${folders.length}`);
     }
 
     const refused = names.folders.findIndex((admits, level) => !admits(folders[level]));
 
-    if (refused === -1) return true;
+    if (refused === -1 && names.file(fileName)) return true;
 
-    const folder = String(folders[refused]);
-    const message = texts.refusedFolder(folder);
+    const message =
+      refused === -1
+        ? `${Data} is not stored: ${JSON.stringify(fileName)} is not a file name of this store`
+        : texts.refusedFolder(String(folders[refused]));
 
-    if (warnedFolders.has(folder)) logger.debug(message);
+    if (refusals.has(message)) logger.debug(message);
     else {
-      warnedFolders.add(folder);
+      refusals.add(message);
       logger.warn(message);
     }
 
@@ -456,6 +460,7 @@ export function createSharedFileStore<
         firstDirtyAt: 0,
         verifyPending: false,
         retryAttempt: 0,
+        heldBack: new Set(),
         warned: new Set(),
       };
       entries.set(label, entry);
@@ -599,7 +604,13 @@ export function createSharedFileStore<
     const stored = storedSection(entry, name);
     const merged = slot.merge(stored);
 
-    if (merged.held === undefined) return { ...merged, unsaved: slot.dirty };
+    if (merged.held === undefined) {
+      entry.heldBack.delete(name);
+
+      return { ...merged, unsaved: slot.dirty };
+    }
+
+    if (slot.dirty) entry.heldBack.add(name);
 
     warnOnce(entry, `held:${name}:${merged.held.key}`, merged.held.message(entry.label));
 
@@ -786,7 +797,9 @@ export function createSharedFileStore<
           entry.timer = undefined;
         }
 
-        const mode: WriteMode | undefined = isDirty(entry) ? "save" : entry.verifyPending ? "verify" : undefined;
+        // The last chance of a record that was held back: written if the hold has ended.
+        const verify = entry.verifyPending || entry.heldBack.size > 0;
+        const mode: WriteMode | undefined = isDirty(entry) ? "save" : verify ? "verify" : undefined;
 
         if (mode === undefined) continue;
 
