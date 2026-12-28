@@ -120,7 +120,7 @@ This review covers the 368 commits since the 2026-11-21 review (`884864c8e..f138
 ### 1. The 3.13 specs would put more sim-neutral logic in the iRacing package, and a guard stands in the way of the right home — high, before 3.13
 
 - **The specs predate the rule.** #1117, #1170, #1994, #1995, #1999, #2064 and #2066 have no *Sim boundary* section (verified). The check asks only a new spec. Several name iRacing modules as the home: `diff/caution.ts` in #1170, `diff/pit-entry-pace.ts` in #2066. An issue lead who follows the spec breaks the rule.
-- **The slice guard refuses the right home.** `state-slices.test-support.ts:408-433` accepts a slice only when its type is an object literal declared in `state.ts`, and its factory has to be there too (verified). So memory owned by a neutral package fails the guard. The only way round is `TranslatorInstance`, which the session, disconnect and replay wipes do not reach. It has grown from 37 to 53 members.
+- **The slice guard refuses the right home.** `state-slices.test-support.ts:408-433` accepts a slice only when its type is an object literal declared in `state.ts`, and its factory has to be there too (verified). So a slice whose type and factory come from a neutral package fails the guard. Two ways round pass it. One is a local slice that wraps the neutral memory in a required field, with a local factory that calls the package's: a shell per family that repeats what the package already says. The other is `TranslatorInstance`, which the session, disconnect and replay wipes do not reach. It has grown from 37 to 53 members.
 - **A package of decisions alone is too narrow.** The planned `race-calls` would hold what to say, while the measurements it decides on (gap, trend, approach, class comparison) stay in `iracing-sdk` and `sim-events-iracing`. Each issue would sit half in each place.
 
 **Thorough fix, as groundwork:**
@@ -236,7 +236,7 @@ Beyond a *Sim boundary* section on every older spec:
 | New call about a nearby car | High | **Low** | `road-cars` gives gap, trend and approach |
 | New rule for when a line may start | Moderate | Harder | Item 2 |
 | New single-writer store / one shared by deck hosts | Moderate / – | **Low** / moderate | `persisted-file` / item 4 |
-| New neutral decision with memory | – | **Blocked** | Item 1's guard |
+| New neutral decision with memory | – | **Needs a wrapper slice** | Item 1's guard |
 | New deck host | Medium | Medium, better guarded | One member more on three interfaces, and a contract suite |
 | Second sim | Better | **Slightly worse** | About 2,200 more lines to copy and four more catalog files. Better: fuel model, `UsageSim`, a named list of iRacing users |
 
