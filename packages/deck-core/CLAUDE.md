@@ -2,7 +2,7 @@
 
 Platform-agnostic core interfaces, base classes, and utilities for deck device plugins. "Platform" here means the **deck-host ecosystem** (Elgato / Mirabox / Ulanzi): this package contains no deck-host-specific code — it defines the abstraction layer that the platform adapters implement. It is not an OS-abstraction boundary: iRaceDeck is Windows-only (iRacing is), and anything that needs the native addon stays injected from the plugin (`initializeKeyboard`, `initWindowFocus`, …).
 
-It is also sim-neutral (#1351): the deck layer sees a simulator only through the `SimConnection` interface in `sim-connection.ts` (below), and everything iRacing-specific lives in `@iracedeck/deck-iracing`, which depends on this package and never the other way round. An ESLint `no-restricted-imports` rule on every package named in `SIM_NEUTRAL_PACKAGES` in `eslint.config.js` refuses the sim packages, and since #1662 every other workspace package not in that list, which would carry a sim in at one remove. Four tests hold it together:
+It is also sim-neutral (#1351): the deck layer sees a simulator only through the `SimConnection` interface in `sim-connection.ts` and `@iracedeck/sim-contract`'s state source and commander (#714, both below), and everything iRacing-specific lives in `@iracedeck/deck-iracing`, which depends on this package and never the other way round. An ESLint `no-restricted-imports` rule on every package named in `SIM_NEUTRAL_PACKAGES` in `eslint.config.js` refuses the sim packages, and since #1662 every other workspace package not in that list, which would carry a sim in at one remove. Four tests hold it together:
 
 - `scripts/deck-core-sim-boundary.test.mjs` proves the rule fires.
 - `scripts/sim-boundary-coverage.test.mjs` fails on a package that is neither in the list, held by a sim block of its own, nor named sim-side with its reason.
@@ -92,11 +92,22 @@ The suite's positive controls are `context-event-order-scenarios.test.ts`: it ru
 
 ### Sim Connection (`sim-connection.ts`)
 
-- `SimConnection` — the deck layer's whole view of a simulator (#1351): `isConnected()`, `subscribe` / `unsubscribe`, `activeFlags()` and `resolveTitleTemplate(text)`. Commands, telemetry and session info are deliberately not on it: they are the sim's vocabulary and stay in its own deck package (the sim-neutral read model is #714). **`subscribe` carries an isolation contract** (#1558), written in its TSDoc: a throw from `onTick` never reaches the caller and never stops another subscriber. A second sim's `deck-<sim>` honours it by delivering through `@iracedeck/logger`'s `createErrorBoundary` rather than its own try/catch.
+- `SimConnection` — the deck layer's whole view of a simulator (#1351): `isConnected()`, `subscribe` / `unsubscribe`, `activeFlags()` and `resolveTitleTemplate(text)`. Commands, telemetry and session info are deliberately not on it: the neutral state and commands are two seams of their own (next section), and what #714 has not reached yet stays in the sim's own deck package. **`subscribe` carries an isolation contract** (#1558), written in its TSDoc: a throw from `onTick` never reaches the caller and never stops another subscriber. A second sim's `deck-<sim>` honours it by delivering through `@iracedeck/logger`'s `createErrorBoundary` rather than its own try/catch.
 - The singleton trio `initializeSimConnection` (throws on a second call) / `getSimConnection` / `isSimConnectionInitialized`, plus `_resetSimConnection` for tests. Before initialisation `getSimConnection()` returns a pending connection (never connected, no flags, title text as typed) that queues subscriptions and replays them when the real one is installed, so a key that appears first loses nothing and callers need no `isSimConnectionInitialized()` check.
 - **The debounced sim-presence signal (#1599):** `isSimAbsent()` and `onSimPresenceChange(listener) → unsubscribe`. It turns absent only after the sim's absent delay without a connection, and present at once. It is `false` at start, so a short SDK drop or a plugin started with the sim running never reads it absent, and a plugin started with the sim closed does after the delay. The delay is the sim's, passed to `initializeSimConnection(connection, { absentDelayMs, logger })`; `DEFAULT_SIM_ABSENT_DELAY_MS` (5 s) applies when none is.
 - The implementation is installed by the sim's deck package: `@iracedeck/deck-iracing`'s `initializeSDK` constructs `SimIRacingConnection` and initialises it. A second sim is a sibling `deck-<sim>`, chosen in `plugin-runtime`.
 - `fake-sim-connection.test-support.ts` — `createFakeSimConnection()`, a scriptable connection for this package's tests (`state`, `subscribers`, `tick()`); not exported from either entry, imported by relative path from this package's own tests.
+
+### Neutral state and commands (#714)
+
+The deck's end of `@iracedeck/sim-contract`, whose `CLAUDE.md` has how an action moves onto it. Setup Traction is the only one so far; an action without a view draws and sends as before.
+
+- `sim-state.ts` — the installed `SimStateSource`: `initializeSimState` (throws on a second call), `getSimState()` (`null` with no sim) and `onSimStateChange`, which waits for the source when a key appears before it.
+- `sim-state-wrapper.ts` — `withSimState(handler)`, which puts the state on every event as `ird`. `plugin-runtime`'s `registerActions` makes it the innermost wrapper, so a press that waited for the sim's window gets the state of the moment its handler runs. Typed against every `IDeckActionHandler` member like the other wrappers.
+- `sim-view.ts` — `SimKeyView` and `SimDialView`, what an action declares, and `SimViews`, the one check that decides for every key and dial whether to draw: nothing runs while the values the view read are the same; otherwise the view runs, at most ten times a second, the last change included; and nothing is drawn when the view and the look come out the same. New settings, a plugin-wide setting and a key that has just appeared always draw, and new settings clear what the action remembered.
+- `noted-state.ts` — the reading copy of the state that a view gets. It notes every value read and refuses a read once the view has returned.
+- `sim-commander.ts` — the installed `SimCommander` (`initializeSimCommander`, `getSimCommander`), `createRoutedCommander`, which every sim builds its own from (bindings go through the binding dispatcher, the rest through the sim's senders), and `isAnyBindingMissing`, behind the warning on a key with a view.
+- On the base classes: `keyView`, `dialView`, `simState()`, `getViewLocal` and `setViewLocal` on `BaseAction`, `sendIntent` on `ConnectionStateAwareAction`. A view's images pass the same funnels as any other, so the flag overlay, the disconnected look and the deprecation badge need nothing.
 
 ### Icon Assembly (re-exported from `@iracedeck/icon-composer`)
 
@@ -150,6 +161,7 @@ Pure TypeScript library, no Rollup needed. Outputs ESM with declarations.
 
 - `@iracedeck/app-constants` — Shared setting keys and value sets (zero-dependency, #1364), and `LogLocation`, which `IDeckPlatformAdapter` names (#1367)
 - `@iracedeck/settings` — Global settings, the settings store, PI warnings and the startup gates, and the `SettingsHost` that `IDeckPlatformAdapter` extends (#1365)
+- `@iracedeck/sim-contract` — The neutral state, the intents and their types (#714)
 - `@iracedeck/icon-composer` — Pure icon assembly functions (zero-dependency)
 - `@iracedeck/logger` — For `ILogger` interface
 - `zod` — For settings schemas

@@ -19,6 +19,7 @@ Sim and telemetry
 - `sim-events-iracing` — the iRacing translator, SDK ticks to bus events; owns the live order (`race-positions.md`)
 - `track-data` — sim-neutral corner markers, pit-lane landmarks and the fuel lap model; a corner a refresh adds needs a `corner-names` entry in every voice
 - `race-model` — sim-neutral: the race around the player (gaps and their trends) from plain readings and the race order
+- `sim-contract` — sim-neutral: the state a sim fills, the intents a button sends, and how an action moves onto both
 
 Audio and the Race Engineer
 
@@ -52,7 +53,7 @@ Deck layer
 - `diagnostics` — watchdog, resource monitor, CPU profiles, snapshot sections
 - `app-updates` — the changelog opener and the update check
 - `settings-window` — the settings window's loopback server and request guard
-- `deck-core` — the deck abstraction; sim-neutral, sees a sim only through `SimConnection`
+- `deck-core` — the deck abstraction; sim-neutral, sees a sim only through `SimConnection` and `sim-contract`
 - `deck-iracing` — iRacing's side of that seam: `SimIRacingAction`, the SDK singleton, `getCommands()`
 - `deck-adapter-elgato`, `-mirabox`, `-ulanzi` — each host adapted to `IDeckPlatformAdapter`
 - `iracing-actions` — every action, one folder each; never imports `@elgato/streamdeck`
