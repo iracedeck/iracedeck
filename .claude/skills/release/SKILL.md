@@ -25,6 +25,22 @@ What to get right:
 - **Screenshot conflicts take one side whole.** In `packages/website/src/assets/settings-window/`, the side whose `capture.json` version is higher wins: take its whole folder, never mix files.
 - **Do not delete the release branch on back-merge.** It stays alive to cut the actual release; the back-merge only forwards its commits to master.
 
+## Syncing `master` into a release branch
+
+Rare, since a release branch takes its own fixes. It is a pull request from `master` into `release/<x.y>`, merged with a **merge commit** (#2113): `node scripts/merge-pr.mjs <pr>` picks that itself, and the gate refuses a squash. It needs green checks and no review, because `master` was reviewed on the way there; never ask CodeRabbit for one.
+
+The version numbers nearly always conflict, and nothing can be committed to `master` to solve that. So resolve on a branch with this exact name, which is how the gate knows it:
+
+```bash
+git fetch origin
+git switch -c sync/master-into-<x.y> origin/release/<x.y>
+git merge --no-ff origin/master     # keep the release branch's versions
+pnpm install && pnpm build && pnpm test
+git push -u origin sync/master-into-<x.y>
+```
+
+Its pull request into `release/<x.y>` gets an ordinary CodeRabbit review, since the resolution is new, and is merged the same way. After a later push ask `@coderabbitai full review`: the gate takes only a review of the head itself there.
+
 ## Releasing
 
 The procedure lives in `README.md` under **Releasing** (release-it via `pnpm release`, the `v*` tag push that runs `release.yml`). Facts about it that are easy to get wrong:
