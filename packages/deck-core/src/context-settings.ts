@@ -361,13 +361,17 @@ export class ContextSettings {
    * Ignored, logged at debug, when `ev`'s appearance has already ended (an
    * abandoned appear reaching here after its disappear): it leaves the record,
    * the probe, the parked writes and the holds as they are.
+   *
+   * @returns `false` when it was ignored
    */
-  appear(ev: IDeckEvent<unknown>): void {
-    if (this.ignoredAsEnded("appear", ev)) return;
+  appear(ev: IDeckEvent<unknown>): boolean {
+    if (this.ignoredAsEnded("appear", ev)) return false;
 
     this.take(ev);
     this.parked.delete(ev.action.id);
     this.holds.delete(ev.action.id);
+
+    return true;
   }
 
   /**
@@ -527,8 +531,10 @@ export class ContextSettings {
    * appearance's appear or receive has already run. A disappear whose
    * re-appear has merely arrived (queued behind it, as in an ordinary page
    * flip) finds the record still its own appearance's and clears it.
+   *
+   * @returns `false` when it was ignored
    */
-  disappear(ev: IDeckEvent<unknown>): void {
+  disappear(ev: IDeckEvent<unknown>): boolean {
     const contextId = ev.action.id;
 
     if (this.fromEndedAppearance(ev) && this.records.has(contextId) && !this.recordFromEndedAppearance(contextId)) {
@@ -536,7 +542,7 @@ export class ContextSettings {
         `Settings disappear for ${contextId} ignored: the record belongs to a later appearance that is still current`,
       );
 
-      return;
+      return false;
     }
 
     this.records.delete(contextId);
@@ -544,6 +550,8 @@ export class ContextSettings {
     this.appearanceProbes.delete(contextId);
     this.parked.delete(contextId);
     this.holds.delete(contextId);
+
+    return true;
   }
 
   /**

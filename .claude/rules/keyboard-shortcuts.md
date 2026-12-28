@@ -83,7 +83,7 @@ A SimHub tap is two HTTP requests (start, then stop), so the dispatcher runs eve
 
 ### No binding declaration
 
-An action declares nothing about the bindings it uses: `setActiveBinding()` and the readiness it fed were removed in #1599. The binding type never decides whether a key looks disconnected — a SimHub-bound mode needs the sim like any other — and the #612 missing-binding warning is computed per key with `isBindingMissing(<that key's binding key(s)>)` (`stream-deck-actions.md`).
+An action declares nothing about the bindings it uses; one on the neutral contract (#714) names its commands in its view's `needs`. The binding type never decides whether a key looks disconnected — a SimHub-bound mode needs the sim like any other — and the #612 missing-binding warning is computed per key with `isBindingMissing(<that key's binding key(s)>)` (`stream-deck-actions.md`).
 
 ### Long-press action pattern
 

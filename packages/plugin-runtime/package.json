@@ -37,6 +37,7 @@
     "@iracedeck/replay-store": "workspace:*",
     "@iracedeck/settings": "workspace:*",
     "@iracedeck/settings-window": "workspace:*",
+    "@iracedeck/sim-contract": "workspace:*",
     "@iracedeck/sim-events-iracing": "workspace:*",
     "@iracedeck/track-store": "workspace:*",
     "@iracedeck/usage-data": "workspace:*",

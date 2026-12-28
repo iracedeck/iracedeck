@@ -4857,7 +4857,7 @@ function handleLiveSteps(
       telemetry,
       {
         roadCars: self.state.roadCars.live,
-        racing: isRacingSpreadOut(moment),
+        moment,
         ratings: resolveDriverRatings(sessionInfo),
       },
       emit,

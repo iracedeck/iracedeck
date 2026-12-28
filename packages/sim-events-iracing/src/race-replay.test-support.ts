@@ -102,7 +102,7 @@ function lineReader([unit, at, deltas]: Line, clock: readonly number[]): Reader 
 }
 
 function loadRace(): RaceFile {
-  const packed = readFileSync(new URL("./__fixtures__/race-oran-20261225.json.gz", import.meta.url));
+  const packed = readFileSync(new URL("../src/__fixtures__/race-oran-20261225.json.gz", import.meta.url));
 
   return JSON.parse(gunzipSync(packed).toString("utf-8")) as RaceFile;
 }

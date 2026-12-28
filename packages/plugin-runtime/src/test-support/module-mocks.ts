@@ -75,7 +75,7 @@ export function smartAppControlMock(): Record<string, unknown> {
   return { readSmartAppControlState: stub("readSmartAppControlState") };
 }
 
-/** `@iracedeck/race-engineer-wiring`: the three calls the bootstrap makes, recorded. */
+/** `@iracedeck/race-engineer-wiring`: the calls the bootstrap makes, recorded. */
 export function raceEngineerWiringMock(): Record<string, unknown> {
   return {
     createIracingSimRuntime: stub("createIracingSimRuntime"),

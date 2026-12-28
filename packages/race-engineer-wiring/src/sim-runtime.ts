@@ -5,10 +5,11 @@
  * translator's getters at a call site and the harness can pass the same
  * object. Declared member by member rather than derived from what the
  * translator happens to export, so the surface the catalog may read is this
- * list and nothing else. iRacing-shaped on purpose: the payload types are
- * the translator's own until #714 replaces them with a sim-neutral read
- * model, and nothing a deck host needs is added here (#1500 declares its
- * own interface in `plugin-runtime`).
+ * list and nothing else. `state` is the sim-neutral one (#714), the same source
+ * the deck draws its keys from; the other members are iRacing-shaped, their
+ * payload types the translator's own, and go as the state gains their fields.
+ * Nothing a deck host needs is added here (#1500 declares its own interface in
+ * `plugin-runtime`).
  *
  * The only value imports are the getters {@link createIracingSimRuntime}
  * assembles; every payload type is imported type-only.
@@ -21,6 +22,7 @@ import type {
   SessionStartConditions,
 } from "@iracedeck/event-bus";
 import type { RoadCars } from "@iracedeck/race-model";
+import type { SimStateSource } from "@iracedeck/sim-contract";
 import {
   type CautionEpisode,
   type CautionGap,
@@ -139,6 +141,8 @@ export interface SimRuntime {
   isUnderFullCourseCaution(): boolean;
   /** Calls `listener` after every update from the sim, a lost connection included, once the reads above answer for it (#2110). Returns the unsubscribe. */
   onTick(listener: () => void): () => void;
+  /** The neutral state (#714), read by the buttons and the callouts alike. */
+  readonly state: SimStateSource;
 }
 
 /**
@@ -149,8 +153,10 @@ export interface SimRuntime {
  * `getPlayerInPitLane`, `isPlayerInPitStall`, over its `getPlayerInPitStall`,
  * `isOvalTrack`, over its `getPlayerOnOvalTrack`, and `onTick`, over its
  * `onTranslatorTick`.
+ *
+ * @param state - The one neutral state source, from `createIracingStateSource`
  */
-export function createIracingSimRuntime(): SimRuntime {
+export function createIracingSimRuntime(state: SimStateSource): SimRuntime {
   return {
     getCarNumber,
     getCautionEpisode,
@@ -184,5 +190,6 @@ export function createIracingSimRuntime(): SimRuntime {
     isStandingStart: getStandingStart,
     isUnderFullCourseCaution,
     onTick: onTranslatorTick,
+    state,
   };
 }

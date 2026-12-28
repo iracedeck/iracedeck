@@ -81,7 +81,8 @@ vi.mock("./phases/sim.js", async (importOriginal) => {
  * subscription (#1678), beside the resource monitor. And so is the usage data
  * phase (#1814): its one recorded call is the client's construction, between
  * the Race Engineer and the settings phases, and the services phase starts the
- * service right after the voice-pack launch step.
+ * service right after the voice-pack launch step. The sim phase's state source
+ * and commander (#714) are newer too.
  */
 function expectedOrder(withExtension: boolean): string[] {
   return [
@@ -108,6 +109,10 @@ function expectedOrder(withExtension: boolean): string[] {
     // 3 initSim
     "createIracingTranslatorOptions", // the six settings-backed options, built by the wiring (#1378)
     "initializeSimEventsIracing",
+    "createIracingStateSource", // the neutral contract (#714), right after the translator
+    "initializeSimState",
+    "createIracingCommander",
+    "initializeSimCommander",
     "getController().setLivePositionsProvider",
     "createCameraCatalogService", // #1653
     "createCameraCatalogService().start",
@@ -318,9 +323,16 @@ describe("startPlugin (#1349)", () => {
 
   it("installs the press sound player once, before the first action, and registers every handler wrapped (#269, #1654)", () => {
     const players: { play: unknown; logger: unknown }[] = [];
+    const stateWrapped: { stateWraps: unknown }[] = [];
     const wrapped: { wraps: unknown }[] = [];
     const focusWrapped: { focusWraps: unknown }[] = [];
     implement("initPressSounds", (deps) => players.push(deps as (typeof players)[number]));
+    implement("withSimState", (handler) => {
+      const wrapper = { stateWraps: handler };
+      stateWrapped.push(wrapper);
+
+      return wrapper;
+    });
     implement("withPressSounds", (handler) => {
       const wrapper = { wraps: handler };
       wrapped.push(wrapper);
@@ -363,8 +375,8 @@ describe("startPlugin (#1349)", () => {
 
     // Every handler, the shared list's and the host's extras alike, is
     // registered as the usage counting wrapper (#1814) around the window-focus
-    // wrapper around the press-sound wrapper around the handler its factory
-    // created (#1654): the focus outside the press sounds, so a focus that
+    // wrapper around the press-sound wrapper around the wrapper that adds the
+    // sim's state (#714) around the handler its factory created (#1654): the focus outside the press sounds, so a focus that
     // blocks comes before the press sounds stamp the press, and the counting
     // outermost, so a press whose focus fails still counts. Each is keyed by
     // `usageKeyOf` over its own UUID, with its registration's descriptor and
@@ -377,11 +389,12 @@ describe("startPlugin (#1349)", () => {
       expect(entry.handler).toBe(counted[i]);
       expect(counted[i].countWraps).toBe(focusWrapped[i]);
       expect(focusWrapped[i].focusWraps).toBe(wrapped[i]);
+      expect(wrapped[i].wraps).toBe(stateWrapped[i]);
       expect(counted[i].descriptor).toEqual({ key: `key-of:${entry.uuid}`, ...fakeUsageDescriptor(entry.uuid) });
       expect(counted[i].recorder).toBe(usageRecorder);
     });
     // Each wraps a handler of its own, the one its factory created.
-    expect(new Set(wrapped.map((wrapper) => wrapper.wraps)).size).toBe(registered.length);
+    expect(new Set(stateWrapped.map((wrapper) => wrapper.stateWraps)).size).toBe(registered.length);
   });
 
   it("registers no focus listener on the adapter: the per-action wrapper focuses instead (#1654)", () => {

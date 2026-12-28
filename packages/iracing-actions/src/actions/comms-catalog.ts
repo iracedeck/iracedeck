@@ -7,6 +7,10 @@
  * `data/action-comms.json`; regenerate it with `pnpm generate:action-comms`
  * after editing this file (a freshness test guards the two staying in sync).
  *
+ * An action that has moved to the neutral commands (#714) declares per mode
+ * what it asks for, and its entry here is those joined with iRacing's table of
+ * routes. This file goes when the last action has moved.
+ *
  * Classification is the code-verified audit in
  * `docs/superpowers/specs/2026-05-31-comms-method-audit.md`.
  *
@@ -34,6 +38,7 @@ import {
   keybindFixed,
   keybindKeys,
 } from "@iracedeck/deck-core";
+import { IRACING_ROUTES } from "@iracedeck/deck-iracing/intent-routes";
 
 import { BLACK_BOX_CONTROL_KEYS, BLACK_BOX_GLOBAL_KEYS, BLACK_BOX_SELECTED_CONTROL_KEYS } from "../shared/black-box.js";
 import { CAR_CYCLE_BINDING_KEYS } from "../shared/car-cycle-bindings.js";
@@ -47,6 +52,8 @@ import {
 } from "./audio-controls/audio-controls-settings.js";
 import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.js";
 import { WIPERS_AND_VISOR_BINDING_KEYS } from "./car-control/wipers-and-visor-bindings.js";
+import { describeModes } from "./describe-commands.js";
+import { SETUP_TRACTION_COMMANDS, SETUP_TRACTION_DIAL_COMMANDS } from "./setup-traction/setup-traction-slots.js";
 
 const api: CommDescriptor = { method: "api" };
 const chat: CommDescriptor = { method: "chat" };
@@ -742,29 +749,13 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "mguk-fixed-deploy": pair("setupHybridMgukFixedDeployIncrease", "setupHybridMgukFixedDeployDecrease"),
   }),
 
-  "setup-traction": entry("setting", {
-    "view-tc-slot-1": pair("setupTractionTcSlot1Increase", "setupTractionTcSlot1Decrease"),
-    "view-tc-slot-2": pair("setupTractionTcSlot2Increase", "setupTractionTcSlot2Decrease"),
-    "view-tc-slot-3": pair("setupTractionTcSlot3Increase", "setupTractionTcSlot3Decrease"),
-    "view-tc-slot-4": pair("setupTractionTcSlot4Increase", "setupTractionTcSlot4Decrease"),
-    "tc-toggle": keybind("setupTractionTcToggle"),
-    "tc-slot-1": dir("setupTractionTcSlot1Increase", "setupTractionTcSlot1Decrease"),
-    "tc-slot-2": dir("setupTractionTcSlot2Increase", "setupTractionTcSlot2Decrease"),
-    "tc-slot-3": dir("setupTractionTcSlot3Increase", "setupTractionTcSlot3Decrease"),
-    "tc-slot-4": dir("setupTractionTcSlot4Increase", "setupTractionTcSlot4Decrease"),
-  }),
+  "setup-traction": entry("setting", describeModes(SETUP_TRACTION_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of the merged Setup Traction action (#795) — consumed only
   // by the dial section of setup-traction.ejs. Separate from the keypad map: the
-  // same mode names carry different descriptors per surface (keypad `tc-slot-N`
-  // is direction-keyed via `dir`, dial rotation requires BOTH keys via `pair`).
-  "setup-traction-dial": entry("dial.setting", {
-    "tc-slot-1": pair("setupTractionTcSlot1Increase", "setupTractionTcSlot1Decrease"),
-    "tc-slot-2": pair("setupTractionTcSlot2Increase", "setupTractionTcSlot2Decrease"),
-    "tc-slot-3": pair("setupTractionTcSlot3Increase", "setupTractionTcSlot3Decrease"),
-    "tc-slot-4": pair("setupTractionTcSlot4Increase", "setupTractionTcSlot4Decrease"),
-    "toggle-tc": keybind("setupTractionTcToggle"),
-  }),
+  // same mode names ask for different things per surface (a keypad `tc-slot-N`
+  // for one step, a dial for both).
+  "setup-traction-dial": entry("dial.setting", describeModes(SETUP_TRACTION_DIAL_COMMANDS, IRACING_ROUTES)),
 
   // --- API / chat actions (no binding required) ---
 

@@ -52,13 +52,14 @@ import {
   ADJUST_REPEAT_SAFETY_MS,
   freshKeyStyleFields,
   hasPairedValueSource,
-  pairedKeyNeedsTelemetry,
+  pairedKeyShowsValue,
   renderPairedIconOrNull,
-  telemetryMemoValue,
+  shownValueOf,
 } from "../../shared/adjust-styles.js";
 import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
@@ -157,7 +158,7 @@ export function generateSetupBrakesSvg(settings: SetupBrakesSettings, bindingMis
     // Return a placeholder so callers that ignore telemetry get a stable string.
     return generateSetupViewSvg({
       viewId: settings.setting,
-      telemetry: null,
+      value: null,
       colorSourceSvg: brakeBiasIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -326,10 +327,7 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
     this.sdkController.subscribe(ev.action.id, (telemetry) => {
       const stored = this.activeContexts.get(ev.action.id);
 
-      if (
-        stored &&
-        (stored.setting === "abs-toggle" || isViewSetting(stored.setting) || pairedKeyNeedsTelemetry(stored))
-      ) {
+      if (stored && (stored.setting === "abs-toggle" || isViewSetting(stored.setting) || pairedKeyShowsValue(stored))) {
         void this.updateDisplayFromTelemetry(ev.action.id, telemetry, stored);
       }
     });
@@ -578,7 +576,7 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      telemetry: this.sdkController.getCurrentTelemetry(),
+      value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
       colorSourceSvg: brakeBiasIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -591,7 +589,7 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        telemetry: this.sdkController.getCurrentTelemetry(),
+        value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
         colorSourceSvg: brakeBiasIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,
@@ -613,7 +611,7 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
       return toggleStateMemoKey("abs-toggle", absToggleState(telemetry));
     }
 
-    return telemetryMemoValue(settings, telemetry);
+    return shownValueOf(settings, readingOf(settings.setting, telemetry));
   }
 
   private async updateDisplayFromTelemetry(

@@ -1,14 +1,14 @@
 /**
  * Shared registry, formatters, and render helper for setup-action "View …" sub-modes (issue #541).
  *
- * Each setup action exposes a read-only View entry per driver-control telemetry value
- * (e.g. `view-brake-bias` → `dcBrakeBias`). The action's render path looks up the View
- * definition here to find the telemetry field, the on-icon label, and the value
- * formatter. `generateSetupViewSvg` builds the SVG data URI so each setup action's
+ * Each setup action exposes a read-only View entry per setting the car shows
+ * (e.g. `view-brake-bias`). The action's render path looks up the View definition
+ * here to find the on-icon label and the value formatter, and hands over the value
+ * itself as a {@link ViewReading}, so nothing here knows a sim. `generateSetupViewSvg` builds the SVG data URI so each setup action's
  * dispatch is a one-liner; centralising the mapping and the render path keeps the
- * per-action wiring small and makes it cheap to add new View entries when iRacing
- * exposes more dc* fields.
+ * per-action wiring small and makes it cheap to add new View entries.
  */
+import type { UnitSystem } from "@iracedeck/app-constants";
 import {
   applyBindingWarning,
   type BorderOverrides,
@@ -27,7 +27,6 @@ import {
   svgToDataUri,
   type TitleOverrides,
 } from "@iracedeck/deck-core";
-import { DisplayUnits, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { getGlobalColors } from "@iracedeck/settings";
 
 import setupViewTemplate from "../../icons/setup-view.svg";
@@ -73,7 +72,17 @@ export type ViewSettingId =
   | "view-mguk-regen-gain"
   | "view-mguk-deploy-fixed";
 
-/** Placeholder used when telemetry is null/undefined or non-numeric. */
+/** What a View shows: the value the car reports, and the units the driver reads it in. */
+export interface ViewReading {
+  /** `null` when there is none, now or on this car. */
+  readonly value: number | null;
+  readonly unitSystem: UnitSystem;
+}
+
+/** With nothing to show. */
+export const NO_READING: ViewReading = Object.freeze({ value: null, unitSystem: "metric" });
+
+/** Placeholder used when there is no value to show. */
 export const VIEW_NULL_VALUE = "---";
 
 /**
@@ -121,41 +130,16 @@ export function formatInteger(value: unknown): string {
   return String(Math.round(value));
 }
 
-/** User units preference for DisplayUnits-aware formatters (#953). */
-export type UnitsPreference = "auto" | "metric" | "imperial";
-
-/**
- * Apply a units preference to a telemetry snapshot: `auto` passes it through
- * (formatters follow the sim's `DisplayUnits`), `metric`/`imperial` return a
- * copy with `DisplayUnits` forced so the same formatters render the chosen
- * units regardless of the sim setting (#953).
- */
-export function withUnitsPreference(
-  telemetry: TelemetryData | null | undefined,
-  units: UnitsPreference,
-): TelemetryData | null | undefined {
-  if (!telemetry || units === "auto") return telemetry;
-
-  const forced = units === "imperial" ? DisplayUnits.English : DisplayUnits.Metric;
-
-  // Skip the (full-snapshot) copy when the sim already displays the chosen
-  // units — this runs on the per-tick render paths.
-  if (telemetry.DisplayUnits === forced) return telemetry;
-
-  return { ...telemetry, DisplayUnits: forced };
-}
-
 /**
  * Format a pending pit-stop spring offset (`dpWeightJacker*`, raw millimeters)
  * exactly the way iRacing's F7 box renders it (#953): metric display units
- * show rounded whole millimeters ("3 mm" for raw 2.54), english shows exact
- * three-decimal inch fractions (`0.125"` for raw 3.175). Falls back to metric
- * when `DisplayUnits` is unavailable.
+ * show rounded whole millimeters ("3 mm" for raw 2.54), imperial shows exact
+ * three-decimal inch fractions (`0.125"` for raw 3.175).
  */
-export function formatSpringOffsetMm(value: unknown, telemetry?: TelemetryData | null): string {
+export function formatSpringOffsetMm(value: unknown, unitSystem: UnitSystem = "metric"): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return VIEW_NULL_VALUE;
 
-  if (telemetry?.DisplayUnits === DisplayUnits.English) {
+  if (unitSystem === "imperial") {
     return `${(value / 25.4).toFixed(3)}"`;
   }
 
@@ -163,16 +147,10 @@ export function formatSpringOffsetMm(value: unknown, telemetry?: TelemetryData |
 }
 
 interface ViewDef {
-  /** TelemetryData field that holds the live value. */
-  readonly telemetryField: keyof TelemetryData;
   /** Short label rendered at the top of the icon (e.g. "BRAKE BIAS"). */
   readonly label: string;
-  /**
-   * Formats the raw telemetry value into the on-icon display string. The full
-   * snapshot is passed as the second argument for formatters whose rendering
-   * depends on another field (e.g. `DisplayUnits` for the spring offsets).
-   */
-  readonly format: (value: unknown, telemetry?: TelemetryData | null) => string;
+  /** Formats the value into the on-icon display string, in the driver's units where it has one. */
+  readonly format: (value: unknown, unitSystem: UnitSystem) => string;
   /**
    * Per-view font size override for the centered value text. Falls back to
    * `VIEW_VALUE_FONT_SIZE_DEFAULT` (36) when omitted. Bump it up on entries
@@ -209,39 +187,33 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   // ratio-multiplying `formatPercent`. The "%-decimal" values stay at the default size to
   // avoid crowding the key edges; short-integer entries bump up to LARGE.
   "view-brake-bias": {
-    telemetryField: "dcBrakeBias",
     label: "BRAKE BIAS",
     format: (v) => formatPercentRaw(v, 1),
     adjustmentMode: "brake-bias",
   },
   "view-brake-bias-fine": {
-    telemetryField: "dcBrakeBiasFine",
     label: "BIAS FINE",
     format: (v) => formatPercentRaw(v, 1),
     adjustmentMode: "brake-bias-fine",
   },
   "view-peak-brake-bias": {
-    telemetryField: "dcPeakBrakeBias",
     label: "PEAK BIAS",
     format: (v) => formatPercentRaw(v, 1),
     adjustmentMode: "peak-brake-bias",
   },
   "view-brake-misc": {
-    telemetryField: "dcBrakeMisc",
     label: "BRAKE MISC",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "brake-misc",
   },
   "view-engine-braking": {
-    telemetryField: "dcEngineBraking",
     label: "ENG BRAKE",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "engine-braking",
   },
   "view-abs-adjust": {
-    telemetryField: "dcABS",
     label: "ABS",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
@@ -250,28 +222,24 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   // setup-traction — slot 1 is the canonical `dcTractionControl`; cars with multiple TC
   // presets expose the others as `dcTractionControl2`/`3`/`4`.
   "view-tc-slot-1": {
-    telemetryField: "dcTractionControl",
     label: "TC1",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "tc-slot-1",
   },
   "view-tc-slot-2": {
-    telemetryField: "dcTractionControl2",
     label: "TC2",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "tc-slot-2",
   },
   "view-tc-slot-3": {
-    telemetryField: "dcTractionControl3",
     label: "TC3",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "tc-slot-3",
   },
   "view-tc-slot-4": {
-    telemetryField: "dcTractionControl4",
     label: "TC4",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
@@ -279,14 +247,12 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   },
   // setup-fuel
   "view-fuel-mixture": {
-    telemetryField: "dcFuelMixture",
     label: "FUEL MIX",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "fuel-mixture",
   },
   "view-fuel-cut-position": {
-    telemetryField: "dcFuelCutPosition",
     label: "FUEL CUT",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
@@ -294,35 +260,30 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   },
   // setup-engine — Launch RPM keeps the default since it can render 4–5 digits (e.g. 12000).
   "view-engine-power": {
-    telemetryField: "dcEnginePower",
     label: "ENG POWER",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "engine-power",
   },
   "view-throttle-shape": {
-    telemetryField: "dcThrottleShape",
     label: "THROTTLE",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "throttle-shaping",
   },
   "view-launch-rpm": {
-    telemetryField: "dcLaunchRPM",
     label: "LAUNCH RPM",
     format: formatInteger,
     adjustmentMode: "launch-rpm",
   },
   // setup-aero
   "view-front-wing": {
-    telemetryField: "dcFrontWing",
     label: "FRONT WING",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "front-wing",
   },
   "view-rear-wing": {
-    telemetryField: "dcRearWing",
     label: "REAR WING",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
@@ -332,63 +293,54 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   // adjustment modes (`differential-*` / `*-arb`); weight-jacker ids are new
   // dispatch-only keys added in #540 so the View can drive them via dual-press.
   "view-diff-preload": {
-    telemetryField: "dcDiffPreload",
     label: "DIFF PRELOAD",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "differential-preload",
   },
   "view-diff-entry": {
-    telemetryField: "dcDiffEntry",
     label: "DIFF ENTRY",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "differential-entry",
   },
   "view-diff-middle": {
-    telemetryField: "dcDiffMiddle",
     label: "DIFF MIDDLE",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "differential-middle",
   },
   "view-diff-exit": {
-    telemetryField: "dcDiffExit",
     label: "DIFF EXIT",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "differential-exit",
   },
   "view-anti-roll-front": {
-    telemetryField: "dcAntiRollFront",
     label: "ARB FRONT",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "front-arb",
   },
   "view-anti-roll-rear": {
-    telemetryField: "dcAntiRollRear",
     label: "ARB REAR",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "rear-arb",
   },
   "view-power-steering": {
-    telemetryField: "dcPowerSteering",
     label: "PWR STEER",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "power-steering",
   },
   "view-weight-jacker-left": {
-    telemetryField: "dcWeightJackerLeft",
     label: "WJKR LEFT",
     format: (v) => formatSignedPercent(v, 0),
     valueFontSize: VIEW_VALUE_FONT_SIZE_MEDIUM,
     adjustmentMode: "weight-jacker-left",
   },
   "view-weight-jacker-right": {
-    telemetryField: "dcWeightJackerRight",
     label: "WJKR RIGHT",
     format: (v) => formatSignedPercent(v, 0),
     valueFontSize: VIEW_VALUE_FONT_SIZE_MEDIUM,
@@ -400,13 +352,11 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   // formatter mirrors iRacing's per-unit F7 rendering. Either field may be
   // absent per car (the SRX exposes only the Right one) → `---`.
   "view-lr-spring-offset": {
-    telemetryField: "dpWeightJackerLeft",
     label: "LR SPRING",
     format: formatSpringOffsetMm,
     adjustmentMode: "lr-spring",
   },
   "view-rr-spring-offset": {
-    telemetryField: "dpWeightJackerRight",
     label: "RR SPRING",
     format: formatSpringOffsetMm,
     adjustmentMode: "rr-spring",
@@ -415,21 +365,18 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   // adjustment mode (the View id was named in the noun-verb order to read more
   // naturally on the icon, the adjustment id keeps the original verb-noun order).
   "view-mguk-deploy-mode": {
-    telemetryField: "dcMGUKDeployMode",
     label: "DEPLOY MODE",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "mguk-deploy-mode",
   },
   "view-mguk-regen-gain": {
-    telemetryField: "dcMGUKRegenGain",
     label: "REGEN GAIN",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
     adjustmentMode: "mguk-regen-gain",
   },
   "view-mguk-deploy-fixed": {
-    telemetryField: "dcMGUKDeployFixed",
     label: "FIXED DEPLOY",
     format: formatInteger,
     valueFontSize: VIEW_VALUE_FONT_SIZE_LARGE,
@@ -471,16 +418,9 @@ export function setupKeyPressShape(settings: { setting: string; dualPressEnabled
   return { kind: "release", thresholdMs: getDualPressThresholdMs(), short: true, long: true };
 }
 
-/**
- * Format the current telemetry snapshot for the given View setting. Returns the
- * null-value placeholder when telemetry is unavailable or the field is missing.
- */
-export function formatViewValue(viewId: ViewSettingId, telemetry: TelemetryData | null | undefined): string {
-  if (!telemetry) return VIEW_NULL_VALUE;
-
-  const def = VIEW_DEFS[viewId];
-
-  return def.format(telemetry[def.telemetryField], telemetry);
+/** The value as the View shows it; the null-value placeholder when there is none. */
+export function formatViewValue(viewId: ViewSettingId, { value, unitSystem }: ViewReading): string {
+  return VIEW_DEFS[viewId].format(value, unitSystem);
 }
 
 /**
@@ -509,7 +449,8 @@ export function viewValueCenterY(title: Pick<ResolvedTitleSettings, "showTitle" 
  */
 export interface SetupViewRenderInputs {
   readonly viewId: ViewSettingId;
-  readonly telemetry: TelemetryData | null | undefined;
+  /** The value as it is shown ({@link formatViewValue}); `null` draws the placeholder. */
+  readonly value: string | null;
   /**
    * Optional representative static icon from the parent setup action. Its `<desc>`
    * metadata supplies the default `backgroundColor` / `textColor` / etc. so a View
@@ -537,9 +478,9 @@ export interface SetupViewRenderInputs {
  * so the View key stays visually consistent with the action's adjust icons.
  */
 export function generateSetupViewSvg(inputs: SetupViewRenderInputs): string {
-  const { viewId, telemetry } = inputs;
+  const { viewId } = inputs;
   const def = VIEW_DEFS[viewId];
-  const value = formatViewValue(viewId, telemetry);
+  const value = inputs.value ?? VIEW_NULL_VALUE;
 
   const styleSource = inputs.colorSourceSvg ?? setupViewTemplate;
   const colors = resolveIconColors(styleSource, getGlobalColors(), inputs.colorOverrides);
