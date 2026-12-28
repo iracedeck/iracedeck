@@ -167,7 +167,7 @@ export type PitEntryPace = {
   /** When "don't judge now" was last said, on the sim's clock. */
   heldAtS: number | null;
   /** The zone entry the car is on or was last on; `null` before the first one. */
-  zoneEntry: { inZone: boolean; pace: PitZoneEntryPace } | null;
+  zoneEntry: { inZone: boolean; judged: boolean; pace: PitZoneEntryPace } | null;
 };
 
 /** Nothing known: a new connection, another track or another car. */
@@ -300,9 +300,11 @@ function stepSpeeds(memory: PitEntryPace, reading: PitEntryPaceReading): boolean
   }
 
   const startPct = layOutStretch(memory, zoneStartPct, trackLengthM);
-  const offsetM = pitLaneSignedDeltaPct(startPct, pct) * trackLengthM;
+  const nearestM = pitLaneSignedDeltaPct(startPct, pct) * trackLengthM;
+  // Forward from the start of the stretch, which on a short oval is more than half a lap long.
+  const offsetM = nearestM < 0 && memory.drive !== null ? nearestM + trackLengthM : nearestM;
 
-  noteZoneEntry(memory, reading, offsetM);
+  noteZoneEntry(memory, reading, nearestM < 0 ? nearestM + trackLengthM : nearestM);
 
   if (!driven) return false;
 
@@ -352,7 +354,7 @@ function isSlowingForPits(
   return before - speedMps >= PIT_ENTRY_SPEED_LOSS_MPS && usualNow >= usualBefore;
 }
 
-/** Compare the speed with the usual one on the tick the car enters the zone. */
+/** Compare the speed with the usual one as the car enters the zone: on the first tick there that has every value. */
 function noteZoneEntry(memory: PitEntryPace, reading: PitEntryPaceReading, offsetM: number | null): void {
   if (!reading.inZone) {
     if (memory.zoneEntry !== null) memory.zoneEntry.inZone = false;
@@ -360,16 +362,17 @@ function noteZoneEntry(memory: PitEntryPace, reading: PitEntryPaceReading, offse
     return;
   }
 
-  if (memory.zoneEntry?.inZone === true) return;
+  if (memory.zoneEntry?.inZone === true && memory.zoneEntry.judged) return;
 
-  const usual = offsetM === null ? null : speedAt(memory.usual, offsetM);
+  const judged = offsetM !== null && reading.speedMps !== null;
+  const usual = judged ? speedAt(memory.usual, offsetM) : null;
   let pace: PitZoneEntryPace = "unknown";
 
   if (usual !== null && reading.speedMps !== null) {
     pace = reading.speedMps <= usual * (1 - PIT_ENTRY_SLOW_FRACTION) ? "slow" : "usual";
   }
 
-  memory.zoneEntry = { inZone: true, pace };
+  memory.zoneEntry = { inZone: true, judged, pace };
 }
 
 /**

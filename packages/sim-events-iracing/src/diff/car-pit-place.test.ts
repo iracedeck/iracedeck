@@ -312,6 +312,12 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
     expect(clipsFrom(40)).toEqual([0]);
   });
 
+  it("names no clip for a car that came into the zone on the first lap and left it on the second (#2066)", () => {
+    drive(AproachingPits, 0, false, false);
+    drive(OnTrack, 40);
+    expect(clipsFrom(40)).toEqual([]);
+  });
+
   it("names a car that leaves the zone over the grass as clipping it once it is back on the track", () => {
     drive(AproachingPits, 0);
     expect(drive(TrkLoc.OffTrack, 30)).toMatchObject({ clipped: [] });

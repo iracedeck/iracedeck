@@ -1172,13 +1172,18 @@ export type CarPitPlaceState = {
    * pits after all or leaves the world (issue #1728); `null` otherwise.
    */
   leftZone: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
+  /**
+   * Per car, by carIdx: whether any of the approach it is on, or was last read
+   * beside, came before the player had completed the first racing lap (#2066).
+   */
+  onFirstLap: boolean[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
 
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
-  return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], seeded: false };
+  return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], onFirstLap: [], seeded: false };
 }
 
 /**

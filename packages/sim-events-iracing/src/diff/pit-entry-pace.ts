@@ -66,10 +66,13 @@ function finite(value: unknown): number | null {
 
 /**
  * Whether the player has completed the first racing lap (#2066): outside a
- * race always, and in one from `LapCompleted` 1 on. The pace lap is lap 0.
+ * race always, and in one from `LapCompleted` 1 on. The pace lap is lap 0. A
+ * session whose kind is not known yet may be a race.
+ *
+ * @param isRaceSession - `null` while the session type cannot be read
  */
-export function isFirstRacingLapDone(telemetry: TelemetryData, isRaceSession: boolean): boolean {
-  return !isRaceSession || (finite(telemetry.LapCompleted) ?? 0) >= 1;
+export function isFirstRacingLapDone(telemetry: TelemetryData, isRaceSession: boolean | null): boolean {
+  return isRaceSession === false || (finite(telemetry.LapCompleted) ?? 0) >= 1;
 }
 
 /** Whether anything on this tick says the car may be slowing for something other than the pits (the module header). */

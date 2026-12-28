@@ -4412,7 +4412,7 @@ function handleLiveSteps(
   // tick left it, and the landmark learner likewise. On a throw no sign counts,
   // so the entry is called once it is confirmed.
   const firstRacingLapDone = steps.fallbackValue("isFirstRacingLapDone", false, () =>
-    isFirstRacingLapDone(telemetry, isRaceSession),
+    isFirstRacingLapDone(telemetry, sessionType === "" ? null : isRaceSession),
   );
   const pitEntrySigns = steps.fallbackValue("readPitEntrySigns", NO_PIT_ENTRY_SIGNS, () =>
     readPitEntrySigns(self.pitEntryPace, telemetry, sessionInfo, {

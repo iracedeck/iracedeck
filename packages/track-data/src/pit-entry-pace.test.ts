@@ -333,4 +333,28 @@ describe("lastZoneEntryPace (#2066)", () => {
     driver.pass(braking(5));
     expect(lastZoneEntryPace(driver.memory)).toBe("usual");
   });
+
+  it("is judged on the first tick in the zone that has every value", () => {
+    const driver = new Driver();
+
+    driver.passes(PIT_ENTRY_PASSES);
+    driver.pass({
+      speed: (metres) => USUAL.speed(metres) * 0.8,
+      says: (metres) => (metres >= 0 && metres < 1 ? { speedMps: null } : {}),
+    });
+    expect(lastZoneEntryPace(driver.memory)).toBe("slow");
+  });
+
+  it("is known on an oval so short that the stretch is more than half a lap", () => {
+    const driver = new Driver();
+    const lengthM = 402;
+    const says = (metres: number): Partial<PitEntryPaceReading> => ({
+      trackLengthM: lengthM,
+      pct: (((0.9 + metres / lengthM) % 1) + 1) % 1,
+    });
+
+    for (let lap = 0; lap < 3; lap++) driver.pass({ ...USUAL, says });
+
+    expect(lastZoneEntryPace(driver.memory)).toBe("usual");
+  });
 });
