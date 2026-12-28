@@ -55,7 +55,6 @@ import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
-  NO_READING,
   setupKeyPressShape,
 } from "../../shared/setup-view.js";
 import { DialSettings, seedDialFromLegacySetting, SetupEngineDialSurface } from "./setup-engine-dial-surface.js";
@@ -179,7 +178,7 @@ export function generateSetupEngineSvg(settings: SetupEngineSettings, bindingMis
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      reading: NO_READING,
+      value: null,
       colorSourceSvg: enginePowerIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -513,7 +512,7 @@ export class SetupEngine extends SimIRacingAction<SetupEngineSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
+      value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
       colorSourceSvg: enginePowerIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -526,7 +525,7 @@ export class SetupEngine extends SimIRacingAction<SetupEngineSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
+        value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
         colorSourceSvg: enginePowerIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,

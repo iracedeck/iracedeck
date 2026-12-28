@@ -449,7 +449,8 @@ export function viewValueCenterY(title: Pick<ResolvedTitleSettings, "showTitle" 
  */
 export interface SetupViewRenderInputs {
   readonly viewId: ViewSettingId;
-  readonly reading: ViewReading;
+  /** The value as it is shown ({@link formatViewValue}); `null` draws the placeholder. */
+  readonly value: string | null;
   /**
    * Optional representative static icon from the parent setup action. Its `<desc>`
    * metadata supplies the default `backgroundColor` / `textColor` / etc. so a View
@@ -479,7 +480,7 @@ export interface SetupViewRenderInputs {
 export function generateSetupViewSvg(inputs: SetupViewRenderInputs): string {
   const { viewId } = inputs;
   const def = VIEW_DEFS[viewId];
-  const value = formatViewValue(viewId, inputs.reading);
+  const value = inputs.value ?? VIEW_NULL_VALUE;
 
   const styleSource = inputs.colorSourceSvg ?? setupViewTemplate;
   const colors = resolveIconColors(styleSource, getGlobalColors(), inputs.colorOverrides);

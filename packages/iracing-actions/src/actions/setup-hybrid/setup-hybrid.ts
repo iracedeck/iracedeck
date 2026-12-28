@@ -56,7 +56,6 @@ import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
-  NO_READING,
   setupKeyPressShape,
 } from "../../shared/setup-view.js";
 import { DialSettings, seedDialFromLegacySetting, SetupHybridDialSurface } from "./setup-hybrid-dial-surface.js";
@@ -208,7 +207,7 @@ export function generateSetupHybridSvg(settings: SetupHybridSettings, bindingMis
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      reading: NO_READING,
+      value: null,
       colorSourceSvg: mgukRegenGainIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -588,7 +587,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
+      value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
       colorSourceSvg: mgukRegenGainIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -601,7 +600,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
+        value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
         colorSourceSvg: mgukRegenGainIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,

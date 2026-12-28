@@ -659,7 +659,8 @@ export interface PairedIconOptions {
   readonly direction: "increase" | "decrease";
   readonly keyStyle: AdjustKeyStyle;
   readonly pairPosition: PairPosition;
-  readonly reading: ViewReading;
+  /** The value as it is shown, its unit included ({@link shownValueOf}); `null` draws the placeholder. */
+  readonly value: string | null;
   readonly colorSourceSvg: string;
   readonly colorOverrides?: ColorSlots;
   readonly titleOverrides?: TitleOverrides;
@@ -678,6 +679,8 @@ export function renderPairedIconOrNull(opts: PairedIconOptions): string | null {
 
   if (keyStyle === "legacy") return null;
 
+  const value = opts.value === null ? null : stripUnit(opts.value);
+
   if (isViewSetting(setting)) {
     if (!isPillMiddleStyle(keyStyle)) return null;
 
@@ -687,7 +690,7 @@ export function renderPairedIconOrNull(opts: PairedIconOptions): string | null {
       style: keyStyle,
       direction: opts.direction,
       pairPosition: opts.pairPosition,
-      value: stripUnit(formatViewValue(setting, opts.reading)),
+      value,
       label: def.label,
       valueFontSize: def.valueFontSize ?? 36,
       colorSourceSvg: opts.colorSourceSvg,
@@ -710,7 +713,7 @@ export function renderPairedIconOrNull(opts: PairedIconOptions): string | null {
     style: keyStyle,
     direction: opts.direction,
     pairPosition: opts.pairPosition,
-    value: styleShowsValue(keyStyle) ? stripUnit(formatViewValue(viewId, opts.reading)) : null,
+    value: styleShowsValue(keyStyle) ? value : null,
     label: def.label,
     shortValue: (def.valueFontSize ?? 36) >= 40,
     colorSourceSvg: opts.colorSourceSvg,

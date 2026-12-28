@@ -504,7 +504,7 @@ describe("renderPairedIconOrNull", () => {
   const common = {
     direction: "increase",
     pairPosition: "auto",
-    reading: { value: 54, unitSystem: "metric" },
+    value: "54.0%",
     colorSourceSvg: `<svg><desc>{"colors":{"backgroundColor":"#3a2a1a","textColor":"#ffffff"}}</desc></svg>`,
   } as const;
 

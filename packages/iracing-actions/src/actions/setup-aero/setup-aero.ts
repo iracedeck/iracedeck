@@ -54,7 +54,6 @@ import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
-  NO_READING,
   setupKeyPressShape,
 } from "../../shared/setup-view.js";
 import { DialSettings, seedDialFromLegacySetting, SetupAeroDialSurface } from "./setup-aero-dial-surface.js";
@@ -177,7 +176,7 @@ export function generateSetupAeroSvg(settings: SetupAeroSettings, bindingMissing
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      reading: NO_READING,
+      value: null,
       colorSourceSvg: frontWingIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -523,7 +522,7 @@ export class SetupAero extends SimIRacingAction<SetupAeroSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
+      value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
       colorSourceSvg: frontWingIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -536,7 +535,7 @@ export class SetupAero extends SimIRacingAction<SetupAeroSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
+        value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
         colorSourceSvg: frontWingIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,

@@ -77,7 +77,6 @@ import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
-  NO_READING,
   setupKeyPressShape,
   type ViewReading,
 } from "../../shared/setup-view.js";
@@ -392,7 +391,7 @@ export function generateSetupChassisSvg(settings: SetupChassisSettings, bindingM
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      reading: NO_READING,
+      value: null,
       colorSourceSvg: differentialPreloadIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -777,7 +776,7 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      reading,
+      value: shownValueOf(settings, reading),
       colorSourceSvg: differentialPreloadIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -790,7 +789,7 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        reading,
+        value: shownValueOf(settings, reading),
         colorSourceSvg: differentialPreloadIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,

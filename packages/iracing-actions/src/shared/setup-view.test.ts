@@ -196,21 +196,21 @@ describe("VIEW_DEFS registry", () => {
 });
 
 describe("generateSetupViewSvg — title-aware value centering (#810)", () => {
-  const reading = { value: 54, unitSystem: "metric" } as const;
+  const value = "54.0%";
 
   it("value re-centers with the resolved title: shown/bottom -> 60, hidden -> 72, top -> 84", () => {
     // Baseline y = center + round(0.36 * fontSize); "view-brake-bias" has no
     // valueFontSize override, so it falls back to the View-native default (36).
-    const shown = dataUriToSvg(generateSetupViewSvg({ viewId: "view-brake-bias", reading }));
+    const shown = dataUriToSvg(generateSetupViewSvg({ viewId: "view-brake-bias", value }));
     expect(shown).toContain('y="73"'); // center 60 -> 60 + round(0.36*36=13) = 73
 
     const hidden = dataUriToSvg(
-      generateSetupViewSvg({ viewId: "view-brake-bias", reading, titleOverrides: { showTitle: false } }),
+      generateSetupViewSvg({ viewId: "view-brake-bias", value, titleOverrides: { showTitle: false } }),
     );
     expect(hidden).toContain('y="85"'); // center 72 -> 72 + 13 = 85
 
     const top = dataUriToSvg(
-      generateSetupViewSvg({ viewId: "view-brake-bias", reading, titleOverrides: { position: "top" } }),
+      generateSetupViewSvg({ viewId: "view-brake-bias", value, titleOverrides: { position: "top" } }),
     );
     expect(top).toContain('y="97"'); // center 84 -> 84 + 13 = 97
   });
@@ -218,7 +218,7 @@ describe("generateSetupViewSvg — title-aware value centering (#810)", () => {
   it("matches the pill-middle styles' centering exactly (same viewValueCenterY helper)", () => {
     // Sanity check that the shown/bottom (established View look) case is
     // unchanged from before #810 — same baseline math as the hidden/top cases above.
-    const shown = dataUriToSvg(generateSetupViewSvg({ viewId: "view-brake-bias", reading }));
+    const shown = dataUriToSvg(generateSetupViewSvg({ viewId: "view-brake-bias", value }));
     expect(shown).toContain('x="72" y="73"');
   });
 });

@@ -47,20 +47,14 @@ import {
   adjustStyleSettingsFields,
   freshKeyStyleFields,
   hasPairedValueSource,
-  pairedKeyShowsValue,
   renderPairedIconOrNull,
+  shownValueOf,
 } from "../../shared/adjust-styles.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
-import {
-  generateSetupViewSvg,
-  isViewSetting,
-  NO_READING,
-  setupKeyPressShape,
-  type ViewReading,
-} from "../../shared/setup-view.js";
+import { generateSetupViewSvg, isViewSetting, setupKeyPressShape } from "../../shared/setup-view.js";
 import {
   dialCommands,
   DialSettings,
@@ -165,12 +159,12 @@ export function parseSetupTractionSettings(
   return parseKeepingValidFields(SetupTractionSettings, raw, onDropped);
 }
 
-/** What a key shows of the car. A mode that shows nothing of it has neither, and is not drawn again for it. */
+/** What a key shows of the car. A mode that shows nothing of it is not drawn again for it. */
 export interface KeyShown {
   /** Whether traction control is on, for the TC Toggle key. */
   readonly toggle?: ToggleState;
-  /** The slot's level, for a View key and a paired style with a value. */
-  readonly reading?: ViewReading;
+  /** The slot's level as it is shown, for a View key and a paired style with a value; `null` on every other key. */
+  readonly value?: string | null;
 }
 
 /** What the key's mode asks the sim for; `null` for a View key a press does nothing on. */
@@ -183,20 +177,16 @@ export function showKey(ird: SimState | null, settings: SetupTractionSettings): 
 
   if (!slot) return { toggle: tcToggleState(ird) };
 
-  return isViewSetting(settings.setting) || pairedKeyShowsValue(settings) ? { reading: slotReading(ird, slot) } : {};
+  return { value: shownValueOf(settings, slotReading(ird, slot)) };
 }
 
 /** The key's image: the tri-state toggle, a value in one of the paired styles, a View, or the mode's own icon. */
-export function drawKey(
-  { toggle, reading = NO_READING }: KeyShown,
-  settings: SetupTractionSettings,
-  look: KeyLook,
-): string {
+export function drawKey({ toggle, value = null }: KeyShown, settings: SetupTractionSettings, look: KeyLook): string {
   // The DRS pattern (#827): a big locked "TC" title above a full-width
   // ON/OFF/N-A status bar, with the key border tracking the same state color.
   if (toggle) return generateToggleStateSvg({ template: tcToggleTemplate, state: toggle, ...look });
 
-  const inputs = { ...look, reading, colorSourceSvg: tcSlot1IncreaseIconSvg };
+  const inputs = { ...look, value, colorSourceSvg: tcSlot1IncreaseIconSvg };
   const paired = renderPairedIconOrNull({ ...settings, ...inputs });
 
   if (paired) return paired;

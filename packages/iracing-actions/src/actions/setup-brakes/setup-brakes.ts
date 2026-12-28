@@ -64,7 +64,6 @@ import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
-  NO_READING,
   setupKeyPressShape,
 } from "../../shared/setup-view.js";
 import { SetupBrakesDialSurface } from "./setup-brakes-dial-surface.js";
@@ -159,7 +158,7 @@ export function generateSetupBrakesSvg(settings: SetupBrakesSettings, bindingMis
     // Return a placeholder so callers that ignore telemetry get a stable string.
     return generateSetupViewSvg({
       viewId: settings.setting,
-      reading: NO_READING,
+      value: null,
       colorSourceSvg: brakeBiasIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -577,7 +576,7 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
+      value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
       colorSourceSvg: brakeBiasIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -590,7 +589,7 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        reading: readingOf(settings.setting, this.sdkController.getCurrentTelemetry()),
+        value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
         colorSourceSvg: brakeBiasIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,

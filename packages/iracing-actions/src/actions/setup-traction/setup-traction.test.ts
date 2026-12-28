@@ -62,15 +62,24 @@ describe("what a key shows", () => {
   });
 
   it("is the slot's level for a View key and for a paired style with a value", () => {
-    expect(shown({ setting: "view-tc-slot-1" }).reading?.value).toBe(3);
-    expect(shown({ setting: "view-tc-slot-2" }).reading?.value).toBe(0);
-    expect(shown({ setting: "view-tc-slot-3" }).reading?.value).toBeNull();
-    expect(shown({ setting: "tc-slot-1", keyStyle: "split" }).reading?.value).toBe(3);
+    expect(shown({ setting: "view-tc-slot-1" }).value).toBe("3");
+    expect(shown({ setting: "view-tc-slot-2" }).value).toBe("0");
+    expect(shown({ setting: "view-tc-slot-3" }).value).toBe("---");
+    expect(shown({ setting: "tc-slot-1", keyStyle: "split" }).value).toBe("3");
+  });
+
+  it("is the same for two levels that are shown the same, so the key is not drawn again", () => {
+    for (const mode of [{ setting: "view-tc-slot-1" }, { setting: "tc-slot-1", keyStyle: "split" }]) {
+      const at = (level: number) => showKey({ car: carState({ tractionControl1: level }) }, parse(mode));
+
+      expect(at(4.3)).toEqual(at(4));
+      expect(at(5)).not.toEqual(at(4));
+    }
   });
 
   it("is nothing of the car for a style without a value", () => {
-    expect(shown({ setting: "tc-slot-1", keyStyle: "legacy" })).toEqual({});
-    expect(shown({ setting: "tc-slot-1", keyStyle: "big-glyph" })).toEqual({});
+    expect(shown({ setting: "tc-slot-1", keyStyle: "legacy" })).toEqual({ value: null });
+    expect(shown({ setting: "tc-slot-1", keyStyle: "big-glyph" })).toEqual({ value: null });
   });
 });
 
