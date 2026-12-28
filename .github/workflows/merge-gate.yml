@@ -1,9 +1,10 @@
 name: Merge gate
 
 # Posts the "Merge gate" check: whether a pull request has the review
-# its merge needs (scripts/merge-gate-check.mjs, #2011). Every trigger here runs
-# master's copy of this file and checks out master, so a pull request cannot
-# change what judges it. Its commits are fetched and read as git objects; never
+# its merge needs (scripts/merge-gate-check.mjs, #2011), into master or a release
+# branch (#2113). Every trigger here checks out master and runs master's copy of
+# this file, or for a push to a release branch that branch's, so a pull request
+# cannot change what judges it. Its commits are fetched and read as git objects; never
 # check them out or run anything of theirs here.
 on:
   # A pull request or a review of one changed. Not `pull_request_target`: GitHub refuses to start
@@ -16,7 +17,7 @@ on:
     types: [created, edited]
   # `pull_request` starts nothing while the pull request conflicts, and this is what can end a conflict without a push to it.
   push:
-    branches: [master]
+    branches: [master, 'release/*']
   # What no event brought: the signal above runs the pull request's own copy, which one could remove, and
   # GitHub starts none for a head commit that says `[skip ci]` or a contributor still to be approved.
   schedule:
@@ -27,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: Pull request number; empty for every open one into master
+        description: Pull request number; empty for every open one into master or a release branch
         type: string
 
 permissions: {}
