@@ -1929,6 +1929,7 @@ describe("keepPitStopPositionAcrossReplay", () => {
       strayed: [],
       rejoined: [],
       leftZone: [],
+      onFirstLap: [],
       seeded: false,
     };
 
