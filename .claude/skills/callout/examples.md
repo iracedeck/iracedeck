@@ -44,6 +44,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 - `1127-a-narrated-full-course-caution.md` — **Narrated full-course caution** (#1127): a state machine that emits MOMENTS, not states; the lineup read live at speak time; a capture-cut fixture as the regression test; extended by #1167, #1168, #1171.
 - `1168-catch-the-car-ahead-under-caution.md` — **Catch the car ahead under caution** (#1168): a level-armed episode machine, a speak gate asking "still open", a threshold in units of the field's own spacing.
+- `1170-leader-catches-the-pace-car.md` — **The leader catches the pace car** (#1170): a continuous measure armed by a transition that was seen; no `family`, so it never cuts "pace car's out".
 - `1171-gap-and-race-status-calls-quiet.md` — **Gap and race status quiet under caution** (#1171): hold a relevance model's bookkeeping at rest while the condition lasts; check it in `where:` and `speakGate` before the claim.
 
 ## Positions, overtakes and the running order
