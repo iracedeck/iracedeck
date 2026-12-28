@@ -79,6 +79,7 @@ describe("isFirstRacingLapDone (#2066)", () => {
     // A session type not read yet may be a race.
     expect(isFirstRacingLapDone(reads({ LapCompleted: 0 }), null)).toBe(false);
     expect(isFirstRacingLapDone(reads({ LapCompleted: 1 }), null)).toBe(true);
+    expect(isFirstRacingLapDone(reads({}), null)).toBe(true);
   });
 });
 

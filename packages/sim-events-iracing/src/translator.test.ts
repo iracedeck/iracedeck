@@ -2784,8 +2784,6 @@ describe("sim-events-iracing translator", () => {
 
     it("emits pitLane.approaching once until car is back on track", () => {
       const controller = createMockController();
-      // Known not to be a race, where the first lap's call would wait (#2066).
-      controller.__setSessionInfo({ SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Practice" }] } });
       const bus = getEventBus();
       const handler = vi.fn();
       bus.subscribe("pitLane.approaching", handler);
