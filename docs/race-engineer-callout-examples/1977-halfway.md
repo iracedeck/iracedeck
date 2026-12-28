@@ -1,6 +1,6 @@
 # Halfway — a call that speaks for another family's mark
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #1977 (epic #939). Extends #1975 and #1976. Demonstrates **two calls on one number, where the listener's switch decides which is heard**, and **an amount rounded to the clips there are**.
 

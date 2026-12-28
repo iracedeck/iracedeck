@@ -1,6 +1,6 @@
 # Overtakes detect on the canonical order's class projection
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #1758 (corrects #588; refines #574, #597, #599, #603, #647). Spec: `docs/superpowers/specs/2026-11-29-issue-1758-overtakes-canonical-class-position.md`. Three patterns are worth copying.
 
