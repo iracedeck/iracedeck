@@ -1916,6 +1916,8 @@ export type TrafficPitExitState = {
    * once and never sets it.
    */
   positionUnavailableSince: number | null;
+  /** In an episode: whether `traffic.pitExitApproaching` has been published (issue #1999); once per episode. */
+  approachPublished: boolean;
   /**
    * In an episode: whether the player has reached the call point, at an
    * evaluation that read the landmarks: `TRAFFIC_PIT_EXIT_CALL_LEAD_S` short
@@ -1981,6 +1983,7 @@ export function createTrafficPitExitState(): TrafficPitExitState {
     startPct: null,
     lastEvalAt: null,
     positionUnavailableSince: null,
+    approachPublished: false,
     callPointReached: false,
     settledVerdict: null,
     settledSeconds: null,

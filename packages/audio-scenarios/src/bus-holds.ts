@@ -16,8 +16,10 @@ import type { ContextChangeReason } from "./pending-queue.js";
 /**
  * The kinds of hold. `focus` is the exclusive-focus floor (issue #652) an
  * owner raises with `acquireFocus`: the spotter's, while a car is alongside.
+ * `pit-exit` (issue #1999) keeps routine lines back on the way out of the
+ * pits, where the pit-exit call is about to come and would cut them.
  */
-export type HoldKind = "focus";
+export type HoldKind = "focus" | "pit-exit";
 
 /** What can end a hold besides its owner lifting it: a context edge, or the master gate's `stopAll`. */
 export type HoldEnd = ContextChangeReason | "stop all";
@@ -34,7 +36,20 @@ export const HOLD_KINDS: HoldRules = {
   focus: {
     endsOn: { "session changed": false, "live view left": false, "sim paused": false, "stop all": true },
   },
+  // It waits for one call about one exit, which none of these leaves worth
+  // waiting for: the exit is over, or was interrupted long enough to matter.
+  "pit-exit": {
+    endsOn: { "session changed": true, "live view left": true, "sim paused": true, "stop all": true },
+  },
 };
+
+/**
+ * The holds that keep the radio free for a call about to come (issue #1999),
+ * as against `focus`, which protects one being made. What a line lists in
+ * `passes` when the driver must hear it now all the same: the pit limiter
+ * and pit speeding warnings, and the answers to a key press.
+ */
+export const HOLDS_FOR_A_COMING_CALL: readonly HoldKind[] = ["pit-exit"];
 
 /** One hold on a bus. Its owner and kind make it the same hold, so one owner can have two of different kinds. */
 export type BusHold = { readonly owner: string; readonly kind: HoldKind; readonly floor: number };

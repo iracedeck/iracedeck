@@ -114,6 +114,7 @@ import {
   HOLD_KINDS,
   holdInTheWay,
   type HoldRules,
+  HOLDS_FOR_A_COMING_CALL,
   holdsAfter,
   withHold,
   withoutHold,
@@ -359,9 +360,10 @@ export class Scheduler implements PlaybackListener {
 
     const state = this.buses.get(AudioBus.Voice);
 
+    // The driver asked for it, so the hold before a coming call does not count (#1999).
     // The preview starts only on a free bus, never over another preview:
     // anything on the bus, waiting for it or holding it keeps it off.
-    if (this.whyNotFree(state, false) !== null) {
+    if (this.whyNotFree(state, false, HOLDS_FOR_A_COMING_CALL) !== null) {
       this.logger.debug(`Frame preview "${frameName}" skipped — the Voice bus is in use`);
 
       return "bus-busy";
@@ -434,7 +436,7 @@ export class Scheduler implements PlaybackListener {
 
     const state = this.buses.get(AudioBus.Voice);
     // The frame preview yields to a clip fire as to any callout (issue #1124).
-    const inUse = this.whyNotFree(state, true);
+    const inUse = this.whyNotFree(state, true, options.passes);
 
     if (inUse !== null) {
       switch (options.whenBusy) {
@@ -559,12 +561,13 @@ export class Scheduler implements PlaybackListener {
    * Why a bus is not wholly free, as the reason a skip line names, or `null`
    * when it is: a fire playing, a fire waiting for the bus, or any hold. The
    * question `playFramePreview` and a `whenBusy: "skip"` clip list ask, and
-   * stricter than `heldBy`: a hold counts whatever its floor. With
+   * stricter than `heldBy`: a hold counts whatever its floor, short of a
+   * kind the caller passes (issue #1999), and so does a line waiting for one. With
    * `previewYields` a running frame preview counts as free, as it does for
    * an arriving callout (`attemptFire`); the preview itself passes `false`,
    * so it never starts over another preview.
    */
-  private whyNotFree(state: BusView, previewYields: boolean): string | null {
+  private whyNotFree(state: BusView, previewYields: boolean, passes?: HeldLine["passes"]): string | null {
     const active = state.transport.active;
 
     if (active !== null && !(previewYields && active.id === FRAME_PREVIEW_ID)) return `"${active.id}" is playing`;
@@ -573,7 +576,7 @@ export class Scheduler implements PlaybackListener {
 
     if (waiting !== undefined) return `"${waiting.id}" is waiting`;
 
-    const hold = state.schedule.holds[0];
+    const hold = state.schedule.holds.find(({ kind }) => passes?.includes(kind) !== true);
 
     return hold === undefined ? null : holdName(hold);
   }
@@ -868,7 +871,7 @@ export class Scheduler implements PlaybackListener {
    * `attemptFire` (through `mayStart`), the drain and an interrupting clip
    * list ask it, so the drain never takes off the queue a fire that
    * `attemptFire` would only park again. The preview and a `whenBusy:
-   * "skip"` clip list need a bus nothing holds at all, which covers this
+   * "skip"` clip list need a bus nothing they do not pass holds, which covers this
    * question, and read that from the same list (`whyNotFree`).
    */
   private heldBy(state: BusView, line: HeldLine, weight: number): BusHold | null {
