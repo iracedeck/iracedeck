@@ -2153,7 +2153,12 @@ export function getRacingClassNeighbors(): RacingClassNeighbors | null {
   const neighbor = (side: "ahead" | "behind") => {
     const carIdx = racing[side];
 
-    return carIdx === null ? null : { carIdx, trend: readNeighborGap(state, side).trend };
+    if (carIdx === null) return null;
+
+    // On a tick the neighbors were not read, the gap may be another car's already.
+    const gap = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
+
+    return { carIdx, trend: gap?.carIdx === carIdx ? readNeighborGap(state, side).trend : null };
   };
 
   return { ahead: neighbor("ahead"), behind: neighbor("behind") };
