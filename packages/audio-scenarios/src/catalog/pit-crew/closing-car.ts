@@ -263,7 +263,7 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
 
         return true;
       },
-      readmit: (ctx) => {
+      readmit: (ctx, wasHeard) => {
         const offer = offerOf(ctx);
 
         if (offer === null) return true;
@@ -275,8 +275,8 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         const isBack =
           side !== null && momentAllows(deps) && isWorthRating(offer, side, neighbors?.[side]?.trend !== "opening");
 
-        // It is said again from the start, so this is when the ratings were heard.
-        if (isBack) recordRatings(ctx, offer);
+        // It is said again from the start, so this is when the ratings are heard.
+        if (isBack && !wasHeard) recordRatings(ctx, offer);
 
         return isBack;
       },

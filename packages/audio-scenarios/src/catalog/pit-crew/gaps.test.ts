@@ -725,6 +725,35 @@ describe("the gap lines through the real script", () => {
     });
   });
 
+  it("keeps the gap of a line cut after its last clip, though it comes back without one (issue #2110)", () => {
+    engine.defineScenario({
+      id: "test.cut",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      weight: WEIGHT.PROXIMITY,
+      interrupt: true,
+      frame: NO_FRAME,
+      sequence: ["test/blocker.mp3"],
+    });
+
+    const clipsSaid = (): number => voicePaths().length;
+
+    currentGaps = liveGaps(1.55, null);
+    bus.publishEvent("gap.trendChanged", trendEvent("ahead", "closing").data);
+
+    // To the closing tick: the line's four clips and the end of the last.
+    while (clipsSaid() < 4) audio._triggerChannelEnd(clipsSaid() === 0 ? AudioChannel.SFX : AudioChannel.Voice);
+
+    audio._triggerChannelEnd(AudioChannel.Voice);
+    engine.fire("test.cut");
+    currentGaps = null;
+    flush(audio);
+
+    expect(voicePaths().at(-1)).toBe(`voice/${VOICE}/gap/ahead-closing-01.mp3`);
+    expect(clipsSaid()).toBe(6);
+    expect(lastSaid(3, "gap")?.value).toBe(1.6);
+  });
+
   it("a threshold crossing plays the side's threshold line and the same readout — the fragment is inlined into both entries", () => {
     currentGaps = liveGaps(null, 0.9);
     bus.publishEvent("gap.thresholdCrossed", { ...thresholdEvent("behind").data, carIdx: 5 });

@@ -1236,7 +1236,7 @@ export class Scheduler implements PlaybackListener {
     admitted: WaitingFire["admitted"],
   ): boolean {
     try {
-      return admitted ? (gate.readmit?.(ctx) ?? true) : gate.admit(ctx);
+      return admitted ? (gate.readmit?.(ctx, admitted === "heard") ?? true) : gate.admit(ctx);
     } catch (err) {
       this.logger.error(
         `Scenario "${scenarioId}" speak-time gate failed: ${err instanceof Error ? err.message : String(err)}`,

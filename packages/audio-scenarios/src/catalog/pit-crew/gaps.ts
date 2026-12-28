@@ -421,8 +421,8 @@ function gapWhereGates(
  * turns away leaves the window free for the first call after the green.
  *
  * It also records the gap said about the car, and takes that back from a line
- * the driver did not hear; the window stays claimed. A line said again after a
- * cut reads the gap afresh, so it is recorded afresh.
+ * the driver did not hear; the window stays claimed. A line cut before its end
+ * reads the gap afresh when it is said again, so it is recorded afresh.
  */
 function gapSpeakGate(
   getGapCooldownMs: () => number,
@@ -439,8 +439,8 @@ function gapSpeakGate(
 
       return true;
     },
-    readmit: (ctx) => {
-      recordGap(ctx, getLiveGaps);
+    readmit: (ctx, wasHeard) => {
+      if (!wasHeard) recordGap(ctx, getLiveGaps);
 
       return true;
     },
