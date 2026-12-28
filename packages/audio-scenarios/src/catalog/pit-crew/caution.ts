@@ -705,6 +705,10 @@ export function buildCautionContracts({
         description: "Re-checked at speak time: the pace car has not picked up the field yet.",
         admit: () => getCautionPhase() === "waving",
       },
+      // The engine's default (8 s), not the family's 20: the caution is still
+      // waving long after the cars ahead have slowed, so the gate above cannot
+      // tell that a warning of it has come too late.
+      maxQueueWaitMs: undefined,
       description: `The race leader closes to within ${LEADER_CATCH_DISTANCE_M} meters of the pace car under a waving full-course caution, so the cars ahead of you are about to slow; silent at the front and in your pit stall.`,
       when: {
         event: "caution.leaderCaughtPaceCar",

@@ -454,10 +454,10 @@ describe("the caution contracts", () => {
     }
   });
 
-  it("waits up to 20 s for the bus — every gated call that queues, and the caution flag's own line; the ungated restart and the reminder, which does not queue, keep the default (issue #1185)", () => {
+  it("waits up to 20 s for the bus — every gated call that queues, and the caution flag's own line; the ungated restart, the reminder, which does not queue, and the leader's catch, a warning that goes stale, keep the default (issue #1185)", () => {
     for (const id of IDS) {
       expect(contract(id).maxQueueWaitMs, id).toBe(
-        id === "restart" || id === "catch-up-reminder" ? undefined : CAUTION_MAX_QUEUE_WAIT_MS,
+        ["restart", "catch-up-reminder", "leader-caught"].includes(id) ? undefined : CAUTION_MAX_QUEUE_WAIT_MS,
       );
     }
 
