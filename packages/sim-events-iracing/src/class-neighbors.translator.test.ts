@@ -9,7 +9,19 @@ import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { startThreeCarSession } from "./three-car-session.test-support.js";
-import { _resetSimEventsIracing, getRacingClassNeighbors } from "./translator.js";
+import { _resetSimEventsIracing, getLiveGaps, getRacingClassNeighbors } from "./translator.js";
+
+/** Set to have the step that reads the neighbors skipped, as when the moment can't be read. */
+const moment = vi.hoisted(() => ({ isUnreadable: false }));
+
+vi.mock("./race-moment.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./race-moment.js")>();
+
+  return {
+    readRaceMoment: (...args: Parameters<typeof actual.readRaceMoment>) =>
+      moment.isUnreadable ? null : actual.readRaceMoment(...args),
+  };
+});
 
 const DRIVER = { LicString: "B 3.21", LicSubLevel: 321, IRating: 1523, UserName: "Marco Rossi" };
 const start = (sessionType: string) => startThreeCarSession("classNeighbor.offered", sessionType, {}, DRIVER);
@@ -26,6 +38,7 @@ describe("classNeighbor.offered through handleTick (issue #1117)", () => {
   });
 
   afterEach(() => {
+    moment.isUnreadable = false;
     _resetSimEventsIracing();
     _resetEventBus();
     vi.useRealTimers();
@@ -54,6 +67,29 @@ describe("classNeighbor.offered through handleTick (issue #1117)", () => {
     expect(calls.find(({ lapsCompleted }) => lapsCompleted === 6)).toMatchObject({ reason: "lap" });
     expect(calls.at(-1)).toMatchObject({ reason: "lap", lapsCompleted: 8, trend: "steady" });
     expect(getRacingClassNeighbors()?.ahead?.trend).toBe("steady");
+  });
+
+  it("gives a car no trend that was measured on the one that took its place", () => {
+    const oneClass = { CarIdxClass: [8, 8, 8] };
+    const { drive } = startThreeCarSession("classNeighbor.offered", "Race", {}, { ...DRIVER, CarClassID: 8 });
+    /** Car 2 is 3 s ahead and car 1 is 10 s; from second 20 they trade places over ten seconds. */
+    const swap = (t: number): number[] => {
+      const share = Math.min(Math.max((t - 20) / 10, 0), 1);
+
+      return [0.5 + t / 100, 0.6 - 0.07 * share + t / 100, 0.53 + 0.07 * share + t / 100];
+    };
+
+    drive(0, 20, oneClass, swap);
+    expect(getRacingClassNeighbors()?.ahead).toEqual({ carIdx: 2, trend: null });
+
+    moment.isUnreadable = true;
+    drive(20, 330, oneClass, swap);
+    expect(getLiveGaps()?.ahead?.carIdx).toBe(1);
+    expect(getRacingClassNeighbors()?.ahead).toEqual({ carIdx: 2, trend: null });
+
+    moment.isUnreadable = false;
+    drive(330, 331, oneClass, swap);
+    expect(getRacingClassNeighbors()?.ahead).toEqual({ carIdx: 1, trend: "steady" });
   });
 
   it("carries which way the gap moves from lap to lap", () => {
