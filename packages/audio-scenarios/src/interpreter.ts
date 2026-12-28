@@ -53,6 +53,7 @@ import type { IEventBus, SimEventName } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
 
+import type { BusHold, HoldKind } from "./bus-holds.js";
 import { subscribeContextEdges } from "./context-edges.js";
 import { ContractRegistry } from "./contract-registry.js";
 import type { ResolvedStep, Scenario, ScenarioContract, VocabularyResolver } from "./dsl.js";
@@ -122,6 +123,10 @@ export type PlayClipsWhenBusy = "skip" | "interrupt";
  * `"interrupt"`, against what it would cut — and what it does on a bus that
  * is not free (`whenBusy`, issue #1696).
  *
+ * `passes` names the kinds of hold an `"interrupt"` clip fire plays through,
+ * as the contract field of that name does (issue #2109). `"skip"` asks for a
+ * bus nothing holds, so it does not read it.
+ *
  * `onComplete` (issue #1698) runs once when the clip fire leaves the bus,
  * however it leaves: its last clip finished (a clip that fails to play is
  * skipped, so a list whose every clip fails finishes at once), a heavier
@@ -129,7 +134,12 @@ export type PlayClipsWhenBusy = "skip" | "interrupt";
  * run when `playClips` answers `"bus-busy"`: nothing started, and the caller
  * reads the result.
  */
-export type PlayClipsOptions = { weight: number; whenBusy: PlayClipsWhenBusy; onComplete?: () => void };
+export type PlayClipsOptions = {
+  weight: number;
+  whenBusy: PlayClipsWhenBusy;
+  passes?: readonly HoldKind[];
+  onComplete?: () => void;
+};
 
 /**
  * What `playClips` did (issue #1696): took the Voice bus and started the
@@ -293,8 +303,8 @@ export type ScenarioEngineState = {
      * the resumed tail rather than the callout's whole body.
      */
     active: { id: string; weight: number; opIndex: number; opCount: number } | null;
-    /** The exclusive-focus floor held on the bus (issue #652), if any. */
-    focus: { ownerId: string; floor: number } | null;
+    /** What holds the bus back (issue #2109), in the order placed: the spotter's focus floor, say. */
+    holds: BusHold[];
     /** A finished fire's `pendingHoldMs` is delaying the drain of `waiting`. */
     pendingHoldArmed: boolean;
     /**
@@ -525,14 +535,14 @@ export interface IScenarioEngine {
   playClips(id: string, paths: readonly string[], options: PlayClipsOptions): PlayClipsResult;
   stopAll(): void;
   /**
-   * Be told the id of every scenario fire that starts on the Voice bus
+   * Be told the id of every scenario fire that starts on a bus carrying speech
    * (#1814, usage data's callouts heard): a contract's fire, from an event,
    * `fire` or a queue replay, the first time it takes the bus. Not a fire
    * that is deferred, dropped, refused by its gate or aborted by its
    * expansion; not a cut fire coming back (resumed or replayed whole), which
    * was told when it first started; not `playFramePreview` (no callout) nor
-   * `playClips` (a code-owned clip list, not a contract); not a fire on
-   * another bus. Called synchronously as the fire takes the bus, before its
+   * `playClips` (a code-owned clip list, not a contract); not a fire on a
+   * bus that carries no speech. Called synchronously as the fire takes the bus, before its
    * first clip plays. Read-only: a listener cannot change what plays, and
    * one that throws is contained (noted at debug). Returns the function that
    * stops listening; registering the same function twice listens once.
@@ -992,7 +1002,7 @@ function describeBus(bus: AudioBus, state: BusView | undefined): ScenarioEngineS
             opIndex: Math.max(0, fire.index - 1),
             opCount: fire.ops.length,
           },
-    focus: state?.schedule.focus ? { ownerId: state.schedule.focus.ownerId, floor: state.schedule.focus.floor } : null,
+    holds: (state?.schedule.holds ?? []).map(({ owner, kind, floor }) => ({ owner, kind, floor })),
     pendingHoldArmed: (state?.schedule.holdTimer ?? null) !== null,
     waiting: (state?.schedule.queue.ordered() ?? []).map((e) => ({
       id: e.id,

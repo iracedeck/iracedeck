@@ -3788,7 +3788,7 @@ describe("bounded pending queue (issue #1185)", () => {
           bus: b.bus,
           playingId: null,
           active: null,
-          focus: null,
+          holds: [],
           pendingHoldArmed: false,
           waiting: [],
         });
@@ -3948,7 +3948,7 @@ describe("bounded pending queue (issue #1185)", () => {
         playingId: "q.busy",
         // One clip, and it is the one in flight: op 0 of 1.
         active: { id: "q.busy", weight: WEIGHT.CRITICAL, opIndex: 0, opCount: 1 },
-        focus: null,
+        holds: [],
         pendingHoldArmed: false,
         waiting: [
           {
@@ -4004,11 +4004,11 @@ describe("bounded pending queue (issue #1185)", () => {
     it("reports a held focus floor with its owner", () => {
       engine.acquireFocus(AudioBus.Voice, "spotter", WEIGHT.SAFETY);
 
-      expect(voiceBus().focus).toEqual({ ownerId: "spotter", floor: 70 });
+      expect(voiceBus().holds).toEqual([{ owner: "spotter", kind: "focus", floor: 70 }]);
 
       engine.releaseFocus(AudioBus.Voice, "spotter");
 
-      expect(voiceBus().focus).toBeNull();
+      expect(voiceBus().holds).toEqual([]);
     });
 
     it("reports an armed pending hold while it delays the drain", () => {

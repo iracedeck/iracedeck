@@ -863,7 +863,7 @@ describe("the family readers", () => {
 
     // The spotter buffers the clear: with no gap data it confirms at once.
     expect(readSpotterDebugState()).toMatchObject({ state: "clear", looping: false, clearPolling: false });
-    expect(getScenarioEngine().describeState().buses[0].focus).toBeNull();
+    expect(getScenarioEngine().describeState().buses[0].holds).toEqual([]);
   });
 
   it("the five engines each report their own simPaused, set by sim.pauseChanged on the bus they registered on (#1759)", () => {
