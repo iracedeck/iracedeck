@@ -198,7 +198,7 @@ When creating issues, always include requirements for updating all affected arti
 Merging
 
 - Feature/fix PRs are **squash-merged** into their target branch via `gh pr merge --squash` — one commit per PR. This is the default for `master` and every other branch (`release/*` / integration branches included). The PR **title** becomes the squashed commit's message, so title discipline matters doubly (see the title rules below).
-- **Branch-to-branch merges are NOT squashed.** Release-branch back-merges and the periodic `master` ↔ `release/*` syncs use a regular merge: a local `git merge` pushed over `trunk` into `master`, whose GitHub rules take squash merges alone (#2011), and that or `gh pr merge <pr> --merge --match-head-commit <head>` into a release branch — squashing one would collapse the other branch's whole history into a single commit and re-introduce its entire diff, causing avoidable conflicts on the next sync. See **Back-merging a release branch** below.
+- **Branch-to-branch merges are NOT squashed.** Release-branch back-merges and the periodic `master` ↔ `release/*` syncs use a regular merge: a local `git merge` pushed over `trunk` into `master`, whose GitHub rules take squash merges alone (#2011), and `gh pr merge <pr> --merge --match-head-commit <head>` into a release branch, where the merge gate refuses any other method (#2113) — squashing one would collapse the other branch's whole history into a single commit and re-introduce its entire diff, causing avoidable conflicts on the next sync. See **Back-merging a release branch** and **Syncing `master` into a release branch** below.
 - **PR titles must include the issue number** at the end in parentheses: `<type>(<scope>): <description> (#<issue>)`. Example: `feat(actions): add Camera Focus action (#42)`. Under squash-merge this title is the commit message that lands on the branch, so it must read as a complete commit subject — the hook refuses a `gh pr create` whose title is not in that form.
 - **PR titles drive release notes.** The conventional commit prefix determines the release notes category via auto-labeling (see **PR Labels** above). Use the correct prefix so the change appears in the right section.
 - Merging is performed manually or by automation, or by the agent driving the work once CodeRabbit has approved and every check is green at the current head (#1044) — but **never by a Claude review step**. Reviewing and merging stay separate hands. The one exception to the approval: a `no-coderabbit` PR (`code-review.md`) has no approver, so it merges with `gh pr merge <pr> --squash --admin --match-head-commit <head>` once every check is green, as does a Dependabot PR whose every commit is Dependabot's. A branch-to-branch merge never takes this path, whatever its files; the merge hook lets `--admin` through for those alone and asks Niklas or refuses otherwise (`hooks.md`).
@@ -233,6 +233,29 @@ What to get right:
 - **Fragment deletions arrive with the dated section.** The release branch's stable bump folded every fragment it held into `## <x.y.z>` and deleted them — its own fixes' and those inherited from `master` at the branch point, which did ship in that release — so the back-merge brings `master` the dated section plus those deletions. Fragments added on `master` after the branch point are not on the release side and survive as `master`'s next version (as `## Unreleased` while `master` still names the released version, #1398), and since `master`'s `changelog.mdx` does not change between releases the dated section lands cleanly. The one conflict is **modify/delete**: a fragment edited on `master` after the branch point and folded on the release branch. Resolve it by deleting the fragment (`git rm`), carrying the edit into the dated section if it matters — keeping it would ship the bullet twice. A cherry-picked fix leaves the same shape without a conflict, and the composer refuses a fragment whose bullet repeats a dated one, so the build names the fragment to delete.
 - **Screenshot conflicts take one side whole.** In `packages/website/src/assets/settings-window/`, the side whose `capture.json` version is higher wins: take its whole folder, never mix files.
 - **Do not delete the release branch on back-merge.** It stays alive to cut the actual release; the back-merge only forwards its commits to master.
+
+### Syncing `master` into a release branch
+
+Rare, since a release branch takes its own fixes. It is a pull request from `master` into `release/<x.y>`, merged with a **merge commit** (#2113): `node scripts/merge-pr.mjs <pr>` picks that itself, and the gate refuses a squash. It needs green checks and no review, because `master` was reviewed on the way there; never ask CodeRabbit for one.
+
+Nearly always it needs a branch of its own, with this exact name, which is how the gate knows it. Either something conflicts, or git silently takes `master`'s version numbers: it does that without a conflict while the release branch has not changed its own since it was cut, and the *PR title and specs* check then refuses the pull request.
+
+```bash
+git fetch origin
+git switch -c sync/master-into-<x.y> origin/release/<x.y>
+git merge --no-ff --no-commit origin/master
+# resolve the conflicts, and give every version file the release branch's version back, conflict or not
+git diff --cached -G'"[Vv]ersion": ' --stat -- '*package.json' '*manifest.json'
+git commit
+pnpm install && pnpm build && pnpm test
+git push -u origin sync/master-into-<x.y>
+```
+
+Its pull request into `release/<x.y>` gets an ordinary CodeRabbit review, since the resolution is new, and is merged the same way. After a later push ask `@coderabbitai full review`: the gate takes only a review of the head itself there. If CodeRabbit refuses it for having too many files, Niklas pushes the merge over `trunk` himself, as for a back-merge; no gate is loosened for it.
+
+A merge of one release branch into another is made the same way on `sync/<from>-into-<to>`, such as `sync/3.12-into-3.13`, conflicts or not: GitHub deletes the branch of a merged pull request, so the release branch itself is never the one opened, and the gate refuses it.
+
+A pull request from `master` itself is refused once the release branch has moved, or when it was given another base, since GitHub runs no new tests for either. Close it and open a new one.
 
 ### Releasing
 

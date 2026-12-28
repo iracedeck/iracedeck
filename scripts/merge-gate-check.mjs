@@ -1,6 +1,6 @@
 /**
- * Posts the `Merge gate` check that the ruleset on `master` is to require (#2011):
- * whether a PR has the review its merge needs at its current head, as
+ * Posts the `Merge gate` check that the rulesets on `master` (#2011) and on
+ * `release/*` (#2113) require: whether a PR has the review its merge needs at its current head, as
  * `reviewVerdict` in `claude-hooks/merge-gate.mjs` says. Run by
  * `.github/workflows/merge-gate.yml` from `master`'s copy, never the PR's.
  *
@@ -10,13 +10,15 @@
  * review is missing, which holds a merge back as a red one does without the PR
  * reading as broken, and red only when the PR could not be judged.
  *
- * Spec: `docs/superpowers/specs/2026-12-25-issue-2011-protect-master.md`.
+ * Specs: `docs/superpowers/specs/2026-12-25-issue-2011-protect-master.md` and
+ * `docs/superpowers/specs/2026-12-28-issue-2113-release-branches.md` on `master`.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { isReleaseBranch } from "./claude-hooks/branch-merge.mjs";
 import { gh, MAIN_BRANCH } from "./claude-hooks/lib.mjs";
 import { baseChangedSince, prChangedFiles, prComments, replayRebase } from "./claude-hooks/merge-gate-reads.mjs";
 import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
@@ -30,14 +32,17 @@ const DESCRIPTION_MAX = 140;
 const TRIES = 3;
 const RETRY_MS = 10_000;
 
-/** Every open PR into `master`, as the REST API lists them. */
+/** Whether a PR into `base` is judged. */
+const isJudgedBase = (base) => base === MAIN_BRANCH || isReleaseBranch(base);
+
+/** Every open PR into `master` or a release branch, as the REST API lists them: it filters by one exact base only. */
 function openPrs(read) {
   const found = [];
   for (let page = 1; ; page++) {
-    const got = read(`repos/${HOME_REPO}/pulls?state=open&base=${MAIN_BRANCH}&per_page=${PER_PAGE}&page=${page}`);
+    const got = read(`repos/${HOME_REPO}/pulls?state=open&per_page=${PER_PAGE}&page=${page}`);
     if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the open pull requests`);
     found.push(...got);
-    if (got.length < PER_PAGE) return found;
+    if (got.length < PER_PAGE) return found.filter((pr) => isJudgedBase(pr.base.ref));
   }
 }
 
@@ -47,8 +52,8 @@ function openPrs(read) {
  * branch is in this repository, and may name a fork's. The head a push left is
  * not judged again: a PR gone from it can only have made its verdict too strict,
  * and the hourly run puts that right for another PR still there. A run on the
- * schedule, for a push to `master` or by hand with no number is about every open
- * PR into `master`.
+ * schedule, for a push to a branch PRs go into or by hand with no number is about
+ * every open PR into `master` or a release branch.
  */
 export function eventHeads(event, read) {
   const run = event.workflow_run;
@@ -85,7 +90,7 @@ const status = (state, text) => {
 
 /**
  * Whether PR `number` may merge at `head`: `{ why }`, null or the reason it may
- * not, or `undefined` for one no longer open into `master` at that head, which
+ * not, or `undefined` for one no longer open at that head into a branch judged here, which
  * has no say in the head's check. The gate takes a read
  * that failed as a no, which is right for a merge somebody asks for again, but
  * nothing asks for this check again, so such a no is tried again and then
@@ -105,7 +110,7 @@ async function judge(number, head, deps) {
     try {
       const pr = await deps.readPr(number);
       if (!pr) throw new Error("GitHub's answers about it were incomplete");
-      if (pr.state !== "OPEN" || pr.baseRefName !== MAIN_BRANCH || pr.headRefOid !== head) return undefined;
+      if (pr.state !== "OPEN" || !isJudgedBase(pr.baseRefName) || pr.headRefOid !== head) return undefined;
       const gate = {
         replayRebase: noting(replayRebase, (r) => r?.ok),
         prChangedFiles: noting(prChangedFiles, (r) => r?.ok),
@@ -122,7 +127,7 @@ async function judge(number, head, deps) {
 }
 
 /**
- * Judges the open PRs into `master` that have `head` and posts the check on it;
+ * Judges the open PRs into `master` or a release branch that have `head` and posts the check on it;
  * returns the line to log. A status belongs to a commit and not to a PR, so it
  * passes only when each of them does. `own` is the event's PR, which GitHub's
  * list may not show yet. A verdict the head already shows is not posted again,
@@ -141,7 +146,7 @@ export async function checkHead(head, own, deps) {
     deps.post(head, status("error", "Could not be judged: re-run the failed Merge gate workflow."));
     throw e;
   }
-  if (!verdicts.length) return `No open pull request into ${MAIN_BRANCH} has ${head}.`;
+  if (!verdicts.length) return `No open pull request into ${MAIN_BRANCH} or a release branch has ${head}.`;
   const why = verdicts.find(Boolean);
   const verdict = why ? status("pending", why) : status("success", "It has the review its merge needs.");
   const shown = deps

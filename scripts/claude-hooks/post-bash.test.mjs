@@ -378,6 +378,41 @@ describe("post-bash.mjs acts on iracedeck/iracedeck only (#1527)", { timeout: 30
       "api graphql": boardItem("In progress"),
     });
 
+    it("moves no card for a branch merge, whatever issue its title names (#2113)", () => {
+      const replies = merged("https://github.com/iracedeck/iracedeck/pull/1529", [], "docs(specs): decide y (#1527)");
+      Object.assign(replies["pr view"], {
+        headRefName: "sync/master-into-3.12",
+        baseRefName: "release/3.12",
+        isCrossRepository: false,
+      });
+      const { note, calls } = fireWithGh("gh pr merge 1529 --merge", replies);
+      expect(note).toContain("PR #1529 merged a branch into release/3.12: no Roadmap card moves.");
+      expect(note).not.toMatch(/A spec pull request/);
+      expect(note).not.toMatch(/only specs/);
+      expect(graphqlFor(calls)).toEqual([]);
+    });
+
+    it("names no CI run after a branch merge that brings only specs, by its files and not its title (#2113)", () => {
+      const replies = merged("https://github.com/iracedeck/iracedeck/pull/1529", [], "docs(specs): decide y (#1527)");
+      const spec = { path: "docs/superpowers/specs/a.md" };
+      const fire = (over) => {
+        const branches = { headRefName: "master", baseRefName: "release/3.12", isCrossRepository: false };
+        Object.assign(replies["pr view"], branches, { files: [spec], changedFiles: 1 }, over);
+        return fireWithGh("gh pr merge 1529 --merge", replies);
+      };
+      const { note, calls } = fire({ mergeCommit: { oid: "a".repeat(40) } });
+      expect(note).toMatch(/no Roadmap card moves\. It brings only specs, so no CI runs/);
+      expect(note).not.toMatch(/Post-merge runs/);
+      expect(calls.map((c) => c.args.slice(0, 2).join(" "))).toEqual(["pr view"]);
+      const others = [
+        { files: [spec, { path: "a.ts" }], changedFiles: 2 },
+        { files: [{ ...spec, changeType: "RENAMED" }] },
+        { changedFiles: 101 },
+        { files: [] },
+      ];
+      for (const over of others) expect(fire({ mergeCommit: null, ...over }).note).not.toMatch(/only specs/);
+    });
+
     it("moves the closing issues of iracedeck/iracedeck and names the others — the positive control", () => {
       const { note, calls } = fireWithGh(
         "gh pr merge 1529 --squash",

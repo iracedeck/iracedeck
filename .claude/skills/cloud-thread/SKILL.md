@@ -66,16 +66,22 @@ Add `no-coderabbit` in the same step as opening, when the branch qualifies (`cod
 
 ## 5. The merge
 
-`node scripts/merge-pr.mjs <pr>` refuses what the PC's gate refuses, and three things more:
+Merge with the main checkout's copy of the gate, brought up to date, never the tree's: the branch's own copy may be old, or changed by the very PR it would judge, and for `release/*` GitHub's rules may not be on (below).
+
+```bash
+cd <main checkout> && git fetch origin && git switch --detach origin/master && node scripts/merge-pr.mjs <pr>
+```
+
+It refuses what the PC's gate refuses, and three things more:
 
 - **What the PC's hook would ask about** is refused, since a script has no prompt. Niklas merges it.
 - **A head CodeRabbit reviewed without filing a review** (a clean incremental review only updates its summary comment) does not count, because the comment's edit history is GraphQL. Comment `@coderabbitai full review`.
 - **A merge state GitHub has not worked out** is refused; run it again.
 
-Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/actions/runs?head_sha=<full sha>"`.
+Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/actions/runs?head_sha=<full sha>"`. A merge that brings only specs starts none of them.
 
 ## What nothing here stops
 
-- **A push or a merge to `master`.** GitHub's rule for `master` lets Niklas's account through, and the thread acts as that account. Only this skill holds it back; GitHub does not, and no guard runs (section 1).
+- **A push or a merge to `release/*`, unless its rules are on.** On `master` GitHub refuses a direct push and a merge whose required checks, `Merge gate` among them, are not green (since 2026-12-25). The same rules for `release/*` (#2113) are Niklas's to turn on; `gh api repos/iracedeck/iracedeck/rules/branches/release%2F<x.y>` answers `[]` while they are off, and then only this skill holds you back.
 - **A bare API call.** `merge-pr.mjs` judges a merge only when it is used; `gh api` or `curl` goes straight through. CI's *PR title and specs* check catches a bad title or a stray spec (after fixing a title, re-run its failed job: `gh api -X POST repos/iracedeck/iracedeck/actions/runs/<id>/rerun-failed-jobs`); nothing catches the rest.
 - **A stale environment.** The container is a snapshot, so a change to `scripts/cloud-setup.mjs` reaches it when the environment is next rebuilt.
