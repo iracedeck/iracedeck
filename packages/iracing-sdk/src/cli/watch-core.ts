@@ -11,6 +11,39 @@ import type { TelemetryData } from "../types.js";
 
 export type WatchMode = "changes" | "all";
 
+/**
+ * Named sets of variables for a capture that is made more than once (#1170):
+ * a list retyped by hand is how two caution recordings came to miss the one
+ * array a later question needed.
+ */
+export const WATCH_PRESETS: Readonly<Record<string, readonly string[]>> = {
+  /** A full-course caution: the flags, the pace lineup, and every car's place round the lap. */
+  caution: [
+    "SessionFlags",
+    "SessionState",
+    "PaceMode",
+    "PitsOpen",
+    "OnPitRoad",
+    "Lap",
+    "LapCompleted",
+    "PlayerCarIdx",
+    "CarIdxPaceFlags",
+    "CarIdxPaceLine",
+    "CarIdxPaceRow",
+    "CarIdxOnPitRoad",
+    "CarIdxTrackSurface",
+    "CarIdxLapCompleted",
+    "CarIdxPosition",
+    "CarIdxLapDistPct",
+    "LapDistPct",
+    "Speed",
+    "PlayerTrackSurface",
+    "CarDistAhead",
+    "DriverMarker",
+    "PushToTalk",
+  ],
+};
+
 export interface WatchOptions {
   vars: string[];
   mode: WatchMode;
@@ -73,6 +106,14 @@ export function parseWatchArgs(args: string[]): { options: WatchOptions; error: 
           .split(/[\s,]+/)
           .filter((v) => v.length > 0),
       );
+    } else if (arg.startsWith("--preset=")) {
+      const name = arg.slice("--preset=".length);
+
+      if (Object.hasOwn(WATCH_PRESETS, name)) {
+        options.vars.push(...WATCH_PRESETS[name]);
+      } else {
+        error ??= `Unknown preset: ${name}. Use ${Object.keys(WATCH_PRESETS).join(", ")}.`;
+      }
     } else if (arg.startsWith("--mode=")) {
       const mode = arg.slice("--mode=".length);
 
@@ -100,8 +141,11 @@ export function parseWatchArgs(args: string[]): { options: WatchOptions; error: 
     }
   }
 
+  // A preset beside --vars may name a variable twice; it is recorded once.
+  options.vars = [...new Set(options.vars)];
+
   if (!options.help && error === null && options.vars.length === 0) {
-    error = "At least one variable is required: --vars=Var1,Var2,...";
+    error = "At least one variable is required: --vars=Var1,Var2,... or --preset=<name>";
   }
 
   return { options, error: options.help ? null : error };
