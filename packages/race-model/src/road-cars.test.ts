@@ -25,6 +25,7 @@ class Field {
   constructor(
     private readonly others: CarAt[],
     private readonly perSecond: number,
+    private readonly classLapSeconds = 100,
   ) {}
 
   run(from: number, to: number, each?: (live: RoadCars | null, t: number) => void): this {
@@ -55,7 +56,7 @@ class Field {
       onRacingSurface: true,
       onPitRoad: false,
       classId: 1,
-      classLapSeconds: 100,
+      classLapSeconds: this.classLapSeconds,
       driverId: idx,
       ...change,
     };
@@ -248,6 +249,17 @@ describe("stepRoadCars", () => {
     const { live } = new Field([() => ({ behind: -3, classId, classLapSeconds })], 5).run(0, 20).slice;
 
     expect(live?.ahead).toMatchObject({ carIdx: 1, classPace: pace, isOwnClass: classId === 1 });
+  });
+
+  it.each([
+    [85, 86.7, "same"],
+    [86.7, 85, "same"],
+    [85, 86.7001, "slower"],
+    [86.7001, 85, "faster"],
+  ])("compares laps at the margin itself, %s and %s, as %s (#2064)", (own, classLapSeconds, pace) => {
+    const { live } = new Field([() => ({ behind: -3, classId: 2, classLapSeconds })], 5, own).run(0, 20).slice;
+
+    expect(live?.ahead).toMatchObject({ classPace: pace });
   });
 
   it("puts no car further away in the place of one whose measurement failed", () => {

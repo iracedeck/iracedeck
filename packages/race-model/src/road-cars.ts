@@ -87,6 +87,9 @@ export const ROAD_ABSENCE_GRACE_S = 0.5;
  */
 export const CLASS_PACE_MARGIN = 0.02;
 
+/** Seconds added to the margin, so rounding never puts two laps exactly that far apart outside it. */
+const LAP_ROUNDING_S = 1e-9;
+
 /** One competitor as the sim gives it at one tick. */
 export type RoadCarReading = {
   /** Its lap-distance reading, raw; null = it is not in the world. */
@@ -592,7 +595,7 @@ function compareClasses(player: RoadCarReading | undefined, other: RoadCarReadin
 
   if (ownLap === null || otherLap === null || Number.isNaN(ownLap) || Number.isNaN(otherLap)) return null;
 
-  if (Math.abs(otherLap - ownLap) <= Math.min(otherLap, ownLap) * CLASS_PACE_MARGIN) return "same";
+  if (Math.abs(otherLap - ownLap) <= Math.min(otherLap, ownLap) * CLASS_PACE_MARGIN + LAP_ROUNDING_S) return "same";
 
   return otherLap < ownLap ? "faster" : "slower";
 }
