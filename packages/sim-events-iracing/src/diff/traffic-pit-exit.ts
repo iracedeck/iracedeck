@@ -1,7 +1,8 @@
 /**
  * Leaving the pits (issue #1113, spec decision 5): whether a car on track will
  * reach the end of the exit blend about when the player does. Publishes
- * `traffic.pitExit`, the merge warning `traffic.pitExitMerge`, and
+ * `traffic.pitExit`, the merge warning `traffic.pitExitMerge`,
+ * `traffic.pitExitApproaching` a little before either can come, and
  * `traffic.pitExitEnded` when an exit's episode ends.
  *
  * **The episode.** From the player driving out of the stall — the edge
@@ -273,6 +274,14 @@
  * moves the ETA to its blend phase and is the call point's fallback, as
  * anywhere, but admits the player to no exit lane. Gated, with the pit-exit call, by
  * the `calloutEnabledTrafficPitExit` opt-in on the audio side.
+ *
+ * **The approach** (issue #1999). `traffic.pitExitApproaching` is published
+ * once per episode, on the first tick that reads usable landmarks with the
+ * player {@link TRAFFIC_PIT_EXIT_APPROACH_LEAD_S} or less short of
+ * `pitRoadEnd`, by the call point's own measure, or past it, and an ETA to
+ * `blendEnd`: without one there is no call to announce. Every tick with a
+ * readable position asks, not only the evaluations, and it asks before the
+ * evaluation, so it is never behind a call made on the same tick.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { isPlayerInPitStall, LAP_FRACTION_LINE_TOLERANCE, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
@@ -307,6 +316,7 @@ import type { EmitFn } from "./types.js";
 
 /** The events {@link diffTrafficPitExit} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const TRAFFIC_PIT_EXIT_EVENTS = [
+  "traffic.pitExitApproaching",
   "traffic.pitExit",
   "traffic.pitExitMerge",
   "traffic.pitExitEnded",
@@ -323,6 +333,13 @@ type PitExitEmit = EmitFn<(typeof TRAFFIC_PIT_EXIT_EVENTS)[number]>;
  * it. A stall closer than this to `pitRoadEnd` is called on the departure.
  */
 export const TRAFFIC_PIT_EXIT_CALL_LEAD_S = 3;
+
+/**
+ * How long before the player reaches `pitRoadEnd` the exit is announced as
+ * near (s, at the pit speed limit; issue #1999): four seconds ahead of the
+ * call, long enough for most routine lines already playing to finish.
+ */
+export const TRAFFIC_PIT_EXIT_APPROACH_LEAD_S = 7;
 
 /**
  * How often an episode re-times the cars (ms): once a second, a fraction of a
@@ -400,7 +417,7 @@ export type TrafficPitExitFacts = {
    * learner, #1112), `null` until a track is loaded. A function so the
    * landmark view is built only when read: in a running episode, at an
    * evaluation and on each tick between two of them (module header), never
-   * outside one.
+   * outside one, and once a tick.
    */
   readonly readLandmarks: () => TrafficPitExitLandmarks | null;
 };
@@ -540,6 +557,17 @@ export function diffTrafficPitExit(
       // A tick that does not send `OnPitRoad` keeps the episode's last
       // reading of it, so a missing bit never switches the ETA's phase.
       const onPitRoad = episode.lastOnPitRoad === true;
+      const landmarks = facts.readLandmarks();
+      const located = locate(episode, position.pct, landmarks, facts);
+      const approaching =
+        !episode.approachPublished &&
+        landmarks !== null &&
+        isApproaching(curves, telemetry, position.pct, onPitRoad, landmarks, located, facts);
+
+      if (approaching) {
+        emit({ event: "traffic.pitExitApproaching", data: {} });
+        logger.debug("emit approaching the end of pit road");
+      }
 
       if (episode.lastEvalAt === null || elapsed(now, episode.lastEvalAt) >= TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS) {
         evaluate(
@@ -548,7 +576,7 @@ export function diffTrafficPitExit(
           telemetry,
           position.pct,
           onPitRoad,
-          facts.readLandmarks(),
+          landmarks,
           "scheduled",
           facts,
           windows,
@@ -572,8 +600,7 @@ export function diffTrafficPitExit(
         // finds the player at or past `blendEnd` ends the episode, so a
         // crossing and a roll back between two scheduled evaluations is never
         // missed and the next one cannot speak about an exit already over.
-        const landmarks = facts.readLandmarks();
-        const step = offScheduleStep(episode, position.pct, onPitRoad, landmarks, facts);
+        const step = offScheduleStep(episode, onPitRoad, located, facts);
 
         if (step === "pastBlendEnd") {
           end(episode, "past blendEnd, between evaluations", emit, logger);
@@ -594,6 +621,11 @@ export function diffTrafficPitExit(
           );
         }
       }
+
+      // Latched once the tick's work has returned (the package's step rule): a
+      // throw above drops every event of the step, this one included. An
+      // episode that ended in between stays the fresh one its end left.
+      if (approaching && episode.active) episode.approachPublished = true;
     }
   }
 
@@ -793,6 +825,44 @@ function secondsToPitRoadEnd(position: ExitPosition, facts: TrafficPitExitFacts)
 }
 
 /**
+ * Whether the player is `leadSeconds` or less short of `pitRoadEnd` at the
+ * pit speed limit, or past it already. With no track length or pit speed
+ * limit to measure a lead with, only past it.
+ */
+function withinLeadOfPitRoadEnd(
+  leadSeconds: number,
+  onPitRoad: boolean,
+  position: ExitPosition,
+  facts: TrafficPitExitFacts,
+): boolean {
+  if (pastPitRoadEnd(onPitRoad, position)) return true;
+
+  const seconds = secondsToPitRoadEnd(position, facts);
+
+  return seconds !== null && seconds <= leadSeconds;
+}
+
+/** Whether the exit is near enough to announce, and one a call could be made about (module header, "The approach"). */
+function isApproaching(
+  curves: Readonly<TrafficArrivalState>,
+  telemetry: TrafficPitExitTelemetry,
+  playerPct: number,
+  onPitRoad: boolean,
+  { pitRoadEnd, blendEnd }: TrafficPitExitLandmarks,
+  located: LocatedExit,
+  facts: TrafficPitExitFacts,
+): boolean {
+  if (typeof located !== "object" || pitRoadEnd === null || blendEnd === null) return false;
+
+  if (!withinLeadOfPitRoadEnd(TRAFFIC_PIT_EXIT_APPROACH_LEAD_S, onPitRoad, located, facts)) return false;
+
+  const playerClass = resolveCarClassId(telemetry, facts.classes, facts.playerCarIdx);
+  const eta = playerEta(curves, telemetry, playerPct, onPitRoad, playerClass, facts, pitRoadEnd, blendEnd, located);
+
+  return "seconds" in eta;
+}
+
+/**
  * Whether the player has reached the call point (module header):
  * {@link TRAFFIC_PIT_EXIT_CALL_LEAD_S} or less short of `pitRoadEnd` at the
  * pit speed limit, or past it already. The one definition of where the call
@@ -800,11 +870,7 @@ function secondsToPitRoadEnd(position: ExitPosition, facts: TrafficPitExitFacts)
  * them (to evaluate at once on reaching it).
  */
 function reachedCallPoint(onPitRoad: boolean, position: ExitPosition, facts: TrafficPitExitFacts): boolean {
-  if (pastPitRoadEnd(onPitRoad, position)) return true;
-
-  const lead = secondsToPitRoadEnd(position, facts);
-
-  return lead !== null && lead <= TRAFFIC_PIT_EXIT_CALL_LEAD_S;
+  return withinLeadOfPitRoadEnd(TRAFFIC_PIT_EXIT_CALL_LEAD_S, onPitRoad, position, facts);
 }
 
 /**
@@ -845,6 +911,35 @@ function usableLandmarks(
   return { pitRoadEnd, blendEnd };
 }
 
+/** Where the player is on the way out ({@link locate}), or why there is no such place. */
+type LocatedExit = ExitPosition | "pastBlendEnd" | "noLandmarks";
+
+/**
+ * Where the player is against the landmarks this tick, read without changing
+ * the episode: `"noLandmarks"` with either unusable, `"pastBlendEnd"` at or
+ * past the end of the blend. A start the departure did not take is read as
+ * the evaluation would take it (`evaluate`): a position in the half lap after
+ * `blendEnd` is past it, never a start a lap short, and any other is the start.
+ */
+function locate(
+  episode: Readonly<TrafficPitExitState>,
+  playerPct: number,
+  landmarks: TrafficPitExitLandmarks | null,
+  facts: TrafficPitExitFacts,
+): LocatedExit {
+  const slackPct = landmarkSlackPct(facts.trackLengthMeters);
+  const usable = usableLandmarks(landmarks, slackPct);
+
+  if (usable === null) return "noLandmarks";
+
+  if (episode.startPct === null && forwardPct(playerPct, usable.blendEnd.pct) > 0.5) return "pastBlendEnd";
+
+  return (
+    exitPosition(episode.startPct ?? playerPct, playerPct, usable.pitRoadEnd, usable.blendEnd, slackPct) ??
+    "pastBlendEnd"
+  );
+}
+
 /**
  * What a tick between two scheduled evaluations does (module header):
  * `"evaluate"` at once, with the call not yet made, at the call point (the
@@ -855,31 +950,17 @@ function usableLandmarks(
  * as a scheduled evaluation's would, so a car rolled back short of the line
  * before the next one is not a fresh exit to warn about. `"wait"` otherwise,
  * with either landmark unusable among them: no evaluation could do anything
- * there, and the next scheduled one handles it. A start the departure did
- * not take is read as the evaluation would take it: a position in the half
- * lap after `blendEnd` is past it (`"pastBlendEnd"`), never a start a lap
- * short, and any other is the start.
+ * there, and the next scheduled one handles it.
  */
 function offScheduleStep(
   episode: TrafficPitExitState,
-  playerPct: number,
   onPitRoad: boolean,
-  landmarks: TrafficPitExitLandmarks | null,
+  position: LocatedExit,
   facts: TrafficPitExitFacts,
 ): "evaluate" | "pastBlendEnd" | "wait" {
-  const slackPct = landmarkSlackPct(facts.trackLengthMeters);
-  const usable = usableLandmarks(landmarks, slackPct);
+  if (position === "noLandmarks") return "wait";
 
-  if (usable === null) return "wait";
-
-  // The start the evaluation would take (`evaluate`): with none yet, a
-  // position in the half lap after `blendEnd` is the player past it, which a
-  // start of its own would read as a lap short of it.
-  if (episode.startPct === null && forwardPct(playerPct, usable.blendEnd.pct) > 0.5) return "pastBlendEnd";
-
-  const position = exitPosition(episode.startPct ?? playerPct, playerPct, usable.pitRoadEnd, usable.blendEnd, slackPct);
-
-  if (position === null) return "pastBlendEnd";
+  if (position === "pastBlendEnd") return "pastBlendEnd";
 
   const callDue =
     episode.spokenVerdict === null && (episode.callPointReached || reachedCallPoint(onPitRoad, position, facts));

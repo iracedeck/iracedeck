@@ -31,6 +31,7 @@ import { getScenarioEngine, isAudioScenariosInitialized, type ScenarioEngineStat
 import { isStatePartError, readStatePart, type StatePartError } from "../../state-part.js";
 import { readBackgroundTestDebugState } from "./background-test.js";
 import { readBriefingDebugState } from "./briefing.js";
+import { readCallHoldDebugState } from "./call-hold-engine.js";
 import { readCautionDebugState } from "./caution.js";
 import { readClosingCarDebugState } from "./closing-car.js";
 import { readFasterClassDebugState } from "./faster-class.js";
@@ -60,6 +61,7 @@ function readFamilies() {
   return {
     backgroundTest: readStatePart(() => readBackgroundTestDebugState()),
     briefing: readStatePart(() => readBriefingDebugState()),
+    callHold: readStatePart(() => readCallHoldDebugState()),
     caution: readStatePart(() => readCautionDebugState()),
     closingCar: readStatePart(() => readClosingCarDebugState()),
     fasterClass: readStatePart(() => readFasterClassDebugState()),

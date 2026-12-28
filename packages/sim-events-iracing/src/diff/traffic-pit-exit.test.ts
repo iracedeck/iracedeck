@@ -16,6 +16,7 @@ import { diffPitLane } from "./pit-lane.js";
 import { TRAFFIC_CURVE_BINS, type TrafficClassInfo } from "./traffic-arrival.js";
 import {
   diffTrafficPitExit,
+  TRAFFIC_PIT_EXIT_APPROACH_LEAD_S,
   TRAFFIC_PIT_EXIT_CALL_LEAD_S,
   TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS,
   TRAFFIC_PIT_EXIT_FLIP_CONFIRM_EVALUATIONS,
@@ -617,7 +618,7 @@ describe("diffTrafficPitExit", () => {
         h.after(TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS, shortAt(0.1245, 3));
         h.after(100, shortAt(0.134, 3, { OnPitRoad: false }));
 
-        expect(h.emitted).toEqual(["traffic.pitExit", "traffic.pitExitEnded"]);
+        expect(h.emitted).toEqual(["traffic.pitExitApproaching", "traffic.pitExit", "traffic.pitExitEnded"]);
       });
 
       it("when the position has been gone for the grace", () => {
@@ -676,8 +677,130 @@ describe("diffTrafficPitExit", () => {
         h.episode.lastInPitStall = true;
         h.after(100, tel({ cars: [arriving(5, 1)], pct: 0.13 }));
 
-        expect(h.emitted).toEqual(["traffic.pitExit", "traffic.pitExitEnded", "traffic.pitExit"]);
+        expect(h.emitted).toEqual([
+          "traffic.pitExitApproaching",
+          "traffic.pitExit",
+          "traffic.pitExitEnded",
+          "traffic.pitExitApproaching",
+          "traffic.pitExit",
+        ]);
       });
+    });
+  });
+
+  /** At 20 m/s and 80 s a lap, `pitRoadEnd` (0.125) is 7 s away at 0.0375. */
+  describe("the approach: traffic.pitExitApproaching (issue #1999)", () => {
+    const APPROACH_PCT = 0.125 - TRAFFIC_PIT_EXIT_APPROACH_LEAD_S / 80;
+    const FAR_STALL = 0.01;
+    const APPROACHING = "traffic.pitExitApproaching";
+    const farStall = tel({ PlayerCarInPitStall: true, PlayerTrackSurface: TrkLoc.InPitStall, pct: FAR_STALL });
+    const approaches = (h: ReturnType<typeof harness>): number => h.emitted.filter((e) => e === APPROACHING).length;
+
+    it.each([
+      ["a long blend", CURVE_LANDMARKS, at],
+      ["a short blend", SHORT_BLEND, shortAt],
+    ] as const)("comes once per exit, 7 s before the end of pit road, with %s", (_name, landmarks, where) => {
+      const h = harness({ landmarks });
+
+      h.depart(where(FAR_STALL, 1), farStall);
+      h.after(100, where(APPROACH_PCT - 0.001, 1));
+      expect(h.emitted).toEqual([]);
+
+      // Between two scheduled evaluations: no evaluation is needed for it.
+      h.after(100, where(APPROACH_PCT + 0.001, 1));
+      expect(h.emitted).toEqual([APPROACHING]);
+
+      for (const pct of [0.06, 0.1, 0.12, 0.126]) h.after(TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS, where(pct, 1));
+
+      expect(approaches(h)).toBe(1);
+      expect(h.emitted.indexOf("traffic.pitExit")).toBeGreaterThan(0);
+
+      h.after(100, tel({ PlayerTrackSurface: TrkLoc.OnTrack }));
+      expect(h.emitted.at(-1)).toBe("traffic.pitExitEnded");
+
+      h.depart(where(0.06, 1));
+      expect(approaches(h)).toBe(2);
+    });
+
+    it("comes at once from a stall closer than that, ahead of a call on the same tick", () => {
+      const near = harness({ landmarks: CURVE_LANDMARKS });
+      const atTheEnd = harness({ landmarks: CURVE_LANDMARKS });
+
+      near.depart(at(STALL_PCT, 1));
+      atTheEnd.depart(at(0.12, 1));
+
+      expect(near.emitted).toEqual([APPROACHING]);
+      expect(atTheEnd.emitted).toEqual([APPROACHING, "traffic.pitExit"]);
+    });
+
+    it("never comes without both landmarks, and comes when they arrive", () => {
+      const h = harness({ landmarks: null });
+
+      h.depart(at(STALL_PCT, 1));
+      h.after(TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS, at(0.069, 1));
+      expect(h.emitted).toEqual([]);
+
+      h.readLandmarks.mockReturnValue(CURVE_LANDMARKS);
+      h.after(100, at(0.07, 1));
+      expect(h.emitted).toEqual([APPROACHING]);
+    });
+
+    it("waits for the end of pit road with no pit speed limit to measure a lead with", () => {
+      const h = harness({ landmarks: CURVE_LANDMARKS, pitSpeedLimitMps: Number.NaN });
+
+      h.depart(at(0.12, 1));
+      expect(approaches(h)).toBe(0);
+
+      h.after(100, at(0.13, 1));
+      expect(approaches(h)).toBe(1);
+    });
+
+    it("does not come while the player cannot be timed, where no call can either, and comes once they can", () => {
+      const curves = createTrafficArrivalState();
+      const h = harness({ landmarks: CURVE_LANDMARKS, curves });
+
+      h.depart(at(STALL_PCT, 1));
+      h.after(TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS, at(0.07, 1));
+      expect(h.emitted).toEqual([]);
+
+      curves.curves = learnedCurves().curves;
+      h.after(100, at(0.072, 1));
+      expect(h.emitted).toEqual([APPROACHING]);
+    });
+
+    it("does not come past the end of the blend, where the exit only ends", () => {
+      const h = harness({ landmarks: null });
+
+      h.depart(shortAt(STALL_PCT, 3));
+      h.readLandmarks.mockReturnValue(SHORT_BLEND);
+      h.after(100, shortAt(0.134, 3, { OnPitRoad: false }));
+
+      expect(h.emitted).toEqual(["traffic.pitExitEnded"]);
+    });
+
+    it("does not come on a tick without the player's position", () => {
+      const h = harness({ landmarks: CURVE_LANDMARKS });
+
+      h.depart(at(FAR_STALL, 1), farStall);
+      h.after(100, tel({ CarIdxLapDistPct: undefined }));
+
+      expect(h.emitted).toEqual([]);
+    });
+
+    it("is published again when the tick it was on threw, whose events were dropped", () => {
+      const h = harness({ landmarks: CURVE_LANDMARKS });
+
+      h.tick(IN_STALL);
+      h.debug.mockImplementation((line) => {
+        if (line.startsWith("traffic settled")) throw new Error("debug sink failed");
+      });
+      expect(() => h.after(100, at(STALL_PCT, 1))).toThrow("debug sink failed");
+      expect(approaches(h)).toBe(1);
+
+      h.debug.mockReset();
+      h.after(100, at(STALL_PCT, 1));
+      h.after(100, at(STALL_PCT, 1));
+      expect(approaches(h)).toBe(2);
     });
   });
 
@@ -2528,7 +2651,7 @@ describe("diffTrafficPitExit", () => {
       expect(h.events).toEqual([{ verdict: "traffic", seconds: 1 }]);
       expect(h.merges).toEqual([{ seconds: 1 }]);
       // The emitter's own order, both kinds in one list.
-      expect(h.emitted).toEqual(["traffic.pitExit", "traffic.pitExitMerge"]);
+      expect(h.emitted).toEqual(["traffic.pitExitApproaching", "traffic.pitExit", "traffic.pitExitMerge"]);
     });
 
     it("is said for a car reaching the blend just before the player too: the threshold is either side", () => {
@@ -2834,6 +2957,7 @@ describe("diffTrafficPitExit", () => {
 
       expect(lines(h.debug)).toEqual([
         "episode started (left the stall at pct=0.0625)",
+        "emit approaching the end of pit road",
         "traffic settled short of the call point, not spoken yet (first verdict; eta 36.25 s on pitRoad, window -2/+4 s; nearest car 5 at 1.50 s via curve; untimed: none)",
         "emit traffic (first call; eta 34.21 s on pitRoad, window -2/+4 s; nearest car 5 at 1.50 s via curve; untimed: none)",
         "no merge warning within 1.5 s (eta 28.75 s on blend, window -2/+4 s; nearest car 5 at 3.00 s via curve; untimed: none)",

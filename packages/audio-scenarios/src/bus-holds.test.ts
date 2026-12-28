@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { type BusHold, HOLD_KINDS, holdInTheWay, holdsAfter, withHold, withoutHold } from "./bus-holds.js";
+import {
+  type BusHold,
+  HOLD_KINDS,
+  holdInTheWay,
+  HOLDS_FOR_A_COMING_CALL,
+  holdsAfter,
+  withHold,
+  withoutHold,
+} from "./bus-holds.js";
 
 const spotter: BusHold = { owner: "spotter", kind: "focus", floor: 70 };
 const other: BusHold = { owner: "other", kind: "focus", floor: 50 };
@@ -26,6 +34,17 @@ describe("the list of holds", () => {
     expect(holdsAfter([spotter], "live view left", HOLD_KINDS)).toEqual([spotter]);
     expect(holdsAfter([spotter], "sim paused", HOLD_KINDS)).toEqual([spotter]);
     expect(holdsAfter([spotter], "stop all", HOLD_KINDS)).toEqual([]);
+  });
+
+  it.each(["session changed", "live view left", "sim paused", "stop all"] as const)(
+    "ends the pit-exit hold at %s",
+    (edge) => {
+      expect(holdsAfter([{ owner: "exit", kind: "pit-exit", floor: 70 }], edge, HOLD_KINDS)).toEqual([]);
+    },
+  );
+
+  it("never counts the focus floor, which protects a call being made, among the holds for a coming one", () => {
+    expect(HOLDS_FOR_A_COMING_CALL).not.toContain("focus");
   });
 });
 

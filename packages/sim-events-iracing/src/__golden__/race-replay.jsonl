@@ -422,6 +422,7 @@
 {"tick":42754,"time":522.017,"event":"pitService.statusChanged","data":{"from":0,"to":1}}
 {"tick":42972,"time":525.65,"event":"pitService.statusChanged","data":{"from":1,"to":2}}
 {"tick":42985,"time":525.867,"event":"pitStall.departed","data":{}}
+{"tick":42985,"time":525.867,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":42985,"time":525.867,"event":"traffic.pitExit","data":{"verdict":"traffic","seconds":1}}
 {"tick":43014,"time":526.35,"gaps":{"ahead":null,"behind":{"carIdx":13,"gapSeconds":1.54990338,"lapDelta":0,"trend":null}}}
 {"tick":43100,"time":527.783,"event":"pitSpeeding.started","data":{}}
@@ -775,6 +776,7 @@
 {"tick":57802,"time":772.817,"event":"pitService.statusChanged","data":{"from":103,"to":1}}
 {"tick":57805,"time":772.867,"event":"pitLane.landmarkLearned","data":"1a476551a9038942"}
 {"tick":57806,"time":772.883,"event":"pitStall.departed","data":{}}
+{"tick":57806,"time":772.883,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":57806,"time":772.883,"event":"traffic.pitExit","data":{"verdict":"clear","seconds":-3.7}}
 {"tick":57808,"time":772.917,"event":"pitStall.entered","data":{}}
 {"tick":57808,"time":772.917,"event":"traffic.pitExitEnded","data":{}}
@@ -822,6 +824,7 @@
 {"tick":60725,"time":821.533,"event":"pitLane.landmarkLearned","data":"e0cb12607fb07de3"}
 {"tick":60749,"time":821.933,"event":"pitService.statusChanged","data":{"from":0,"to":2}}
 {"tick":60759,"time":822.1,"event":"pitStall.departed","data":{}}
+{"tick":60759,"time":822.1,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":60759,"time":822.1,"event":"traffic.pitExit","data":{"verdict":"clear","seconds":-5.5}}
 {"tick":60824,"time":823.183,"event":"pitLane.landmarkLearned","data":"e91a6ed34c89446a"}
 {"tick":60876,"time":824.05,"event":"pitSpeeding.started","data":{}}
@@ -1185,6 +1188,7 @@
 {"tick":75485,"time":1067.533,"event":"pitService.statusChanged","data":{"from":1,"to":2}}
 {"tick":75489,"time":1067.6,"event":"pitLane.landmarkLearned","data":"59165083d36fa957"}
 {"tick":75498,"time":1067.75,"event":"pitStall.departed","data":{}}
+{"tick":75498,"time":1067.75,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":75498,"time":1067.75,"event":"traffic.pitExit","data":{"verdict":"clear","seconds":-2.8}}
 {"tick":75532,"time":1068.317,"event":"pitLane.landmarkLearned","data":"b72207cf866691a5"}
 {"tick":75591,"time":1069.3,"event":"pitLane.landmarkLearned","data":"36ef95790a11db19"}
@@ -1493,6 +1497,7 @@
 {"tick":89908,"time":1307.917,"event":"pitStall.entered","data":{}}
 {"tick":89944,"time":1308.517,"event":"pitLane.landmarkLearned","data":"022122a4bce5ba52"}
 {"tick":89968,"time":1308.917,"event":"pitStall.departed","data":{}}
+{"tick":89968,"time":1308.917,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":89968,"time":1308.917,"event":"traffic.pitExit","data":{"verdict":"clear","seconds":-8.6}}
 {"tick":90014,"time":1309.683,"event":"pitStall.entered","data":{}}
 {"tick":90014,"time":1309.683,"event":"traffic.pitExitEnded","data":{}}
@@ -1504,6 +1509,7 @@
 {"tick":90331,"time":1314.967,"event":"pitService.statusChanged","data":{"from":1,"to":2}}
 {"tick":90336,"time":1315.05,"gaps":{"ahead":null,"behind":{"carIdx":10,"gapSeconds":57.7113677,"lapDelta":0,"trend":null}}}
 {"tick":90344,"time":1315.183,"event":"pitStall.departed","data":{}}
+{"tick":90344,"time":1315.183,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":90344,"time":1315.183,"event":"traffic.pitExit","data":{"verdict":"clear","seconds":5.9}}
 {"tick":90362,"time":1315.483,"event":"pitLane.landmarkLearned","data":"570bc546ee10a157"}
 {"tick":90459,"time":1317.1,"event":"pitSpeeding.started","data":{}}

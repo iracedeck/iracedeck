@@ -922,6 +922,27 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     expect(events).toEqual(["pitLane.entered", "pitLane.approaching"]);
   });
 
+  it.each(["pit-entry-pace-normal", "pit-entry-pace-traffic", "pit-entry-pace-slow-exit"])(
+    "%s says nothing of a pit entry (#2066)",
+    (id) => {
+      const names = press(id).map((e) => e.event);
+
+      expect(names.filter((name) => name.startsWith("pit") && name !== "pitLane.landmarkLearned")).toEqual([]);
+    },
+  );
+
+  it("pit-entry-pace-entry asks for the readback before the pit-road line, and again on a second press (#2066)", () => {
+    const pits = (times: number): string[] =>
+      press("pit-entry-pace-entry", times)
+        .map((e) => e.event)
+        .filter((name) => name.startsWith("pit") && name !== "pitLane.landmarkLearned");
+    const once = ["pitLane.approaching", "pitService.readbackRequested", "pitLane.entered"];
+
+    expect(pits(1)).toEqual(once);
+    _resetSimEventsIracing();
+    expect(pits(2)).toEqual([...once, ...once]);
+  });
+
   it("opponent-pit-leader-entry names the leader once", () => {
     expect(press("opponent-pit-leader-entry")).toEqual([
       { event: "opponentPit.entered", data: { relation: "leader", carIdx: 1, position: 1, isMultiClass: false } },
@@ -1888,6 +1909,10 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "overtake-pitted-cars",
       "pit-approach-clip",
       "pit-approach-entry",
+      "pit-entry-pace-entry",
+      "pit-entry-pace-normal",
+      "pit-entry-pace-slow-exit",
+      "pit-entry-pace-traffic",
       "pit-status-empty-stop",
       "position-pit-visit-gained-one",
       "position-pit-visit-gained-two",

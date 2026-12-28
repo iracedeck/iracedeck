@@ -138,6 +138,7 @@ import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import { getScenarioEngine, isAudioScenariosInitialized } from "../../interpreter.js";
 import type { DevelopmentFeature } from "../../reference/pack-reference.js";
 import { registerBackgroundTestPauseStop } from "./background-test.js";
+import { registerCallHoldEngine } from "./call-hold-engine.js";
 import {
   BRIEFING_DEFAULT_LAPS,
   buildBriefingContracts,
@@ -1828,6 +1829,14 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
       ),
     );
   }
+
+  // Routine lines wait on the way out of the pits for the call above (issue
+  // #1999). After the approach tracking, so at the end of an exit its lines
+  // are marked ended before the hold lifts and the bus drains.
+  registerCallHoldEngine(bus, {
+    getMasterEnabled: d.getRaceEngineerMasterEnabled,
+    getPitExitCallEnabled: () => getTrafficCalloutEnabled("pit-exit"),
+  });
 
   // Faster class approaching (issue #1119): four calls, one opt-in for all.
   // Their gates drop an update whose first call was not heard, and the last

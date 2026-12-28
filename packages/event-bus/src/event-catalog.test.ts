@@ -192,7 +192,7 @@ describe("fuel.lapRecorded", () => {
  * relative arrival for logs, and the merge warning always carries it. Pinned so a change to what the callouts read is a
  * deliberate edit here too (type test: a mismatch fails `pnpm typecheck`).
  */
-describe("traffic.rejoin, traffic.rejoinTowed, traffic.pitExit, traffic.pitExitMerge and traffic.pitExitEnded", () => {
+describe("the traffic.rejoin and traffic.pitExit families", () => {
   it("carries a rejoin band, and for near its whole seconds and whether it is the first call", () => {
     expectTypeOf<SimEventMap["traffic.rejoin"]["event"]>().toEqualTypeOf<"traffic.rejoin">();
     expectTypeOf<SimEventMap["traffic.rejoin"]["data"]>().toEqualTypeOf<
@@ -262,6 +262,11 @@ describe("traffic.rejoin, traffic.rejoinTowed, traffic.pitExit, traffic.pitExitM
     expectTypeOf<SimEventMap["traffic.pitExitMerge"]["event"]>().toEqualTypeOf<"traffic.pitExitMerge">();
     expectTypeOf<SimEventMap["traffic.pitExitMerge"]["data"]>().toEqualTypeOf<{ seconds: number }>();
     expectTypeOf<SimEventMap["traffic.pitExitMerge"]["data"]>().toEqualTypeOf<TrafficPitExitMerge>();
+  });
+
+  it("announces that the pit exit is near with an empty event, promising no call", () => {
+    expectTypeOf<SimEventMap["traffic.pitExitApproaching"]["event"]>().toEqualTypeOf<"traffic.pitExitApproaching">();
+    expectTypeOf<SimEventMap["traffic.pitExitApproaching"]["data"]>().toEqualTypeOf<Record<string, never>>();
   });
 
   it("ends a pit exit with an empty event of its own", () => {

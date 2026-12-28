@@ -1071,8 +1071,11 @@ export type SimEventMap = {
    * The player is driving into the pits (issues #476, #1728), ahead of or at
    * the pit-road line and once per entry. Published at the edge of the sim's
    * approach zone, except where cars were seen clipping that zone on the racing
-   * line, as they do at some tracks: there it waits until the entry is
-   * confirmed. The first clip may therefore publish one that no entry follows.
+   * line, as they do at some tracks: there it waits until the driver slows for
+   * the pits where they usually speed up (#2066), or until the entry is
+   * confirmed. In a race every track waits for that confirmation until the
+   * first racing lap is done. The first clip may therefore publish one that no
+   * entry follows.
    * Never for a car placed in the pits (a tow, a reset, the garage) or on its
    * way out. `pitLane.entered` is the pit-road line itself, and may be
    * published before it on the same tick.
@@ -1187,6 +1190,18 @@ export type SimEventMap = {
    * without learned pit-lane landmarks. From live, in-car telemetry only.
    */
   "traffic.pitExitMerge": SimEvent<"traffic.pitExitMerge", TrafficPitExitMerge>;
+  /**
+   * The player is about to leave pit road (issue #1999): seven seconds, at the
+   * pit speed limit, short of its end, or past that point already when first
+   * seen. Published once per pit exit, before any `traffic.pitExit` about it
+   * on the same tick, and always followed by a `traffic.pitExitEnded`. It
+   * tells the Race Engineer that the pit-exit call is near, so that no routine
+   * line starts just to be cut by it. Nothing while the player's arrival
+   * at the merge cannot be timed, above all on a track whose pit-lane landmarks
+   * are not learned: no such call comes there either. From live,
+   * in-car telemetry only. Carries nothing.
+   */
+  "traffic.pitExitApproaching": SimEvent<"traffic.pitExitApproaching", EmptySimEventPayload>;
   /**
    * The pit exit that `traffic.pitExit` and `traffic.pitExitMerge` speak
    * about is over (issue #1113): the player is past the end of the exit blend
