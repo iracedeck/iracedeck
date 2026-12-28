@@ -227,8 +227,10 @@ const BODY_STDIN = cmd(new RegExp(String.raw`gh\b(?:[^|&;]|${CLOBBER_BAR})*--bod
 const LAST_COMMAND = new RegExp(String.raw`(?:[^\n;&|()\x60]|${CLOBBER_BAR})*$`);
 /** Where a command's own text ends ({@link checkBash}'s stand-ins): a separator, a paren, a backtick, or a `|` that is no `>|`'s (#1821). */
 const OWN_END = new RegExp(String.raw`[;&\n()\x60]|${BAR}`);
-/** A code-review invocation carrying `--fix`, its arguments read past a `>|` redirection (#1821). */
-const CODE_REVIEW_FIX = new RegExp(String.raw`code-review(?:[^\n|;&]|${CLOBBER_BAR})*--fix\b`);
+/** A code-review invocation, by its name or its alias `/review`, carrying `--fix`, its arguments read past a `>|` redirection (#1821). */
+const CODE_REVIEW_FIX = new RegExp(
+  String.raw`(?:code-review|(?<![\w./-])/review(?![\w./-]))(?:[^\n|;&]|${CLOBBER_BAR})*--fix\b`,
+);
 /**
  * A `gh run list` with a `--commit`, its arguments read past a `>|` redirection
  * (#1821). Any run of blanks before the value: a quoted one is written as its
@@ -549,13 +551,13 @@ export const rules = [
     occurrence: true,
     test: (c) =>
       has(c, CODE_REVIEW_FIX) &&
-      "Never run /code-review with --fix: findings are candidates, not verdicts, and one bare run wrote eight files into master. Report only; apply verified findings by hand (.claude/rules/code-review.md).",
+      "Never run /code-review with --fix: findings are candidates, not verdicts, and one bare run wrote eight files into master. Report only; apply verified findings by hand (.claude/skills/review-process/SKILL.md).",
   },
   {
     // Only a tag push asks. The plain push and `gh pr create` asks were dropped
     // on 2026-09-08: the hook sees the command, never the conversation, so it
     // prompted just as loudly when the maintainer had asked for the push. The
-    // manual-test gate on pushes and PRs is a prose rule (issue-workflow.md).
+    // manual-test gate on pushes and PRs is a prose rule (issue-workflow.md, *Never*).
     // Judged per command of the chain, so a `--dry-run` on another push, in a
     // string or in a comment does not wave a real tag push through (#1321
     // review). The tag itself is read from the raw text: `"v1.2.3"` is a tag too.

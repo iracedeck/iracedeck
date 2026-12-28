@@ -7,16 +7,12 @@ import { describe, expect, it } from "vitest";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rulesDir = join(repoRoot, ".claude", "rules");
 
-// Claude Code warns once the always-loaded instruction files exceed this many
-// characters in total. The budget is shared with the user's own global rules
-// and memory, so the repo keeps a margin below it.
-const ALWAYS_LOADED_LIMIT = 150_000;
-const REPO_BUDGET = 130_000;
-// The test fails once headroom under the budget drops below this, not at the edge
-// (#1501): the set grew about 1k a day, and a failure at the edge left no room to
-// cut calmly. When it fails, move a topic section into a path-scoped rule the way
-// #1465 and #1501 did; never raise the floor or the budget to make it pass.
-const HEADROOM_FLOOR = 10_000;
+// What every session, and every agent a session starts, loads before it does anything (#2112).
+// Three trims of what the files say (#1658, #1745, #1872) each filled up again, because a trim
+// does not change when a file loads. So the core holds what every session needs and what stops
+// harm nothing else stops; the rest is a path-scoped rule or a skill (`instruction-files.md`).
+// When this fails, move something out. Never raise the limit to pass.
+const ALWAYS_LOADED_LIMIT = 45_000;
 
 const rules = readdirSync(rulesDir)
   .filter((name) => name.endsWith(".md"))
@@ -44,17 +40,19 @@ describe(".claude/rules frontmatter", () => {
     expect(fm.body).not.toMatch(/^#/m);
   });
 
-  it(`keeps at least ${HEADROOM_FLOOR} chars of headroom under the ${REPO_BUDGET}-char budget for always-loaded instructions (Claude Code warns at ${ALWAYS_LOADED_LIMIT})`, () => {
+  it(`keeps the always-loaded instructions within ${ALWAYS_LOADED_LIMIT} chars`, () => {
     const always = rules.filter((r) => !frontmatterOf(r.text)?.body.includes("paths:"));
-    const claudeMd = readFileSync(join(repoRoot, ".claude", "CLAUDE.md"), "utf-8");
+    const claudeMd = readFileSync(join(repoRoot, ".claude", "CLAUDE.md"), "utf-8").replace(/\r\n/g, "\n");
     const total = always.reduce((sum, r) => sum + r.text.length, claudeMd.length);
     const listing = always.map((r) => `${r.name} (${r.text.length})`).join(", ");
     // Logged so the margin can be checked before it runs out (#1465): the default
     // reporter hides it on a pass, `--reporter=verbose` shows it, and a failure names it.
-    console.info(`always-loaded instructions: ${total} of ${REPO_BUDGET} chars, ${REPO_BUDGET - total} headroom`);
+    console.info(
+      `always-loaded instructions: ${total} of ${ALWAYS_LOADED_LIMIT} chars, ${ALWAYS_LOADED_LIMIT - total} headroom`,
+    );
     expect(
       total,
-      `always loaded: ${total} chars, ${total - (REPO_BUDGET - HEADROOM_FLOOR)} over the ${REPO_BUDGET - HEADROOM_FLOOR} line (the ${REPO_BUDGET} budget less its ${HEADROOM_FLOOR} floor); path-scope a topic section (#1501). CLAUDE.md (${claudeMd.length}), ${listing}`,
-    ).toBeLessThanOrEqual(REPO_BUDGET - HEADROOM_FLOOR);
+      `always loaded: ${total} chars, ${total - ALWAYS_LOADED_LIMIT} over; move what is not needed in every session into a path-scoped rule or a skill (instruction-files.md). CLAUDE.md (${claudeMd.length}), ${listing}`,
+    ).toBeLessThanOrEqual(ALWAYS_LOADED_LIMIT);
   });
 });

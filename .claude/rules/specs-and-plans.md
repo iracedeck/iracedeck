@@ -1,3 +1,8 @@
+---
+paths:
+  - "docs/superpowers/**"
+---
+
 # Design Specs & Implementation Plans (#621)
 
 Two artifacts come out of the brainstorming/planning workflow, and they have opposite lifetimes. Getting them mixed up is what #621 was filed about.

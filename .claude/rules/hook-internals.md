@@ -6,7 +6,7 @@ paths:
 
 # Claude Code hooks — internals
 
-How the hook guards decide, for whoever edits `scripts/claude-hooks/`. The policy — which guards exist and why — is `@.claude/rules/hooks.md`, which every session loads; this file holds the mechanics that only matter when changing them (moved out of it in #1465 to keep the always-loaded set inside its budget).
+How the hook guards decide, for whoever edits `scripts/claude-hooks/`. The policy — which guards exist and why — is `@.claude/rules/hooks.md` and its guard table `.claude/skills/cloud-thread/guards.md`; this file holds the mechanics that only matter when changing them (moved out of it in #1465 to keep the always-loaded set inside its budget).
 
 The merge gate (`gh pr merge`) has its own rule, `@.claude/rules/hook-merge-gate.md`, which loads with its modules (moved out of this file in #1659).
 
