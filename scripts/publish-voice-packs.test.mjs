@@ -471,7 +471,7 @@ describe("publishVoicePacks — a stale pack record (#1667)", () => {
 // Pass 1's third check (#1667), with --publish only: a pack is published only
 // once its record says its current version is released. A tag run's release
 // commit has sealed every pack, so this bites a between-releases publish that
-// skipped `pnpm seal:voice-packs`, or a tagged -dev bump.
+// skipped `pnpm seal:voice-packs`, or a pre-release.
 describe("publishVoicePacks — an unsealed pack version (#1667)", () => {
   const REFUSAL =
     "default 1.0.0 is about to be published but is not sealed in pack-records/default.json — seal it on master first.";

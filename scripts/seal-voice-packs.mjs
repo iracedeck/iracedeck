@@ -7,7 +7,7 @@
  *
  * A pack's record (`packages/audio-assets/pack-records/<id>.json`) learns that
  * a version is published in exactly two places: the release hook, which seals
- * every pack on a stable or -rc release, and this command, for a pack published
+ * every pack on a final release, and this command, for a pack published
  * between plugin releases. Run it on master, commit the records it wrote, and
  * only then dispatch the *Publish voice packs* workflow with `publish` on:
  * `scripts/publish-voice-packs.mjs --publish` refuses a pack whose current

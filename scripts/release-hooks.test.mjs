@@ -77,11 +77,11 @@ describe("release-hooks.mjs (dry run over this repository)", { timeout: 60_000 }
   // release (#1667); `pack-record.test.ts` is what keeps them fresh, so a red
   // here with a green there is the hook's own fault.
   it("checks the voice-pack records of this checkout and reports the seal it would write", () => {
-    const stdout = runHook("9.9.9-rc.1");
+    const stdout = runHook("9.9.9");
 
     expect(stdout).toMatch(/\[dry-run\] (Voice packs: records checked|Would seal \d+ voice-pack records)/);
-    expect(runHook("9.9.9-dev.0")).toContain(
-      "[dry-run] Voice packs: records checked; a -dev bump publishes no pack, so nothing is sealed",
+    expect(runHook("9.9.9-rc.1")).toContain(
+      "[dry-run] Voice packs: records checked; a pre-release publishes no pack, so nothing is sealed",
     );
   });
 
@@ -820,7 +820,7 @@ describe("release-hooks.mjs fold (in a temporary git repository)", { timeout: 60
 // ---------------------------------------------------------------------------
 // The voice-pack records (#1667), run for real against the fixture's packs: the
 // hook holds every record to the four rules before it writes anything, and on
-// a version that publishes (stable or -rc) seals each pack's current version as
+// a final version, the only one that publishes, seals each pack's current version as
 // released and stages the records in the bump commit.
 // ---------------------------------------------------------------------------
 
@@ -868,22 +868,6 @@ describe("release-hooks.mjs voice-pack records (in a temporary git repository)",
     expect(fixtureGit(dir, "diff", "--name-only")).toBe("");
   });
 
-  it("seals on an -rc too, which is tagged and publishes the packs, while the fold stays skipped", () => {
-    const dir = makeRepo(TWO_FRAGMENTS, { unsealedPacks: true });
-
-    const result = runFixtureHook(dir, "1.0.0-rc.1");
-
-    expect(result.status, result.stderr).toBe(0);
-    for (const pack of VOICE_PACKS) {
-      expect(readPackRecord(pack.id, packRoots(dir).recordsDir).released).toEqual({
-        version: pack.version,
-        sha256: PACK_SHA,
-      });
-    }
-    expect(read(dir, CHANGELOG_SOURCE_PATH)).toBe(MDX);
-    expect(staged(dir)).toEqual([...VERSION_FILES, ...RECORD_FILES].sort());
-  });
-
   it("names the record paths in the git add preflight, before anything is written, and in the real git add", () => {
     const dir = makeRepo(TWO_FRAGMENTS, { unsealedPacks: true });
 
@@ -929,16 +913,16 @@ describe("release-hooks.mjs voice-pack records (in a temporary git repository)",
     expect(staged(dir)).toEqual([...VERSION_FILES, ...rest.map((pack) => `M\t${recordPath(pack)}`)].sort());
   });
 
-  it("checks the records on a -dev bump and seals nothing", () => {
+  it.each(["1.1.0-dev.0", "1.1.0-rc.1"])("checks the records on %s and seals nothing", (version) => {
     const dir = makeRepo(TWO_FRAGMENTS, { unsealedPacks: true });
     const before = snapshot(dir);
 
     // Past the fixture's own 1.0.0-dev.0, so the version files show as staged.
-    const result = runFixtureHook(dir, "1.1.0-dev.0");
+    const result = runFixtureHook(dir, version);
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain(
-      "Voice packs: records checked; a -dev bump publishes no pack, so nothing is sealed",
+      "Voice packs: records checked; a pre-release publishes no pack, so nothing is sealed",
     );
     for (const pack of VOICE_PACKS) {
       expect(read(dir, recordPath(pack))).toBe(before.files[recordPath(pack)]);
@@ -947,16 +931,16 @@ describe("release-hooks.mjs voice-pack records (in a temporary git repository)",
     expect(staged(dir)).toEqual([...VERSION_FILES].sort());
   });
 
-  // "No -dev identifier" is semver's own reading of the prerelease: `dev` as
-  // one of its dot-separated identifiers, wherever it sits.
+  // Only a final version seals (#2106), by semver's own reading: a dash in the
+  // build metadata does not make a version a pre-release.
   it.each([
     ["1.0.0", true],
-    ["1.0.0-rc.1", true],
-    ["1.0.0-beta.2", true],
+    ["1.0.0+build-5", true],
+    ["1.0.0-rc.1", false],
+    ["1.0.0-beta.2", false],
     ["1.0.0-dev.0", false],
-    ["1.0.0-dev", false],
-    ["1.0.0-rc.dev.1", false],
-  ])("decides whether %s seals by semver's prerelease identifiers (%s)", (version, seals) => {
+    ["1.0.0-dev1", false],
+  ])("decides whether %s seals by whether it is a pre-release (%s)", (version, seals) => {
     const dir = makeRepo({}, { unsealedPacks: true });
 
     const result = runFixtureHook(dir, version);
@@ -1068,7 +1052,7 @@ describe("release-hooks.mjs voice-pack records (in a temporary git repository)",
     const dev = runFixtureHook(dir, "1.0.0-dev.0", { dryRun: true });
     expect(dev.status, dev.stderr).toBe(0);
     expect(dev.stdout).toContain(
-      "[dry-run] Voice packs: records checked; a -dev bump publishes no pack, so nothing is sealed",
+      "[dry-run] Voice packs: records checked; a pre-release publishes no pack, so nothing is sealed",
     );
     expect(dev.stdout).not.toContain("Would seal");
     expect(snapshot(dir)).toEqual(before);

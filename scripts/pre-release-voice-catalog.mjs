@@ -8,7 +8,7 @@
  *
  * It is the committed catalog (`packages/audio-assets/catalog/`) with one thing
  * changed: each entry's `url` names the zip attached to the SAME release, since
- * a `-dev` tag publishes no pack anywhere else. Version, size and sha-256 stay
+ * a pre-release publishes no pack anywhere else. Version, size and sha-256 stay
  * the committed ones, so a tester who moves to the final release with unchanged
  * packs has nothing to download.
  *
@@ -17,7 +17,7 @@
  * still leave a tester without voices is refused here, before anything is
  * attached: a tag that is not the plugin's version, a zip that is missing, and
  * a zip whose bytes are not its entry's. The workflow checks the tag on its own
- * first, before an `-rc` or stable tag publishes a pack for good.
+ * first, before a final version's tag publishes a pack for good.
  *
  * A stable version gets no such file. The run then writes nothing and succeeds,
  * so the workflow needs no condition of its own around it.
