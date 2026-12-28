@@ -5,8 +5,8 @@ export const CAUTION_CALLOUTS = defineCalloutFamily({
   callouts: {
     /**
      * Per-callout opt-ins for the narrated full-course caution sequence
-     * (issues #1127, #1168), eleven subjects: who to follow, the pace car
-     * coming out, it picking up the field, an extra caution lap, the
+     * (issues #1127, #1168, #1170), twelve subjects: who to follow, the pace car
+     * coming out, the leader catching it, it picking up the field, an extra caution lap, the
      * one-to-go warning, the car ahead changing during the lineup, a gap
      * opened to the car ahead and its reminders, your race position on the
      * last caution lap, the pace car peeling off, and the restart itself.
@@ -15,6 +15,7 @@ export const CAUTION_CALLOUTS = defineCalloutFamily({
      */
     follow: { key: "calloutEnabledCautionFollow", label: "Who to follow" },
     "pace-car-out": { key: "calloutEnabledCautionPaceCarOut", label: "Pace car out" },
+    "leader-caught": { key: "calloutEnabledCautionLeaderCaught", label: "Leader caught the pace car" },
     "field-caught": {
       key: "calloutEnabledCautionFieldCaught",
       label: "Two to green",

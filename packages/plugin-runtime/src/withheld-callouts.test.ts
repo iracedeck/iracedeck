@@ -24,6 +24,7 @@ const COUNTED_EVENTS: Readonly<Record<string, string>> = {
     "caution.gapOpened",
     "caution.gapStillOpen",
     "caution.lastLapCheckpoint",
+    "caution.leaderCaughtPaceCar",
     "caution.lineup.changed",
     "caution.oneLapToGreen",
     "caution.restarted",

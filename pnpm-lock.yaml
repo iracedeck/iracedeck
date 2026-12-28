@@ -1369,6 +1369,9 @@ importers:
       '@iracedeck/race-engineer-wiring':
         specifier: workspace:*
         version: link:../race-engineer-wiring
+      '@iracedeck/race-model':
+        specifier: workspace:*
+        version: link:../race-model
       '@iracedeck/settings':
         specifier: workspace:*
         version: link:../settings
