@@ -94,7 +94,7 @@ export const MERGE_GATE_SIGNAL = "Signal the merge gate";
 const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL]);
 
 /** The `run-name` `ci-test.yml` gives its run of a pull request, by which {@link untestedSync} knows it. */
-export const testRunName = (number, base) => `Tests of #${number} into ${base}`;
+export const testRunName = (number, base, tip) => `Tests of #${number} into ${base} at ${tip}`;
 
 const NO_BACK_MERGE_PR =
   "a release branch goes into `master` by a local merge pushed over `trunk` from Niklas's PC, never as a pull request, which GitHub would squash (*Back-merging a release branch* in the `release` skill)";
@@ -163,19 +163,22 @@ export function reviewVerdict(pr, ctx, dir) {
 /**
  * Why a sync's merge result is not shown to be tested, or `undefined` (#2113).
  * Its head is `master`'s own commit, so the checks on it may be `master`'s push
- * run's, or those of another pull request of the same commit, and a pull request
- * given another base starts no new tests. So the newest test run named after this
- * pull request and this base has to be green. The other CI workflows start on the
+ * run's, or those of another pull request of the same commit, and neither another
+ * base nor a push to the base starts new tests. So the newest test run named after
+ * this pull request, this base and the commit it is at now has to be green. The other CI workflows start on the
  * same events, and the rollup has already shown all of them green.
  */
 function untestedSync(pr, ctx, dir) {
-  const read = ctx.testRuns?.(HOME_REPO, pr.headRefOid, dir) ?? { ok: false, reason: "the test runs were not read" };
+  const read = ctx.testRuns?.(HOME_REPO, pr.headRefOid, pr.baseRefName, dir) ?? {
+    ok: false,
+    reason: "the test runs were not read",
+  };
   if (!read.ok) return `whether the merge itself was tested is unknown: ${read.reason}`;
-  const name = testRunName(pr.number, pr.baseRefName);
+  const name = testRunName(pr.number, pr.baseRefName, read.tip);
   const run = read.runs.find((r) => r.title === name);
   if (run?.status === "completed" && run.conclusion === "success") return undefined;
   if (run) return `the run "${name}" is ${run.conclusion ?? run.status}, not green`;
-  return `no tests have run on the merge itself: there is no run "${name}". Wait for it, or close the pull request and open a new one where it once had conflicts or another base`;
+  return `no tests have run on the merge itself: there is no run "${name}". Wait for it, or close the pull request and open a new one where ${pr.baseRefName} has moved since, or it once had conflicts or another base`;
 }
 
 /** A `gh pr merge` in the masked text: where the gate reads the repository and directory from. */

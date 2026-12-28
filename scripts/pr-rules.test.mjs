@@ -139,9 +139,14 @@ describe("a merge into a release branch (#2113)", () => {
     expect(versionProblem("release/x", version, found)).toBeUndefined();
   });
 
-  it("brings no spec master does not have", () => {
-    expect(specProblem(["a.md", "b.md", "folder"], ["a.md"], ["b.md"])).toBeUndefined();
-    expect(specProblem(["a.md", "c.md"], ["a.md"], ["b.md"])).toMatch(/goes to master first.*specs\/c\.md/);
+  it("brings no spec but as master has it", () => {
+    const specs = (files) => new Map(Object.entries(files));
+    const judged = (merged) => specProblem(specs(merged), specs({ "a.md": "1" }), specs({ "a.md": "2", "b.md": "3" }));
+    // As the branch had it, or as master has it.
+    expect(judged({ "a.md": "1", "b.md": "3", "x.png": "9" })).toBeUndefined();
+    expect(judged({ "a.md": "2" })).toBeUndefined();
+    expect(judged({ "a.md": "9" })).toMatch(/goes to master first.*specs\/a\.md/);
+    expect(judged({ "b.md": "3", "c.md": "9" })).toMatch(/: docs\/superpowers\/specs\/c\.md$/);
   });
 
   describe("as the check reads it", () => {
@@ -159,7 +164,7 @@ describe("a merge into a release branch (#2113)", () => {
       "git/commits/merge": { parents: [{ sha: "before" }, { sha: "head" }] },
       "contents/package.json?ref=before": { content: btoa(JSON.stringify({ version: "3.12.0-dev.0" })) },
       [specs("before")]: { tree: [] },
-      [specs("master")]: { tree: [{ path: "a.md" }] },
+      [specs("master")]: { tree: [{ path: "a.md", sha: "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391" }] },
     };
     const problems = (over = {}) =>
       releaseMergeProblems({

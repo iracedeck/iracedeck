@@ -154,7 +154,7 @@ if (typeof command === "string" && command.trim()) {
     // required check's rule names its source, which the rollup cannot show (#1820).
     checkRuns: memo((repo, head, dir) => headCheckRuns(repo, head, dir, repoEnv(repo))),
     // The tests of a sync's merge result, told from the other runs at its head (#2113).
-    testRuns: memo((repo, head, dir) => pullRequestTestRuns(repo, head, dir, repoEnv(repo))),
+    testRuns: memo((repo, head, base, dir) => pullRequestTestRuns(repo, head, base, dir, repoEnv(repo))),
     // Both read the repository the gate confirmed, as GH_REPO (#1393).
     baseChangedSince: memo((n, since, dir, repo) => baseChangedSince(n, since, dir, repoEnv(repo))),
     // CodeRabbit's summary comment, read only for a head without a review object of its own (#1386).

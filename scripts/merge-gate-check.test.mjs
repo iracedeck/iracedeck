@@ -315,11 +315,11 @@ describe("its workflows", () => {
   // The merge gate reads the tests alone, so the other CI workflows have to start whenever they do.
   it("name the tests of a pull request after it and its base, and start all of CI on the same events (#2113)", () => {
     const tests = load("ci-test.yml");
-    const [, format] =
-      /event_name == 'pull_request' && format\('([^']+)', github\.event\.number, github\.base_ref\) \|\| ''/.exec(
-        tests["run-name"],
-      );
-    expect(format.replace("{0}", "7").replace("{1}", "release/3.12")).toBe(testRunName(7, "release/3.12"));
+    const given =
+      /format\('([^']+)', github\.event\.number, github\.base_ref, github\.event\.pull_request\.base\.sha\)/;
+    const [, format] = given.exec(tests["run-name"]);
+    const values = [7, "release/3.12", HEAD];
+    expect(format.replace(/\{(\d)\}/g, (_, i) => values[i])).toBe(testRunName(...values));
     for (const name of ["ci-test", "ci-lint", "ci-format", "ci-typecheck"])
       expect(load(`${name}.yml`).on.pull_request, name).toBeNull();
   });

@@ -789,28 +789,46 @@ describe("requiredStatusChecks", () => {
 
 describe("pullRequestTestRuns", () => {
   const head = "a".repeat(40);
+  const tip = "b".repeat(40);
   const run = (run_number, over) => ({ run_number, display_title: `t${run_number}`, status: "completed", ...over });
-  const answer = (page) =>
-    vi.mocked(spawnSync).mockImplementationOnce(() => ({ status: 0, stdout: JSON.stringify(page), stderr: "" }));
+  const answers = (...pages) => {
+    for (const page of pages)
+      vi.mocked(spawnSync).mockImplementationOnce(() => ({ status: 0, stdout: JSON.stringify(page), stderr: "" }));
+  };
+  const at = { object: { sha: tip } };
+  const read = (over = {}) => {
+    const { repo = "iracedeck/iracedeck", sha = head } = over;
+    return pullRequestTestRuns(repo, sha, "release/3.12", GH_DIR);
+  };
 
-  it("reads the head's test runs of pull requests, newest first (#2113)", () => {
-    answer({ total_count: 2, workflow_runs: [run(1, { conclusion: "success" }), run(2, { status: "queued" })] });
-    expect(pullRequestTestRuns("iracedeck/iracedeck", head, GH_DIR)).toEqual({
+  it("reads the head's test runs of pull requests, newest first, and where the base is (#2113)", () => {
+    const workflow_runs = [run(1, { conclusion: "success" }), run(2, { status: "queued" })];
+    answers(at, { total_count: 2, workflow_runs });
+    expect(read()).toEqual({
       ok: true,
+      tip,
       runs: [
         { title: "t2", status: "queued", conclusion: null },
         { title: "t1", status: "completed", conclusion: "success" },
       ],
     });
+    const paths = vi
+      .mocked(spawnSync)
+      .mock.calls.slice(-2)
+      .map(([, args]) => args[1]);
+    expect(paths[0]).toBe("repos/iracedeck/iracedeck/git/ref/heads/release/3.12");
+    expect(paths[1]).toContain(`ci-test.yml/runs?head_sha=${head}&event=pull_request&`);
   });
 
-  it("fails on a list it cannot read whole, a short sha and another repository's name", () => {
-    answer({ total_count: 2, workflow_runs: [run(1)] });
-    expect(pullRequestTestRuns("iracedeck/iracedeck", head, GH_DIR).ok).toBe(false);
-    answer({});
-    expect(pullRequestTestRuns("iracedeck/iracedeck", head, GH_DIR).ok).toBe(false);
-    expect(pullRequestTestRuns("iracedeck/iracedeck", "abc", GH_DIR).ok).toBe(false);
-    expect(pullRequestTestRuns("x y", head, GH_DIR).ok).toBe(false);
+  it("fails on a branch or list it cannot read whole, a short sha and another repository's name", () => {
+    answers({});
+    expect(read()).toMatchObject({ ok: false, reason: expect.stringMatching(/where release\/3\.12 is/) });
+    answers(at, { total_count: 2, workflow_runs: [run(1)] });
+    expect(read()).toMatchObject({ ok: false, reason: expect.stringMatching(/more test runs/) });
+    answers(at, {});
+    expect(read()).toMatchObject({ ok: false, reason: expect.stringMatching(/could not read the test runs/) });
+    expect(read({ sha: "abc" }).ok).toBe(false);
+    expect(read({ repo: "x y" }).ok).toBe(false);
   });
 });
 

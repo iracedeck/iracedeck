@@ -65,8 +65,9 @@ const passes = (cmd, c = ctx()) => expect(checkBash(cmd, c), `expected a pass fo
 const SYNC = { headRefName: "master", baseRefName: "release/3.2", isCrossRepository: false };
 const RESOLVED = { ...SYNC, headRefName: "sync/master-into-3.2" };
 /** The head's test runs, newest first, with the one that tested pull request 7's merge into SYNC's base. */
-const TESTED = { title: testRunName(7, SYNC.baseRefName), status: "completed", conclusion: "success" };
-const testRuns = (...runs) => ({ testRuns: () => ({ ok: true, runs }) });
+const TIP = "e".repeat(40);
+const TESTED = { title: testRunName(7, SYNC.baseRefName, TIP), status: "completed", conclusion: "success" };
+const testRuns = (...runs) => ({ testRuns: () => ({ ok: true, tip: TIP, runs }) });
 
 describe("gh pr merge", () => {
   const head = "1111111111111111111111111111111111111111";
@@ -174,8 +175,16 @@ describe("gh pr merge", () => {
     const sync = (over) => ctx({ prView: () => ({ ...green(), ...SYNC }), ...over });
     const run = (over) => ({ ...TESTED, ...over });
     passes(merge, sync(testRuns(run({ title: "x" }), TESTED, run({ conclusion: "failure" }))));
-    for (const title of [testRunName(8, "release/3.2"), testRunName(7, "release/3.1"), testRunName(77, "release/3.2")])
-      expect(deny(merge, sync(testRuns(run({ title })))), title).toMatch(/no run "Tests of #7 into release\/3\.2"/);
+    const others = [
+      testRunName(8, "release/3.2", TIP),
+      testRunName(7, "release/3.1", TIP),
+      // The branch has moved since.
+      testRunName(7, "release/3.2", "f".repeat(40)),
+    ];
+    for (const title of others)
+      expect(deny(merge, sync(testRuns(run({ title })))), title).toMatch(
+        /no run "Tests of #7 into release\/3\.2 at eee/,
+      );
     expect(deny(merge, sync(testRuns()))).toMatch(/no tests have run on the merge itself/);
     expect(deny(merge, sync(testRuns(run({ conclusion: "failure" }), TESTED)))).toMatch(/is failure, not green/);
     expect(deny(merge, sync(testRuns(run({ status: "queued", conclusion: null }))))).toMatch(/is queued, not green/);

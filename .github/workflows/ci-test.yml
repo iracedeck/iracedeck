@@ -1,10 +1,10 @@
 name: Tests
 
-# Names the pull request and its base, by which the merge gate finds the run that
+# Names the pull request, its base and that branch's commit, by which the merge gate finds the run that
 # tested a sync of master into a release branch: that head is master's own commit,
 # where other runs are green too (#2113, testRunName in merge-gate.mjs). Empty on a
 # push, where GitHub keeps its own name.
-run-name: "${{ github.event_name == 'pull_request' && format('Tests of #{0} into {1}', github.event.number, github.base_ref) || '' }}"
+run-name: "${{ github.event_name == 'pull_request' && format('Tests of #{0} into {1} at {2}', github.event.number, github.base_ref, github.event.pull_request.base.sha) || '' }}"
 
 # Also runs on pushes to master and release branches. A pull_request check only
 # proves something about the branch merged against the master that existed when
