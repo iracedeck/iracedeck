@@ -49,6 +49,7 @@ import {
   SessionState,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
+import { LEADER_CATCH_DISTANCE_M } from "@iracedeck/race-model";
 import {
   CATCH_UP_DWELL_MS,
   CATCH_UP_REMINDER_MS,
@@ -3731,6 +3732,121 @@ const CAUTION_CATCH_UP_SHORTCUT: TelemetrySequenceShortcut = {
   teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
+/**
+ * The lap (m) the leader's gaps below are turned into lap fractions with: the
+ * "race" preset's. "race-oval" is about 16 % longer, so a gap reads that much
+ * longer there, and the two steps around {@link LEADER_CATCH_DISTANCE_M} keep
+ * further from it than that.
+ */
+const LEADER_CATCH_LAP_M = 2050;
+
+/** Where the pace car sits on the lap: late in it, so the field behind it is all on one lap. */
+const LEADER_CATCH_PACE_CAR_PCT = 0.9;
+
+/** The cars behind the leader, one to the next, as a fraction of a lap. */
+const LEADER_CATCH_SPACING_PCT = 0.01;
+
+/** Every car's lap distance with the leader (car index 1) this far (m) behind the pace car and the rest strung out behind him. */
+function leaderCatchLapDist(leaderGapMeters: number): number[] {
+  return CAUTION_SINGLE_FILE_ROW.map((row) => {
+    if (row === 0) return LEADER_CATCH_PACE_CAR_PCT;
+
+    const behind = leaderGapMeters / LEADER_CATCH_LAP_M + (row - 1) * LEADER_CATCH_SPACING_PCT;
+
+    return Number((LEADER_CATCH_PACE_CAR_PCT - behind).toFixed(4));
+  });
+}
+
+/** How long the leader is held just short of the catch: the tester hears that nothing is said yet. */
+const LEADER_CATCH_SHORT_OF_IT_MS = 2000;
+
+/** How long the call is listened through: its longest take and the radio frame. */
+const LEADER_CATCH_LISTEN_MS = 6000;
+
+/**
+ * The leader catching the pace car, driven through the TRANSLATOR (issue
+ * #1170): the caution thrown, the pace car out with the leader half a lap
+ * behind it, then the leader closing to just short of the distance that counts
+ * as caught, just inside it, and up behind the pace car. The two steps around
+ * the distance come from {@link LEADER_CATCH_DISTANCE_M}, so a new value
+ * cannot strand the button.
+ *
+ * `caution.leaderCaughtPaceCar` can be published by hand, but the decision is
+ * what is under test, and the call is refused unless the caution is waving.
+ *
+ * Opens in the replay-mode bracket "Caution → catch-up" opens in, and for its
+ * reasons. The per-car lap counts and distances rank the field, so they leave
+ * inside a bracket too, as {@link CAUTION_TEARDOWN} says.
+ */
+const CAUTION_LEADER_CAUGHT_SHORTCUT: TelemetrySequenceShortcut = {
+  id: "flag-caution-leader-caught",
+  category: "Flags",
+  label: "Caution → leader catches the pace car",
+  requires: ["player-car-index", "pace-car-gap", "sdk-connected"],
+  description:
+    'Drives the TRANSLATOR through a full-course caution in which the leader runs up to the pace car, about 35 seconds end to end. Apply the "race" or "race-oval" session preset first (its roster supplies the pace car, and its track length turns lap distance into a gap); no telemetry preset is needed. Expect the caution-waving line, the follow line ("...behind car eleven"), "Pace car\'s out", then nothing while the leader is just short of the pace car, then the leader-caught line ("Leader\'s caught the pace car. Expect the cars ahead to slow.", or one of its two other wordings), the two-to-green line and the restart line. Refused while the mock SDK is disconnected: a disconnected translator sees no ticks.',
+  telemetrySequence: [
+    {
+      patch: {
+        IsReplayPlaying: true,
+        IsOnTrack: true,
+        OnPitRoad: false,
+        PlayerCarInPitStall: false,
+        PlayerTrackSurface: TrkLoc.OnTrack,
+        Speed: FORMATION_PACE_SPEED,
+        SessionState: SessionState.Racing,
+        SessionFlags: RACING_NO_FLAG,
+        CarIdxPaceLine: NOBODY_LINED_UP,
+        CarIdxPaceRow: NOBODY_LINED_UP,
+        CarIdxPaceFlags: null,
+        CarIdxLapCompleted: CAUTION_RACE_LAP_COMPLETED,
+        CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_LAP_M / 2),
+        CarIdxTrackSurface: CAUTION_CRASH_SURFACES_PACE_IN_PITS,
+      },
+      holdMs: FORMATION_SEED_MS,
+      tick: true,
+    },
+    { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+    SEEDED_TICK,
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG | Flags.CautionWaving,
+        CarIdxPaceLine: CAUTION_SINGLE_FILE_LINE,
+        CarIdxPaceRow: CAUTION_SINGLE_FILE_ROW,
+      },
+      holdMs: CAUTION_HOLD_MS,
+    },
+    { patch: { CarIdxTrackSurface: CAUTION_CRASH_SURFACES_PACE_OUT }, holdMs: CAUTION_WAVING_MS },
+    {
+      patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * 1.3) },
+      holdMs: LEADER_CATCH_SHORT_OF_IT_MS,
+    },
+    { patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * 0.7) }, holdMs: LEADER_CATCH_LISTEN_MS },
+    { patch: { CarIdxLapDistPct: leaderCatchLapDist(20) }, holdMs: LEADER_CATCH_SHORT_OF_IT_MS },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
+    { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: CATCH_UP_RESTART_MS },
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG,
+        CarIdxPaceLine: NOBODY_LINED_UP,
+        CarIdxPaceRow: NOBODY_LINED_UP,
+      },
+    },
+  ],
+  teardownSequence: [
+    {
+      patch: {
+        IsReplayPlaying: true,
+        SessionFlags: RACING_NO_FLAG,
+        ...RACE_ORDER_CLEAR,
+        CarIdxTrackSurface: null,
+      },
+      tick: true,
+    },
+    ...CLOSE_REPLAY_TEARDOWN,
+  ],
+};
+
 /** The lap time every Fastest Lap shortcut sets: 1:23.456. */
 const FASTEST_LAP_TIME = 83.456;
 
@@ -4409,6 +4525,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   CAUTION_LINEUP_CHANGE_SHORTCUT,
   CAUTION_EXTRA_LAP_SHORTCUT,
   CAUTION_CATCH_UP_SHORTCUT,
+  CAUTION_LEADER_CAUGHT_SHORTCUT,
   flag("White", "flag.white.raised"),
   flag("White — Last Lap Started", "flag.white-last-lap.raised"),
   flag("Checkered", "flag.checkered.raised"),
