@@ -52,98 +52,14 @@ import {
   initializeEventBus,
   type SimEventName,
 } from "@iracedeck/event-bus";
-import {
-  CarLeftRight,
-  initialPauseState,
-  type PauseState,
-  REPLAY_EXIT_GRACE_MS,
-  ReplayStateTracker,
-  SessionState,
-  type TelemetryCallback,
-  type TelemetryData,
-  TrkLoc,
-} from "@iracedeck/iracing-sdk";
+import { CarLeftRight, REPLAY_EXIT_GRACE_MS, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TranslatorController } from "./translator-controller.js";
+import { FakeSdkController, type SessionInfo } from "./fake-sdk-controller.test-support.js";
 import { _resetSimEventsIracing, initializeSimEventsIracing } from "./translator.js";
-
-// ── The fake controller ────────────────────────────────────────────────────
-
-type SessionInfo = Record<string, unknown> | null;
-
-/**
- * The parts of `SDKController` the translator reads (`TranslatorController`),
- * with its delivery rules: subscribers are called in subscription order (a
- * `Map` in insertion order, as `notifySubscribers` iterates), a new subscriber
- * gets the current read at once (`(null, false)` before the first connect),
- * the replay state is stepped with each fresh read before anyone is notified,
- * and a dropped connection resets it and delivers `(null, false)`.
- */
-class FakeSdkController implements TranslatorController {
-  private readonly subscribers = new Map<string, TelemetryCallback>();
-  private readonly replayState = new ReplayStateTracker();
-  private sessionInfo: SessionInfo = null;
-  private telemetry: TelemetryData | null = null;
-  private connected = false;
-
-  subscribe(id: string, callback: TelemetryCallback): void {
-    this.subscribers.set(id, callback);
-    callback(this.telemetry, this.connected);
-  }
-
-  unsubscribe(id: string): void {
-    this.subscribers.delete(id);
-  }
-
-  getSessionInfo(): SessionInfo {
-    return this.sessionInfo;
-  }
-
-  getReplayState(nowMs: number = Date.now()): ReturnType<ReplayStateTracker["read"]> {
-    return this.replayState.read(nowMs);
-  }
-
-  noteReplayLeftForLive(nowMs: number = Date.now()): void {
-    this.replayState.noteLeftForLive(nowMs);
-  }
-
-  /** The translator's pause listener (#1759): registered, never told here. */
-  onPauseChange(): () => void {
-    return () => undefined;
-  }
-
-  getPauseState(): PauseState {
-    return initialPauseState();
-  }
-
-  /** One fresh read: the SDK's session info is current, the replay state steps, then every subscriber hears it. */
-  deliver(telemetry: TelemetryData, sessionInfo: SessionInfo): void {
-    this.sessionInfo = sessionInfo;
-    this.telemetry = telemetry;
-    this.connected = true;
-    this.replayState.step(telemetry, sessionInfo, Date.now());
-    this.notify(telemetry);
-  }
-
-  /** The sim went away: no session, the replay state back to live, `(null, false)` to everyone. */
-  disconnect(): void {
-    this.sessionInfo = null;
-    this.telemetry = null;
-    this.connected = false;
-    this.replayState.reset();
-    this.notify(null);
-  }
-
-  private notify(telemetry: TelemetryData | null): void {
-    for (const callback of [...this.subscribers.values()]) {
-      callback(telemetry, this.connected);
-    }
-  }
-}
 
 // ── Tapes ──────────────────────────────────────────────────────────────────
 

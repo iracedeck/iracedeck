@@ -30,6 +30,11 @@ describe("stepGapStability", () => {
     expect(answers.at(-1)).toBe(true);
   });
 
+  it("holds on a gap that shrinks fast but evenly, as when the car ahead slows for the pits", () => {
+    // Oran Park, 2026-12-25 at 656.8 s, read 5 times a second: over half a second a reading by the end.
+    expect(read(5, [4.52, 4.33, 4.135, 3.762, 3.134, 2.5, 1.994, 1.247]).slice(1)).toEqual(Array(7).fill(true));
+  });
+
   it("starts again after a missing gap", () => {
     expect(read(5, [2, 2, null, 2, 2])).toEqual([false, true, false, false, true]);
   });

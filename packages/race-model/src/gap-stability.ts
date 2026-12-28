@@ -6,7 +6,13 @@
  * reads positions 60 times a second and another 5.
  */
 
-/** A change from one reading to the next beyond this (s) is no real gap: gaps move by hundredths. */
+/**
+ * A reading this far (s) from what the last ones lead to is no real gap. It is
+ * measured from the last reading, and from where the gap would be by now had it
+ * kept moving as it did: a car that slows for the pits loses seconds of gap in a
+ * second, more than this between two readings of a sim that reads 5 times a
+ * second, while a bad reading comes out of nowhere at any rate.
+ */
 export const GAP_GLITCH_JUMP_S = 0.5;
 
 /**
@@ -25,6 +31,8 @@ export type GapStabilitySide = {
   readAt: number | null;
   /** When the current steady run began; null = no run. */
   since: number | null;
+  /** How fast the gap moved between the last two readings of the run (s per s); 0 = the run has only one. */
+  rate: number;
 };
 
 /** The steady runs of the gaps to the cars ahead and behind. */
@@ -36,7 +44,7 @@ export function createGapStabilityState(): GapStabilityState {
 }
 
 function createSide(): GapStabilitySide {
-  return { gapSeconds: null, readAt: null, since: null };
+  return { gapSeconds: null, readAt: null, since: null, rate: 0 };
 }
 
 /** Forget one side's run, in place. */
@@ -46,27 +54,35 @@ export function resetGapStability(side: GapStabilitySide): void {
 
 /**
  * Take one reading of a gap and say whether it has held for
- * {@link GAP_STABLE_SECONDS}. A missing gap ends the run, a jump past
- * {@link GAP_GLITCH_JUMP_S} or a clock that went back starts a new one, and a
+ * {@link GAP_STABLE_SECONDS}. A missing gap ends the run, a jump
+ * ({@link GAP_GLITCH_JUMP_S}) or a clock that went back starts a new one, and a
  * reading of the same positions again changes nothing.
  *
  * @param readAt - When the positions behind the gap were read (session time, s)
  */
 export function stepGapStability(side: GapStabilitySide, gapSeconds: number | null, readAt: number): boolean {
   if (side.readAt !== readAt) {
-    const continues =
-      gapSeconds !== null &&
-      side.gapSeconds !== null &&
-      side.readAt !== null &&
-      readAt > side.readAt &&
-      Math.abs(gapSeconds - side.gapSeconds) <= GAP_GLITCH_JUMP_S;
+    const rate = rateFrom(side, gapSeconds, readAt);
 
     if (gapSeconds === null) side.since = null;
-    else if (!continues) side.since = readAt;
+    else if (rate === null) side.since = readAt;
+
+    side.rate = rate ?? 0;
 
     side.gapSeconds = gapSeconds;
     side.readAt = readAt;
   }
 
   return side.since !== null && readAt - side.since >= GAP_STABLE_SECONDS;
+}
+
+/** How fast the gap moved since the last reading (s per s), or `null` when this one does not follow from it. */
+function rateFrom(side: GapStabilitySide, gapSeconds: number | null, readAt: number): number | null {
+  if (gapSeconds === null || side.gapSeconds === null || side.readAt === null || readAt <= side.readAt) return null;
+
+  const elapsed = readAt - side.readAt;
+  const moved = gapSeconds - side.gapSeconds;
+  const isJump = Math.abs(moved) > GAP_GLITCH_JUMP_S && Math.abs(moved - side.rate * elapsed) > GAP_GLITCH_JUMP_S;
+
+  return isJump ? null : moved / elapsed;
 }
