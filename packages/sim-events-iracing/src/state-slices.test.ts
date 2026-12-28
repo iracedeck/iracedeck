@@ -851,7 +851,9 @@ describe("the state-slice scanner (positive controls)", () => {
     });
 
     describe("a slice whose memory a sim-neutral package owns (#2108)", () => {
+      const INDEX = `export { createLeaderWhiteState, type LeaderWhiteState } from "./leader-white.js";`;
       const PACKAGE = new Map([
+        ["index.ts", INDEX],
         [
           "leader-white.ts",
           "export type LeaderWhiteState = { fired: boolean };\nexport function createLeaderWhiteState(): LeaderWhiteState { return { fired: false }; }",
@@ -913,7 +915,7 @@ describe("the state-slice scanner (positive controls)", () => {
 
       it("reports an optional field, an interface and a name the package does not have", () => {
         const edited = (from: string, to: string): Map<string, string> =>
-          new Map([["leader-white.ts", PACKAGE.get("leader-white.ts")!.replace(from, to)]]);
+          new Map([...PACKAGE, ["leader-white.ts", PACKAGE.get("leader-white.ts")!.replace(from, to)]]);
 
         expect(violationNames(scanImporting(BOTH, edited("fired: boolean", "fired?: boolean")))).toEqual([
           "A:LeaderWhiteState.fired",
@@ -945,6 +947,7 @@ describe("the state-slice scanner (positive controls)", () => {
 
       it("takes a factory written as a constant, and the exported one of two types of a name", () => {
         const arrow = new Map([
+          ["index.ts", `export * from "./a.js";\nexport * from "./b.js";`],
           ["a.ts", "type LeaderWhiteState = { other: number };"],
           [
             "b.ts",
@@ -955,10 +958,42 @@ describe("the state-slice scanner (positive controls)", () => {
         expect(violationNames(scanImporting(BOTH, arrow))).toEqual(["A:LeaderWhiteState.fired"]);
       });
 
-      it("reports a type two modules of the package export: which one it hands out is not read", () => {
-        const twice = new Map([["a.ts", "export type LeaderWhiteState = { other: number };"], ...PACKAGE]);
+      it("reads the type the package hands out, not another module's export of the name", () => {
+        const renamed = new Map([
+          [
+            "index.ts",
+            `export { type ActualState as LeaderWhiteState, createActualState as createLeaderWhiteState } from "./public.js";`,
+          ],
+          ["internal.ts", PACKAGE.get("leader-white.ts")!],
+          [
+            "public.ts",
+            "type ActualState = { fired?: boolean };\nfunction createActualState(): ActualState { return {}; }\nexport { type ActualState, createActualState };",
+          ],
+        ]);
 
+        expect(violationNames(scanImporting(BOTH, renamed))).toEqual(["A:LeaderWhiteState.fired"]);
+      });
+
+      it("reports a type the package keeps to itself, or hands out through two stars", () => {
+        const internal = new Map([...PACKAGE, ["index.ts", "export {};"]]);
+        const twice = new Map([
+          ...PACKAGE,
+          ["a.ts", "export type LeaderWhiteState = { other: number };"],
+          ["index.ts", `export * from "./a.js";\nexport * from "./leader-white.js";`],
+        ]);
+
+        expect(violationNames(scanImporting(BOTH, internal))).toEqual(["A:leaderWhite"]);
         expect(violationNames(scanImporting(BOTH, twice))).toEqual(["A:leaderWhite"]);
+      });
+
+      it("passes a diff module that takes the whole state and names another package's type of the name", () => {
+        const scan = scanImporting(BOTH, PACKAGE, "", {
+          "inline.ts": `${IMPORT}export function diffInline(state: TranslatorState, other: import("@iracedeck/track-data").LeaderWhiteState): void {}`,
+          "named.ts": `${IMPORT}import type { LeaderWhiteState } from "@iracedeck/track-data";\nexport function diffNamed(state: TranslatorState, other: LeaderWhiteState): void {}`,
+          "namespace.ts": `${IMPORT}import type * as data from "@iracedeck/track-data";\nexport function diffNamespace(state: TranslatorState, other: data.LeaderWhiteState): void {}`,
+        });
+
+        expect(violationNames(scan)).toEqual([]);
       });
     });
 

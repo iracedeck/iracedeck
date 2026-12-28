@@ -15,7 +15,7 @@
  * `State` (`trackGaps: TrackGapsState`). Its key is a *slice key*, its alias a
  * *slice type*. A slice whose memory a sim-neutral package owns (#2108) has its
  * type and `create<Type>` imported into `state.ts` by name, unrenamed, both
- * from one package in `SliceSources.neutral`, whose sources hold the alias and
+ * from one package in `SliceSources.neutral`, whose `index.ts` hands out the alias and
  * the factory; every rule below holds it as it holds a local one. A type from
  * any other package is refused.
  *
@@ -344,34 +344,82 @@ function functionConstants(statement: ts.VariableStatement): string[] {
   });
 }
 
+/** What a sim-neutral package hands out under a name: a type alias, or a function (a constant holding one included). */
+type PackageExport = ts.TypeAliasDeclaration | "function";
+
+/** What `statement` declares as `name`, if anything a slice can use. */
+function declaredIn(statement: ts.Statement, name: string): PackageExport | undefined {
+  if (ts.isTypeAliasDeclaration(statement) && statement.name.text === name) return statement;
+
+  const isFunction =
+    (ts.isFunctionDeclaration(statement) && statement.name?.text === name) ||
+    (ts.isVariableStatement(statement) && functionConstants(statement).includes(name));
+
+  return isFunction ? "function" : undefined;
+}
+
 /**
- * The exported object of `name` in a sim-neutral package's sources: its type
- * alias, or `"function"` for a function declaration, or a constant holding one.
- * What is not exported where it is declared does not count: another
- * declaration of the name may be the one the package hands out. A name two
- * modules export is not found either, since this reads no index to tell which.
+ * What a sim-neutral package exports as `name`, followed from its `index.ts`
+ * through each re-export to the declaration, as an import of the package is. As
+ * in the language, a name exported outright wins over one that arrives through
+ * `export *`, and one that arrives through two of them is not exported.
+ * `undefined` for anything this can't follow, which refuses the slice: another
+ * declaration of the name may be the one the package hands out.
  */
 function findInPackage(
   modules: ReadonlyMap<string, string>,
   name: string,
-): ts.TypeAliasDeclaration | "function" | undefined {
-  const found: (ts.TypeAliasDeclaration | "function")[] = [];
+  path = "index.ts",
+  seen: ReadonlySet<string> = new Set(),
+): PackageExport | undefined {
+  const text = modules.get(path);
+  const visit = `${path}:${name}`;
 
-  for (const [path, text] of modules) {
-    if (!text.includes(name)) continue;
+  if (text === undefined || seen.has(visit)) return undefined;
 
-    for (const statement of ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true).statements) {
-      if (!isExported(statement)) continue;
+  const { statements } = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true);
+  const follow = (specifier: ts.Expression, exported: string): PackageExport | undefined =>
+    ts.isStringLiteral(specifier)
+      ? findInPackage(
+          modules,
+          exported,
+          posix.join(posix.dirname(path), specifier.text).replace(/\.js$/, ".ts"),
+          new Set([...seen, visit]),
+        )
+      : undefined;
 
-      if (ts.isTypeAliasDeclaration(statement) && statement.name.text === name) found.push(statement);
+  for (const statement of statements) {
+    const declared = isExported(statement) ? declaredIn(statement, name) : undefined;
 
-      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) found.push("function");
+    if (declared !== undefined) return declared;
 
-      if (ts.isVariableStatement(statement) && functionConstants(statement).includes(name)) found.push("function");
-    }
+    if (!ts.isExportDeclaration(statement)) continue;
+
+    const { exportClause, moduleSpecifier } = statement;
+
+    // `export * as ns from …` hands out a namespace, never a slice's type.
+    if (exportClause === undefined || !ts.isNamedExports(exportClause)) continue;
+
+    const element = exportClause.elements.find((candidate) => candidate.name.text === name);
+
+    if (element === undefined) continue;
+
+    const local = (element.propertyName ?? element.name).text;
+
+    if (moduleSpecifier !== undefined) return follow(moduleSpecifier, local);
+
+    return statements.map((candidate) => declaredIn(candidate, local)).find((candidate) => candidate !== undefined);
   }
 
-  return found.length === 1 ? found[0] : undefined;
+  const throughStars = statements.flatMap((statement) => {
+    if (!ts.isExportDeclaration(statement) || statement.exportClause !== undefined) return [];
+
+    const found = statement.moduleSpecifier === undefined ? undefined : follow(statement.moduleSpecifier, name);
+
+    return found === undefined ? [] : [found];
+  });
+
+  return throughStars.length === 1 ? throughStars[0] : undefined;
 }
 
 function readStateFile(
@@ -1073,8 +1121,8 @@ function scanModule(
   violations: SliceViolation[],
   /** Whether the relative specifier, from this module, names a scanned module that exports `TranslatorState` by name. */
   relaysState: (specifier: string) => boolean,
-  /** The sim-neutral packages a slice type may be imported from. */
-  neutralPackages: ReadonlySet<string>,
+  /** Each slice type a sim-neutral package owns → that package. */
+  neutralHomes: ReadonlyMap<string, string>,
 ): ModuleScan {
   const sliceKeys = new Map(slices.map((slice) => [slice.key, slice.type]));
   const sliceTypes = new Set(slices.map((slice) => slice.type));
@@ -1134,37 +1182,39 @@ function scanModule(
   });
 
   const reads: { key: string; line: number; receiver: string }[] = [];
-  const isNeutralPackage = (specifier: ts.Expression): boolean =>
-    ts.isStringLiteral(specifier) && neutralPackages.has(specifier.text);
-  const neutralNamespaces = new Set(
+  /** Whether `specifier` names the package that owns the slice type `name`: another package's type of that name is no slice. */
+  const isHomeOf = (specifier: ts.Expression, name: string): boolean =>
+    ts.isStringLiteral(specifier) && neutralHomes.get(name) === specifier.text;
+  /** Each namespace import, by its symbol → the module it names. */
+  const namespaces = new Map(
     file.statements.flatMap((statement) => {
-      if (!ts.isImportDeclaration(statement) || !isNeutralPackage(statement.moduleSpecifier)) return [];
+      const bindings = ts.isImportDeclaration(statement) ? statement.importClause?.namedBindings : undefined;
 
-      const bindings = statement.importClause?.namedBindings;
-
-      return bindings !== undefined && ts.isNamespaceImport(bindings) ? [symbolOf(bindings.name)] : [];
+      return bindings !== undefined && ts.isNamespaceImport(bindings)
+        ? [[symbolOf(bindings.name), (statement as ts.ImportDeclaration).moduleSpecifier] as const]
+        : [];
     }),
   );
-  /** The name `node` takes from a sim-neutral package: `ns.X`, or `import("…").X`. */
+  /** The slice type `node` takes from the sim-neutral package that owns it: `ns.X`, or `import("…").X`. */
   const neutralExportOf = (node: ts.TypeReferenceNode | ts.ImportTypeNode): string | undefined => {
     if (ts.isImportTypeNode(node)) {
-      const fromNeutral = ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal);
+      const { argument, qualifier } = node;
 
-      if (!fromNeutral || !neutralPackages.has((node.argument.literal as ts.StringLiteral).text)) return undefined;
+      if (!ts.isLiteralTypeNode(argument) || !ts.isStringLiteral(argument.literal)) return undefined;
 
-      return node.qualifier !== undefined && ts.isIdentifier(node.qualifier) ? node.qualifier.text : undefined;
+      if (qualifier === undefined || !ts.isIdentifier(qualifier)) return undefined;
+
+      return isHomeOf(argument.literal, qualifier.text) ? qualifier.text : undefined;
     }
 
     const { typeName } = node;
 
     if (!ts.isQualifiedName(typeName) || !ts.isIdentifier(typeName.left)) return undefined;
 
-    const namespace = symbolOf(typeName.left);
+    const specifier = namespaces.get(symbolOf(typeName.left));
 
-    return namespace !== undefined && neutralNamespaces.has(namespace) ? typeName.right.text : undefined;
+    return specifier !== undefined && isHomeOf(specifier, typeName.right.text) ? typeName.right.text : undefined;
   };
-  const holdsSliceTypes = (specifier: ts.Expression): boolean =>
-    isStateModule(specifier) || isNeutralPackage(specifier);
 
   if (importsState) {
     const namedTypes = new Set<string>();
@@ -1172,10 +1222,12 @@ function scanModule(
     eachNode(file, (node) => {
       let typeName: string | undefined;
 
-      if (ts.isImportSpecifier(node) && holdsSliceTypes(node.parent.parent.parent.moduleSpecifier)) {
+      if (ts.isImportSpecifier(node)) {
+        const specifier = node.parent.parent.parent.moduleSpecifier;
         const imported = (node.propertyName ?? node.name).text;
 
-        if (sliceTypes.has(imported)) typeName = imported;
+        if (sliceTypes.has(imported) && (isStateModule(specifier) || isHomeOf(specifier, imported)))
+          typeName = imported;
       } else if (ts.isTypeReferenceNode(node) || ts.isImportTypeNode(node)) {
         const exported = stateExportOf(node) ?? neutralExportOf(node);
 
@@ -1762,7 +1814,6 @@ function scanSourceModule(
 export function scanStateSlices(sources: SliceSources, pin: FlatMemberPin, allowed: SliceReadAllowList): SliceScan {
   const violations: SliceViolation[] = [];
   const neutral = sources.neutral ?? new Map<string, ReadonlyMap<string, string>>();
-  const neutralPackages = new Set(neutral.keys());
   const state = readStateFile(sources.state, neutral, violations);
   const slices = checkState(state, pin, violations);
   const program = createVirtualProgram(sources.diff, VIRTUAL_ROOT);
@@ -1800,7 +1851,7 @@ export function scanStateSlices(sources: SliceSources, pin: FlatMemberPin, allow
 
       return target !== undefined && exportsStateByName(files, target);
     };
-    const { importsState, reads } = scanModule(module, file, checker, slices, violations, relaysState, neutralPackages);
+    const { importsState, reads } = scanModule(module, file, checker, slices, violations, relaysState, state.imported);
 
     if (importsState) stateImporters.push(module);
 

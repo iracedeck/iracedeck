@@ -35,6 +35,18 @@ describe("stepGapStability", () => {
     expect(read(5, [4.52, 4.33, 4.135, 3.762, 3.134, 2.5, 1.994, 1.247]).slice(1)).toEqual(Array(7).fill(true));
   });
 
+  it("holds again on a gap that suddenly closes fast and evenly, once two steps agree", () => {
+    for (const perSecond of [3, 4.5]) {
+      const closing = Array.from({ length: 6 }, (_, i) => 12 - (perSecond * (i + 1)) / 5);
+
+      expect(read(5, [12, 12, ...closing])).toEqual([false, true, false, false, true, true, true, true]);
+    }
+  });
+
+  it("never holds on a bad reading slow enough to be a real approach", () => {
+    expect(read(5, [2.4, 2.4, 1.6, 2.4, 2.4])).toEqual([false, true, false, false, true]);
+  });
+
   it("starts again on a bad reading that arrives over two frames, at either rate", () => {
     for (const rate of [60, 5]) {
       const answers = read(rate, [...Array<number>(12).fill(2.4), 1.92, 0.95]);

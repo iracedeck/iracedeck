@@ -42,7 +42,12 @@ export type GapStabilitySide = {
   readAt: number | null;
   /** When the current steady run began; null = no run. */
   since: number | null;
-  /** How fast the gap moved over the last step of the run (s per s, at most {@link GAP_MAX_RATE}); 0 = no step yet. */
+  /**
+   * How fast the gap moved over the last step (s per s, at most
+   * {@link GAP_MAX_RATE}); 0 = no step yet, or a jump faster than a real gap
+   * moves. A slower jump is kept: at 5 readings a second it may be the start of
+   * a fast steady approach, which the next steps then agree with.
+   */
   rate: number;
   /** The same over the step before it. */
   earlierRate: number;
@@ -76,13 +81,13 @@ export function resetGapStability(side: GapStabilitySide): void {
  */
 export function stepGapStability(side: GapStabilitySide, gapSeconds: number | null, readAt: number): boolean {
   if (side.readAt !== readAt) {
-    const rate = rateFrom(side, gapSeconds, readAt);
+    const step = stepFrom(side, gapSeconds, readAt);
 
     if (gapSeconds === null) side.since = null;
-    else if (rate === null) side.since = readAt;
+    else if (step === null || step.isJump) side.since = readAt;
 
-    side.earlierRate = rate === null ? 0 : side.rate;
-    side.rate = rate ?? 0;
+    side.earlierRate = step === null ? 0 : side.rate;
+    side.rate = step?.rate ?? 0;
 
     side.gapSeconds = gapSeconds;
     side.readAt = readAt;
@@ -91,8 +96,12 @@ export function stepGapStability(side: GapStabilitySide, gapSeconds: number | nu
   return side.since !== null && readAt - side.since >= GAP_STABLE_SECONDS;
 }
 
-/** How fast the gap moved since the last reading (s per s), or `null` when this one does not follow from it. */
-function rateFrom(side: GapStabilitySide, gapSeconds: number | null, readAt: number): number | null {
+/** The step from the last reading to this one, or `null` when this one does not follow from it in time. */
+function stepFrom(
+  side: GapStabilitySide,
+  gapSeconds: number | null,
+  readAt: number,
+): { rate: number; isJump: boolean } | null {
   if (gapSeconds === null || side.gapSeconds === null || side.readAt === null || readAt <= side.readAt) return null;
 
   const elapsed = readAt - side.readAt;
@@ -103,7 +112,11 @@ function rateFrom(side: GapStabilitySide, gapSeconds: number | null, readAt: num
   const isJump =
     Math.abs(moved) > GAP_GLITCH_JUMP_S && Math.abs(moved - movingRate(side) * elapsed) > GAP_GLITCH_JUMP_S;
 
-  return isJump ? null : Math.min(GAP_MAX_RATE, Math.max(-GAP_MAX_RATE, moved / elapsed));
+  const rate = moved / elapsed;
+
+  if (isJump) return { isJump, rate: Math.abs(rate) <= GAP_MAX_RATE ? rate : 0 };
+
+  return { isJump, rate: Math.min(GAP_MAX_RATE, Math.max(-GAP_MAX_RATE, rate)) };
 }
 
 /**
