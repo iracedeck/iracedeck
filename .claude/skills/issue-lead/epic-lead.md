@@ -12,7 +12,7 @@ You never start a session (the PO owns the cap and starts every lead), implement
 
 ## 1. The epic spec
 
-Draft it at an absolute path in your scratchpad, in the format `specs-and-plans.md` sets (named for the epic's number, the header block, an *Out of scope* and a *Testing* section), and send `#<epic> amend-spec: <path>` with what it decides. The PO has the architect read it, commits and pushes it to `master`, and tells you; an epic filed with a spec already gets that one amended the same way. Every later change, the order included, is an `amend-spec` too.
+Draft it at an absolute path in your scratchpad, in the format `specs-and-plans.md` sets (named for the epic's number, the header block, an *Out of scope*, a *Testing* and a *Sim boundary* section), and send `#<epic> amend-spec: <path>` with what it decides. The PO has the architect read it, commits and pushes it to `master`, and tells you; an epic filed with a spec already gets that one amended the same way. Every later change, the order included, is an `amend-spec` too.
 
 It holds, as `specs-and-plans.md` *An epic's spec* lists: the goal, what users and we get from it, the Work Items and the kind of each, the interfaces between them, the order, which Work Item makes the feature visible, and the flag, if any. Design it by the spec's rules:
 

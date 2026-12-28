@@ -36,6 +36,7 @@ describe("prProblems", () => {
       "> **Issue:** #1 · **Supersedes:** _none_ · **Superseded by:** _none_",
       "## Out of scope",
       "## Testing",
+      "## Sim boundary",
     ].join("\n\n");
 
     it("passes specs alone, a new one with its sections and an amended one unread", () => {
@@ -46,8 +47,16 @@ describe("prProblems", () => {
 
     it("names what a new spec lacks", () => {
       expect(judge(TITLE, [SPEC], { added: [SPEC], textOf: () => "# X" })).toEqual([
-        expect.stringMatching(/2026-01-01-issue-1-x\.md is missing .*Out of scope.*Testing/),
+        expect.stringMatching(/2026-01-01-issue-1-x\.md is missing .*Out of scope.*Testing.*Sim boundary/),
       ]);
+    });
+
+    it("asks a new spec for its Sim boundary section (#2077)", () => {
+      const textOf = () => WHOLE.replace("## Sim boundary", "## Simulators");
+      expect(judge(TITLE, [SPEC], { added: [SPEC], textOf })).toEqual([
+        expect.stringMatching(/issue-1-x\.md is missing a Sim boundary section/),
+      ]);
+      expect(judge(TITLE, [SPEC], { textOf })).toEqual([]);
     });
 
     it.each([

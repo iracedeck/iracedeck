@@ -1,7 +1,8 @@
 /**
  * The spec-heading grammar the spec-commit rule in `rules-bash.mjs` reads a
- * committed spec with (#1193, #1391): the header block, and the Out of scope
- * and Testing/Verification sections as headings that ARE the section. Pure;
+ * committed spec with (#1193, #1391): the header block, and the Out of scope,
+ * Testing/Verification and Sim boundary (#2077) sections as headings that ARE
+ * the section. Pure;
  * the rule and its accepted spellings are documented in
  * `.claude/rules/spec-sections.md` (#1659).
  */
@@ -32,6 +33,9 @@
  * testing: …`, `The verification is the hard part, …`) in a spec that has no
  * Out of scope section either. The check is forward-only, so none of them is
  * re-read.
+ *
+ * `Sim boundary` (#2077) has one spelling: no spec had the section when it was
+ * asked for, so there was no habit to accept.
  */
 const SECTION_NAMES = {
   scope: [
@@ -49,6 +53,7 @@ const SECTION_NAMES = {
     String.raw`how\s+to\s+(?:test|verify)`,
     String.raw`how\s+it\s+(?:is|was)\s+(?:tested|verified)`,
   ],
+  boundary: [String.raw`sim\s+boundary`],
 };
 
 // `5. ` / `8.1 ` ahead of the name; a word or another section's name joined to
@@ -62,7 +67,7 @@ const SECTION_NAMES = {
 // real sections use it (`Unit tests, one per rule`, `Verification — results`),
 // and a heading that OPENS with the section's name and a stop reads as that
 // section to the spec's reader too.
-const ANY_SECTION_NAME = `(?:${[...SECTION_NAMES.scope, ...SECTION_NAMES.testing].join("|")})`;
+const ANY_SECTION_NAME = `(?:${Object.values(SECTION_NAMES).flat().join("|")})`;
 const SECTION_NUMBER = String.raw`(?:\d+(?:\.\d+)*\.?\s+)?`;
 const SECTION_JOINER = String.raw`\s+(?:and|&|\/)\s+`;
 const SECTION_TAIL = String.raw`(?:\s*\((?:[^()]|\([^()]*\))*\))?(?:\s+#\d+)?(?:\s*[—–]\s*\S.*|\s+-\s+\S.*|\s*[,:;.](?:\s+\S.*)?)?`;
@@ -75,6 +80,7 @@ const sectionHeading = (names) =>
 const SPEC_SECTIONS = [
   { what: "an Out of scope section", re: sectionHeading(SECTION_NAMES.scope) },
   { what: "a Testing or Verification section", re: sectionHeading(SECTION_NAMES.testing) },
+  { what: "a Sim boundary section", re: sectionHeading(SECTION_NAMES.boundary) },
 ];
 
 /**

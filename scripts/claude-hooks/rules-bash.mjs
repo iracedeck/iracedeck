@@ -799,7 +799,7 @@ export const rules = [
             const missing = ctx.tracked?.(dir, f) ? [] : missingSpecParts(text);
             if (missing.length)
               problems.push(
-                `${f} is missing ${missing.join(" and ")}. A spec carries the header block, an Out of scope section and a Testing/Verification section — each a heading below the title that IS the section's name (\`## Testing\`, \`## 5. Out of scope\`), not a title or heading that mentions it. See .claude/rules/specs-and-plans.md.`,
+                `${f} is missing ${missing.join(" and ")}. A spec carries the header block, an Out of scope section, a Testing/Verification section and a Sim boundary section (what is sim-neutral and what is iRacing-only) — each a heading below the title that IS the section's name (\`## Testing\`, \`## 5. Out of scope\`), not a title or heading that mentions it. See .claude/rules/specs-and-plans.md.`,
               );
             if (problems.length) return problems.join(" ");
           }

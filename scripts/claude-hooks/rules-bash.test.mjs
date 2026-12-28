@@ -554,10 +554,12 @@ describe("git commit", () => {
   // filing-time decision record — so the commit now reads what it carries.
   describe("the required sections", () => {
     const HEADER = "> **Issue:** [#9](u) · **Supersedes:** _none_ · **Superseded by:** _none_";
+    // The header, the title and the section most cases here are not about (#2077).
+    const START = [HEADER, "# T", "## Sim boundary", "none"].join("\n\n");
     const spec = (body) => ctx({ staged: () => ["docs/superpowers/specs/a.md"], committedText: () => body });
-    const whole = [HEADER, "# T", "## Out of scope", "none", "## Testing", "vitest"].join("\n\n");
+    const whole = [START, "## Out of scope", "none", "## Testing", "vitest"].join("\n\n");
 
-    it("passes a spec carrying all three", () => passes("git commit -m x", spec(whole)));
+    it("passes a spec carrying all four parts", () => passes("git commit -m x", spec(whole)));
     it("denies a missing header block", () =>
       expect(deny("git commit -m x", spec(whole.replace(HEADER, "")))).toMatch(/header block/));
     it("denies a missing Out of scope section", () =>
@@ -572,15 +574,19 @@ describe("git commit", () => {
       expect(v).toMatch(/Out of scope/);
       expect(v).toMatch(/Testing or Verification/);
     });
+    it("denies a missing Sim boundary section, and says what it holds", () =>
+      expect(deny("git commit -m x", spec(whole.replace("## Sim boundary\n\nnone\n\n", "")))).toMatch(
+        /missing a Sim boundary section.*what is sim-neutral and what is iRacing-only/,
+      ));
     it("accepts the heading spellings already in the corpus", () => {
       for (const scope of ["## Out of scope", "## Non-goals", "### What this deliberately does not do"])
         for (const test of ["## Testing", "## Verification", "## Tests", "**Manual verification**", "**Testing:**"])
-          passes("git commit -m x", spec([HEADER, "# T", scope, "x", test, "y"].join("\n\n")));
+          passes("git commit -m x", spec([START, scope, "x", test, "y"].join("\n\n")));
     });
     // #1391: a heading counts when it IS the section, not when it mentions the word.
     describe("a heading counts only when it is the section", () => {
-      const withTest = (test) => spec([HEADER, "# T", "## Out of scope", "x", test, "y"].join("\n\n"));
-      const withScope = (scope) => spec([HEADER, "# T", scope, "x", "## Testing", "y"].join("\n\n"));
+      const withTest = (test) => spec([START, "## Out of scope", "x", test, "y"].join("\n\n"));
+      const withScope = (scope) => spec([START, scope, "x", "## Testing", "y"].join("\n\n"));
 
       it("does not take the title for a section — the issue's reproduction", () =>
         expect(
@@ -629,19 +635,14 @@ describe("git commit", () => {
     });
     it("reads headings, not prose — a passing mention of a test is not a test plan", () =>
       expect(
-        deny(
-          "git commit -m x",
-          spec([HEADER, "# T", "## Out of scope", "We tested it and verified nothing."].join("\n\n")),
-        ),
+        deny("git commit -m x", spec([START, "## Out of scope", "We tested it and verified nothing."].join("\n\n"))),
       ).toMatch(/Testing or Verification/));
     // #1193 review: both used to pass, one of them in the corpus (#1145).
     it("does not take a paragraph that merely OPENS in bold for a heading", () =>
       expect(
         deny(
           "git commit -m x",
-          spec(
-            [HEADER, "# T", "## Out of scope", "x", "**Tests assert structure, not pixels.** Then prose."].join("\n\n"),
-          ),
+          spec([START, "## Out of scope", "x", "**Tests assert structure, not pixels.** Then prose."].join("\n\n")),
         ),
       ).toMatch(/Testing or Verification/));
     // CodeRabbit on 164de4f80: a real heading line inside the fence, so the
@@ -652,8 +653,7 @@ describe("git commit", () => {
           "git commit -m x",
           spec(
             [
-              HEADER,
-              "# T",
+              START,
               "## Out of scope",
               "x",
               "```markdown\n# verify the build\n## Testing\n\npnpm build\n```",
@@ -664,7 +664,7 @@ describe("git commit", () => {
     it("still reads the headings after a fenced block closes", () =>
       passes(
         "git commit -m x",
-        spec([HEADER, "# T", "```text\n# not a heading\n```", "## Out of scope", "x", "## Testing", "y"].join("\n\n")),
+        spec([START, "```text\n# not a heading\n```", "## Out of scope", "x", "## Testing", "y"].join("\n\n")),
       ));
     it("passes when the text cannot be read at all (fail open)", () =>
       passes(
@@ -674,7 +674,7 @@ describe("git commit", () => {
     // #1466: a spec-only push runs no CI, so the commit is the last check.
     it("denies a raw control byte in a new spec, naming the line", () =>
       expect(deny("git commit -m x", spec(`${whole}\n\nPK\x03`))).toMatch(
-        /a\.md has a raw control byte 0x03 on line 13/,
+        /a\.md has a raw control byte 0x03 on line 17/,
       ));
     it("denies a raw control byte in an AMENDMENT too — unlike the sections, this is not forward-only", () =>
       expect(
@@ -813,7 +813,9 @@ describe("git commit", () => {
   describe("reads the selection from the commit at command position (#1594)", () => {
     const A = "docs/superpowers/specs/a.md";
     const HEADER = "> **Issue:** [#9](u) · **Supersedes:** _none_ · **Superseded by:** _none_";
-    const whole = [HEADER, "# T", "## Out of scope", "none", "## Testing", "vitest"].join("\n\n");
+    const whole = [HEADER, "# T", "## Sim boundary", "none", "## Out of scope", "none", "## Testing", "vitest"].join(
+      "\n\n",
+    );
     const onBranch = (o = {}) => ctx({ branch: () => "ir-1", ...o });
 
     it("a quoted `commit -- <path>` ahead of the commit is no pathspec — the issue's reproduction", () =>
