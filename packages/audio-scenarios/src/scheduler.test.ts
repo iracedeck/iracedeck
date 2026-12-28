@@ -842,13 +842,13 @@ describe("holds of several kinds (issue #2109)", () => {
       );
     });
 
-    it("the preview and a `skip` clip list need a bus nothing holds", () => {
+    it("a `skip` clip list is refused by any hold it does not pass, and the preview by every one", () => {
       const h = harness(RULES);
       h.scheduler.placeHold(V, { ...hold, floor: 1 });
 
       expect(h.scheduler.playFramePreview("radio", 100)).toBe("bus-busy");
       expect(h.scheduler.playClips("check", CLIPS, { weight: 50, whenBusy: "skip", passes: [LASTING] })).toBe(
-        "bus-busy",
+        passes ? "playing" : "bus-busy",
       );
     });
   });

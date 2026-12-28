@@ -33,6 +33,7 @@ import { type CalloutIdOf, PIT_LIMITER_CALLOUTS } from "@iracedeck/callout-setti
 import { hasPitLimiter, isPitLimiterEngaged } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
+import { HOLDS_FOR_A_COMING_CALL } from "../../bus-holds.js";
 import type { ScenarioContract } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 
@@ -201,6 +202,8 @@ const limiterMissing = (stillMissingOnPitRoad: () => boolean): ScenarioContract 
   bus: AudioBus.Voice,
   base: "pit-crew",
   family: "limiter",
+  // Never held back for a coming pit-exit call: it is true only now (issue #1999).
+  passes: HOLDS_FOR_A_COMING_CALL,
   triggerDelay: LIMITER_MISSING_DELAY_MS,
   // Same pair as LIMITER_ON_TRACK: queue rather than be dropped behind the
   // pit-entry traffic this deliberately follows, and re-check at speak time
@@ -227,6 +230,8 @@ export const LIMITER_DROPPED: ScenarioContract = {
   bus: AudioBus.Voice,
   base: "pit-crew",
   family: "limiter",
+  // Never held back for a coming pit-exit call: it is true only now (issue #1999).
+  passes: HOLDS_FOR_A_COMING_CALL,
   // The warning is only true on pit road, and on a busy bus it can wait up to
   // `maxQueueWaitMs` and then speak out on the track (issue #1407). The end
   // is this contract's, never the family's: `limiter-on-track` is TRIGGERED
@@ -250,6 +255,8 @@ export const LIMITER_SPEEDING: ScenarioContract = {
   bus: AudioBus.Voice,
   base: "pit-crew",
   family: "limiter",
+  // Never held back for a coming pit-exit call: it is true only now (issue #1999).
+  passes: HOLDS_FOR_A_COMING_CALL,
 };
 
 /**

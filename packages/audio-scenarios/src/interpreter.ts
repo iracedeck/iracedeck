@@ -123,9 +123,9 @@ export type PlayClipsWhenBusy = "skip" | "interrupt";
  * `"interrupt"`, against what it would cut — and what it does on a bus that
  * is not free (`whenBusy`, issue #1696).
  *
- * `passes` names the kinds of hold an `"interrupt"` clip fire plays through,
- * as the contract field of that name does (issue #2109). `"skip"` asks for a
- * bus nothing holds, so it does not read it.
+ * `passes` names the kinds of hold the clip fire plays through, as the
+ * contract field of that name does (issue #2109). Under `"skip"`, which asks
+ * for a free bus, a hold of such a kind does not make it busy (issue #1999).
  *
  * `onComplete` (issue #1698) runs once when the clip fire leaves the bus,
  * however it leaves: its last clip finished (a clip that fails to play is
@@ -560,6 +560,15 @@ export interface IScenarioEngine {
   /** Release a focus floor previously acquired by `ownerId` (no-op if another owner holds it). */
   releaseFocus(bus: AudioBus, ownerId: string): void;
   /**
+   * Put a hold on a bus (issue #2109, `bus-holds.ts`): until it is lifted, or
+   * an edge its kind names ends it, only fires at or above its floor, its
+   * owner's and those whose contract passes its kind may start. The playing
+   * line goes on. `acquireFocus` is this for the `focus` kind.
+   */
+  placeHold(bus: AudioBus, hold: BusHold): void;
+  /** Lift a hold and play what waited for it. A no-op when it is not there. */
+  liftHold(bus: AudioBus, hold: Pick<BusHold, "owner" | "kind">): void;
+  /**
    * What the engine is doing right now, for the Telemetry Snapshot (issue
    * #1387) — see `ScenarioEngineState`. A pure read: it logs nothing, compiles
    * nothing, creates no bus state, and neither expires nor takes a waiting
@@ -977,6 +986,14 @@ class ScenarioEngine implements IScenarioEngine {
 
   releaseFocus(bus: AudioBus, ownerId: string): void {
     this.scheduler.releaseFocus(bus, ownerId);
+  }
+
+  placeHold(bus: AudioBus, hold: BusHold): void {
+    this.scheduler.placeHold(bus, hold);
+  }
+
+  liftHold(bus: AudioBus, hold: Pick<BusHold, "owner" | "kind">): void {
+    this.scheduler.liftHold(bus, hold);
   }
 }
 
