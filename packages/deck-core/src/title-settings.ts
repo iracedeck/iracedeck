@@ -47,6 +47,13 @@ export {
 } from "@iracedeck/icon-composer";
 
 /**
+ * A key's title settings on their way to the drawing (#714). `resolvedText` is
+ * the title text with its templates already filled in, so that what is drawn
+ * is what was compared.
+ */
+export type DrawnTitleOverrides = TitleOverrides & { readonly resolvedText?: string };
+
+/**
  * Resolves title settings, additionally resolving {{…}} template placeholders
  * in user-entered title text (issue #899).
  *
@@ -60,14 +67,14 @@ export {
 export function resolveTitleSettings(
   graphicSvg: string,
   globalTitleSettings: GlobalTitleSettings,
-  actionOverrides?: TitleOverrides,
+  actionOverrides?: DrawnTitleOverrides,
   actionDefaultText?: string,
 ): ResolvedTitleSettings {
   const resolved = resolveTitleSettingsPure(graphicSvg, globalTitleSettings, actionOverrides, actionDefaultText);
   const userText = actionOverrides?.titleText;
 
   if (userText && titleHasTemplate(userText)) {
-    resolved.titleText = resolveTitleTemplate(userText);
+    resolved.titleText = actionOverrides?.resolvedText ?? resolveTitleTemplate(userText);
     // Size the graphic area from the raw template so the artwork doesn't
     // jump when the resolved value flips between empty and non-empty.
     resolved.layoutText = userText;

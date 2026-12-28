@@ -86,6 +86,7 @@ export {
   resolveTitleSettings,
   TITLE_DEFAULTS,
   type BorderOverrides,
+  type DrawnTitleOverrides,
   type GenerateTitleTextOptions,
   type GlobalBorderSettings,
   type GlobalGraphicSettings,
@@ -160,6 +161,20 @@ export {
   type SimConnection,
   type SimConnectionOptions,
 } from "./sim-connection.js";
+
+// The sim's neutral state and the way to ask it for something (#714)
+export { _resetSimState, getSimState, initializeSimState, onSimStateChange } from "./sim-state.js";
+export { withSimState, type WithSimState } from "./sim-state-wrapper.js";
+export {
+  _resetSimCommander,
+  createRoutedCommander,
+  getSimCommander,
+  initializeSimCommander,
+  type IntentSender,
+  type IntentSenders,
+  isAnyBindingMissing,
+} from "./sim-commander.js";
+export type { DialLook, KeyLook, LocalHandle, SimDialView, SimKeyView } from "./sim-view.js";
 
 // Per-mode sim-communication descriptors (issue #612)
 export {

@@ -19,6 +19,7 @@ import {
 } from "@iracedeck/icon-composer";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings, onGlobalSettingsChange } from "@iracedeck/settings";
+import type { SimState } from "@iracedeck/sim-contract";
 
 import {
   ContextSettings,
@@ -35,6 +36,8 @@ import {
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
 import { getSimConnection, type OverlayFlag, type SimConnection } from "./sim-connection.js";
+import { getSimState } from "./sim-state.js";
+import { type SimDialView, type SimKeyView, SimViews, type Surface } from "./sim-view.js";
 import { stampSeed } from "./stamp-seed.js";
 import { resolveTitleTemplate, titleHasTemplate } from "./title-template.js";
 import type {
@@ -144,6 +147,11 @@ interface ContextEntry {
  *   {@link BaseAction.seedSettings}, which also holds it for the rest of the
  *   appearance and refuses a result that is not add-only (#1794). The
  *   `addedWithVersion` stamp is such a seed.
+ * - Draws the keys and dials of an action that declares a
+ *   {@link BaseAction.keyView} or {@link BaseAction.dialView} (#714): on
+ *   appearing, on new settings, on a plugin-wide setting, and after a change
+ *   of the sim's state only when what the key shows has changed
+ *   (`sim-view.ts`). An action without one draws for itself.
  *
  * @template T - The settings type for this action
  */
@@ -200,6 +208,25 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    */
   private dialSendAttempt = 0;
 
+  /**
+   * What this action's keys show, taken from the sim's state (#714). With it
+   * the base class does all their drawing, and the action never sets a key
+   * image itself.
+   */
+  protected readonly keyView?: SimKeyView;
+
+  /** {@link keyView} for this action's dials. */
+  protected readonly dialView?: SimDialView;
+
+  /** The keys and dials drawn from {@link keyView} and {@link dialView}. */
+  private readonly simViews = new SimViews({
+    logger: () => this.logger,
+    show: (contextId, image) => this.showViewImage(contextId, image),
+  });
+
+  /** The device side of each context in {@link simViews}. */
+  private readonly viewContexts = new Map<string, IDeckActionContext>();
+
   /** Contexts with flag overlay enabled (settings.flagsOverlay === true) */
   protected flagOverlayContexts = new Set<string>();
 
@@ -254,10 +281,14 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     // Constructor side-effect: needed because action instances are created once
     // at plugin startup and must react to settings changes throughout their lifetime.
     // Order matters: regenerate SVGs first, then push updated images to device.
-    // Dials last: each is re-sent only where its decorations changed (#1813).
+    // Dials last: one with a view is drawn again, and then each is re-sent only
+    // where its decorations changed (#1813).
     onGlobalSettingsChange(() => {
       this.onGlobalSettingsUpdated();
       this.refreshAllImages();
+
+      for (const contextId of this.simViews.dials()) this.showViewImage(contextId, this.simViews.redraw(contextId));
+
       this.refreshDialDecorations();
     });
   }
@@ -494,6 +525,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     // Chassis `dial.setting`, Black Box Selector `dial.rotation`, each through
     // the `SettingsWriter` its action binds to the input event, #1929), so
     // their dial is re-decided at once.
+    this.showWrittenSettings(ev.action.id);
     this.refreshDialDecorations(ev.action.id);
 
     return written;
@@ -539,6 +571,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
     // As in updateSettings: the record took the seed synchronously, which can
     // change what the dial on screen should show (#1813).
+    this.showWrittenSettings(ev.action.id);
     this.refreshDialDecorations(ev.action.id);
 
     return written;
@@ -871,6 +904,126 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     });
   }
 
+  // -------------------------------------------------------------------------
+  // Keys and dials drawn from the sim's state (#714)
+  // -------------------------------------------------------------------------
+
+  /**
+   * The sim's state now, or `null` with no sim: for code that runs later than
+   * the event it belongs to, in a timer or after an `await`. An event's own is
+   * its `ird`.
+   */
+  protected simState(): SimState | null {
+    return getSimState();
+  }
+
+  /** What this action remembers for the context, as its view gets it; `undefined` until something is. */
+  protected getViewLocal(contextId: string): unknown {
+    return this.simViews.local(contextId);
+  }
+
+  /** Changes what the action remembers for the context, and draws it at once if that shows. */
+  protected setViewLocal(contextId: string, local: unknown): void {
+    this.simViews.setLocal(contextId, local);
+  }
+
+  /** Forgets it without drawing: for before new settings, which draw anyway. */
+  protected forgetViewLocal(contextId: string): void {
+    this.simViews.forgetLocal(contextId);
+  }
+
+  /** The view this action has for the context, or `null` when the action draws it itself. */
+  private surfaceOf(action: IDeckActionContext): Surface | null {
+    if (action.isDial()) {
+      return this.dialView ? { kind: "dial", view: this.dialView, canvas: () => action.dialCanvas() } : null;
+    }
+
+    return this.keyView && action.isKey() ? { kind: "key", view: this.keyView } : null;
+  }
+
+  /** Draws a context that has appeared from its view, if it has one. */
+  private async openView(ev: IDeckWillAppearEvent<T>): Promise<void> {
+    const { action } = ev;
+    const surface = this.surfaceOf(action);
+
+    if (!surface) return;
+
+    this.viewContexts.set(action.id, action);
+    await this.sendFirstImage(
+      action,
+      this.simViews.open(action.id, surface, this.getContextSettings(action.id) ?? ev.payload.settings),
+    );
+  }
+
+  /** Draws a context with a view for the settings that have just arrived, even ones equal to the last. */
+  private async showReceivedSettings(ev: IDeckDidReceiveSettingsEvent<T>): Promise<void> {
+    if (!this.simViews.has(ev.action.id)) return;
+
+    this.viewContexts.set(ev.action.id, ev.action);
+    await this.sendFirstImage(
+      ev.action,
+      this.simViews.receiveSettings(ev.action.id, this.getContextSettings(ev.action.id) ?? ev.payload.settings),
+    );
+  }
+
+  /** Draws a context with a view again if the plugin has written its settings since it was drawn. */
+  private showWrittenSettings(contextId: string): void {
+    const stored = this.getContextSettings(contextId);
+
+    if (stored === undefined || !this.simViews.hasNewSettings(contextId, stored)) return;
+
+    this.showViewImage(contextId, this.simViews.receiveSettings(contextId, stored));
+  }
+
+  private closeView(contextId: string): void {
+    this.simViews.close(contextId);
+    this.viewContexts.delete(contextId);
+  }
+
+  /** Sends the image of a context that has appeared or has new settings. A rejection reaches the caller. */
+  private async sendFirstImage(action: IDeckActionContext, image: string | null): Promise<void> {
+    if (action.isDial()) {
+      if (image !== null) await this.setDialImage(action, image);
+
+      return;
+    }
+
+    if (image !== null) this.keepViewImage(action, image);
+
+    await action.setTitle("");
+
+    // The newest: one drawn while the title was sent has replaced it.
+    const newest = this.getKeyImage(action.id);
+
+    if (newest !== undefined) await this.updateKeyImage(action.id, newest);
+  }
+
+  /** Sends an image a view drew; nothing for `null`. */
+  private showViewImage(contextId: string, image: string | null): void {
+    const action = this.viewContexts.get(contextId);
+
+    if (!action || image === null) return;
+
+    const isDial = action.isDial();
+
+    if (!isDial) this.keepViewImage(action, image);
+
+    const sent = isDial ? this.setDialImage(action, image) : this.updateKeyImage(contextId, image);
+
+    sent.catch((err: unknown) => {
+      this.logger.debug(`Sending the image of context ${contextId} failed: ${String(err)}`);
+    });
+  }
+
+  /** Stores a view's key image where the overlays and the plugin-wide redraw find it. */
+  private keepViewImage(action: IDeckActionContext, svg: string): void {
+    this.contexts.set(action.id, {
+      action,
+      svg,
+      regenerate: () => this.simViews.redraw(action.id) ?? this.getKeyImage(action.id) ?? svg,
+    });
+  }
+
   /**
    * Called when the action appears on the device.
    * Records the context's settings, persists addedWithVersion on first
@@ -881,6 +1034,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   async onWillAppear(ev: IDeckWillAppearEvent<T>): Promise<void> {
     const settings = ev.payload.settings as Record<string, unknown>;
 
+    this.closeView(ev.action.id);
     this.contextSettings.appear(ev);
     this.effectiveSettingsChannel.appear(ev.action.id);
     this.logDeprecationMatches(ev.action, settings);
@@ -903,7 +1057,9 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     }
 
     this.syncTitleTemplateTracking(ev.action.id, settings);
-    await stamp;
+
+    // After the stamp, whose write can add settings the key is drawn with.
+    await Promise.all([stamp, this.openView(ev)]);
   }
 
   /**
@@ -1019,10 +1175,11 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     }
 
     this.syncTitleTemplateTracking(ev.action.id, settings);
-    await parkedWrites;
+    await Promise.all([parkedWrites, this.showReceivedSettings(ev)]);
 
     // A second parked write re-runs only once the first one's write settles,
     // so its change to the record is seen here, not above.
+    this.showWrittenSettings(ev.action.id);
     this.refreshDialDecorations(ev.action.id);
   }
 
@@ -1042,6 +1199,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.flagOverlayActive.delete(ev.action.id);
     this.cleanupFlagSubscriptionIfUnneeded();
     this.untrackTitleTemplateContext(ev.action.id);
+    this.closeView(ev.action.id);
     this.contexts.delete(ev.action.id);
     this.dialFrames.delete(ev.action.id);
     this.contextSettings.disappear(ev);
@@ -1377,6 +1535,12 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    */
   private onTitleTemplateTick(): void {
     for (const contextId of this.titleTemplateContexts.keys()) {
+      // A key with a view has its title compared with the rest of its look.
+      if (this.simViews.has(contextId)) {
+        this.simViews.checkLook(contextId);
+        continue;
+      }
+
       this.titleTemplateThrottle.schedule(contextId, () => this.refreshTitleTemplate(contextId));
     }
   }

@@ -5,6 +5,7 @@
  * - The disconnected look, decided per key (#1599): a key shows it while the
  *   setting is on, the sim is absent ({@link isSimAbsent}) and the key's own
  *   mode needs the sim ({@link ConnectionStateAwareAction.needsSim}).
+ * - Asking the sim for something by name, through its commander (#714).
  * - Binding dispatch delegates (tap, hold, release) and the stateless
  *   per-key binding checks.
  *
@@ -14,9 +15,11 @@
  * per tick. Spec: docs/superpowers/specs/2026-11-02-issue-1599-disconnected-key-look.md
  */
 import { getGlobalSettings } from "@iracedeck/settings";
+import type { SendOptions, SendOutcome, SimIntent } from "@iracedeck/sim-contract";
 
 import { BaseAction } from "./base-action.js";
 import { getBindingDispatcher } from "./binding-dispatcher.js";
+import { getSimCommander } from "./sim-commander.js";
 import { getSimConnection, isSimAbsent, onSimPresenceChange } from "./sim-connection.js";
 import type { IDeckWillAppearEvent, IDeckWillDisappearEvent } from "./types.js";
 
@@ -153,6 +156,16 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
    */
   protected isBindingKeyboardBound(key: string): boolean {
     return getBindingDispatcher().isKeyboardBound(key);
+  }
+
+  // --- Commands ---
+
+  /**
+   * Asks the sim for one thing (#714). How it is sent, a binding or a command
+   * of the sim's own, is the sim's business. Never rejects.
+   */
+  protected sendIntent(intent: SimIntent, options: SendOptions): Promise<SendOutcome> {
+    return getSimCommander().send(intent, options);
   }
 
   // --- Binding dispatch delegates ---
