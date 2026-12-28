@@ -72,7 +72,14 @@ function presetNames(kind: "session" | "telemetry"): string[] {
 const SESSION_PRESETS = presetNames("session");
 
 /** The race presets: the only sessions "Enough fuel to finish" is heard in. */
-const RACE_PRESETS = ["race", "race-oval", "race-multi-class", "race-multi-class-start", "race-car-numbers"];
+const RACE_PRESETS = [
+  "race",
+  "race-oval",
+  "race-multi-class",
+  "race-multi-class-start",
+  "race-car-numbers",
+  "race-clipped-pit-entry",
+];
 
 const RUN_ID = "fuel-countdown-run";
 const RACE_COVERED_ID = "fuel-race-covered";

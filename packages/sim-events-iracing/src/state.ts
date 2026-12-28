@@ -1054,11 +1054,17 @@ export type CarPitPlaceState = {
   /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
   rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /**
-   * Per car, by carIdx: the clocks of the tick it came back onto the track from
-   * an approach never confirmed, until it is named as a clip, drives into the
-   * pits after all or leaves the world (issue #1728); `null` otherwise.
+   * Per car, by carIdx: the tick it came back onto the track from an approach
+   * never confirmed (its clocks, the car's lap and the wall clock, epoch ms),
+   * until it is named as a clip, drives into the pits after all or leaves the
+   * world (issues #1728, #2067); `null` otherwise.
    */
-  leftZone: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
+  leftZone: ({
+    readonly sessionTime: number;
+    readonly sessionTick: number;
+    readonly lap: number | null;
+    readonly at: number;
+  } | null)[];
   /**
    * Per car, by carIdx: whether any of the approach it is on, or was last read
    * beside, came before the player had completed the first racing lap (#2066).

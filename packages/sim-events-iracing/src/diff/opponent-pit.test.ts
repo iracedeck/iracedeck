@@ -81,7 +81,7 @@ function run(
   // The translator's order (#1926): the pit-place tracker's step, then the diff on its view.
   diffOpponentPit(
     state.opponentPit,
-    stepCarPitPlaces(state.carPitPlace, withPitRoad(telemetry) as never, null, true),
+    stepCarPitPlaces(state.carPitPlace, withPitRoad(telemetry) as never, null, true, 0),
     telemetry as never,
     opts.player ?? PLAYER,
     new Set(opts.pace === null || opts.pace === undefined ? [] : [opts.pace]),
@@ -801,7 +801,7 @@ describe("diffOpponentPit", () => {
       const pending: PendingEvent[] = [];
 
       const view = steps.fallbackValue("stepCarPitPlaces", null, () =>
-        stepCarPitPlaces(state.carPitPlace, withPitRoad(t) as never, null, true),
+        stepCarPitPlaces(state.carPitPlace, withPitRoad(t) as never, null, true, 0),
       );
 
       steps.live("diffOpponentPit", pending, () =>
