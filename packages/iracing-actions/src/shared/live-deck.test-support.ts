@@ -32,7 +32,7 @@ import {
 import { _resetSDK, createIracingCommander, initializeSDK } from "@iracedeck/deck-iracing";
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
-import { silentLogger } from "@iracedeck/logger";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { _resetGlobalSettings, initGlobalSettings } from "@iracedeck/settings";
 import {
   _resetSimEventsIracing,
@@ -124,6 +124,15 @@ export class LiveDeck {
   private readonly tape = new TapeSdk();
   private readonly contexts = new Map<string, IDeckActionContext>();
 
+  /** What was logged as an error: a listener or a step of the translator that threw, which costs a tick and stops nothing. */
+  private readonly errors: string[] = [];
+  private readonly logger: ILogger = {
+    ...silentLogger,
+    error: (message) => void this.errors.push(message),
+    withLevel: () => this.logger,
+    createScope: () => this.logger,
+  };
+
   constructor(private readonly options: LiveDeckOptions) {}
 
   async start(): Promise<void> {
@@ -133,17 +142,17 @@ export class LiveDeck {
     initializeBindingDispatcher();
     initGlobalSettings(
       { onDidReceiveGlobalSettings: () => {}, getGlobalSettings: () => {}, setGlobalSettings: () => {} },
-      silentLogger,
+      this.logger,
       { path: "", load: async () => stored, save: () => {}, flush: async () => {}, flushSync: () => true },
     );
     initializeEventBus();
 
-    const { sdk, controller } = initializeSDK();
+    const { sdk, controller } = initializeSDK(this.logger);
 
     readsFrom(sdk, this.tape);
-    initializeSimEventsIracing(getEventBus(), controller, silentLogger, { onStepError: "rethrow" });
-    initializeSimState(createIracingStateSource(silentLogger));
-    initializeSimCommander(createIracingCommander(silentLogger));
+    initializeSimEventsIracing(getEventBus(), controller, this.logger);
+    initializeSimState(createIracingStateSource(this.logger));
+    initializeSimCommander(createIracingCommander(this.logger));
     await this.options.advance(0);
 
     for (const slot of this.options.slots) {
@@ -210,6 +219,7 @@ export class LiveDeck {
     await this.options.advance(12_000);
   }
 
+  /** @throws Error when something failed behind the images, which would otherwise pass for a change in them */
   async stop(): Promise<void> {
     for (const slot of this.options.slots) {
       await slot.action.onWillDisappear({
@@ -228,6 +238,8 @@ export class LiveDeck {
     _resetGlobalSettings();
     _resetBindingDispatcher();
     _resetPluginConfig();
+
+    if (this.errors.length > 0) throw new Error(`Errors while the deck ran: ${this.errors.join("; ")}`);
   }
 
   private contextOf(slot: DeckSlot): IDeckActionContext {
