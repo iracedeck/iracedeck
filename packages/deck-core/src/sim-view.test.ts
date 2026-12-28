@@ -446,6 +446,40 @@ describe("a view that goes wrong", () => {
     expect(key.images.map(shownOf)).toEqual([{ value: 5 }]);
   });
 
+  it("sends an image refused on a plugin-wide redraw again with the next update", async () => {
+    const key = device("a");
+
+    await appear(new ViewAction(), key);
+    vi.spyOn(key.context, "setImage").mockRejectedValueOnce(new Error("socket closed"));
+    settingsListeners.at(-1)!();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(key.images).toHaveLength(1);
+
+    await update({ tractionControl1: 5 });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(key.images).toHaveLength(2);
+  });
+
+  it("sends an image refused when a flag's flash ended again with the next update", async () => {
+    const key = device("a");
+
+    await appear(new ViewAction(), key, { flagsOverlay: true });
+    connection.state.flags = [{ label: "YELLOW", color: "#ffff00", textColor: "#000000", pulse: false }];
+    connection.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    key.images.length = 0;
+
+    vi.spyOn(key.context, "setImage").mockRejectedValueOnce(new Error("socket closed"));
+    connection.state.flags = [];
+    connection.tick();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(key.images).toEqual([]);
+
+    await update({ tractionControl1: 5 });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(key.images.map(shownOf)).toEqual([{ value: 5 }]);
+  });
+
   it("warns once of an onState that keeps failing while the key draws, and of a drawing that fails after", async () => {
     const logger = spyLogger();
     const key = device("a");

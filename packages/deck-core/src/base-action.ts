@@ -342,11 +342,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
       // Skip contexts with active flag overlay, same gate as updateKeyImage/refreshAllImages.
       if (this.flagOverlayActive.has(contextId)) return;
 
-      const finalImage = this.decorateKeyImage(contextId, newSvg);
-
-      entry.action.setImage(finalImage).catch((err) => {
-        this.logger.warn(`Failed to reconcile image for context ${contextId}: ${err}`);
-      });
+      this.resendKeyImage(contextId, entry.action, newSvg, "reconcile image");
     } catch {
       // regenerate failed, keep existing svg
     }
@@ -370,11 +366,20 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
       if (only && !this.isIncluded(only, contextId)) continue;
 
-      const finalImage = this.decorateKeyImage(contextId, svg);
-      action.setImage(finalImage).catch((err) => {
-        this.logger.warn(`Failed to refresh image for context ${contextId}: ${err}`);
-      });
+      this.resendKeyImage(contextId, action, svg, "refresh image");
     }
+  }
+
+  /**
+   * Sends a stored key image, decorated for its context's current state, with
+   * no caller to hear of a failure: it is logged, and a view's image is noted
+   * as unsent, so the next update sends it again.
+   */
+  private resendKeyImage(contextId: string, action: IDeckActionContext, svg: string, purpose: string): void {
+    action.setImage(this.decorateKeyImage(contextId, svg)).catch((err: unknown) => {
+      this.simViews.noteUnsent(contextId);
+      this.logger.warn(`Failed to ${purpose} for context ${contextId}: ${err}`);
+    });
   }
 
   /** A {@link refreshAllImages} filter's answer for one context; `true` when the filter throws. */
@@ -1459,10 +1464,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
     if (!entry) return;
 
-    const finalImage = this.decorateKeyImage(contextId, entry.svg);
-    entry.action.setImage(finalImage).catch((err) => {
-      this.logger.warn(`Failed to restore image for context ${contextId}: ${err}`);
-    });
+    this.resendKeyImage(contextId, entry.action, entry.svg, "restore image");
   }
 
   /**
@@ -1605,9 +1607,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
       if (this.flagOverlayActive.has(contextId)) return;
 
-      entry.action.setImage(this.decorateKeyImage(contextId, newSvg)).catch((err) => {
-        this.logger.warn(`Failed to update title-template image for context ${contextId}: ${err}`);
-      });
+      this.resendKeyImage(contextId, entry.action, newSvg, "update title-template image");
     } catch {
       // regenerate failed, keep existing svg
     }
