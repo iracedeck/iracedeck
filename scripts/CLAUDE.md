@@ -27,7 +27,7 @@ Repo-level Node `.mjs` utilities, mostly backed by root `package.json` scripts. 
 
 ## Voice-pack linting (#1066)
 
-`lint-pack.mjs` is `pnpm lint:pack <packDir>` (the folder holding `voice-pack.json` and `voice/`), run from the repo root after `pnpm build`. **This section is the one home of the linter's contract**: the `race-engineer-callouts.md` rule row and the `audio-scenarios` `CLAUDE.md` point here. It says loudly what the plugin would only skip quietly, over the clip FILES a pack ships, per voice in the scanner's own order. Exit 0 clean, 1 on any problem, 2 when it could not run.
+`lint-pack.mjs` is `pnpm lint:pack <packDir>` (the folder holding `voice-pack.json` and `voice/`), run from the repo root after `pnpm build`. **This section is the one home of the linter's contract**: the linter's row in the `callout` skill's `script-and-clips.md` and the `audio-scenarios` `CLAUDE.md` point here. It says loudly what the plugin would only skip quietly, over the clip FILES a pack ships, per voice in the scanner's own order. Exit 0 clean, 1 on any problem, 2 when it could not run.
 
 **What it reports:**
 

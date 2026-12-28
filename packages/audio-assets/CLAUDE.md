@@ -2,7 +2,7 @@
 
 Voice lines for the Race Engineer, each voice's callout script, the radio sound effects (`sfx/`), and the ElevenLabs TTS generator that produces the voice clips.
 
-See `.claude/rules/race-engineer-callouts.md` for the end-to-end "how to add a callout" walkthrough that includes this package; the notes below cover the audio-assets-only mechanics.
+See the `callout` skill for the end-to-end "how to add a callout" walkthrough that includes this package; the notes below cover the audio-assets-only mechanics.
 
 ## Where voice lines live
 
@@ -21,7 +21,7 @@ Each entry:
 
 ## The callout script — `scenarios`, `frames`, `pools`, `fragments` → `voice/<voice-id>/callouts.json` (#1064, #1065)
 
-The same `configs/<voice-id>.voice.json` also carries the voice's **callout script**, under four optional top-level keys beside `groups`: `scenarios` (scenario id → what to say when the code-declared contract fires), `frames` (named open/close wrappers, `radio` by default), `pools` (aliases, usually absent) and `fragments` (sub-sequences several entries of the same script share). One file per voice, on purpose: it is what a pack author is handed. The grammar is `@iracedeck/callout-script`; the how-to and the vocabulary a script can reference live in `.claude/rules/race-engineer-callouts.md`.
+The same `configs/<voice-id>.voice.json` also carries the voice's **callout script**, under four optional top-level keys beside `groups`: `scenarios` (scenario id → what to say when the code-declared contract fires), `frames` (named open/close wrappers, `radio` by default), `pools` (aliases, usually absent) and `fragments` (sub-sequences several entries of the same script share). One file per voice, on purpose: it is what a pack author is handed. The grammar is `@iracedeck/callout-script`; the how-to and the vocabulary a script can reference live in the `callout` skill.
 
 That file never ships (the ElevenLabs voice id, the TTS settings and every line of text stay here), so the four maps are **extracted** into a committed artifact inside the voice tree:
 

@@ -1,6 +1,6 @@
 # Places gained on pitted cars — a crossing classifier that withholds the event
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #943 (extends #603's cause classification; refines #597's round-trip rule; builds on #1758, #1861, #1926). Spec: `docs/superpowers/specs/2026-11-22-issue-943-pitted-car-gains.md`. A car in its box or the pit lane keeps its live track slot in the canonical order (`race-positions.md`), so driving past it while staying out was a crossing the overtake diff announced as "Nice pass." and a readout per car. Four patterns are worth copying.
 

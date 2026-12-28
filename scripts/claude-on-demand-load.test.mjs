@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const rulesDir = join(repoRoot, ".claude", "rules");
-const examplesIndex = join(rulesDir, "race-engineer-callout-examples.md");
+const examplesIndex = join(repoRoot, ".claude", "skills", "callout", "examples.md");
 const examplesDir = join(repoRoot, "docs", "race-engineer-callout-examples");
 
 // What one source file of the Race Engineer catalog may load, with the package's CLAUDE.md, in
@@ -20,12 +20,12 @@ const examplesDir = join(repoRoot, "docs", "race-engineer-callout-examples");
 // or manifests loads with those, not with an edit to a callout. When it fails, move detail into a
 // file read on demand; never raise a limit to make it pass.
 const RACE_ENGINEER_PACKAGE = "audio-scenarios";
-const RACE_ENGINEER_LIMIT = 222_000;
+const RACE_ENGINEER_LIMIT = 110_000;
 
 // The whole of the heaviest package. It is far too much; its rules get a split of their own, and
 // until then this only stops it growing (#2112). Lower it when it shrinks.
 const ACTIONS_PACKAGE = "iracing-actions";
-const ACTIONS_LIMIT = 620_000;
+const ACTIONS_LIMIT = 494_000;
 
 // The ceiling `instruction-files.md` states for a package CLAUDE.md: an overview, not a record of
 // every decision. `scripts/CLAUDE.md` is held to it too: it loads whole for every task that

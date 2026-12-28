@@ -1,6 +1,6 @@
 # Time to go — one contract for a uniform set, one per mark for the rest
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #1976 (epic #939). Extends #1975 (`1975-laps-to-go-marks.md`). Demonstrates **when a value becomes a var instead of a contract**.
 

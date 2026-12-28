@@ -26,4 +26,4 @@ The barrel `src/index.ts` is the package's only entry, and deck-core re-exports 
 
 ## Rules
 
-How the pieces are wired at startup (the launch step outside the store-ready block, its `settled` thunk) is in `.claude/rules/plugin-structure.md`; the development voice root in `.claude/rules/platform-feature-flags.md`; the run-scoped `_voicePacks` / `_voicePackStatus` / `_voiceLabels` keys and the settings window's voice-pack card in `.claude/rules/settings-window.md`; the missing-script banner in `.claude/rules/global-settings.md`; installed packs in the Race Engineer pipeline in `.claude/rules/race-engineer-callouts.md`.
+How the pieces are wired at startup (the launch step outside the store-ready block, its `settled` thunk) is in `.claude/rules/plugin-structure.md`; the development voice root in `.claude/rules/platform-feature-flags.md`; the run-scoped `_voicePacks` / `_voicePackStatus` / `_voiceLabels` keys and the settings window's voice-pack card in `.claude/rules/settings-window.md`; the missing-script banner in `.claude/rules/global-settings.md`; installed packs in the Race Engineer pipeline in the `callout` skill (`script-and-clips.md`).

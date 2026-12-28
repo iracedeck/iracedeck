@@ -2,7 +2,7 @@
  * The two harness lists that are complete only by convention (#1376): every
  * bus event gets a raw-injector template in `EVENT_TEMPLATES`, and every
  * callout gets a way to audition it — a button in `SCENARIO_SHORTCUTS` that its
- * script entry's `test` line names (`.claude/rules/race-engineer-callouts.md`,
+ * script entry's `test` line names (`.claude/skills/callout/harness-and-verification.md`,
  * step 8: "names this button as `Harness → <Category> → <Label>`").
  *
  * - The event list is held to `SimEventMap` both ways by the compile-time
