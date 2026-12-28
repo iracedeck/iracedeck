@@ -31,6 +31,7 @@
  * and `docs/superpowers/specs/2026-11-21-issue-1728-pit-entry-on-racing-line.md`.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import type { CarPitPlace } from "@iracedeck/race-model";
 
 import type { CarPitPlaceState, PitApproachEpisode, PitApproachPosition } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
@@ -45,9 +46,6 @@ import {
 } from "./pit-approach-episode.js";
 import { elapsedSeconds } from "./pit-lane-landmarks.js";
 import { isPitLaneSurface, isRacingSurface } from "./track-surface.js";
-
-/** Where a car is relative to the pit lane, read from `CarIdxTrackSurface`, an entry once it is confirmed (#1728). */
-export type CarPitPlace = "circuit" | "pitLane" | "stall";
 
 /**
  * Every car's pit-lane place on one tick, valid for that tick only (the
@@ -76,7 +74,14 @@ export type CarPitPlaceTick = {
    * confirmed yet (#1728).
    */
   readonly approaching: readonly number[];
-  /** The cars (carIdx) whose pit entry was confirmed on this tick (#1728). */
+  /**
+   * The cars (carIdx) whose pit entry was confirmed on this tick (#1728): one
+   * that drove into the approach zone from the circuit, on this tick or an
+   * earlier one, and is now in the pit lane or, seen again only there, in its
+   * stall. Never the drive OUT of the stall, which iRacing reports as
+   * `AproachingPits` too (#1212), nor a car whose last place is unknown: it was
+   * placed, not driven in.
+   */
   readonly confirmed: readonly number[];
   /**
    * The cars (carIdx) that came back onto the track from an approach never
@@ -85,7 +90,8 @@ export type CarPitPlaceTick = {
    * zone (#1728). Named once, on the tick that time is up. Not one that wavered
    * over the zone's edge on its way in, nor one just out of the pits, since
    * iRacing paints the zone past some pit exits too, nor one moved there rather
-   * than driven.
+   * than driven, nor one that came into the zone before the player had completed the
+   * first racing lap, when cars are pushed wide (#2066).
    */
   readonly clipped: readonly number[];
 };
@@ -127,19 +133,6 @@ export function lastSeenPitPlace(view: CarPitPlaceTick, carIdx: number): CarPitP
 }
 
 /**
- * Whether the car's pit entry was confirmed on this tick: it drove into the
- * approach zone from the circuit, on this tick or an earlier one, and is now in
- * the pit lane or, seen again only there, in its stall (#1728).
- *
- * From the circuit only: `stall → pitLane` is the drive OUT of the stall, which
- * iRacing reports as `AproachingPits` too (#1212), and a car whose last place
- * is unknown was placed, not driven in.
- */
-export function enteredPitLane(view: CarPitPlaceTick, carIdx: number): boolean {
-  return view.confirmed.includes(carIdx);
-}
-
-/**
  * Read every car's pit-lane place for this tick and advance the baseline.
  *
  * The first tick seeds the baseline and returns `null`, so no edge is read off
@@ -157,6 +150,7 @@ export function enteredPitLane(view: CarPitPlaceTick, carIdx: number): boolean {
  *
  * @param slice - The tracker's own slice, `TranslatorState.carPitPlace`
  * @param trackLengthM - The track length in metres (`resolveTrackLengthMeters`), for the confirm distance and the speed check of an approach (#1728); `null` when unknown, and the pit-road flag and the stall alone confirm then
+ * @param firstRacingLapDone - Whether the player has completed the first racing lap (`isFirstRacingLapDone`): a car that came into the zone before that is no clip
  * @param runUnit - The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud
  * @returns The tick's view, or `null` on the seed tick and on a tick without the surface array
  */
@@ -164,6 +158,7 @@ export function stepCarPitPlaces(
   slice: CarPitPlaceState,
   telemetry: TelemetryData,
   trackLengthM: number | null,
+  firstRacingLapDone: boolean,
   runUnit: UnitRunner = runUnitsDirectly,
 ): CarPitPlaceTick | null {
   const surfaces = telemetry.CarIdxTrackSurface as readonly unknown[] | undefined;
@@ -181,6 +176,7 @@ export function stepCarPitPlaces(
   const strayed = new Array<PitApproachPosition | null>(count);
   const rejoined = new Array<CarPitPlaceState["rejoined"][number]>(count);
   const leftZone = new Array<CarPitPlaceState["leftZone"][number]>(count);
+  const onFirstLap = new Array<boolean>(count);
   let approaching: number[] | null = null;
   let confirmed: number[] | null = null;
   let clipped: number[] | null = null;
@@ -194,6 +190,7 @@ export function stepCarPitPlaces(
     strayed[carIdx] = slice.strayed[carIdx] ?? null;
     rejoined[carIdx] = slice.rejoined[carIdx] ?? null;
     leftZone[carIdx] = slice.leftZone[carIdx] ?? null;
+    onFirstLap[carIdx] = slice.onFirstLap[carIdx] ?? false;
 
     runUnit<never>(noEmit, () => {
       const surface: unknown = surfaces[carIdx];
@@ -214,6 +211,9 @@ export function stepCarPitPlaces(
               ...clock,
               trackLengthM,
             };
+
+      onFirstLap[carIdx] = reading !== null && (onFirstLap[carIdx] === true || !firstRacingLapDone);
+
       // Off the approach without a pit entry, driven rather than moved.
       let offApproach =
         reading !== null &&
@@ -255,7 +255,7 @@ export function stepCarPitPlaces(
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 
-      if (clippedZone && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
+      if (clippedZone && !onFirstLap[carIdx] && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
       // In the pits after all, so it wavered over the zone's edge on its way in,
       // or out of the world, where it may have gone into them unseen.
       else if (place !== "circuit") leftZone[carIdx] = null;
@@ -281,6 +281,7 @@ export function stepCarPitPlaces(
   slice.strayed = strayed;
   slice.rejoined = rejoined;
   slice.leftZone = leftZone;
+  slice.onFirstLap = onFirstLap;
 
   if (!slice.seeded) {
     slice.places = next;

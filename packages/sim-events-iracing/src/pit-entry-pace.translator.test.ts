@@ -1,0 +1,293 @@
+/**
+ * The pit entry called by the player's pace, through the real tick (issue
+ * #2066): the zone's start and its clips learned from two rivals, the usual
+ * speed from the player's own laps, the call while they brake for the pits,
+ * and what keeps and clears that memory. The judgement itself is tested in
+ * track-data, the signs of "don't judge now" in `diff/pit-entry-pace.test.ts`.
+ */
+import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
+import {
+  CarLeftRight,
+  ReplayStateTracker,
+  type SDKController,
+  SessionState,
+  type TelemetryCallback,
+  type TelemetryData,
+  TrkLoc,
+} from "@iracedeck/iracing-sdk";
+import type { ILogger } from "@iracedeck/logger";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { _resetSimEventsIracing, getOvertakeTelemetryGate, initializeSimEventsIracing } from "./translator.js";
+
+const TRACK_M = 4000;
+/** Where the approach zone starts, and how much of it the racing line runs through. */
+const ZONE_PCT = 0.9;
+const CLIP_M = 60;
+const TICK_S = 0.05;
+
+/** A logger whose scopes are itself, so a step writing through a scope (the traffic detectors') has one to write to. */
+function createMockLogger(): ILogger {
+  const logger = {
+    trace: vi.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    withLevel: vi.fn(),
+    createScope: vi.fn(),
+  } as unknown as ILogger;
+
+  vi.mocked(logger.createScope).mockReturnValue(logger);
+
+  return logger;
+}
+
+type MockController = SDKController & {
+  __tick: (telemetry: TelemetryData) => void;
+  __disconnect: () => void;
+  sessionInfo: Record<string, unknown>;
+};
+
+function createMockController(): MockController {
+  const subscribers = new Map<string, TelemetryCallback>();
+  const replayState = new ReplayStateTracker();
+  const controller = {
+    sessionInfo: {
+      SessionInfo: {
+        Sessions: [
+          { SessionNum: 0, SessionType: "Practice" },
+          { SessionNum: 1, SessionType: "Race" },
+        ],
+      },
+      WeekendInfo: {
+        TrackID: 123,
+        TrackName: "testtrack",
+        TrackLength: "4.00 km",
+        SubSessionID: 555,
+        SimMode: "full",
+      },
+      DriverInfo: { DriverCarIdx: 0, PaceCarIdx: 5, Drivers: [{ CarIdx: 0, CarID: 171, CarNumber: "10" }] },
+    },
+    subscribe: (id: string, cb: TelemetryCallback) => {
+      subscribers.set(id, cb);
+      cb(null, false);
+    },
+    unsubscribe: (id: string) => {
+      subscribers.delete(id);
+    },
+    getSessionInfo: () => controller.sessionInfo,
+    getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
+    // The translator's pause listener (#1759): registered, never told here.
+    onPauseChange: () => () => undefined,
+    getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+  } as unknown as MockController;
+
+  controller.__tick = (telemetry) => {
+    replayState.step(telemetry, controller.sessionInfo, Date.now());
+
+    for (const cb of [...subscribers.values()]) cb(telemetry, true);
+  };
+  controller.__disconnect = () => {
+    // As the real controller does: the replay state is reset before the
+    // subscribers hear of the disconnect.
+    replayState.reset();
+
+    for (const cb of [...subscribers.values()]) cb(null, false);
+  };
+
+  return controller;
+}
+
+const usual = (): number => 50;
+/** Hard on the brakes from 20 m before the zone. */
+const braking = (metres: number): number => (metres < -20 ? 50 : Math.max(20, 50 - (metres + 20) * 0.35));
+
+describe("the pit entry called by the player's pace, through handleTick (issue #2066)", () => {
+  let controller: MockController;
+  let seconds: number;
+  let calledAt: number[];
+  let metresNow: number;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    initializeEventBus(createMockLogger());
+    controller = createMockController();
+    initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+    seconds = 100;
+    calledAt = [];
+    getEventBus().subscribe("pitLane.approaching", () => calledAt.push(metresNow));
+  });
+
+  afterEach(() => {
+    _resetSimEventsIracing();
+    _resetEventBus();
+    vi.useRealTimers();
+  });
+
+  /** One tick with the player, and two rivals where they are given, `metres` from the start of the zone. */
+  function tick(
+    player: { metres: number; mps: number; surface: TrkLoc; onPitRoad?: boolean },
+    rivals: { metres: number; surface: TrkLoc } | null = null,
+    more: Partial<TelemetryData> = {},
+  ): void {
+    const pct = (metres: number): number => (ZONE_PCT + metres / TRACK_M + 1) % 1;
+    const out = { surface: TrkLoc.NotInWorld, pct: -1 };
+    const rival = rivals === null ? out : { surface: rivals.surface, pct: pct(rivals.metres) };
+    const cars = [{ surface: player.surface, pct: pct(player.metres) }, rival, rival, out, out, out];
+
+    metresNow = player.metres;
+    controller.__tick({
+      SessionTime: seconds,
+      SessionNum: 1,
+      SessionState: SessionState.Racing,
+      SessionFlags: 0,
+      SessionLapsRemainEx: 20,
+      SessionTimeRemain: 1800,
+      OnPitRoad: player.onPitRoad ?? false,
+      PlayerCarInPitStall: false,
+      IsOnTrack: true,
+      IsReplayPlaying: false,
+      PlayerTrackSurface: player.surface,
+      PlayerTrackSurfaceMaterial: 0,
+      PlayerCarMyIncidentCount: 0,
+      PitSvFlags: 0,
+      EngineWarnings: 0,
+      Speed: player.mps,
+      CarLeftRight: CarLeftRight.Off,
+      CarDistAhead: 500_000,
+      Lap: 4,
+      LapCompleted: 3,
+      LapDistPct: pct(player.metres),
+      FuelLevel: 10,
+      CarIdxLapCompleted: cars.map((car) => (car.pct < 0 ? -1 : 3)),
+      CarIdxLap: cars.map((car) => (car.pct < 0 ? -1 : 4)),
+      CarIdxLapDistPct: cars.map((car) => car.pct),
+      CarIdxTrackSurface: cars.map((car) => car.surface),
+      CarIdxOnPitRoad: cars.map((_, carIdx) => carIdx === 0 && player.onPitRoad === true),
+      CarIdxEstTime: cars.map((car) => (car.pct < 0 ? -1 : car.pct * 80)),
+      CarIdxClass: cars.map(() => 20),
+      CarIdxLastLapTime: cars.map(() => 80),
+      ...more,
+    } as TelemetryData);
+    seconds += TICK_S;
+    vi.advanceTimersByTime(TICK_S * 1000);
+  }
+
+  /** Two rivals through the zone and on, which teaches its start and that the racing line clips it. */
+  function rivalsClipTheZone(more: Partial<TelemetryData> = {}): void {
+    for (let metres = -20; metres < 400; metres += 2) {
+      const surface = metres >= 0 && metres < CLIP_M ? TrkLoc.AproachingPits : TrkLoc.OnTrack;
+
+      tick({ metres: -1000, mps: 40, surface: TrkLoc.OnTrack }, { metres, surface }, more);
+    }
+  }
+
+  /** The player from before the stretch to `untilM`; staying in the zone when `pits`. */
+  function drive(
+    speed: (metres: number) => number,
+    { untilM = 450, pits = false, more = {} }: { untilM?: number; pits?: boolean; more?: Partial<TelemetryData> } = {},
+  ): void {
+    // The rest of the lap.
+    seconds += 90;
+    vi.advanceTimersByTime(90_000);
+
+    for (let metres = -200; metres < untilM; metres += speed(metres) * TICK_S) {
+      const inZone = metres >= 0 && (pits || metres < CLIP_M);
+
+      tick({ metres, mps: speed(metres), surface: inZone ? TrkLoc.AproachingPits : TrkLoc.OnTrack }, null, more);
+    }
+  }
+
+  it("calls the entry while the player brakes in the zone, short of its confirmation, after two silent laps", () => {
+    rivalsClipTheZone();
+    drive(usual);
+    drive(usual);
+    expect(calledAt).toEqual([]);
+
+    drive(braking, { untilM: 90, pits: true });
+    expect(calledAt).toHaveLength(1);
+    expect(calledAt[0]).toBeLessThan(15);
+  });
+
+  it("control: before the usual speed is known, the same entry waits for its confirmation", () => {
+    rivalsClipTheZone();
+    drive(usual);
+
+    drive(braking, { untilM: 90, pits: true });
+    expect(calledAt).toEqual([]);
+    tick({ metres: 90, mps: 20, surface: TrkLoc.AproachingPits, onPitRoad: true });
+    expect(calledAt).toEqual([90]);
+  });
+
+  it("keeps the usual speed over a replay glance and into the next session", () => {
+    const practice = { SessionNum: 0 };
+
+    rivalsClipTheZone(practice);
+    drive(usual, { more: practice });
+    drive(usual, { more: practice });
+
+    for (let i = 0; i < 40; i++) {
+      tick({ metres: -1000, mps: 0, surface: TrkLoc.OnTrack }, null, { ...practice, IsReplayPlaying: true });
+    }
+
+    // The view stays a replay for a moment after it closes.
+    for (let i = 0; i < 40; i++) tick({ metres: -1000, mps: 0, surface: TrkLoc.OnTrack });
+
+    // The race loads the zone's start again, from the store in the plugin and from the rivals here.
+    rivalsClipTheZone();
+    drive(braking, { untilM: 90, pits: true });
+    expect(calledAt).toHaveLength(1);
+    expect(calledAt[0]).toBeLessThan(15);
+  });
+
+  it("forgets the usual speed on a disconnect", () => {
+    rivalsClipTheZone();
+    drive(usual);
+    drive(usual);
+    controller.__disconnect();
+    rivalsClipTheZone();
+
+    drive(braking, { untilM: 90, pits: true });
+    expect(calledAt).toEqual([]);
+  });
+
+  it("before the first racing lap is done, waits for the confirmation at a track nobody clips, and learns no clip", () => {
+    const lapOne = { LapCompleted: 0 };
+
+    // Pushed wide into the zone and out again, by all three.
+    drive(usual, { more: lapOne });
+    expect(calledAt).toEqual([]);
+
+    // The next lap the zone's edge is an entry again.
+    drive(braking, { untilM: 90, pits: true });
+    expect(calledAt).toHaveLength(1);
+    expect(calledAt[0]).toBeLessThan(5);
+  });
+
+  describe("getOvertakeTelemetryGate().onTrack", () => {
+    const onTrack = (): boolean | undefined => getOvertakeTelemetryGate()?.onTrack;
+
+    it("counts the zone while the entry is unconfirmed, and not from its confirmation on", () => {
+      rivalsClipTheZone();
+      drive(usual, { untilM: 30 });
+      expect(onTrack()).toBe(true);
+
+      tick({ metres: 31, mps: 50, surface: TrkLoc.AproachingPits, onPitRoad: true });
+      expect(onTrack()).toBe(false);
+      tick({ metres: 33, mps: 50, surface: TrkLoc.AproachingPits });
+      expect(onTrack()).toBe(false);
+    });
+
+    it.each([
+      ["off the track", TrkLoc.OffTrack],
+      ["in the stall", TrkLoc.InPitStall],
+      ["out of the world", TrkLoc.NotInWorld],
+    ])("does not count a car %s", (_, surface) => {
+      drive(usual, { untilM: -100 });
+      expect(onTrack()).toBe(true);
+      tick({ metres: -98, mps: 50, surface });
+      expect(onTrack()).toBe(false);
+    });
+  });
+});

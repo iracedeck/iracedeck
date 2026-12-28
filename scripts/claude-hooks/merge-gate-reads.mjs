@@ -428,6 +428,42 @@ export function headCheckRuns(repo, head, dir, opts) {
 }
 
 /**
+ * The runs of `ci-test.yml` for pull requests with `head` as their head, newest
+ * first, and the commit the branch `base` is at now, its `tip` (#2113). Each run
+ * carries the `title` its `run-name` gave it, which names the pull request and the
+ * base commit it was tested against; GitHub's own list of a run's pull requests is
+ * every open one with that head, and the base commit it gives a pull request can
+ * be older than the branch.
+ */
+export function pullRequestTestRuns(repo, head, base, dir, opts) {
+  if (typeof repo !== "string" || !REPO_NAME.test(repo))
+    return { ok: false, reason: "the PR's repository is unreadable" };
+  if (typeof head !== "string" || !FULL_SHA.test(head)) return { ok: false, reason: "the PR's head sha is missing" };
+  const at = String(base ?? "")
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+  const tip = ghJson(["api", `repos/${repo}/git/ref/heads/${at}`], dir, opts)?.object?.sha;
+  if (!FULL_SHA.test(tip ?? "")) return { ok: false, reason: `gh could not read where ${base} is` };
+  const query = `head_sha=${head}&event=pull_request&per_page=100`;
+  const page = ghJson(["api", `repos/${repo}/actions/workflows/ci-test.yml/runs?${query}`], dir, opts);
+  const runs = page?.workflow_runs;
+  if (!Array.isArray(runs)) return { ok: false, reason: `gh could not read the test runs at ${head.slice(0, 9)}` };
+  if (page.total_count > runs.length)
+    return { ok: false, reason: `the head ${head.slice(0, 9)} has more test runs than one page holds` };
+  const newestFirst = [...runs].sort((a, b) => (b.run_number ?? 0) - (a.run_number ?? 0));
+  return {
+    ok: true,
+    tip,
+    runs: newestFirst.map((r) => ({
+      title: r.display_title,
+      status: r.status ?? null,
+      conclusion: r.conclusion ?? null,
+    })),
+  };
+}
+
+/**
  * Whether the PR's base moved under it after `sinceIso` (#1307): a retarget
  * (`BaseRefChangedEvent`) or a force-push of the base branch
  * (`BaseRefForcePushedEvent`) in its timeline. Either makes commits that were

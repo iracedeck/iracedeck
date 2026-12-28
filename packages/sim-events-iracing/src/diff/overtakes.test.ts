@@ -30,6 +30,7 @@ import {
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
+import type { CarPitPlace } from "@iracedeck/race-model";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -41,7 +42,7 @@ import {
   type TranslatorState,
 } from "../state.js";
 import type { UnitRunner } from "../tick-steps.js";
-import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
+import type { CarPitPlaceTick } from "./car-pit-place.js";
 import type { Crossing } from "./crossing-cause.js";
 import {
   diffOvertakes as diffOvertakesOnSlice,

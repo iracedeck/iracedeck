@@ -1053,8 +1053,11 @@ export type SimEventMap = {
    * The player is driving into the pits (issues #476, #1728), ahead of or at
    * the pit-road line and once per entry. Published at the edge of the sim's
    * approach zone, except where cars were seen clipping that zone on the racing
-   * line, as they do at some tracks: there it waits until the entry is
-   * confirmed. The first clip may therefore publish one that no entry follows.
+   * line, as they do at some tracks: there it waits until the driver slows for
+   * the pits where they usually speed up (#2066), or until the entry is
+   * confirmed. In a race every track waits for that confirmation until the
+   * first racing lap is done. The first clip may therefore publish one that no
+   * entry follows.
    * Never for a car placed in the pits (a tow, a reset, the garage) or on its
    * way out. `pitLane.entered` is the pit-road line itself, and may be
    * published before it on the same tick.

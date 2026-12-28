@@ -212,11 +212,6 @@ export {
   TRAFFIC_PIT_EXIT_MERGE_WARN_MAX_SECONDS,
   TRAFFIC_PIT_EXIT_MERGE_WARN_MIN_SECONDS,
 } from "./diff/traffic-settings.js";
-export {
-  OPPONENT_PIT_AGGREGATE_THRESHOLD,
-  OPPONENT_PIT_AGGREGATE_WINDOW_MS,
-  OPPONENT_PIT_CAR_COOLDOWN_MS,
-} from "./diff/opponent-pit.js";
 export { OVERTAKE_HOLD_MS, OVERTAKE_MAX_JUMP } from "./diff/overtakes.js";
 export { PIT_APPROACH_COOLDOWN_MS } from "./diff/pit-approach.js";
 // The learned pit-lane landmarks (issue #1112): the edge detector's acceptance

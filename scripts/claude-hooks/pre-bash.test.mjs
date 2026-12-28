@@ -203,6 +203,9 @@ describe("pre-bash.mjs's merge-gate reads", () => {
     ])
       expect(src, read).toMatch(new RegExp(String.raw`\n\s+${read}: memo\(`));
   });
+
+  it("asks gh for the branches and the fork, without which no sync is told from an ordinary PR (#2113)", () =>
+    expect(readFileSync(HOOK, "utf8")).toMatch(/"number,[^"]*\bheadRefName,isCrossRepository,baseRefName,/));
 });
 
 // #2011: `pushRemote` and `masterNews` read a real repository. Which pushes ask

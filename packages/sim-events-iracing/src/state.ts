@@ -16,19 +16,21 @@ import {
 } from "@iracedeck/event-bus";
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import {
+  type CarPitPlace,
   createGapStabilityState,
   createLeaderCatchState,
+  createOpponentPitState,
   createRoadCarsState,
   type GapStabilityState,
   type GapTrendDirection,
   type LeaderCatchState,
+  type OpponentPitState,
   type ProgressTrace,
   type RoadCarsState,
   type TrendChain,
 } from "@iracedeck/race-model";
 import type { CornerMarker } from "@iracedeck/track-data";
 
-import type { CarPitPlace } from "./diff/car-pit-place.js";
 import type { CrossingCause } from "./diff/crossing-cause.js";
 import { createPitLapLatch, type PitLapFacts, type PitLapLatch } from "./diff/pit-lap.js";
 import type { TrafficReferenceSourceName } from "./diff/traffic-arrival.js";
@@ -1059,86 +1061,18 @@ export type CarPitPlaceState = {
    * pits after all or leaves the world (issue #1728); `null` otherwise.
    */
   leftZone: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
+  /**
+   * Per car, by carIdx: whether any of the approach it is on, or was last read
+   * beside, came before the player had completed the first racing lap (#2066).
+   */
+  onFirstLap: boolean[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
 
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
-  return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], seeded: false };
-}
-
-/**
- * The opponent pit-entry diff's memory (issues #622, #1926,
- * `diff/opponent-pit.ts`): the per-car cooldowns, the aggregation window, the
- * episode's aggregate flag and the pending-edge list. Written by
- * `diffOpponentPit` alone. Where each car is comes from the pit-place
- * tracker's view (`CarPitPlaceState`), not from here.
- *
- * Recreated with the state at a session change and a disconnect; a replay
- * glance keeps the episode ({@link resetOpponentPitForReplay}).
- */
-export type OpponentPitState = {
-  /**
-   * Per car, by carIdx: when it was last ahead of the player (epoch ms, #1728).
-   * A car the player passed as it slowed for the pits is not called: the driver
-   * saw it.
-   */
-  lastAheadAt: number[];
-  /**
-   * Per-car re-announce cooldown deadlines (epoch ms), indexed by carIdx — a
-   * car crawling back and forth across the pit-entry boundary can't
-   * re-announce (the #650 `<x>CooldownUntil` pattern, per car).
-   */
-  carCooldownUntil: number[];
-  /**
-   * Timestamps (epoch ms) of eligible pit entries inside the rolling
-   * aggregation window (the incident-burst shape). Pruned every tick; 12 s of
-   * quiet ends the episode.
-   */
-  recentEntries: number[];
-  /** Whether the aggregate tail already fired for the current episode. */
-  aggregateAnnounced: boolean;
-  /**
-   * The cars (carIdx) whose arrival edge is still to be judged on the next
-   * tick: those whose unit threw on it (#1559), and while the diff runs, every
-   * car at an edge this tick, so a throw in the step itself retries them all.
-   * The tracker's baseline has already moved past such an edge, so this list
-   * is what lets the next tick see it again: a listed car is judged while its
-   * place is still the pit lane or the stall its entry was confirmed in, kept through a `NotInWorld`
-   * blink (gated or not), and dropped once it is anywhere else or on a gated
-   * tick in the world.
-   */
-  pendingEdges: number[];
-};
-
-/** No entry seen and nothing pending (issue #622): the initial state. */
-export function createOpponentPitState(): OpponentPitState {
-  return {
-    lastAheadAt: [],
-    carCooldownUntil: [],
-    recentEntries: [],
-    aggregateAnnounced: false,
-    pendingEdges: [],
-  };
-}
-
-/**
- * The part of an {@link OpponentPitState} a replay glance keeps (issue #622,
- * as #1926 moves it here from the translator's wipe): the aggregation window,
- * the episode's aggregate flag and the per-car cooldowns survive, so glancing
- * at the incident replay mid-pit-train never makes a car the aggregate
- * already covered re-announce individually. The pending-edge list goes: the
- * tracker it pairs with re-seeds, so the edges it names are gone too. So does
- * who was last ahead, read again on the first tick back.
- */
-export function resetOpponentPitForReplay(slice: OpponentPitState): OpponentPitState {
-  return {
-    ...createOpponentPitState(),
-    carCooldownUntil: slice.carCooldownUntil,
-    recentEntries: slice.recentEntries,
-    aggregateAnnounced: slice.aggregateAnnounced,
-  };
+  return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], onFirstLap: [], seeded: false };
 }
 
 /**

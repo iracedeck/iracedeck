@@ -17,3 +17,5 @@ issue #1728 (refines #622, #634, #650; extends #1756, #943). `pitLane.approachin
 **Bound every hold, and give every speed check slack.** An episode held without limit through `NotInWorld` calls a towed car's return to its stall an entry, since after enough seconds any distance reads as driven; one judged from tick to tick without slack drops a real entry over a repeated lap position.
 
 Reach for this pattern when an edge is right most of the time and wrong wherever two behaviours share it: find the later evidence that separates them, and give up the time it costs, but only for the listeners who can spare it.
+
+*Later:* #2066 refined this — at a clipped track the player's own entry is called when they brake where they usually speed up, and before the first racing lap is done no track is called at the zone's edge.

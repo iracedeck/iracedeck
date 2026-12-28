@@ -65,12 +65,20 @@ import {
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
-import { readPairGap, resetRoadCarsForReplay, type RoadCars, type StandingsNeighbors } from "@iracedeck/race-model";
+import {
+  readPairGap,
+  resetOpponentPitForReplay,
+  resetRoadCarsForReplay,
+  type RoadCars,
+  type StandingsNeighbors,
+} from "@iracedeck/race-model";
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
   type FuelHistoryIdentity,
   type FuelLapsLoader,
+  lastZoneEntryPace,
+  NO_PIT_ENTRY_SIGNS,
   type PitLaneLandmarkLearner,
   type PitLaneLandmarkName,
   type PitLaneLandmarksLoader,
@@ -146,6 +154,12 @@ import { diffPaceLaps } from "./diff/pace-laps.js";
 import { type PaceLineup, resolvePaceLineup } from "./diff/pace-lineup.js";
 import { diffPitApproach } from "./diff/pit-approach.js";
 import { diffPitBoxCountdown } from "./diff/pit-box-countdown.js";
+import {
+  createPitEntryPaceMemory,
+  isFirstRacingLapDone,
+  type PitEntryPaceMemory,
+  readPitEntrySigns,
+} from "./diff/pit-entry-pace.js";
 import {
   diffPitLaneLandmarks,
   resolvePitLaneTrackIdentity,
@@ -232,7 +246,6 @@ import {
   resetFastestLapBaselines,
   resetFlagsForReplay,
   resetFuelCalloutBaselines,
-  resetOpponentPitForReplay,
   resetRaceDistanceForReplay,
   resetSectorTimesForReplay,
   resetStartPaceCarForReplay,
@@ -266,7 +279,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 86 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 88 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -475,6 +488,12 @@ type TranslatorInstance = {
   pitLaneLearner: PitLaneLandmarkLearner;
   /** Whether the racing line clips this track's approach zone, learned since the connect (#1728, `diff/pit-zone-clips.ts`). */
   pitZoneClips: PitZoneClips;
+  /**
+   * How the player usually drives past the pit entry of this track in this car
+   * (#2066, `diff/pit-entry-pace.ts`). Instance-level — NOT `TranslatorState` —
+   * like {@link pitZoneClips}: a practice teaches the race after it.
+   */
+  pitEntryPace: PitEntryPaceMemory;
   /**
    * The track identity `resolvePitLaneTrackIdentity` last built (issue
    * #1112), keyed on the session-info object it read, as
@@ -872,6 +891,7 @@ export function initializeSimEventsIracing(
     fuelLaps: createFuelLapTracker(),
     pitLaneLearner: createPitLaneLandmarkLearner(),
     pitZoneClips: createPitZoneClips(),
+    pitEntryPace: createPitEntryPaceMemory(),
     pitLaneTrackMemo: null,
     fuelHistoryMemo: null,
     loadFuelLaps: options.loadFuelLaps ?? null,
@@ -3083,7 +3103,11 @@ export function getStartingGridPosition(): { overall: number; class: number } | 
 export type OvertakeTelemetryGate = {
   /** A car is immediately alongside (radar state is not "clear"). */
   carsAlongside: boolean;
-  /** The player is genuinely on the racing surface (not off-track / pits / tow). */
+  /**
+   * The player is genuinely on the racing surface (not off-track / pits / tow).
+   * The pit approach zone counts until a pit entry is confirmed (#2066): at some
+   * tracks the racing line runs through it.
+   */
   onTrack: boolean;
   /** Current speed in km/h. */
   speedKmh: number;
@@ -3098,7 +3122,9 @@ export function getOvertakeTelemetryGate(): OvertakeTelemetryGate | null {
 
   return {
     carsAlongside: resolveRadarState(telemetry.CarLeftRight ?? CarLeftRight.Off) !== "clear",
-    onTrack: telemetry.PlayerTrackSurface === TrkLoc.OnTrack,
+    onTrack:
+      telemetry.PlayerTrackSurface === TrkLoc.OnTrack ||
+      (telemetry.PlayerTrackSurface === TrkLoc.AproachingPits && instance.state.pitApproach.episode !== null),
     speedKmh: (telemetry.Speed ?? 0) * 3.6,
     onPitRoad: telemetry.OnPitRoad === true,
   };
@@ -3444,6 +3470,7 @@ function handleDisconnect(self: TranslatorInstance): void {
   self.pitLaneLearner = createPitLaneLandmarkLearner();
   // The next connection may be at another track.
   self.pitZoneClips = createPitZoneClips();
+  self.pitEntryPace = createPitEntryPaceMemory();
   self.pitLaneTrackMemo = null;
   self.fuelHistoryMemo = null;
 }
@@ -4390,6 +4417,24 @@ function handleLiveSteps(
   // unconfirmed, is a same-tick value (#1559) for the readers of the player's
   // pit-lane test below; a throw leaves `false`, the plain surface test.
   let approachUnconfirmed = false;
+  // Which signs of a pit entry count before that confirmation (#2066): the
+  // zone's edge, or the player slowing where they usually speed up. Directly
+  // before `diffPitApproach`, its one reader. It reads the approach as the last
+  // tick left it, and the landmark learner likewise. On a throw no sign counts,
+  // so the entry is called once it is confirmed.
+  const firstRacingLapDone = steps.fallbackValue("isFirstRacingLapDone", false, () =>
+    isFirstRacingLapDone(telemetry, sessionType === "" ? null : isRaceSession),
+  );
+  const pitEntrySigns = steps.fallbackValue("readPitEntrySigns", NO_PIT_ENTRY_SIGNS, () =>
+    readPitEntrySigns(self.pitEntryPace, telemetry, sessionInfo, {
+      approach: self.state.pitApproach,
+      learner: self.pitLaneLearner,
+      trackLengthM: trackLengthMeters,
+      zoneClipped: self.pitZoneClips.clipped,
+      firstRacingLapDone,
+      now,
+    }),
+  );
 
   steps.live("diffPitApproach", pending, () => {
     approachUnconfirmed = diffPitApproach(
@@ -4397,7 +4442,7 @@ function handleLiveSteps(
       telemetry,
       trackType,
       trackLengthMeters,
-      self.pitZoneClips.clipped,
+      pitEntrySigns,
       now,
       emit,
     );
@@ -4575,6 +4620,7 @@ function handleLiveSteps(
       liveReadings,
       stallVisit: stallVisit.ok ? stallVisit.value : null,
       approachUnconfirmed,
+      firstRacingLapDone,
     });
   }
 
@@ -4950,6 +4996,8 @@ type OrderStepValues = {
   stallVisit: StallVisit | null;
   /** Whether the player's approach is still unconfirmed (`diffPitApproach`, #1728), read by the pit-stop position diff. */
   approachUnconfirmed: boolean;
+  /** Whether the player has completed the first racing lap (`isFirstRacingLapDone`, #2066), read by the pit-place tracker. */
+  firstRacingLapDone: boolean;
   /**
    * The live line-progress step's readings for this telemetry
    * (`stepLiveProgress`, issue #1742), which every reader of race progress in
@@ -4989,6 +5037,7 @@ function handleOrderSteps(
     trackSectors,
     stallVisit,
     approachUnconfirmed,
+    firstRacingLapDone,
     liveReadings,
   } = values;
 
@@ -5059,12 +5108,24 @@ function handleOrderSteps(
   // The cars it saw clip the approach zone are what `diffPitApproach` is told
   // from the next tick on (#1728).
   const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () => {
-    const view = stepCarPitPlaces(self.state.carPitPlace, telemetry, trackLengthMeters, steps.runUnit);
+    const view = stepCarPitPlaces(
+      self.state.carPitPlace,
+      telemetry,
+      trackLengthMeters,
+      firstRacingLapDone,
+      steps.runUnit,
+    );
 
     if (view !== null) {
       const trackId = resolvePitLaneTrackMemoised(self, sessionInfo)?.trackId ?? null;
 
-      recordPitZoneClips(self.pitZoneClips, view.clipped, playerCarIdx, trackId);
+      recordPitZoneClips(
+        self.pitZoneClips,
+        view.clipped,
+        playerCarIdx,
+        trackId,
+        lastZoneEntryPace(self.pitEntryPace.pace),
+      );
     }
 
     return view;
@@ -5090,7 +5151,7 @@ function handleOrderSteps(
       isPostRace(telemetry),
       isMultiClass === true,
       canonicalPositions,
-      now,
+      telemetry.SessionTime,
       emit,
       steps.runUnit,
       liveReadings,
