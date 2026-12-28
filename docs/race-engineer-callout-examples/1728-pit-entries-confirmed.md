@@ -1,6 +1,6 @@
 # Pit entries confirmed — an edge two behaviours share is a question, not an answer
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #1728 (refines #622, #634, #650; extends #1756, #943). `pitLane.approaching` and `opponentPit.entered` fired on the first tick a car read `TrkLoc.AproachingPits`. At Oran Park the racing line runs through that zone, so the readback and the rivals' pit calls played on every lap. The zone edge is the same edge for a pitting car and a clipping one, so no guard on the edge itself (a cooldown, a dwell, a learned boundary) can tell them apart.
 

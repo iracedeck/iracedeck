@@ -2,7 +2,7 @@
 
 Local QA tool for auditioning Race Engineer / Pit Crew audio without launching iRacing. Boots the REAL event-bus / sim-events-iracing translator / audio-service / audio-scenarios stack against a mock SDK controller (`src/mock-sdk-controller.ts`) and a mock platform adapter, and serves a web UI for live telemetry/session mutation, presets, one-click scenario shortcuts, raw bus-event injection, and audio activity monitoring.
 
-For the end-to-end "how to add a callout" walkthrough (which includes this package's harness steps), see `.claude/rules/race-engineer-callouts.md` — the notes below cover harness-only mechanics.
+For the end-to-end "how to add a callout" walkthrough (which includes this package's harness steps), see the `callout` skill — the notes below cover harness-only mechanics.
 
 ## Running
 
@@ -135,5 +135,5 @@ Static files in `ui/` (`index.html` / `app.js` / `styles.css`), no build step, s
 ## Maintenance hooks
 
 - New bus event → add a template to `src/event-names.ts`; the compile-time completeness check at the bottom of that file fails `pnpm build` if the list drifts from `SimEventMap` in either direction, and `src/harness-lists.test.ts` (#1376) fails on a name listed twice.
-- New callout → add a one-click shortcut to `src/scenario-shortcuts.ts` (per the checklist in `.claude/rules/race-engineer-callouts.md`). `src/harness-lists.test.ts` registers the real catalog and holds the scripts, the contracts' `test` lines and the shortcuts to each other. The exceptions sit on its commented lists (`PANEL_AUDITIONS`, `MUTE_IN_HARNESS`, `SETUP_PRESS_FIRST`, `ENGINE_EVENTS`, `UNHEARD_SHORTCUTS`), each entry checked so it cannot go stale; add to one only with its reason.
+- New callout → add a one-click shortcut to `src/scenario-shortcuts.ts` (per the checklist in the `callout` skill). `src/harness-lists.test.ts` registers the real catalog and holds the scripts, the contracts' `test` lines and the shortcuts to each other. The exceptions sit on its commented lists (`PANEL_AUDITIONS`, `MUTE_IN_HARNESS`, `SETUP_PRESS_FIRST`, `ENGINE_EVENTS`, `UNHEARD_SHORTCUTS`), each entry checked so it cannot go stale; add to one only with its reason.
 - A callout gains a speak gate that reads translator state → rule 2 above, for every shortcut and injector template of its event.

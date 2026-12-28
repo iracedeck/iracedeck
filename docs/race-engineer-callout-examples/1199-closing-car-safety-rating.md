@@ -1,6 +1,6 @@
 # Closing car's rating: offered by the translator, remembered by the voice
 
-A point-in-time worked precedent, indexed in `.claude/rules/race-engineer-callout-examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or `.claude/rules/race-engineer-callouts.md`, those win; a *Later* line below names the entries that refined, corrected or superseded it.
+A point-in-time worked precedent, indexed in `.claude/skills/callout/examples.md`: it records the code as its issue shipped it. Where it disagrees with today's code or the `callout` skill, those win; a *Later* line below names the entries that refined, corrected or superseded it.
 
 issue #1199 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/specs/2026-09-21-issue-1199-closing-car-safety-rating.md` and `2026-12-22-issue-1973-cars-closing-on-you.md`. The nearest car on either side comes within two seconds in a race, and its driver's license, safety rating and iRating are read out once. After the first online race it also refined #1119: no arrival time is spoken, and a closing car a few seconds behind gets its first call whatever the estimate says. Seven patterns are worth copying.
 
