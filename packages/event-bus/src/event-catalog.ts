@@ -1422,6 +1422,14 @@ export type SimEventMap = {
   "caution.oneLapToGreen": SimEvent<"caution.oneLapToGreen", EmptySimEventPayload>;
   /** The player's `LapDistPct` rose through 35% for the first time after `caution.oneLapToGreen`, with the caution still out — the moment the position call is made. At most once per one-to-green lap; nothing if the green comes first. Carries nothing: the callout reads the race position live (`getLivePosition()`), and a payload nothing reads is a contract maintained for no one. */
   "caution.lastLapCheckpoint": SimEvent<"caution.lastLapCheckpoint", EmptySimEventPayload>;
+  /**
+   * The race leader has closed up to the pace car, by distance along the track, after the pace car came out in a full-course caution and before it picked up the field: where the cars behind start to slow. At most once a caution.
+   * `playerAtFront`: the player leads, or is between the leader and the pace car, so nobody ahead will slow; false when the player's place is unknown. `leaderCarNumber` as the sim spells it, null when unknown.
+   */
+  "caution.leaderCaughtPaceCar": SimEvent<
+    "caution.leaderCaughtPaceCar",
+    { leaderCarNumber: string | null; playerAtFront: boolean }
+  >;
   /** The car to follow changed, derived from `CarIdxPaceRow` / `CarIdxPaceLine`. Payload is a fallback; consumers read the lineup live. */
   "caution.lineup.changed": SimEvent<
     "caution.lineup.changed",

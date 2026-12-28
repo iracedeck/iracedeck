@@ -17,8 +17,10 @@ import {
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import {
   createGapStabilityState,
+  createLeaderCatchState,
   type GapStabilityState,
   type GapTrendDirection,
+  type LeaderCatchState,
   type ProgressTrace,
   type TrendChain,
 } from "@iracedeck/race-model";
@@ -2869,6 +2871,13 @@ export type TranslatorState = {
    */
   cautionFirstFollowCarIdx: number | null;
 
+  // ── The leader catching the pace car (issue #1170) ──────────────────────
+  /**
+   * How far the leader's catch has come in this caution ({@link LeaderCatchState}).
+   * Kept whole across a replay glance, with {@link cautionPhase}.
+   */
+  leaderCatch: LeaderCatchState;
+
   // ── Caution catch-up (issue #1168) ──────────────────────────────────────
   /**
    * The drive-round latch: the player, sent round to the tail under a pace
@@ -3999,6 +4008,8 @@ export function createInitialState(): TranslatorState {
     cautionCheckpointArmed: false,
     cautionEpisodeId: null,
     cautionFirstFollowCarIdx: null,
+
+    leaderCatch: createLeaderCatchState(),
 
     cautionProcedureJoined: false,
     cautionProcedureAwaySeen: false,

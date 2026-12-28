@@ -3543,6 +3543,11 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // as meaningless as the opponent-flag bits baseline above, and both
     // re-seed from the first tick back, which is exactly right.
     cautionPhase: self.state.cautionPhase,
+    // Whether the leader is still to catch the pace car in this caution (issue
+    // #1170) rides with the phase: a glance must neither lose the call nor
+    // repeat it, and the pace car coming out, which starts the wait, is not
+    // seen twice. The phase's expiry on the seed ends it too.
+    leaderCatch: self.state.leaderCatch,
     // The episode's identity and first follow car (issue #1286) live and die
     // with the phase, so they ride with it.
     cautionEpisodeId: self.state.cautionEpisodeId,

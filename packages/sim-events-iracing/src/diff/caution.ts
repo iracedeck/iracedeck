@@ -179,15 +179,31 @@
  * produce lands at least `CATCH_UP_SETTLE_MS + CATCH_UP_DWELL_MS` after the
  * pickup. It does NOT stop at one to green — the last caution lap is exactly
  * when being in place matters — and stops when the pace car leaves.
+ *
+ * **The leader catching the pace car** (issue #1170) is where the field starts
+ * to bunch up, and it falls between the two moments the flags report, the pace
+ * car coming out and the pickup. When that is, and what is remembered of it, is
+ * `@iracedeck/race-model`'s (`leader-catch.ts`); {@link diffLeaderCatch} hands
+ * it the phase, the pace car's edge — the one {@link diffPaceCar} emitted on,
+ * never the pace car's presence, since a road course's waits parked on a track
+ * surface — and three places round the lap. The leader is the one the laps are
+ * counted in ({@link resolveLeaderIdx}), so the two never disagree on who leads.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { Flags, hasFlag, type TelemetryData } from "@iracedeck/iracing-sdk";
+import {
+  carLapPosition,
+  Flags,
+  getCarNumberFromSessionInfo,
+  hasFlag,
+  type TelemetryData,
+} from "@iracedeck/iracing-sdk";
+import { type LeaderCatchWindowInput, readLeaderCatch, stepLeaderCatchWindow } from "@iracedeck/race-model";
 
 import type { TranslatorState } from "../state.js";
 import { isOvalTrack } from "../track-type.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./caution-gap.js";
 import { resolvePaceCarIdx } from "./pace-cars.js";
-import { type PaceLineup, type PaceLineupFlags, resolvePaceLineup } from "./pace-lineup.js";
+import { type PaceLineup, type PaceLineupFlags, resolvePaceLineup, resolvePlayerCarIdx } from "./pace-lineup.js";
 import { isRacingSurface } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
 
@@ -963,24 +979,23 @@ function resolveLeaderLapCompleted(
 /**
  * The pace car reaching the track and leaving it. Seeds its surface baseline
  * silently, so a plugin started with the pace car already out says nothing.
+ *
+ * @returns the edge it saw, for {@link diffLeaderCatch}, so the two never read it twice
  */
 function diffPaceCar(
   state: TranslatorState,
   telemetry: TelemetryData,
-  sessionInfo: Record<string, unknown> | null,
   seeding: boolean,
-  startPaceCarIdx: number | null,
+  paceCarIdx: number | null,
   emit: EmitFn<(typeof CAUTION_EVENTS)[number]>,
-): void {
-  // The player's own at a start behind several (`diff/start-pace-car.ts`).
-  const paceCarIdx = startPaceCarIdx ?? resolvePaceCarIdx(sessionInfo);
+): LeaderCatchWindowInput["paceCarMove"] {
   const surfaces = telemetry.CarIdxTrackSurface;
   const surface = paceCarIdx !== null && Array.isArray(surfaces) ? surfaces[paceCarIdx] : undefined;
 
   if (seeding) {
     state.cautionPaceCarSurface = surface === undefined ? null : { carIdx: paceCarIdx, surface };
 
-    return;
+    return null;
   }
 
   // A tick that cannot read the pace car — session info naming none, or no
@@ -988,19 +1003,87 @@ function diffPaceCar(
   // kept through it, so a transition that straddles the gap is still an edge
   // on the next tick that can read; writing `null` here instead would turn
   // that tick into a fresh seed and swallow "Pace car's out" for good.
-  if (surface === undefined) return;
+  if (surface === undefined) return null;
 
   // Another pace car's surface is no baseline for this one's.
   const was = state.cautionPaceCarSurface?.carIdx === paceCarIdx ? state.cautionPaceCarSurface.surface : null;
 
   state.cautionPaceCarSurface = { carIdx: paceCarIdx, surface };
 
-  if (was === null) return;
+  if (was === null) return null;
 
   // The pace car is on the road when its surface is a track surface rather
   // than a pit one — the test the catch-up measurement stands down on too.
-  if (!isRacingSurface(was) && isRacingSurface(surface)) emit({ event: "paceCar.deployed", data: {} });
-  else if (isRacingSurface(was) && !isRacingSurface(surface)) emit({ event: "paceCar.off", data: {} });
+  if (!isRacingSurface(was) && isRacingSurface(surface)) {
+    emit({ event: "paceCar.deployed", data: {} });
+
+    return "deployed";
+  }
+
+  if (isRacingSurface(was) && !isRacingSurface(surface)) {
+    emit({ event: "paceCar.off", data: {} });
+
+    return "off";
+  }
+
+  return null;
+}
+
+/**
+ * The leader catching the pace car (issue #1170): the reads behind
+ * `@iracedeck/race-model`'s catch, made only while it is waiting for one.
+ *
+ * Runs last, on the phase this tick settled on. Two ticks measure nothing: the
+ * seed, which never reports a moment, and one with `Green` set, since the phase
+ * can outlive a green at a finish under yellow and a run at the pace car under
+ * a green is not a caution's. A leader or a pace car that is not on a track
+ * surface has no place: along the pit lane a leader would close on it.
+ */
+function diffLeaderCatch(
+  state: TranslatorState,
+  telemetry: TelemetryData,
+  sessionInfo: Record<string, unknown> | null,
+  canonicalPositions: readonly number[] | null,
+  seeding: boolean,
+  paceCarIdx: number | null,
+  paceCarMove: LeaderCatchWindowInput["paceCarMove"],
+  trackLengthMeters: number | null,
+  emit: EmitFn<(typeof CAUTION_EVENTS)[number]>,
+): void {
+  const isArmed = stepLeaderCatchWindow(state.leaderCatch, {
+    isCautionOut: state.cautionPhase !== "none",
+    isBeforePickup: state.cautionPhase === "waving",
+    paceCarMove,
+  });
+
+  if (!isArmed || seeding || hasFlag(telemetry.SessionFlags ?? 0, Flags.Green)) return;
+
+  const leaderIdx = resolveLeaderIdx(telemetry, canonicalPositions);
+
+  if (leaderIdx === null || paceCarIdx === null) return;
+
+  const surfaces = telemetry.CarIdxTrackSurface;
+  const placeOnCircuit = (carIdx: number): number | null =>
+    Array.isArray(surfaces) && isRacingSurface(surfaces[carIdx]) ? carLapPosition(telemetry, carIdx) : null;
+  const playerIdx = resolvePlayerCarIdx(sessionInfo);
+
+  const caught = readLeaderCatch(state.leaderCatch, {
+    paceCar: placeOnCircuit(paceCarIdx),
+    leader: placeOnCircuit(leaderIdx),
+    player: playerIdx === null ? null : carLapPosition(telemetry, playerIdx),
+    isPlayerLeader: playerIdx === leaderIdx,
+    trackLengthMeters,
+  });
+
+  if (caught === null) return;
+
+  emit({
+    event: "caution.leaderCaughtPaceCar",
+    data: {
+      leaderCarNumber: getCarNumberFromSessionInfo(sessionInfo, leaderIdx),
+      playerAtFront: caught.isPlayerAtFront,
+    },
+  });
 }
 
 /**
@@ -1371,9 +1454,9 @@ export type CautionDiffOptions = {
    */
   now?: number;
   /**
-   * The track's length in metres, for the catch-up measurement. Without it no
-   * gap can be measured and catch-up says nothing; everything else here runs
-   * as before.
+   * The track's length in metres, for the catch-up measurement and the leader's
+   * catch. Without it no gap can be measured and neither says anything;
+   * everything else here runs as before.
    */
   trackLengthMeters?: number | null;
   /** The player's own pace car at a start behind several (`diff/start-pace-car.ts`); without it, the session's one. */
@@ -1387,6 +1470,7 @@ export const CAUTION_EVENTS = [
   "caution.gapOpened",
   "caution.gapStillOpen",
   "caution.lastLapCheckpoint",
+  "caution.leaderCaughtPaceCar",
   "caution.lineup.changed",
   "caution.oneLapToGreen",
   "caution.restarted",
@@ -1407,6 +1491,20 @@ export function diffCaution(
 
   state.cautionInitialized = true;
 
-  diffPaceCar(state, telemetry, sessionInfo, seeding, startPaceCarIdx, emit);
+  // The player's own at a start behind several (`diff/start-pace-car.ts`).
+  const paceCarIdx = startPaceCarIdx ?? resolvePaceCarIdx(sessionInfo);
+  const paceCarMove = diffPaceCar(state, telemetry, seeding, paceCarIdx, emit);
+
   diffCautionEpisode(state, telemetry, sessionInfo, canonicalPositions, seeding, emit, now, trackLengthMeters);
+  diffLeaderCatch(
+    state,
+    telemetry,
+    sessionInfo,
+    canonicalPositions,
+    seeding,
+    paceCarIdx,
+    paceCarMove,
+    trackLengthMeters,
+    emit,
+  );
 }
