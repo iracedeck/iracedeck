@@ -95,7 +95,7 @@ import {
 } from "./diff/car-progress.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-gap.js";
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
-import { diffClosingCar, isRacingForClosingCar } from "./diff/closing-car.js";
+import { diffClosingCar } from "./diff/closing-car.js";
 import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corner-name.js";
 import { diffDamage } from "./diff/damage.js";
 import { diffFasterClass } from "./diff/faster-class.js";
@@ -4719,7 +4719,7 @@ function handleLiveSteps(
       telemetry,
       {
         roadCars: self.state.roadCars.live,
-        racing: isRacingForClosingCar(moment),
+        moment,
         ratings: resolveDriverRatings(sessionInfo),
       },
       emit,

@@ -1816,16 +1816,18 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // contracts write to it, and a new session clears it.
   registerSaidAboutCarTracking(bus);
 
-  // The driver of a car closing on you (issue #1199): the readout and the
-  // warning, one opt-in each; the third opt-in is the iRating clause's, read
-  // by its var. No `family`: the lines are about different cars.
+  // A car closing on you: the readout and the warning about its driver (issue
+  // #1199) and the class of one you are catching (#2064), one opt-in each; the
+  // fourth opt-in is the iRating clause's, read by its var. The family reads
+  // them too, since what one line leaves out another may say. No `family`: the
+  // lines are about different cars.
   const closingCarDeps = {
     getRoadNeighbors: d.getRoadNeighbors,
     getSessionClass: d.getSessionClass,
     getRaceFinishedFired: d.getRaceFinishedFired,
     getUnderFullCourseCaution: d.getUnderFullCourseCaution,
     getOvertakeGate: d.getOvertakeGate,
-    getIratingEnabled: () => getClosingCarCalloutEnabled("irating"),
+    getCalloutEnabled: getClosingCarCalloutEnabled,
   };
 
   registerClosingCarVocabulary(engine, closingCarDeps);

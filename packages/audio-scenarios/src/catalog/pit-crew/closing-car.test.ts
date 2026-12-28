@@ -26,6 +26,7 @@ import {
   CLOSING_CAR_DRAWS,
   CLOSING_CAR_MAX_QUEUE_WAIT_MS,
   CLOSING_CAR_SCENARIO_IDS,
+  type ClosingCarCalloutId,
   type ClosingCarDeps,
   isWarnedAbout,
   registerClosingCarVocabulary,
@@ -76,6 +77,7 @@ const offer = (overrides: Partial<ClosingCarEntered> = {}): ClosingCarEntered =>
   carIdx: 7,
   approachId: 3,
   isOwnClass: true,
+  classPace: "same",
   isClosing: true,
   driver: rating(),
   gapSeconds: 1.8,
@@ -107,7 +109,7 @@ describe("the closing-car lines", () => {
   let isUnderCaution: boolean;
   let isRaceFinished: boolean;
   let isRace: boolean;
-  let isIratingEnabled: boolean;
+  let switchedOff: Set<ClosingCarCalloutId>;
 
   /** Everything spoken since the last call, as `group/clip`, once the voice has finished. */
   function heard(): string[] {
@@ -146,7 +148,7 @@ describe("the closing-car lines", () => {
     isUnderCaution = false;
     isRaceFinished = false;
     isRace = true;
-    isIratingEnabled = true;
+    switchedOff = new Set();
     audio = createFakeAudio();
     bus = initializeEventBus(silentLogger);
 
@@ -157,7 +159,7 @@ describe("the closing-car lines", () => {
       getRaceFinishedFired: () => isRaceFinished,
       getUnderFullCourseCaution: () => isUnderCaution,
       getOvertakeGate: () => gate,
-      getIratingEnabled: () => isIratingEnabled,
+      getCalloutEnabled: (id) => !switchedOff.has(id),
     };
 
     registerClosingCarVocabulary(engine, deps);
@@ -185,6 +187,7 @@ describe("the closing-car lines", () => {
     engine.setScripts(new Map([[VOICE, SCRIPT]]));
     fire = (id) => engine.fire(id);
     stopAll = () => engine.stopAll();
+    useScript = (script) => engine.setScripts(new Map([[VOICE, script]]));
     dropClip = (name) =>
       engine.setManifest({ ...manifest, clips: manifest.clips.filter((clip) => !clip.includes(name)) });
   });
@@ -192,6 +195,7 @@ describe("the closing-car lines", () => {
   let fire: (id: string) => void;
   let stopAll: () => void;
   let dropClip: (name: string) => void;
+  let useScript: (script: CalloutScript) => void;
 
   afterEach(() => {
     vi.useRealTimers();
@@ -233,7 +237,7 @@ describe("the closing-car lines", () => {
   it("leaves out the whole iRating clause without a figure, or with it switched off", () => {
     expect(say(offer({ driver: rating({ irating: null }) })).at(-1)).toBe("safety-rating/31");
 
-    isIratingEnabled = false;
+    switchedOff.add("irating");
     expect(say(offer({ approachId: 4 })).at(-1)).toBe("safety-rating/31");
   });
 
@@ -472,6 +476,177 @@ describe("the closing-car lines", () => {
     });
   });
 
+  describe("the class of a car being caught (issue #2064)", () => {
+    const LOW = rating({ safetyRatingHundredths: 160 });
+    const caught = (overrides: Partial<ClosingCarEntered> = {}): ClosingCarEntered =>
+      offer({ isOwnClass: false, classPace: "slower", side: "ahead", ...overrides });
+    const alone = (pace: "slower" | "faster"): string[] => [`driver-rating/${pace}-car-ahead-alone`];
+
+    it.each(["slower", "faster"] as const)("introduces a car of a %s class as one", (classPace) => {
+      expect(say(caught({ classPace }))).toEqual([
+        `driver-rating/${classPace}-car-ahead`,
+        "driver-rating/license-b",
+        "safety-rating/31",
+        "irating/44",
+      ]);
+      expect(say(caught({ classPace, approachId: 4, driver: LOW }))).toEqual([
+        `driver-rating/${classPace}-car-ahead`,
+        "driver-rating/license-b",
+        "safety-rating/16",
+        "closing-car/careful",
+        "irating/44",
+      ]);
+      expect(lastSaid(7, "class")?.value).toBe(classPace);
+    });
+
+    it.each(["slower", "faster"] as const)(
+      "says a %s class by itself of a driver without a rating, once",
+      (classPace) => {
+        expect(say(caught({ classPace, driver: null }))).toEqual(alone(classPace));
+        expect(lastSaid(7, "class")?.value).toBe(classPace);
+        expect(lastSaid(7, "license")).toBeNull();
+        expect(say(caught({ classPace, driver: null }))).toEqual([]);
+        expect(say(caught({ classPace, driver: null, approachId: 4 }))).toEqual(alone(classPace));
+      },
+    );
+
+    it.each([
+      ["behind", { side: "behind" }],
+      ["not being caught", { isClosing: false }],
+      ["of an equal class", { classPace: "same" }],
+      ["of an unknown class", { classPace: null }],
+    ] as const)("says nothing of an unrated car %s", (_name, where) => {
+      expect(say(caught({ driver: null, ...where }))).toEqual([]);
+    });
+
+    it("says it by itself while the introduction for that rating is switched off, and only then", () => {
+      switchedOff.add("readout");
+      expect(say(caught())).toEqual(alone("slower"));
+      expect(say(caught({ approachId: 4, driver: LOW }))).toContain("closing-car/careful");
+
+      switchedOff = new Set(["warning"]);
+      expect(say(caught({ approachId: 5, driver: LOW }))).toEqual(alone("slower"));
+      expect(say(caught({ approachId: 6 }))).toContain("safety-rating/31");
+    });
+
+    it("says it no second time in an introduction switched on afterwards", () => {
+      switchedOff.add("readout");
+      say(caught());
+      switchedOff.clear();
+      expect(say(caught())[0]).toBe("driver-rating/car-ahead");
+      expect(say(caught())).toEqual([]);
+    });
+
+    it("leaves the lines as they were with its own switch off", () => {
+      switchedOff.add("classAhead");
+      expect(say(caught())[0]).toBe("driver-rating/car-ahead");
+      expect(lastSaid(7, "class")).toBeNull();
+      expect(say(caught({ approachId: 4, driver: null }))).toEqual([]);
+    });
+
+    it("says nothing of a faster car that has just gone by", () => {
+      neighbors = beside("ahead", 3, "opening");
+      expect(say(caught({ classPace: "faster", isClosing: false }))).toEqual([]);
+      expect(say(caught({ classPace: "faster", isClosing: false, driver: null }))).toEqual([]);
+    });
+
+    it("drops the line when the gap stops shrinking while it waits, and says it at the next offer", () => {
+      neighbors = beside("ahead", 3, "closing");
+      fire("test.blocker");
+      publish(caught({ driver: null }));
+      neighbors = beside("ahead", 3, "steady");
+      expect(heard()).toEqual(["test/blocker"]);
+
+      neighbors = beside("ahead", 3, "closing");
+      expect(say(caught({ driver: null }))).toEqual(alone("slower"));
+    });
+
+    it("follows once after a cut introduction came back without it", () => {
+      neighbors = beside("ahead", 3, "closing");
+      publish(caught());
+      startSpeaking();
+      fire("test.spotter");
+      neighbors = beside("ahead", 3, "steady");
+      expect(heard().slice(0, 3)).toEqual([
+        "driver-rating/slower-car-ahead",
+        "test/spotter",
+        "driver-rating/car-ahead",
+      ]);
+      expect(lastSaid(7, "class")).toBeNull();
+      expect(lastSaid(7, "license")).not.toBeNull();
+      expect(say(caught({ isClosing: false }))).toEqual([]);
+
+      neighbors = beside("ahead", 3, "closing");
+      expect(say(caught())).toEqual(alone("slower"));
+      expect(say(caught())).toEqual([]);
+    });
+
+    it("does not follow a cut introduction that came back with it", () => {
+      neighbors = beside("ahead", 3, "closing");
+      publish(caught());
+      startSpeaking();
+      fire("test.spotter");
+      publish(caught());
+      expect(heard()).toEqual([
+        "driver-rating/slower-car-ahead",
+        "test/spotter",
+        "driver-rating/slower-car-ahead",
+        "driver-rating/license-b",
+        "safety-rating/31",
+        "irating/44",
+      ]);
+      expect(say(caught())).toEqual([]);
+    });
+
+    it("comes back by itself after a cut only while the car is still being caught", () => {
+      const sayCut = (trend: GapTrendDirection): string[] => {
+        neighbors = beside("ahead", 3, "closing");
+        publish(caught({ driver: null }));
+        startSpeaking();
+        fire("test.spotter");
+        neighbors = beside("ahead", 3, trend);
+
+        return heard().slice(2);
+      };
+
+      expect(sayCut("steady")).toEqual([]);
+      expect(lastSaid(7, "class")).toBeNull();
+      expect(sayCut("closing")).toEqual(alone("slower"));
+      expect(lastSaid(7, "class")?.value).toBe("slower");
+    });
+
+    it("keeps an introduction when the line about the class is cut for good", () => {
+      switchedOff.add("classAhead");
+      say(caught());
+      switchedOff.clear();
+      publish(caught());
+      startSpeaking();
+      fire("test.spotter");
+      isUnderCaution = true;
+      heard();
+      isUnderCaution = false;
+      expect(say(caught())).toEqual(alone("slower"));
+    });
+
+    it("leaves a voice pack that does not use it as it was", () => {
+      const { "pit-crew.closing-car-class": _dropped, ...scenarios } = SCRIPT.scenarios;
+      const identity = SCRIPT.fragments!["closing-car-identity"];
+
+      useScript({
+        ...SCRIPT,
+        scenarios,
+        fragments: {
+          ...SCRIPT.fragments,
+          "closing-car-identity": { ...identity, sequence: ["{{closingCar.side}}", ...identity.sequence.slice(1)] },
+        },
+      });
+      expect(say(caught())[0]).toBe("driver-rating/car-ahead");
+      expect(lastSaid(7, "class")).toBeNull();
+      expect(say(caught())).toEqual([]);
+      expect(say(caught({ approachId: 4, driver: null }))).toEqual([]);
+    });
+  });
+
   describe("the shared record of what was said (issue #2110)", () => {
     const LICENSE = { licenseClass: "b", safetyRatingHundredths: 310 };
 
@@ -487,7 +662,7 @@ describe("the closing-car lines", () => {
     });
 
     it("gets no iRating the line left out", () => {
-      isIratingEnabled = false;
+      switchedOff.add("irating");
       say(offer());
       expect(lastSaid(7, "license")?.value).toEqual(LICENSE);
       expect(lastSaid(7, "irating")).toBeNull();

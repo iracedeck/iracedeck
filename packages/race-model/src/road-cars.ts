@@ -43,6 +43,7 @@ import { type ReadonlyProgressTrace, recentProgressRate } from "./gap-utils.js";
 import { lapPosition } from "./lap-position.js";
 import { GAP_ETA_LEADER_CRAWL_MPS, GAP_RATE_WINDOW_S, type PairGapReading, readRoadGap } from "./pair-gap.js";
 import {
+  type ClassPace,
   createRoadCarMemory,
   type FasterCarBehind,
   type RoadCar,
@@ -366,6 +367,7 @@ function measureCar(
     trend: followTrend(car, side, gap, player, player.inPitLane || player.stopped || stopped),
     approachId: car.approachId,
     isOwnClass: isOwnClass(playerReading, reading),
+    classPace: compareClasses(playerReading, reading),
     leaderCrawling: gap.etaReading,
   };
 }
@@ -546,8 +548,7 @@ function fasterBehind(
   const own = cars[playerCarIdx]?.classLapSeconds ?? null;
   const other = reading.classLapSeconds;
 
-  // Reads as not faster when either is unknown.
-  if (own === null || other === null || !(other < own)) return null;
+  if (car.classPace !== "faster" || own === null || other === null) return null;
 
   const { separation: reach } = placeFrom(player, reading.lapReading);
 
@@ -566,6 +567,20 @@ function isBetween(player: PlayerPlace, reading: RoadCarReading | undefined, rea
   const { side, separation } = placeFrom(player, reading.lapReading);
 
   return side === "behind" && separation < reach;
+}
+
+/** How the other car's class compares with the player's: by the two reference laps, unless it is the same class. */
+function compareClasses(player: RoadCarReading | undefined, other: RoadCarReading): ClassPace | null {
+  if (other.classId !== null && other.classId === player?.classId) return "same";
+
+  const ownLap = player?.classLapSeconds ?? null;
+  const otherLap = other.classLapSeconds;
+
+  if (ownLap === null || otherLap === null) return null;
+
+  if (otherLap === ownLap) return "same";
+
+  return otherLap < ownLap ? "faster" : "slower";
 }
 
 /** Whether a car is of the player's class; true when either is unknown, as in a session without classes. */

@@ -230,6 +230,18 @@ describe("stepRoadCars", () => {
     expect(faster(null)).toEqual([]);
   });
 
+  it.each([
+    [120, 2, "slower"],
+    [88, 2, "faster"],
+    [100, 2, "same"],
+    [null, 2, null],
+    [88, 1, "same"],
+  ])("compares a car ahead with a reference lap of %s and class %i as %s (#2064)", (classLapSeconds, classId, pace) => {
+    const { live } = new Field([() => ({ behind: -3, classId, classLapSeconds })], 5).run(0, 20).slice;
+
+    expect(live?.ahead).toMatchObject({ carIdx: 1, classPace: pace, isOwnClass: classId === 1 });
+  });
+
   it("puts no car further away in the place of one whose measurement failed", () => {
     const field = new Field([() => ({ behind: 2 }), () => ({ behind: 4 })], 5).run(0, 20);
     let measured = 0;

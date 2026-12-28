@@ -65,7 +65,16 @@ export {
   type RoadGapCar,
 } from "./pair-gap.js";
 export type { RaceMoment } from "./race-moment.js";
+export { type ClosingCarSide, type ClosingCarState, createClosingCarState } from "./closing-car-state.js";
 export {
+  CLOSING_CAR_REOFFER_S,
+  CLOSING_CAR_TRIGGER_S,
+  type ClosingCarInput,
+  type ClosingCarOffer,
+  stepClosingCar,
+} from "./closing-car.js";
+export {
+  type ClassPace,
   createRoadCarMemory,
   createRoadCarsState,
   type FasterCarBehind,

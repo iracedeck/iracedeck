@@ -1015,6 +1015,11 @@ export type ClosingCarEntered = {
   approachId: number;
   /** Whether the car is of the player's class; also true when either class is unknown. */
   isOwnClass: boolean;
+  /**
+   * Whether the car's class is slower or faster than the player's, by their
+   * reference laps (issue #2064); null when that is unknown.
+   */
+  classPace: "slower" | "same" | "faster" | null;
   /** Whether the gap has been shrinking; false until that has been measured. */
   isClosing: boolean;
   /** Null for an AI car and for a rating that cannot be read. */

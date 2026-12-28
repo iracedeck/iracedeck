@@ -1,5 +1,5 @@
 /**
- * The driver of a car closing on you (issue #1199, epic #1973): their license
+ * A car closing on you (issues #1199, #2064, epic #1973): its driver's license
  * and safety rating, said once as the car comes within two seconds on the
  * road in a race, with a warning below 1.95 and the iRating at the end. The
  * translator offers the car (`diff/closing-car.ts`) and goes on offering it
@@ -15,8 +15,17 @@
  * never reused, so nothing is cleared. The ratings said go into the shared
  * record as well (`said-about-car.ts`), for the families that would repeat them.
  *
- * **It waits for everybody.** Both lines are queueable, cut nothing, and weigh
- * less than the spotter's focus floor, so neither talks over a car alongside.
+ * **The class of a car you are catching** (#2064): "Slower car ahead" or
+ * "Faster car ahead" in place of "Car ahead". It is a part of the introduction,
+ * and a line by itself ({@link lineDue}) only when no introduction will say it:
+ * the driver has no rating, the introduction for that rating is switched off,
+ * or the car was introduced without it. That last happens after a cut, when the
+ * line came back on a gap that had stopped shrinking. It is said once per
+ * approach too, remembered apart from the introduction, and only while the gap
+ * is shrinking, so a faster car that has just gone by is not called.
+ *
+ * **It waits for everybody.** The lines are queueable, cut nothing, and weigh
+ * less than the spotter's focus floor, so none talks over a car alongside.
  * The warning weighs less than an ordinary line too, so a faster-class call,
  * which cannot wait it out, cuts it. A line that was cut is said again from
  * the start, unless the car is the nearest on neither side by then; the wait is long enough to outlast a car
@@ -58,7 +67,7 @@ import {
 } from "./driver-rating-readout.js";
 import { type OvertakeGateResolver, racingMomentAllows } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
-import { keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
+import { type CarFacts, keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
 
 /** Below this many hundredths the driver is warned about. Niklas's value (2026-12-27). */
 const WARNING_RATING = 195;
@@ -88,21 +97,31 @@ export type ClosingCarDeps = {
   getRaceFinishedFired: () => boolean;
   getUnderFullCourseCaution: UnderCautionResolver;
   getOvertakeGate: OvertakeGateResolver;
-  /** Whether the driver wants the iRating at the end of a line. */
-  getIratingEnabled: () => boolean;
+  /** Whether the driver wants one of the family's lines, or the iRating at the end of one. */
+  getCalloutEnabled: (id: ClosingCarCalloutId) => boolean;
 };
 
-/** The approach each car was last introduced in, by car index. */
-const introducedApproach = new Map<number, number>();
+/** The offer each car was last introduced for, by car index. */
+const introducedFor = new Map<number, ClosingCarEntered>();
+
+/** The offer whose line last said each car's class, by car index. */
+const classSaidFor = new Map<number, ClosingCarEntered>();
 
 /** @internal Exported for test isolation only. */
 export function _resetClosingCarIntroductions(): void {
-  introducedApproach.clear();
+  introducedFor.clear();
+  classSaidFor.clear();
 }
 
 /** This file's module state, for the Telemetry Snapshot (issue #1387). A pure read. */
-export function readClosingCarDebugState(): { introducedApproach: [carIdx: number, approachId: number][] } {
-  return { introducedApproach: [...introducedApproach] };
+export function readClosingCarDebugState(): Record<
+  "introducedApproach" | "classSaidApproach",
+  [carIdx: number, approachId: number][]
+> {
+  const approaches = (offers: ReadonlyMap<number, ClosingCarEntered>): [number, number][] =>
+    [...offers].map(([carIdx, { approachId }]) => [carIdx, approachId]);
+
+  return { introducedApproach: approaches(introducedFor), classSaidApproach: approaches(classSaidFor) };
 }
 
 /** The offer behind a fire; null for any other event, and for an imperative fire. */
@@ -120,6 +139,18 @@ function sideOf(offer: ClosingCarEntered, neighbors: RoadNeighbors | null | unde
   if (neighbors === undefined) return offer.side;
 
   return (["ahead", "behind"] as const).find((side) => neighbors?.[side]?.approachId === offer.approachId) ?? null;
+}
+
+/** Where the offered car is, and whether the gap to it is shrinking. */
+type LivePlace = { side: GapSide; isClosing: boolean };
+
+/** The offered car's place now; null when it is the nearest on neither side. */
+function placeOf(offer: ClosingCarEntered, neighbors: RoadNeighbors | null | undefined): LivePlace | null {
+  const side = sideOf(offer, neighbors);
+
+  if (side === null) return null;
+
+  return { side, isClosing: neighbors ? neighbors[side]?.trend === "closing" : offer.isClosing };
 }
 
 /** The reads that say whether now is a moment to introduce anybody. */
@@ -141,12 +172,41 @@ const SIDE_DRAWS = drawsOf(DRIVER_RATING_GROUP, ["car-ahead", "car-behind"]);
 const LICENSE_VAR = "closingCar.license";
 const SAFETY_RATING_VAR = "closingCar.safetyRating";
 const IRATING_VAR = "closingCar.irating";
+const CLASS_AHEAD_CASE = "closingCar.classAhead";
 
-/** Records the ratings the line is about to say (issue #2110), which its script and the settings decide. */
-function recordRatings(ctx: ScenarioContext, { carIdx, driver }: ClosingCarEntered): void {
-  if (driver === null) return;
+type ClassAhead = CarFacts["class"];
 
-  const { licenseClass, safetyRatingHundredths, irating } = driver;
+/** The class to say of the offered car at `place`; null when it is no part of any line. */
+function classAheadOf(
+  offer: ClosingCarEntered,
+  { side, isClosing }: LivePlace,
+  deps: Pick<ClosingCarDeps, "getCalloutEnabled">,
+): ClassAhead | null {
+  const { carIdx, approachId, classPace } = offer;
+
+  if (side !== "ahead" || !isClosing || (classPace !== "slower" && classPace !== "faster")) return null;
+
+  const said = classSaidFor.get(carIdx);
+
+  // The line that said it may be back after a cut, and says it again.
+  if (said !== undefined && said !== offer && said.approachId === approachId) return null;
+
+  return deps.getCalloutEnabled("classAhead") ? classPace : null;
+}
+
+/**
+ * Remembers what the line is about to say: the class for this family, and all
+ * of it for the shared record (issue #2110). The script and the settings decide
+ * what that is, so it is read off `ctx.vars`.
+ */
+function recordLine(ctx: ScenarioContext, line: ClosingCarLine, offer: ClosingCarEntered): void {
+  const { carIdx, driver, classPace } = offer;
+  // The line about the class is that whatever words a voice has for it.
+  const classAhead = (line === "class" ? classPace : ctx.vars[CLASS_AHEAD_CASE]) as ClassAhead | null | undefined;
+
+  if (classAhead) classSaidFor.set(carIdx, offer);
+
+  const { licenseClass = null, safetyRatingHundredths = 0, irating = null } = driver ?? {};
   // A license nobody knows is no part of the line; one the voice has no clip for was left out.
   const isLicenseSaid = Boolean(ctx.vars[SAFETY_RATING_VAR] && (licenseClass === null || ctx.vars[LICENSE_VAR]));
 
@@ -156,15 +216,21 @@ function recordRatings(ctx: ScenarioContext, { carIdx, driver }: ClosingCarEnter
     {
       license: isLicenseSaid ? { licenseClass, safetyRatingHundredths } : undefined,
       irating: ctx.vars[IRATING_VAR] ? (irating ?? undefined) : undefined,
+      class: classAhead ?? undefined,
     },
     ctx.now,
   );
 }
 
+/** Forgets that the line about this offer said the class. */
+function takeBackClass(offer: ClosingCarEntered): void {
+  if (classSaidFor.get(offer.carIdx) === offer) classSaidFor.delete(offer.carIdx);
+}
+
 /** Registers what the closing-car script may name. Runs before the contracts are defined. */
 export function registerClosingCarVocabulary(
-  engine: Pick<IScenarioEngine, "defineVar">,
-  deps: Pick<ClosingCarDeps, "getRoadNeighbors" | "getIratingEnabled">,
+  engine: Pick<IScenarioEngine, "defineVar" | "defineCase">,
+  deps: Pick<ClosingCarDeps, "getRoadNeighbors" | "getCalloutEnabled">,
 ): void {
   const driverOf = (ctx: ScenarioContext): DriverRating | null => offerOf(ctx)?.driver ?? null;
 
@@ -196,9 +262,29 @@ export function registerClosingCarVocabulary(
 
   engine.defineVar(
     IRATING_VAR,
-    (ctx) => (deps.getIratingEnabled() ? iratingRef(driverOf(ctx)) : null),
+    (ctx) => (deps.getCalloutEnabled("irating") ? iratingRef(driverOf(ctx)) : null),
     'The driver\'s iRating to the nearest hundred as one whole phrase, drawn from the irating group and named in hundreds: irating/6 is "iRating six hundred.", irating/44 is "iRating four point four K.", irating/100 is "iRating ten K." and irating/over-100 anything above. Nothing when the driver list has none or you have switched the iRating off, so keep it in an optional clause.',
     { draws: IRATING_DRAWS },
+  );
+
+  engine.defineCase(
+    CLASS_AHEAD_CASE,
+    (ctx) => {
+      const offer = offerOf(ctx);
+      const place = offer && placeOf(offer, deps.getRoadNeighbors());
+      const classAhead = offer && place && classAheadOf(offer, place, deps);
+
+      // For `recordLine`: what this fire says, dropped with an optional clause that is.
+      ctx.vars[CLASS_AHEAD_CASE] = classAhead;
+
+      return classAhead ?? "none";
+    },
+    {
+      slower: "You are catching a car of a slower class.",
+      faster: "You are catching a car of a faster class.",
+      none: "Anything else: a car behind you, one of your own class, one you are not catching, or one whose class was already said. Say which car it is with closingCar.side.",
+    },
+    "Whether the car ahead is of a slower or a faster class than yours, by the reference lap times of the two classes. Read live at speak time, and once until the car has been away. With Slower or faster class ahead switched off it is always none.",
   );
 }
 
@@ -207,37 +293,61 @@ function isWorthRating({ isOwnClass }: ClosingCarEntered, side: GapSide, isClosi
   return isOwnClass || (side === "ahead" && isClosing);
 }
 
-type ClosingCarLine = "readout" | "warning";
+type ClosingCarLine = "readout" | "warning" | "class";
+
+/**
+ * The one line to say about the offered car at `place`, null for none. Every
+ * contract asks this, so two of them never speak for one offer.
+ */
+function lineDue(
+  offer: ClosingCarEntered,
+  place: LivePlace,
+  deps: Pick<ClosingCarDeps, "getCalloutEnabled">,
+): ClosingCarLine | null {
+  const { carIdx, approachId, driver } = offer;
+  const introduction = driver && (isWarnedAbout(driver) ? "warning" : "readout");
+  const introducedBy = introducedFor.get(carIdx);
+
+  // The bus asks the contracts one after another, and an introduction may take
+  // the radio in between: the offer is still that line's.
+  if (introducedBy === offer) return introduction;
+
+  const isIntroduced = introducedBy?.approachId === approachId;
+
+  if (introduction && !isIntroduced && deps.getCalloutEnabled(introduction)) {
+    return isWorthRating(offer, place.side, place.isClosing) ? introduction : null;
+  }
+
+  return classAheadOf(offer, place, deps) ? "class" : null;
+}
+
+const DESCRIPTIONS: Record<ClosingCarLine, string> = {
+  readout:
+    "In a race, the nearest car on the road is within two seconds, its driver rated 1.95 or more: your own class on either side, another class only ahead while you catch it; once until it has been away.",
+  warning:
+    "In a race, the nearest car on the road is within two seconds, its driver rated below 1.95: your own class on either side, another class only ahead while you catch it; once until it has been away.",
+  class:
+    "In a race, you are catching a car of another class, now within two seconds ahead, and neither closing-car line has said or will say its class; once until it has been away.",
+};
 
 function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): ScenarioContract {
-  const isReadout = line === "readout";
-
-  /** Whether the line is this car's: not yet introduced, and this line's to say. */
-  const isDue = (offer: ClosingCarEntered): boolean =>
-    introducedApproach.get(offer.carIdx) !== offer.approachId &&
-    offer.driver !== null &&
-    isWarnedAbout(offer.driver) !== isReadout;
-
   return {
     id: `pit-crew.closing-car-${line}`,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
-    weight: isReadout ? WEIGHT.CHATTER : WARNING_WEIGHT,
+    weight: line === "warning" ? WARNING_WEIGHT : WEIGHT.CHATTER,
     interrupt: false,
     queueable: true,
     maxQueueWaitMs: CLOSING_CAR_MAX_QUEUE_WAIT_MS,
-    description: isReadout
-      ? "In a race, the nearest car on the road is within two seconds, its driver rated 1.95 or more: your own class on either side, another class only ahead while you catch it; once until it has been away."
-      : "In a race, the nearest car on the road is within two seconds, its driver rated below 1.95: your own class on either side, another class only ahead while you catch it; once until it has been away.",
+    description: DESCRIPTIONS[line],
     when: {
       event: "closingCar.entered",
       where: (e) => {
         const offer = (e as SimEventOf<"closingCar.entered">).data;
 
         return (
-          isDue(offer) &&
-          isWorthRating(offer, offer.side, offer.isClosing) &&
+          lineDue(offer, offer, deps) === line &&
           momentAllows(deps) &&
           isRaceSession(deps.getSessionClass()) &&
           isLiveOnTrack(e.telemetry as TelemetryData | null)
@@ -246,24 +356,20 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
     },
     speakGate: {
       description:
-        "The car is still nearest on a side where it is worth a rating, in the same approach, with no caution, finish or incident since; speaking it marks the car as introduced for this approach.",
+        "The line is still the one to say about the car where it is now, in the same approach, with no caution, finish or incident since; speaking it marks what it says as said for this approach.",
       admit: (ctx) => {
         const offer = offerOf(ctx);
 
         // An imperative fire has no car to check or to remember.
         if (offer === null) return true;
 
-        const neighbors = deps.getRoadNeighbors();
-        const side = sideOf(offer, neighbors);
+        const place = placeOf(offer, deps.getRoadNeighbors());
 
-        if (side === null || !isDue(offer) || !momentAllows(deps)) return false;
+        if (place === null || !momentAllows(deps) || lineDue(offer, place, deps) !== line) return false;
 
-        const isClosing = neighbors ? neighbors[side]?.trend === "closing" : offer.isClosing;
+        if (line !== "class") introducedFor.set(offer.carIdx, offer);
 
-        if (!isWorthRating(offer, side, isClosing)) return false;
-
-        introducedApproach.set(offer.carIdx, offer.approachId);
-        recordRatings(ctx, offer);
+        recordLine(ctx, line, offer);
 
         return true;
       },
@@ -275,23 +381,33 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         if (wasHeard) keepSaid(ctx.event);
 
         const neighbors = deps.getRoadNeighbors();
-        const side = sideOf(offer, neighbors);
+        const place = placeOf(offer, neighbors);
 
-        // The driver heard the line begin, so a gap that only holds meanwhile does not end it.
-        const isBack =
-          side !== null && momentAllows(deps) && isWorthRating(offer, side, neighbors?.[side]?.trend !== "opening");
+        if (place === null || !momentAllows(deps)) return false;
 
-        // It is said again from the start, so this is when the ratings are heard.
-        if (isBack) recordRatings(ctx, offer);
+        // The driver heard an introduction begin, so a gap that only holds
+        // meanwhile does not end it. The class is nothing but the catching.
+        const isStillTrue =
+          line === "class"
+            ? classAheadOf(offer, place, deps) !== null
+            : isWorthRating(offer, place.side, neighbors?.[place.side]?.trend !== "opening");
 
-        return isBack;
+        if (!isStillTrue) return false;
+
+        // It is said again from the start, so this is when its facts are heard,
+        // and the class may be none of them any more.
+        if (!wasHeard) takeBackClass(offer);
+
+        recordLine(ctx, line, offer);
+
+        return true;
       },
       release: (event) => {
         const offer = offerOf({ event });
 
         if (offer === null) return;
 
-        // Which of the ratings the driver heard is unknown, so none counts as told.
+        // Which of the facts the driver heard is unknown, so none counts as told.
         takeBackSaid(event);
 
         const neighbors = deps.getRoadNeighbors();
@@ -300,31 +416,44 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         // on either side: that was its introduction. With nobody measured (`null`) it may still be there.
         if (neighbors && sideOf(offer, neighbors) === null) return;
 
+        takeBackClass(offer);
+
         // The claim may be a newer approach's by now.
-        if (introducedApproach.get(offer.carIdx) === offer.approachId) introducedApproach.delete(offer.carIdx);
+        if (introducedFor.get(offer.carIdx) === offer) introducedFor.delete(offer.carIdx);
       },
     },
   };
 }
 
-/** The two contracts, one per opt-in, over the live reads. */
+/** The three contracts, one per opt-in, over the live reads. */
 export function buildClosingCarContracts(deps: ClosingCarDeps): readonly ScenarioContract[] {
-  return [closingCarContract("readout", deps), closingCarContract("warning", deps)];
+  return (["readout", "warning", "class"] as const).map((line) => closingCarContract(line, deps));
 }
 
-/** The family's opt-in ids (`@iracedeck/callout-settings`); `irating` is a clause of both lines, not a line. */
+/** The family's opt-in ids (`@iracedeck/callout-settings`); `irating` is a clause of the introductions, not a line. */
 export type ClosingCarCalloutId = CalloutIdOf<typeof CLOSING_CAR_CALLOUTS>;
 
-export const CLOSING_CAR_SCENARIO_IDS = ["pit-crew.closing-car-readout", "pit-crew.closing-car-warning"] as const;
+export const CLOSING_CAR_SCENARIO_IDS = [
+  "pit-crew.closing-car-readout",
+  "pit-crew.closing-car-warning",
+  "pit-crew.closing-car-class",
+] as const;
 
 export const SCENARIO_ID_TO_CLOSING_CAR_ID: Record<(typeof CLOSING_CAR_SCENARIO_IDS)[number], ClosingCarCalloutId> = {
   "pit-crew.closing-car-readout": "readout",
   "pit-crew.closing-car-warning": "warning",
+  "pit-crew.closing-car-class": "classAhead",
 };
 
 /** The pools the bundled script addresses by name; the rest are {@link CLOSING_CAR_DRAWS}. */
 export const CLOSING_CAR_CLIP_SOURCES: readonly VarDraw[] = [
   ...drawsOf("closing-car", ["careful"]),
+  ...drawsOf(DRIVER_RATING_GROUP, [
+    "slower-car-ahead",
+    "faster-car-ahead",
+    "slower-car-ahead-alone",
+    "faster-car-ahead-alone",
+  ]),
 ];
 
 /** Every pool the family's vars draw from. */
