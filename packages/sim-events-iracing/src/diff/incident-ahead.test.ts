@@ -42,7 +42,12 @@ const MARKERS: CornerMarker[] = [
 type Car = { m: number; speed: number; surface: number };
 
 /** A state that has run up to now, its first wait long over. */
-const settled = (): IncidentAheadState => ({ ...createIncidentAheadState(), notBefore: 0, lastTickAt: time });
+const settled = (): IncidentAheadState => ({
+  ...createIncidentAheadState(),
+  notBefore: 0,
+  lastTickAt: time,
+  finish: { over: false, playerPct: null, at: time },
+});
 
 let slice: IncidentAheadState;
 let motion: TrafficArrivalState;
@@ -663,6 +668,42 @@ describe("diffIncidentAhead: when it stays silent", () => {
     ({ slice, motion, cars, time } = before);
     telemetry = { SessionState: SessionState.Checkered };
     expect(run(8)).toMatchObject([{ carIdx: 1, carCount: 1 }]);
+  });
+
+  it("takes the player's place crossing the line as their finish, before the lap count says so", () => {
+    telemetry = { SessionState: SessionState.Checkered };
+    cars[PLAYER]!.m = 4800;
+    car(1, 5400, 0);
+    // One further round, for the cool-down lap.
+    car(2, 7500, 0);
+    expect(run(60)).toEqual([]);
+  });
+
+  it("knows the player finished during a replay view, or can't tell after a long one", () => {
+    cars[PLAYER]!.m = 4700;
+    run(1);
+    telemetry = { SessionState: SessionState.Checkered };
+    time += 20;
+    motion = resetTrafficArrivalMotion(motion);
+    cars[PLAYER]!.m = 5300;
+    car(1, 6500, 0);
+    expect(run(15)).toEqual([]);
+
+    slice = { ...settled(), finish: { over: false, playerPct: 0.5, at: time - 90 } };
+    cars[PLAYER]!.m = 8000;
+    car(1, 9000, 0);
+    expect(run(10)).toEqual([]);
+  });
+
+  it("stays silent when the plugin connects under the chequered flag, and calls again in the next race", () => {
+    slice = createIncidentAheadState();
+    telemetry = { SessionState: SessionState.Checkered };
+    car(1, 1900, 0);
+    cars[PLAYER]!.speed = 10;
+    expect(run(15)).toEqual([]);
+
+    telemetry = {};
+    expect(run(INCIDENT_GETAWAY_S + INCIDENT_CONFIRM_S + 1)).toHaveLength(1);
   });
 
   it("lets a standing start get away, and publishes the car that stalled", () => {

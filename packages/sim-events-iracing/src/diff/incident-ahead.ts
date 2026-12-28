@@ -53,7 +53,10 @@
  * whole field at the leader's finish, and the player races on to their own, so
  * incidents are still called. Only those before the line: the player's race
  * ends there, and the cars that finished before them slow down and park just
- * beyond it.
+ * beyond it. The crossing is also read here from the player's place on the
+ * lap ({@link followFinish}): the lap count can step a tick later, and it is
+ * lost in a replay view. A connect, or a gap over {@link INCIDENT_GAP_KEEP_S},
+ * under the flag can't tell whether the player has finished, and stays silent.
  *
  * **The wait.** For {@link INCIDENT_GETAWAY_S} after a green slowness does not
  * count, so a standing start is no incident while a stalled car still becomes
@@ -178,18 +181,22 @@ export function diffIncidentAhead(
 
   if (state === undefined || state === SessionState.Invalid) return;
 
+  const over = followFinish(slice, telemetry, context, now);
+
   // The flags beside the phase: on a tick whose caution step failed, the phase is the last tick's.
   const caution =
     hasFlag(telemetry.SessionFlags, Flags.Caution) || hasFlag(telemetry.SessionFlags, Flags.CautionWaving);
 
   if (isPreGreen(telemetry) || context.underCaution || caution) {
-    Object.assign(slice, createIncidentAheadState(), { notBefore: now + INCIDENT_GETAWAY_S, lastTickAt: now });
+    forget(slice);
+    slice.notBefore = now + INCIDENT_GETAWAY_S;
+    slice.lastTickAt = now;
 
     return;
   }
 
-  if (!context.othersOnTheRoad || context.finished) {
-    Object.assign(slice, createIncidentAheadState());
+  if (!context.othersOnTheRoad || over) {
+    forget(slice);
 
     return;
   }
@@ -208,11 +215,39 @@ export function diffIncidentAhead(
   publishInRange(slice, incidents, telemetry, context, now, trackLengthMeters, emit, logger);
 }
 
+/** Forgets everything but the player's finish. */
+function forget(slice: IncidentAheadState): void {
+  Object.assign(slice, createIncidentAheadState(), { finish: slice.finish });
+}
+
+/**
+ * Whether the session is over for the player: the caller says so, or they have
+ * crossed the line since the session turned chequered. Stays true until the
+ * session is no longer chequered.
+ */
+function followFinish(
+  slice: IncidentAheadState,
+  telemetry: TelemetryData,
+  { finished, playerCarIdx }: IncidentAheadContext,
+  now: number,
+): boolean {
+  const last = slice.finish;
+  const pct = normalizeLapPosition((telemetry.CarIdxLapDistPct as number[] | undefined)?.[playerCarIdx]);
+  // From the lap's end to its start; a car that rolls back over the line goes the other way.
+  const crossed = pct !== null && last.playerPct !== null && last.playerPct - pct > 0.5;
+  const unknown = last.at === null || now < last.at || now - last.at > INCIDENT_GAP_KEEP_S;
+  const over = finished || (isPostRace(telemetry) && (last.over || crossed || unknown));
+
+  slice.finish = { over, playerPct: pct ?? last.playerPct, at: now };
+
+  return over;
+}
+
 /** Takes up again after a connect or a gap in the ticks (module header, "The wait"). */
 function bridgeGap(slice: IncidentAheadState, now: number): void {
   const gap = slice.lastTickAt === null ? null : now - slice.lastTickAt;
 
-  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) Object.assign(slice, createIncidentAheadState());
+  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) forget(slice);
 
   if (gap === null || gap < 0 || gap > INCIDENT_UNREAD_GRACE_S) {
     slice.slow = {};
