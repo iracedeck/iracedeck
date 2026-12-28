@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   carInWorld,
+  carLapPosition,
   findNearestCarOnTrack,
   forwardGapMeters,
   LAP_FRACTION_LINE_TOLERANCE,
@@ -604,5 +605,26 @@ describe("forwardGapMeters", () => {
     expect(forwardGapMeters(field, 0, 1, 0)).toBeNull();
     expect(forwardGapMeters(field, 0, 1, null)).toBeNull();
     expect(forwardGapMeters(field, 0, 1, Number.NaN)).toBeNull();
+  });
+});
+
+describe("carLapPosition", () => {
+  const field = makeTelemetry(0, [
+    { idx: 0, laps: 1, dist: 0.25 },
+    { idx: 1, laps: 1, dist: -0.00004 },
+    { idx: 2, laps: 1, dist: 0.5, trackSurface: TrkLoc.NotInWorld },
+  ]) as unknown as TelemetryData;
+
+  it("gives a car's place round the lap, a hair below zero just short of the line", () => {
+    expect(carLapPosition(field, 0)).toBe(0.25);
+    expect(carLapPosition(field, 1)).toBeCloseTo(0.99996);
+  });
+
+  it("is null for a car that is not in the world, an empty slot, and a tick with no lap distances", () => {
+    expect(carLapPosition(field, 2)).toBeNull();
+    expect(carLapPosition(field, 9)).toBeNull();
+    expect(carLapPosition(field, -1)).toBeNull();
+    expect(carLapPosition({} as TelemetryData, 0)).toBeNull();
+    expect(carLapPosition(null, 0)).toBeNull();
   });
 });

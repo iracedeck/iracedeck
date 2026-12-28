@@ -945,6 +945,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
+      '@iracedeck/race-model':
+        specifier: workspace:*
+        version: link:../race-model
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -1348,6 +1351,9 @@ importers:
       '@iracedeck/race-engineer-wiring':
         specifier: workspace:*
         version: link:../race-engineer-wiring
+      '@iracedeck/race-model':
+        specifier: workspace:*
+        version: link:../race-model
       '@iracedeck/settings':
         specifier: workspace:*
         version: link:../settings

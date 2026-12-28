@@ -53,6 +53,17 @@ export {
   updateLapRateChain,
 } from "./lap-rate.js";
 export {
+  createLeaderCatchState,
+  forwardDistanceMeters,
+  LEADER_CATCH_DISTANCE_M,
+  type LeaderCatch,
+  type LeaderCatchPositions,
+  type LeaderCatchState,
+  type LeaderCatchWindowInput,
+  readLeaderCatch,
+  stepLeaderCatchWindow,
+} from "./leader-catch.js";
+export {
   GAP_ETA_LEADER_CRAWL_MPS,
   GAP_RATE_WINDOW_S,
   type GapReadingInput,
