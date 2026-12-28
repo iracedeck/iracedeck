@@ -79,7 +79,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572 and #1172.
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
 - `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): refines #933 with #1127's pattern; the numbered branch is required.
-- `1113-approaching-traffic-on-a-rejoin-and.md` — **Traffic on a rejoin and at pit exit** (#1113): a class-consistent arrival model, bands that alert rather than instruct, sentence pools; the rejoin half is behind a dev flag.
+- `1113-approaching-traffic-on-a-rejoin-and.md` — **Traffic on a rejoin and at pit exit** (#1113): a class-consistent arrival model, bands that alert rather than instruct, sentence pools; the rejoin half is behind a dev flag; extended by #1999.
 - `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): no number that is only a guess; a follow-up tied to its first call by id; refined by #1199.
 - `1199-closing-car-safety-rating.md` — **Closing car's rating** (#1199): refines #1119 — offered until heard, remembered by approach id; the side read live.
 
@@ -132,7 +132,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 ## Scheduling and delivery: weights, interrupts, the queue and speak-time gates
 
-- `651-interpreter-scheduled-imperative-engine-exclusive-focus.md` — **Spotter engine + focus floor** (#651): an imperative engine the interpreter schedules, a focus floor held while a car is alongside; `pool:` clips since #1718; refined by #867.
+- `651-interpreter-scheduled-imperative-engine-exclusive-focus.md` — **Spotter engine + focus floor** (#651): an imperative engine the interpreter schedules, a focus floor held while a car is alongside; `pool:` clips since #1718; refined by #867, extended by #1999.
 - `652-weighted-interpreter-scheduling.md` — **Weighted scheduling** (#652): a tunable `weight` with named bands, `interrupt` / `queueable` instead of priority/preempt, a focus weight floor; pending slot replaced by #1185; refined by #867.
 - `867-proximity-weight-band.md` — **PROXIMITY weight band** (#867): refines #651/#652 — a band above CRITICAL for a call that must always be heard, urgency split across two scenarios of one engine; extended by #923.
 - `646-terse-time-sensitive-callout-that-must.md` — **SUPERSEDED: count-in vs readback** (#646): superseded by #758, which reversed the pairing; only `queueable: false` on the count-in survives — do not copy its weights.
@@ -141,6 +141,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1185-a-bounded-queue-replaces-the-one.md` — **Bounded queue** (#1185, #1288): replaces #652's pending slot — replacement by `supersedeGroup`, not weight, a max wait, a clear on session change; lists the groups in use; refined by #1681.
 - `1681-a-cut-line-keeps-its-due.md` — **A cut line keeps its due time** (#1681): refines #1185/#758 — one clock for expiry, order and cap; an expired newcomer refused; `dropWhenCut` for a summary that must not replay.
 - `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale.
+- `1999-hold-routine-lines-before-a-coming-call.md` — **Lines held before a coming call** (#1999): extends #651/#1113 — a neutral "it is near" event, a kind of bus hold with a limit, exceptions through `passes`.
 
 ## Code-owned audio: SFX cues, key presses and acknowledgments
 
