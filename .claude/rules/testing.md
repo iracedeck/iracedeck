@@ -1,3 +1,16 @@
+---
+paths:
+  - "**/*.test.*"
+  - "vitest.config.ts"
+  - "test-setup.ts"
+  - "scripts/test-package.mjs"
+  - "scripts/build-for-tests*"
+  - "scripts/lib/git-fixture*"
+  - "scripts/lib/work-count*"
+  - "scripts/lib/probe-lock*"
+  - "scripts/lib/typecheck-probe*"
+---
+
 # Testing Conventions
 
 - All new code must include unit tests. Use Vitest with `describe`/`it`/`expect`.

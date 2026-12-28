@@ -14,7 +14,7 @@ paths:
 
 # Changelog — composition, fold and format
 
-How the changelog fragments become release notes, for whoever edits the files that read or write them. When to add a fragment and how to write one is `@.claude/rules/changelog.md`, which every session loads; this file holds the pipeline behind it (moved out of it in #1465 to keep the always-loaded set inside its budget).
+How the changelog fragments become release notes, for whoever edits the files that read or write them. When to add a fragment and how to write one is `@.claude/rules/changelog.md`; this file holds the pipeline behind it (moved out of it in #1465 to keep the always-loaded set inside its budget).
 
 ## How the fragments are read
 
@@ -36,7 +36,7 @@ Nobody dates a section by hand. On a **stable** version, release-it's `before:bu
 - **`pnpm release:dry`** prints the section and the fragments it would delete, and writes nothing.
 - **The screenshot capture follows the bump** (#1536): the `after:bump` hook (`scripts/release-capture.mjs`) rebuilds the Stream Deck plugin and captures the Settings window, What's New showing the folded section, into the same commit. A stable release therefore needs a Chromium browser and the native toolchain, since the bumped version rebuilds `iracing-native` and `audio-native`; an MSVC `LNK1318` abort means restore and rerun (`website-screenshots.md`).
 
-Fragments travel with their code, so whatever a branch holds at its stable bump are that release's notes; back-merges are in `@.claude/rules/build-and-commit.md`.
+Fragments travel with their code, so whatever a branch holds at its stable bump are that release's notes; back-merges are in the `release` skill.
 
 ## `changelog.json` is a build artifact
 

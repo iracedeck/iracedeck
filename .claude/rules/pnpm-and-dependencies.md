@@ -11,7 +11,7 @@ paths:
 
 # pnpm and dependencies
 
-The pinned pnpm version, its settings and the dependency build-script decisions, for whoever adds or bumps a dependency or touches a workflow's pnpm setup. The summary is under *Build* in `@.claude/rules/build-and-commit.md`; this file was moved out of it in #1658 to keep the always-loaded set inside its budget.
+The pinned pnpm version, its settings and the dependency build-script decisions, for whoever adds or bumps a dependency or touches a workflow's pnpm setup. The summary is under *Commands* in `@.claude/rules/build-and-commit.md`; this file was moved out of it in #1658 to keep the always-loaded set inside its budget.
 
 ## Dependency build scripts
 
