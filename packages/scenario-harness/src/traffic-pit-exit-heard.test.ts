@@ -107,6 +107,24 @@ describe("what the pit-exit traffic buttons are heard to say (issue #1113)", () 
     expect(heard()).toEqual(["flags/meatball", "traffic/pit-exit-clear"]);
   });
 
+  it("traffic-pit-exit-approaching keeps a routine line back until traffic-pit-exit-ended (#1999)", () => {
+    const { event: near } = shortcutOf("traffic-pit-exit-approaching");
+    const { event: over } = shortcutOf("traffic-pit-exit-ended");
+    const routine = shortcutOf("opponent-pit-behind");
+
+    if (near === undefined || over === undefined || routine.event === undefined) throw new Error("no event to publish");
+
+    boot("race");
+    publish(near);
+    publish(routine.event, routine.data);
+    vi.advanceTimersByTime(5000);
+    expect(heard()).toEqual([]);
+
+    publish(over);
+    vi.advanceTimersByTime(5000);
+    expect(heard().length).toBeGreaterThan(0);
+  });
+
   it.each(["traffic-pit-exit-traffic", "traffic-pit-exit-clear", "traffic-pit-exit-merge"])(
     "%s is heard again on a second press, the car handed back to the circuit in between",
     (id) => {

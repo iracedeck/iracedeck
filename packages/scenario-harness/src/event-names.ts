@@ -173,6 +173,12 @@ export const EVENT_TEMPLATES = [
     },
   },
   {
+    name: "traffic.pitExitApproaching",
+    description:
+      "Seven seconds short of the end of pit road on the way out of the pits, or past it already (issue #1999) — once per exit; routine Race Engineer lines wait from here until traffic.pitExitEnded, 20 s at most; no callout; empty payload",
+    data: {} satisfies SimEventMap["traffic.pitExitApproaching"]["data"],
+  },
+  {
     name: "traffic.pitExit",
     description:
       'Leaving the pits, whether a car reaches the exit blend when you do (issue #1113) — first 3 s short of the end of pit road, or as you leave a stall nearer the end than that (or past it already when the landmarks arrive late); again only when a different verdict holds for two evaluations in a row before the end of the blend, and never after the merge warning ("Watch for cars.", traffic.pitExitMerge) — verdict: clear / traffic; seconds: the nearest car\'s arrival relative to yours (negative before), not spoken',

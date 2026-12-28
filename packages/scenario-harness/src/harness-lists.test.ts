@@ -95,14 +95,17 @@ const SETUP_PRESS_FIRST: Readonly<Record<string, string>> = {
  * Events a catalog engine consumes directly rather than through a contract's
  * `event`: `radar.changed` feeds the radar and spotter engines (whose
  * spotter contracts carry no event), the two `pitSpeeding` edges open and
- * close the pit-speeding engine's tick loop, and `carControl.limiterToggled`
- * plays the limiter cue engine's beep (#1272).
+ * close the pit-speeding engine's tick loop, `carControl.limiterToggled`
+ * plays the limiter cue engine's beep (#1272), and the two
+ * `traffic.pitExit*` edges take and lift the call-hold engine's hold (#1999).
  */
 const ENGINE_EVENTS: readonly SimEventName[] = [
   "radar.changed",
   "pitSpeeding.started",
   "pitSpeeding.ended",
   "carControl.limiterToggled",
+  "traffic.pitExitApproaching",
+  "traffic.pitExitEnded",
 ];
 
 /**
