@@ -69,7 +69,7 @@ export type OpponentStanding = {
 
 /** What one step is given. */
 export type OpponentPitInput = {
-  /** When the positions were read (session time, s); null = the sim gave no time, so the clock stands still. */
+  /** When the positions were read (session time, s); null = the sim gave no time, so the clock stands still; before the first one nothing is called. */
   readonly sessionTime: number | null;
   /** Null = the places are not known on this step: no entries, and those still to be judged wait. */
   readonly places: OpponentPitPlaces | null;
@@ -106,6 +106,9 @@ export function stepOpponentPit(
   // Before anything below can throw, so that a throw retries this step's entries.
   const { entries, blinked } = settleEntries(slice, input, isOpen);
   const now = followClock(slice, input.sessionTime);
+
+  // No time to open a window at yet: the entries wait for the first one.
+  if (now === null) return [];
 
   pruneWindow(slice, now);
 
@@ -163,11 +166,11 @@ function settleEntries(
   return { entries, blinked };
 }
 
-/** This step's time on a clock that never runs back: when the sim's does, every window ends. */
-function followClock(slice: OpponentPitState, sessionTime: number | null): number {
-  const now = sessionTime ?? slice.readAt ?? 0;
+/** This step's time on a clock that never runs back: when the sim's does, every window ends. Null = no time has been given yet. */
+function followClock(slice: OpponentPitState, sessionTime: number | null): number | null {
+  const now = sessionTime ?? slice.readAt;
 
-  if (slice.readAt !== null && now < slice.readAt) {
+  if (now !== null && slice.readAt !== null && now < slice.readAt) {
     slice.lastAheadAt = [];
     slice.carCooldownUntil = [];
     slice.recentEntries = [];

@@ -106,6 +106,16 @@ describe("stepOpponentPit", () => {
     expect(relations(step(100 + OPPONENT_PIT_CAR_COOLDOWN_S, [2]))).toEqual(["ahead"]);
   });
 
+  it("keeps an entry from before the first time until there is one", () => {
+    const inLane = POSITIONS.map((_, idx) => (idx === 2 ? ("pitLane" as const) : ("circuit" as const)));
+
+    expect(step(null, [2])).toEqual([]);
+    expect(slice).toMatchObject({ readAt: null, recentEntries: [], pendingEdges: [2] });
+    expect(relations(step(4000, [], { places: { current: inLane, previous: inLane, confirmed: [] } }))).toEqual([
+      "ahead",
+    ]);
+  });
+
   it("ends every window when the clock goes back", () => {
     step(100, [2]);
     step(101, [4]);
