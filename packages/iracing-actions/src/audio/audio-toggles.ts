@@ -26,6 +26,7 @@
  */
 import {
   getScenarioEngine,
+  HOLDS_FOR_A_COMING_CALL,
   isAudioScenariosInitialized,
   type PlayClipsResult,
   type PlayClipsWhenBusy,
@@ -157,7 +158,9 @@ export type VoiceLineOptions = { whenBusy: PlayClipsWhenBusy; onComplete?: () =>
  * callouts instead of playing over them; `whenBusy` says what happens on a bus
  * that is not free (`"skip"`: nothing; `"interrupt"`: it cuts what is not
  * heavier than NORMAL, and a cut callout comes back after it), and the answer
- * is the engine's. `id` names the fire in the log and must name no registered
+ * is the engine's. The driver asked for the line, so the hold that keeps
+ * routine callouts back before a pit-exit call does not hold it (issue
+ * #1999); the spotter's does. `id` names the fire in the log and must name no registered
  * contract — use a namespace no contract uses (`toggle.<clip>`).
  *
  * With the engine not initialised there is nothing to arbitrate with, so the
@@ -182,7 +185,11 @@ export function playVoiceLine(id: string, paths: readonly string[], options: Voi
     return "playing";
   }
 
-  return getScenarioEngine().playClips(id, paths, { weight: WEIGHT.NORMAL, ...options });
+  return getScenarioEngine().playClips(id, paths, {
+    weight: WEIGHT.NORMAL,
+    passes: HOLDS_FOR_A_COMING_CALL,
+    ...options,
+  });
 }
 
 /**

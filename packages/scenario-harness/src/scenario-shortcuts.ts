@@ -5342,6 +5342,26 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     telemetrySequence: LEAVING_THE_PITS,
     teardownSequence: backFromThePits("pit-exit-merge"),
   },
+  // The hold on the way out of the pits (issue #1999), its two ends apart so
+  // any routine line's button can be pressed in between.
+  {
+    id: "traffic-pit-exit-approaching",
+    category: "Traffic",
+    label: "Pit exit near (lines wait)",
+    description:
+      "Seven seconds before the end of pit road: routine lines wait from now on, for the pit exit call. Says nothing itself. Press it, then a routine line such as an opponent pitting: it is not heard until you press Pit exit over, or 20 seconds have gone by. A line that waits past its own limit (8 s for most) is dropped. A flag, a pit speeding warning and a Session Info readout are heard at once.",
+    event: "traffic.pitExitApproaching",
+    data: {},
+  },
+  {
+    id: "traffic-pit-exit-ended",
+    category: "Traffic",
+    label: "Pit exit over",
+    description:
+      "You are back on the circuit: a routine line that waited for the pit exit plays now, if it is still fresh. Says nothing itself.",
+    event: "traffic.pitExitEnded",
+    data: {},
+  },
   // `traffic.fasterClassClosing` directly (issue #1119): which car is called,
   // and when, is the translator's and is tested there on a two-class field.
   {
