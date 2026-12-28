@@ -16,7 +16,7 @@ import {
 import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSimEventsIracing, initializeSimEventsIracing } from "./translator.js";
+import { _resetSimEventsIracing, initializeSimEventsIracing, isPlayerSessionOver } from "./translator.js";
 
 const TRACK_M = 6210;
 const DT = 0.25;
@@ -151,6 +151,7 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
       expect(published).toHaveLength(0);
       drive(6, 16, chequered);
       expect(published).toMatchObject([{ carIdx: 1 }]);
+      expect(isPlayerSessionOver()).toBe(false);
     });
 
     it("is not published for a car past the line, nor once the player has crossed it", () => {
@@ -160,6 +161,7 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
       drive(0, 1);
       drive(1, 24, chequered);
       expect(published).toEqual([]);
+      expect(isPlayerSessionOver()).toBe(true);
     });
 
     it.each([
@@ -171,6 +173,7 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
       drive(0, 6);
       drive(6, 16, { SessionState: state, SessionFlags: Flags.Checkered });
       expect(published).toEqual([]);
+      expect(isPlayerSessionOver()).toBe(true);
     });
   });
 

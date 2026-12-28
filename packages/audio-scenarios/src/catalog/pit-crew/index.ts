@@ -1235,6 +1235,11 @@ export type PitCrewDeps = {
   // answer before its first tick or with no translator, which the check
   // reads as not in the pit lane, as it read missing telemetry before.
   getPlayerInPitLane?: () => boolean | null;
+  // Whether the session is over for the player (#2114): in a race from their
+  // own finish on, not the leader's, elsewhere once it is chequered. The
+  // incident ahead speak gate reads it. Default `() => false`, the
+  // translator's own answer with no translator.
+  getPlayerSessionOver?: () => boolean;
   // Whether the player's car is in its pit stall on the latest tick (#1742):
   // the translator's one reading of `PlayerCarInPitStall`, which the pit
   // limiter's missing-limiter speak gate asks in place of the raw telemetry
@@ -1316,6 +1321,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getDamageRepairNeeded: () => null,
   getPlayerFinalLapStarted: () => null,
   getPlayerInPitLane: () => null,
+  getPlayerSessionOver: () => false,
   getPlayerInPitStall: () => null,
   getOvalTrack: () => null,
   getSectorComparison: () => null,

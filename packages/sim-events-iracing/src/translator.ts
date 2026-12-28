@@ -1439,6 +1439,19 @@ export function isRaceFinished(): boolean {
 }
 
 /**
+ * Whether the session is over for the player (issue #2114): in a race from
+ * their own crossing under the chequered flag on, not from the leader's
+ * finish, and in any other session once it is chequered. The answer the
+ * incident ahead step settled on the latest live tick, so its spoken call
+ * ends where its detection does. Known on the crossing tick, up to seconds
+ * before {@link isRaceFinished}, and `true` after a connect under the
+ * chequered flag, which can't tell. `false` with no translator.
+ */
+export function isPlayerSessionOver(): boolean {
+  return instance?.state.incidentAhead.finish.over ?? false;
+}
+
+/**
  * Whether `finish` (`state.raceFinish`) records the player's chequered flag
  * in the session `sessionNum` names (the tick's `SessionNum`): a finish
  * recorded in another session never answers for this one. Shared by

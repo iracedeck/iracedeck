@@ -36,14 +36,13 @@
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, INCIDENT_AHEAD_CALLOUTS } from "@iracedeck/callout-settings";
-import { INCIDENT_AHEAD_MIN_SECONDS, type SessionClass, type SimEventOf } from "@iracedeck/event-bus";
-import { isPostRace, isYellowFlagActive, SessionState, TrkLoc } from "@iracedeck/iracing-sdk";
+import { INCIDENT_AHEAD_MIN_SECONDS, type SimEventOf } from "@iracedeck/event-bus";
+import { isPostRace, isYellowFlagActive, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
-import { isRaceSession } from "./race-start.js";
 
 export type IncidentAheadCalloutId = CalloutIdOf<typeof INCIDENT_AHEAD_CALLOUTS>;
 
@@ -52,9 +51,8 @@ export type IncidentAheadDeps = {
   getLatestTelemetry: () => TelemetryData | null;
   /** Whether the player is in the pit lane, `null` when that is not known. */
   getPlayerInPitLane: () => boolean | null;
-  /** Whether the player has finished the race, `race.finished` latched (#569). */
-  getRaceFinishedFired: () => boolean;
-  getSessionClass: () => SessionClass | null;
+  /** Whether the session is over for the player: in a race from their own finish on, not the leader's (#2114). */
+  getPlayerSessionOver: () => boolean;
 };
 
 type IncidentAheadData = SimEventOf<"incidentAhead.raised">["data"];
@@ -124,11 +122,10 @@ function isTooClose(
 
 /**
  * Whether the place lies past the line at which the player's race ends: the
- * leader has finished, and the place was over the line from the player when
- * the call was raised. Read from there, as the player may have finished since.
+ * leader has finished, and the place is over the line from the player.
  */
-function isPastTheFlag(raised: TelemetryData | null, now: TelemetryData | null, place: unknown): boolean {
-  const player = raised?.LapDistPct ?? now?.LapDistPct;
+function isPastTheFlag(now: TelemetryData | null, place: unknown): boolean {
+  const player = now?.LapDistPct;
 
   return isPostRace(now) && typeof player === "number" && typeof place === "number" && place >= 0 && place < player;
 }
@@ -156,12 +153,7 @@ export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps
   const telemetry = deps.getLatestTelemetry();
   const data = incidentData(ctx);
 
-  // In a race the chequered state is the leader's finish; the player races on to their own.
-  const over = isRaceSession(deps.getSessionClass())
-    ? deps.getRaceFinishedFired() || telemetry?.SessionState === SessionState.CoolDown
-    : isPostRace(telemetry);
-
-  if (isYellowFlagActive(telemetry) || over || deps.getPlayerInPitLane() === true) return false;
+  if (isYellowFlagActive(telemetry) || deps.getPlayerSessionOver() || deps.getPlayerInPitLane() === true) return false;
 
   if (data === null) return true;
 
@@ -170,7 +162,7 @@ export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps
 
   return (
     !isGone(data, telemetry) &&
-    !isPastTheFlag(raised, telemetry, place) &&
+    !isPastTheFlag(telemetry, place) &&
     !isBehind(telemetry?.LapDistPct, place) &&
     !isTooClose(data, raised, telemetry, place)
   );

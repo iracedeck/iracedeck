@@ -9,7 +9,7 @@ import shawnScript from "@iracedeck/audio-assets/voice/shawn/callouts.json" with
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import type { CalloutScript } from "@iracedeck/callout-script";
-import type { IEventBus, SessionClass, SimEventName, SimEventOf } from "@iracedeck/event-bus";
+import type { IEventBus, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import { Flags, SessionState, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -75,18 +75,14 @@ function tick(player: number, car: number, SessionFlags = 0): TelemetryData {
   return { LapDistPct: player, CarIdxLapDistPct, SessionFlags } as unknown as TelemetryData;
 }
 
-const RACE = { category: "race", soloQualifying: false } as SessionClass;
-
 const depsAt = (
   telemetry: TelemetryData | null,
   inPitLane: boolean | null = null,
-  raceFinished = false,
-  sessionClass: SessionClass | null = RACE,
+  sessionOver = false,
 ): IncidentAheadDeps => ({
   getLatestTelemetry: () => telemetry,
   getPlayerInPitLane: () => inPitLane,
-  getRaceFinishedFired: () => raceFinished,
-  getSessionClass: () => sessionClass,
+  getPlayerSessionOver: () => sessionOver,
 });
 
 describe("the incident-ahead contract", () => {
@@ -153,39 +149,22 @@ describe("incidentStillAhead", () => {
     expect(incidentStillAhead(ctxOf(incidentEvent()), depsAt(ahead, true))).toBe(false);
   });
 
-  it("goes on after the leader's finish, until the player's own or the cool-down (issue #2114)", () => {
-    const at = (state: SessionState): TelemetryData => ({ ...tick(0.2, 0.3), SessionState: state }) as TelemetryData;
-    const finished = (state: SessionState): boolean =>
-      incidentStillAhead(ctxOf(incidentEvent()), depsAt(at(state), false, true));
+  it("goes on after the leader's finish, until the session is over for the player (issue #2114)", () => {
+    const now = { ...tick(0.2, 0.3), SessionState: SessionState.Checkered } as TelemetryData;
 
-    expect(admits(at(SessionState.Racing))).toBe(true);
-    expect(admits(at(SessionState.Checkered))).toBe(true);
-    expect(finished(SessionState.Checkered)).toBe(false);
-    expect(admits(at(SessionState.CoolDown))).toBe(false);
+    expect(admits(now)).toBe(true);
+    expect(incidentStillAhead(ctxOf(incidentEvent()), depsAt(now, false, true))).toBe(false);
   });
 
   it("drops a waiting call about a place past the line once the leader has finished", () => {
-    const raised = { ...incidentEvent(), telemetry: tick(0.95, 0.04) } as IncidentEvent;
+    const raised = { ...incidentEvent(), telemetry: tick(0.95, 0.08) } as IncidentEvent;
     const at = (player: number, state: SessionState): TelemetryData =>
-      ({ ...tick(player, 0.04), SessionState: state }) as TelemetryData;
+      ({ ...tick(player, 0.08), SessionState: state }) as TelemetryData;
 
     expect(admits(at(0.96, SessionState.Racing), raised)).toBe(true);
     expect(admits(at(0.96, SessionState.Checkered), raised)).toBe(false);
-    // The player has finished too, and the lap has not been counted yet.
-    expect(admits(at(0.001, SessionState.Checkered), raised)).toBe(false);
-  });
-
-  it("ends with the session where there is no race to finish", () => {
-    const at = (state: SessionState): TelemetryData => ({ ...tick(0.2, 0.3), SessionState: state }) as TelemetryData;
-
-    for (const category of ["practice", "qualifying"] as const) {
-      const session = { category, soloQualifying: false } as SessionClass;
-      const heard = (state: SessionState): boolean =>
-        incidentStillAhead(ctxOf(incidentEvent()), depsAt(at(state), false, false, session));
-
-      expect(heard(SessionState.Racing)).toBe(true);
-      expect(heard(SessionState.Checkered)).toBe(false);
-    }
+    // The player crossed first and has one more lap: the place is on it.
+    expect(admits(at(0.01, SessionState.Checkered), raised)).toBe(true);
   });
 
   it("refuses when the only car there was towed or reached the pits, not while others may still stand there", () => {
@@ -242,8 +221,7 @@ describe("registerIncidentAheadVocabulary", () => {
       {
         getLatestTelemetry: () => telemetry,
         getPlayerInPitLane: () => null,
-        getRaceFinishedFired: () => false,
-        getSessionClass: () => RACE,
+        getPlayerSessionOver: () => false,
       },
     );
   });
@@ -348,8 +326,7 @@ describe.each([
     const deps = {
       getLatestTelemetry: () => telemetry,
       getPlayerInPitLane: () => null,
-      getRaceFinishedFired: () => false,
-      getSessionClass: () => RACE,
+      getPlayerSessionOver: () => false,
     };
 
     registerIncidentAheadVocabulary(engine, deps);

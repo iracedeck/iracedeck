@@ -53,7 +53,7 @@ describe("buildPitCrewDeps", () => {
   it("builds all 41 dependencies, so none falls back to DEFAULT_DEPS", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(Object.keys(built)).toHaveLength(41);
+    expect(Object.keys(built)).toHaveLength(42);
 
     for (const [key, value] of Object.entries(built)) expect(value, key).toBeDefined();
   });
@@ -206,6 +206,16 @@ describe("buildPitCrewDeps", () => {
 
     vi.mocked(sim.isPlayerInPitLane).mockReturnValue(null);
     expect(built.getPlayerInPitLane()).toBeNull();
+  });
+
+  it("routes whether the session is over for the player to its SimRuntime member, read live (#2114)", () => {
+    const sim = fakeSim({ isPlayerSessionOver: vi.fn(() => false) });
+    const built = buildPitCrewDeps(fakeDeps({ sim }), noCaches);
+
+    expect(built.getPlayerSessionOver()).toBe(false);
+
+    vi.mocked(sim.isPlayerSessionOver).mockReturnValue(true);
+    expect(built.getPlayerSessionOver(), "read on every call, not captured").toBe(true);
   });
 
   it("routes the oval-track read to its SimRuntime member, read live (#934)", () => {
