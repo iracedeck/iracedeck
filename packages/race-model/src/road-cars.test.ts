@@ -132,6 +132,22 @@ describe("stepRoadCars", () => {
     expect(field.slice.cars[1]!.farSince).not.toBe(0);
   });
 
+  it.each([
+    ["far", 14, 5],
+    ["near", 1, 20],
+  ])("does not count the time a car was missing as a %s reading that held", (_, bad, usual) => {
+    // One bad reading on each side of a blink of 0.2 s.
+    const at: CarAt = (t) => {
+      if (t > 30.01 && t < 30.19) return null;
+
+      return { behind: t > 29.99 && t < 30.21 ? bad : usual };
+    };
+    const field = new Field([at], 60).run(0, 29.95);
+    const id = field.approach(1);
+
+    expect(field.run(29.95 + 1 / 60, 60).approach(1)).toBe(id);
+  });
+
   it("measures an absence afresh on a clock that went back, not as one without end", () => {
     const field = new Field([(t) => (t > 30 || t < 10.3 ? null : { behind: 5 })], 10).run(11, 30.2);
     const id = field.approach(1);

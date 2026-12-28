@@ -33,8 +33,8 @@
  *
  * **What must hold, holds for a time** ({@link GAP_STABLE_SECONDS}), as a gap
  * must before a call may use it. A hole in the readings
- * ({@link GAP_READING_MAX_STEP_S}) starts it again, and so does a clock that
- * went back, which ends every window open then.
+ * ({@link GAP_READING_MAX_STEP_S}) starts it again, and so do a tick on which
+ * the pair is not measured and a clock that went back.
  */
 import { GAP_READING_MAX_STEP_S, GAP_STABLE_SECONDS } from "./gap-stability.js";
 import { classifyTrendChain, GAP_CHECKPOINT_STEP, resetTrendChain, updateTrendChain } from "./gap-trend.js";
@@ -194,8 +194,7 @@ function followClock(slice: RoadCarsState, sessionTime: number): void {
   for (const car of slice.cars) {
     if (car === undefined) continue;
 
-    car.nearer = null;
-    car.farSince = null;
+    restartHolds(car);
 
     if (wentBack && car.absentSince !== null) car.absentSince = sessionTime;
   }
@@ -318,6 +317,9 @@ function measureCar(
   const playerReading = cars[playerCarIdx];
 
   if (!isPlaced(reading) || player === null) {
+    // Nothing says a gap held while it was not read.
+    restartHolds(car);
+
     // The player on the road without progress is only not measured: what is
     // remembered stands (a racing line over the pit approach, #1728).
     if (isPlaced(reading) && isPlaced(playerReading) && !playerReading.onPitRoad) {
@@ -417,6 +419,12 @@ function followApproach(car: RoadCarMemory, gapSeconds: number | null, input: Ro
   car.farSince = far ? (car.farSince ?? input.sessionTime) : null;
 
   if (hasHeld(car.farSince, input.sessionTime)) endApproach(car, input);
+}
+
+/** Ends what was holding, near and far: the next reading starts again. */
+function restartHolds(car: RoadCarMemory): void {
+  car.nearer = null;
+  car.farSince = null;
 }
 
 /** Whether something that began at `since` has lasted as long as a gap must hold. */
