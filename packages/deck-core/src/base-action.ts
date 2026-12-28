@@ -1017,6 +1017,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
   private logFailedSend(contextId: string, sent: Promise<unknown>): void {
     sent.catch((err: unknown) => {
+      this.simViews.noteUnsent(contextId);
       this.logger.debug(`Sending the image of context ${contextId} failed: ${String(err)}`);
     });
   }

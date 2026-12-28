@@ -21,8 +21,8 @@ import {
 } from "./sim-commander.js";
 
 const dispatcher = vi.hoisted(() => ({
-  tap: vi.fn<(key: string) => Promise<boolean>>(),
-  hold: vi.fn<(id: string, key: string) => Promise<boolean>>(),
+  tap: vi.fn<(key: string, isStillWanted: () => boolean) => Promise<boolean>>(),
+  hold: vi.fn<(id: string, key: string, isStillWanted: () => boolean) => Promise<boolean>>(),
   release: vi.fn<(id: string) => Promise<void>>(),
   isConfigured: vi.fn<(key: string) => boolean>(),
 }));
@@ -80,7 +80,7 @@ describe("createRoutedCommander", () => {
 
     expect(await commander.send(UP, { origin })).toBe("sent");
     expect(await commander.send(UP, { origin, steps: 3 })).toBe("sent");
-    expect(dispatcher.tap.mock.calls).toEqual([[UP], [UP], [UP], [UP]]);
+    expect(dispatcher.tap.mock.calls.map(([binding]) => binding)).toEqual([UP, UP, UP, UP]);
     expect(order).toEqual(["down", "up", "down", "up", "down", "up", "down", "up"]);
   });
 
@@ -94,19 +94,21 @@ describe("createRoutedCommander", () => {
   it("asks before every step whether it is still wanted", async () => {
     const isStillWanted = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
 
+    // Asked by the dispatcher, whose wait for a role may be long.
+    dispatcher.tap.mockImplementation(async (_binding, isWanted) => isWanted());
+    dispatcher.hold.mockImplementation(async (_id, _binding, isWanted) => isWanted());
+
     expect(await commander.send(UP, { origin, steps: 3, isStillWanted })).toBe("sent");
-    expect(dispatcher.tap).toHaveBeenCalledTimes(1);
+    expect(dispatcher.tap).toHaveBeenCalledTimes(2);
     expect(await commander.send(UP, { origin, isStillWanted: () => false })).toBe("not-sent");
     expect(await commander.send(UP, { origin, press: "hold", isStillWanted: () => false })).toBe("not-sent");
-    expect(dispatcher.tap).toHaveBeenCalledTimes(1);
-    expect(dispatcher.hold).not.toHaveBeenCalled();
   });
 
   it("holds a binding for the key, and releases that key's", async () => {
     expect(await commander.send(UP, { origin, press: "hold" })).toBe("sent");
     await commander.release("key-1");
 
-    expect(dispatcher.hold).toHaveBeenCalledWith("key-1", UP);
+    expect(dispatcher.hold).toHaveBeenCalledWith("key-1", UP, expect.any(Function));
     expect(dispatcher.release).toHaveBeenCalledWith("key-1");
   });
 
@@ -150,16 +152,46 @@ describe("createRoutedCommander", () => {
     });
 
     it("ends when the key is let go before the start has gone out", async () => {
-      let start = (_hold: unknown): void => {};
+      let start: ((hold: unknown) => void) | undefined;
       const api = held(() => new Promise((resolve) => (start = resolve)));
       const sent = api.send(UP, { origin, press: "hold" });
       const released = api.release("key-1");
 
-      await Promise.resolve();
-      start({ release });
+      await vi.waitFor(() => expect(start).toBeDefined());
+      start!({ release });
       await Promise.all([sent, released]);
 
       expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends before the next one of the key starts, let go in between or not", async () => {
+      const order: string[] = [];
+      let count = 0;
+      const api = held(async () => {
+        const name = ++count;
+
+        await Promise.resolve();
+        order.push(`start ${name}`);
+
+        return { release: () => void order.push(`end ${name}`) };
+      });
+      const press = () => api.send(UP, { origin, press: "hold" });
+
+      await Promise.all([press(), api.release("key-1"), press(), press(), api.release("key-1")]);
+
+      expect(order).toEqual(["start 1", "end 1", "start 2", "end 2", "start 3", "end 3"]);
+    });
+
+    it("is ended by the next release when one failed", async () => {
+      const api = held(() => ({ release }));
+
+      release.mockRejectedValueOnce(new Error("busy"));
+      await api.send(UP, { origin, press: "hold" });
+      await api.release("key-1");
+      await api.release("key-1");
+      await api.release("key-1");
+
+      expect(release).toHaveBeenCalledTimes(2);
     });
 
     it("has nothing to end when it did not start", async () => {

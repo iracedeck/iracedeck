@@ -156,6 +156,8 @@ export class NotedState<State extends object> {
       getOwnPropertyDescriptor: (shell, key) => {
         this.requireOpen();
 
+        if (typeof key === "string") this.note([...path, key], "has");
+
         if (typeof key !== "string" || !Object.hasOwn(original, key)) return undefined;
 
         // A list's length is its shell's own fixed property, so it must be answered as one.

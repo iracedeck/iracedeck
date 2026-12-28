@@ -47,7 +47,11 @@ export interface DialLook {
   readonly bindingMissing: boolean;
 }
 
-/** What {@link SimView.onState} may change: what the action itself remembers for this key. */
+/**
+ * What {@link SimView.onState} may change: what the action itself remembers for
+ * this key. It may be kept, for a timer that ends a flash: once the key has
+ * gone or has new settings it does nothing.
+ */
 export interface LocalHandle<Local> {
   readonly contextId: string;
   /** What is remembered now; `undefined` until something is. */
@@ -106,6 +110,9 @@ export interface SimViewsOptions {
   readonly show: (contextId: string, image: string) => void;
 }
 
+/** What can fail apart from the rest of a view. */
+type ViewPart = "settings" | "onState" | "drawing";
+
 /** One key or dial on a device. */
 interface OpenView {
   readonly contextId: string;
@@ -118,14 +125,16 @@ interface OpenView {
   /** What `onState` read last, and the state it ran on. */
   watched: NotedState<SimState> | null;
   watchedState: SimState | null;
-  /** What was drawn last; `null` until something was. */
+  /** What was drawn last; `null` until something was, and while whatever comes next has to be. */
   drawn: { readonly shown: unknown; readonly look: KeyLook | DialLook } | null;
-  /** Whether the next drawing goes out even if it shows the same. */
-  mustDraw: boolean;
+  /** Whether the device refused the last image, so that the next change of the state sends one again. */
+  isUnsent: boolean;
   /** While `true` a drawing is coming anyway, so a change in `local` asks for none of its own. */
   isSettling: boolean;
-  /** Whether the last run failed, so that one that keeps failing warns once. */
-  hasFailed: boolean;
+  /** The parts whose last run failed, so that one that keeps failing warns once. */
+  readonly failed: Set<ViewPart>;
+  /** Another object for every appearance and for new settings: what was handed out before then is void. */
+  era: object;
 }
 
 export class SimViews {
@@ -158,9 +167,10 @@ export class SimViews {
       watched: null,
       watchedState: null,
       drawn: null,
-      mustDraw: false,
+      isUnsent: false,
       isSettling: false,
-      hasFailed: false,
+      failed: new Set(),
+      era: {},
     };
 
     this.views.set(contextId, view);
@@ -191,6 +201,7 @@ export class SimViews {
     if (!view) return null;
 
     view.local = undefined;
+    view.era = {};
 
     return this.takeSettings(view, stored);
   }
@@ -206,7 +217,7 @@ export class SimViews {
   redraw(contextId: string): string | null {
     const view = this.views.get(contextId);
 
-    return view ? this.draw(view, "always") : null;
+    return view ? this.drawAfresh(view) : null;
   }
 
   /** The same within the limit on drawing, sent as a change of the state's is. */
@@ -215,8 +226,18 @@ export class SimViews {
 
     if (!view) return;
 
-    view.mustDraw = true;
+    view.drawn = null;
     this.schedule(view);
+  }
+
+  /** The image last drawn never reached the device. */
+  noteUnsent(contextId: string): void {
+    const view = this.views.get(contextId);
+
+    if (!view) return;
+
+    view.drawn = null;
+    view.isUnsent = true;
   }
 
   /** Something the look depends on may have changed outside the state: checks it within the limit on drawing. */
@@ -247,17 +268,18 @@ export class SimViews {
 
     try {
       view.settings = view.surface.view.readSettings(stored);
+      view.failed.delete("settings");
 
       const state = getSimState();
 
       this.runOnState(view, state, state);
     } catch (error) {
-      this.reportFailure(view, error);
+      this.reportFailure(view, "settings", error);
     } finally {
       view.isSettling = false;
     }
 
-    return this.draw(view, "always");
+    return this.drawAfresh(view);
   }
 
   /** After a change of the state. */
@@ -267,7 +289,7 @@ export class SimViews {
     for (const view of [...this.views.values()]) {
       if (view.watched && !view.watched.isSameIn(state)) this.runOnState(view, state, view.watchedState);
 
-      if (!view.viewed?.isSameIn(state)) this.schedule(view);
+      if (view.isUnsent || !view.viewed?.isSameIn(state)) this.schedule(view);
     }
   }
 
@@ -276,7 +298,7 @@ export class SimViews {
   }
 
   private showIfChanged(view: OpenView): void {
-    const image = this.draw(view, view.mustDraw ? "always" : "if-changed");
+    const image = this.draw(view);
 
     if (image !== null) this.options.show(view.contextId, image);
   }
@@ -286,6 +308,8 @@ export class SimViews {
 
     if (!definition.onState) return;
 
+    const { era } = view;
+    const isCurrent = (): boolean => this.views.get(view.contextId) === view && view.era === era;
     const now = new NotedState(state);
     const previous = previousState === state ? now : new NotedState(previousState);
 
@@ -293,12 +317,15 @@ export class SimViews {
       definition.onState(now.reading, previous.reading, view.settings, {
         contextId: view.contextId,
         get local() {
-          return view.local;
+          return isCurrent() ? view.local : undefined;
         },
-        setLocal: (next) => this.setLocal(view.contextId, next),
+        setLocal: (next) => {
+          if (isCurrent()) this.setLocal(view.contextId, next);
+        },
       });
+      view.failed.delete("onState");
     } catch (error) {
-      this.reportFailure(view, error);
+      this.reportFailure(view, "onState", error);
     } finally {
       now.close();
       previous.close();
@@ -311,11 +338,18 @@ export class SimViews {
     }
   }
 
+  /** The image whatever has changed, now or, if it can't be drawn now, the next time it can. */
+  private drawAfresh(view: OpenView): string | null {
+    view.drawn = null;
+
+    return this.draw(view);
+  }
+
   /** The image, or `null` when nothing it shows has changed or it can't be drawn. */
-  private draw(view: OpenView, when: "always" | "if-changed"): string | null {
+  private draw(view: OpenView): string | null {
     const noted = new NotedState(getSimState());
 
-    if (when === "always") view.mustDraw = false;
+    view.isUnsent = false;
 
     try {
       const { surface, settings } = view;
@@ -324,7 +358,11 @@ export class SimViews {
 
       if (look === null) return null;
 
-      if (when === "if-changed" && view.drawn && isDeepStrictEqual(view.drawn, { shown, look })) return null;
+      if (view.drawn && isDeepStrictEqual(view.drawn, { shown, look })) {
+        view.failed.delete("drawing");
+
+        return null;
+      }
 
       const image =
         surface.kind === "key"
@@ -332,11 +370,11 @@ export class SimViews {
           : surface.view.draw(shown, settings, look as DialLook);
 
       view.drawn = { shown, look };
-      view.hasFailed = false;
+      view.failed.delete("drawing");
 
       return image;
     } catch (error) {
-      this.reportFailure(view, error);
+      this.reportFailure(view, "drawing", error);
 
       return null;
     }
@@ -378,15 +416,15 @@ export class SimViews {
     };
   }
 
-  private reportFailure(view: OpenView, error: unknown): void {
+  private reportFailure(view: OpenView, part: ViewPart, error: unknown): void {
     const line = `Drawing context ${view.contextId} failed: ${String(error)}`;
 
-    if (view.hasFailed) {
+    if (view.failed.has(part)) {
       this.options.logger().debug(line);
     } else {
       this.options.logger().warn(line);
     }
 
-    view.hasFailed = true;
+    view.failed.add(part);
   }
 }

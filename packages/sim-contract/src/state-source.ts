@@ -63,7 +63,7 @@ interface GroupReading {
 
 /** Freezes a value with every list and object in it. */
 function freezeAll<Value>(value: Value): Value {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (typeof value === "object" && value !== null) {
     Object.values(Object.freeze(value)).forEach(freezeAll);
   }
 

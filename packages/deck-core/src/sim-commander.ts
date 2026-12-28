@@ -80,17 +80,17 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     const { origin, press = "tap", steps = 1, isStillWanted = () => true } = options;
 
     if (press === "hold") {
-      if (!isStillWanted()) return "not-sent";
+      const isSent = await getBindingDispatcher().hold(origin.contextId, binding, isStillWanted);
 
-      return (await getBindingDispatcher().hold(origin.contextId, binding)) ? "sent" : "not-sent";
+      return isSent ? "sent" : "not-sent";
     }
 
     let sent = 0;
 
     // Each tap waits for the one before it, so they arrive as that many
     // presses; one that is no longer wanted ends the run.
-    for (let step = 0; step < steps && isStillWanted(); step++) {
-      if (!(await getBindingDispatcher().tap(binding))) break;
+    for (let step = 0; step < steps; step++) {
+      if (!(await getBindingDispatcher().tap(binding, isStillWanted))) break;
 
       sent++;
     }
@@ -98,37 +98,57 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     return sent > 0 ? "sent" : "not-sent";
   };
 
-  /** What each key or dial holds through a sender, a start still under way included. */
-  const holds = new Map<string, Set<Promise<SendOutcome | StartedHold>>>();
+  /** What each key or dial holds through a sender. */
+  const held = new Map<string, StartedHold>();
+  /** The last of each key's or dial's holds and releases, which wait for each other. */
+  const turns = new Map<string, Promise<unknown>>();
 
-  const sendByCode = async (sender: IntentSender, options: SendOptions): Promise<SendOutcome> => {
-    // Kept before it has answered, so that a release in the meantime waits for
-    // it and ends it. One that is no hold after all, or failed, is dropped.
-    const answer = Promise.resolve(options).then(sender);
-    const { contextId } = options.origin;
-    const held = holds.get(contextId) ?? new Set();
+  /** Runs `work` once every earlier hold and release of the context has finished. */
+  const inTurn = async <Result>(contextId: string, work: () => Promise<Result>): Promise<Result> => {
+    const turn = (turns.get(contextId) ?? Promise.resolve()).then(work, work);
 
-    if (options.press === "hold") holds.set(contextId, held.add(answer));
-
-    let outcome: SendOutcome | StartedHold = "not-sent";
+    turns.set(contextId, turn);
 
     try {
-      outcome = await answer;
+      return await turn;
     } finally {
-      if (typeof outcome === "string") held.delete(answer);
+      if (turns.get(contextId) === turn) turns.delete(contextId);
     }
-
-    return typeof outcome === "string" ? outcome : "sent";
   };
 
-  const endHold = async (answer: Promise<SendOutcome | StartedHold>): Promise<void> => {
-    try {
-      const outcome = await answer;
+  /** Ends what the context holds. One that can't be ended is kept, for the next release to try again. */
+  const endHold = async (contextId: string): Promise<void> => {
+    const hold = held.get(contextId);
 
-      if (typeof outcome !== "string") await outcome.release();
+    if (!hold) return;
+
+    try {
+      await hold.release();
+      held.delete(contextId);
     } catch (error) {
       logger.warn(`Ending a hold failed: ${String(error)}`);
     }
+  };
+
+  const sendByCode = async (sender: IntentSender, options: SendOptions): Promise<SendOutcome> => {
+    const { contextId } = options.origin;
+    const send = async (): Promise<SendOutcome> => {
+      const answer = await sender(options);
+
+      if (typeof answer === "string") return answer;
+
+      held.set(contextId, answer);
+
+      return "sent";
+    };
+
+    if (options.press !== "hold") return send();
+
+    return inTurn(contextId, async () => {
+      await endHold(contextId);
+
+      return send();
+    });
   };
 
   return {
@@ -149,10 +169,10 @@ export function createRoutedCommander<Table extends SimRouteTable>(
       }
     },
     release: async (contextId) => {
-      const held = [...(holds.get(contextId) ?? [])];
-
-      holds.delete(contextId);
-      await Promise.all([getBindingDispatcher().release(contextId), ...held.map(endHold)]);
+      await Promise.all([
+        getBindingDispatcher().release(contextId),
+        inTurn(contextId, () => endHold(contextId)),
+      ]);
     },
   };
 }

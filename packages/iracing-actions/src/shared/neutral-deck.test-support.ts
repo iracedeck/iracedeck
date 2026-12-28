@@ -49,7 +49,7 @@ export class NeutralDeck {
     if (options.version) initPluginConfig({ version: options.version, platform: "stream-deck" });
 
     initializeBindingDispatcher();
-    vi.spyOn(getBindingDispatcher(), "tap").mockImplementation(deck.tap);
+    vi.spyOn(getBindingDispatcher(), "tap").mockImplementation((binding) => deck.tap(binding));
     initGlobalSettings(
       { onDidReceiveGlobalSettings: () => {}, getGlobalSettings: () => {}, setGlobalSettings: () => {} },
       silentLogger,

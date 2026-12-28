@@ -64,6 +64,13 @@ describe("NotedState", () => {
     expect(noted(read).isSameIn(sample(changes))).toBe(isSame);
   });
 
+  it("notes a key looked for on its own, there or not", () => {
+    const looked = noted((ird) => Object.hasOwn(ird.extra, "b"));
+
+    expect(looked.isSameIn(sample({ extra: { a: 2 } }))).toBe(true);
+    expect(looked.isSameIn(sample({ extra: { a: 1, b: 2 } }))).toBe(false);
+  });
+
   it("notes whether there was a state at all, whatever was read", () => {
     expect(noted(() => {}).isSameIn(null)).toBe(false);
     expect(noted(() => {}, null).isSameIn(sample())).toBe(false);

@@ -406,6 +406,82 @@ describe("a view that goes wrong", () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("too high"));
   });
 
+  it("draws new settings it could not draw at first, even when they show the same", async () => {
+    const key = device("a");
+    const action = new ViewAction(
+      {
+        key: {
+          ...keyView,
+          view: (ird) => {
+            if (ird!.car.tractionControl1! > 5) throw new Error("too high");
+
+            return { value: 1 };
+          },
+        },
+      },
+      spyLogger(),
+    );
+
+    await appear(action, key, { slot: 1 });
+    await update({ tractionControl1: 6 });
+    await receive(action, key, { slot: 2 });
+    await vi.advanceTimersByTimeAsync(200);
+    key.images.length = 0;
+
+    await update({ tractionControl1: 5 });
+    expect(key.images).toHaveLength(1);
+  });
+
+  it("sends an image the device refused again with the next update", async () => {
+    const key = device("a");
+    const action = new ViewAction();
+
+    vi.spyOn(key.context, "setImage").mockRejectedValueOnce(new Error("socket closed"));
+    await appear(action, key);
+    expect(key.images).toHaveLength(0);
+
+    for (let tick = 0; tick < 3; tick++) await update({ tractionControl1: 5, tractionControl2: tick });
+
+    await vi.advanceTimersByTimeAsync(200);
+    expect(key.images.map(shownOf)).toEqual([{ value: 5 }]);
+  });
+
+  it("warns once of an onState that keeps failing while the key draws, and of a drawing that fails after", async () => {
+    const logger = spyLogger();
+    const key = device("a");
+    const action = new ViewAction(
+      {
+        key: {
+          ...keyView,
+          view: (ird) => {
+            const value = ird!.car.tractionControl1!;
+
+            if (value > 8) throw new Error("too high");
+
+            return { value };
+          },
+          onState: (ird) => {
+            throw new Error(`no flash for ${ird!.car.tractionControl1}`);
+          },
+        },
+      },
+      logger,
+    );
+
+    await appear(action, key);
+
+    for (const value of [6, 7, 8]) {
+      await vi.advanceTimersByTimeAsync(200);
+      await update({ tractionControl1: value });
+    }
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(200);
+    await update({ tractionControl1: 9 });
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+  });
+
   it("fails one that keeps its ird, rather than let it draw from values nobody noted", async () => {
     const logger = spyLogger();
     const key = device("a");
@@ -460,6 +536,25 @@ describe("onState", () => {
 
     expect(flash).toHaveBeenCalledTimes(3);
     expect(key.images.map(shownOf)).toEqual([{}, { local: "NEW a" }]);
+  });
+
+  it("may keep its handle for a timer, which does nothing once the key has new settings or has come back", async () => {
+    const key = device("a");
+    const handles: LocalHandle<string>[] = [];
+    const action = watching((_ird, _previous, _settings, at) => {
+      handles.push(at);
+      at.setLocal("NEW");
+    });
+
+    await appear(action, key);
+    await receive(action, key, {});
+    handles[0].setLocal("late");
+    expect([handles[0].local, handles[1].local]).toEqual([undefined, "NEW"]);
+
+    await action.onWillDisappear(eventOf(key.context, {}));
+    await appear(action, key);
+    handles[1].setLocal("late");
+    expect([handles[1].local, handles[2].local]).toEqual([undefined, "NEW"]);
   });
 
   it("gets the same state twice when the key appears and for new settings, and draws that once", async () => {

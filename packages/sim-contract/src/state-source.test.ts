@@ -108,7 +108,8 @@ describe("createSimStateSource", () => {
   it("freezes a list and an object in a group too", () => {
     const { source, readCar } = fakeSim();
 
-    readCar.mockReturnValue({ wheels: [{ wear: 1 }] } as unknown as CarState);
+    // The outer one frozen already, as a shared "nothing" may be.
+    readCar.mockReturnValue(Object.freeze({ wheels: [{ wear: 1 }] }) as unknown as CarState);
 
     const { wheels } = source.current()!.car as unknown as { wheels: object[] };
 
