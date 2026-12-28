@@ -1923,8 +1923,12 @@ export type IncidentAheadState = {
 /** Whether the player has crossed the line under the chequered flag, and what a crossing is seen by. */
 export type IncidentAheadFinish = {
   over: boolean;
-  /** The player's lap fraction when it was last read; `null` before that. */
+  /** Whether the session was chequered at the last tick. */
+  chequered: boolean;
+  /** The player's lap fraction at the last tick; `null` when it could not be read. */
   playerPct: number | null;
+  /** The player's `LapCompleted` at the last tick; `null` when it could not be read. */
+  lap: number | null;
   /** `SessionTime` of the last tick; `null` before the first. */
   at: number | null;
 };
@@ -1938,7 +1942,7 @@ export function createIncidentAheadState(): IncidentAheadState {
     calledCorners: [],
     notBefore: null,
     lastTickAt: null,
-    finish: { over: false, playerPct: null, at: null },
+    finish: { over: false, chequered: false, playerPct: null, lap: null, at: null },
   };
 }
 

@@ -46,7 +46,7 @@ const settled = (): IncidentAheadState => ({
   ...createIncidentAheadState(),
   notBefore: 0,
   lastTickAt: time,
-  finish: { over: false, playerPct: null, at: time },
+  finish: { over: false, chequered: false, playerPct: null, lap: 0, at: time },
 });
 
 let slice: IncidentAheadState;
@@ -85,6 +85,7 @@ function run(seconds: number): Array<IncidentAhead & { at: number }> {
       SessionTime: time,
       SessionState: SessionState.Racing,
       SessionFlags: 0,
+      LapCompleted: Math.floor(cars[PLAYER]!.m / TRACK_M),
       IsOnTrack: true,
       Speed: cars[PLAYER]!.speed,
       CarIdxLapDistPct: Array.from(cars, (c) => (c ? (((c.m / TRACK_M) % 1) + 1) % 1 : -1)),
@@ -671,7 +672,7 @@ describe("diffIncidentAhead: when it stays silent", () => {
   });
 
   it("takes the player's place crossing the line as their finish, before the lap count says so", () => {
-    telemetry = { SessionState: SessionState.Checkered };
+    telemetry = { SessionState: SessionState.Checkered, LapCompleted: 0 };
     cars[PLAYER]!.m = 4800;
     car(1, 5400, 0);
     // One further round, for the cool-down lap.
@@ -679,20 +680,40 @@ describe("diffIncidentAhead: when it stays silent", () => {
     expect(run(60)).toEqual([]);
   });
 
-  it("knows the player finished during a replay view, or can't tell after a long one", () => {
-    cars[PLAYER]!.m = 4700;
-    run(1);
+  it.each([
+    ["finished during a replay view, half a lap or more ago too", 4000, 7000, 0],
+    ["was still on the last lap when a replay view ended", 1000, 2000, 1],
+  ])("knows the player %s", (_what, before, after, calls) => {
     telemetry = { SessionState: SessionState.Checkered };
-    time += 20;
+    cars[PLAYER]!.m = before;
+    run(1);
+    time += 40;
     motion = resetTrafficArrivalMotion(motion);
-    cars[PLAYER]!.m = 5300;
-    car(1, 6500, 0);
-    expect(run(15)).toEqual([]);
+    cars[PLAYER]!.m = after;
+    car(1, after + 1200, 0);
+    expect(run(15)).toHaveLength(calls);
+  });
 
-    slice = { ...settled(), finish: { over: false, playerPct: 0.5, at: time - 90 } };
-    cars[PLAYER]!.m = 8000;
-    car(1, 9000, 0);
-    expect(run(10)).toEqual([]);
+  it("does not take a reset to the pits, or a crossing as the flag came out, for the finish", () => {
+    cars[PLAYER]!.m = 4990;
+    run(DT);
+    telemetry = { SessionState: SessionState.Checkered };
+    run(1);
+    expect(slice.finish.over).toBe(false);
+
+    cars[PLAYER]!.m = 9500;
+    run(1);
+    // Put in a stall just past the line, a tick out of the world first or not.
+    context = { playerInPits: true };
+    telemetry = { ...telemetry, LapCompleted: 1 };
+    cars[PLAYER] = { m: 5100, speed: 0, surface: TrkLoc.InPitStall };
+    run(1);
+    expect(slice.finish.over).toBe(false);
+
+    context = {};
+    car(PLAYER, 5400);
+    car(1, 6300, 0);
+    expect(run(8)).toHaveLength(1);
   });
 
   it("stays silent when the plugin connects under the chequered flag, and calls again in the next race", () => {

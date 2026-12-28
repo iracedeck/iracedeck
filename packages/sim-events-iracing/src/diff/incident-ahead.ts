@@ -54,9 +54,9 @@
  * incidents are still called. Only those before the line: the player's race
  * ends there, and the cars that finished before them slow down and park just
  * beyond it. The crossing is also read here from the player's place on the
- * lap ({@link followFinish}): the lap count can step a tick later, and it is
- * lost in a replay view. A connect, or a gap over {@link INCIDENT_GAP_KEEP_S},
- * under the flag can't tell whether the player has finished, and stays silent.
+ * lap ({@link followFinish}): the lap count can step a tick later, and the
+ * caller loses a finish made during a replay view. A connect under the flag
+ * can't tell whether the player has finished, and stays silent.
  *
  * **The wait.** For {@link INCIDENT_GETAWAY_S} after a green slowness does not
  * count, so a standing start is no incident while a stalled car still becomes
@@ -224,21 +224,29 @@ function forget(slice: IncidentAheadState): void {
  * Whether the session is over for the player: the caller says so, or they have
  * crossed the line since the session turned chequered. Stays true until the
  * session is no longer chequered.
+ *
+ * From tick to tick a crossing is the lap fraction falling from the lap's end
+ * to its start; one on the tick the flag came out predates it, and a car put
+ * in the pits has not crossed. Over a gap only the lap count tells: unchanged,
+ * the player has not finished; otherwise they may have, and it counts as over.
  */
 function followFinish(
   slice: IncidentAheadState,
   telemetry: TelemetryData,
-  { finished, playerCarIdx }: IncidentAheadContext,
+  { finished, playerCarIdx, playerInPits }: IncidentAheadContext,
   now: number,
 ): boolean {
   const last = slice.finish;
+  const chequered = isPostRace(telemetry);
   const pct = normalizeLapPosition((telemetry.CarIdxLapDistPct as number[] | undefined)?.[playerCarIdx]);
-  // From the lap's end to its start; a car that rolls back over the line goes the other way.
-  const crossed = pct !== null && last.playerPct !== null && last.playerPct - pct > 0.5;
-  const unknown = last.at === null || now < last.at || now - last.at > INCIDENT_GAP_KEEP_S;
-  const over = finished || (isPostRace(telemetry) && (last.over || crossed || unknown));
+  const lap = isFiniteNumber(telemetry.LapCompleted) ? telemetry.LapCompleted : null;
+  const isGap = last.at === null || now < last.at || now - last.at > INCIDENT_UNREAD_GRACE_S;
+  const crossed = isGap
+    ? lap === null || lap !== last.lap
+    : last.chequered && !playerInPits && pct !== null && last.playerPct !== null && last.playerPct - pct > 0.5;
+  const over = finished || (chequered && (last.over || crossed));
 
-  slice.finish = { over, playerPct: pct ?? last.playerPct, at: now };
+  slice.finish = { over, chequered, playerPct: pct, lap, at: now };
 
   return over;
 }

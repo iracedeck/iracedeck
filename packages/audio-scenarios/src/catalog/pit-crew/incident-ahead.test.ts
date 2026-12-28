@@ -164,6 +164,17 @@ describe("incidentStillAhead", () => {
     expect(admits(at(SessionState.CoolDown))).toBe(false);
   });
 
+  it("drops a waiting call about a place past the line once the leader has finished", () => {
+    const raised = { ...incidentEvent(), telemetry: tick(0.95, 0.04) } as IncidentEvent;
+    const at = (player: number, state: SessionState): TelemetryData =>
+      ({ ...tick(player, 0.04), SessionState: state }) as TelemetryData;
+
+    expect(admits(at(0.96, SessionState.Racing), raised)).toBe(true);
+    expect(admits(at(0.96, SessionState.Checkered), raised)).toBe(false);
+    // The player has finished too, and the lap has not been counted yet.
+    expect(admits(at(0.001, SessionState.Checkered), raised)).toBe(false);
+  });
+
   it("ends with the session where there is no race to finish", () => {
     const at = (state: SessionState): TelemetryData => ({ ...tick(0.2, 0.3), SessionState: state }) as TelemetryData;
 

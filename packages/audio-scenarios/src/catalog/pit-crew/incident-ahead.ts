@@ -28,11 +28,11 @@
  * **The local yellow wins, at speak time too** (the epic's decision 4). The
  * translator raises nothing under a yellow; the `speakGate` refuses a line
  * that is due while one is out, one about a place the player has passed
- * meanwhile or is about to (within three seconds), one about a car that is gone (towed, or in the pits), and one due
- * in the pit lane or after the player's own finish, where the translator
- * raises none. The leader's finish ends nothing (#2114). A
- * line the spotter cut is asked again before it replays. A refused line does
- * not come back.
+ * meanwhile or is about to (within three seconds), one about a car that is gone
+ * (towed, or in the pits), and one due in the pit lane or after the player's
+ * own finish, where the translator raises none. The leader's finish ends only
+ * the calls about a place past the line (#2114). A line the spotter cut is
+ * asked again before it replays. A refused line does not come back.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, INCIDENT_AHEAD_CALLOUTS } from "@iracedeck/callout-settings";
@@ -122,6 +122,17 @@ function isTooClose(
   return (ahead / atRaise) * data.distanceMeters < speed * INCIDENT_AHEAD_MIN_SECONDS;
 }
 
+/**
+ * Whether the place lies past the line at which the player's race ends: the
+ * leader has finished, and the place was over the line from the player when
+ * the call was raised. Read from there, as the player may have finished since.
+ */
+function isPastTheFlag(raised: TelemetryData | null, now: TelemetryData | null, place: unknown): boolean {
+  const player = raised?.LapDistPct ?? now?.LapDistPct;
+
+  return isPostRace(now) && typeof player === "number" && typeof place === "number" && place >= 0 && place < player;
+}
+
 /** Whether the incident's only car has been towed or is in the pits. Others may still stand there when it had several. */
 function isGone(data: IncidentAheadData, telemetry: TelemetryData | null): boolean {
   if (data.carCount > 1) return false;
@@ -158,7 +169,10 @@ export function incidentStillAhead(ctx: ScenarioContext, deps: IncidentAheadDeps
   const place = lapPositionOf(raised, data.carIdx) ?? lapPositionOf(telemetry, data.carIdx);
 
   return (
-    !isGone(data, telemetry) && !isBehind(telemetry?.LapDistPct, place) && !isTooClose(data, raised, telemetry, place)
+    !isGone(data, telemetry) &&
+    !isPastTheFlag(raised, telemetry, place) &&
+    !isBehind(telemetry?.LapDistPct, place) &&
+    !isTooClose(data, raised, telemetry, place)
   );
 }
 
