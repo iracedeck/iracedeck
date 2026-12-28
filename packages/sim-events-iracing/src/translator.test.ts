@@ -7534,6 +7534,19 @@ describe("sim-events-iracing translator", () => {
         controller.__tick(leaderAt(20));
         controller.__tick(leaderAt(20));
         expect(catches()).toBe(1);
+
+        // The next caution's pace car comes out while the driver is looking away:
+        // too late to report, but the leader is still to catch it.
+        controller.__tick(leaderAt(600, { flags: RACING, paceCarSurface: TrkLoc.AproachingPits }));
+        controller.__tick(leaderAt(600, { paceCarSurface: TrkLoc.AproachingPits }));
+        controller.__tick(leaderAt(500, { replay: true }));
+        elapseReplayGrace();
+        seen.length = 0;
+        controller.__tick(leaderAt(300));
+        controller.__tick(leaderAt(300));
+        expect(seen).toEqual([]);
+        controller.__tick(leaderAt(20));
+        expect(seen).toEqual(["caution.leaderCaughtPaceCar"]);
       });
 
       it("does not swallow a start-go edge when the caution ended during the glance", () => {

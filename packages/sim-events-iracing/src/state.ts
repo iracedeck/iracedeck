@@ -2745,7 +2745,7 @@ export type TranslatorState = {
   // ── Full-course caution (issue #1127) ───────────────────────────────────
   /** Whether the caution diff has seeded its baselines. The first tick never emits. */
   cautionInitialized: boolean;
-  /** Previous-tick pace-car track surface, for the deployed/off edges, and which pace car it was: another one's is no baseline. `null` until seeded. */
+  /** Previous-tick pace-car track surface, for the deployed/off edges, and which pace car it was: another one's is no baseline. `null` until seeded, and kept across a replay glance (issue #1170). */
   cautionPaceCarSurface: { carIdx: number | null; surface: number } | null;
   /**
    * Where the current caution has got to. `"none"` when no full-course caution

@@ -980,7 +980,11 @@ function resolveLeaderLapCompleted(
  * The pace car reaching the track and leaving it. Seeds its surface baseline
  * silently, so a plugin started with the pace car already out says nothing.
  *
- * @returns the edge it saw, for {@link diffLeaderCatch}, so the two never read it twice
+ * The baseline outlives a replay glance, so the first tick back can tell that
+ * the pace car moved meanwhile. That move is news no more and emits nothing,
+ * but it is returned: the leader may still be a minute from the pace car.
+ *
+ * @returns the move it saw, for {@link diffLeaderCatch}, so the two never read it twice
  */
 function diffPaceCar(
   state: TranslatorState,
@@ -991,12 +995,6 @@ function diffPaceCar(
 ): LeaderCatchWindowInput["paceCarMove"] {
   const surfaces = telemetry.CarIdxTrackSurface;
   const surface = paceCarIdx !== null && Array.isArray(surfaces) ? surfaces[paceCarIdx] : undefined;
-
-  if (seeding) {
-    state.cautionPaceCarSurface = surface === undefined ? null : { carIdx: paceCarIdx, surface };
-
-    return null;
-  }
 
   // A tick that cannot read the pace car — session info naming none, or no
   // surface array — is a gap in the reading, not a reading. The baseline is
@@ -1015,13 +1013,13 @@ function diffPaceCar(
   // The pace car is on the road when its surface is a track surface rather
   // than a pit one — the test the catch-up measurement stands down on too.
   if (!isRacingSurface(was) && isRacingSurface(surface)) {
-    emit({ event: "paceCar.deployed", data: {} });
+    if (!seeding) emit({ event: "paceCar.deployed", data: {} });
 
     return "deployed";
   }
 
   if (isRacingSurface(was) && !isRacingSurface(surface)) {
-    emit({ event: "paceCar.off", data: {} });
+    if (!seeding) emit({ event: "paceCar.off", data: {} });
 
     return "off";
   }
@@ -1036,8 +1034,9 @@ function diffPaceCar(
  * Runs last, on the phase this tick settled on. Two ticks measure nothing: the
  * seed, which never reports a moment, and one with `Green` set, since the phase
  * can outlive a green at a finish under yellow and a run at the pace car under
- * a green is not a caution's. A leader or a pace car that is not on a track
- * surface has no place: along the pit lane a leader would close on it.
+ * a green is not a caution's. A car that is not on a track surface has no
+ * place: along the pit lane a leader would close on the pace car, and a player
+ * would pass for the front of a field they are about to rejoin behind.
  */
 function diffLeaderCatch(
   state: TranslatorState,
@@ -1070,7 +1069,7 @@ function diffLeaderCatch(
   const caught = readLeaderCatch(state.leaderCatch, {
     paceCar: placeOnCircuit(paceCarIdx),
     leader: placeOnCircuit(leaderIdx),
-    player: playerIdx === null ? null : carLapPosition(telemetry, playerIdx),
+    player: playerIdx === null ? null : placeOnCircuit(playerIdx),
     isPlayerLeader: playerIdx === leaderIdx,
     trackLengthMeters,
   });

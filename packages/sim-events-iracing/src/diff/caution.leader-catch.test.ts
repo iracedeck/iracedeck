@@ -234,6 +234,14 @@ describe("the leader catching the pace car (issue #1170)", () => {
     expect(between.catches()).toEqual([{ leaderCarNumber: "09", playerAtFront: true }]);
   });
 
+  it("does not take a player on pit road for the front, wherever the lane has them level with", () => {
+    const s = deployed();
+
+    s.run({ gaps: { ...NEAR, [PLAYER]: 60 }, surfaces: { [PLAYER]: TrkLoc.AproachingPits } });
+
+    expect(s.catches()).toEqual([{ leaderCarNumber: "09", playerAtFront: false }]);
+  });
+
   it("still reports the catch when the player's own place is unknown", () => {
     const s = deployed();
 
