@@ -278,7 +278,7 @@ export const TRACK_FILE_DESCRIPTION: SharedFileDescription<
       label: "pit-zone",
       isNewer: isNewerPitZoneSection,
       normalize: normalizePitZoneSection,
-      createSlot: (track) => new PitZoneSlot(track),
+      createSlot: (track, now) => new PitZoneSlot(track, now),
     },
   },
   locate: (track) => ({ folders: [track.sim], fileName: trackFileName(track.trackId) }),

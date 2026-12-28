@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyPitZoneTrackLength,
   createPitZoneSection,
+  dropPitZoneClipsAhead,
   foldPitZoneClip,
   isNewerPitZoneSection,
   isPitZoneClipped,
@@ -114,6 +115,31 @@ describe("foldPitZoneClip", () => {
       reason: "duplicate",
     });
     expect(foldPitZoneClip(section, other(3, { at: T0 + 2 * DAY })).accepted).toBe(true);
+  });
+
+  it("keeps the pair that makes a track known when single cars of later sessions fill the list", () => {
+    const pair = [other(3), other(5, { at: T0 + HOUR })];
+    const singles = Array.from({ length: PIT_ZONE_CLIPS_CAP }, (_, i) =>
+      other(7, { subSessionId: 901 + i, at: T0 + (i + 1) * DAY }),
+    );
+    const section = sectionOf(...pair, ...singles);
+
+    expect(section.clips).toEqual([...pair, ...singles.slice(2)]);
+    expect(isPitZoneClipped(section, T0 + 8 * DAY)).toBe(true);
+
+    // A newer pair takes its place.
+    const last = singles.at(-1)!;
+    const partner = { ...last, carIdx: 9 };
+
+    expect(sectionOf(...pair, ...singles, partner).clips).toEqual([pair[1], ...singles.slice(2), partner]);
+  });
+
+  it("counts no clip a wrong clock dated ahead, and drops it", () => {
+    const section = sectionOf(clip(), clip({ lap: 4, at: T0 + 90_000 }));
+
+    expect(isPitZoneClipped(section, T0 - 2 * DAY)).toBe(false);
+    expect(dropPitZoneClipsAhead(section, T0 - 2 * DAY).clips).toEqual([]);
+    expect(dropPitZoneClipsAhead(section, T0 - HOUR)).toBe(section);
   });
 
   it("keeps the newest clips of the player and as many of other cars, oldest first", () => {

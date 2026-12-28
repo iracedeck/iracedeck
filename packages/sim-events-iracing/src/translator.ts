@@ -4610,6 +4610,23 @@ function handleLiveSteps(
     resolveTrackSectorsCached(self.state.trackSectors, sessionInfo, telemetry),
   );
 
+  // The track in session, for the two stores of what was learned about it (#1112,
+  // #2067). It falls back to its last good answer this session, else to `null`,
+  // the answer for absent session info, which loads and learns nothing. It is
+  // built once per session-info object (`pitLaneTrackMemo`), so the per-tick
+  // loads are a reference check.
+  const pitLaneTrack = steps.value("resolvePitLaneTrackIdentity", values, null, () =>
+    resolvePitLaneTrackMemoised(self, sessionInfo),
+  );
+  // Its stored pit-zone clips (#2067), once per track and connection, and on a
+  // back-off by this tick's `now` while the store cannot read the file yet.
+  // Ahead of the order steps, whose `diffPitZoneClips` files each new clip under
+  // the track loaded here. What it settles is what `readPitEntrySigns` is told
+  // from the next tick on.
+  steps.run("seedPitZoneMemory", () =>
+    seedPitZoneMemory(self.pitZone, pitLaneTrack, self.loadPitZone, now, self.logger),
+  );
+
   // This tick's car progress, `null` on a tick the order steps did not run.
   let carProgressTick: CarProgressTick | null = null;
 
@@ -4649,25 +4666,12 @@ function handleLiveSteps(
     diffPitBoxCountdown(self.state, telemetry, pitBoxTrkPct, trackLengthMeters, emit),
   );
   // Learned pit-lane landmarks (issue #1112), from every car but the pace car.
-  // The track identity falls back to its last good answer this session, else
-  // to `null`, the answer for absent session info, which loads and learns
-  // nothing. It is built once per session-info object (`pitLaneTrackMemo`),
-  // so the learner's per-tick load is a reference check. The learner is
-  // loaded from the store once per identity, again after a session change or
-  // a disconnect empties it, and on a back-off by this tick's `now` while the
-  // store cannot read the file yet; the diff then folds each accepted edge
-  // into it. Live in-car only: a replay tick never gets here.
-  const pitLaneTrack = steps.value("resolvePitLaneTrackIdentity", values, null, () =>
-    resolvePitLaneTrackMemoised(self, sessionInfo),
-  );
+  // The learner is loaded from the store once per identity, again after a
+  // session change or a disconnect empties it, and on the same back-off; the
+  // diff then folds each accepted edge into it. Live in-car only: a replay tick
+  // never gets here.
   steps.run("seedPitLaneLandmarkLearner", () =>
     seedPitLaneLandmarkLearner(self.pitLaneLearner, pitLaneTrack, self.loadPitLaneLandmarks, now, self.logger),
-  );
-  // The same track's stored pit-zone clips (#2067), once per track and
-  // connection, and on the same back-off. What it settles is what
-  // `readPitEntrySigns` is told from the next tick on.
-  steps.run("seedPitZoneMemory", () =>
-    seedPitZoneMemory(self.pitZone, pitLaneTrack, self.loadPitZone, now, self.logger),
   );
   steps.live("diffPitLaneLandmarks", pending, () =>
     diffPitLaneLandmarks(

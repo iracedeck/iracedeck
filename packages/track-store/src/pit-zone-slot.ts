@@ -3,6 +3,7 @@ import type { SectionMerge, SectionSlot } from "@iracedeck/shared-file-store";
 import {
   applyPitZoneTrackLength,
   createPitZoneSection,
+  dropPitZoneClipsAhead,
   foldPitZoneClip,
   type PitLaneTrackIdentity,
   type PitZoneClip,
@@ -19,7 +20,10 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
    */
   private own: PitZoneSection;
 
-  constructor(private identity: PitLaneTrackIdentity) {
+  constructor(
+    private identity: PitLaneTrackIdentity,
+    private readonly now: () => Date,
+  ) {
     this.section = createPitZoneSection(identity.trackLength);
     this.own = createPitZoneSection(identity.trackLength);
   }
@@ -31,13 +35,14 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
 
   /** Fold one clip in and remember it as this process's own; why not, when it is refused. */
   record(clip: PitZoneClip): string | null {
-    const result = foldPitZoneClip(this.section, clip);
+    const now = this.now().getTime();
+    const result = foldPitZoneClip(dropPitZoneClipsAhead(this.section, now), clip);
 
     if (!result.accepted) return result.reason;
 
     this.section = result.section;
 
-    const own = foldPitZoneClip(this.own, clip);
+    const own = foldPitZoneClip(dropPitZoneClipsAhead(this.own, now), clip);
 
     if (own.accepted) this.own = own.section;
 
@@ -85,9 +90,12 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
     return missing === 0 ? { section: stored, missing } : { section, missing };
   }
 
-  /** `stored` brought to the session's track length, with this process's own clips folded in. */
+  /** `stored` brought to the session's track length and rid of clips a wrong clock dated ahead, with this process's own clips folded in. */
   private mergeOwn(stored: PitZoneSection | undefined): { section: PitZoneSection; missing: number } {
-    let section = applyPitZoneTrackLength(stored, this.identity.trackLength);
+    let section = dropPitZoneClipsAhead(
+      applyPitZoneTrackLength(stored, this.identity.trackLength),
+      this.now().getTime(),
+    );
     let missing = 0;
 
     for (const clip of this.own.clips) {

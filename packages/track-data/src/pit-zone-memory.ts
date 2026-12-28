@@ -34,6 +34,7 @@ import { pitLaneTrackKey } from "./pit-lane-learner.js";
 import {
   applyPitZoneTrackLength,
   createPitZoneSection,
+  dropPitZoneClipsAhead,
   foldPitZoneClip,
   isPitZoneClipped,
   normalizePitZoneSection,
@@ -144,7 +145,10 @@ export function loadPitZoneMemory(
     return { kind: "unavailable", attempt: memory.retry.attempts, retryInMs: memory.retry.delayMs };
   }
 
-  let section = applyPitZoneTrackLength(normalizePitZoneSection(answer) ?? undefined, track.trackLength);
+  let section = dropPitZoneClipsAhead(
+    applyPitZoneTrackLength(normalizePitZoneSection(answer) ?? undefined, track.trackLength),
+    now,
+  );
   const stored = section.clips.length;
 
   for (const clip of memory.section?.clips ?? []) {

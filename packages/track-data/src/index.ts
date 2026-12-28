@@ -126,6 +126,7 @@ export {
 export {
   applyPitZoneTrackLength,
   createPitZoneSection,
+  dropPitZoneClipsAhead,
   foldPitZoneClip,
   isDuplicatePitZoneClip,
   isNewerPitZoneSection,
@@ -137,6 +138,7 @@ export {
   PIT_ZONE_DUPLICATE_WINDOW_MS,
   PIT_ZONE_KNOWN_PLAYER_LAPS,
   PIT_ZONE_KNOWN_RIVALS,
+  PIT_ZONE_MAX_AHEAD_MS,
   PIT_ZONE_SAME_LAP_MS,
   PIT_ZONE_SECTION_VERSION,
   PIT_ZONE_SESSION_MS,

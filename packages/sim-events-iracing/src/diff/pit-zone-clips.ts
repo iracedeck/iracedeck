@@ -60,6 +60,7 @@ export function seedPitZoneMemory(
 
 /** The session and the player, as {@link diffPitZoneClips} reads them off the tick. */
 export type PitZoneClipContext = {
+  /** Negative while unknown: nothing is taken in. */
   playerCarIdx: number;
   /** `resolvePaceCars`'s answer: a pace car rolling through the zone says nothing of the racing line. */
   paceCars: ReadonlySet<number>;
@@ -78,6 +79,9 @@ export function diffPitZoneClips(
   { playerCarIdx, paceCars, subSessionId, sessionNum, playerPace }: PitZoneClipContext,
   emit: EmitFn<(typeof PIT_ZONE_CLIPS_EVENTS)[number]>,
 ): void {
+  // Without the player's own number theirs would pass for another car's clip.
+  if (playerCarIdx < 0) return;
+
   const cars = seen.filter(({ carIdx }) => !paceCars.has(carIdx));
 
   if (cars.length === 0) return;

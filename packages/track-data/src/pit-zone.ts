@@ -47,6 +47,9 @@ export const PIT_ZONE_SESSION_MS = 24 * 60 * 60 * 1000;
 /** How long a clip counts, in milliseconds (12 months): a wrong mark fades, and a real one is renewed on every visit. */
 export const PIT_ZONE_CLIP_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 
+/** How far ahead of the clock a clip may be dated, in milliseconds. Beyond it the clock was wrong when it was saved. */
+export const PIT_ZONE_MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
+
 /** On how many laps the player must have clipped the zone before the track is known for it. */
 export const PIT_ZONE_KNOWN_PLAYER_LAPS = 2;
 
@@ -130,15 +133,35 @@ function compareClips(a: PitZoneClip, b: PitZoneClip): number {
   );
 }
 
-function orderAndTrim(clips: readonly PitZoneClip[]): PitZoneClip[] {
-  const kept = (["player", "other"] as const).flatMap((by) =>
-    clips
-      .filter((clip) => clip.by === by)
-      .sort(compareClips)
-      .slice(-PIT_ZONE_CLIPS_CAP),
-  );
+/** The newest two cars other than the player that clipped the zone in one session; empty when no two did. */
+function newestPair(newestFirst: readonly PitZoneClip[]): PitZoneClip[] {
+  for (const [at, clip] of newestFirst.entries()) {
+    const partner = newestFirst
+      .slice(at + 1)
+      .find((earlier) => earlier.carIdx !== clip.carIdx && isSameSession(earlier, clip));
 
-  return kept.sort(compareClips);
+    if (partner !== undefined) return [clip, partner];
+  }
+
+  return [];
+}
+
+/**
+ * The newest {@link PIT_ZONE_CLIPS_CAP} of each, oldest first. The newest pair
+ * of other cars in one session always stays: it can be all that makes the track
+ * known, and single cars of later sessions would push it out.
+ */
+function orderAndTrim(clips: readonly PitZoneClip[]): PitZoneClip[] {
+  const newestFirst = [...clips].sort((a, b) => compareClips(b, a));
+  const others = newestFirst.filter((clip) => clip.by === "other");
+  const pair = newestPair(others);
+  const single = others.filter((clip) => !pair.includes(clip));
+
+  return [
+    ...newestFirst.filter((clip) => clip.by === "player").slice(0, PIT_ZONE_CLIPS_CAP),
+    ...pair,
+    ...single.slice(0, PIT_ZONE_CLIPS_CAP - pair.length),
+  ].sort(compareClips);
 }
 
 /** An empty section for a track of this length. */
@@ -155,6 +178,21 @@ export function applyPitZoneTrackLength(section: PitZoneSection | undefined, tra
   if (section === undefined) return createPitZoneSection(trackLength);
 
   return section.trackLength === trackLength ? section : { ...section, trackLength, clips: [] };
+}
+
+function isAhead(clip: PitZoneClip, now: number): boolean {
+  return Date.parse(clip.at) - now > PIT_ZONE_MAX_AHEAD_MS;
+}
+
+/**
+ * The section without the clips dated ahead of `now` ({@link PIT_ZONE_MAX_AHEAD_MS}),
+ * which a full list would keep in place of every real one; the very one when
+ * there are none. Never mutates.
+ */
+export function dropPitZoneClipsAhead(section: PitZoneSection, now: number): PitZoneSection {
+  return section.clips.some((clip) => isAhead(clip, now))
+    ? { ...section, clips: section.clips.filter((clip) => !isAhead(clip, now)) }
+    : section;
 }
 
 /** What {@link foldPitZoneClip} did with a clip. */
@@ -205,7 +243,9 @@ function areTwoLaps(a: PitZoneClip, b: PitZoneClip): boolean {
  * @param now The caller's clock, epoch ms.
  */
 export function isPitZoneClipped(section: PitZoneSection, now: number): boolean {
-  const recent = section.clips.filter((clip) => now - Date.parse(clip.at) <= PIT_ZONE_CLIP_MAX_AGE_MS);
+  const recent = section.clips.filter(
+    (clip) => now - Date.parse(clip.at) <= PIT_ZONE_CLIP_MAX_AGE_MS && !isAhead(clip, now),
+  );
   const player = recent.filter((clip) => clip.by === "player");
   const others = recent.filter((clip) => clip.by === "other");
   const laps = player.filter((clip, at) => player.slice(0, at).every((earlier) => areTwoLaps(earlier, clip)));

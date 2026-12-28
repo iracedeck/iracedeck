@@ -45,4 +45,14 @@ describe("diffPitZoneClips", () => {
       ["player", 14],
     ]);
   });
+
+  it("takes in nothing while the player's car is unknown", () => {
+    const memory = createPitZoneMemory();
+    const emit = vi.fn();
+
+    loadPitZoneMemory(memory, TRACK, null, NOW);
+    diffPitZoneClips(memory, [{ carIdx: 14, lap: 4, leftAt: NOW }], { ...CONTEXT, playerCarIdx: -1 }, emit);
+    expect(memory.rivals).toEqual([]);
+    expect(emit).not.toHaveBeenCalled();
+  });
 });

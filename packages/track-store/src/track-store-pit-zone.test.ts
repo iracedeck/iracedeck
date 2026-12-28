@@ -296,3 +296,24 @@ function makeStoreAndFlush(lap: number): TrackStore {
 
   return store;
 }
+
+it("clips a wrong clock dated ahead don't keep a real one out of a full list", () => {
+  const store = makeStore();
+
+  vi.setSystemTime(T0 + 3 * 365 * 24 * 60 * 60 * 1000);
+
+  for (let lap = 0; lap < 5; lap++) {
+    const at = new Date(Date.now() + lap * 90_000).toISOString();
+
+    expect(store.recordPitZoneClip({ track: TRACK, clip: clip(lap, { at }) })).toBe(true);
+  }
+
+  store.flushSync();
+  vi.setSystemTime(T0);
+
+  const later = makeStore();
+
+  expect(later.recordPitZoneClip({ track: TRACK, clip: clip(1) })).toBe(true);
+  later.flushSync();
+  expect((JSON.parse(readFileSync(file, "utf8")) as TrackFile).pitZone?.clips).toEqual([clip(1)]);
+});
