@@ -3736,9 +3736,21 @@ const CAUTION_CATCH_UP_SHORTCUT: TelemetrySequenceShortcut = {
  * The lap (m) the leader's gaps below are turned into lap fractions with: the
  * "race" preset's. "race-oval" is about 16 % longer, so a gap reads that much
  * longer there, and the two steps around {@link LEADER_CATCH_DISTANCE_M} keep
- * further from it than that.
+ * further from it than that. The `pace-car-gap` precondition refuses a lap on
+ * which either step would land on the wrong side of the distance.
  */
 const LEADER_CATCH_LAP_M = 2050;
+
+/** The step just short of the catch and the one just inside it, as shares of {@link LEADER_CATCH_DISTANCE_M}. */
+const LEADER_CATCH_OUTSIDE = 1.3;
+const LEADER_CATCH_INSIDE = 0.7;
+
+/** Whether the leader's two steps fall on either side of the catch on a lap this long (m). */
+export function isLeaderCatchLap(trackLengthMeters: number): boolean {
+  const stretch = trackLengthMeters / LEADER_CATCH_LAP_M;
+
+  return LEADER_CATCH_OUTSIDE * stretch > 1 && LEADER_CATCH_INSIDE * stretch < 1;
+}
 
 /** Where the pace car sits on the lap: late in it, so the field behind it is all on one lap. */
 const LEADER_CATCH_PACE_CAR_PCT = 0.9;
@@ -3818,10 +3830,13 @@ const CAUTION_LEADER_CAUGHT_SHORTCUT: TelemetrySequenceShortcut = {
     },
     { patch: { CarIdxTrackSurface: CAUTION_CRASH_SURFACES_PACE_OUT }, holdMs: CAUTION_WAVING_MS },
     {
-      patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * 1.3) },
+      patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * LEADER_CATCH_OUTSIDE) },
       holdMs: LEADER_CATCH_SHORT_OF_IT_MS,
     },
-    { patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * 0.7) }, holdMs: LEADER_CATCH_LISTEN_MS },
+    {
+      patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * LEADER_CATCH_INSIDE) },
+      holdMs: LEADER_CATCH_LISTEN_MS,
+    },
     { patch: { CarIdxLapDistPct: leaderCatchLapDist(20) }, holdMs: LEADER_CATCH_SHORT_OF_IT_MS },
     { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS },
     { patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo }, holdMs: CATCH_UP_RESTART_MS },
@@ -3839,6 +3854,8 @@ const CAUTION_LEADER_CAUGHT_SHORTCUT: TelemetrySequenceShortcut = {
         IsReplayPlaying: true,
         SessionFlags: RACING_NO_FLAG,
         ...RACE_ORDER_CLEAR,
+        CarIdxPaceLine: NOBODY_LINED_UP,
+        CarIdxPaceRow: NOBODY_LINED_UP,
         CarIdxTrackSurface: null,
       },
       tick: true,

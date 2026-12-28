@@ -319,6 +319,19 @@ describe("the pace-car-gap precondition (issue #1170)", () => {
       checkShortcutPreconditions(["pace-car-gap"], connectedWith({ ...race, WeekendInfo: weekendWithoutLength })),
     ).toContain("TrackLength");
   });
+
+  it("refuses a lap on which the leader's steps would land on the wrong side of the catch", () => {
+    const race = readSessionPreset("race") as Record<string, Record<string, unknown>>;
+    const refusalAt = (TrackLength: string) =>
+      checkShortcutPreconditions(
+        ["pace-car-gap"],
+        connectedWith({ ...race, WeekendInfo: { ...race.WeekendInfo, TrackLength } }),
+      );
+
+    expect(refusalAt("1.00 km")).toContain("wrong side");
+    expect(refusalAt("2.38 km")).toBeNull();
+    expect(refusalAt("5.00 km")).toContain("wrong side");
+  });
 });
 
 describe("the track-length precondition (issue #1168)", () => {
