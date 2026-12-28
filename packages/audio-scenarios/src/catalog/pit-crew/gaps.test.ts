@@ -745,7 +745,11 @@ describe("the gap lines through the real script", () => {
     bus.publishEvent("gap.trendChanged", trendEvent("ahead", "closing").data);
 
     // To the closing tick: the line's four clips and the end of the last.
-    while (clipsSaid() < 4) audio._triggerChannelEnd(clipsSaid() === 0 ? AudioChannel.SFX : AudioChannel.Voice);
+    for (let i = 0; clipsSaid() < 4 && i < 8; i++) {
+      audio._triggerChannelEnd(clipsSaid() === 0 ? AudioChannel.SFX : AudioChannel.Voice);
+    }
+
+    expect(clipsSaid()).toBe(4);
 
     audio._triggerChannelEnd(AudioChannel.Voice);
     engine.fire("test.cut");
