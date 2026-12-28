@@ -1,0 +1,281 @@
+import { silentLogger } from "@iracedeck/logger";
+import {
+  all,
+  any,
+  bySetting,
+  type CommandOrigin,
+  one,
+  SIM_INTENTS,
+  type SimIntent,
+  type SimRouteTable,
+} from "@iracedeck/sim-contract";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { keybind, keybindAnyKeys, keybindBy, keybindFixed, keybindKeys } from "./comm-descriptor.js";
+import {
+  _resetSimCommander,
+  createRoutedCommander,
+  getSimCommander,
+  initializeSimCommander,
+  isAnyBindingMissing,
+} from "./sim-commander.js";
+
+const dispatcher = vi.hoisted(() => ({
+  tap: vi.fn<(key: string, isStillWanted: () => boolean) => Promise<boolean>>(),
+  hold: vi.fn<(id: string, key: string, isStillWanted: () => boolean) => Promise<boolean>>(),
+  release: vi.fn<(id: string) => Promise<void>>(),
+  isConfigured: vi.fn<(key: string) => boolean>(),
+}));
+
+vi.mock("./binding-dispatcher.js", () => ({ getBindingDispatcher: () => dispatcher }));
+
+const origin: CommandOrigin = { contextId: "key-1" };
+const TOGGLE = "tractionControl.toggle";
+const UP = "tractionControl.slot1.increase";
+const DOWN = "tractionControl.slot1.decrease";
+const OTHER = "tractionControl.slot2.increase";
+
+/** Every intent on a binding named after it, but for what `routes` says. */
+function tableWith(routes: Partial<SimRouteTable> = {}): SimRouteTable {
+  const bindings = SIM_INTENTS.map((intent) => [intent, { method: "binding", binding: intent }]);
+
+  return { ...Object.fromEntries(bindings), ...routes } as SimRouteTable;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  dispatcher.tap.mockResolvedValue(true);
+  dispatcher.hold.mockResolvedValue(true);
+  dispatcher.release.mockResolvedValue(undefined);
+  dispatcher.isConfigured.mockReturnValue(true);
+});
+afterEach(() => _resetSimCommander());
+
+describe("the installed commander", () => {
+  it("throws before there is one, and refuses a second", () => {
+    const commander = createRoutedCommander(tableWith(), {} as never, silentLogger);
+
+    expect(() => getSimCommander()).toThrow("not initialized");
+
+    initializeSimCommander(commander);
+
+    expect(getSimCommander()).toBe(commander);
+    expect(() => initializeSimCommander(commander)).toThrow("already initialized");
+  });
+});
+
+describe("createRoutedCommander", () => {
+  const commander = createRoutedCommander(tableWith(), {} as never, silentLogger);
+
+  it("taps a binding once, or once per step, each after the one before", async () => {
+    const order: string[] = [];
+
+    dispatcher.tap.mockImplementation(async () => {
+      order.push("down");
+      await Promise.resolve();
+      order.push("up");
+
+      return true;
+    });
+
+    expect(await commander.send(UP, { origin })).toBe("sent");
+    expect(await commander.send(UP, { origin, steps: 3 })).toBe("sent");
+    expect(dispatcher.tap.mock.calls.map(([binding]) => binding)).toEqual([UP, UP, UP, UP]);
+    expect(order).toEqual(["down", "up", "down", "up", "down", "up", "down", "up"]);
+  });
+
+  it("answers not-sent for a tap that was refused, and stops there", async () => {
+    dispatcher.tap.mockResolvedValue(false);
+
+    expect(await commander.send(UP, { origin, steps: 3 })).toBe("not-sent");
+    expect(dispatcher.tap).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before every step whether it is still wanted", async () => {
+    const isStillWanted = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
+
+    // Asked by the dispatcher, whose wait for a role may be long.
+    dispatcher.tap.mockImplementation(async (_binding, isWanted) => isWanted());
+    dispatcher.hold.mockImplementation(async (_id, _binding, isWanted) => isWanted());
+
+    expect(await commander.send(UP, { origin, steps: 3, isStillWanted })).toBe("sent");
+    expect(dispatcher.tap).toHaveBeenCalledTimes(2);
+    expect(await commander.send(UP, { origin, isStillWanted: () => false })).toBe("not-sent");
+    expect(await commander.send(UP, { origin, press: "hold", isStillWanted: () => false })).toBe("not-sent");
+  });
+
+  it("holds a binding for the key, and releases that key's", async () => {
+    expect(await commander.send(UP, { origin, press: "hold" })).toBe("sent");
+    await commander.release("key-1");
+
+    expect(dispatcher.hold).toHaveBeenCalledWith("key-1", UP, expect.any(Function));
+    expect(dispatcher.release).toHaveBeenCalledWith("key-1");
+  });
+
+  it("says a hold whose press did not go out was not sent", async () => {
+    dispatcher.hold.mockResolvedValue(false);
+
+    expect(await commander.send(UP, { origin, press: "hold" })).toBe("not-sent");
+  });
+
+  it("hands an api or chat intent to its sender with the options, and gives its answer", async () => {
+    const api = vi.fn(() => "waiting" as const);
+    const chat = vi.fn(async () => "ignored" as const);
+    const routes = tableWith({ [UP]: { method: "api" }, [DOWN]: { method: "chat" } });
+    const mixed = createRoutedCommander(routes, { [UP]: api, [DOWN]: chat } as never, silentLogger);
+    const options = { origin, steps: 2 };
+
+    expect(await mixed.send(UP, options)).toBe("waiting");
+    expect(await mixed.send(DOWN, options)).toBe("ignored");
+    expect(api).toHaveBeenCalledWith(options);
+    expect(mixed.routeOf(UP)).toEqual({ method: "api" });
+    expect(dispatcher.tap).not.toHaveBeenCalled();
+  });
+
+  describe("a hold the sim's own code carries out", () => {
+    const release = vi.fn();
+    const held = (sender: () => unknown) =>
+      createRoutedCommander(tableWith({ [UP]: { method: "api" } }), { [UP]: sender } as never, silentLogger);
+
+    beforeEach(() => release.mockReset());
+
+    it("ends with the key it was for, once", async () => {
+      const api = held(() => ({ release }));
+
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("sent");
+      await api.release("key-2");
+      expect(release).not.toHaveBeenCalled();
+
+      await api.release("key-1");
+      await api.release("key-1");
+      expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends when the key is let go before the start has gone out", async () => {
+      let start: ((hold: unknown) => void) | undefined;
+      const api = held(() => new Promise((resolve) => (start = resolve)));
+      const sent = api.send(UP, { origin, press: "hold" });
+      const released = api.release("key-1");
+
+      await vi.waitFor(() => expect(start).toBeDefined());
+      start!({ release });
+      await Promise.all([sent, released]);
+
+      expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends before the next one of the key starts, let go in between or not", async () => {
+      const order: string[] = [];
+      let count = 0;
+      const api = held(async () => {
+        const name = ++count;
+
+        await Promise.resolve();
+        order.push(`start ${name}`);
+
+        return { release: () => void order.push(`end ${name}`) };
+      });
+      const press = () => api.send(UP, { origin, press: "hold" });
+
+      await Promise.all([press(), api.release("key-1"), press(), press(), api.release("key-1")]);
+
+      expect(order).toEqual(["start 1", "end 1", "start 2", "end 2", "start 3", "end 3"]);
+    });
+
+    it("does not start beside one that could not be ended", async () => {
+      const starts = vi.fn(() => ({ release }));
+      const api = held(starts);
+
+      await api.send(UP, { origin, press: "hold" });
+      release.mockRejectedValueOnce(new Error("busy"));
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("not-sent");
+      expect(starts).toHaveBeenCalledTimes(1);
+
+      await api.release("key-1");
+      expect(release).toHaveBeenCalledTimes(2);
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("sent");
+    });
+
+    it("is ended by the next release when one failed", async () => {
+      const api = held(() => ({ release }));
+
+      release.mockRejectedValueOnce(new Error("busy"));
+      await api.send(UP, { origin, press: "hold" });
+      await api.release("key-1");
+      await api.release("key-1");
+      await api.release("key-1");
+
+      expect(release).toHaveBeenCalledTimes(2);
+    });
+
+    it("has nothing to end when it did not start", async () => {
+      const api = held(() => "ignored");
+
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("ignored");
+      await expect(api.release("key-1")).resolves.toBeUndefined();
+    });
+  });
+
+  it("sends nothing for an intent the sim can't carry out", async () => {
+    const without = createRoutedCommander(tableWith({ [UP]: { method: "none" } }), {} as never, silentLogger);
+
+    expect(await without.send(UP, { origin })).toBe("not-sent");
+  });
+
+  it("never rejects: a throw is logged and answered not-sent", async () => {
+    const logger = { ...silentLogger, warn: vi.fn() };
+
+    dispatcher.tap.mockRejectedValue(new Error("no keyboard"));
+
+    expect(await createRoutedCommander(tableWith(), {} as never, logger).send(UP, { origin })).toBe("not-sent");
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("no keyboard"));
+  });
+});
+
+describe("isAnyBindingMissing", () => {
+  const missing = (...intents: SimIntent[]): void => {
+    dispatcher.isConfigured.mockImplementation((key) => !intents.includes(key as SimIntent));
+  };
+
+  beforeEach(() => {
+    initializeSimCommander(createRoutedCommander(tableWith({ [OTHER]: { method: "api" } }), {} as never, silentLogger));
+  });
+
+  it.each([
+    ["one that is set", one(TOGGLE), [], false],
+    ["one that is not", one(TOGGLE), [TOGGLE], true],
+    ["one that needs no binding", one(OTHER), [OTHER], false],
+    ["all, with one not set", all(UP, DOWN), [DOWN], true],
+    ["all set", all(UP, DOWN), [TOGGLE], false],
+    ["any, with one set", any(UP, DOWN), [DOWN], false],
+    ["any, with none set", any(UP, DOWN), [UP, DOWN], true],
+  ] as const)("%s", (_label, commands, unset, expected) => {
+    missing(...unset);
+
+    expect(isAnyBindingMissing(commands, {})).toBe(expected);
+  });
+
+  it.each([
+    ["the binding it names", keybind(UP), [UP], true],
+    ["one of all it names", keybindKeys([UP, DOWN]), [DOWN], true],
+    ["one of any it names", keybindAnyKeys([UP, DOWN]), [DOWN], false],
+    ["each of any it names", keybindAnyKeys([UP, DOWN]), [UP, DOWN], true],
+    ["one another setting picks", keybindBy("direction", { increase: UP, decrease: DOWN }), [UP], true],
+    ["no binding, for a mode that needs none", keybindFixed(), [UP], false],
+  ] as const)("reads a mode's own descriptor: %s", (_label, own, unset, expected) => {
+    missing(...unset);
+
+    expect(isAnyBindingMissing(own, { direction: "increase" })).toBe(expected);
+  });
+
+  it("asks for the intent another setting picks", () => {
+    const commands = bySetting("direction", { increase: UP, decrease: DOWN });
+
+    missing(DOWN);
+
+    expect(isAnyBindingMissing(commands, { direction: "increase" })).toBe(false);
+    expect(isAnyBindingMissing(commands, { direction: "decrease" })).toBe(true);
+    expect(isAnyBindingMissing(commands, { direction: "sideways" })).toBe(false);
+    expect(isAnyBindingMissing(commands, undefined)).toBe(false);
+  });
+});

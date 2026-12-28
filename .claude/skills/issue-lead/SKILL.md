@@ -41,7 +41,7 @@ Through subagents, each spawned with the `model` its task needs (`CLAUDE.md` map
 - `implementer` for code. Several at once only on disjoint files; tell each its files, the tree, and that it commits with `git commit --only -F <msgfile> -- <paths>` and tests only its own files.
 - `documenter` for step 6.
 - `qa` for test scaffolding, the scenario harness or the hands-free sim probe where they apply, review pages and the manual-test script.
-- `architect` (`opus`) only when the branch touches a seam: the `@iracedeck/event-bus` catalog, `IDeckPlatformAdapter` / `SettingsHost`, `SimConnection` / `SimRuntime`, a new package, a new edge in the internal dependency graph, an import across the sim boundary, or new logic inside an iRacing package. Run it once the design is in code and before the `/code-review`. Build the thorough fix it names, or send it to the PO as `amend-spec` when it belongs in its own issue.
+- `architect` (`opus`) only when the branch touches a seam: the `@iracedeck/event-bus` catalog, `IDeckPlatformAdapter` / `SettingsHost`, `SimConnection` / `SimRuntime`, `@iracedeck/sim-contract`, a new package, a new edge in the internal dependency graph, an import across the sim boundary, or new logic inside an iRacing package. Run it once the design is in code and before the `/code-review`. Build the thorough fix it names, or send it to the PO as `amend-spec` when it belongs in its own issue.
 
 Review a task's output before another task builds on it; verify small fix diffs yourself (`review-process` skill, *How reviews are staged*). Small edits you make yourself.
 

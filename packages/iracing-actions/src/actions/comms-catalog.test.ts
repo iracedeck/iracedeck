@@ -1,4 +1,6 @@
 import type { CommDescriptor } from "@iracedeck/deck-core";
+import { IRACING_ROUTES } from "@iracedeck/deck-iracing/intent-routes";
+import { routeTableProblems } from "@iracedeck/sim-contract/testing";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -61,10 +63,15 @@ function keyBindingSettings(): Set<string> {
 
 describe("action-comms catalog", () => {
   it("committed action-comms.json matches the TS catalog (run `pnpm generate:action-comms`)", () => {
-    const committed = JSON.parse(readFileSync(JSON_PATH, "utf-8"));
-    // Round-trip the catalog so the comparison is over plain JSON values.
-    const generated = JSON.parse(JSON.stringify(COMMS_CATALOG));
-    expect(committed).toEqual(generated);
+    // The bytes, as the generator writes them: an entry that moves to an action's
+    // own declarations (#714) must leave the file exactly as it was.
+    expect(`${JSON.stringify(COMMS_CATALOG, null, 2)}\n`).toBe(readFileSync(JSON_PATH, "utf-8"));
+  });
+
+  it("iRacing answers for every intent, each binding one the settings page offers", () => {
+    const offered = keyBindingSettings();
+
+    expect(routeTableProblems(IRACING_ROUTES, (binding) => offered.has(binding))).toEqual([]);
   });
 
   it("every entry has a string modeSetting in _meta", () => {

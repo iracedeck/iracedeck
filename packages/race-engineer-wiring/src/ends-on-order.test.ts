@@ -6,6 +6,7 @@ import {
 } from "@iracedeck/audio-scenarios";
 import { _resetEventBus, initializeEventBus, type SimEventName } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
+import { createFakeStateSource } from "@iracedeck/sim-contract/testing";
 import {
   CONTROLLER_TICK_ORDER,
   type EndsOnOrderViolation,
@@ -264,7 +265,7 @@ describe("endsOn trigger/end order against one controller tick (#1407, #1499, #1
     // The rejoin lines' development flag on (#1113): their endsOn order is checked like any other.
     wireRaceEngineer(bus, {
       logger: silentLogger,
-      sim: createIracingSimRuntime(),
+      sim: createIracingSimRuntime(createFakeStateSource()),
       voice: { driverNames: [] },
       trafficRejoin: true,
     });

@@ -26,6 +26,7 @@ import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../..
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import { formatViewValue, type ViewSettingId } from "../../shared/setup-view.js";
 
 const CHANGE_RENDER_MIN_INTERVAL_MS = 100;
@@ -106,7 +107,7 @@ export function formatDialValue(setting: SetupFuelDialSetting, telemetry: Teleme
 
   if (!viewId) return "";
 
-  return formatViewValue(viewId, telemetry).replace(/%$/, "");
+  return formatViewValue(viewId, readingOf(viewId, telemetry)).replace(/%$/, "");
 }
 
 /** @internal Exported for testing */
