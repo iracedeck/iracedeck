@@ -754,6 +754,19 @@ describe("diffTrafficPitExit", () => {
       expect(approaches(h)).toBe(1);
     });
 
+    it("does not come while the player cannot be timed, where no call can either, and comes once they can", () => {
+      const curves = createTrafficArrivalState();
+      const h = harness({ landmarks: CURVE_LANDMARKS, curves });
+
+      h.depart(at(STALL_PCT, 1));
+      h.after(TRAFFIC_PIT_EXIT_EVAL_INTERVAL_MS, at(0.07, 1));
+      expect(h.emitted).toEqual([]);
+
+      curves.curves = learnedCurves().curves;
+      h.after(100, at(0.072, 1));
+      expect(h.emitted).toEqual([APPROACHING]);
+    });
+
     it("does not come past the end of the blend, where the exit only ends", () => {
       const h = harness({ landmarks: null });
 

@@ -168,6 +168,9 @@ const limiterOnTrack = (stillEngagedOffPitRoad: () => boolean): ScenarioContract
   bus: AudioBus.Voice,
   base: "pit-crew",
   family: "limiter",
+  // It comes due in the exit lane, where the hold for the pit-exit call may
+  // still be on for longer than it can wait (issue #1999).
+  passes: HOLDS_FOR_A_COMING_CALL,
   triggerDelay: LIMITER_ON_TRACK_DELAY_MS,
   // `queueable` because at 1.5s after leaving pit road the Voice bus is often
   // still busy with an equal-or-higher-weight line (a flag call, a toggle

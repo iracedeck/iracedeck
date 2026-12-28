@@ -276,10 +276,10 @@
  * **The approach** (issue #1999). `traffic.pitExitApproaching` is published
  * once per episode, on the first tick that reads usable landmarks with the
  * player {@link TRAFFIC_PIT_EXIT_APPROACH_LEAD_S} or less short of
- * `pitRoadEnd`, by the call point's own measure, or past it. Every tick with
- * a readable position asks, not only the evaluations, and it asks before the
- * evaluation, so it is never behind a call made on the same tick. It promises
- * no call: with no ETA the exit stays silent and only ends.
+ * `pitRoadEnd`, by the call point's own measure, or past it, and an ETA to
+ * `blendEnd`: without one there is no call to announce. Every tick with a
+ * readable position asks, not only the evaluations, and it asks before the
+ * evaluation, so it is never behind a call made on the same tick.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { isPlayerInPitStall, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
@@ -557,7 +557,10 @@ export function diffTrafficPitExit(
       const onPitRoad = episode.lastOnPitRoad === true;
       const landmarks = facts.readLandmarks();
       const located = locate(episode, position.pct, landmarks, facts);
-      const approaching = !episode.approachPublished && isApproaching(onPitRoad, located, facts);
+      const approaching =
+        !episode.approachPublished &&
+        landmarks !== null &&
+        isApproaching(curves, telemetry, position.pct, onPitRoad, landmarks, located, facts);
 
       if (approaching) {
         emit({ event: "traffic.pitExitApproaching", data: {} });
@@ -837,11 +840,24 @@ function withinLeadOfPitRoadEnd(
   return seconds !== null && seconds <= leadSeconds;
 }
 
-/** Whether the exit is near enough to announce (module header, "The approach"). */
-function isApproaching(onPitRoad: boolean, located: LocatedExit, facts: TrafficPitExitFacts): boolean {
-  return (
-    typeof located === "object" && withinLeadOfPitRoadEnd(TRAFFIC_PIT_EXIT_APPROACH_LEAD_S, onPitRoad, located, facts)
-  );
+/** Whether the exit is near enough to announce, and one a call could be made about (module header, "The approach"). */
+function isApproaching(
+  curves: Readonly<TrafficArrivalState>,
+  telemetry: TrafficPitExitTelemetry,
+  playerPct: number,
+  onPitRoad: boolean,
+  { pitRoadEnd, blendEnd }: TrafficPitExitLandmarks,
+  located: LocatedExit,
+  facts: TrafficPitExitFacts,
+): boolean {
+  if (typeof located !== "object" || pitRoadEnd === null || blendEnd === null) return false;
+
+  if (!withinLeadOfPitRoadEnd(TRAFFIC_PIT_EXIT_APPROACH_LEAD_S, onPitRoad, located, facts)) return false;
+
+  const playerClass = resolveCarClassId(telemetry, facts.classes, facts.playerCarIdx);
+  const eta = playerEta(curves, telemetry, playerPct, onPitRoad, playerClass, facts, pitRoadEnd, blendEnd, located);
+
+  return "seconds" in eta;
 }
 
 /**

@@ -10,8 +10,9 @@ import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { FakeAudio } from "@iracedeck/audio-service/testing";
 import type { CalloutScript } from "@iracedeck/callout-script";
 import type { IEventBus, SimEventName, SimEventOf } from "@iracedeck/event-bus";
+import { EngineWarnings } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { HOLDS_FOR_A_COMING_CALL } from "../../bus-holds.js";
 import { WEIGHT } from "../../dsl.js";
@@ -31,6 +32,7 @@ import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
 import { createTimedAudio } from "./timed-audio.test-util.js";
+import { buildAutoFuelContracts, TOGGLE_CONFIRMATION_CONTRACTS } from "./toggle-confirmations.js";
 
 // The imperative engines reach the mixer through `getAudio()` rather than the
 // engine's injected audio, so it hands back the same timed fake.
@@ -47,6 +49,12 @@ vi.mock("@iracedeck/audio-service", async (importOriginal) => ({
 
 const VOICE = "default";
 const SCRIPT = defaultScript as CalloutScript;
+/** The bundled script with only the lines `keep` answers for. */
+const scriptOf = (keep: (id: string) => boolean): CalloutScript => ({
+  ...SCRIPT,
+  scenarios: Object.fromEntries(Object.entries(SCRIPT.scenarios).filter(([id]) => keep(id))),
+});
+const isExitLine = (id: string): boolean => id.startsWith("pit-crew.traffic-pit-exit");
 const VOICE_CLIP_MS = 2000;
 const SFX_CLIP_MS = 290;
 
@@ -82,6 +90,8 @@ let bus: TestBus;
 let audio: FakeAudio;
 /** The scenarios that started playing, in order. */
 let started: string[];
+/** What the speak gates read as the live telemetry. */
+let telemetryNow: unknown = null;
 
 const logger = {
   ...silentLogger,
@@ -105,12 +115,16 @@ function boot(deps: Partial<PitCrewDeps> = {}, script: CalloutScript = SCRIPT): 
   audio = createTimedAudio((channel) => (channel === AudioChannel.SFX ? SFX_CLIP_MS : VOICE_CLIP_MS));
   mixer.current = audio;
   initializeAudioScenarios(bus, audio, manifestJson as AudioAssetsManifest, logger, () => VOICE);
-  registerPitCrew(bus, { logger, ...deps });
+  registerPitCrew(bus, { logger, getLatestTelemetry: () => telemetryNow as never, ...deps });
   getScenarioEngine().setScripts(new Map([[VOICE, script]]));
 }
 
 const approach = (): void => bus.send("traffic.pitExitApproaching");
-const endOfExit = (): void => bus.send("traffic.pitExitEnded");
+/** The end of the exit, and the microtask that lifts the hold. */
+async function endOfExit(): Promise<void> {
+  bus.send("traffic.pitExitEnded");
+  await Promise.resolve();
+}
 /** P17 pits: the line that started 0.3 s before the call at 17:33:41. */
 const opponentPits = (): void => bus.send("opponentPit.entered", { relation: "nearby", carIdx: 13, position: 17 });
 /** The holds on the Voice bus, as the snapshot shows them. */
@@ -119,19 +133,33 @@ const holds = (): unknown =>
     .describeState()
     .buses.find((b) => b.bus === "Voice")?.holds;
 
-beforeEach(() => {
+// Registering the whole catalog takes seconds under load, so one stack serves
+// every test that does not change what it is wired with.
+beforeAll(() => {
   vi.useFakeTimers();
   boot();
 });
 
 afterEach(() => {
+  bus.send("sim.pauseChanged", { from: true, to: false });
+  bus.send("traffic.pitExitEnded");
+  bus.send("session.changed", {});
+  stopRaceEngineerScenarios();
+  vi.advanceTimersByTime(60_000);
+  stopRaceEngineerScenarios();
+  audio.stopChannel.mockClear();
+  started.length = 0;
+  telemetryNow = null;
+});
+
+afterAll(() => {
   _resetAudioScenarios();
   _resetCallHoldEngine();
   vi.useRealTimers();
 });
 
 describe("the hold on the way out of the pits (issue #1999)", () => {
-  it("the logged exit of 17:33:41: the pit line does not start until the player is on the circuit", () => {
+  it("the logged exit of 17:33:41: the pit line does not start until the player is on the circuit", async () => {
     approach();
     vi.advanceTimersByTime(3700);
     opponentPits();
@@ -142,7 +170,7 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
     vi.advanceTimersByTime(3000);
     expect(started).toEqual([CALL]);
 
-    endOfExit();
+    await endOfExit();
     expect(started).toEqual([CALL, OPPONENT]);
   });
 
@@ -168,11 +196,11 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
     ).toBe(OPPONENT);
   });
 
-  it("a line that waited past its own limit is dropped, not said late", () => {
+  it("a line that waited past its own limit is dropped, not said late", async () => {
     approach();
     opponentPits();
     vi.advanceTimersByTime(9000);
-    endOfExit();
+    await endOfExit();
     vi.advanceTimersByTime(5000);
 
     expect(started).toEqual([]);
@@ -190,10 +218,10 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
       expect(readCallHoldDebugState().limitRunning).toBe(false);
     });
 
-    it("with the exit, and the next exit has a full limit of its own", () => {
+    it("with the exit, and the next exit has a full limit of its own", async () => {
       approach();
       vi.advanceTimersByTime(PIT_EXIT_HOLD_LIMIT_MS - 1000);
-      endOfExit();
+      await endOfExit();
       expect(readCallHoldDebugState().limitRunning).toBe(false);
 
       approach();
@@ -223,6 +251,26 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
       expect(holds()).toEqual([]);
     });
 
+    it("without starting a line about the old session: the teardown ends the exit just before the session changes", async () => {
+      approach();
+      opponentPits();
+      bus.send("traffic.pitExitEnded");
+      bus.send("session.changed", {});
+      await Promise.resolve();
+
+      expect(holds()).toEqual([]);
+      expect(started).toEqual([]);
+    });
+
+    it("not when the next exit is announced in the run that ended the last", async () => {
+      approach();
+      bus.send("traffic.pitExitEnded");
+      approach();
+      await Promise.resolve();
+
+      expect(holds()).toEqual([PIT_EXIT_HOLD]);
+    });
+
     it("on a pause for good: it is not taken again when the sim runs on", () => {
       approach();
       bus.send("sim.pauseChanged", { from: false, to: true });
@@ -235,6 +283,8 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
   });
 
   describe("is not taken for a call that cannot come", () => {
+    afterAll(() => boot());
+
     it.each<[string, Partial<PitCrewDeps>]>([
       ["the callout off", { isCalloutEnabled: (key) => key !== "calloutEnabledTrafficPitExit" }],
       ["the Race Engineer off", { getRaceEngineerMasterEnabled: () => false }],
@@ -246,16 +296,10 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
       expect(readCallHoldDebugState().limitRunning).toBe(false);
     });
 
-    /** The bundled script without the scenarios `drop` names. */
-    const without = (drop: (id: string) => boolean): CalloutScript => ({
-      ...SCRIPT,
-      scenarios: Object.fromEntries(Object.entries(SCRIPT.scenarios).filter(([id]) => !drop(id))),
-    });
-
     it("with none of its lines in the voice", () => {
       boot(
         {},
-        without((id) => id.startsWith("pit-crew.traffic-pit-exit")),
+        scriptOf((id) => !isExitLine(id)),
       );
       approach();
 
@@ -265,7 +309,7 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
     it("but is with one of them there", () => {
       boot(
         {},
-        without((id) => id.startsWith("pit-crew.traffic-pit-exit") && id !== CALL),
+        scriptOf((id) => !isExitLine(id) || id === CALL),
       );
       approach();
 
@@ -276,18 +320,21 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
   describe("what is heard all the same", () => {
     const WITH_LIMITER = { dcPitSpeedLimiterToggle: false, OnPitRoad: true, EngineWarnings: 0 };
     const WITHOUT_LIMITER = { OnPitRoad: true, EngineWarnings: 0 };
+    const STILL_ENGAGED = { ...WITH_LIMITER, OnPitRoad: false, EngineWarnings: EngineWarnings.PitSpeedLimiter };
     const FUEL = { kind: "fuel-last-lap", value: 2.4, unit: "liters", laps: null };
 
     it.each<[string, SimEventName, unknown, unknown]>([
       ["pit-crew.limiter-speeding", "limiter.speeding", {}, WITH_LIMITER],
       ["pit-crew.limiter-dropped", "limiter.dropped", {}, WITH_LIMITER],
       ["pit-crew.limiter-missing", "limiter.missing", {}, WITH_LIMITER],
+      ["pit-crew.limiter-on-track", "pitLane.exited", {}, STILL_ENGAGED],
+      ["pit-crew.toggle-fuel-on", "pitService.toggled", { service: "fuel", on: true }, null],
       ["pit-crew.no-limiter-speeding", "limiter.speeding", {}, WITHOUT_LIMITER],
       ["pit-crew.no-limiter-entry", "pitLane.approaching", {}, WITHOUT_LIMITER],
       ["pit-crew.readout-fuel-last-lap", "telemetryReadout.requested", FUEL, null],
       ["pit-crew.flag-black", "flag.black.raised", {}, null],
     ])("%s", (id, event, data, telemetry) => {
-      boot({ getLatestTelemetry: () => telemetry as never });
+      telemetryNow = telemetry;
       approach();
       bus.send(event, data, telemetry);
       // `limiter-missing` checks again after its delay.
@@ -314,7 +361,17 @@ describe("the hold on the way out of the pits (issue #1999)", () => {
   });
 });
 
+it("every toggle confirmation passes the hold, and the autofuel lines, which nobody asked for, do not", () => {
+  for (const contract of TOGGLE_CONFIRMATION_CONTRACTS) {
+    expect(contract.passes, contract.id).toBe(HOLDS_FOR_A_COMING_CALL);
+  }
+
+  for (const contract of buildAutoFuelContracts({} as never)) expect(contract.passes, contract.id).toBeUndefined();
+});
+
 describe("registering the engine", () => {
+  afterEach(() => boot());
+
   const ON = { getMasterEnabled: () => true, getPitExitCallEnabled: () => true };
 
   it("again on the same bus listens once, on the new settings", () => {

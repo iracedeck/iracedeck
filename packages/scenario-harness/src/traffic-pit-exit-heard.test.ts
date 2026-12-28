@@ -107,7 +107,7 @@ describe("what the pit-exit traffic buttons are heard to say (issue #1113)", () 
     expect(heard()).toEqual(["flags/meatball", "traffic/pit-exit-clear"]);
   });
 
-  it("traffic-pit-exit-approaching keeps a routine line back until traffic-pit-exit-ended (#1999)", () => {
+  it("traffic-pit-exit-approaching keeps a routine line back until traffic-pit-exit-ended (#1999)", async () => {
     const { event: near } = shortcutOf("traffic-pit-exit-approaching");
     const { event: over } = shortcutOf("traffic-pit-exit-ended");
     const routine = shortcutOf("opponent-pit-behind");
@@ -121,6 +121,7 @@ describe("what the pit-exit traffic buttons are heard to say (issue #1113)", () 
     expect(heard()).toEqual([]);
 
     publish(over);
+    await Promise.resolve();
     vi.advanceTimersByTime(5000);
     expect(heard().length).toBeGreaterThan(0);
   });

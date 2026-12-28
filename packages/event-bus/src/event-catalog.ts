@@ -1165,8 +1165,9 @@ export type SimEventMap = {
    * seen. Published once per pit exit, before any `traffic.pitExit` about it
    * on the same tick, and always followed by a `traffic.pitExitEnded`. It
    * tells the Race Engineer that the pit-exit call is near, so that no routine
-   * line starts just to be cut by it. Nothing when the track's pit-lane
-   * landmarks are not learned, where no such call comes either. From live,
+   * line starts just to be cut by it. Nothing while the player's arrival
+   * at the merge cannot be timed, above all on a track whose pit-lane landmarks
+   * are not learned: no such call comes there either. From live,
    * in-car telemetry only. Carries nothing.
    */
   "traffic.pitExitApproaching": SimEvent<"traffic.pitExitApproaching", EmptySimEventPayload>;

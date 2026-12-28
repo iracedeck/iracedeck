@@ -21,6 +21,11 @@
  * does: a car stopped in the exit lane keeps its exit running. The limit is
  * the engineer's pacing, not a fact about the sim, so it lives here.
  *
+ * **The end lifts the hold in a microtask.** A session change publishes
+ * `traffic.pitExitEnded` just before its own event, in the same run. Lifting
+ * at once would start a line about the old session there; this way the
+ * scheduler clears what waits first.
+ *
  * A pause, leaving the live view, a session change and the engineer being
  * switched off end the hold in the scheduler (`HOLD_KINDS`), and nothing here
  * takes it again: the event comes once per exit. The limit's timer then runs
@@ -54,6 +59,8 @@ export type CallHoldDeps = {
 
 let deps: CallHoldDeps | null = null;
 let limitTimer: ReturnType<typeof setTimeout> | null = null;
+/** The exit has ended and its microtask still has to lift the hold. A new exit's hold calls it off. */
+let liftPending = false;
 /** The bus the engine listens on, and how to stop listening there. */
 let listeningOn: IEventBus | null = null;
 let stopListening: (() => void) | null = null;
@@ -73,10 +80,11 @@ function pitExitCallCanCome(): boolean {
   return PIT_EXIT_CALL_IDS.some((id) => engine.isScripted(id));
 }
 
-function endPitExitHold(): void {
+function liftPitExitHold(): void {
   clearLimit();
+  liftPending = false;
 
-  // The limit's timer can outlive the engine it was started under.
+  // The limit's timer and the microtask can outlive the engine they were started under.
   if (isAudioScenariosInitialized()) getScenarioEngine().liftHold(AudioBus.Voice, PIT_EXIT_HOLD);
 }
 
@@ -84,8 +92,17 @@ function handlePitExitApproaching(): void {
   if (!pitExitCallCanCome()) return;
 
   clearLimit();
+  liftPending = false;
   getScenarioEngine().placeHold(AudioBus.Voice, PIT_EXIT_HOLD);
-  limitTimer = setTimeout(endPitExitHold, PIT_EXIT_HOLD_LIMIT_MS);
+  limitTimer = setTimeout(liftPitExitHold, PIT_EXIT_HOLD_LIMIT_MS);
+}
+
+function handlePitExitEnded(): void {
+  clearLimit();
+  liftPending = true;
+  queueMicrotask(() => {
+    if (liftPending) liftPitExitHold();
+  });
 }
 
 /**
@@ -100,10 +117,11 @@ export function registerCallHoldEngine(bus: IEventBus, nextDeps: CallHoldDeps): 
 
   stopListening?.();
   clearLimit();
+  liftPending = false;
 
   const unsubscribers = [
     bus.subscribe("traffic.pitExitApproaching", handlePitExitApproaching),
-    bus.subscribe("traffic.pitExitEnded", endPitExitHold),
+    bus.subscribe("traffic.pitExitEnded", handlePitExitEnded),
   ];
 
   listeningOn = bus;
@@ -119,6 +137,7 @@ export function _resetCallHoldEngine(): void {
   listeningOn = null;
   deps = null;
   clearLimit();
+  liftPending = false;
 }
 
 /**
