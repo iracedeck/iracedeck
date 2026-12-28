@@ -1,16 +1,18 @@
 # @iracedeck/track-data
 
-Three kinds of track data, kept apart. Zero runtime dependencies, and no IO: nothing here reads a file or the clock.
+Four kinds of track data, kept apart, and one judgement built on them. Zero runtime dependencies, and no IO: nothing here reads a file or the clock.
 
 - **Corner markers** — bundled from Lovely Sim Racing, keyed by `WeekendInfo.TrackName` (`corner-data.ts`, `corners.iracing.ts`, `normalize.ts`).
 - **Pit-lane landmarks** — the pure model of the four pit-lane positions learned from live telemetry (`pit-lane-landmarks.ts`, #1112), and the sim-neutral learner over it (`pit-lane-learner.ts`). Learned values are not Lovely data and carry none of its licence terms.
 - **Fuel laps** — the pure model of the player's fuel use per car at a track (`fuel-history.ts`, #1081), and when a translator asks the store for it (`fuel-history-seed.ts`).
+- **The pit entry by pace** (`pit-entry-pace.ts`, #2066) — whether the player is slowing for the pits, judged by their own usual speed along the stretch around the learned `approachStart`. Its numbers come from recordings, named at the constants, and what it learns is held by the translator in memory, never saved.
+- **The pit zone** (`pit-zone.ts`, #2067) — the cars seen driving through the pit approach zone and out of it again, which is how a track whose racing line runs through it is known; and what they say in a running session (`pit-zone-memory.ts`, #1728).
 
-`load-retry.ts` is the back-off both loads share while the store cannot read a file.
+`load-retry.ts` is the back-off the loads share while the store cannot read a file.
 
 ## License
 
-The corner data is CC BY-NC-SA 4.0 and used with permission (#888). Attribution is a condition of that grant: the credits in `CORNER_DATA_ATTRIBUTION` (`src/attribution.ts`, whose comment lists the grant's terms) are never removed from the Property Inspector or the website docs. The grant covers the corner markers only; never mix learned landmarks or fuel laps into the Lovely snapshot or its attribution.
+The corner data is CC BY-NC-SA 4.0 and used with permission (#888). Attribution is a condition of that grant: the credits in `CORNER_DATA_ATTRIBUTION` (`src/attribution.ts`, whose comment lists the grant's terms) are never removed from the Property Inspector or the website docs. The grant covers the corner markers only; never mix learned landmarks, clips or fuel laps into the Lovely snapshot or its attribution.
 
 ## Refreshing the data
 
@@ -50,3 +52,14 @@ Design: `docs/superpowers/specs/2026-09-01-issue-1081-fuel-history-persistence.m
 - **Cars are keyed by the sim's car id**; `carPath` is kept for whoever reads or re-keys the file. `sessionKind` is stored and never read, so a later version can prefer race laps without discarding history. Unknown keys are kept at every level.
 - **`loadFuelHistorySeed(seed, identity, loader, now)`** asks the loader once per car and track. A translator replaces the seed (`createFuelHistorySeed`) whenever it clears its history, and the next call loads again. The translator reports each lap it publishes with `noteRecordedFuelLap`, so a load that a retry answers leaves those out: they are in its history already.
 - **It is personal driving data and never leaves the machine**: the later shared upload is a projection of the pit-lane section alone.
+
+## The pit zone
+
+Design: `docs/superpowers/specs/2026-12-27-issue-2067-remember-clipped-pit-entry.md`. A translator says which car clipped the zone, and never names a pace car, nor one from before the player's first racing lap was done.
+
+- **The section holds clips, never the verdict.** `isPitZoneClipped(section, now)` works it out on reading: in the last 12 months the player on two laps (other session or lap numbers, or the same ones over `PIT_ZONE_SAME_LAP_MS` apart, since offline they start over with every visit), or two other cars in one session (the same `subSessionId`, at most 24 h apart, since an offline one is always 0). A stored yes could not be merged, nor judged again.
+- **`foldPitZoneClip(section, clip)`** is the only way a clip enters, and `foldPitZoneClips` for a merge, which must see a pair at once. The player's are refused as a duplicate within 10 s whatever the lap, since two deck hosts can record one clip on both sides of the line; another car's for the whole session, so that one car clipping every lap can't push the rest out. The newest `PIT_ZONE_CLIPS_CAP` of the player and of others are kept, and always the newest pair of others in one session, which may be all that makes the track known. `dropPitZoneClipsAhead` rids a section of clips a wrong clock dated ahead; changing the cap needs a `PIT_ZONE_SECTION_VERSION` bump.
+- **Another track length empties it** (`applyPitZoneTrackLength`): the pit entry may have moved.
+- **A session is settled by less than a file is.** `recordPitZoneClips(memory, clips, playerPace)` settles on one clip by the player not well below their usual speed, or on two other cars of one subsession, or once a new clip and the stored ones make the track known; it saves the player's only at their usual speed, which must be known. It answers the clips to publish, and goes on after the session is settled, since the second lap is what makes the track known.
+- **`loadPitZoneMemory(memory, track, loader, now)`** is the one place that starts over for another track or length and that takes in the stored clips. Call it every tick.
+- **It never leaves the machine**, like the fuel laps.

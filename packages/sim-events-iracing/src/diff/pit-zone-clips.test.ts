@@ -1,49 +1,72 @@
-/** Unit tests for the memory of cars clipping the pit approach zone (issue #1728). */
-import { describe, expect, it } from "vitest";
+import { createPitZoneMemory, loadPitZoneMemory, type PitLaneTrackIdentity } from "@iracedeck/track-data";
+import { describe, expect, it, vi } from "vitest";
 
-import { createPitZoneClips, recordPitZoneClips } from "./pit-zone-clips.js";
+import { diffPitZoneClips, type PitZoneClipContext } from "./pit-zone-clips.js";
 
-const PLAYER = 0;
-const TRACK = 202;
+const NOW = Date.parse("2026-12-27T10:00:00.000Z");
+const TRACK: PitLaneTrackIdentity = {
+  sim: "iracing",
+  trackId: 202,
+  trackName: "oranpark gp",
+  trackConfigName: "",
+  trackLength: "2.61 km",
+  trackLengthM: 2610,
+  trackVersion: null,
+};
+const CONTEXT: PitZoneClipContext = {
+  playerCarIdx: 14,
+  paceCars: new Set([0]),
+  subSessionId: 900,
+  sessionNum: 2,
+  playerPace: "usual",
+};
 
-describe("recordPitZoneClips (#1728)", () => {
-  it("settles on one clip by the player", () => {
-    const memory = createPitZoneClips();
+// What the clips add up to is tested in track-data, and the whole path in `pit-entry-pace.translator.test.ts`.
+describe("diffPitZoneClips", () => {
+  it("names the player and the others, and leaves out a pace car", () => {
+    const memory = createPitZoneMemory();
+    const emit = vi.fn();
 
-    recordPitZoneClips(memory, [PLAYER], PLAYER, TRACK);
+    loadPitZoneMemory(memory, TRACK, null, NOW);
+    diffPitZoneClips(
+      memory,
+      [
+        { carIdx: 0, lap: 3, leftAt: NOW },
+        { carIdx: 5, lap: 3, leftAt: NOW },
+      ],
+      CONTEXT,
+      emit,
+    );
+    expect(memory).toMatchObject({ clipped: false, rivals: [5] });
 
-    expect(memory.clipped).toBe(true);
+    diffPitZoneClips(memory, [{ carIdx: 14, lap: 4, leftAt: NOW }], CONTEXT, emit);
+    expect(emit.mock.calls.map(([{ data }]) => [data.clip.by, data.clip.carIdx])).toEqual([
+      ["other", 5],
+      ["player", 14],
+    ]);
   });
 
-  it("settles on two different rivals, not on one rival twice", () => {
-    const memory = createPitZoneClips();
+  it("takes in nothing while the player's car is unknown", () => {
+    const memory = createPitZoneMemory();
+    const emit = vi.fn();
 
-    recordPitZoneClips(memory, [3], PLAYER, TRACK);
-    recordPitZoneClips(memory, [3], PLAYER, TRACK);
-    expect(memory.clipped).toBe(false);
-
-    recordPitZoneClips(memory, [5], PLAYER, TRACK);
-    expect(memory.clipped).toBe(true);
+    loadPitZoneMemory(memory, TRACK, null, NOW);
+    diffPitZoneClips(memory, [{ carIdx: 14, lap: 4, leftAt: NOW }], { ...CONTEXT, playerCarIdx: -1 }, emit);
+    expect(memory.rivals).toEqual([]);
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("stays settled", () => {
-    const memory = createPitZoneClips();
+  it.each([{ subSessionId: null }, { sessionNum: null }])(
+    "publishes nothing it can't tell the session of: %o",
+    (gap) => {
+      const memory = createPitZoneMemory();
+      const emit = vi.fn();
 
-    recordPitZoneClips(memory, [3, 5], PLAYER, TRACK);
-    recordPitZoneClips(memory, [], PLAYER, TRACK);
-
-    expect(memory.clipped).toBe(true);
-  });
-
-  it("starts over at another track, and not while the track is unknown", () => {
-    const memory = createPitZoneClips();
-
-    recordPitZoneClips(memory, [PLAYER], PLAYER, null);
-    recordPitZoneClips(memory, [], PLAYER, TRACK);
-    recordPitZoneClips(memory, [], PLAYER, null);
-    expect(memory.clipped).toBe(true);
-
-    recordPitZoneClips(memory, [3], PLAYER, TRACK + 1);
-    expect(memory).toEqual({ trackId: TRACK + 1, clipped: false, rivals: [3] });
-  });
+      loadPitZoneMemory(memory, TRACK, null, NOW);
+      diffPitZoneClips(memory, [{ carIdx: 14, lap: 4, leftAt: NOW }], { ...CONTEXT, ...gap }, emit);
+      // It still settles the running session.
+      expect(memory.clipped).toBe(true);
+      expect(emit).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -26,6 +26,9 @@ function tick(surfaces: readonly unknown[] | undefined, onPitRoad?: readonly boo
   } as unknown as TelemetryData;
 }
 
+/** The wall clock of a tick, where no test reads it. */
+const NOW = Date.parse("2026-12-27T10:00:00Z");
+
 const { OnTrack, OffTrack, AproachingPits, InPitStall, NotInWorld } = TrkLoc;
 
 describe("stepCarPitPlaces (#1926)", () => {
@@ -33,12 +36,12 @@ describe("stepCarPitPlaces (#1926)", () => {
 
   /** Seeds the tracker on `surfaces`, asserting the seed tick hands on nothing. */
   function seed(surfaces: readonly unknown[]): void {
-    expect(stepCarPitPlaces(slice, tick(surfaces), null)).toBeNull();
+    expect(stepCarPitPlaces(slice, tick(surfaces), null, true, NOW)).toBeNull();
   }
 
   /** A tick after the seed: the view, which must be there. */
   function step(surfaces: readonly unknown[]): CarPitPlaceTick {
-    const view = stepCarPitPlaces(slice, tick(surfaces), null);
+    const view = stepCarPitPlaces(slice, tick(surfaces), null, true, NOW);
 
     expect(view).not.toBeNull();
 
@@ -50,7 +53,7 @@ describe("stepCarPitPlaces (#1926)", () => {
   });
 
   it("seeds on its first tick and returns null, then returns the view", () => {
-    expect(stepCarPitPlaces(slice, tick([OnTrack, AproachingPits]), null)).toBeNull();
+    expect(stepCarPitPlaces(slice, tick([OnTrack, AproachingPits]), null, true, NOW)).toBeNull();
     expect(slice.seeded).toBe(true);
     expect(slice.places).toEqual(["circuit", "pitLane"]);
 
@@ -117,13 +120,13 @@ describe("stepCarPitPlaces (#1926)", () => {
   it("returns null without the surface array and leaves the baseline, so the edge is seen on the next tick", () => {
     seed([OnTrack, OnTrack]);
 
-    expect(stepCarPitPlaces(slice, tick(undefined), null)).toBeNull();
+    expect(stepCarPitPlaces(slice, tick(undefined), null, true, NOW)).toBeNull();
     expect(slice.places).toEqual(["circuit", "circuit"]);
     expect(enteredPitLane(step([OnTrack, AproachingPits]), 1)).toBe(true);
   });
 
   it("stays unseeded on a tick without the surface array", () => {
-    expect(stepCarPitPlaces(slice, tick(undefined), null)).toBeNull();
+    expect(stepCarPitPlaces(slice, tick(undefined), null, true, NOW)).toBeNull();
     expect(slice.seeded).toBe(false);
   });
 
@@ -178,7 +181,7 @@ describe("stepCarPitPlaces (#1926)", () => {
       seed([OnTrack, OnTrack]);
 
       const thrown = steps.fallbackValue("stepCarPitPlaces", null, () =>
-        stepCarPitPlaces(slice, tick(faulty([OnTrack, AproachingPits], 1, fault)), null),
+        stepCarPitPlaces(slice, tick(faulty([OnTrack, AproachingPits], 1, fault)), null, true, NOW),
       );
 
       expect(thrown).toBeNull();
@@ -199,7 +202,14 @@ describe("stepCarPitPlaces (#1926)", () => {
       seed([OnTrack, OnTrack, AproachingPits]);
 
       const view = steps.fallbackValue("stepCarPitPlaces", null, () =>
-        stepCarPitPlaces(slice, tick(faulty([AproachingPits, AproachingPits, OnTrack], 1, fault)), null, steps.runUnit),
+        stepCarPitPlaces(
+          slice,
+          tick(faulty([AproachingPits, AproachingPits, OnTrack], 1, fault)),
+          null,
+          true,
+          NOW,
+          steps.runUnit,
+        ),
       );
 
       // The other cars are read and advanced: car 0's entry is seen this tick.
@@ -219,7 +229,7 @@ describe("stepCarPitPlaces (#1926)", () => {
     });
 
     it("on the seed tick leaves the tracker unseeded", () => {
-      expect(() => stepCarPitPlaces(slice, tick(faulty([OnTrack, OnTrack], 0, { on: true })), null)).toThrow(
+      expect(() => stepCarPitPlaces(slice, tick(faulty([OnTrack, OnTrack], 0, { on: true })), null, true, NOW)).toThrow(
         "odd surface row",
       );
       expect(slice.seeded).toBe(false);
@@ -233,7 +243,7 @@ describe("stepCarPitPlaces (#1926)", () => {
     // The replay wipe recreates the slice (it is not in `preservedAcrossReplay`).
     slice = createCarPitPlaceState();
 
-    expect(stepCarPitPlaces(slice, tick([OnTrack, AproachingPits]), null)).toBeNull();
+    expect(stepCarPitPlaces(slice, tick([OnTrack, AproachingPits]), null, true, NOW)).toBeNull();
     expect(enteredPitLane(step([OnTrack, AproachingPits]), 1)).toBe(false);
   });
 });
@@ -242,9 +252,15 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
   const TRACK_M = 4000;
   let slice: CarPitPlaceState;
   let seconds: number;
+  let lap: number;
 
   /** One second on: car 0 on `surface`, `metres` past the zone's start, its pit-road flag as given. */
-  function drive(surface: TrkLoc, metres: number, onPitRoad = false): CarPitPlaceTick | null {
+  function drive(
+    surface: TrkLoc,
+    metres: number,
+    onPitRoad = false,
+    firstRacingLapDone = true,
+  ): CarPitPlaceTick | null {
     seconds += 1;
 
     return stepCarPitPlaces(
@@ -253,25 +269,42 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
         CarIdxTrackSurface: [surface],
         CarIdxOnPitRoad: [onPitRoad],
         CarIdxLapDistPct: [surface === NotInWorld ? -1 : 0.5 + metres / TRACK_M],
+        CarIdxLap: [lap],
         SessionTime: seconds,
         SessionTick: seconds * 60,
       } as unknown as TelemetryData,
       TRACK_M,
+      firstRacingLapDone,
+      NOW + seconds * 1000,
     );
   }
 
   /** Every clip named while the car drives on along the track past the settle time, from `metres`. */
   function clipsFrom(metres: number): number[] {
-    return Array.from(
-      { length: PIT_ZONE_CLIP_SETTLE_S + 2 },
-      (_, i) => drive(OnTrack, metres + (i + 1) * 20)!.clipped,
-    ).flat();
+    return Array.from({ length: PIT_ZONE_CLIP_SETTLE_S + 2 }, (_, i) => drive(OnTrack, metres + (i + 1) * 20)!.clipped)
+      .flat()
+      .map(({ carIdx }) => carIdx);
   }
 
   beforeEach(() => {
     slice = createCarPitPlaceState();
     seconds = 100;
+    lap = 7;
     drive(OnTrack, -50);
+  });
+
+  it("names a clip with the lap and the time the car left the zone, not those of the tick it is settled on (#2067)", () => {
+    drive(AproachingPits, 0);
+    drive(OnTrack, 80);
+
+    const leftAt = NOW + seconds * 1000;
+
+    // Over the start/finish line meanwhile.
+    lap = 8;
+
+    for (let i = 1; i < PIT_ZONE_CLIP_SETTLE_S; i++) expect(drive(OnTrack, 80 + i * 20)!.clipped).toEqual([]);
+
+    expect(drive(OnTrack, 80 + PIT_ZONE_CLIP_SETTLE_S * 20)!.clipped).toEqual([{ carIdx: 0, lap: 7, leftAt }]);
   });
 
   it("keeps a car that clips the approach zone on the circuit for every reader", () => {
@@ -288,6 +321,23 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       clipped: [],
     });
     expect(clipsFrom(80)).toEqual([0]);
+  });
+
+  it("names no clip for a car that left the zone before the first racing lap was done, though it is by the time the clip would count (#2066)", () => {
+    drive(AproachingPits, 0, false, false);
+    drive(OnTrack, 40, false, false);
+    expect(clipsFrom(40)).toEqual([]);
+
+    // The next one counts.
+    drive(AproachingPits, 0);
+    drive(OnTrack, 40);
+    expect(clipsFrom(40)).toEqual([0]);
+  });
+
+  it("names no clip for a car that came into the zone on the first lap and left it on the second (#2066)", () => {
+    drive(AproachingPits, 0, false, false);
+    drive(OnTrack, 40);
+    expect(clipsFrom(40)).toEqual([]);
   });
 
   it("names a car that leaves the zone over the grass as clipping it once it is back on the track", () => {
@@ -414,6 +464,8 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
         slice,
         { CarIdxTrackSurface: [AproachingPits], CarIdxLapDistPct: pcts } as unknown as TelemetryData,
         TRACK_M,
+        true,
+        NOW,
         steps.runUnit,
       ),
     );
@@ -460,20 +512,20 @@ describe("enteredPitLane (#1926)", () => {
   it("reads a car that blinked out on the way in through the tracker: circuit, NotInWorld, pit lane", () => {
     const slice = createCarPitPlaceState();
 
-    stepCarPitPlaces(slice, tick([OnTrack]), null);
-    stepCarPitPlaces(slice, tick([NotInWorld]), null);
+    stepCarPitPlaces(slice, tick([OnTrack]), null, true, NOW);
+    stepCarPitPlaces(slice, tick([NotInWorld]), null, true, NOW);
 
-    expect(enteredPitLane(stepCarPitPlaces(slice, tick([AproachingPits]), null)!, 0)).toBe(true);
+    expect(enteredPitLane(stepCarPitPlaces(slice, tick([AproachingPits]), null, true, NOW)!, 0)).toBe(true);
   });
 
   it("never reads a towed car's drive out as an entry: circuit, NotInWorld, stall, pit lane", () => {
     const slice = createCarPitPlaceState();
     const seen: boolean[] = [];
 
-    stepCarPitPlaces(slice, tick([OnTrack]), null);
+    stepCarPitPlaces(slice, tick([OnTrack]), null, true, NOW);
 
     for (const surface of [NotInWorld, InPitStall, AproachingPits, OnTrack]) {
-      seen.push(enteredPitLane(stepCarPitPlaces(slice, tick([surface]), null)!, 0));
+      seen.push(enteredPitLane(stepCarPitPlaces(slice, tick([surface]), null, true, NOW)!, 0));
     }
 
     expect(seen).toEqual([false, false, false, false]);

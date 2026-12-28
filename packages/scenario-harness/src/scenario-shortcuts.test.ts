@@ -27,6 +27,7 @@ import {
   PIT_APPROACH_COOLDOWN_MS,
   PIT_READBACK_EXIT_DELAY_MS,
   PIT_STATUS_EMPTY_STOP_MAX_MS,
+  type SimEventsIracingOptions,
   YELLOW_CLEARED_HOLD_MS,
 } from "@iracedeck/sim-events-iracing";
 import { readFileSync } from "node:fs";
@@ -34,6 +35,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { loadHarnessPitZone } from "./clipped-track.js";
 import { ALL_EVENT_NAMES } from "./event-names.js";
 import { MockSDKController, type TelemetryPatch } from "./mock-sdk-controller.js";
 import {
@@ -97,13 +99,17 @@ function runSequence(controller: MockSDKController, steps: readonly TelemetrySte
  * lane is answered only on an oval, and `race` is a road course — see the
  * `race-oval` describe block below.
  */
-function startTranslator(sessionPreset = "race"): { controller: MockSDKController; events: Published[] } {
+function startTranslator(
+  sessionPreset = "race",
+  options: Pick<SimEventsIracingOptions, "loadPitZone"> = {},
+): { controller: MockSDKController; events: Published[] } {
   const controller = new MockSDKController({ onSubscriberError: "rethrow" });
   controller.setSessionInfo(readPreset("session", sessionPreset) as SessionInfo);
   controller.mutateTelemetry(readPreset("telemetry", "hot-lap") as Partial<TelemetryData>);
   controller.setConnected(true);
   initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
     onStepError: "rethrow",
+    ...options,
   });
 
   // Seed the translator's diff state at the presets, with no flag shown.
@@ -851,6 +857,9 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     _resetEventBus();
   });
 
+  /** What the translator learns about the track on the way: nothing a driver hears. */
+  const LEARNED = ["pitLane.landmarkLearned", "pitLane.zoneClipped"];
+
   /** Every event one press publishes but the brackets' own live-view edges. */
   function press(id: string, times = 1): Published[] {
     const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === id);
@@ -920,6 +929,44 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     runSequence(controller, sequenceOf("pit-approach-entry"));
 
     expect(events).toEqual(["pitLane.entered", "pitLane.approaching"]);
+  });
+
+  it.each(["pit-entry-pace-normal", "pit-entry-pace-traffic", "pit-entry-pace-slow-exit"])(
+    "%s says nothing of a pit entry (#2066)",
+    (id) => {
+      const names = press(id).map((e) => e.event);
+
+      expect(names.filter((name) => name.startsWith("pit") && !LEARNED.includes(name))).toEqual([]);
+    },
+  );
+
+  it("pit-entry-pace-entry asks for the readback before the pit-road line, and again on a second press (#2066)", () => {
+    const pits = (times: number): string[] =>
+      press("pit-entry-pace-entry", times)
+        .map((e) => e.event)
+        .filter((name) => name.startsWith("pit") && !LEARNED.includes(name));
+    const once = ["pitLane.approaching", "pitService.readbackRequested", "pitLane.entered"];
+
+    expect(pits(1)).toEqual(once);
+    _resetSimEventsIracing();
+    expect(pits(2)).toEqual([...once, ...once]);
+  });
+
+  it("pit-entry-known-track says nothing on the first pass, and a track the harness doesn't know calls it (#2067)", () => {
+    const calls = (loadPitZone?: SimEventsIracingOptions["loadPitZone"]): string[] => {
+      const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === "pit-entry-known-track");
+      const { controller } = startTranslator("race-clipped-pit-entry", { loadPitZone });
+      const names: string[] = [];
+
+      getEventBus().subscribe("pitLane.approaching", (ev) => names.push(ev.event));
+      runSequence(controller, [...(shortcut?.telemetrySequence ?? []), ...(shortcut?.teardownSequence ?? [])]);
+
+      return names;
+    };
+
+    expect(calls(loadHarnessPitZone)).toEqual([]);
+    _resetSimEventsIracing();
+    expect(calls()).toEqual(["pitLane.approaching"]);
   });
 
   it("opponent-pit-leader-entry names the leader once", () => {
@@ -1888,6 +1935,11 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "overtake-pitted-cars",
       "pit-approach-clip",
       "pit-approach-entry",
+      "pit-entry-known-track",
+      "pit-entry-pace-entry",
+      "pit-entry-pace-normal",
+      "pit-entry-pace-slow-exit",
+      "pit-entry-pace-traffic",
       "pit-status-empty-stop",
       "position-pit-visit-gained-one",
       "position-pit-visit-gained-two",

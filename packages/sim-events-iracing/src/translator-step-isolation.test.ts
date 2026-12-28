@@ -130,6 +130,9 @@ vi.mock("./race-moment.js", async (io) => harness.spy(await io(), { readRaceMome
 vi.mock("./race-order.js", async (io) => harness.spy(await io(), { calculateCanonicalRacePositions: null }));
 vi.mock("./diff/caution.js", async (io) => harness.spy(await io(), { diffCaution: 4 }));
 vi.mock("./diff/car-pit-place.js", async (io) => harness.spy(await io(), { stepCarPitPlaces: null }));
+vi.mock("./diff/pit-zone-clips.js", async (io) =>
+  harness.spy(await io(), { diffPitZoneClips: 3, seedPitZoneMemory: null }),
+);
 vi.mock("./diff/opponent-pit.js", async (io) => harness.spy(await io(), { diffOpponentPit: 11 }));
 vi.mock("./diff/faster-class.js", async (io) => harness.spy(await io(), { diffFasterClass: 3 }));
 vi.mock("./diff/closing-car.js", async (io) => harness.spy(await io(), { diffClosingCar: 3 }));
@@ -181,6 +184,7 @@ const MODULE_STAGES = CONTROLLER_TICK_ORDER.filter(isModuleStage).map((s) => s.s
 const ORDER_CONSUMERS = [
   "diffCaution",
   "stepCarPitPlaces",
+  "diffPitZoneClips",
   "diffOpponentPit",
   "diffFastestLap",
   "diffOpponentFlags",
@@ -457,6 +461,7 @@ describe("every step, made to throw in turn (#1559)", () => {
       skipped: [],
       newSessionInfo: true,
     },
+    { throwing: "seedPitZoneMemory", ids: ["seedPitZoneMemory"], skipped: [] },
     { throwing: "seedPitLaneLandmarkLearner", ids: ["seedPitLaneLandmarkLearner"], skipped: [] },
     // Only the tick's own read: `diffCaution` and the recorder resolve the pace car themselves.
     { throwing: "resolvePaceCarIdx", ids: ["resolvePaceCarIdx"], skipped: [], firstCallOnly: true },

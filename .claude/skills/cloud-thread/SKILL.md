@@ -69,7 +69,7 @@ Add `no-coderabbit` in the same step as opening, when the branch qualifies (`rev
 
 ## 5. The merge
 
-Merge with the main checkout's copy of the gate, brought up to date, never the tree's: the branch's own copy may be old, or changed by the very PR it would judge, and GitHub's rules cover `master` only, not `release/*`.
+Merge with the main checkout's copy of the gate, brought up to date, never the tree's: the branch's own copy may be old, or changed by the very PR it would judge, and for `release/*` GitHub's rules may not be on (below).
 
 ```bash
 cd <main checkout> && git fetch origin && git switch --detach origin/master && node scripts/merge-pr.mjs <pr>
@@ -85,6 +85,6 @@ Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/acti
 
 ## What nothing here stops
 
-- **A push or a merge to `release/*`.** GitHub's rules cover `master` alone: there it refuses a direct push and a merge whose required checks, `Merge gate` among them, are not green (since 2026-12-25). On a release branch only this skill holds you back.
+- **A push or a merge to `release/*`, unless its rules are on.** On `master` GitHub refuses a direct push and a merge whose required checks, `Merge gate` among them, are not green (since 2026-12-25). The same rules for `release/*` (#2113) are Niklas's to turn on; `gh api repos/iracedeck/iracedeck/rules/branches/release%2F<x.y>` answers `[]` while they are off, and then only this skill holds you back.
 - **A bare API call.** `merge-pr.mjs` judges a merge only when it is used; `gh api` or `curl` goes straight through. CI's *PR title and specs* check catches a bad title or a stray spec (after fixing a title, re-run its failed job: `gh api -X POST repos/iracedeck/iracedeck/actions/runs/<id>/rerun-failed-jobs`); nothing catches the rest.
 - **A stale environment.** The container is a snapshot, so a change to `scripts/cloud-setup.mjs` reaches it when the environment is next rebuilt.

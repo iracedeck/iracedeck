@@ -14,6 +14,7 @@ import {
   MERGE_GATE_CHECK,
   MERGE_GATE_JOB,
   MERGE_GATE_SIGNAL,
+  testRunName,
 } from "./claude-hooks/merge-gate.mjs";
 import { checkHead, eventHeads, judgeEvent } from "./merge-gate-check.mjs";
 
@@ -31,8 +32,10 @@ const CODE = { ok: true, files: ["scripts/x.mjs"], commits: [], blobs: {} };
 /** Judges PR 7 as `pr` and `files` describe it; `posts` holds each `[sha, status]` sent. */
 async function judge({ pr = {}, files = CODE, gate = {}, sharing = {}, shown = [] } = {}) {
   const posts = [];
-  const listed = Object.keys(sharing).map((n) => ({ number: Number(n), head: { sha: HEAD } }));
-  const read = (at) => (at.includes("/pulls?") ? [{ number: 6, head: { sha: OLD } }, ...listed] : { statuses: shown });
+  const base = { ref: "master" };
+  const listed = Object.keys(sharing).map((n) => ({ number: Number(n), head: { sha: HEAD }, base }));
+  const read = (at) =>
+    at.includes("/pulls?") ? [{ number: 6, head: { sha: OLD }, base }, ...listed] : { statuses: shown };
   let waits = 0;
   const view = {
     number: 7,
@@ -42,6 +45,7 @@ async function judge({ pr = {}, files = CODE, gate = {}, sharing = {}, shown = [
     headRefOid: HEAD,
     baseRefName: "master",
     headRefName: "feature/6-y",
+    isCrossRepository: false,
     baseRefOid: "b".repeat(40),
     reviewDecision: "APPROVED",
     reviews: [APPROVAL],
@@ -146,18 +150,40 @@ describe("checkHead", () => {
   });
 
   it("posts nothing for a PR that closed, moved on or has another base", async () => {
-    for (const pr of [{ state: "CLOSED" }, { headRefOid: OLD }, { baseRefName: "release/3.12" }])
+    for (const pr of [{ state: "CLOSED" }, { headRefOid: OLD }, { baseRefName: "feature/6-z" }])
       expect((await judge({ pr })).posts).toEqual([]);
   });
 
   it("judges a head for the PRs left when one of them closes, moves on or changes its base", async () => {
-    for (const gone of [{ state: "CLOSED" }, { headRefOid: OLD }, { baseRefName: "release/3.12" }]) {
+    for (const gone of [{ state: "CLOSED" }, { headRefOid: OLD }, { baseRefName: "feature/6-z" }]) {
       const pr = { reviewDecision: "CHANGES_REQUESTED", ...gone };
       const left = { state: "OPEN", headRefOid: HEAD, baseRefName: "master" };
       expect(await outcome({ pr, sharing: { 8: { ...left, ...APPROVED_VIEW } } })).toBe("success");
       expect(await outcome({ pr, sharing: { 8: left } })).toBe("pending");
       expect(await outcome({ sharing: { 8: pr } })).toBe("success");
     }
+  });
+
+  describe("on a PR between master and a release branch (#2113)", () => {
+    const toRelease = (headRefName, over = {}) => ({ headRefName, baseRefName: "release/3.12", ...over });
+
+    it("asks of an ordinary fix into one what it asks on master", async () => {
+      expect(await outcome({ pr: toRelease("fix/6-y") })).toBe("success");
+      expect(await outcome({ pr: toRelease("fix/6-y", UNREVIEWED) })).toBe("pending");
+    });
+
+    it("passes a sync unreviewed, but not one with conflicts resolved or a fork's master", async () => {
+      expect(await outcome({ pr: toRelease("master", UNREVIEWED) })).toBe("success");
+      expect(await outcome({ pr: toRelease("master", { reviewDecision: "CHANGES_REQUESTED" }) })).toBe("pending");
+      expect(await outcome({ pr: toRelease("sync/master-into-3.12", UNREVIEWED) })).toBe("pending");
+      expect(await outcome({ pr: toRelease("sync/master-into-3.12") })).toBe("success");
+      expect(await outcome({ pr: toRelease("master", { ...UNREVIEWED, isCrossRepository: true }) })).toBe("pending");
+    });
+
+    it("never passes a back-merge, and says how it is done in what GitHub shows", async () => {
+      const { posts } = await judge({ pr: { headRefName: "release/3.12" } });
+      expect(posts[0][1]).toMatchObject({ state: "pending", description: expect.stringContaining("over `trunk`") });
+    });
   });
 
   it("does not post a verdict the head already shows", async () => {
@@ -189,8 +215,12 @@ describe("eventHeads", () => {
     expect(() => eventHeads({ issue: { number: 4 } }, () => undefined)).toThrow(/could not read PR #4/);
   });
 
-  it("takes every open PR's head, once each, on the schedule, on a push to master and by hand without a number", () => {
-    const pages = [Array.from({ length: 100 }, () => ({ head: { sha: OLD } })), [{ head: { sha: HEAD } }]];
+  it("takes the head of every open PR into master or a release branch, once each, on the schedule, on a push and by hand without a number", () => {
+    const listed = (sha, ref) => ({ head: { sha }, base: { ref } });
+    const pages = [
+      Array.from({ length: 100 }, () => listed(OLD, "master")),
+      [listed("d".repeat(40), "feature/6-z"), listed(HEAD, "release/3.12")],
+    ];
     const read = (at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1];
     // By hand, a run given no inputs sends none.
     for (const event of [{ schedule: "17 * * * *" }, { after: HEAD }, { inputs: { pr: "" } }, { inputs: null }])
@@ -208,7 +238,9 @@ describe("judgeEvent", () => {
     const numbers = { 7: HEAD, 8: OLD };
     const deps = {
       read: (at) =>
-        at.includes("/pulls?") ? Object.entries(numbers).map(([n, sha]) => ({ number: Number(n), head: { sha } })) : {},
+        at.includes("/pulls?")
+          ? Object.entries(numbers).map(([n, sha]) => ({ number: Number(n), head: { sha }, base: { ref: "master" } }))
+          : {},
       readPr: async (n) =>
         broken.includes(numbers[n])
           ? undefined
@@ -256,7 +288,7 @@ describe("its workflows", () => {
   const gate = load("merge-gate.yml");
   const signal = load("merge-gate-review.yml");
 
-  it("run master's copy on every trigger, and check out master alone", () => {
+  it("run master's copy on every trigger but a push to a release branch, and check out master alone", () => {
     // `pull_request` and `pull_request_review` would run the PR's own copy; `pull_request_target` never starts (#2011).
     expect(Object.keys(gate.on).sort()).toEqual([
       "issue_comment",
@@ -265,7 +297,7 @@ describe("its workflows", () => {
       "workflow_dispatch",
       "workflow_run",
     ]);
-    expect(gate.on.push).toEqual({ branches: ["master"] });
+    expect(gate.on.push).toEqual({ branches: ["master", "release/*"] });
     const { steps } = gate.jobs.judge;
     const master = { ref: "master", "fetch-depth": 0, filter: "blob:none", "persist-credentials": false };
     expect(steps.filter((s) => s.uses?.startsWith("actions/checkout@")).map((s) => s.with)).toEqual([master, master]);
@@ -278,6 +310,18 @@ describe("its workflows", () => {
     expect(failed.run).not.toContain("${{");
     expect(failed.run).toContain(`context='${MERGE_GATE_CHECK}'`);
     expect(failed.run).toContain('[ "$HEAD" = "$JUDGED" ]');
+  });
+
+  // The merge gate reads the tests alone, so the other CI workflows have to start whenever they do.
+  it("name the tests of a pull request after it and its base, and start all of CI on the same events (#2113)", () => {
+    const tests = load("ci-test.yml");
+    const given =
+      /format\('([^']+)', github\.event\.number, github\.base_ref, github\.event\.pull_request\.base\.sha\)/;
+    const [, format] = given.exec(tests["run-name"]);
+    const values = [7, "release/3.12", HEAD];
+    expect(format.replace(/\{(\d)\}/g, (_, i) => values[i])).toBe(testRunName(...values));
+    for (const name of ["ci-test", "ci-lint", "ci-format", "ci-typecheck"])
+      expect(load(`${name}.yml`).on.pull_request, name).toBeNull();
   });
 
   it("cut a hung checkout short and try it once more, well inside the job's limit (#2083)", () => {

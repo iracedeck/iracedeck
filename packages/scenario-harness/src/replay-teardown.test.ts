@@ -64,6 +64,11 @@ const HANDS_BACK = [
   "limiter-dropped-exit-early",
   "pit-approach-clip",
   "pit-approach-entry",
+  "pit-entry-pace-entry",
+  "pit-entry-pace-normal",
+  "pit-entry-pace-traffic",
+  "pit-entry-pace-slow-exit",
+  "pit-entry-known-track",
 ];
 
 /** The seeding tick every bracket's teardown ends on: an empty patch that asks for a tick. */
@@ -394,7 +399,13 @@ describe("a run that failed part-way leaves the next button a live translator (i
 
       postLive(controller, [...steps, ...teardown]);
 
-      expect(events).toEqual(firstPress);
+      // A landmark the first press taught is known on the second (#2066): the
+      // learner refuses the same crossing within a minute. So is a car that
+      // clipped the approach zone in this session (#2067).
+      const played = (all: readonly Published[]): Published[] =>
+        all.filter(({ event }) => event !== "pitLane.landmarkLearned" && event !== "pitLane.zoneClipped");
+
+      expect(played(events)).toEqual(played(firstPress));
     });
   });
 });

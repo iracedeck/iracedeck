@@ -22,6 +22,7 @@ import path from "node:path";
 
 import { DEBUG_VALUE, ELGATO_MANIFEST, manifestDebug } from "../lib/debug-plugin.mjs";
 import { isPrTitle, prTitleProblem } from "../lib/pr-title.mjs";
+import { isSyncBranch } from "./branch-merge.mjs";
 import { apiIssueRole, apiWriteVerdict, AT_FILING } from "./gh-api-writes.mjs";
 import { INTEGRATION_BRANCH, INTEGRATION_TREE, MAIN_BRANCH, SPEC_DIR } from "./lib.mjs";
 import { mergeGateVerdict } from "./merge-gate.mjs";
@@ -764,7 +765,9 @@ export const rules = [
         const specs = committed.filter((f) => f.startsWith(SPEC_DIR));
         // Told by its name, so neither an earlier commit nor one ahead in the chain can mix the two (#2011).
         const alone = SPEC_BRANCH.test(branch ?? "");
-        if (branch && branch !== MAIN_BRANCH && specs.length && !alone)
+        // Resolving a sync's conflicts commits every spec `master` brings along, and nothing else (#2113).
+        const sync = isSyncBranch(branch);
+        if (branch && branch !== MAIN_BRANCH && specs.length && !alone && !sync)
           return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request from a \`docs/<issue>-spec\` branch, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
         // What it already holds counts too: it may have been cut from a feature branch.
         const held = alone ? ctx.branchFiles?.(dir) : [];
@@ -798,7 +801,11 @@ export const rules = [
               problems.push(
                 `${f} has a raw control byte 0x${found.code} on line ${found.line}. Write it as an escape (\\x${found.code}) — a spec-only push runs no CI, so nothing after this commit would catch it (#1466, #1103).`,
               );
-            const missing = ctx.tracked?.(dir, f) ? [] : missingSpecParts(text);
+            if (sync && ctx.masterText?.(dir, f)?.replaceAll("\r\n", "\n") !== text.replaceAll("\r\n", "\n"))
+              problems.push(
+                `${f} is not the spec origin/${MAIN_BRANCH} has. A sync only brings specs along: a new or changed one goes to ${MAIN_BRANCH} first, and \`git fetch origin\` shows it here.`,
+              );
+            const missing = sync || ctx.tracked?.(dir, f) ? [] : missingSpecParts(text);
             if (missing.length)
               problems.push(
                 `${f} is missing ${missing.join(" and ")}. A spec carries the header block, an Out of scope section, a Testing/Verification section and a Sim boundary section (what is sim-neutral and what is iRacing-only) — each a heading below the title that IS the section's name (\`## Testing\`, \`## 5. Out of scope\`), not a title or heading that mentions it. See .claude/rules/specs-and-plans.md.`,

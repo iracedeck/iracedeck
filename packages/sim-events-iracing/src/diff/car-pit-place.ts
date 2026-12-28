@@ -47,6 +47,15 @@ import {
 import { elapsedSeconds } from "./pit-lane-landmarks.js";
 import { isPitLaneSurface, isRacingSurface } from "./track-surface.js";
 
+/** A car that clipped the approach zone, as it was on the tick it left the zone (#2067). */
+export type PitZoneClipSeen = {
+  readonly carIdx: number;
+  /** Its lap there (`CarIdxLap`); `null` when unreadable. */
+  readonly lap: number | null;
+  /** The wall clock there, epoch ms. */
+  readonly leftAt: number;
+};
+
 /**
  * Every car's pit-lane place on one tick, valid for that tick only (the
  * `CarProgressTick` and start-grid view precedent). Indexed by car index over
@@ -84,15 +93,16 @@ export type CarPitPlaceTick = {
    */
   readonly confirmed: readonly number[];
   /**
-   * The cars (carIdx) that came back onto the track from an approach never
+   * The cars that came back onto the track from an approach never
    * confirmed, over the grass or the kerb included, and were seen to stay out of
    * the pits for {@link PIT_ZONE_CLIP_SETTLE_S} since: the racing line clips the
    * zone (#1728). Named once, on the tick that time is up. Not one that wavered
    * over the zone's edge on its way in, nor one just out of the pits, since
    * iRacing paints the zone past some pit exits too, nor one moved there rather
-   * than driven.
+   * than driven, nor one that came into the zone before the player had completed the
+   * first racing lap, when cars are pushed wide (#2066).
    */
-  readonly clipped: readonly number[];
+  readonly clipped: readonly PitZoneClipSeen[];
 };
 
 /** How long after a car rejoins from the pits its crossing of the zone is no clip, in seconds (#1728). */
@@ -106,8 +116,8 @@ export const PIT_ZONE_CLIP_REJOIN_S = 20;
  */
 export const PIT_ZONE_CLIP_SETTLE_S = 5;
 
-/** No car: shared, so the usual tick allocates neither list. */
-const NO_CARS: readonly number[] = Object.freeze([]);
+/** No car: shared, so the usual tick allocates none of the lists. */
+const NO_CARS: readonly never[] = Object.freeze([]);
 
 /** A surface's place: `null` for `NotInWorld` and for anything that is not a surface at all. */
 function placeOf(surface: unknown): CarPitPlace | null {
@@ -149,6 +159,8 @@ export function lastSeenPitPlace(view: CarPitPlaceTick, carIdx: number): CarPitP
  *
  * @param slice - The tracker's own slice, `TranslatorState.carPitPlace`
  * @param trackLengthM - The track length in metres (`resolveTrackLengthMeters`), for the confirm distance and the speed check of an approach (#1728); `null` when unknown, and the pit-road flag and the stall alone confirm then
+ * @param firstRacingLapDone - Whether the player has completed the first racing lap (`isFirstRacingLapDone`): a car that came into the zone before that is no clip
+ * @param now - The wall clock, epoch ms: when a car left the zone
  * @param runUnit - The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud
  * @returns The tick's view, or `null` on the seed tick and on a tick without the surface array
  */
@@ -156,6 +168,8 @@ export function stepCarPitPlaces(
   slice: CarPitPlaceState,
   telemetry: TelemetryData,
   trackLengthM: number | null,
+  firstRacingLapDone: boolean,
+  now: number,
   runUnit: UnitRunner = runUnitsDirectly,
 ): CarPitPlaceTick | null {
   const surfaces = telemetry.CarIdxTrackSurface as readonly unknown[] | undefined;
@@ -168,14 +182,16 @@ export function stepCarPitPlaces(
   const next = new Array<CarPitPlace | null>(count);
   const onPitRoads = telemetry.CarIdxOnPitRoad as readonly unknown[] | undefined;
   const pcts = telemetry.CarIdxLapDistPct as readonly unknown[] | undefined;
+  const laps = telemetry.CarIdxLap as readonly unknown[] | undefined;
   const clock = readPitApproachClock(telemetry);
   const episodes = new Array<PitApproachEpisode | null>(count);
   const strayed = new Array<PitApproachPosition | null>(count);
   const rejoined = new Array<CarPitPlaceState["rejoined"][number]>(count);
   const leftZone = new Array<CarPitPlaceState["leftZone"][number]>(count);
+  const onFirstLap = new Array<boolean>(count);
   let approaching: number[] | null = null;
   let confirmed: number[] | null = null;
-  let clipped: number[] | null = null;
+  let clipped: PitZoneClipSeen[] | null = null;
 
   for (let carIdx = 0; carIdx < count; carIdx++) {
     // Until the unit completes the car has no place this tick and keeps its
@@ -186,6 +202,7 @@ export function stepCarPitPlaces(
     strayed[carIdx] = slice.strayed[carIdx] ?? null;
     rejoined[carIdx] = slice.rejoined[carIdx] ?? null;
     leftZone[carIdx] = slice.leftZone[carIdx] ?? null;
+    onFirstLap[carIdx] = slice.onFirstLap[carIdx] ?? false;
 
     runUnit<never>(noEmit, () => {
       const surface: unknown = surfaces[carIdx];
@@ -206,6 +223,9 @@ export function stepCarPitPlaces(
               ...clock,
               trackLengthM,
             };
+
+      onFirstLap[carIdx] = reading !== null && (onFirstLap[carIdx] === true || !firstRacingLapDone);
+
       // Off the approach without a pit entry, driven rather than moved.
       let offApproach =
         reading !== null &&
@@ -229,6 +249,9 @@ export function stepCarPitPlaces(
         else if (episode !== null && place !== null) place = "circuit";
       }
 
+      // Read ahead of every write, so that a throw leaves the car's baseline for the next tick.
+      const lap = laps?.[carIdx];
+
       current[carIdx] = place;
       // A `NotInWorld` tick keeps the last in-world place; any other surface,
       // an unreadable one included (which clears it), replaces it.
@@ -247,7 +270,9 @@ export function stepCarPitPlaces(
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 
-      if (clippedZone && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
+      if (clippedZone && !onFirstLap[carIdx] && !justRejoined(rejoined[carIdx], clock)) {
+        leftZone[carIdx] = { ...clock, lap: Number.isSafeInteger(lap) ? (lap as number) : null, at: now };
+      }
       // In the pits after all, so it wavered over the zone's edge on its way in,
       // or out of the world, where it may have gone into them unseen.
       else if (place !== "circuit") leftZone[carIdx] = null;
@@ -262,7 +287,7 @@ export function stepCarPitPlaces(
         elapsedSeconds(leftAt, clock.sessionTime, clock.sessionTick) >= PIT_ZONE_CLIP_SETTLE_S
       ) {
         leftZone[carIdx] = null;
-        (clipped ??= []).push(carIdx);
+        (clipped ??= []).push({ carIdx, lap: leftAt.lap, leftAt: leftAt.at });
       }
     });
 
@@ -273,6 +298,7 @@ export function stepCarPitPlaces(
   slice.strayed = strayed;
   slice.rejoined = rejoined;
   slice.leftZone = leftZone;
+  slice.onFirstLap = onFirstLap;
 
   if (!slice.seeded) {
     slice.places = next;
