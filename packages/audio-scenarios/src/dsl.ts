@@ -99,7 +99,7 @@ export type ScenarioContext = {
   data: unknown;
   /** Timestamp when the fire was initiated. */
   now: number;
-  /** Resolved variable values at fire time (populated during sequence expansion). */
+  /** Resolved variable values at fire time (populated during sequence expansion); an `optional` clause that was skipped leaves none. */
   vars: Record<string, string | null>;
 };
 
@@ -179,7 +179,8 @@ export type Step =
  * comes back (issue #1199). By default nothing is asked, so that a line the
  * driver began to hear is finished. Give one to a line that may have stopped
  * being true while it waited, whatever the script says; it claims nothing, and
- * `false` drops the fire.
+ * `false` drops the fire. `wasHeard` tells a line cut in its frame's close,
+ * after its last clip: what `admit` committed for it stands (issue #2110).
  *
  * `release` takes back what `admit` committed (issue #1199): called with the
  * fire's event when a fire it admitted was cut and will not come back, so the
@@ -195,7 +196,7 @@ export type Step =
 export type SpeakGate = {
   description: string;
   admit: VocabularyResolver<boolean>;
-  readmit?: VocabularyResolver<boolean>;
+  readmit?: (ctx: ScenarioContext, wasHeard: boolean) => boolean;
   release?: (event: SimEventOf<SimEventName> | null) => void;
 };
 
