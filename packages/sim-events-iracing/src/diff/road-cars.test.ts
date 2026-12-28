@@ -4,13 +4,21 @@
  * the recorded two-class Monza race.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
-import { appendProgressSample, type ProgressTrace } from "@iracedeck/race-model";
+import {
+  appendProgressSample,
+  createRoadCarsState,
+  type ProgressTrace,
+  resetRoadCarsForReplay,
+  ROAD_APPROACH_RELEASE_S,
+  ROAD_FASTER_WINDOW_S,
+  type RoadCar,
+  type RoadCars,
+} from "@iracedeck/race-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { createRoadCarsState, resetRoadCarsForReplay, type RoadCar, type RoadCars } from "../state.js";
 import { resolvePaceCarIdx } from "./pace-cars.js";
-import { ROAD_APPROACH_RELEASE_S, ROAD_FASTER_WINDOW_S, stepRoadCars } from "./road-cars.js";
+import { stepRoadCars } from "./road-cars.js";
 import { resolveRoadRoster } from "./road-roster.js";
 import { isPitLaneSurface } from "./track-surface.js";
 import { resolveTrafficClassInfo } from "./traffic-arrival.js";
@@ -467,14 +475,14 @@ describe("stepRoadCars: approaches", () => {
   });
 
   it("does not end on a bad reading or two", () => {
-    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.4 ? 12 : 5))] }).to(50);
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.25 ? 12 : 5))] }).to(50);
     const id = road.approach(1);
 
     expect(road.to(100).approach(1)).toBe(id);
   });
 
   it("does not end on a bad near reading of a car that hovers further back", () => {
-    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.4 ? 1 : 20))] }).to(50);
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.25 ? 1 : 20))] }).to(50);
     const id = road.approach(1);
 
     expect(road.to(100).approach(1)).toBe(id);

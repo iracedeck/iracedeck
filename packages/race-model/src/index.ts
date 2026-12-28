@@ -64,3 +64,23 @@ export {
   type RoadGapCar,
 } from "./pair-gap.js";
 export type { RaceMoment } from "./race-moment.js";
+export {
+  createRoadCarMemory,
+  createRoadCarsState,
+  type FasterCarBehind,
+  resetRoadCarsForReplay,
+  type RoadCar,
+  type RoadCarMemory,
+  type RoadCars,
+  type RoadCarsState,
+} from "./road-cars-state.js";
+export {
+  ROAD_ABSENCE_GRACE_S,
+  ROAD_APPROACH_MARGIN_S,
+  ROAD_APPROACH_RELEASE_S,
+  ROAD_FASTER_WINDOW_S,
+  type RoadCarReading,
+  type RoadCarsInput,
+  type RoadCarRunner,
+  stepRoadCars,
+} from "./road-cars.js";

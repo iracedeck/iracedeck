@@ -20,10 +20,9 @@
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import type { DriverRating, TelemetryData } from "@iracedeck/iracing-sdk";
-import type { RaceMoment } from "@iracedeck/race-model";
-import { GAP_GLITCH_JUMP_S } from "@iracedeck/race-model";
+import { GAP_GLITCH_JUMP_S, type RaceMoment, type RoadCar, type RoadCars } from "@iracedeck/race-model";
 
-import type { ClosingCarSide, ClosingCarState, RoadCar, RoadCars } from "../state.js";
+import type { ClosingCarSide, ClosingCarState } from "../state.js";
 import { GAP_STABLE_TICKS_FOR_CALLOUTS } from "./gaps.js";
 import type { EmitFn } from "./types.js";
 
