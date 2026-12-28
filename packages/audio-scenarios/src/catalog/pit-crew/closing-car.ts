@@ -57,7 +57,7 @@ import {
 } from "./driver-rating-readout.js";
 import { type OvertakeGateResolver, racingMomentAllows } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
-import { recordSaid, takeBackSaid } from "./said-about-car.js";
+import { keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
 
 /** Below this many hundredths the driver is warned about. Niklas's value (2026-12-27). */
 const WARNING_RATING = 195;
@@ -268,6 +268,8 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
 
         if (offer === null) return true;
 
+        if (wasHeard) keepSaid(ctx.event);
+
         const neighbors = deps.getRoadNeighbors();
         const side = sideOf(offer, neighbors);
 
@@ -276,7 +278,7 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
           side !== null && momentAllows(deps) && isWorthRating(offer, side, neighbors?.[side]?.trend !== "opening");
 
         // It is said again from the start, so this is when the ratings are heard.
-        if (isBack && !wasHeard) recordRatings(ctx, offer);
+        if (isBack) recordRatings(ctx, offer);
 
         return isBack;
       },

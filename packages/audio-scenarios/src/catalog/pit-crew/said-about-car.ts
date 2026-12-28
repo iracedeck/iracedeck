@@ -10,8 +10,10 @@
  * `speakGate.admit`, and taken back in its `release` when the line was dropped
  * before the driver heard it. The family decides which, since only it knows
  * whether hearing the line begin was enough. Taking back brings the older
- * entry of the same fact into force again. An entry is known by the payload of
- * the event its line is about, so **only one contract may write for an event**.
+ * entry of the same fact into force again. A line heard to its end and played
+ * again all the same first calls {@link keepSaid} in `readmit`. An entry is
+ * known by the payload of the event its line is about, so **only one contract
+ * may write for an event**.
  *
  * **It lasts for one session and one connection to the sim**, because a car
  * index means another car after either. `session.changed` clears it, and the
@@ -81,6 +83,15 @@ export function recordSaid(event: FireEvent, carIdx: number, facts: Partial<CarF
 /** Takes back what the line about `event` recorded: the driver did not hear it. */
 export function takeBackSaid(event: FireEvent): void {
   if (event !== null) entries = entries.filter((e) => e.line !== event.data);
+}
+
+/**
+ * Keeps for good what the line about `event` recorded: the driver heard it to
+ * its end. Said again, the line adds to that, and only the addition can still
+ * be taken back.
+ */
+export function keepSaid(event: FireEvent): void {
+  if (event !== null) entries = entries.map((e) => (e.line === event.data ? { ...e, line: null } : e));
 }
 
 /** What the driver was last told of `fact` about the car, or null when nothing. */

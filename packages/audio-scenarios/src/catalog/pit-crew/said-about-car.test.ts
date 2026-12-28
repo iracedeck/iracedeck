@@ -17,6 +17,7 @@ import {
   _resetSaidAboutCars,
   driverFactSaidAt,
   forgetSaidAboutCars,
+  keepSaid,
   lastSaid,
   readSaidAboutCarDebugState,
   recordSaid,
@@ -101,9 +102,25 @@ describe("the record", () => {
     expect(lastSaid(CAR, "irating")).toBeNull();
   });
 
+  it("keeps what a line heard to its end said, whatever becomes of its replay", () => {
+    const again = line();
+
+    recordSaid(again, CAR, { gap: 1.6 }, 100);
+    keepSaid(again);
+    recordSaid(again, CAR, { gap: undefined }, 200);
+    expect(lastSaid(CAR, "gap")).toEqual({ value: 1.6, at: 100 });
+
+    recordSaid(again, CAR, { gap: 1.2 }, 300);
+    expect(lastSaid(CAR, "gap")).toEqual({ value: 1.2, at: 300 });
+
+    takeBackSaid(again);
+    expect(lastSaid(CAR, "gap")).toEqual({ value: 1.6, at: 100 });
+  });
+
   it("records nothing for an imperative fire", () => {
     recordSaid(null, CAR, { gap: 1 }, 100);
     takeBackSaid(null);
+    keepSaid(null);
     expect(lastSaid(CAR, "gap")).toBeNull();
   });
 

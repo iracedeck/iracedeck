@@ -725,7 +725,10 @@ describe("the gap lines through the real script", () => {
     });
   });
 
-  it("keeps the gap of a line cut after its last clip, though it comes back without one (issue #2110)", () => {
+  it.each([
+    { then: "comes back without a gap", replayGap: null, clips: 6, said: 1.6 },
+    { then: "comes back with a new gap", replayGap: 1.25, clips: 9, said: 1.3 },
+  ])("keeps the record right for a line cut after its last clip that $then (issue #2110)", (c) => {
     engine.defineScenario({
       id: "test.cut",
       channel: AudioChannel.Voice,
@@ -746,12 +749,12 @@ describe("the gap lines through the real script", () => {
 
     audio._triggerChannelEnd(AudioChannel.Voice);
     engine.fire("test.cut");
-    currentGaps = null;
+    currentGaps = c.replayGap === null ? null : liveGaps(c.replayGap, null);
     flush(audio);
 
-    expect(voicePaths().at(-1)).toBe(`voice/${VOICE}/gap/ahead-closing-01.mp3`);
-    expect(clipsSaid()).toBe(6);
-    expect(lastSaid(3, "gap")?.value).toBe(1.6);
+    expect(voicePaths()[5]).toBe(`voice/${VOICE}/gap/ahead-closing-01.mp3`);
+    expect(clipsSaid()).toBe(c.clips);
+    expect(lastSaid(3, "gap")?.value).toBe(c.said);
   });
 
   it("a threshold crossing plays the side's threshold line and the same readout — the fragment is inlined into both entries", () => {

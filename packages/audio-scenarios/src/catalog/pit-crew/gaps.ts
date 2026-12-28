@@ -99,7 +99,7 @@ import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
-import { recordSaid, takeBackSaid } from "./said-about-car.js";
+import { keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
 
 const GAP_GROUP = "gap";
 const LAP_TIME_GROUP_SECOND = "lap-time-second";
@@ -421,8 +421,8 @@ function gapWhereGates(
  * turns away leaves the window free for the first call after the green.
  *
  * It also records the gap said about the car, and takes that back from a line
- * the driver did not hear; the window stays claimed. A line cut before its end
- * reads the gap afresh when it is said again, so it is recorded afresh.
+ * the driver did not hear; the window stays claimed. A line said again after a
+ * cut reads the gap afresh, so it is recorded afresh.
  */
 function gapSpeakGate(
   getGapCooldownMs: () => number,
@@ -440,7 +440,9 @@ function gapSpeakGate(
       return true;
     },
     readmit: (ctx, wasHeard) => {
-      if (!wasHeard) recordGap(ctx, getLiveGaps);
+      if (wasHeard) keepSaid(ctx.event);
+
+      recordGap(ctx, getLiveGaps);
 
       return true;
     },
