@@ -1,3 +1,5 @@
+import { lapPosition } from "@iracedeck/race-model";
+
 import { TrkLoc } from "./types.js";
 import type { TelemetryData } from "./types.js";
 
@@ -23,35 +25,25 @@ export const LAP_FRACTION_LINE_TOLERANCE = 0.001;
  * it is a finite number above `-`{@link LAP_FRACTION_LINE_TOLERANCE}, else
  * `null`. A fraction in `(-0.001, 0)` is the line, returned as it stands (not
  * clamped), so `CarIdxLapCompleted + fraction` stays continuous across it:
- * 7 - 0.00004 = 6.99996, just short of 7.
+ * 7 - 0.00004 = 6.99996, just short of 7. So is one at 1 or a hair past it
+ * (1.00001 and 1.0000126 measured, #1113).
  *
  * It is the one test of whether a lap fraction is a reading, and every reader
- * of one takes it (issue #1742): {@link carInWorld} and the reference-car
+ * of one takes it (issues #1742, #2108): {@link carInWorld} and the reference-car
  * checks of {@link findNearestCarOnTrack} and {@link nearestCarGapMeters}
  * below, `calculateRacePositions` (`position-utils.ts`), and in
  * `sim-events-iracing` the line-progress reading every live and replay order
- * reads. A raw `>= 0` test drops a car at the line for a tick — out of the
+ * reads, the traffic diffs and the chequered prediction. A raw `>= 0` test drops a car at the line for a tick — out of the
  * order, a hole among its track neighbours — while taking the near-zero value
  * as the line costs nothing where it never occurs, since the sentinel is `-1`.
  *
  * A reader that measures round the lap rather than adding the fraction to a
- * lap count maps a reading into `[0, 1)` first ({@link lapPosition}), so the
- * circular arithmetic never sees a negative position.
+ * lap count maps a reading into `[0, 1)` first (`lapPosition` in
+ * `@iracedeck/race-model`), so the circular arithmetic never sees a negative
+ * position.
  */
 export function readLapFraction(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > -LAP_FRACTION_LINE_TOLERANCE ? value : null;
-}
-
-/**
- * Where a lap-fraction reading (one {@link readLapFraction} accepted) sits on
- * the lap, in `[0, 1)`: a fraction a hair below zero is just short of the line,
- * so -0.00004 sits at 0.99996, the same place `CarIdxLapCompleted + fraction`
- * puts it. The circular distances below assume both ends in `[0, 1)`; a raw
- * -0.00004 against 0.99999 would make `(x - y + 1) % 1` negative and
- * `|x - y|` greater than one.
- */
-function lapPosition(fraction: number): number {
-  return fraction < 0 ? fraction + 1 : fraction;
 }
 
 /**

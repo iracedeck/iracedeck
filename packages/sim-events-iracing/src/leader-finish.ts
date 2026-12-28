@@ -36,7 +36,7 @@
  *
  * Spec: `docs/superpowers/specs/2026-10-10-issue-1405-fuel-race-end-coverage.md`.
  */
-import { resolveTimeRemainingS, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { readLapFraction, resolveTimeRemainingS, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import { isPitLaneSurface } from "./diff/track-surface.js";
 
@@ -317,7 +317,7 @@ export function predictLeaderChequered(
 
   if (leaderIdx < 0) return null;
 
-  const leaderPct = readLapFraction(telemetry, leaderIdx);
+  const leaderPct = readLapProgress(telemetry, leaderIdx);
 
   if (leaderPct === null) return null;
 
@@ -361,21 +361,21 @@ function leaderCrossedSinceExpiry(telemetry: TelemetryData, leaderPct: number, l
 }
 
 /**
- * A car's `CarIdxLapDistPct` when it is a position on the lap — finite and
- * `0 ≤ f < 1` — otherwise `null`: a car index that is not a whole number of 0
- * or more, the array or the entry missing, or `-1` off world. The one reading
- * of a lap fraction the chequered prediction, the lap counters and the gap
- * horizon share; each consumer decides what an unknown one means for it.
+ * How far into its lap a car is, `0 <= f < 1`, for counting line crossings from
+ * now, or `null` when the car has no position or reads on the line itself (a
+ * hair under 0, or 1 and past it). Which side of the line such a reading stands
+ * for depends on whether the lap counter has stepped, and taking the wrong one
+ * would move the prediction by a whole lap; the car is off the line again a tick
+ * later. The chequered prediction, the lap counters and the gap horizon share
+ * it; each decides what an unknown one means for it.
  *
  * @param telemetry - the tick's telemetry
  * @param carIdx - the car index, `-1` when unknown
  */
-export function readLapFraction(telemetry: TelemetryData, carIdx: number): number | null {
-  if (!Number.isInteger(carIdx) || carIdx < 0) return null;
+export function readLapProgress(telemetry: TelemetryData, carIdx: number): number | null {
+  const reading = readLapFraction(telemetry.CarIdxLapDistPct?.[carIdx]);
 
-  const pct = telemetry.CarIdxLapDistPct?.[carIdx];
-
-  return typeof pct === "number" && Number.isFinite(pct) && pct >= 0 && pct < 1 ? pct : null;
+  return reading !== null && reading >= 0 && reading < 1 ? reading : null;
 }
 
 /**
@@ -390,7 +390,7 @@ function readCarLapPosition(telemetry: TelemetryData, carIdx: number): { lapsCom
   if (!Number.isInteger(carIdx) || carIdx < 0) return null;
 
   const lapsCompleted = telemetry.CarIdxLapCompleted?.[carIdx];
-  const pct = readLapFraction(telemetry, carIdx);
+  const pct = readLapProgress(telemetry, carIdx);
 
   if (typeof lapsCompleted !== "number" || !Number.isInteger(lapsCompleted) || lapsCompleted < 0) return null;
 
