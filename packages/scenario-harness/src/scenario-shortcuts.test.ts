@@ -556,8 +556,9 @@ describe("the two follow-on caution shortcuts (issue #1127)", () => {
     (preset) => {
       const { controller, events } = startTranslator(preset);
       const reported: string[][] = [];
+      const steps = stepsOf("flag-caution-leader-caught");
 
-      for (const step of stepsOf("flag-caution-leader-caught")) {
+      for (const step of steps) {
         const before = events.length;
 
         runSequence(controller, [step]);
@@ -571,8 +572,12 @@ describe("the two follow-on caution shortcuts (issue #1127)", () => {
         ["caution.fieldCaught"],
         ["caution.restarted"],
       ]);
-      // The step before the catch holds the leader just short of it.
-      expect(reported[reported.findIndex((step) => step.includes("caution.leaderCaughtPaceCar")) - 1]).toEqual([]);
+
+      // The leader is moved four times: far back, just short of the catch, just inside it, and up to the pace car.
+      const [, outside, inside] = steps.flatMap((step, i) => ("CarIdxLapDistPct" in (step.patch ?? {}) ? [i] : []));
+
+      expect(reported[outside]).toEqual([]);
+      expect(reported[inside]).toEqual(["caution.leaderCaughtPaceCar"]);
       expect(events.find((e) => e.event === "caution.leaderCaughtPaceCar")?.data).toEqual({
         leaderCarNumber: "99",
         playerAtFront: false,
