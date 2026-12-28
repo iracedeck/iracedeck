@@ -85,7 +85,8 @@ export type CarPitPlaceTick = {
    * zone (#1728). Named once, on the tick that time is up. Not one that wavered
    * over the zone's edge on its way in, nor one just out of the pits, since
    * iRacing paints the zone past some pit exits too, nor one moved there rather
-   * than driven.
+   * than driven, nor one that left the zone before the player had completed the
+   * first racing lap, when cars are pushed wide (#2066).
    */
   readonly clipped: readonly number[];
 };
@@ -157,6 +158,7 @@ export function enteredPitLane(view: CarPitPlaceTick, carIdx: number): boolean {
  *
  * @param slice - The tracker's own slice, `TranslatorState.carPitPlace`
  * @param trackLengthM - The track length in metres (`resolveTrackLengthMeters`), for the confirm distance and the speed check of an approach (#1728); `null` when unknown, and the pit-road flag and the stall alone confirm then
+ * @param firstRacingLapDone - Whether the player has completed the first racing lap (`isFirstRacingLapDone`): a car leaving the zone before that is no clip
  * @param runUnit - The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud
  * @returns The tick's view, or `null` on the seed tick and on a tick without the surface array
  */
@@ -164,6 +166,7 @@ export function stepCarPitPlaces(
   slice: CarPitPlaceState,
   telemetry: TelemetryData,
   trackLengthM: number | null,
+  firstRacingLapDone: boolean,
   runUnit: UnitRunner = runUnitsDirectly,
 ): CarPitPlaceTick | null {
   const surfaces = telemetry.CarIdxTrackSurface as readonly unknown[] | undefined;
@@ -255,7 +258,7 @@ export function stepCarPitPlaces(
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 
-      if (clippedZone && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
+      if (clippedZone && firstRacingLapDone && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
       // In the pits after all, so it wavered over the zone's edge on its way in,
       // or out of the world, where it may have gone into them unseen.
       else if (place !== "circuit") leftZone[carIdx] = null;

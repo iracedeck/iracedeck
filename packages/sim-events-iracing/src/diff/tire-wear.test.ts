@@ -15,6 +15,7 @@
  */
 import type { TireWearReport } from "@iracedeck/event-bus";
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { NO_PIT_ENTRY_SIGNS } from "@iracedeck/track-data";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -460,7 +461,15 @@ function runChain(ticks: ReadonlyArray<readonly [number, TelemetryData]>): Emitt
     };
 
     diffPitLane(state, tick, emit);
-    const approachUnconfirmed = diffPitApproach(state.pitApproach, tick, TrackType.RoadCourse, null, true, now, emit);
+    const approachUnconfirmed = diffPitApproach(
+      state.pitApproach,
+      tick,
+      TrackType.RoadCourse,
+      null,
+      NO_PIT_ENTRY_SIGNS,
+      now,
+      emit,
+    );
     diffPitReadback(state, tick, now, emit, pending, false);
     diffTireWear(state, tick, emit, pending, updateStallVisit(state.stallVisit, tick, pending, approachUnconfirmed));
 
@@ -608,7 +617,7 @@ function replayCapture(): Emitted[] {
       telemetryTick,
       TrackType.RoadCourse,
       null,
-      true,
+      NO_PIT_ENTRY_SIGNS,
       now,
       emit,
     );
