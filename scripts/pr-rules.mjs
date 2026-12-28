@@ -8,8 +8,8 @@
  * every guard, and this does not. Run by `.github/workflows/pr-rules.yml` on a `pull_request` event.
  *
  * Exempt: Dependabot, whose titles carry no issue, and a merge between `master`
- * and a `release/*` branch of this repository, which carries whatever the one
- * holds, specs included.
+ * and a `release/*` branch of this repository (`claude-hooks/branch-merge.mjs`),
+ * which carries whatever the one holds, specs included.
  *
  * The title is read from GitHub, not from the event: a run repeats its event
  * when it is run again, so only then does a re-run after the title is fixed
@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { branchMergeKind } from "./claude-hooks/branch-merge.mjs";
 import { ghJson, MAIN_BRANCH, SPEC_DIR } from "./claude-hooks/lib.mjs";
 import { missingSpecParts } from "./claude-hooks/spec-sections.mjs";
 import { isPrTitle, isSpecPrTitle, prTitleProblem } from "./lib/pr-title.mjs";
@@ -30,10 +31,8 @@ const MAX_PAGES = 30;
 /** Whether the rules leave this PR (as the REST API gives it) alone. */
 export function isExempt(pr) {
   if (pr.user?.login === "dependabot[bot]") return true;
-  if (pr.head?.repo?.full_name !== pr.base?.repo?.full_name) return false;
-  const isRelease = (side) => /^release\//.test(side.ref ?? "");
-  const isMain = (side) => side.ref === MAIN_BRANCH;
-  return (isRelease(pr.head) && isMain(pr.base)) || (isMain(pr.head) && isRelease(pr.base));
+  const isCrossRepository = !pr.head?.repo?.full_name || pr.head.repo.full_name !== pr.base?.repo?.full_name;
+  return Boolean(branchMergeKind({ headRefName: pr.head?.ref, baseRefName: pr.base?.ref, isCrossRepository }));
 }
 
 /** Whether `file` is a spec document: Markdown directly in the specs folder. */

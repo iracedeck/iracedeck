@@ -8,6 +8,7 @@
  * rule's entry, in its place in the rule order, and delegates to
  * {@link mergeGateVerdict}; `post-bash.mjs` reads its trigger, {@link firstMerge}.
  */
+import { BACK_MERGE, branchMergeKind, SYNC, syncBranchFor } from "./branch-merge.mjs";
 import { FULL_SHA, rangeChain, readSummary } from "./coderabbit-summary.mjs";
 import { frontmatterChanged, hasConfigFrontmatter, isNoReviewPath, NO_REVIEW_PATHS } from "./no-review-paths.mjs";
 import { assignedGhRepo, HOME_REPO, isHomeRepo, mergeRepo, repoOfUrl } from "./rules-post.mjs";
@@ -83,6 +84,10 @@ export const MERGE_GATE_SIGNAL = "Signal the merge gate";
 /** What this gate never waits for: it judges the same itself, and a job that failed once stays red beside a later pass. */
 const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL]);
 
+/** Why a release branch's pull request into `master` never merges (#2113). Its start has to say it: a check shows 140 characters. */
+const NO_BACK_MERGE_PR =
+  "a release branch goes into `master` by a local merge pushed over `trunk` from Niklas's PC, never as a pull request, which GitHub would squash (*Back-merging a release branch* in the `release` skill)";
+
 /**
  * What the PR's reviews lack for a merge, and whether the head still has to be
  * shown reviewed by the summary or as a pure rebase ({@link unreviewedHeadVerdict}).
@@ -111,19 +116,22 @@ function reviewProblems(pr, bot) {
  * or the reason it has not. This is the review half of {@link mergeGateVerdict}
  * from the same parts, so the check passes nothing the gate refuses. A PR
  * nobody can approve ({@link adminQualifies}) needs none, judged by its files.
- * An ask is a no, since a check has nobody to ask.
+ * An ask is a no, since a check has nobody to ask. A sync of `master` into a
+ * release branch needs no review, since all of it had one on the way to `master` (#2113).
  */
 export function reviewVerdict(pr, ctx, dir) {
   const at = `PR #${pr.number} at ${pr.headRefOid.slice(0, 9)}`;
+  const kind = branchMergeKind(pr);
+  if (kind === BACK_MERGE) return `${at}: ${NO_BACK_MERGE_PR}.`;
   if (pr.reviewDecision === "CHANGES_REQUESTED") return `${at}: a review asked for changes.`;
-  const isBackMerge = /^release\//.test(pr.headRefName ?? "");
-  const q = adminQualifies(pr, ctx, isBackMerge, dir);
+  if (kind === SYNC) return null;
+  const q = adminQualifies(pr, ctx, kind, dir);
   if (q.ok) return null;
   const bot = coderabbitReviews(pr.reviews);
   const { problems, rebaseCheck } = reviewProblems(pr, bot);
   if (problems.length)
     return `${at}: ${problems.join("; ")}; and it is not a PR that needs no approval, since ${q.why}.`;
-  const verdict = rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, dir) : null;
+  const verdict = rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, kind, dir) : null;
   return verdict?.ask ?? verdict;
 }
 
@@ -442,7 +450,7 @@ const names = (paths, mark = () => "") =>
  * in `dir`, where the merge runs once a chained `cd` has moved it — the
  * directory the PR was read in, never the session cwd (#1820).
  *
- * Refused before anything is read: a release back-merge, whose commits land
+ * Refused before anything is read: a branch merge (`kind`), whose commits land
  * one by one. A merge not pinned to this exact head never gets here: every
  * merge carries the pin (#1820, {@link mergeGateVerdict}), which matters most
  * on this path, whose verdict is about one sha read from state that keeps
@@ -465,14 +473,14 @@ const names = (paths, mark = () => "") =>
  * `docs/superpowers/specs/2026-10-03-issue-1307-merge-gate-pure-rebase.md` and
  * `docs/superpowers/specs/2026-10-10-issue-1386-changelog-fragments-merge-gate.md`.
  */
-function unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, dir) {
+function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   const head = pr.headRefOid;
   const newest = newestReview(bot);
   const lastObject = newest.commit?.oid ?? "";
   const notAtHead = `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}`;
   const reviewAgain = "ask `@coderabbitai review`";
-  if (isBackMerge)
-    return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}, and a release back-merge lands its commits one by one, so a rewritten tip needs a fresh review — ${reviewAgain}.`;
+  if (kind)
+    return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}, and a branch merge lands its commits one by one, so its tip needs a review of its own — ask \`@coderabbitai full review\`.`;
   // Asked of the repository the PR's URL proved, never whatever the cwd's
   // checkout or an inherited GH_REPO resolves `{owner}/{repo}` to: another
   // repository's PR of the same number has its own timeline (#1393 review).
@@ -555,11 +563,11 @@ export const GITHUB_COMMITTER = "GitHub <noreply@github.com>";
  * at the head (`prChangedFiles` in `merge-gate-reads.mjs`), never from the `no-coderabbit`
  * label, which only decides whether CodeRabbit spends a review. A Dependabot
  * PR carrying anyone else's commit is judged on its files like any PR. A read
- * that fails is a no, never a pass, and a release back-merge is never one:
+ * that fails is a no, never a pass, and a branch merge (`kind`) is never one:
  * the bypass keeps `--squash`.
  */
-function adminQualifies(pr, ctx, isBackMerge, dir) {
-  if (isBackMerge) return { ok: false, why: "a release back-merge never is" };
+function adminQualifies(pr, ctx, kind, dir) {
+  if (kind) return { ok: false, why: `a branch merge (${kind}) never is` };
   const read = ctx.prChangedFiles?.({ head: pr.headRefOid, base: pr.baseRefOid, dir });
   if (!read?.ok)
     return {
@@ -625,13 +633,13 @@ function adminQualifies(pr, ctx, isBackMerge, dir) {
  *
  * Spec: `docs/superpowers/specs/2026-11-07-issue-1648-no-coderabbit-admin-merge.md`.
  */
-function adminVerdict(pr, ctx, isBackMerge, dir) {
+function adminVerdict(pr, ctx, kind, dir) {
   const head = pr.headRefOid;
   const at = `PR #${pr.number} at ${head.slice(0, 9)}`;
   if (pr.reviewDecision === "CHANGES_REQUESTED")
     return `Not merging ${at}: a review asked for changes (CHANGES_REQUESTED), which \`--admin\` never passes.`;
   const list = `${NO_REVIEW_PATHS.join(", ")}; .claude/skills/review-process/SKILL.md, "PRs that skip CodeRabbit"`;
-  const q = adminQualifies(pr, ctx, isBackMerge, dir);
+  const q = adminQualifies(pr, ctx, kind, dir);
   if (!q.ok) {
     if (pr.mergeStateStatus === "BLOCKED")
       return `Not merging ${at}: it is BLOCKED for want of an approval (REVIEW_REQUIRED), and \`--admin\` passes that only for a PR whose every file is Claude-facing prose (${list}) or one Dependabot wrote whole — ${q.why}${
@@ -792,20 +800,21 @@ export function mergeGateVerdict(c, ctx) {
   if (!isHomeRepo(prRepo))
     return `PR ${pr.url ?? `#${pr.number}`} is in ${prRepo ?? "an unknown repository"}, not ${HOME_REPO} (a checkout of another repository, or an inherited GH_REPO). The merge gate can judge only ${HOME_REPO} PRs, and agents here merge nothing else (#1393).`;
   if (pr.state !== "OPEN") return `PR #${pr.number} is ${pr.state}, not OPEN.`;
+  const kind = branchMergeKind(pr);
+  if (kind === BACK_MERGE) return `Not merging PR #${pr.number}: ${NO_BACK_MERGE_PR}.`;
   const problems = [];
-  const isBackMerge = /^release\//.test(pr.headRefName ?? "");
   const flag = (...f) => f.some((x) => merge.flags.has(x));
   const squash = flag("--squash", "-s");
   const rebase = flag("--rebase", "-r");
   const regular = flag("--merge", "-m");
-  // A back-merge keeps the release branch's history (#1820): a rebase rewrites
-  // its commits as surely as a squash flattens them, and a merge naming no
-  // method leaves it to gh, which refuses or prompts, so only `--merge` passes.
-  if (isBackMerge && (squash || rebase))
-    problems.push("a release-branch back-merge is a regular merge (--merge), never a squash or a rebase");
-  else if (isBackMerge && !regular) problems.push("a release-branch back-merge is a regular merge: add `--merge`");
-  if (!isBackMerge && !squash) problems.push("feature/fix PRs are squash-merged (--squash)");
-  if (!isBackMerge && (regular || rebase)) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
+  // A sync keeps `master`'s history (#1820, #2113): a rebase rewrites its
+  // commits as surely as a squash flattens them, and a merge naming no method
+  // leaves it to gh, which refuses or prompts, so only `--merge` passes.
+  if (kind && (squash || rebase))
+    problems.push("a sync into a release branch is a regular merge (--merge), never a squash or a rebase");
+  else if (kind && !regular) problems.push("a sync into a release branch is a regular merge: add `--merge`");
+  if (!kind && !squash) problems.push("feature/fix PRs are squash-merged (--squash)");
+  if (!kind && (regular || rebase)) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
   // Every verdict below is about the head gh reported, read before the command
   // runs, so every merge carries that head as its pin (#1820): a push between
   // the read and the merge then makes gh refuse rather than merge a head no
@@ -820,14 +829,16 @@ export function mergeGateVerdict(c, ctx) {
   // bypass is for is judged last (`adminVerdict`), since it costs git and
   // gh work. The one block it may then pass is the missing approval itself,
   // which only GitHub's own decision says is what blocks it.
-  const unapproved =
-    admin && !isBackMerge && pr.mergeStateStatus === "BLOCKED" && read.reviewDecision === "REVIEW_REQUIRED";
+  const unapproved = admin && !kind && pr.mergeStateStatus === "BLOCKED" && read.reviewDecision === "REVIEW_REQUIRED";
   const bot = coderabbitReviews(pr.reviews);
   // Set when the head has no review object of its own but an older one exists:
   // the summary (#1386) and pure-rebase (#1307) checks, run last because they
   // are the ones that cost a gh read and git work.
   let rebaseCheck = false;
-  if (!admin) {
+  if (kind === SYNC) {
+    // Reviewed on its way to `master`; a review here that asks for changes is still answered.
+    if (!admin && pr.reviewDecision === "CHANGES_REQUESTED") problems.push("a review asked for changes");
+  } else if (!admin) {
     const review = reviewProblems(pr, bot);
     problems.push(...review.problems);
     rebaseCheck = review.rebaseCheck;
@@ -846,9 +857,13 @@ export function mergeGateVerdict(c, ctx) {
           : ""
       }`,
     );
+  if (kind === SYNC && pr.mergeStateStatus === "DIRTY")
+    problems.push(
+      `a sync with conflicts is resolved on the branch \`${syncBranchFor(pr.baseRefName)}\`, in a pull request of its own (the \`release\` skill)`,
+    );
   if (problems.length === 0) {
-    if (admin) return adminVerdict(pr, ctx, isBackMerge, ahead.dir);
-    return rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, ahead.dir) : null;
+    if (admin) return adminVerdict(pr, ctx, kind, ahead.dir);
+    return rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, kind, ahead.dir) : null;
   }
   if (unapproved)
     problems.push(

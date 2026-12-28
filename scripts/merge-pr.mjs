@@ -17,6 +17,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { branchMergeKind } from "./claude-hooks/branch-merge.mjs";
 import { gh } from "./claude-hooks/lib.mjs";
 import { headCheckRuns, prChangedFiles, replayRebase, requiredStatusChecks } from "./claude-hooks/merge-gate-reads.mjs";
 import { baseMovedSince, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
@@ -59,7 +60,8 @@ export async function mergePr(argv, deps) {
     log(`Not merging PR #${args.number}: it is a draft.`);
     return 1;
   }
-  const method = pr.headRefName?.startsWith("release/") ? "merge" : "squash";
+  const kind = branchMergeKind(pr);
+  const method = kind ? "merge" : "squash";
   const command = `gh pr merge ${args.number} --${method} --match-head-commit ${pr.headRefOid}${args.admin ? " --admin" : ""}`;
   const verdict = mergeGateVerdict(command, { ...deps.gate, cwd: deps.cwd, shell: BASH, prView: () => pr });
   if (verdict) {
@@ -93,11 +95,9 @@ export async function mergePr(argv, deps) {
     }
   }
   log(`Merged PR #${args.number} (${pr.title}) at ${pr.headRefOid}.`);
-  log(
-    isSpecPrTitle(pr.title)
-      ? SPEC_MERGED
-      : "Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.",
-  );
+  if (kind) log("Still to do: watch the four CI runs on the merge commit.");
+  else if (isSpecPrTitle(pr.title)) log(SPEC_MERGED);
+  else log("Still to do: move its Roadmap cards to Testing, and watch the four CI runs on the merge commit.");
   return 0;
 }
 
