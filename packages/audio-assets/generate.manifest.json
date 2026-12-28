@@ -86878,6 +86878,136 @@
       "textPreview": "Faster cars, right with us.",
       "generatedAt": "2026-12-26T15:56:41.759Z",
       "requestId": "NVWj6Rz2bjvESvcBCJ8d"
+    },
+    "voice/default/briefing/gap-is-01.mp3": {
+      "hash": "7c443bfd1ca86972",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "the gap is",
+      "generatedAt": "2026-12-28T14:50:43.000Z",
+      "requestId": "tDAWT3DWmisY6n6gj9t3",
+      "conditionedOn": {
+        "previous": [
+          "K3VGFQJx7vbMdVd6GtG9"
+        ]
+      }
+    },
+    "voice/default/briefing/ahead-closing-01.mp3": {
+      "hash": "1fbd5cffdea70ff5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're catching them.",
+      "generatedAt": "2026-12-28T14:50:43.618Z",
+      "requestId": "FL9Jn3alF74g4AwoKbJr",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/default/briefing/ahead-opening-01.mp3": {
+      "hash": "45ddf31fb8fc6842",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "They're pulling away.",
+      "generatedAt": "2026-12-28T14:50:44.336Z",
+      "requestId": "KSR3GtGO3H4BljMnsDDs",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/default/briefing/behind-closing-01.mp3": {
+      "hash": "f2ea6a6b150da7a8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "They're catching us.",
+      "generatedAt": "2026-12-28T14:50:45.129Z",
+      "requestId": "ZECHCIdMUHQu1X9GooQX",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/default/briefing/behind-opening-01.mp3": {
+      "hash": "9b995fbf1eebe7af",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're pulling away.",
+      "generatedAt": "2026-12-28T14:50:45.857Z",
+      "requestId": "mVv1wzA1OPRmKho6Ogsi",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/shawn/briefing/gap-is-01.mp3": {
+      "hash": "34ef1be49b12a597",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "gap",
+      "generatedAt": "2026-12-28T14:50:46.475Z",
+      "requestId": "XIfsCSp5PrXqVbVqRss6",
+      "conditionedOn": {
+        "previous": [
+          "K3VGFQJx7vbMdVd6GtG9"
+        ]
+      }
+    },
+    "voice/shawn/briefing/ahead-closing-01.mp3": {
+      "hash": "37c221d7e968eeb9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Closing.",
+      "generatedAt": "2026-12-28T14:50:46.988Z",
+      "requestId": "PRBTE8v2xvWBCUzhgV7k",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/shawn/briefing/ahead-opening-01.mp3": {
+      "hash": "f052314c313d3a51",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Pulling away.",
+      "generatedAt": "2026-12-28T14:50:47.609Z",
+      "requestId": "cjlOJ2UpbUERueCFd3ic",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/shawn/briefing/behind-closing-01.mp3": {
+      "hash": "37c221d7e968eeb9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Closing.",
+      "generatedAt": "2026-12-28T14:50:48.128Z",
+      "requestId": "QIR3kU5WJhfwJrJncl0n",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/shawn/briefing/behind-opening-01.mp3": {
+      "hash": "02abd8296784270e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Dropping back.",
+      "generatedAt": "2026-12-28T14:50:48.855Z",
+      "requestId": "8dXKX4oiAshSG1X6fZdV",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
     }
   }
 }
