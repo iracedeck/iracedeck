@@ -1160,6 +1160,17 @@ export type SimEventMap = {
    */
   "traffic.pitExitMerge": SimEvent<"traffic.pitExitMerge", TrafficPitExitMerge>;
   /**
+   * The player is about to leave pit road (issue #1999): seven seconds, at the
+   * pit speed limit, short of its end, or past that point already when first
+   * seen. Published once per pit exit, before any `traffic.pitExit` about it
+   * on the same tick, and always followed by a `traffic.pitExitEnded`. It
+   * tells the Race Engineer that the pit-exit call is near, so that no routine
+   * line starts just to be cut by it. Nothing when the track's pit-lane
+   * landmarks are not learned, where no such call comes either. From live,
+   * in-car telemetry only. Carries nothing.
+   */
+  "traffic.pitExitApproaching": SimEvent<"traffic.pitExitApproaching", EmptySimEventPayload>;
+  /**
    * The pit exit that `traffic.pitExit` and `traffic.pitExitMerge` speak
    * about is over (issue #1113): the player is past the end of the exit blend
    * or back on the racing surface, back in the stall (a reset or a tow to the
