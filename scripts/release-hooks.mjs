@@ -22,19 +22,18 @@ const root = new URL("..", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"
 const relativeToRoot = (file) => path.relative(root, file).split(path.sep).join("/");
 
 // Does releasing `version` publish the voice packs, so their records are
-// sealed? Yes for every version without a `dev` prerelease identifier — a
-// stable `3.9.0` or an `-rc.1`, the ones that are tagged and whose tag run
-// publishes every pack (#1667). A `-dev.0` bump is committed untagged and
-// publishes nothing, so sealing on it would freeze a version bumped on master
-// but not yet published, and force a needless second bump on its next change.
-// semver's own parse decides: `3.9.0-dev.0` has the identifiers `dev` and `0`,
-// `3.9.0-rc.1` has `rc` and `1`, `3.9.0` has none. release-it hands over a
-// valid version; anything else is refused rather than guessed about.
+// sealed? Only for a final version, whose tag run publishes every pack (#1667).
+// A pre-release of any kind (`-dev.0`, `-rc.1`, `-beta.2`) publishes nothing:
+// its testers take the packs from its own GitHub release (#2099), and sealing
+// on it would freeze a version that is still being tested, forcing a second
+// bump on its next change (#2106). `release-pack.yml` publishes by the same
+// rule, a tag with no dash. semver's own parse decides here. release-it hands
+// over a valid version; anything else is refused rather than guessed about.
 const parsedVersion = semver.parse(version);
 if (parsedVersion === null) {
   throw new Error(`Refusing to release: "${version}" is not a semver version.`);
 }
-const sealsVoicePacks = !parsedVersion.prerelease.includes("dev");
+const sealsVoicePacks = parsedVersion.prerelease.length === 0;
 
 // The voice-pack record module (#1667) reaches `@iracedeck/callout-script`
 // through its `dist/`, which only `pnpm build` writes, so it is loaded here
@@ -75,7 +74,7 @@ try {
 const voicePackRecordPaths = sealsVoicePacks ? voicePackSeal.sealed.map(({ path: file }) => relativeToRoot(file)) : [];
 // What is said when no record is written; when some are, each is named as it is sealed.
 const voicePackSummary = !sealsVoicePacks
-  ? "Voice packs: records checked; a -dev bump publishes no pack, so nothing is sealed"
+  ? "Voice packs: records checked; a pre-release publishes no pack, so nothing is sealed"
   : voicePackSeal.sealed.length === 0
     ? "Voice packs: records checked; every pack is already sealed at its version"
     : null;

@@ -759,7 +759,7 @@ export function formatPackRecordProblems(problems) {
  * every record not already sealed at the pack's version (`isSealedAt`) — one
  * that is stays alone, bytes untouched.
  *
- * The release hook calls this for a stable or `-rc` version; the seal command
+ * The release hook calls this for a final version (#2106); the seal command
  * before a between-releases publish. Both are the only writers of `released`.
  *
  * @param {{ packs?: readonly VoicePackDefinition[]; ids?: readonly string[]; dryRun?: boolean } & PackRoots} [options]

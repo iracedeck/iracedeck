@@ -109,21 +109,14 @@ describe("where voice packs are made (#2088)", () => {
     expect(step.with.fail_on_unmatched_files).toBe(true);
   });
 
-  describe("on a version tag, by its pre-release part (#2089)", () => {
+  describe("on a version tag, by its pre-release part (#2089, #2106)", () => {
     // The three conditions, evaluated as GitHub's runner does: its operators and
-    // these three functions behave as JavaScript's do on strings and booleans.
+    // these two functions behave as JavaScript's do on strings and booleans.
     const evaluate = (expression, tag) =>
-      new Function(
-        "github",
-        "startsWith",
-        "contains",
-        "format",
-        `return ${expression.replace(/^\$\{\{(.*)\}\}$/, "$1")}`,
-      )(
+      new Function("github", "startsWith", "contains", `return ${expression.replace(/^\$\{\{(.*)\}\}$/, "$1")}`)(
         { ref: `refs/tags/${tag}`, ref_name: tag },
         (text, prefix) => text.startsWith(prefix),
         (text, part) => text.includes(part),
-        (template, value) => template.replace("{0}", value),
       );
     const publishStep = stepNamed(release, "voice-packs", "Publish voice packs").step;
     const attachStep = stepNamed(release, "attach", ATTACH_STEP).step;
@@ -133,8 +126,8 @@ describe("where voice packs are made (#2088)", () => {
     it.each([
       ["v3.12.0-dev.1", { publish: "", prerelease: true, packs: true }],
       ["v3.12.0-dev", { publish: "", prerelease: true, packs: true }],
-      ["v3.12.0-dev1", { publish: "--publish", prerelease: true, packs: true }],
-      ["v3.12.0-rc.1", { publish: "--publish", prerelease: true, packs: true }],
+      ["v3.12.0-beta.2", { publish: "", prerelease: true, packs: true }],
+      ["v3.12.0-rc.1", { publish: "", prerelease: true, packs: true }],
       ["v3.12.0", { publish: "--publish", prerelease: false, packs: false }],
     ])("%s", (tag, expected) => {
       expect({
