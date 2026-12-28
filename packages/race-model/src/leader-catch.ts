@@ -13,12 +13,14 @@
  */
 
 /**
- * How close (m, along the track) the leader has to be to the pace car. A caught
- * leader settles about 20 m behind it, and brakes for it from 160 to 210 m by
- * estimate. PROVISIONAL: a recording of three cautions sets it, to the largest
- * gap at which the leader began to brake, rounded up to the next 25 m.
+ * How close (m, along the track) the leader has to be to the pace car: the
+ * largest gap at which a recorded leader began to brake for it, rounded up to
+ * the next 25 m, so the call comes before the braking. They began at 142 and
+ * 160 m in the two cautions of `caution-leader-catch-20261228.json` (in
+ * `sim-events-iracing`), whose test holds this number to them. A caught leader
+ * settles about 20 m behind.
  */
-export const LEADER_CATCH_DISTANCE_M = 150;
+export const LEADER_CATCH_DISTANCE_M = 175;
 
 /** What is remembered of the leader's run up to the pace car. */
 export type LeaderCatchState = {
