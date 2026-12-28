@@ -417,7 +417,11 @@ function followApproach(car: RoadCarMemory, gapSeconds: number | null, input: Ro
 
   car.farSince = far ? (car.farSince ?? input.sessionTime) : null;
 
-  if (hasHeld(car.farSince, input.sessionTime)) endApproach(car, input);
+  if (!hasHeld(car.farSince, input.sessionTime)) return;
+
+  endApproach(car, input);
+  // The new approach starts on this reading, so the same one again adds nothing.
+  followClosest(car, gapSeconds, input.sessionTime);
 }
 
 /** Nothing says a gap held while it was not measured: missing, left out by the caller or failed. */
@@ -438,7 +442,11 @@ function hasHeld(since: number | null, sessionTime: number): boolean {
   return since !== null && sessionTime - since >= GAP_STABLE_SECONDS;
 }
 
-/** Takes a nearer gap as the approach's closest once it has held. */
+/**
+ * Takes a nearer gap as the approach's closest once it has held. The next run
+ * starts on the reading that ended this one, so the same reading handed over
+ * again leaves what the first time left.
+ */
 function followClosest(car: RoadCarMemory, gapSeconds: number | null, sessionTime: number): void {
   if (gapSeconds === null || (car.closest !== null && gapSeconds >= car.closest)) {
     car.nearer = null;
@@ -448,11 +456,15 @@ function followClosest(car: RoadCarMemory, gapSeconds: number | null, sessionTim
 
   const since = car.nearer?.since ?? sessionTime;
   const widest = Math.max(car.nearer?.widest ?? 0, gapSeconds);
-  const held = hasHeld(since, sessionTime);
 
-  if (held) car.closest = widest;
+  if (!hasHeld(since, sessionTime)) {
+    car.nearer = { since, widest };
 
-  car.nearer = held ? null : { since, widest };
+    return;
+  }
+
+  car.closest = widest;
+  car.nearer = gapSeconds < widest ? { since: sessionTime, widest: gapSeconds } : null;
 }
 
 /** The car's trend, on the race's own chain sampled at the player's progress. */

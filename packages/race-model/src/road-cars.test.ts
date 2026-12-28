@@ -121,6 +121,22 @@ describe("stepRoadCars", () => {
     expect(field.run(30.2, 30.4).approach(1)).not.toBe(id);
   });
 
+  it("is left as it was by the same reading handed over again, at every point of an approach", () => {
+    // Closing, then away past the end of the approach, and on into the next one.
+    const at: CarAt = (t) => ({ behind: t < 20 ? 8 - t / 5 : 4 + (t - 20) / 2 });
+    const once = new Field([at], 5);
+    const twice = new Field([at], 5);
+
+    for (let i = 0; i <= 250; i++) {
+      once.read(i / 5);
+      twice.read(i / 5);
+      twice.read(i / 5);
+      expect(twice.slice).toEqual(once.slice);
+    }
+
+    expect(once.approach(1)).toBeGreaterThan(2);
+  });
+
   it.each([
     ["a hole in the readings", 32],
     ["a clock that went back", 2],
