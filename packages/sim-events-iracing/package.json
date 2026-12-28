@@ -27,6 +27,7 @@
     "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/race-model": "workspace:*",
+    "@iracedeck/sim-contract": "workspace:*",
     "@iracedeck/track-data": "workspace:*"
   },
   "devDependencies": {

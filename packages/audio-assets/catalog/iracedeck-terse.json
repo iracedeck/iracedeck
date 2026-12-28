@@ -1,7 +1,7 @@
 {
   "id": "iracedeck-terse",
   "label": "Shawn (Short callouts)",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Shawn in radio shorthand: shorter race-time calls, most of them the fact itself.",
   "voices": [
     {
@@ -9,8 +9,8 @@
       "label": "Shawn (Short callouts)"
     }
   ],
-  "bytes": 30125631,
-  "sha256": "7611cdacbd083c8ad1591cef497d6b8d69e876c10c7589a851c8a114c276406a",
-  "url": "https://github.com/iracedeck/iracedeck/releases/download/voices-iracedeck-terse-2.0.2/iracedeck-terse-2.0.2.zip",
-  "minPluginVersion": "3.12.0"
+  "bytes": 30193123,
+  "sha256": "40ccc30c7e04898ce672261f0bfb4412aade5860eac99b65f02dbbdc608aa59d",
+  "url": "https://github.com/iracedeck/iracedeck/releases/download/voices-iracedeck-terse-2.1.0/iracedeck-terse-2.1.0.zip",
+  "minPluginVersion": "3.13.0"
 }

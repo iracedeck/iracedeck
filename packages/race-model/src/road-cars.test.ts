@@ -25,6 +25,7 @@ class Field {
   constructor(
     private readonly others: CarAt[],
     private readonly perSecond: number,
+    private readonly classLapSeconds = 100,
   ) {}
 
   run(from: number, to: number, each?: (live: RoadCars | null, t: number) => void): this {
@@ -55,7 +56,7 @@ class Field {
       onRacingSurface: true,
       onPitRoad: false,
       classId: 1,
-      classLapSeconds: 100,
+      classLapSeconds: this.classLapSeconds,
       driverId: idx,
       ...change,
     };
@@ -228,6 +229,37 @@ describe("stepRoadCars", () => {
 
     expect(faster(88)).toMatchObject([{ carIdx: 1, carsBetween: 1, isOwnClass: false }]);
     expect(faster(null)).toEqual([]);
+    expect(faster(Number.NaN)).toEqual([]);
+    // A class only just faster is still listed, though the two count as the same pace (#2064).
+    expect(faster(99)).toMatchObject([{ carIdx: 1, classPace: "same" }]);
+  });
+
+  it.each([
+    [120, 2, "slower"],
+    [88, 2, "faster"],
+    [100, 2, "same"],
+    [102, 2, "same"],
+    [98.1, 2, "same"],
+    [102.1, 2, "slower"],
+    [97.9, 2, "faster"],
+    [null, 2, null],
+    [Number.NaN, 2, null],
+    [88, 1, "same"],
+  ])("compares a car ahead with a reference lap of %s and class %i as %s (#2064)", (classLapSeconds, classId, pace) => {
+    const { live } = new Field([() => ({ behind: -3, classId, classLapSeconds })], 5).run(0, 20).slice;
+
+    expect(live?.ahead).toMatchObject({ carIdx: 1, classPace: pace, isOwnClass: classId === 1 });
+  });
+
+  it.each([
+    [85, 86.7, "same"],
+    [86.7, 85, "same"],
+    [85, 86.7001, "slower"],
+    [86.7001, 85, "faster"],
+  ])("compares laps at the margin itself, %s and %s, as %s (#2064)", (own, classLapSeconds, pace) => {
+    const { live } = new Field([() => ({ behind: -3, classId: 2, classLapSeconds })], 5, own).run(0, 20).slice;
+
+    expect(live?.ahead).toMatchObject({ classPace: pace });
   });
 
   it("puts no car further away in the place of one whose measurement failed", () => {

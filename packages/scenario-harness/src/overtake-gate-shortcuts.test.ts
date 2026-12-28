@@ -25,6 +25,7 @@ import { _resetEventBus, getEventBus, initializeEventBus, type SimEventName } fr
 import type { SessionInfo } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { createIracingSimRuntime } from "@iracedeck/race-engineer-wiring";
+import { createFakeStateSource } from "@iracedeck/sim-contract/testing";
 import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
 import type { FastifyInstance } from "fastify";
 import { readFileSync } from "node:fs";
@@ -53,7 +54,7 @@ const WRAPPED = SCENARIO_SHORTCUTS.filter((s) => s.telemetrySequence?.[0] === AT
 
 /** The gate as the wiring composes it from the running translator, with no incident on record. */
 function gateAllows(): boolean {
-  const gate = createIracingSimRuntime().getOvertakeTelemetryGate();
+  const gate = createIracingSimRuntime(createFakeStateSource()).getOvertakeTelemetryGate();
 
   return gate !== null && overtakeContextAllows({ ...gate, msSinceIncident: null });
 }
@@ -204,7 +205,7 @@ describe("the racing-speed step, run the way the UI runs it", () => {
   }
 
   it("leaves the gate shut on the mock's boot telemetry", () => {
-    expect(createIracingSimRuntime().getOvertakeTelemetryGate()).not.toBeNull();
+    expect(createIracingSimRuntime(createFakeStateSource()).getOvertakeTelemetryGate()).not.toBeNull();
     expect(gateAllows()).toBe(false);
   });
 

@@ -2,10 +2,11 @@
  * Phase 11 (#1349; 8 until #1467, 9 until #1112, 10 until #1814): window focus
  * and the mouse pointer, the replay busy indicator's logger, the press sound
  * player, then every action — the shared list, then the host's extras — each
- * handed the deprecation rules of its UUID (#1813), then wrapped for its press
- * sounds, around that its per-key window focus (#1654), so the focus comes
- * before the press sounds stamp the press, and outermost its usage counting
- * (#1814), so a press whose focus fails still counts.
+ * handed the deprecation rules of its UUID (#1813), then wrapped to get the
+ * sim's state with every event (#714), around that for its press sounds,
+ * around that its per-key window focus (#1654), so the focus comes before the
+ * press sounds stamp the press, and outermost its usage counting (#1814), so a
+ * press whose focus fails still counts.
  */
 import { DEPRECATIONS } from "@iracedeck/app-constants";
 import {
@@ -13,6 +14,7 @@ import {
   initPressSounds,
   initWindowFocus,
   withPressSounds,
+  withSimState,
   withWindowFocus,
 } from "@iracedeck/deck-core";
 import { hasElevationMismatch, isIRacingActive } from "@iracedeck/deck-iracing";
@@ -75,6 +77,10 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
   // Camera Cycle registration are two instances of one class with different
   // rules. deck-core draws the badge; the registry stays out of it.
   //
+  // Innermost, `withSimState` puts the sim's state on every event as `ird`
+  // (#714): inside the window focus, so a press that waited for the sim's
+  // window gets the state of the moment its handler runs.
+  //
   // Outermost, usage data counts the press (#1814): synchronously, in its own
   // try/catch and at one boolean read while usage data is off, before it
   // forwards, so a press whose focus fails still counts and the counting
@@ -88,7 +94,7 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
     adapter.registerAction(
       action.uuid,
       withUsageCounting(
-        withWindowFocus(withPressSounds(instance)),
+        withWindowFocus(withPressSounds(withSimState(instance))),
         { key: usageKeyOf(action.uuid), ...action.usage },
         usage.recorder,
       ),

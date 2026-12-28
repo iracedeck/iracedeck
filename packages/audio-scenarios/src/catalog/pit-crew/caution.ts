@@ -1,7 +1,8 @@
 /**
- * The full-course caution, narrated (issues #1127, #1168) — eleven contracts
- * over the translator's caution events: the caution out and who to follow,
- * the pace car reaching the track, the pickup ("two to green"), each extra
+ * The full-course caution, narrated (issues #1127, #1168, #1170) — twelve
+ * contracts over the translator's caution events: the caution out and who to
+ * follow, the pace car reaching the track, the leader catching it, the pickup
+ * ("two to green"), each extra
  * lap, one lap to green, a change to the car ahead, a gap opened to the car
  * ahead and its reminders, your race position on the last lap, the pace car
  * peeling off, and the green.
@@ -27,7 +28,7 @@
  * car, not past the checkered — so the events stay publishable and
  * harness-firable while only a driver in a race hears them.
  *
- * **Ten of the eleven also re-check the caution at SPEAK time**, and that is
+ * **Eleven of the twelve also re-check the caution at SPEAK time**, and that is
  * the price of being queueable rather than a belt on a brace. A queued fire
  * replays WITHOUT its `where:` being re-evaluated, and it may wait up to the
  * engine's max wait (eight seconds by default, issue #1185) for a busy bus to
@@ -249,12 +250,22 @@
  * again inside {@link CATCH_UP_REPEAT_GUARD_MS}. A different car is never
  * refused by it, and the reminder is untouched: a reminder for the same car
  * thirty seconds on is the design.
+ *
+ * **The leader catching the pace car (issue #1170) is about the cars ahead
+ * slowing, so it is for a driver who has some.** The translator reports the
+ * moment and whether the player is at the front; silence at the front, and for
+ * a car in its stall, which rejoins long after the field has bunched up, is
+ * decided here. It carries no `family`: it may come on the very tick of "Pace
+ * car's out" and must follow that line, not cut it. Its gate is narrower than
+ * the family's: once the field is picked up the call is stale, and one still
+ * waiting for the bus is refused.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, CAUTION_CALLOUTS } from "@iracedeck/callout-settings";
 import type { SessionClass, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import { Flags, hasFlag } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import { LEADER_CATCH_DISTANCE_M } from "@iracedeck/race-model";
 import type { CautionEpisode, CautionPhase, PaceLineup, TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContract, SpeakGate } from "../../dsl.js";
@@ -347,11 +358,11 @@ export type CautionGapResolver = () => { readonly warranted: boolean } | null;
  * episode that scopes that record; the live opt-in, which the change call
  * asks of the follow call before anything is named (module header, finding
  * 2); the gap to the car ahead, which the two catch-up calls ask at speak
- * time; and three sim reads (#1378) — the classified session (#1587), for the flag family's
+ * time; and four sim reads (#1378) — the classified session (#1587), for the flag family's
  * live-race gate every contract carries; the latest telemetry tick, for
  * the pace-car-off call's speak-time GreenHeld check and the position call's
  * out-of-car check; and whether the player is in the pit lane (#1926), the
- * position call's pit-road check.
+ * position call's pit-road check, or in its stall, the leader-caught call's.
  */
 export type CautionContractDeps = {
   getCautionPhase: CautionPhaseResolver;
@@ -362,6 +373,7 @@ export type CautionContractDeps = {
   getSessionClass: () => SessionClass | null;
   getLatestTelemetry: () => TelemetryData | null;
   getPlayerInPitLane: () => boolean | null;
+  getPlayerInPitStall: () => boolean | null;
 };
 
 /** The existing spoken-position group the restart position is drawn from. */
@@ -437,7 +449,16 @@ export function cautionScenarioId(id: CautionCalloutId): string {
  * (issue #1168).
  */
 const LINEUP_CHANGE_QUEUE_BEHIND: readonly string[] = (
-  ["follow", "pace-car-out", "field-caught", "extra-lap", "one-to-go", "position", "pace-car-off"] as const
+  [
+    "follow",
+    "pace-car-out",
+    "leader-caught",
+    "field-caught",
+    "extra-lap",
+    "one-to-go",
+    "position",
+    "pace-car-off",
+  ] as const
 ).map(cautionScenarioId);
 
 /** The family's speak-time rule, as a clause: one string for every gate sentence that states it. */
@@ -515,7 +536,7 @@ export function readCautionDebugState(): CautionBuildState {
  * moments: at event time, to say whether THIS occurrence of an event is news
  * (the pace car's, which fires at a rolling start too; the follow call's,
  * whose flag re-raises; the pickup's and the pace-car-off's, which read the
- * stage), and again at speak time in ten of the eleven. And one build holds
+ * stage), and again at speak time in eleven of the twelve. And one build holds
  * the car last named, shared by the six calls that record it and the change
  * call that reads it (issue #1286) — see the module header for all three.
  */
@@ -528,6 +549,7 @@ export function buildCautionContracts({
   getSessionClass,
   getLatestTelemetry,
   getPlayerInPitLane,
+  getPlayerInPitStall,
 }: CautionContractDeps): readonly ScenarioContract[] {
   /** The flag family's live-race gate, over the classified-session read this build was handed (#1378, #1587). */
   const liveRaceCar = createLiveRaceCar(getSessionClass);
@@ -636,6 +658,9 @@ export function buildCautionContracts({
     },
   };
 
+  // An unreadable stall counts as not in it: missing telemetry silences nothing.
+  const carsAheadStillToSlow = (): boolean => getCautionPhase() === "waving" && getPlayerInPitStall() !== true;
+
   return [
     {
       ...cautionContract("follow", getCautionPhase),
@@ -674,6 +699,29 @@ export function buildCautionContracts({
       description:
         "The pace car reaches the track during a full-course caution in a race, about twenty seconds after the flag; the pace car leading a rolling start belongs to the start and stays silent here.",
       when: { event: "paceCar.deployed", where: underCautionCar },
+    },
+    {
+      ...cautionContract("leader-caught", getCautionPhase),
+      // Waits behind "Pace car's out" rather than cutting it (module header).
+      family: undefined,
+      speakGate: {
+        description:
+          "Re-checked at speak time, and again when a cut line comes back: the pace car has not picked up the field yet, and you are not in your pit stall.",
+        admit: carsAheadStillToSlow,
+        readmit: carsAheadStillToSlow,
+      },
+      // The engine's default (8 s), not the family's 20: the caution is still
+      // waving long after the cars ahead have slowed, so the gate above cannot
+      // tell that a warning of it has come too late.
+      maxQueueWaitMs: undefined,
+      description: `The race leader closes to within ${LEADER_CATCH_DISTANCE_M} meters of the pace car under a waving full-course caution, so the cars ahead of you are about to slow; silent at the front and in your pit stall.`,
+      when: {
+        event: "caution.leaderCaughtPaceCar",
+        where: (e) =>
+          liveRaceCar(e) &&
+          !(e as SimEventOf<"caution.leaderCaughtPaceCar">).data.playerAtFront &&
+          carsAheadStillToSlow(),
+      },
     },
     {
       ...cautionContract("field-caught", getCautionPhase),
@@ -870,6 +918,7 @@ export const CAUTION_SCENARIO_IDS: readonly string[] = buildCautionContracts({
   getSessionClass: () => null,
   getLatestTelemetry: () => null,
   getPlayerInPitLane: () => null,
+  getPlayerInPitStall: () => null,
 }).map((c) => c.id);
 
 /**
@@ -903,8 +952,9 @@ export const POSITION_NUMBER_MAX = 64;
  *
  * Every entry reads the lineup afresh through `getPaceLineup`, so a call
  * that waited behind a busier bus names the car that is ahead at the moment it
- * is spoken rather than the one that was ahead when it fired. The one entry
- * that does not read the lineup is `caution.racePosition`, which reads the
+ * is spoken rather than the one that was ahead when it fired. Two entries do
+ * not read the lineup. `caution.leaderCarNumber` is the event's own: nobody
+ * passes under a caution, so it cannot go stale. `caution.racePosition` reads the
  * canonical live position through `getLivePosition` — the SAME dependency the
  * position-change and race-status vocabularies take, threaded in rather than
  * added beside them, so two readings of "position" cannot drift apart.
@@ -1009,6 +1059,15 @@ export function registerCautionVocabulary(
       return poolRef(POSITION_NUMBER_GROUP, String(position));
     },
     `Your race position at the moment the call is spoken, from the canonical live running order — the number your display shows, in your class in a multi-class race — spoken from the position-number group, which stops at ${POSITION_NUMBER_MAX}; a position past that is null, since there is no clip to say it with. This is what the position call on the last caution lap speaks. It is not your place in the restart lineup (caution.restartPosition): a lapped car lined up ahead of you is behind you in the race, and the two differ by exactly those cars. Null while the order cannot be read. Keep it in an optional clause with the words that introduce it: a null var in a required step aborts the whole callout, silently and at debug level. In the position call that clause IS the whole callout, and there that is right — a position call with no position has nothing true to say.`,
+  );
+
+  engine.defineVar(
+    "caution.leaderCarNumber",
+    (ctx) =>
+      ctx.event?.event === "caution.leaderCaughtPaceCar"
+        ? carNumberRef((ctx.event as SimEventOf<"caution.leaderCaughtPaceCar">).data.leaderCarNumber)
+        : null,
+    "The race leader's car number as the leader catches the pace car, spoken from the car-number group exactly as the sim spells it. Answered only in the call about that moment (pit-crew.caution-leader-caught), and null there when the session cannot spell the number. Keep it in an optional clause with the words that introduce it: a null var in a required step aborts the whole callout, silently and at debug level.",
   );
 
   // One function per answer, handed to both families' registrations below.

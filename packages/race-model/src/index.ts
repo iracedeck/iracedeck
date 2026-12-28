@@ -55,6 +55,18 @@ export {
   updateLapRateChain,
 } from "./lap-rate.js";
 export {
+  createLeaderCatchState,
+  forwardDistanceMeters,
+  hasDrivenOff,
+  LEADER_CATCH_DISTANCE_M,
+  type LeaderCatch,
+  type LeaderCatchPositions,
+  type LeaderCatchState,
+  type LeaderCatchWindowInput,
+  readLeaderCatch,
+  stepLeaderCatchWindow,
+} from "./leader-catch.js";
+export {
   GAP_ETA_LEADER_CRAWL_MPS,
   GAP_RATE_WINDOW_S,
   type GapReadingInput,
@@ -65,7 +77,16 @@ export {
   type RoadGapCar,
 } from "./pair-gap.js";
 export type { RaceMoment } from "./race-moment.js";
+export { type ClosingCarSide, type ClosingCarState, createClosingCarState } from "./closing-car-state.js";
 export {
+  CLOSING_CAR_REOFFER_S,
+  CLOSING_CAR_TRIGGER_S,
+  type ClosingCarInput,
+  type ClosingCarOffer,
+  stepClosingCar,
+} from "./closing-car.js";
+export {
+  type ClassPace,
   createRoadCarMemory,
   createRoadCarsState,
   type FasterCarBehind,

@@ -5,10 +5,15 @@
  * `captureFixturePath` resolves one of this package's captured telemetry
  * fixtures (`src/diff/__fixtures__/`, see its `README.md`), so another
  * package's test reads a capture by package name rather than by a relative
- * path into this package's `src/`. Nothing here imports `vitest`.
+ * path into this package's `src/`. `raceTicks` and `raceSessionInfo` hand out
+ * the recorded race the same way, for a check that replays one through the deck
+ * (#2140), and `FakeSdkController` is the controller to deliver its ticks through. Nothing here imports `vitest`.
  */
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+export { FakeSdkController } from "./fake-sdk-controller.test-support.js";
+export { raceSessionInfo, type RaceTapeOptions, raceTicks } from "./race-replay.test-support.js";
 
 /**
  * The fixtures folder, relative to this module. `../src/` names the same folder

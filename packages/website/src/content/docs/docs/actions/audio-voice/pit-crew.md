@@ -220,12 +220,13 @@ What you hear, in the order it happens:
 1. **The caution comes out.** The announcement itself, as before — and it now waits its turn behind a call already in progress instead of being dropped.
 2. **Who you line up behind.** A couple of seconds later, once iRacing has settled the order behind the pace car, the engineer names the car you form up behind — by its number, spoken the way the sim spells it, so `09` and `9` are never confused for one another. If there is nobody ahead of you in your own line, he tells you that instead.
 3. **The pace car reaches the track.** A short heads-up, roughly twenty seconds after the flag.
-4. **Two to green.** About a minute and a half in, as the pace car finishes gathering the field, the engineer calls *"Two to green."* and names the car to follow. On a road course there is no such moment — iRacing shows one to go the instant the field is gathered — so this call is not made there.
-5. **Another caution lap.** If the caution runs longer than the two laps it defaults to, you are told each time the field goes around again.
-6. **One lap to green.** The last lap under caution, with the car ahead of you named again. On an **oval running double file** the engineer also tells you which lane you form up in, inside or outside. Anywhere else — and any time the field is single file — there is no lane to name, so he just names the car.
-7. **Your position on the last lap.** About a third of the way around the last caution lap, your race position — *"We're currently P fourteen."* It is the number your display shows, not your place in the queue behind the pace car: a lapped car lined up ahead of you is still behind you in the race. If you are on pit road or out of the car at that moment, the call is skipped, like every position call. Like the other position calls, it holds the next twenty seconds: a pass straight after the restart can still get its reaction, but not a second position call.
-8. **The pace car peels off.** About five seconds before the green, once *"One lap to green"* has been called. On a road course the pace car waits parked until the caution needs it and then rolls out through pit exit to deploy — that moment is announced as the pace car reaching the track, never as it leaving.
-9. **The restart.** The green, called in its own right rather than borrowing the race start's line.
+4. **The leader catches the pace car.** From here the field bunches up from the front, so you are told to expect the cars ahead to slow: *"Leader's caught the pace car. Expect the cars ahead to slow."* You hear it once per caution, before the pace car has gathered the field. It is skipped when nobody but the pace car is ahead of you, and while you sit in your pit stall. On a road course, where *"Two to green"* is not called, it is what tells you that the field is gathering.
+5. **Two to green.** About a minute and a half in, as the pace car finishes gathering the field, the engineer calls *"Two to green."* and names the car to follow. On a road course there is no such moment — iRacing shows one to go the instant the field is gathered — so this call is not made there.
+6. **Another caution lap.** If the caution runs longer than the two laps it defaults to, you are told each time the field goes around again.
+7. **One lap to green.** The last lap under caution, with the car ahead of you named again. On an **oval running double file** the engineer also tells you which lane you form up in, inside or outside. Anywhere else — and any time the field is single file — there is no lane to name, so he just names the car.
+8. **Your position on the last lap.** About a third of the way around the last caution lap, your race position — *"We're currently P fourteen."* It is the number your display shows, not your place in the queue behind the pace car: a lapped car lined up ahead of you is still behind you in the race. If you are on pit road or out of the car at that moment, the call is skipped, like every position call. Like the other position calls, it holds the next twenty seconds: a pass straight after the restart can still get its reaction, but not a second position call.
+9. **The pace car peels off.** About five seconds before the green, once *"One lap to green"* has been called. On a road course the pace car waits parked until the caution needs it and then rolls out through pit exit to deploy — that moment is announced as the pace car reaching the track, never as it leaving.
+10. **The restart.** The green, called in its own right rather than borrowing the race start's line.
 
 If the car ahead of you changes while the caution is still running — somebody pits, or the order is shuffled — the engineer tells you, so you are never left following a car that has gone. He says so only when the new car is not the one he last named: a car that slips out of place and is back within a couple of seconds is not news, and neither is a double-file re-form the one-lap-to-green call has already named (with that call switched off, the change tells you instead). A change never cuts another caution call short; it waits for the call in progress to finish.
 
@@ -258,7 +259,7 @@ Who you line up behind, and which lane, come from iRacing's own caution order �
 - **Pit open and pit closed calls are untouched.** Every change is still announced: whether the pits are open is exactly what you need to know under a caution.
 - **The start lights' *"Go, go, go!"* no longer speaks at a restart.** The restart has its own call now, and its own switch.
 
-Eleven opt-ins live under **Race Engineer Callouts → Caution** in the Settings window, all on by default — listed in full [below](#race-engineer-callouts-per-subject-opt-inout). The caution announcement itself keeps the existing **Caution waving** switch under **Flags**.
+Twelve opt-ins live under **Race Engineer Callouts → Caution** in the Settings window, all on by default — listed in full [below](#race-engineer-callouts-per-subject-opt-inout). The caution announcement itself keeps the existing **Caution waving** switch under **Flags**.
 
 ## Pit Service Readback
 
@@ -822,21 +823,28 @@ The **Faster class approaching** opt-in, on by default, and the **Faster class n
 
 ## Closing cars (races)
 
-In a race, when a car comes within four seconds of you, the engineer tells you who it is: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning.
+In a race, when a car comes within four seconds of you, the engineer tells you who it is: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning. If you're catching a car of another class, he also says whether that class is slower or faster than yours.
 
 | Safety rating | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
 | 1.95 and above | *"Car behind, B license, safety rating three point one. iRating four point four K."* | the same |
 | Below 1.95 | *"Car behind, A license, safety rating one point six. Be careful with that car. iRating two K."* | *"… Careful with that one. …"* |
 
+| Situation | Both voices |
+| --- | --- |
+| Catching a car of a slower class | *"Slower car ahead, B license, safety rating three point one. iRating four point four K."* |
+| Catching a car of a faster class | *"Faster car ahead, B license, safety rating three point one. iRating four point four K."* |
+| The same, when the driver has no rating | *"Slower car ahead."* or *"Faster car ahead."* |
+
 The car is the nearest one ahead of or behind you on the road, however many laps apart you are. The safety rating is cut to one decimal, so 2.49 is "two point four", and the iRating is rounded to the nearest hundred. A license other than Rookie, D, C, B or A is left out of the line, and so is an iRating iRacing doesn't show.
 
 - **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than 30 seconds away, which a pit stop usually takes, or when a team car changes driver. On a lap under about a minute no car gets that far, so each is announced once.
 - **It waits for the spotter.** The line never talks over the spotter or any other call. If the spotter cuts it off, the engineer says it again afterwards, unless the car is no longer the nearest one ahead or behind. If the car has passed you in the meantime, he names the side it is on now.
-- **Cars of another class** are only announced ahead of you, and only while you are catching them. About one behind you, that it is coming is what matters, which [Faster class approaching](#faster-class-approaching) tells you.
-- **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once the race is over, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. AI drivers have no rating, so they are never announced.
+- **Cars of another class** are only announced ahead of you, and only while you are catching them. About one behind you, that it is coming is what matters, which [Faster class approaching](#faster-class-approaching) tells you. A slower class is one with a longer reference lap than yours. When the two are within about 2 % of each other, the car is just *"Car ahead"*. A faster car that has just gone past you is not announced, since it is pulling away.
+- **The class by itself.** *"Slower car ahead."* or *"Faster car ahead."* comes alone when the rest of the line isn't said: for an AI driver, or when the line for that driver's safety rating is switched off or missing from your voice.
+- **When it is silent.** In practice and qualifying, on the first lap after the start or a restart, under a full-course caution, once the race is over, on pit road, off the track, below 50 km/h, and for ten seconds after an incident of your own. AI drivers have no rating, so the only thing you hear about them is the class of one you are catching.
 
-Three opt-ins live under **Race Engineer Callouts → Closing Cars** in the Settings window, all on by default.
+Four opt-ins live under **Race Engineer Callouts → Closing Cars** in the Settings window, all on by default.
 
 ## Traffic at the pit exit
 
@@ -863,6 +871,8 @@ The pit exit calls, the merge warning included, play with the radio frame.
 From the moment you leave your pit box, the engineer works out when you will reach the end of the pit exit lane, where it joins the track — at the pit speed limit to the end of pit road, then at racing pace — and whether a car on the track will get there at about the same time. A car counts as traffic when it arrives anywhere from **Pit exit window before you** (default 2 seconds) ahead of you to **Pit exit window after you** (default 4 seconds) behind you. The window is wider behind you on purpose: a car arriving after you is at full speed while you are still accelerating, so it closes on you, while one that gets there first is already ahead and matters only when it is practically alongside.
 
 He makes the call about three seconds before you reach the end of pit road — straight away as you pull out, if your box is closer to the end than that — so you hear it before the pit exit unless a more urgent call is holding the radio, which can delay it or, for the traffic warning, drop it, and again only if the answer changes, and stays changed for about a second, before you reach the end of the exit lane. On a track where pit road ends right at the merge, that puts the call three seconds before the merge. Both lines are worded as the estimate they are — a lot can still happen before the merge — and carry no number: at the pit exit the window is the information, and you cannot sit and wait the way a stopped car can. Both cut in over the engineer's routine calls: the *"To confirm: …"* [exit readback](#pit-service-readback) and the [tire wear report](#tire-wear-report) are held back and play after it. The traffic warning also cuts a caution or flag call; neither line cuts the meatball, the start lights, a fuel-critical warning or the spotter. Nothing more is said once you are back on the track, and a tow, a reset or leaving the car ends it too. A drive-through, which never stops in your box, gets no call.
+
+So that the call does not cut off a line that has only just started, the engineer starts no routine line from about seven seconds before the end of pit road until you are back on the track, or for 20 seconds at most. A line already playing finishes if it can, and one that waits too long, about eight seconds for most, is left out rather than said late. Flags, the spotter, the pit speeding and pit limiter warnings, and anything you ask for with a key are still said at once. Nothing is held back on a track where the call cannot come, or with **Traffic at pit exit** switched off.
 
 Once you are past the end of pit road, in the exit lane, he adds a short *"Watch for cars."* if a car is going to reach the merge within **Pit exit merge warning** (default 1.5 seconds) of you, ahead or behind, whatever the first call said, and only once. It is for a car that will truly be there with you, so a car he cannot time never triggers it. It cuts in like the traffic warning, and a pit exit call still playing when it comes is cut short.
 
@@ -1063,11 +1073,12 @@ Under **Corner Names and Sectors**, three callouts are toggleable, all enabled b
 - **Sector starts (practice/test)** (`calloutEnabledSectorStarts`) — the *"Sector two."*, *"Sector three."* calls at each sector start in practice and test sessions. The Pit Crew action's [**Corner Names** mode](#corner-names) flips this same setting from a deck key, on a long press by default.
 - **Corner call lead (seconds)** (`cornerCalloutLeadSeconds`, 0–5 in 0.5 steps, default 1) — how far before the corner or sector line the call is spoken, scaled by your speed. Read live, so a change takes effect on the next corner or sector.
 
-Under **Closing Cars**, three opt-ins are enabled by default (see [Closing cars (races)](#closing-cars-races) above for the full behavior):
+Under **Closing Cars**, four opt-ins are enabled by default (see [Closing cars (races)](#closing-cars-races) above for the full behavior):
 
 - **Safety rating readout** (`calloutEnabledClosingCarReadout`) — the line for a driver with a safety rating of 1.95 or more.
 - **Low safety rating warning** (`calloutEnabledClosingCarWarning`) — the line with a warning, for a driver below 1.95.
 - **Add the driver's iRating** (`calloutEnabledClosingCarIrating`) — the iRating at the end of either line.
+- **Slower or faster class ahead** (`calloutEnabledClosingCarClassAhead`) — whether a car of another class that you are catching is slower or faster, in either line or by itself. Off, such a car is *"Car ahead"* in its rating line, and a driver with no rating, such as an AI driver, is not announced.
 
 Under **Spotter**, two callouts are toggleable, both enabled by default (see [Spotter (side-awareness calls)](#spotter-side-awareness-calls) above for the full behavior):
 
@@ -1084,10 +1095,11 @@ Under **Traffic**, two callouts are toggleable, both enabled by default, with fo
 - **Pit exit window after you (s)** (`trafficPitExitAfterSeconds`, 0–15, default 4) — a car reaching the point where the pit exit joins the track up to this long after you counts as traffic; 0 ignores cars that get there after you.
 - **Pit exit merge warning (s)** (`trafficPitExitMergeWarnSeconds`, 0–5, default 1.5) — in the pit exit lane, the engineer says *"Watch for cars."* once when a car will reach the point where the pit exit joins the track within this long of you; 0 turns it off.
 
-Under **Caution**, eleven callouts are toggleable, all enabled by default (see [Full-course caution](#full-course-caution) above for the full behavior). They only ever fire in a race, while you are live in the car, and only as part of a full-course caution — with one exception: **Pace car off** also plays at an opening rolling start.
+Under **Caution**, twelve callouts are toggleable, all enabled by default (see [Full-course caution](#full-course-caution) above for the full behavior). They only ever fire in a race, while you are live in the car, and only as part of a full-course caution — with one exception: **Pace car off** also plays at an opening rolling start.
 
 - **Who to follow** (`calloutEnabledCautionFollow`) — the car you line up behind, named a couple of seconds after the caution comes out.
 - **Pace car out** (`calloutEnabledCautionPaceCarOut`) — the pace car reaching the track.
+- **Leader caught the pace car** (`calloutEnabledCautionLeaderCaught`) — the cars ahead are about to slow, once per caution, unless you are at the front.
 - **Two to green** (`calloutEnabledCautionFieldCaught`) — the pace car has the field: *"Two to green."* and the car to follow. Ovals only, since no flag marks that moment on a road course.
 - **Another caution lap** (`calloutEnabledCautionExtraLap`) — one per extra lap when the caution runs past the two it defaults to.
 - **One lap to green** (`calloutEnabledCautionOneToGo`) — the last lap under caution, with the car ahead and (on a double-file oval restart) the lane you form up in.

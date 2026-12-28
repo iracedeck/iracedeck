@@ -41,7 +41,12 @@ export const IRACING_PACKAGES = [
  *
  * @type {Record<string, string>}
  */
-export const ADDED = {};
+export const ADDED = {
+  "packages/iracing-actions/src/actions/comms-catalog.ts":
+    "joins the commands of the actions that have moved with iRacing's routes; it goes when the last action has moved (#714)",
+  "packages/iracing-actions/src/shared/setup-view-telemetry.ts":
+    "the setup actions #714 has not reached yet read the value they show here; it goes with the last of them",
+};
 
 /**
  * The files that did so when the list was made (2026-12-27, after 3.12's
@@ -132,20 +137,16 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/setup-fuel/setup-fuel.ts",
   "packages/iracing-actions/src/actions/setup-hybrid/setup-hybrid-dial-surface.ts",
   "packages/iracing-actions/src/actions/setup-hybrid/setup-hybrid.ts",
-  "packages/iracing-actions/src/actions/setup-traction/setup-traction-dial-surface.ts",
-  "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts",
   "packages/iracing-actions/src/actions/telemetry-control/telemetry-control.ts",
   "packages/iracing-actions/src/actions/telemetry-display/telemetry-display.ts",
   "packages/iracing-actions/src/actions/tire-service/tire-service.ts",
   "packages/iracing-actions/src/actions/toggle-ui-elements/toggle-ui-elements.ts",
   "packages/iracing-actions/src/actions/view-adjustment/view-adjustment-dial-surface.ts",
   "packages/iracing-actions/src/actions/view-adjustment/view-adjustment.ts",
-  "packages/iracing-actions/src/shared/adjust-styles.ts",
   "packages/iracing-actions/src/shared/car-cycle-focus.ts",
   "packages/iracing-actions/src/shared/car-picks.ts",
   "packages/iracing-actions/src/shared/race-position-cycling.ts",
   "packages/iracing-actions/src/shared/replay-busy-indicator.ts",
-  "packages/iracing-actions/src/shared/setup-view.ts",
 ];
 
 /**
@@ -154,7 +155,12 @@ export const EXISTING = [
  *
  * @type {string[]}
  */
-export const LEFT = [];
+export const LEFT = [
+  "packages/iracing-actions/src/actions/setup-traction/setup-traction-dial-surface.ts",
+  "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts",
+  "packages/iracing-actions/src/shared/adjust-styles.ts",
+  "packages/iracing-actions/src/shared/setup-view.ts",
+];
 
 /** One of {@link IRACING_PACKAGES}, at its root or any subpath. */
 const isIRacing = (specifier) =>

@@ -156,6 +156,7 @@ export const EVENT_TEMPLATES = [
       carIdx: 12,
       approachId: 1,
       isOwnClass: true,
+      classPace: "same",
       isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
@@ -188,6 +189,12 @@ export const EVENT_TEMPLATES = [
       corner: { name: "Eau Rouge", slug: "eau-rouge", startPct: 0.15 },
       trigger: "crash",
     },
+  },
+  {
+    name: "traffic.pitExitApproaching",
+    description:
+      "Seven seconds short of the end of pit road on the way out of the pits, or past it already (issue #1999) — once per exit; routine Race Engineer lines wait from here until traffic.pitExitEnded, 20 s at most; no callout; empty payload",
+    data: {} satisfies SimEventMap["traffic.pitExitApproaching"]["data"],
   },
   {
     name: "traffic.pitExit",
@@ -308,6 +315,12 @@ export const EVENT_TEMPLATES = [
     name: "caution.lineup.changed",
     description: "The car to follow changed",
     data: { followCarIdx: 5, followCarNumber: "09", line: "inside", isLeader: false },
+  },
+  {
+    name: "caution.leaderCaughtPaceCar",
+    description:
+      "The leader has caught the pace car: the cars ahead are about to slow. Heard only while the caution is waving, so use Flags → Caution → leader catches the pace car; silent with playerAtFront true.",
+    data: { leaderCarNumber: "99", playerAtFront: false },
   },
   {
     name: "caution.gapOpened",

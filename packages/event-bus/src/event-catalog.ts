@@ -1039,6 +1039,12 @@ export type ClosingCarEntered = {
   approachId: number;
   /** Whether the car is of the player's class; also true when either class is unknown. */
   isOwnClass: boolean;
+  /**
+   * Whether the car's class is slower or faster than the player's, by their
+   * reference laps (issue #2064); "same" when those are nearly equal, null when
+   * that is unknown.
+   */
+  classPace: "slower" | "same" | "faster" | null;
   /** Whether the gap has been shrinking; false until that has been measured. */
   isClosing: boolean;
   /** Null for an AI car and for a rating that cannot be read. */
@@ -1196,6 +1202,18 @@ export type SimEventMap = {
    * without learned pit-lane landmarks. From live, in-car telemetry only.
    */
   "traffic.pitExitMerge": SimEvent<"traffic.pitExitMerge", TrafficPitExitMerge>;
+  /**
+   * The player is about to leave pit road (issue #1999): seven seconds, at the
+   * pit speed limit, short of its end, or past that point already when first
+   * seen. Published once per pit exit, before any `traffic.pitExit` about it
+   * on the same tick, and always followed by a `traffic.pitExitEnded`. It
+   * tells the Race Engineer that the pit-exit call is near, so that no routine
+   * line starts just to be cut by it. Nothing while the player's arrival
+   * at the merge cannot be timed, above all on a track whose pit-lane landmarks
+   * are not learned: no such call comes there either. From live,
+   * in-car telemetry only. Carries nothing.
+   */
+  "traffic.pitExitApproaching": SimEvent<"traffic.pitExitApproaching", EmptySimEventPayload>;
   /**
    * The pit exit that `traffic.pitExit` and `traffic.pitExitMerge` speak
    * about is over (issue #1113): the player is past the end of the exit blend
@@ -1459,6 +1477,14 @@ export type SimEventMap = {
   "caution.oneLapToGreen": SimEvent<"caution.oneLapToGreen", EmptySimEventPayload>;
   /** The player's `LapDistPct` rose through 35% for the first time after `caution.oneLapToGreen`, with the caution still out — the moment the position call is made. At most once per one-to-green lap; nothing if the green comes first. Carries nothing: the callout reads the race position live (`getLivePosition()`), and a payload nothing reads is a contract maintained for no one. */
   "caution.lastLapCheckpoint": SimEvent<"caution.lastLapCheckpoint", EmptySimEventPayload>;
+  /**
+   * The race leader has closed up to the pace car, by distance along the track, after the pace car came out in a full-course caution and before it picked up the field: where the cars behind start to slow. At most once a caution.
+   * `playerAtFront`: the player leads, or is between the leader and the pace car, so nobody ahead will slow; false when the player's place is unknown. `leaderCarNumber` as the sim spells it, null when unknown.
+   */
+  "caution.leaderCaughtPaceCar": SimEvent<
+    "caution.leaderCaughtPaceCar",
+    { leaderCarNumber: string | null; playerAtFront: boolean }
+  >;
   /** The car to follow changed, derived from `CarIdxPaceRow` / `CarIdxPaceLine`. Payload is a fallback; consumers read the lineup live. */
   "caution.lineup.changed": SimEvent<
     "caution.lineup.changed",

@@ -49,6 +49,7 @@ import {
   SessionState,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
+import { LEADER_CATCH_DISTANCE_M } from "@iracedeck/race-model";
 import {
   CATCH_UP_DWELL_MS,
   CATCH_UP_REMINDER_MS,
@@ -501,6 +502,15 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
     requires: [...(shortcut.requires ?? []), "sdk-connected"],
     telemetrySequence: [AT_RACING_SPEED, ...(shortcut.telemetrySequence ?? [])],
   };
+}
+
+/** A closing-car shortcut (#2064): heard in a race only, on track at racing speed. */
+function closingCar(shortcut: BusEventShortcut): BusEventShortcut {
+  return atRacingSpeed({
+    ...shortcut,
+    description: `${shortcut.description} Apply the "race", "race-oval" or "race-multi-class" session preset first, with the mock SDK CONNECTED.`,
+    requires: ["race-session"],
+  });
 }
 
 /**
@@ -3980,6 +3990,147 @@ const CAUTION_CATCH_UP_SHORTCUT: TelemetrySequenceShortcut = {
   teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
+/**
+ * The lap (m) the leader's gaps below are turned into lap fractions with: the
+ * "race" preset's. "race-oval" is about 16 % longer, so a gap reads that much
+ * longer there, and the two steps around {@link LEADER_CATCH_DISTANCE_M} keep
+ * further from it than that. The `pace-car-gap` precondition refuses a lap on
+ * which either step would land on the wrong side of the distance.
+ */
+const LEADER_CATCH_LAP_M = 2050;
+
+/** The step just short of the catch and the one just inside it, as shares of {@link LEADER_CATCH_DISTANCE_M}. */
+const LEADER_CATCH_OUTSIDE = 1.3;
+const LEADER_CATCH_INSIDE = 0.7;
+
+/** Where the pace car sits on the lap: late in it, so the field behind it is all on one lap. */
+const LEADER_CATCH_PACE_CAR_PCT = 0.9;
+
+/** The cars behind the leader, one to the next, as a fraction of a lap. */
+const LEADER_CATCH_SPACING_PCT = 0.01;
+
+/** Every car's lap distance with the leader (car index 1) this far (m) behind the pace car and the rest strung out behind him. */
+function leaderCatchLapDist(leaderGapMeters: number): number[] {
+  return CAUTION_SINGLE_FILE_ROW.map((row) => {
+    if (row === 0) return LEADER_CATCH_PACE_CAR_PCT;
+
+    const behind = leaderGapMeters / LEADER_CATCH_LAP_M + (row - 1) * LEADER_CATCH_SPACING_PCT;
+
+    return Number((LEADER_CATCH_PACE_CAR_PCT - behind).toFixed(4));
+  });
+}
+
+/** Whether the leader's two steps, as rounded above, fall on either side of the catch on a lap this long (m). */
+export function isLeaderCatchLap(trackLengthMeters: number): boolean {
+  const gapAt = (share: number): number =>
+    (LEADER_CATCH_PACE_CAR_PCT - leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * share)[1]) * trackLengthMeters;
+
+  return gapAt(LEADER_CATCH_OUTSIDE) > LEADER_CATCH_DISTANCE_M && gapAt(LEADER_CATCH_INSIDE) < LEADER_CATCH_DISTANCE_M;
+}
+
+/** How long the leader is held just short of the catch: the tester hears that nothing is said yet. */
+const LEADER_CATCH_SHORT_OF_IT_MS = 2000;
+
+/** How long the call is listened through: its longest take and the radio frame. */
+const LEADER_CATCH_LISTEN_MS = 6000;
+
+/**
+ * The leader catching the pace car, driven through the TRANSLATOR (issue
+ * #1170): the caution thrown, the pace car out with the leader half a lap
+ * behind it, then the leader closing to just short of the distance that counts
+ * as caught, just inside it, and up behind the pace car. The two steps around
+ * the distance come from {@link LEADER_CATCH_DISTANCE_M}, so a new value
+ * cannot strand the button.
+ *
+ * `caution.leaderCaughtPaceCar` can be published by hand, but the decision is
+ * what is under test, and the call is refused unless the caution is waving.
+ *
+ * Opens in the replay-mode bracket "Caution → catch-up" opens in, and for its
+ * reasons. The per-car lap counts and distances rank the field, so they leave
+ * inside a bracket too, as {@link CAUTION_TEARDOWN} says.
+ */
+const CAUTION_LEADER_CAUGHT_SHORTCUT: TelemetrySequenceShortcut = {
+  id: "flag-caution-leader-caught",
+  category: "Flags",
+  label: "Caution → leader catches the pace car",
+  requires: ["player-car-index", "pace-car-gap", "sdk-connected"],
+  description:
+    'Drives the TRANSLATOR through a full-course caution in which the leader runs up to the pace car, about 35 seconds end to end. Apply the "race" or "race-oval" session preset first (its roster supplies the pace car, and its track length turns lap distance into a gap); no telemetry preset is needed. Expect the caution-waving line, the follow line ("...behind car eleven"), "Pace car\'s out", then nothing while the leader is just short of the pace car, then the leader-caught line ("Leader\'s caught the pace car. Expect the cars ahead to slow.", or one of its two other wordings), the two-to-green line and the restart line. Refused while the mock SDK is disconnected: a disconnected translator sees no ticks.',
+  telemetrySequence: [
+    {
+      patch: {
+        IsReplayPlaying: true,
+        IsOnTrack: true,
+        OnPitRoad: false,
+        PlayerCarInPitStall: false,
+        PlayerTrackSurface: TrkLoc.OnTrack,
+        Speed: FORMATION_PACE_SPEED,
+        SessionState: SessionState.Racing,
+        SessionFlags: RACING_NO_FLAG,
+        CarIdxPaceLine: NOBODY_LINED_UP,
+        CarIdxPaceRow: NOBODY_LINED_UP,
+        CarIdxPaceFlags: null,
+        CarIdxLapCompleted: CAUTION_RACE_LAP_COMPLETED,
+        CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_LAP_M / 2),
+        CarIdxTrackSurface: CAUTION_CRASH_SURFACES_PACE_IN_PITS,
+      },
+      holdMs: FORMATION_SEED_MS,
+      tick: true,
+    },
+    { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+    SEEDED_TICK,
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG | Flags.CautionWaving,
+        CarIdxPaceLine: CAUTION_SINGLE_FILE_LINE,
+        CarIdxPaceRow: CAUTION_SINGLE_FILE_ROW,
+      },
+      holdMs: CAUTION_HOLD_MS,
+      tick: true,
+    },
+    { patch: { CarIdxTrackSurface: CAUTION_CRASH_SURFACES_PACE_OUT }, holdMs: CAUTION_WAVING_MS, tick: true },
+    {
+      patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * LEADER_CATCH_OUTSIDE) },
+      holdMs: LEADER_CATCH_SHORT_OF_IT_MS,
+      tick: true,
+    },
+    {
+      patch: { CarIdxLapDistPct: leaderCatchLapDist(LEADER_CATCH_DISTANCE_M * LEADER_CATCH_INSIDE) },
+      holdMs: LEADER_CATCH_LISTEN_MS,
+      tick: true,
+    },
+    { patch: { CarIdxLapDistPct: leaderCatchLapDist(20) }, holdMs: LEADER_CATCH_SHORT_OF_IT_MS, tick: true },
+    { patch: { SessionFlags: RACING_NO_FLAG | Flags.Caution }, holdMs: CAUTION_HOLD_MS, tick: true },
+    {
+      patch: { SessionFlags: Flags.Green | Flags.Servicible | Flags.StartGo },
+      holdMs: CATCH_UP_RESTART_MS,
+      tick: true,
+    },
+    {
+      patch: {
+        SessionFlags: RACING_NO_FLAG,
+        CarIdxPaceLine: NOBODY_LINED_UP,
+        CarIdxPaceRow: NOBODY_LINED_UP,
+      },
+      tick: true,
+    },
+  ],
+  teardownSequence: [
+    {
+      patch: {
+        IsReplayPlaying: true,
+        SessionFlags: RACING_NO_FLAG,
+        ...RACE_ORDER_CLEAR,
+        CarIdxPaceLine: NOBODY_LINED_UP,
+        CarIdxPaceRow: NOBODY_LINED_UP,
+        CarIdxTrackSurface: null,
+      },
+      tick: true,
+    },
+    ...CLOSE_REPLAY_TEARDOWN,
+  ],
+};
+
 /** The lap time every Fastest Lap shortcut sets: 1:23.456. */
 const FASTEST_LAP_TIME = 83.456;
 
@@ -4663,6 +4814,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   CAUTION_LINEUP_CHANGE_SHORTCUT,
   CAUTION_EXTRA_LAP_SHORTCUT,
   CAUTION_CATCH_UP_SHORTCUT,
+  CAUTION_LEADER_CAUGHT_SHORTCUT,
   flag("White", "flag.white.raised"),
   flag("White — Last Lap Started", "flag.white-last-lap.raised"),
   flag("Checkered", "flag.checkered.raised"),
@@ -5342,6 +5494,26 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     telemetrySequence: LEAVING_THE_PITS,
     teardownSequence: backFromThePits("pit-exit-merge"),
   },
+  // The hold on the way out of the pits (issue #1999), its two ends apart so
+  // any routine line's button can be pressed in between.
+  {
+    id: "traffic-pit-exit-approaching",
+    category: "Traffic",
+    label: "Pit exit near (lines wait)",
+    description:
+      "Seven seconds before the end of pit road: routine lines wait from now on, for the pit exit call. Says nothing itself. Press it, then a routine line such as an opponent pitting: it is not heard until you press Pit exit over, or 20 seconds have gone by. A line that waits past its own limit (8 s for most) is dropped. A flag, a pit speeding warning and a Session Info readout are heard at once.",
+    event: "traffic.pitExitApproaching",
+    data: {},
+  },
+  {
+    id: "traffic-pit-exit-ended",
+    category: "Traffic",
+    label: "Pit exit over",
+    description:
+      "You are back on the circuit: a routine line that waited for the pit exit plays now, if it is still fresh. Says nothing itself.",
+    event: "traffic.pitExitEnded",
+    data: {},
+  },
   // `traffic.fasterClassClosing` directly (issue #1119): which car is called,
   // and when, is the translator's and is tested there on a two-class field.
   {
@@ -5459,8 +5631,8 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // `closingCar.entered` directly (issue #1199): when a car is offered is the
   // translator's, tested there. The server stamps a fresh `approachId` on each
   // publish, so every press is a new approach. The first two are the
-  // issue's own examples, one per line; the others are about another class.
-  atRacingSpeed({
+  // issue's own examples, one per line; the others are about another class (#2064).
+  closingCar({
     id: "closing-car-readout",
     category: "Closing Car",
     label: "B license, 3.10, behind",
@@ -5472,12 +5644,13 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       carIdx: 12,
       approachId: 1,
       isOwnClass: true,
+      classPace: "same",
       isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     },
   }),
-  atRacingSpeed({
+  closingCar({
     id: "closing-car-careful",
     category: "Closing Car",
     label: "A license, 1.60, behind",
@@ -5489,30 +5662,83 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       carIdx: 12,
       approachId: 1,
       isOwnClass: true,
+      classPace: "same",
       isClosing: true,
       driver: { licenseClass: "a", safetyRatingHundredths: 160, irating: 1960 },
       gapSeconds: 1.8,
     },
   }),
-  atRacingSpeed({
-    id: "closing-car-other-class-ahead",
+  closingCar({
+    id: "closing-car-slower-class",
     category: "Closing Car",
-    label: "Another class, ahead, being caught",
+    label: "Slower class ahead, being caught",
     description:
-      '"Car ahead, B license, safety rating three point one. iRating four point four K." A car of another class is only introduced ahead, while you are catching it.',
+      '"Slower car ahead, B license, safety rating three point one. iRating four point four K." A car of another class is only introduced ahead, while you are catching it. "Car ahead" while Slower or faster class ahead is off, and "Slower car ahead." alone while Safety rating readout is off.',
     event: "closingCar.entered",
     data: {
       side: "ahead",
       carIdx: 12,
       approachId: 1,
       isOwnClass: false,
+      classPace: "slower",
       isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     },
   }),
-  // Refused by class before the overtake gate is read, so it needs no speed.
-  {
+  closingCar({
+    id: "closing-car-faster-class",
+    category: "Closing Car",
+    label: "Faster class ahead, being caught",
+    description: '"Faster car ahead, B license, safety rating three point one. iRating four point four K."',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: false,
+      classPace: "faster",
+      isClosing: true,
+      driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
+      gapSeconds: 1.8,
+    },
+  }),
+  closingCar({
+    id: "closing-car-slower-class-unrated",
+    category: "Closing Car",
+    label: "Slower class ahead, no rating",
+    description: '"Slower car ahead." by itself: the driver has no rating, as an AI driver.',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: false,
+      classPace: "slower",
+      isClosing: true,
+      driver: null,
+      gapSeconds: 1.8,
+    },
+  }),
+  closingCar({
+    id: "closing-car-faster-class-unrated",
+    category: "Closing Car",
+    label: "Faster class ahead, no rating",
+    description: '"Faster car ahead." by itself.',
+    event: "closingCar.entered",
+    data: {
+      side: "ahead",
+      carIdx: 12,
+      approachId: 1,
+      isOwnClass: false,
+      classPace: "faster",
+      isClosing: true,
+      driver: null,
+      gapSeconds: 1.8,
+    },
+  }),
+  // Silent by class: on track at racing speed, so nothing else is what refuses it.
+  closingCar({
     id: "closing-car-other-class-behind",
     category: "Closing Car",
     label: "Another class, behind: silent",
@@ -5523,11 +5749,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       carIdx: 12,
       approachId: 1,
       isOwnClass: false,
+      classPace: "slower",
       isClosing: true,
       driver: { licenseClass: "b", safetyRatingHundredths: 310, irating: 4400 },
       gapSeconds: 1.8,
     },
-  },
+  }),
   // The rejoin detector itself (issue #1113): a field of three cars in two
   // classes driven through the translator, so the verdicts, the numbers and
   // when each is said are the detector's decisions, not a payload. The pit

@@ -47,11 +47,14 @@
  *     since each checks its line is still true before it plays (issue #1869).
  *
  * All registered contracts use the default weight (`WEIGHT.NORMAL`) so
- * higher-weight pit-lane callouts still take precedence.
+ * higher-weight pit-lane callouts still take precedence. The confirmations,
+ * which answer what the driver just did, pass the hold before a pit-exit call
+ * (issue #1999); the autofuel lines wait for it like any other news.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { PitReadbackSnapshot, SimEventOf } from "@iracedeck/event-bus";
 
+import { HOLDS_FOR_A_COMING_CALL } from "../../bus-holds.js";
 import type { ScenarioContract, SpeakGate } from "../../dsl.js";
 import { READBACK_MAX_QUEUE_WAIT_MS } from "./readback.js";
 
@@ -74,6 +77,7 @@ function fuelContract(on: boolean): ScenarioContract {
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
+    passes: HOLDS_FOR_A_COMING_CALL,
     family: "pit-service.fuel",
   };
 }
@@ -344,6 +348,7 @@ function tireSetOnContract(set: TireSet): ScenarioContract {
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
+    passes: HOLDS_FOR_A_COMING_CALL,
     family: "tire-service",
   };
 }
@@ -358,6 +363,7 @@ const TIRE_OFF_CONTRACT: ScenarioContract = {
   channel: AudioChannel.Voice,
   bus: AudioBus.Voice,
   base: "voice/{voice}",
+  passes: HOLDS_FOR_A_COMING_CALL,
   family: "tire-service",
 };
 
@@ -396,6 +402,7 @@ function compoundContract(to: 0 | 1): ScenarioContract {
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
+    passes: HOLDS_FOR_A_COMING_CALL,
     family: "tire-service",
   };
 }
@@ -421,6 +428,7 @@ function windshieldContract(on: boolean): ScenarioContract {
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
+    passes: HOLDS_FOR_A_COMING_CALL,
     family: "pit-service.windshield",
   };
 }
@@ -449,6 +457,7 @@ function fastRepairContract(on: boolean): ScenarioContract {
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
+    passes: HOLDS_FOR_A_COMING_CALL,
     family: "pit-service.fast-repair",
   };
 }

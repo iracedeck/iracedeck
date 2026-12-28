@@ -28,6 +28,7 @@ import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import { formatViewValue, type ViewSettingId } from "../../shared/setup-view.js";
 import {
   type GestureSlot,
@@ -108,7 +109,7 @@ const MODE_LABEL: Record<SetupBrakesDialSetting, string> = {
  * placeholder when telemetry is unavailable.
  */
 export function formatDialValue(setting: SetupBrakesDialSetting, telemetry: TelemetryData | null): string {
-  return formatViewValue(VIEW_ID[setting], telemetry).replace(/%$/, "");
+  return formatViewValue(VIEW_ID[setting], readingOf(VIEW_ID[setting], telemetry)).replace(/%$/, "");
 }
 
 /**

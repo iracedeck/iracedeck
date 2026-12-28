@@ -2,6 +2,7 @@ import { _resetAudioScenarios, type ContractReport, initializeAudioScenarios } f
 import { _resetEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
 import { createIracingSimRuntime, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
+import { createFakeStateSource } from "@iracedeck/sim-contract/testing";
 import { WITHHELD_CALLOUTS } from "@iracedeck/usage-data/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +24,7 @@ const COUNTED_EVENTS: Readonly<Record<string, string>> = {
     "caution.gapOpened",
     "caution.gapStillOpen",
     "caution.lastLapCheckpoint",
+    "caution.leaderCaughtPaceCar",
     "caution.lineup.changed",
     "caution.oneLapToGreen",
     "caution.restarted",
@@ -127,7 +129,7 @@ describe("the callouts the daily summary withholds, against the registered catal
     // The development flag's lines too: they are decided before they ship.
     wireRaceEngineer(bus, {
       logger: silentLogger,
-      sim: createIracingSimRuntime(),
+      sim: createIracingSimRuntime(createFakeStateSource()),
       voice: { driverNames: [] },
       trafficRejoin: true,
     });

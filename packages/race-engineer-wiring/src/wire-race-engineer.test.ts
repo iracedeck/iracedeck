@@ -2,6 +2,7 @@ import { _resetAudioScenarios, initializeAudioScenarios } from "@iracedeck/audio
 import { forgetSaidAboutCars, readRaceEngineerState, registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";
 import { _resetEventBus, type IEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
+import { createFakeStateSource } from "@iracedeck/sim-contract/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createIracingSimRuntime, type SimRuntime } from "./sim-runtime.js";
@@ -23,7 +24,7 @@ const bus = { subscribe: vi.fn((event: string) => order.push(`subscribe:${event}
 function deps(extra: Partial<RaceEngineerWiringDeps> = {}): RaceEngineerWiringDeps {
   return {
     logger: silentLogger,
-    sim: createIracingSimRuntime(),
+    sim: createIracingSimRuntime(createFakeStateSource()),
     voice: { driverNames: [] },
     trafficRejoin: false,
     ...extra,
@@ -76,7 +77,7 @@ describe("wireRaceEngineer", () => {
     let telemetry: object | null = null;
     let tick = (): void => {};
     const sim = {
-      ...createIracingSimRuntime(),
+      ...createIracingSimRuntime(createFakeStateSource()),
       getLatestTelemetry: () => telemetry,
       onTick: (listener: () => void) => ((tick = listener), () => {}),
     } as SimRuntime;

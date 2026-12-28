@@ -122,6 +122,7 @@ export {
 // Track utilities
 export {
   carInWorld,
+  carLapPosition,
   findNearestCarOnTrack,
   type FindNearestCarOptions,
   forwardGapMeters,

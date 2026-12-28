@@ -26,7 +26,9 @@
     "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/race-engineer-wiring": "workspace:*",
+    "@iracedeck/race-model": "workspace:*",
     "@iracedeck/settings": "workspace:*",
+    "@iracedeck/sim-contract": "workspace:*",
     "@iracedeck/sim-events-iracing": "workspace:*",
     "@iracedeck/voice-packs": "workspace:*",
     "fastify": "5.12.8"

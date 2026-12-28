@@ -118,7 +118,8 @@ packages/
   event-bus/                   Typed pub/sub with the canonical sim-event catalog (sim- and audio-agnostic)
   sim-events-iracing/          The iRacing translator (SDK ticks to bus events) and the replay recorder
   track-data/                  Bundled Lovely Sim Racing corner markers; the pit-lane landmark, pit entry, pit-zone and fuel lap models
-  race-model/                  The race around the player: gaps and their trends, for any sim
+  race-model/                  The race around the player: gaps, their trends and the leader reaching the pace car, for any sim
+  sim-contract/                What the deck and a sim agree on: the neutral state and the commands a driver can give
 
   # Audio and the Race Engineer
   audio-native/                C++ N-API addon: the miniaudio six-channel mixer
@@ -179,7 +180,8 @@ packages/
 | `@iracedeck/event-bus` | Typed pub/sub with the canonical sim-event catalog; depends on no simulator SDK |
 | `@iracedeck/sim-events-iracing` | The iRacing translator, from SDK ticks to bus events, the replay recorder, and the canonical live race order |
 | `@iracedeck/track-data` | Bundled corner markers from Lovely Sim Racing, keyed by track name, and the pure models of the pit-lane landmarks, the player's pace past the pit entry, the cars that clip the pit approach zone and the fuel laps learned from live telemetry |
-| `@iracedeck/race-model` | The race around the player, worked out the same way for any sim: gaps between cars, their trends and when a gap can be trusted |
+| `@iracedeck/race-model` | The race around the player, worked out the same way for any sim: gaps between cars, their trends and when a gap can be trusted, and when the leader has caught the pace car |
+| `@iracedeck/sim-contract` | What the deck and a sim agree on: the neutral state a sim fills, the commands a driver can give, and how a sim says it carries each one out |
 | **Audio and the Race Engineer** | |
 | `@iracedeck/audio-native` | C++ Node.js addon around miniaudio: a six-channel mixer with device selection; mocked off Windows |
 | `@iracedeck/audio-service` | The mixer singleton over `audio-native`: buses, volumes and the device lifecycle |
@@ -207,7 +209,7 @@ packages/
 | `@iracedeck/diagnostics` | Self-diagnostics: the main-thread watchdog, the resource monitor, CPU profiles and the Telemetry Snapshot's state sections |
 | `@iracedeck/app-updates` | The version-upgrade changelog opener and the settings window's What's New update check |
 | `@iracedeck/settings-window` | The settings window's plugin side: the loopback server and its request guard, the launcher, the command handler |
-| `@iracedeck/deck-core` | The deck abstraction: base classes, types, keyboard service, icon templates; sim-neutral through `SimConnection` |
+| `@iracedeck/deck-core` | The deck abstraction: base classes, types, keyboard service, icon templates; sim-neutral through `SimConnection` and `sim-contract` |
 | `@iracedeck/deck-iracing` | iRacing's side of the deck layer: `SimIRacingConnection`, the `SimIRacingAction` base, the SDK singleton (`getCommands()`) |
 | `@iracedeck/deck-adapter-elgato` | Bridges the Elgato SDK to deck-core's `IDeckPlatformAdapter` interface |
 | `@iracedeck/deck-adapter-mirabox` | Bridges the Mirabox VSD Craft WebSocket protocol to deck-core |

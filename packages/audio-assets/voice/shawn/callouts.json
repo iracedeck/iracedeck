@@ -290,6 +290,13 @@
         "pool:caution/pace-car-out"
       ]
     },
+    "pit-crew.caution-leader-caught": {
+      "comment": "The race leader has closed up to the pace car, so the field behind starts to bunch up and slow — one of three wordings, once a caution, before the pickup. Silent for the leader and for anyone between the leader and the pace car, whose cars ahead are not about to slow, and while you sit in your pit stall. No number here; caution.leaderCarNumber names the leader for a pack that wants it.",
+      "test": "Harness → Flags → Caution → leader catches the pace car, with the race or race-oval session preset — expect it about ten seconds after the pace-car line, and nothing while the leader is held just short of the pace car. In-sim: a full-course caution in a race, from anywhere but the lead, as the leader runs up to the pace car.",
+      "sequence": [
+        "pool:caution/leader-caught"
+      ]
+    },
     "pit-crew.caution-field-caught": {
       "comment": "Two to green — the pace car has finished its pickup lap, which on an oval is one leader crossing before the one-to-go flag. \"Two to green.\" always speaks; then, only with a car ahead in your own line, an optional clause naming it (\"Make sure to follow\" and the number — with the pace car the only thing ahead the clause is left out). No position here: that moved to pit-crew.caution-position, on the last lap. The optional clause is safe because the sentence outside it always speaks — the rule an optional clause has to meet. On a road course the contract keeps this silent (one to green rises on the same tick there), so the pack never chooses.",
       "test": "Harness → Flags → Caution → restart, with the race session and hot-lap presets — expect \"Two to green.\" and \"…follow car eight\" a few seconds after the pace-car line. In-sim: the waving caution goes static as the pace car gathers the field, about a lap and a half in, on an oval.",
@@ -2285,6 +2292,23 @@
         }
       ]
     },
+    "pit-crew.closing-car-class": {
+      "comment": "In a race, you are catching a car of a slower or a faster class and it is within four seconds ahead: \"Slower car ahead.\" Said by itself only when neither closing-car line says it: the driver has no rating, as an AI driver, the line for that rating is switched off, or the car was introduced without its class. Once until the car has been about ten seconds away. It waits for the radio and for the spotter, cuts nothing, and is dropped once you are no longer catching the car.",
+      "test": "Harness → Closing Car → Slower class ahead, no rating. In-sim: in a multiclass race against AI cars, catch a car of a slower class.",
+      "sequence": [
+        {
+          "case": "closingCar.classAhead",
+          "of": {
+            "slower": [
+              "pool:driver-rating/slower-car-ahead-alone"
+            ],
+            "faster": [
+              "pool:driver-rating/faster-car-ahead-alone"
+            ]
+          }
+        }
+      ]
+    },
     "pit-crew.faster-class-first": {
       "comment": "A car of a faster class is catching you: that it is coming and how many cars are in between (nothing when there are none), \"Faster car. Two cars between.\" Several arriving together, each within about three seconds of the one ahead, are one call in the plural. It names no time, since that can only be guessed at. It cuts a background line in flight, such as a gap call, which comes back afterwards; it waits up to four seconds behind any other line.",
       "test": "Harness → Traffic → Faster class, first call, and the variants next to it. In-sim: in a session with more than one class, drive the slower one at a steady pace and let a faster car catch you.",
@@ -2669,9 +2693,22 @@
       ]
     },
     "closing-car-identity": {
-      "comment": "Who the car is, shared by both closing-car lines: the side it is on now, the license and the safety rating, one take per figure. The side comes first because it aborts the whole line once the car has gone. The license is optional: a license iRacing prints as anything but R, D, C, B or A leaves it out.",
+      "comment": "Who the car is, shared by the two closing-car lines about a driver: the side it is on now, the license and the safety rating, one take per figure. A car of another class you are catching is a slower or a faster car ahead instead. The side comes first because it aborts the whole line once the car has gone. The license is optional: a license iRacing prints as anything but R, D, C, B or A leaves it out.",
       "sequence": [
-        "{{closingCar.side}}",
+        {
+          "case": "closingCar.classAhead",
+          "of": {
+            "slower": [
+              "pool:driver-rating/slower-car-ahead"
+            ],
+            "faster": [
+              "pool:driver-rating/faster-car-ahead"
+            ],
+            "default": [
+              "{{closingCar.side}}"
+            ]
+          }
+        },
         {
           "optional": [
             "{{closingCar.license}}"

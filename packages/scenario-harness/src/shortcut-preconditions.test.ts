@@ -50,10 +50,17 @@ const CAUTION_SHORTCUT_IDS = [
   "flag-caution-lineup-change",
   "flag-caution-extra-lap",
   "flag-caution-catch-up",
+  "flag-caution-leader-caught",
 ];
 
 /** The caution button that also refuses to run while the mock SDK is disconnected (issue #1168). */
 const CATCH_UP_SHORTCUT_ID = "flag-caution-catch-up";
+
+/** The leader-caught button, which refuses disconnected as well (issue #1170). */
+const LEADER_CAUGHT_SHORTCUT_ID = "flag-caution-leader-caught";
+
+/** The caution buttons that measure a distance, and seed no race order the position call reads. */
+const MEASURING_SHORTCUT_IDS = [CATCH_UP_SHORTCUT_ID, LEADER_CAUGHT_SHORTCUT_ID];
 
 /** The rejoin train, which writes the player into the field at index 7 (issue #1113). */
 const TRAFFIC_TRAIN_SHORTCUT_ID = "traffic-rejoin-train";
@@ -164,7 +171,7 @@ describe("checkShortcutPreconditions", () => {
   });
 
   it("refuses a caution button that seeds a race order where the position call would go missing (#1874)", () => {
-    const seeding = CAUTION_SHORTCUT_IDS.filter((id) => id !== CATCH_UP_SHORTCUT_ID);
+    const seeding = CAUTION_SHORTCUT_IDS.filter((id) => !MEASURING_SHORTCUT_IDS.includes(id));
 
     for (const id of seeding) {
       for (const preset of ["race-multi-class", "practice"]) {
@@ -226,7 +233,7 @@ describe("checkShortcutPreconditions", () => {
     // telemetry, which a disconnected translator never receives: the line
     // would be refused by its own gate while the button looked as if it ran.
     // A session preset does not help, so this holds with one applied.
-    expect(GATED_SHORTCUT_IDS).toHaveLength(17);
+    expect(GATED_SHORTCUT_IDS).toHaveLength(21);
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), {
@@ -244,13 +251,32 @@ describe("checkShortcutPreconditions", () => {
     }
   });
 
-  it("permits an overtake, gap or closing-car shortcut once the mock SDK is connected, with no session preset but for the two retirement ones (#1874)", () => {
+  it("permits an overtake or gap shortcut once the mock SDK is connected, with no session preset but for the two retirement ones (#1874)", () => {
     const retirement = ["overtake-gained-retirement", "overtake-gained-class-retirement"];
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(null));
 
-      expect(refusal === null, `"${id}": ${refusal}`).toBe(!retirement.includes(id));
+      expect(refusal === null, `"${id}": ${refusal}`).toBe(!retirement.includes(id) && !id.startsWith("closing-car-"));
+    }
+  });
+
+  it("refuses a closing-car shortcut outside a race, where its line is silent (#2064)", () => {
+    const closing = GATED_SHORTCUT_IDS.filter((id) => id.startsWith("closing-car-"));
+
+    expect(closing).toHaveLength(7);
+
+    for (const id of closing) {
+      for (const preset of ["practice", "qualifying"]) {
+        const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset(preset)));
+
+        expect(refusal, `"${id}" on ${preset}`).toContain('"race" or "race-oval" session preset');
+      }
+
+      expect(
+        checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset("race-multi-class"))),
+        `"${id}" on race-multi-class`,
+      ).toBeNull();
     }
   });
 
@@ -281,6 +307,58 @@ describe("checkShortcutPreconditions", () => {
         checkShortcutPreconditions(requiresOf(CATCH_UP_SHORTCUT_ID), connectedWith(readSessionPreset(preset))),
       ).toBeNull();
     }
+  });
+});
+
+describe("the pace-car-gap precondition (issue #1170)", () => {
+  it("lets the leader-caught shortcut run on the race presets, connected, and nowhere else", () => {
+    expect(requiresOf(LEADER_CAUGHT_SHORTCUT_ID)).toEqual(["player-car-index", "pace-car-gap", "sdk-connected"]);
+
+    for (const preset of SESSION_PRESETS) {
+      const refusal = checkShortcutPreconditions(
+        requiresOf(LEADER_CAUGHT_SHORTCUT_ID),
+        connectedWith(readSessionPreset(preset)),
+      );
+
+      // "race-multi-class-start" names another pace car than the one the button moves.
+      expect(refusal === null, `on ${preset}: ${refusal}`).toBe(
+        RACE_PRESETS.includes(preset) && preset !== "race-multi-class-start",
+      );
+    }
+
+    expect(
+      checkShortcutPreconditions(requiresOf(LEADER_CAUGHT_SHORTCUT_ID), {
+        ...connectedWith(readSessionPreset("race")),
+        isConnected: false,
+      }),
+    ).toContain("Connect the mock SDK");
+  });
+
+  it("needs the pace car in the slot the button moves, and a track length", () => {
+    const race = readSessionPreset("race") as Record<string, Record<string, unknown>>;
+    const withPaceCar = (PaceCarIdx: number) => ({ ...race, DriverInfo: { ...race.DriverInfo, PaceCarIdx } });
+    const { TrackLength: _dropped, ...weekendWithoutLength } = race.WeekendInfo;
+
+    expect(checkShortcutPreconditions(["pace-car-gap"], connectedWith(withPaceCar(0)))).toBeNull();
+    expect(checkShortcutPreconditions(["pace-car-gap"], connectedWith(withPaceCar(17)))).toContain("PaceCarIdx");
+    expect(
+      checkShortcutPreconditions(["pace-car-gap"], connectedWith({ ...race, WeekendInfo: weekendWithoutLength })),
+    ).toContain("TrackLength");
+  });
+
+  it("refuses a lap on which the leader's steps would land on the wrong side of the catch", () => {
+    const race = readSessionPreset("race") as Record<string, Record<string, unknown>>;
+    const refusalAt = (TrackLength: string) =>
+      checkShortcutPreconditions(
+        ["pace-car-gap"],
+        connectedWith({ ...race, WeekendInfo: { ...race.WeekendInfo, TrackLength } }),
+      );
+
+    expect(refusalAt("1.00 km")).toContain("wrong side");
+    // Inside the distance by the four decimals the button's lap fractions carry.
+    expect(refusalAt("2.928 km")).toContain("wrong side");
+    expect(refusalAt("2.38 km")).toBeNull();
+    expect(refusalAt("5.00 km")).toContain("wrong side");
   });
 });
 
@@ -747,7 +825,7 @@ describe("POST /api/shortcut/start", () => {
   it("permits a caution shortcut once the race session preset is applied — the catch-up one once connected too", async () => {
     controller.setSessionInfo(readSessionPreset("race") as unknown as SessionInfo);
 
-    for (const id of CAUTION_SHORTCUT_IDS.filter((caution) => caution !== CATCH_UP_SHORTCUT_ID)) {
+    for (const id of CAUTION_SHORTCUT_IDS.filter((caution) => !MEASURING_SHORTCUT_IDS.includes(caution))) {
       expect((await start(id)).statusCode, `"${id}" was refused`).toBe(204);
     }
 
@@ -778,7 +856,7 @@ describe("POST /api/shortcut/start", () => {
     expect(res.error).toContain("WeekendInfo.TrackLength");
 
     // Its three older siblings measure no distance and run there as before.
-    for (const id of CAUTION_SHORTCUT_IDS.filter((caution) => caution !== CATCH_UP_SHORTCUT_ID)) {
+    for (const id of CAUTION_SHORTCUT_IDS.filter((caution) => !MEASURING_SHORTCUT_IDS.includes(caution))) {
       expect((await start(id)).statusCode, `"${id}" was refused`).toBe(204);
     }
   });

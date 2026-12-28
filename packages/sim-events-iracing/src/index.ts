@@ -122,7 +122,7 @@ export {
 } from "./diff/pace-lineup.js";
 // For the scenario harness, whose multi-class start asks this reader whether a
 // session has a pace car per class (issue #2074).
-export { resolvePaceCars } from "./diff/pace-cars.js";
+export { resolvePaceCarIdx, resolvePaceCars } from "./diff/pace-cars.js";
 // The catch-up call's measurement and thresholds (issue #1168), from the
 // modules that define them. `getCautionGap()` returns the measurement inside
 // its answer; the constants ride for the scenario harness, whose catch-up
@@ -265,3 +265,4 @@ export {
   TICK_ORDER,
   type TickStage,
 } from "./tick-order.js";
+export { createIracingStateSource } from "./state-source.js";

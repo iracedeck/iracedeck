@@ -35,12 +35,8 @@ import { dialPatchUpdate } from "../../shared/dial-persist.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
-import {
-  formatViewValue,
-  type UnitsPreference,
-  type ViewSettingId,
-  withUnitsPreference,
-} from "../../shared/setup-view.js";
+import { readingOf, type UnitsPreference } from "../../shared/setup-view-telemetry.js";
+import { formatViewValue, type ViewSettingId } from "../../shared/setup-view.js";
 
 const CHANGE_RENDER_MIN_INTERVAL_MS = 100;
 
@@ -233,7 +229,7 @@ export function formatDialValue(
 
   if (!viewId) return "";
 
-  return formatViewValue(viewId, withUnitsPreference(telemetry, units)).replace(/%$/, "");
+  return formatViewValue(viewId, readingOf(viewId, telemetry, units)).replace(/%$/, "");
 }
 
 /** @internal Exported for testing */

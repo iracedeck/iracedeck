@@ -113,11 +113,18 @@ export function borderColorForState(state: ToggleState): string {
 
 const STATUS_BARS: Record<ToggleState, () => string> = { on: statusBarOn, off: statusBarOff, na: statusBarNA };
 
+/** The state a toggle key shows for a fact of the neutral state: not available is N/A. */
+export function toggleStateOf(isOn: boolean | null | undefined): ToggleState {
+  if (isOn === null || isOn === undefined) return "na";
+
+  return isOn ? "on" : "off";
+}
+
 /**
  * Maps a dc* toggle level to the tri-state shown on a toggle key: no telemetry
  * (or a non-finite value like NaN) -> N/A; level > 0 -> on; otherwise off.
- * Shared by ABS Toggle (dcABS) and TC Toggle (dcTractionControl), whose toggle
- * bindings flip the level between off and the configured value.
+ * For ABS Toggle (dcABS), whose toggle binding flips the level between off and
+ * the configured value, until it reads the neutral state (#714).
  */
 export function toggleStateFromLevel(value: unknown): ToggleState {
   if (typeof value !== "number" || !Number.isFinite(value)) return "na";
