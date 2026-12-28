@@ -25,8 +25,8 @@ export type OpponentPitState = {
    * on it, so that a throw in the step itself retries them all. The caller has
    * moved past such an entry, so this list is what lets the next step see it: a
    * listed car is judged while it is still where its entry was confirmed, kept
-   * while it is out of the world, and dropped once it is anywhere else or on a
-   * step whose calls are closed.
+   * while it is out of the world or the places are not known, and dropped once
+   * it is seen anywhere else, or anywhere on a step whose calls are closed.
    */
   pendingEdges: number[];
 };
