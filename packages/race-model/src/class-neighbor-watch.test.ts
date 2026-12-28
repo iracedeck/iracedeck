@@ -75,6 +75,17 @@ describe.each([60, 5])("the class neighbors read %i times a second", (rate) => {
     expect(first.t).toBeLessThanOrEqual(101 + NEIGHBOR_LAP_OFFER_DELAY_SECONDS + NEIGHBOR_REOFFER_SECONDS);
   });
 
+  it("does not count the lap that ended just before a car became the neighbor as one with it", () => {
+    const { read } = race(rate);
+
+    read(0, 101, 7);
+
+    const said = read(101, 230, 9);
+
+    expect(said.some(({ reason, lapsCompleted }) => reason === "new" && lapsCompleted === 4)).toBe(true);
+    expect(said.find(({ reason }) => reason === "lap")).toMatchObject({ lapsCompleted: 5 });
+  });
+
   it("knows which neighbors are racing now, and nobody during a break", () => {
     const { state, read } = race(rate);
 

@@ -124,7 +124,7 @@ export function stepClassNeighbors(
   const moments: ClassNeighborMoment[] = [];
 
   for (const side of ["ahead", "behind"] as const) {
-    const reason = stepSide(state[side], neighbors[side], readAt, state.lap.offered);
+    const reason = stepSide(state[side], neighbors[side], readAt, state.lap);
 
     if (reason !== null) {
       moments.push({ side, carIdx: neighbors[side]!.carIdx, reason, lapsCompleted: state.lap.offered });
@@ -144,7 +144,7 @@ function stepSide(
   side: NeighborWatchSide,
   car: ClassNeighborReading | null,
   readAt: number,
-  lapsCompleted: number,
+  lap: { completed: number; offered: number },
 ): ClassNeighborMoment["reason"] | null {
   if (car === null || car.carIdx !== side.carIdx || !car.isRacing) side.since = null;
 
@@ -156,7 +156,9 @@ function stepSide(
 
   if (readAt - side.since < NEIGHBOR_SETTLE_SECONDS) return null;
 
-  if (side.settled?.carIdx !== car.carIdx) side.settled = { carIdx: car.carIdx, lapsCompleted, offeredAt: null };
+  if (side.settled?.carIdx !== car.carIdx) {
+    side.settled = { carIdx: car.carIdx, lapsCompleted: lap.completed, offeredAt: null };
+  }
 
   const { settled } = side;
 
@@ -164,7 +166,7 @@ function stepSide(
 
   settled.offeredAt = readAt;
 
-  return lapsCompleted > settled.lapsCompleted ? "lap" : "new";
+  return lap.offered > settled.lapsCompleted ? "lap" : "new";
 }
 
 /**
