@@ -18,13 +18,8 @@
  * of crossings between its two line crossings), so the lap-time check is the
  * sum check.
  */
-import {
-  appendProgressSample,
-  calculateRacePositions,
-  type ProgressTrace,
-  type TelemetryData,
-  TrkLoc,
-} from "@iracedeck/iracing-sdk";
+import { calculateRacePositions, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { appendProgressSample, type ProgressTrace } from "@iracedeck/race-model";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 

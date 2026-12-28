@@ -118,6 +118,7 @@ packages/
   event-bus/                   Typed pub/sub with the canonical sim-event catalog (sim- and audio-agnostic)
   sim-events-iracing/          The iRacing translator (SDK ticks to bus events) and the replay recorder
   track-data/                  Bundled Lovely Sim Racing corner markers; the pit-lane landmark and fuel lap models
+  race-model/                  The race around the player: gaps and their trends, for any sim
 
   # Audio and the Race Engineer
   audio-native/                C++ N-API addon: the miniaudio six-channel mixer
@@ -177,6 +178,7 @@ packages/
 | `@iracedeck/event-bus` | Typed pub/sub with the canonical sim-event catalog; depends on no simulator SDK |
 | `@iracedeck/sim-events-iracing` | The iRacing translator, from SDK ticks to bus events, the replay recorder, and the canonical live race order |
 | `@iracedeck/track-data` | Bundled corner markers from Lovely Sim Racing, keyed by track name, and the pure models of the pit-lane landmarks and fuel laps learned from live telemetry |
+| `@iracedeck/race-model` | The race around the player, worked out the same way for any sim: gaps between cars, their trends and when a gap can be trusted |
 | **Audio and the Race Engineer** | |
 | `@iracedeck/audio-native` | C++ Node.js addon around miniaudio: a six-channel mixer with device selection; mocked off Windows |
 | `@iracedeck/audio-service` | The mixer singleton over `audio-native`: buses, volumes and the device lifecycle |

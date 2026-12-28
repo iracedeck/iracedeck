@@ -30,14 +30,8 @@
  *     and its run length, the live policy, a car's memory before its first
  *     crossing, and the plain sum every reader falls back to
  */
-import {
-  GAP_TRACE_MAX_STEP,
-  GAP_TRACE_MIN_STEP,
-  readLapFraction,
-  SessionState,
-  type TelemetryData,
-  TrkLoc,
-} from "@iracedeck/iracing-sdk";
+import { readLapFraction, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { GAP_TRACE_MAX_STEP, GAP_TRACE_MIN_STEP } from "@iracedeck/race-model";
 import { describe, expect, it } from "vitest";
 
 import {

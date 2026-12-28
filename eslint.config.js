@@ -60,6 +60,8 @@ export const SIM_NEUTRAL_PACKAGES = Object.freeze([
   'audio-service',
   'audio-assets',
   'track-data',
+  // The race around the player: gaps and which way they move (#2108).
+  'race-model',
   'plugin-build',
   // Opt-in usage data's wire contract, a zod-only leaf (#1814).
   'usage-report',

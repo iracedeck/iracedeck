@@ -54,7 +54,8 @@
  * It publishes nothing, and nothing here averages, picks or compares: the
  * reference, the thresholds and the cadence are the catalog's (decision 5).
  */
-import { type StandingsNeighbors, TrkLoc } from "@iracedeck/iracing-sdk";
+import { TrkLoc } from "@iracedeck/iracing-sdk";
+import { type StandingsNeighbors } from "@iracedeck/race-model";
 
 import type { SectorLap, SectorLapInProgress, SectorTimesState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";

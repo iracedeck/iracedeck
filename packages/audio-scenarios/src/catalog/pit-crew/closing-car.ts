@@ -38,7 +38,8 @@
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, CLOSING_CAR_CALLOUTS } from "@iracedeck/callout-settings";
 import type { ClosingCarEntered, DriverRating, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
-import { type GapTrendDirection, isLiveOnTrack } from "@iracedeck/iracing-sdk";
+import { isLiveOnTrack } from "@iracedeck/iracing-sdk";
+import { type GapTrendDirection } from "@iracedeck/race-model";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
