@@ -28971,20 +28971,6 @@
           "playedBy": null
         },
         {
-          "base": "leader-caught",
-          "texts": [
-            "Leader's caught the pace car. <break time=\"0.3s\" /> Expect the cars ahead to slow.",
-            "Leader's on the pace car now. <break time=\"0.3s\" /> The field's bunching up. Watch the cars ahead.",
-            "Leader's reached the pace car. <break time=\"0.3s\" /> Cars ahead will be slowing."
-          ],
-          "takes": 3,
-          "usedBy": [
-            "pit-crew.caution-leader-caught"
-          ],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
           "base": "lineup-changed-inside",
           "texts": [
             "Change — you're on the inside behind"

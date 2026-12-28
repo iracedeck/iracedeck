@@ -138,7 +138,6 @@ import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import { getScenarioEngine, isAudioScenariosInitialized } from "../../interpreter.js";
 import type { DevelopmentFeature } from "../../reference/pack-reference.js";
 import { registerBackgroundTestPauseStop } from "./background-test.js";
-import { registerCallHoldEngine } from "./call-hold-engine.js";
 import {
   BRIEFING_DEFAULT_LAPS,
   buildBriefingContracts,
@@ -147,6 +146,7 @@ import {
   registerBriefingVocabulary,
   SCENARIO_ID_TO_BRIEFING_ID,
 } from "./briefing.js";
+import { registerCallHoldEngine } from "./call-hold-engine.js";
 import {
   buildCautionContracts,
   type CautionEpisodeResolver,
