@@ -25,33 +25,36 @@
  * third, the assumed grid spacing: that seed is for the race start alone.
  * See {@link diffGaps}.
  *
- * All math primitives are pure and live in `@iracedeck/iracing-sdk`
- * `gap-utils.ts`; this module only sequences them against state.
+ * The measuring is `@iracedeck/race-model`'s (#2108): the pair gap, the
+ * display trend, the lap rate and whether a gap has held. This module reads
+ * the telemetry, sequences them against state and decides the gap calls.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import {
-  classifyGapTrend,
-  crossingTimeAt,
+  classifyTrendRate,
+  createTrendChain,
+  GAP_CHECKPOINT_STEP,
   type GapTrendDirection,
   lapDeltaBetween,
+  type LapRateChain,
+  readLapRate,
   type ReadonlyProgressTrace,
-  recentProgressRate,
+  readPairGap,
+  resetGapStability,
   resolveClassNeighbors,
   type StandingsNeighbors,
-  type TelemetryData,
-  TrkLoc,
-} from "@iracedeck/iracing-sdk";
+  stepGapStability,
+  type TrendChain,
+  updateLapRateChain,
+  updateTrendChain,
+} from "@iracedeck/race-model";
 
-import type { GapNeighborState, TranslatorState, TrendChain } from "../state.js";
+import type { GapNeighborState, TranslatorState } from "../state.js";
 import type { CarProgressTick } from "./car-progress.js";
 import { coerceSettingNumber } from "./setting-number.js";
 import type { EmitFn } from "./types.js";
 
-/**
- * Deadband for the continuous display trend, in seconds-per-lap of smoothed
- * gap rate. Rates inside it render "steady".
- */
-export const GAP_DISPLAY_TREND_DEADBAND_S = 0.15;
 /** Minimum sustained closing rate (s/lap) before a contact projection exists. */
 export const GAP_CLOSING_MIN_RATE_S_PER_LAP = 0.2;
 /**
@@ -76,22 +79,6 @@ export const GAP_BREAKAWAY_REARM_GAP_S = 5;
  */
 export const GAP_BREAKAWAY_REARM_RATE_S_PER_LAP = GAP_BREAKAWAY_MIN_RATE_S_PER_LAP / 2;
 /**
- * Lap-over-lap gap changes averaged into the callouts' lap rate (issue
- * #1285): the last 10 checkpoints, 0.2 lap of track.
- */
-export const GAP_LAP_RATE_WINDOW_SAMPLES = 10;
-/** Lap-over-lap changes required before the lap rate reads anything but null. */
-export const GAP_LAP_RATE_MIN_SAMPLES = 5;
-/**
- * ETA-regime crawl bar (issue #1285): the leading car's recent average speed
- * (progress rate × track length over {@link GAP_RATE_WINDOW_S}) must be
- * below this (m/s, ~29 km/h) as well as below half the chaser's. A 3 s
- * average through a braking zone includes the braking and the exit, so it
- * stays above the apex speed of even a slow hairpin; a wrecked, stopped or
- * limping car falls below it.
- */
-export const GAP_ETA_LEADER_CRAWL_MPS = 8;
-/**
  * Default minimum gap movement (seconds) IN THE ANNOUNCED DIRECTION from the
  * gap's extreme since the side's last announcement (issue #933 follow-up):
  * "closing" needs the gap down this much from its peak, "pulling away" up
@@ -113,20 +100,11 @@ export const GAP_ASSUMED_START_SPACING_S = 0.7;
 /** A threshold episode re-arms once the gap exceeds threshold + this margin. */
 export const GAP_THRESHOLD_HYSTERESIS_S = 0.5;
 /**
- * Stability guard (issue #933 follow-up: a one-frame telemetry glitch read a
- * 2.4 s gap as 0.9 s and fired "right with us"): a per-tick gap step beyond
- * this is physically implausible — real gaps evolve by milliseconds per
- * frame — and resets the stability streak.
- */
-export const GAP_GLITCH_JUMP_S = 0.5;
-/**
- * Consecutive plausible ticks required before the gap may drive any callout
- * emission (~170 ms at 60 Hz). A glitch resets the streak on the way in AND
- * on the way back, so a frame or two of bad data can never confirm.
+ * Consecutive plausible ticks a nearby car's gap must hold (~170 ms at 60 Hz).
+ * Only `road-cars.ts` and `closing-car.ts` still count ticks, until each moves
+ * to `@iracedeck/race-model` (#2108); the gap calls hold for a time.
  */
 export const GAP_STABLE_TICKS_FOR_CALLOUTS = 10;
-/** Player-progress spacing (laps) between checkpoints (display-trend samples and lap-history readings). */
-export const GAP_CHECKPOINT_STEP = 0.02;
 /** Fallback alert threshold when no resolver is wired (seconds). */
 export const GAP_DEFAULT_ALERT_THRESHOLD_S = 1.0;
 /** Alert-threshold slider bounds; mirror `gapAlertThresholdSeconds` in the schema. */
@@ -160,270 +138,6 @@ export function sanitizeGapMinChangeSeconds(value: unknown): number {
   if (n === null) return GAP_DEFAULT_MIN_CHANGE_S;
 
   return Math.min(GAP_MIN_CHANGE_MAX_S, Math.max(GAP_MIN_CHANGE_MIN_S, n));
-}
-
-/** Window (s) for measuring a car's recent progress rate. */
-export const GAP_RATE_WINDOW_S = 3;
-/**
- * ETA-regime switch (issue #933 follow-up: a stopped player's behind gap
- * froze while the pursuers physically closed): when the LEADING car of a
- * pair is this much slower than the chaser, the crossing-time gap no longer
- * tracks the pair's true time-distance (both `now` and the lookup advance at
- * the chaser's pace), so the gap becomes the chaser's ETA over the
- * separation at its current pace — counting down as it closes. The relative
- * test alone also passes for a leader braking into a hairpin while the
- * chaser is still flat on the straight (issue #1285), so the regime
- * additionally needs the leader under {@link GAP_ETA_LEADER_CRAWL_MPS}.
- */
-const GAP_ETA_LEADER_SLOW_FACTOR = 0.5;
-/** Minimum chaser rate (laps/s) for the ETA regime — both-cars-stopped stays crossing-time. */
-const GAP_ETA_CHASER_MIN_RATE = 0.002;
-
-/** One pair's race gap, and whether it is the chaser-ETA reading rather than the crossing time. */
-export type PairGapReading = { gapSeconds: number | null; etaReading: boolean };
-
-/**
- * The race gap from a chasing car to the car it is chasing — ONE reading for
- * every consumer of a pair's gap, so the gap display, the gap callouts and
- * the opponent-flag range (issue #1274) say the same thing about the same two
- * cars.
- *
- * The race form of {@link readGapAt}: progress is total progress
- * (`CarIdxLapCompleted + CarIdxLapDistPct`), one scale for every car, so the
- * leader's trace is read at the chaser's progress and the separation is the
- * progress difference. See {@link readGapAt} for the crossing time and the
- * ETA regime.
- *
- * Pure: reads the traces, never mutates them. `gapSeconds` is `null` when
- * the leader's trace does not cover the chaser's progress and the regime
- * does not engage.
- */
-export function readPairGap(
-  traces: readonly (ReadonlyProgressTrace | undefined)[],
-  leaderIdx: number,
-  leaderProgress: number,
-  chaserIdx: number,
-  chaserProgress: number,
-  sessionTime: number,
-  trackLengthMeters: number | null,
-): PairGapReading {
-  return readGapAt({
-    leaderTrace: traces[leaderIdx],
-    leaderProgress,
-    chaserTrace: traces[chaserIdx],
-    chaserProgress,
-    lookupProgress: chaserProgress,
-    separationLaps: leaderProgress - chaserProgress,
-    sessionTime,
-    trackLengthMeters,
-  });
-}
-
-/** What {@link readGapAt} reads: the pair's traces, where each car is on its own trace, and where to look. */
-export type GapReadingInput = {
-  /** The leading car's progress→time trace (undefined = none recorded). */
-  leaderTrace: ReadonlyProgressTrace | undefined;
-  /** The leading car's progress now, on its own trace's scale (for its recent rate). */
-  leaderProgress: number;
-  /** The chasing car's progress→time trace (undefined = none recorded). */
-  chaserTrace: ReadonlyProgressTrace | undefined;
-  /** The chasing car's progress now, on its own trace's scale (for its recent rate). */
-  chaserProgress: number;
-  /** The point on the LEADER's trace where the chaser stands now. */
-  lookupProgress: number;
-  /** How far ahead of the chaser the leader is, in laps (a negative separation reads as 0). */
-  separationLaps: number;
-  sessionTime: number;
-  trackLengthMeters: number | null;
-};
-
-/**
- * The gap from a chasing car to the car it is chasing, with the caller saying
- * where the chaser stands on the leader's trace and how far apart the two are
- * — the one regime rule shared by the race gaps ({@link readPairGap}, where
- * every car's progress is on one lap-count scale) and the track-order gaps
- * outside a race (issue #1515, where each car's trace is keyed on its own
- * odometer, so the caller translates the lookup point onto the leader's
- * scale).
- *
- * Normally the crossing time (issue #933): how long ago the leader crossed
- * the lookup point, read from the leader's trace. When the leader is
- * dramatically slower than the chaser AND crawling in absolute terms
- * (stopped, wrecked, limping — the ETA regime, issues #933 and #1285), the
- * crossing time overstates the distance and stops tracking it (both `now`
- * and the lookup advance at the chaser's pace), so the reading becomes the
- * chaser's ETA over the separation at its current pace, which counts down as
- * it closes. The crawl bar keeps a leader braking into a hairpin out of it —
- * there the crossing time is right and the ETA would underestimate it by
- * seconds. No usable track length, no regime. Each car's rate is read from
- * its own trace at its own progress.
- *
- * Pure: reads the traces, never mutates them. `gapSeconds` is `null` when
- * the leader's trace does not cover the lookup point and the regime does not
- * engage.
- */
-export function readGapAt(input: GapReadingInput): PairGapReading {
-  const {
-    leaderTrace,
-    leaderProgress,
-    chaserTrace,
-    chaserProgress,
-    lookupProgress,
-    separationLaps,
-    sessionTime,
-    trackLengthMeters,
-  } = input;
-  const crossed = leaderTrace ? crossingTimeAt(leaderTrace, lookupProgress) : null;
-  const crossingGap = crossed !== null ? Math.max(0, sessionTime - crossed) : null;
-  const trackLength =
-    typeof trackLengthMeters === "number" && Number.isFinite(trackLengthMeters) && trackLengthMeters > 0
-      ? trackLengthMeters
-      : null;
-  const chaserRate = recentProgressRate(chaserTrace, chaserProgress, sessionTime, GAP_RATE_WINDOW_S);
-  const leaderRate = recentProgressRate(leaderTrace, leaderProgress, sessionTime, GAP_RATE_WINDOW_S);
-
-  if (
-    chaserRate !== null &&
-    chaserRate > GAP_ETA_CHASER_MIN_RATE &&
-    leaderRate !== null &&
-    leaderRate < chaserRate * GAP_ETA_LEADER_SLOW_FACTOR &&
-    trackLength !== null &&
-    leaderRate * trackLength < GAP_ETA_LEADER_CRAWL_MPS
-  ) {
-    return { gapSeconds: Math.max(0, separationLaps) / chaserRate, etaReading: true };
-  }
-
-  return { gapSeconds: crossingGap, etaReading: false };
-}
-
-/** One car of a pair on the road, as {@link readRoadGap} reads it. */
-export type RoadGapCar = {
-  /** The car's progress→time trace, on its own scale (undefined = none recorded). */
-  trace: ReadonlyProgressTrace | undefined;
-  /** The car's progress now, on that same scale. */
-  progress: number;
-};
-
-/**
- * The gap between two cars in road order, however many laps apart they are:
- * the road form of {@link readGapAt}. Each car's progress may be on a scale of
- * its own (a lap count a lap up or down, or an odometer), so the place where
- * the chaser stands is found on the leader's trace as the leader's own
- * progress less the stretch of road between the two.
- *
- * Shared by the track-order gaps outside a race (`track-gaps.ts`, issue
- * #1515) and the cars around the player (`road-cars.ts`, issue #1981).
- *
- * @param separationLaps - The forward lap fraction from the chaser to the leader, across the line when it lies between them
- */
-export function readRoadGap(
-  leader: RoadGapCar,
-  chaser: RoadGapCar,
-  separationLaps: number,
-  sessionTime: number,
-  trackLengthMeters: number | null,
-): PairGapReading {
-  const { gapSeconds, etaReading } = readGapAt({
-    leaderTrace: leader.trace,
-    leaderProgress: leader.progress,
-    chaserTrace: chaser.trace,
-    chaserProgress: chaser.progress,
-    lookupProgress: leader.progress - separationLaps,
-    separationLaps,
-    sessionTime,
-    trackLengthMeters,
-  });
-
-  return { gapSeconds: gapSeconds !== null && Number.isFinite(gapSeconds) ? gapSeconds : null, etaReading };
-}
-
-/** EMA smoothing factor for the display gap rate (~0.13 lap of memory). Display only. */
-const GAP_TREND_EMA_ALPHA = 0.15;
-/** Rate samples required before the display trend classifies. ~0.1 lap. */
-const GAP_TREND_MIN_SAMPLES = 5;
-/**
- * A sampling break wider than this (laps) restarts the display rate chain,
- * and refuses a lap-history lookup whose bracketing readings are further
- * apart than this.
- */
-const GAP_TREND_MAX_STEP_LAPS = 0.1;
-/** Single rate samples (display or lap-over-lap) beyond this (s/lap) are glitches — skipped. */
-const GAP_TREND_MAX_RATE_S_PER_LAP = 20;
-
-/** An empty display-trend chain (the shape lives with the state, `TrendChain` in `state.ts`). */
-export function createTrendChain(): TrendChain {
-  return { lastCheckpoint: null, ema: null, samples: 0 };
-}
-
-/** Clear a display-trend chain in place. */
-export function resetTrendChain(chain: TrendChain): void {
-  chain.lastCheckpoint = null;
-  chain.ema = null;
-  chain.samples = 0;
-}
-
-/**
- * Fold one checkpoint into a display-trend chain (s/lap EMA). A step that
- * goes backwards (tow, teleport) or is wider than
- * {@link GAP_TREND_MAX_STEP_LAPS} restarts the chain anchored on this
- * checkpoint; a single absurd rate is skipped as a glitch.
- *
- * @param maxRatePerLap - The fastest plausible rate, s/lap. The default suits
- * cars of one class; a pair of different classes on a long lap closes faster
- * than that all lap long, so its caller passes a bound of its own (#1981)
- */
-export function updateTrendChain(
-  chain: TrendChain,
-  progress: number,
-  gapSeconds: number,
-  maxRatePerLap: number = GAP_TREND_MAX_RATE_S_PER_LAP,
-): void {
-  const last = chain.lastCheckpoint;
-  const checkpoint = { progress, gapSeconds };
-
-  chain.lastCheckpoint = checkpoint;
-
-  if (!last) return;
-
-  const step = progress - last.progress;
-
-  if (step <= 0 || step > GAP_TREND_MAX_STEP_LAPS) {
-    // Went backwards (tow/teleport) or a wide sampling break — restart the
-    // chain anchored on this checkpoint.
-    resetTrendChain(chain);
-    chain.lastCheckpoint = checkpoint;
-
-    return;
-  }
-
-  const ratePerLap = (gapSeconds - last.gapSeconds) / step;
-
-  // A single absurd sample is a data glitch (e.g. a trace discontinuity
-  // after a blink) — skip it rather than poisoning the average.
-  if (!Number.isFinite(ratePerLap) || Math.abs(ratePerLap) > maxRatePerLap) return;
-
-  // A true rate past the ordinary bound counts as the bound: its direction is
-  // what matters, and a huge sample would outweigh the next half lap.
-  const sample = Math.max(-GAP_TREND_MAX_RATE_S_PER_LAP, Math.min(GAP_TREND_MAX_RATE_S_PER_LAP, ratePerLap));
-
-  chain.ema = chain.ema === null ? sample : chain.ema + GAP_TREND_EMA_ALPHA * (sample - chain.ema);
-  chain.samples++;
-}
-
-/** The display trend a chain reads, or null until it holds {@link GAP_TREND_MIN_SAMPLES}. */
-export function classifyTrendChain(chain: TrendChain): GapTrendDirection | null {
-  return classifyTrendRate(chain.ema, chain.samples);
-}
-
-/**
- * The display trend of a smoothed rate and its sample count — the field-level
- * form of {@link classifyTrendChain}, which the race calls on its flat state
- * fields without building a chain object every tick.
- */
-export function classifyTrendRate(ema: number | null, samples: number): GapTrendDirection | null {
-  if (ema === null || samples < GAP_TREND_MIN_SAMPLES) return null;
-
-  return classifyGapTrend(ema, GAP_DISPLAY_TREND_DEADBAND_S);
 }
 
 type Side = "ahead" | "behind";
@@ -682,6 +396,7 @@ export function diffGaps(
   maybeEmitCalloutEvents(
     state,
     telemetry,
+    sessionTime,
     playerPaused,
     raceStartLap,
     startOrRestartLap,
@@ -807,6 +522,28 @@ function updateTrendRate(state: TranslatorState, side: Side, progress: number, g
   storeRaceTrendChain(state, side, chain);
 }
 
+/** Fold one checkpoint into a side's lap rate, which its flat `TranslatorState` fields hold. */
+function updateLapRate(state: TranslatorState, side: Side, progress: number, gapSeconds: number): void {
+  const chain = lapRateChain(state, side);
+
+  updateLapRateChain(chain, progress, gapSeconds);
+
+  if (side === "ahead") {
+    state.gapLapHistoryAhead = chain.history;
+    state.gapLapRateWindowAhead = chain.changes;
+  } else {
+    state.gapLapHistoryBehind = chain.history;
+    state.gapLapRateWindowBehind = chain.changes;
+  }
+}
+
+/** A side's lap-rate chain, over the arrays its flat `TranslatorState` fields hold. */
+function lapRateChain(state: TranslatorState, side: Side): LapRateChain {
+  return side === "ahead"
+    ? { history: state.gapLapHistoryAhead, changes: state.gapLapRateWindowAhead }
+    : { history: state.gapLapHistoryBehind, changes: state.gapLapRateWindowBehind };
+}
+
 /** Clear one side's display-trend rate chain. */
 function resetTrendRate(state: TranslatorState, side: Side): void {
   storeRaceTrendChain(state, side, createTrendChain());
@@ -840,96 +577,6 @@ function storeRaceTrendChain(state: TranslatorState, side: Side, chain: TrendCha
     state.gapRateEmaBehind = chain.ema;
     state.gapRateSamplesBehind = chain.samples;
   }
-}
-
-/**
- * Record one checkpoint in a side's lap history and fold its lap-over-lap
- * change into the lap-rate window (issue #1285). The change is this gap
- * minus the gap at `progress − 1`, interpolated between the two history
- * readings that bracket that point — the same spot one lap earlier, so the
- * pair's within-lap sector profile cancels out. The lookup counts only when
- * the bracket is contiguous (≤ {@link GAP_TREND_MAX_STEP_LAPS} apart), which
- * is what refuses a comparison across a plain sampling gap.
- */
-function updateLapRate(state: TranslatorState, side: Side, progress: number, gapSeconds: number): void {
-  let history = side === "ahead" ? state.gapLapHistoryAhead : state.gapLapHistoryBehind;
-  const last = history.length > 0 ? history[history.length - 1]! : undefined;
-
-  // Checkpoints only ever advance (a backwards jump resets the side first);
-  // anything else is a discontinuity the history must not straddle.
-  if (last !== undefined && progress <= last.progress) {
-    resetLapHistory(state, side);
-    history = side === "ahead" ? state.gapLapHistoryAhead : state.gapLapHistoryBehind;
-  }
-
-  history.push({ progress, gapSeconds });
-
-  // Keep exactly one reading at or before the lookup point: it is the lower
-  // bracket now, and every later lookup lies further on.
-  const target = progress - 1;
-
-  while (history.length > 1 && history[1]!.progress <= target) history.shift();
-
-  const gapThen = lapHistoryGapAt(history, target);
-  const window = side === "ahead" ? state.gapLapRateWindowAhead : state.gapLapRateWindowBehind;
-
-  if (gapThen === null) {
-    // No same-spot reading a lap ago (not a lap of history yet, or a
-    // sampling gap there): the window's older changes describe track that
-    // is no longer the last 0.2 lap, so the lap rate goes dark rather than
-    // keep serving them.
-    window.length = 0;
-
-    return;
-  }
-
-  const change = gapSeconds - gapThen;
-
-  // A single absurd change is a data glitch — skip it rather than poisoning
-  // the window, the same guard the display chain uses.
-  if (!Number.isFinite(change) || Math.abs(change) > GAP_TREND_MAX_RATE_S_PER_LAP) return;
-
-  window.push(change);
-
-  while (window.length > GAP_LAP_RATE_WINDOW_SAMPLES) window.shift();
-}
-
-/**
- * The gap at `target` interpolated from the two history readings bracketing
- * it, or null when they don't or are not contiguous. The prune in
- * {@link updateLapRate} drops `history[0]` while `history[1]` is at or
- * before the target, so only `history[0]` and `history[1]` can bracket it.
- */
-function lapHistoryGapAt(history: { progress: number; gapSeconds: number }[], target: number): number | null {
-  if (history.length < 2) return null;
-
-  const a = history[0]!;
-  const b = history[1]!;
-
-  if (a.progress > target || b.progress < target) return null;
-
-  const span = b.progress - a.progress;
-
-  if (span <= 0 || span > GAP_TREND_MAX_STEP_LAPS) return null;
-
-  return a.gapSeconds + ((target - a.progress) / span) * (b.gapSeconds - a.gapSeconds);
-}
-
-/**
- * The callouts' lap rate for a side (s/lap; negative = closing): the mean of
- * its recent lap-over-lap changes, or null until the window holds
- * {@link GAP_LAP_RATE_MIN_SAMPLES}.
- */
-function lapRate(state: TranslatorState, side: Side): number | null {
-  const window = side === "ahead" ? state.gapLapRateWindowAhead : state.gapLapRateWindowBehind;
-
-  if (window.length < GAP_LAP_RATE_MIN_SAMPLES) return null;
-
-  let sum = 0;
-
-  for (const change of window) sum += change;
-
-  return sum / window.length;
 }
 
 /**
@@ -1009,26 +656,24 @@ function resetRateChains(state: TranslatorState, side: Side): void {
 /**
  * The announcing half of a side's state: everything that remembers the story
  * since the last call — the extremes, the contact and breakaway latches, the
- * threshold arming and the stability streak. Also what a full-course caution
+ * threshold arming and the stability run. Also what a full-course caution
  * holds at rest on every tick (issue #1171), while the measuring half runs on.
  */
 function resetCalloutBookkeeping(state: TranslatorState, side: Side): void {
+  resetGapStability(state.gapStability[side]);
+
   if (side === "ahead") {
     state.gapContactAnnouncedLapsAhead = null;
     state.gapBreakawayAnnouncedAhead = false;
     state.gapMinSinceAnnounceAhead = null;
     state.gapMaxSinceAnnounceAhead = null;
     state.gapThresholdArmedAhead = false;
-    state.gapLastEvalGapAhead = null;
-    state.gapStableTicksAhead = 0;
   } else {
     state.gapContactAnnouncedLapsBehind = null;
     state.gapBreakawayAnnouncedBehind = false;
     state.gapMinSinceAnnounceBehind = null;
     state.gapMaxSinceAnnounceBehind = null;
     state.gapThresholdArmedBehind = false;
-    state.gapLastEvalGapBehind = null;
-    state.gapStableTicksBehind = 0;
   }
 }
 
@@ -1085,6 +730,7 @@ function resetCalloutBookkeeping(state: TranslatorState, side: Side): void {
 function maybeEmitCalloutEvents(
   state: TranslatorState,
   telemetry: TelemetryData,
+  sessionTime: number,
   playerPaused: boolean,
   raceStartLap: boolean,
   startOrRestartLap: boolean,
@@ -1113,9 +759,9 @@ function maybeEmitCalloutEvents(
   // threshold gate `startOrRestartLap`.
   for (const side of ["ahead", "behind"] as const) {
     // Stability guard: skip a side entirely while its gap hasn't evolved
-    // plausibly for a short streak — a glitched frame must not arm, fire,
+    // plausibly for a short while — a glitched frame must not arm, fire,
     // or update any episode bookkeeping.
-    if (!updateStability(state, side)) continue;
+    if (!isGapStable(state, side, sessionTime)) continue;
 
     // Fold this tick's gap into the side's since-last-announcement extremes
     // BEFORE either processor reads them. Both the threshold gate and the
@@ -1188,32 +834,14 @@ function currentExtremes(state: TranslatorState, side: Side): GapExtremes | null
 }
 
 /**
- * Advance one side's stability streak and report whether its gap is currently
- * trustworthy for callout decisions. A missing gap (suppressed / cold start /
- * lapped) resets the streak — the first readings after any data gap are
- * exactly where glitches live.
+ * Whether a side's gap has held long enough for a call to use it
+ * (`stepGapStability`). A missing gap (cold start, lapped) ends the run: the
+ * first readings after a hole in the data are exactly where glitches live.
  */
-function updateStability(state: TranslatorState, side: Side): boolean {
+function isGapStable(state: TranslatorState, side: Side, sessionTime: number): boolean {
   const live = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
-  const gap = live && live.lapDelta === 0 ? live.gapSeconds : null;
-  const lastGap = side === "ahead" ? state.gapLastEvalGapAhead : state.gapLastEvalGapBehind;
-  let ticks = side === "ahead" ? state.gapStableTicksAhead : state.gapStableTicksBehind;
 
-  if (gap === null || lastGap === null || Math.abs(gap - lastGap) > GAP_GLITCH_JUMP_S) {
-    ticks = 0;
-  } else {
-    ticks++;
-  }
-
-  if (side === "ahead") {
-    state.gapLastEvalGapAhead = gap;
-    state.gapStableTicksAhead = ticks;
-  } else {
-    state.gapLastEvalGapBehind = gap;
-    state.gapStableTicksBehind = ticks;
-  }
-
-  return ticks >= GAP_STABLE_TICKS_FOR_CALLOUTS;
+  return stepGapStability(state.gapStability[side], live?.lapDelta === 0 ? live.gapSeconds : null, sessionTime);
 }
 
 /**
@@ -1242,7 +870,7 @@ function processRelevance(
   // Lap-scale rate (issue #1285). Null until the pair has a lap of same-spot
   // history — no trend call, and no re-arm either: both latches hold
   // through a break in the history rather than flipping on missing data.
-  const rate = lapRate(state, side);
+  const rate = readLapRate(lapRateChain(state, side));
 
   if (rate === null) return;
 

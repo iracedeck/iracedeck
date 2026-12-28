@@ -18,17 +18,11 @@
  * (`line-progress.ts`), which the live and the replay line-progress steps
  * share (issue #1742).
  *
- * It publishes nothing. All math on a trace lives in `@iracedeck/iracing-sdk`
+ * It publishes nothing. All math on a trace lives in `@iracedeck/race-model`
  * `gap-utils.ts`; this module only sequences it against its slice.
  */
-import {
-  appendProgressSample,
-  isPreGreen,
-  readLapFraction,
-  type ReadonlyProgressTrace,
-  type TelemetryData,
-  TrkLoc,
-} from "@iracedeck/iracing-sdk";
+import { isPreGreen, readLapFraction, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { appendProgressSample, type ReadonlyProgressTrace } from "@iracedeck/race-model";
 
 import type { CarProgressState } from "../state.js";
 

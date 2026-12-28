@@ -373,6 +373,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
+      '@iracedeck/race-model':
+        specifier: workspace:*
+        version: link:../race-model
       '@iracedeck/sim-events-iracing':
         specifier: workspace:*
         version: link:../sim-events-iracing
@@ -1217,6 +1220,24 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/race-model:
+    devDependencies:
+      '@tsconfig/node22':
+        specifier: 22.0.7
+        version: 22.0.7
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/rasterizer:
     dependencies:
       '@resvg/resvg-js':
@@ -1442,6 +1463,28 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/shared-file-store:
+    dependencies:
+      '@iracedeck/logger':
+        specifier: workspace:*
+        version: link:../logger
+      '@iracedeck/persisted-file':
+        specifier: workspace:*
+        version: link:../persisted-file
+    devDependencies:
+      '@tsconfig/node22':
+        specifier: 22.0.7
+        version: 22.0.7
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/sim-events-iracing:
     dependencies:
       '@iracedeck/event-bus':
@@ -1453,6 +1496,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
+      '@iracedeck/race-model':
+        specifier: workspace:*
+        version: link:../race-model
       '@iracedeck/track-data':
         specifier: workspace:*
         version: link:../track-data
@@ -1502,6 +1548,9 @@ importers:
       '@iracedeck/persisted-file':
         specifier: workspace:*
         version: link:../persisted-file
+      '@iracedeck/shared-file-store':
+        specifier: workspace:*
+        version: link:../shared-file-store
       '@iracedeck/track-data':
         specifier: workspace:*
         version: link:../track-data

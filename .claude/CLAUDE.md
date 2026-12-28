@@ -18,6 +18,7 @@ Sim and telemetry
 - `event-bus` — typed pub/sub and the canonical sim-event catalog; sim- and audio-agnostic
 - `sim-events-iracing` — the iRacing translator, SDK ticks to bus events; owns the live order (`race-positions.md`)
 - `track-data` — sim-neutral corner markers, pit-lane landmarks and the fuel lap model; a corner a refresh adds needs a `corner-names` entry in every voice
+- `race-model` — sim-neutral: the race around the player (gaps and their trends) from plain readings and the race order
 
 Audio and the Race Engineer
 
@@ -45,6 +46,7 @@ Deck layer
 - `persisted-file` — the atomic write and preserve-aside step every store runs through
 - `settings` — global settings, store, migrations, warnings; import and mock its names here, never via deck-core
 - `replay-store` — per-session replay markers, laps and incidents
+- `shared-file-store` — the engine for JSON files several plugin processes share: merge on every write
 - `track-store` — learned pit-lane landmarks and fuel laps, one file per track, shared by every host
 - `replay-engine` — the iRacing replay engine and its one command gate
 - `diagnostics` — watchdog, resource monitor, CPU profiles, snapshot sections

@@ -10,7 +10,7 @@
  * come from `stepRoadCars` in the same tick. What is kept is only whether the
  * gap has held: a bad frame can read a car 2.4 s away as 0.9 s, so the car must
  * have been close for {@link GAP_STABLE_TICKS_FOR_CALLOUTS} ticks without a
- * jump, the gap calls' own rule.
+ * jump, as the gap calls ask for a time (`stepGapStability`).
  *
  * **It offers, it does not decide.** Whether a line was spoken is the audio
  * layer's to know, so the same car is offered again every
@@ -20,9 +20,10 @@
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import type { DriverRating, TelemetryData } from "@iracedeck/iracing-sdk";
+import { GAP_GLITCH_JUMP_S } from "@iracedeck/race-model";
 
 import type { ClosingCarSide, ClosingCarState, RoadCar, RoadCars } from "../state.js";
-import { GAP_GLITCH_JUMP_S, GAP_STABLE_TICKS_FOR_CALLOUTS } from "./gaps.js";
+import { GAP_STABLE_TICKS_FOR_CALLOUTS } from "./gaps.js";
 import type { EmitFn } from "./types.js";
 
 /** The events {@link diffClosingCar} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */

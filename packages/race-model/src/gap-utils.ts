@@ -1,8 +1,7 @@
 /**
  * Pure gap-math primitives (issue #933): crossing-time traces, class-standings
- * neighbor resolution, and trend classification. Stateless — the rolling trace
- * store that OWNS the arrays lives in the sim translator's state; these
- * functions only read/append.
+ * neighbor resolution, and trend classification. Stateless — the caller
+ * owns the rolling traces; these functions only read/append.
  *
  * The gap model is forward-only: the gap from a chasing car to the car ahead
  * is "how long ago did the car ahead cross the chaser's current position",
@@ -12,10 +11,10 @@
  * standings neighbor is more than half a lap away on track.
  */
 
-/** One recorded point of a car's progress (laps, `lapCompleted + lapDistPct`) at a session time (s). */
+/** One recorded point of a car's progress (laps, whole laps + lap fraction) at a session time (s). */
 export type ProgressSample = { progress: number; time: number };
 
-/** Rolling per-car trace, ascending by progress. Owned by translator state. */
+/** Rolling per-car trace, ascending by progress. Owned by the caller. */
 export type ProgressTrace = ProgressSample[];
 
 /** A {@link ProgressTrace} as a reader takes it: neither the trace nor a sample may be written. */
@@ -35,7 +34,7 @@ export const GAP_TRACE_MIN_STEP = 0.002;
  * Largest forward progress step, in laps, that can be a car actually driving
  * between two recorded samples. Samples land ~every {@link GAP_TRACE_MIN_STEP}
  * lap while a car is in the world, so a bigger jump means the car was ABSENT
- * (towing, teleported to the pit stall, a multi-second telemetry gap) and the
+ * (towing, teleported to the pit stall, a multi-second gap in the readings) and the
  * span between the two samples was never driven.
  */
 export const GAP_TRACE_MAX_STEP = 0.05;
@@ -58,7 +57,7 @@ export type ProgressSampleVerdict = "appended" | "skipped" | "reset";
  * {@link GAP_TRACE_SPAN_LAPS}. A DISCONTINUITY in either direction — a
  * backwards jump (tow, teleport, session reset) or a forward jump past
  * {@link GAP_TRACE_MAX_STEP} (a car towed to a pit stall further around the
- * lap, or a long telemetry gap) — resets the trace. Stale samples across a
+ * lap, or a long gap in the readings) — resets the trace. Stale samples across a
  * discontinuity would lie about crossing times: `crossingTimeAt` interpolates
  * linearly between adjacent samples, so a lookup landing inside an undriven
  * span would return a time off by the whole absence.
@@ -143,7 +142,7 @@ const NO_NEIGHBORS: StandingsNeighbors = { aheadIdx: -1, behindIdx: -1, leaderId
  * `positions` is the 1-based overall rank array indexed by carIdx (`0` =
  * unclassified) — always the canonical live order per
  * `.claude/rules/race-positions.md`, never a local recomputation. Class
- * membership comes from `CarIdxClass`. `excluded` removes the pace
+ * membership comes from `carIdxClass`, each car's class id. `excluded` removes the pace
  * cars explicitly — the canonical order itself carries no pace-car filter, so
  * relying on class-id conventions alone is not a guarantee (issue #933).
  */
@@ -200,7 +199,7 @@ export function resolveClassNeighbors(
 
 /**
  * A car's recent progress rate (laps per second) over roughly the trailing
- * `windowSeconds` of wall clock, anchored on `now` — NOT on the trace's last
+ * `windowSeconds` of session time, anchored on `now` — NOT on the trace's last
  * sample, so a stopped car (whose trace stops growing) decays toward 0 as
  * time passes instead of reporting its old racing pace. `null` when the
  * trace doesn't reach back far enough to measure.
@@ -252,9 +251,8 @@ export function classifyGapTrend(deltaSeconds: number | null, deadbandSeconds: n
 
 /**
  * Whole laps the ahead car is up on the behind car (`0` = same racing lap).
- * Uses total progress (`CarIdxLapCompleted + CarIdxLapDistPct`) — note
- * `CarIdxLap` differs from `CarIdxLapCompleted` by one at the line; the
- * position primitive and this module both use `LapCompleted`.
+ * Both are total progress: laps completed plus the lap fraction, the same
+ * count the race order is ranked by.
  */
 export function lapDeltaBetween(progressAhead: number, progressBehind: number): number {
   // Epsilon guards the exact-lap boundary: 8.2 − 5.2 is 2.999… in IEEE floats

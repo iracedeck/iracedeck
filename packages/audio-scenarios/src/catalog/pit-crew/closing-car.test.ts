@@ -13,8 +13,9 @@ import {
   type IEventBus,
   initializeEventBus,
 } from "@iracedeck/event-bus";
-import { type GapTrendDirection, SessionState } from "@iracedeck/iracing-sdk";
+import { SessionState } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
+import { type GapTrendDirection } from "@iracedeck/race-model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetAudioScenarios, type AudioAssetsManifest, initializeAudioScenarios } from "../../interpreter.js";

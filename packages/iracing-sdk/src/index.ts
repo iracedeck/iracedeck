@@ -141,25 +141,6 @@ export {
 // Replay speed encoding (#1202)
 export { replaySpeedFromTelemetry, replaySpeedToSdk } from "./replay-speed.js";
 
-// Gap utilities (#933)
-export {
-  appendProgressSample,
-  classifyGapTrend,
-  crossingTimeAt,
-  GAP_TRACE_MAX_STEP,
-  GAP_TRACE_MIN_STEP,
-  GAP_TRACE_SPAN_LAPS,
-  type GapTrendDirection,
-  lapDeltaBetween,
-  type ProgressSample,
-  type ProgressSampleVerdict,
-  type ReadonlyProgressTrace,
-  type ProgressTrace,
-  recentProgressRate,
-  resolveClassNeighbors,
-  type StandingsNeighbors,
-} from "./gap-utils.js";
-
 // Wind utilities (#947). Only the symbols with production consumers are
 // re-exported here — the rest stay module-local so they don't become public
 // API nothing calls; the unit tests import them from the module directly.
