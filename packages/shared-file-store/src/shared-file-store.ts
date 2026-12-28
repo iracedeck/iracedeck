@@ -194,7 +194,7 @@ interface Entry<Identity, Head extends object, Sections extends object, Slots> {
    * The sections the last merge held back. Their unsaved records stay dirty,
    * so the next write or the shutdown flush offers them again.
    */
-  heldBack: ReadonlySet<PropertyKey>;
+  heldBack: Set<PropertyKey>;
   /** Once-warnings already given for this entry. */
   warned: Set<string>;
 }
@@ -350,7 +350,6 @@ export function createSharedFileStore<
 
     entry.renamed = null;
     entry.newer = {};
-    entry.heldBack = new Set();
 
     switch (result.kind) {
       case "absent":
@@ -664,7 +663,8 @@ export function createSharedFileStore<
     // Everything unsaved belongs to a section that is a newer build's or held:
     // nothing to save. This save replaced any settle check that was due, so it
     // does that check's work for the sections this build can write.
-    if (mode === "save" && !unsaved) mode = "verify";
+    // The other way round, a check that finds a hold ended has a record to save.
+    mode = unsaved ? "save" : "verify";
 
     if (mode === "verify" && missing === 0) return "unchanged";
 
@@ -712,7 +712,7 @@ export function createSharedFileStore<
       entry.timer = undefined;
 
       try {
-        if (isDirty(entry)) attempt(entry, "save");
+        if (isSaveDue(entry)) attempt(entry, "save");
         else if (entry.verifyPending) attempt(entry, "verify");
       } catch (error: unknown) {
         // A timer callback's throw would be uncaught; the records stay in
@@ -768,12 +768,14 @@ export function createSharedFileStore<
   }
 
   /** A new record in a section: debounce the write, but never past the max wait from the first unsaved one. */
-  function scheduleSave(entry: StoreEntry, slot: { dirty: boolean }): void {
+  function scheduleSave(entry: StoreEntry, section: keyof Sections): void {
     const nowMs = now().getTime();
 
     if (!isSaveDue(entry)) entry.firstDirtyAt = nowMs;
 
-    slot.dirty = true;
+    entry.slots[section].dirty = true;
+    // Whether it is still held is for this save to find out.
+    entry.heldBack.delete(section);
 
     entry.retryAttempt = 0;
     entry.verifyPending = false;
@@ -804,7 +806,7 @@ export function createSharedFileStore<
           const slot = entry.slots[section];
           const refused = add(slot);
 
-          if (refused === null) scheduleSave(entry, slot as { dirty: boolean });
+          if (refused === null) scheduleSave(entry, section as keyof Slots & keyof Sections);
 
           return refused;
         },
@@ -822,17 +824,16 @@ export function createSharedFileStore<
 
         if (mode === undefined) continue;
 
-        entry.verifyPending = false;
-
         try {
           const outcome = writeEntry(entry, mode);
 
           if (outcome === "done" || outcome === "refused") clearDirty(entry);
           else if (outcome === "retry") {
-            // Still due, for a later flush: a failed save is still dirty.
-            entry.verifyPending = mode === "verify";
             logger.error(`${Data} ${entry.label} could not be written at shutdown`);
           }
+
+          // Still due for a later flush: a check that failed, and one for a held section. A failed save is still dirty.
+          entry.verifyPending = outcome === "retry" ? mode === "verify" : entry.heldBack.size > 0;
         } catch (error: unknown) {
           logger.error(`${Data} shutdown flush failed: ${String(error)}`);
         }

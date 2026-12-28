@@ -355,6 +355,33 @@ describe("a held record that has not been written", () => {
     expect(onDisk().numbers).toEqual(list("1"));
   });
 
+  it("waits no longer than the max wait while more records come for its section", () => {
+    const store = heldRecord();
+
+    put({ ...head, words: list("x") });
+
+    for (let at = 0; at < SHARED_FILE_WRITE_MAX_WAIT_MS; at += 1_000) {
+      expect(onDisk().words).toEqual(list("x"));
+      add(store, "words", `w${at}`);
+      vi.advanceTimersByTime(1_000);
+    }
+
+    expect(onDisk().words!.values).toContain("a");
+  });
+
+  it("leaves a renamed file to the shutdown flush, not to the check after another section's write", () => {
+    const store = heldRecord();
+
+    add(store, "numbers", "1");
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    put({ ...head, name: "old" });
+    vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
+    expect(readdirSync(folder)).toEqual(["topic_7.json"]);
+    store.flushSync();
+
+    expect(onDisk()).toEqual({ ...head, words: list("a"), numbers: list("1") });
+  });
+
   it("is repaired at shutdown when another process dropped it and held the section", () => {
     const store = makeStore();
 
@@ -363,6 +390,8 @@ describe("a held record that has not been written", () => {
     put({ ...head, words: locked });
     vi.advanceTimersByTime(SHARED_FILE_WRITE_DEBOUNCE_MS);
     expect(vi.getTimerCount()).toBe(0);
+    // A flush while it is still held leaves it due.
+    store.flushSync();
     put({ ...head, words: list("x") });
     store.flushSync();
 
