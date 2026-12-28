@@ -1689,6 +1689,12 @@ const AUTO_FUEL_PRESS_LISTEN_MS = 5000;
 const AUTO_FUEL_SEED_MS = 200;
 
 /**
+ * A player who has completed the first racing lap, which no preset says: in a
+ * race before that every pit entry waits for its confirmation (#2066).
+ */
+const PAST_THE_FIRST_LAP = { LapCompleted: 5 };
+
+/**
  * The car leaving the pits (issue #1113): on the pit lane (`AproachingPits`)
  * and on pit road, which the pit-exit lines' speak-time gate reads. Both lines
  * are dropped once the live telemetry has the player back on the racing
@@ -1858,6 +1864,7 @@ const AUTO_FUEL_TAKEOVER_TEARDOWN: readonly TelemetryStep[] = [
       dpFuelFill: 0,
       dpFuelAddKg: 0,
       PitSvFuel: 0,
+      LapCompleted: null,
     },
     holdMs: AUTO_FUEL_SEED_MS,
     tick: true,
@@ -1942,6 +1949,7 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT = {
         dpFuelFill: 0,
         dpFuelAddKg: 0,
         PitSvFuel: 0,
+        ...PAST_THE_FIRST_LAP,
       },
       holdMs: AUTO_FUEL_SEED_MS,
       tick: true,
@@ -2437,6 +2445,13 @@ function limiterDroppedExitShortcut(
   };
 }
 
+/** {@link LIMITER_CUT_TEARDOWN}, which also puts `patch` down in its bracket. */
+function limiterCutTeardownWith(patch: TelemetryStep["patch"]): readonly TelemetryStep[] {
+  const [bracket, ...rest] = LIMITER_CUT_TEARDOWN;
+
+  return [{ ...bracket, patch: { ...bracket.patch, ...patch } }, ...rest];
+}
+
 /** How long the car is in the approach zone of the #1728 buttons: a clip at racing speed, or a short approach. */
 const APPROACH_ZONE_MS = 1000;
 
@@ -2481,6 +2496,7 @@ function playerApproachShortcut(
           EngineWarnings: 0,
           dcPitSpeedLimiterToggle: false,
           Speed: 60,
+          ...PAST_THE_FIRST_LAP,
         },
         holdMs: AUTO_FUEL_SEED_MS,
         tick: true,
@@ -2492,13 +2508,10 @@ function playerApproachShortcut(
       { patch: afterTheZone, holdMs: APPROACH_LISTEN_MS, tick: true },
     ],
     // The rivals' surfaces are taken out here too, for a run that failed among their steps (#1768).
-    teardownSequence:
-      rivalsFirst.length === 0
-        ? LIMITER_CUT_TEARDOWN
-        : [
-            { ...LIMITER_CUT_TEARDOWN[0], patch: { ...LIMITER_CUT_TEARDOWN[0].patch, ...RIVALS_TAKEN_OUT } },
-            ...LIMITER_CUT_TEARDOWN.slice(1),
-          ],
+    teardownSequence: limiterCutTeardownWith({
+      LapCompleted: null,
+      ...(rivalsFirst.length === 0 ? {} : RIVALS_TAKEN_OUT),
+    }),
   };
 }
 
@@ -2554,6 +2567,209 @@ const APPROACH_ENTRY_SHORTCUT = playerApproachShortcut(
   "Drive into the pits",
   "Drives the TRANSLATOR: the same run through the approach zone, then over the pit-road line with the limiter on. Expect the pit readback at once, the limiter reminder first, as the limiter is still off (and a second later the limiter-on beep, with that switched on). After 'Racing line clips the pit entry (silent)' the readback comes a second later, as the car crosses the line and without the reminder, until the mock SDK is disconnected.",
   OVER_THE_PIT_ROAD_LINE,
+);
+
+/** The track of the pit entry pace buttons: the race presets' length, and where their approach zone starts and ends. */
+const PACE_TRACK_M = 2050;
+const PACE_ZONE_PCT = 0.6;
+const PACE_ZONE_M = 80;
+const PACE_LAP_S = 45;
+
+/** From before the stretch the usual speed is measured on, to where a drive past the pit entry has settled. */
+const PACE_FROM_M = -175;
+const PACE_TO_M = 420;
+
+const pacePct = (metres: number): number => PACE_ZONE_PCT + metres / PACE_TRACK_M;
+
+/** How the player usually takes the pit entry: out of the last corner and gaining speed, in m/s. */
+const paceUsual = (metres: number): number => 45 + (metres - PACE_FROM_M) * 0.02;
+/** The usual speed, until the driver brakes just before the zone. */
+const paceBraking = (metres: number): number =>
+  metres < -20 ? paceUsual(metres) : Math.max(16, paceUsual(-20) - (metres + 20) * 0.35);
+/** A slow exit from the corner, and speeding up from there. */
+const paceSlowExit = (metres: number): number => 25 + (metres - PACE_FROM_M) * 0.02;
+
+/** A clear road under green: every value that could keep him from judging, set. */
+const PACE_CLEAR_ROAD = {
+  SessionState: SessionState.Racing,
+  SessionFlags: 0,
+  CarLeftRight: CarLeftRight.Off,
+  CarDistAhead: 500_000,
+  PlayerCarMyIncidentCount: 0,
+};
+
+/** The two rivals of {@link rivalsOn} at `metres` from the start of the zone, everyone else out of the world. */
+function paceRivals(surface: TrkLoc, metres: number, sessionTime: number): TelemetryStep {
+  const surfaces = new Array<TrkLoc>(RACE_PRESET_FIELD_SIZE).fill(TrkLoc.NotInWorld);
+  const pcts = new Array<number>(RACE_PRESET_FIELD_SIZE).fill(-1);
+
+  for (const carIdx of [1, 2]) {
+    surfaces[carIdx] = surface;
+    pcts[carIdx] = pacePct(metres);
+  }
+
+  return {
+    patch: {
+      SessionTime: sessionTime,
+      CarIdxTrackSurface: surfaces,
+      CarIdxOnPitRoad: surfaces.map(() => false),
+      CarIdxLapDistPct: pcts,
+      CarIdxEstTime: pcts.map((pct) => Math.max(0, pct * PACE_LAP_S)),
+      CarIdxLap: pcts.map(() => 5),
+      CarIdxClass: pcts.map(() => 0),
+    },
+    holdMs: 20,
+    tick: true,
+  };
+}
+
+const PACE_RIVALS_GONE: TelemetryStep["patch"] = {
+  CarIdxTrackSurface: null,
+  CarIdxOnPitRoad: null,
+  CarIdxLapDistPct: null,
+  CarIdxEstTime: null,
+  CarIdxLap: null,
+  CarIdxClass: null,
+};
+
+/** Two rivals clip the zone, which shows where it starts and that the racing line runs through it. */
+const PACE_RIVALS_CLIP: readonly TelemetryStep[] = [
+  paceRivals(TrkLoc.OnTrack, -2, 99.9),
+  paceRivals(TrkLoc.AproachingPits, 2, 100),
+  paceRivals(TrkLoc.OnTrack, PACE_ZONE_M, 102),
+  paceRivals(TrkLoc.OnTrack, PACE_ZONE_M + 250, 108),
+  {
+    patch: PACE_RIVALS_GONE,
+    holdMs: 20,
+    tick: true,
+  },
+];
+
+/**
+ * The player past the pit entry, `everyS` of session time a step, from `atS`
+ * on; `untilM` ends it sooner. Each step is held for `holdMs`.
+ */
+function pacePass(
+  atS: number,
+  speed: (metres: number) => number,
+  { everyS, holdMs, untilM = PACE_TO_M }: { everyS: number; holdMs: number; untilM?: number },
+): TelemetryStep[] {
+  const steps: TelemetryStep[] = [];
+  let sessionTime = atS;
+
+  for (let metres = PACE_FROM_M; metres < untilM;) {
+    const mps = speed(metres);
+    const inZone = metres >= 0 && metres < PACE_ZONE_M;
+
+    steps.push({
+      patch: {
+        SessionTime: sessionTime,
+        LapDistPct: pacePct(metres),
+        Speed: mps,
+        PlayerTrackSurface: inZone ? TrkLoc.AproachingPits : TrkLoc.OnTrack,
+      },
+      holdMs,
+      tick: true,
+    });
+    sessionTime += everyS;
+    metres += mps * everyS;
+  }
+
+  return steps;
+}
+
+/** What the pit entry pace buttons add to the car, taken out again. */
+const PACE_TAKEN_OUT: TelemetryStep["patch"] = {
+  ...PACE_RIVALS_GONE,
+  SessionTime: null,
+  LapDistPct: null,
+  LapCompleted: null,
+  CarDistAhead: null,
+};
+
+/**
+ * The player past the pit entry of a track whose racing line runs through the
+ * approach zone, driven through the TRANSLATOR (issue #2066). Every run teaches
+ * it the track again, quickly: two rivals clip the zone, and the player drives
+ * past twice at the usual speed. The pass the button is for then plays in real
+ * time. Set up and handed back inside replay-mode brackets, as
+ * {@link playerApproachShortcut}'s are.
+ */
+function pitEntryPaceShortcut(
+  id: string,
+  label: string,
+  description: string,
+  testedPass: readonly TelemetryStep[],
+): TelemetrySequenceShortcut {
+  return {
+    id,
+    category: "Pit Lane",
+    label,
+    description,
+    requires: ["sdk-connected"],
+    telemetrySequence: [
+      {
+        patch: {
+          IsReplayPlaying: true,
+          IsOnTrack: true,
+          OnPitRoad: false,
+          PlayerCarInPitStall: false,
+          PitstopActive: false,
+          PlayerTrackSurface: TrkLoc.OnTrack,
+          EngineWarnings: 0,
+          dcPitSpeedLimiterToggle: false,
+          Speed: 60,
+          ...PAST_THE_FIRST_LAP,
+          ...PACE_CLEAR_ROAD,
+        },
+        holdMs: AUTO_FUEL_SEED_MS,
+        tick: true,
+      },
+      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+      SEEDED_TICK,
+      ...PACE_RIVALS_CLIP,
+      ...pacePass(200, paceUsual, { everyS: 0.5, holdMs: 20 }),
+      ...pacePass(300, paceUsual, { everyS: 0.5, holdMs: 20 }),
+      ...testedPass,
+    ],
+    teardownSequence: limiterCutTeardownWith(PACE_TAKEN_OUT),
+  };
+}
+
+const PACE_REAL_TIME = { everyS: 0.1, holdMs: 100 };
+
+const PACE_ENTRY_SHORTCUT = pitEntryPaceShortcut(
+  "pit-entry-pace-entry",
+  "Clipped pit entry: brake for the pits",
+  "Drives the TRANSLATOR at a track whose racing line runs through the approach zone: two rivals and two quick laps of yours teach it that, then you brake for the pits. About ten seconds in, expect the pit readback, the limiter reminder first, as the car brakes in the zone and before it crosses the pit-road line.",
+  [
+    ...pacePass(400, paceBraking, { ...PACE_REAL_TIME, untilM: PACE_ZONE_M }),
+    { patch: OVER_THE_PIT_ROAD_LINE, holdMs: APPROACH_LISTEN_MS, tick: true },
+  ],
+);
+
+const PACE_NORMAL_SHORTCUT = pitEntryPaceShortcut(
+  "pit-entry-pace-normal",
+  "Clipped pit entry: a normal lap (silent)",
+  "Drives the TRANSLATOR at a track whose racing line runs through the approach zone, for a third lap at your usual speed. Expect NOTHING.",
+  pacePass(400, paceUsual, PACE_REAL_TIME),
+);
+
+const PACE_TRAFFIC_SHORTCUT = pitEntryPaceShortcut(
+  "pit-entry-pace-traffic",
+  "Clipped pit entry: brake behind a car (silent)",
+  "Drives the TRANSLATOR at a track whose racing line runs through the approach zone: you brake as hard as for the pits, 20 m behind another car, and stay out. Expect NOTHING.",
+  [
+    { patch: { CarDistAhead: 20 }, holdMs: 20, tick: true },
+    ...pacePass(400, (metres) => Math.max(30, paceBraking(metres)), PACE_REAL_TIME),
+  ],
+);
+
+const PACE_SLOW_EXIT_SHORTCUT = pitEntryPaceShortcut(
+  "pit-entry-pace-slow-exit",
+  "Clipped pit entry: a slow corner exit (silent)",
+  "Drives the TRANSLATOR at a track whose racing line runs through the approach zone: you leave the last corner far below your usual speed, and speed up. Expect NOTHING.",
+  pacePass(400, paceSlowExit, PACE_REAL_TIME),
 );
 
 /** The player's place in the #1728 opponent buttons: far enough back that the leader is only the leader. */
@@ -4138,6 +4354,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // ── Pit Lane ──
   APPROACH_CLIP_SHORTCUT,
   APPROACH_ENTRY_SHORTCUT,
+  PACE_ENTRY_SHORTCUT,
+  PACE_NORMAL_SHORTCUT,
+  PACE_TRAFFIC_SHORTCUT,
+  PACE_SLOW_EXIT_SHORTCUT,
   { id: "pit-approaching", category: "Pit Lane", label: "Approaching", event: "pitLane.approaching", data: {} },
   { id: "pit-entered", category: "Pit Lane", label: "Entered Pit Lane", event: "pitLane.entered", data: {} },
 

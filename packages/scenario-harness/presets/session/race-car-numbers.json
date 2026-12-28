@@ -3,6 +3,7 @@
     "TrackName": "tsukuba 2kfull",
     "TrackDisplayName": "Tsukuba Circuit 2k Full",
     "TrackID": 1172,
+    "SubSessionID": 0,
     "TrackLength": "2.05 km",
     "TrackPitSpeedLimit": "60.00 kph",
     "EventType": "Race"
