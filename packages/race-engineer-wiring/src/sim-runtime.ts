@@ -56,6 +56,7 @@ import {
   isUnderFullCourseCaution,
   type LiveGaps,
   type LivePosition,
+  onTranslatorTick,
   type OvertakeTelemetryGate,
   type PaceLineup,
   type RoadCars,
@@ -132,15 +133,18 @@ export interface SimRuntime {
   isStandingStart(): boolean;
   /** Whether a full-course caution is out (#1127). */
   isUnderFullCourseCaution(): boolean;
+  /** Calls `listener` after every update from the sim, a lost connection included, once the reads above answer for it (#2110). Returns the unsubscribe. */
+  onTick(listener: () => void): () => void;
 }
 
 /**
  * The iRacing translator's getters, the one implementation of
  * {@link SimRuntime}. The translator itself is initialised by the caller
- * first. Four members' translator names differ: `isStandingStart`, over the
+ * first. Five members' translator names differ: `isStandingStart`, over the
  * translator's `getStandingStart`, `isPlayerInPitLane`, over its
  * `getPlayerInPitLane`, `isPlayerInPitStall`, over its `getPlayerInPitStall`,
- * and `isOvalTrack`, over its `getPlayerOnOvalTrack`.
+ * `isOvalTrack`, over its `getPlayerOnOvalTrack`, and `onTick`, over its
+ * `onTranslatorTick`.
  */
 export function createIracingSimRuntime(): SimRuntime {
   return {
@@ -174,5 +178,6 @@ export function createIracingSimRuntime(): SimRuntime {
     isRaceFinished,
     isStandingStart: getStandingStart,
     isUnderFullCourseCaution,
+    onTick: onTranslatorTick,
   };
 }

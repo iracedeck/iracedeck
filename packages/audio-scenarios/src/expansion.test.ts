@@ -258,6 +258,16 @@ describe("prepare", () => {
     expect(prepared?.ctx.data).toEqual({ lap: 3 });
   });
 
+  it("leaves out the vars of an optional clause it skipped, and keeps one resolved before it (issue #2110)", () => {
+    vocab.defineVar("greeting", () => "voice/{voice}/greet/hi-01.mp3");
+    vocab.defineVar("known", () => "voice/{voice}/greet/hi-01.mp3");
+    vocab.defineVar("clipless", () => "pool:greet/nobody-recorded-this");
+    const sequence = ["{{greeting}}", { optional: ["{{greeting}}", "{{known}}", "{{clipless}}"] }];
+    const entry = contract(BLUE, script({ scenarios: { [ID]: { sequence } } }));
+
+    expect(expansion.prepare(entry, null)?.ctx.vars).toEqual({ greeting: "voice/{voice}/greet/hi-01.mp3" });
+  });
+
   describe("returns null, logging why, for every outcome that plays nothing", () => {
     it("a contract the active voice's script does not script", () => {
       const entry = contract(BLUE, script({ scenarios: {} }));
