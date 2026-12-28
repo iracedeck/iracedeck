@@ -31,7 +31,7 @@
  * **The side is read as it is spoken**, because the car may have passed while
  * the line waited; a car that is no longer the nearest on either side is not
  * introduced at all. The gate asks for that and for the racing moment
- * ({@link momentAllows}), and asks both again of a line that comes back after a
+ * ({@link cleanRacingAllows}), and asks both again of a line that comes back after a
  * cut (`readmit`), which may be under a caution, after the finish or after a
  * spin.
  */
@@ -45,7 +45,6 @@ import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
-import type { UnderCautionResolver } from "./caution.js";
 import {
   drawsOf,
   DRIVER_RATING_GROUP,
@@ -56,7 +55,7 @@ import {
   SAFETY_RATING_DRAWS,
   safetyRatingRef,
 } from "./driver-rating-readout.js";
-import { type OvertakeGateResolver, racingMomentAllows } from "./overtake-gate.js";
+import { cleanRacingAllows, type CleanRacingDeps } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
 import { keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
 
@@ -82,12 +81,9 @@ export type RoadNeighbors = Readonly<
 export type RoadNeighborsResolver = () => RoadNeighbors | null | undefined;
 
 /** The live reads of the family. */
-export type ClosingCarDeps = {
+export type ClosingCarDeps = CleanRacingDeps & {
   getRoadNeighbors: RoadNeighborsResolver;
   getSessionClass: () => SessionClass | null;
-  getRaceFinishedFired: () => boolean;
-  getUnderFullCourseCaution: UnderCautionResolver;
-  getOvertakeGate: OvertakeGateResolver;
   /** Whether the driver wants the iRating at the end of a line. */
   getIratingEnabled: () => boolean;
 };
@@ -120,20 +116,6 @@ function sideOf(offer: ClosingCarEntered, neighbors: RoadNeighbors | null | unde
   if (neighbors === undefined) return offer.side;
 
   return (["ahead", "behind"] as const).find((side) => neighbors?.[side]?.approachId === offer.approachId) ?? null;
-}
-
-/** The reads that say whether now is a moment to introduce anybody. */
-type MomentDeps = Pick<ClosingCarDeps, "getRaceFinishedFired" | "getUnderFullCourseCaution" | "getOvertakeGate">;
-
-/**
- * Whether the player is racing cleanly: at speed, no recent incident, no
- * full-course caution, and not past their own finish. Not the leader's finish,
- * since the last lap is raced too.
- */
-function momentAllows(deps: MomentDeps): boolean {
-  return (
-    racingMomentAllows(deps.getOvertakeGate()) && !deps.getRaceFinishedFired() && !deps.getUnderFullCourseCaution()
-  );
 }
 
 const SIDE_DRAWS = drawsOf(DRIVER_RATING_GROUP, ["car-ahead", "car-behind"]);
@@ -238,7 +220,7 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         return (
           isDue(offer) &&
           isWorthRating(offer, offer.side, offer.isClosing) &&
-          momentAllows(deps) &&
+          cleanRacingAllows(deps) &&
           isRaceSession(deps.getSessionClass()) &&
           isLiveOnTrack(e.telemetry as TelemetryData | null)
         );
@@ -256,7 +238,7 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
         const neighbors = deps.getRoadNeighbors();
         const side = sideOf(offer, neighbors);
 
-        if (side === null || !isDue(offer) || !momentAllows(deps)) return false;
+        if (side === null || !isDue(offer) || !cleanRacingAllows(deps)) return false;
 
         const isClosing = neighbors ? neighbors[side]?.trend === "closing" : offer.isClosing;
 
@@ -279,7 +261,9 @@ function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): Scenari
 
         // The driver heard the line begin, so a gap that only holds meanwhile does not end it.
         const isBack =
-          side !== null && momentAllows(deps) && isWorthRating(offer, side, neighbors?.[side]?.trend !== "opening");
+          side !== null &&
+          cleanRacingAllows(deps) &&
+          isWorthRating(offer, side, neighbors?.[side]?.trend !== "opening");
 
         // It is said again from the start, so this is when the ratings are heard.
         if (isBack) recordRatings(ctx, offer);

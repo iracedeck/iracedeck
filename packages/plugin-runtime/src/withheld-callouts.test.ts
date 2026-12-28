@@ -78,6 +78,7 @@ const COUNTED_EVENTS: Readonly<Record<string, string>> = {
   ...because(
     "other cars nearby, all race long; a stop or an incident of the player's may bring or hold back one, but never numbers them",
     [
+      "classNeighbor.offered",
       "closingCar.entered",
       "incidentAhead.raised",
       "traffic.fasterClassClosing",

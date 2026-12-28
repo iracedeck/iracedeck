@@ -179,10 +179,14 @@ function translatorSubSessionId(): number | null {
   return sim.initialized ? sim.raw.instance.lastObservedSubSessionId : null;
 }
 
+/** The longest interval the setting allows, so every press of a briefing button is due whatever it is set to. */
+const MOST_BRIEFING_LAPS = 20;
+
 export async function createServer(ctx: HarnessContext): Promise<FastifyInstance> {
   const app = fastify({ logger: false });
   // Far above the numbers the harness's own translator counts from 1.
   let nextApproachId = 1_000_000;
+  let nextBriefingLap = 0;
 
   await app.register(fastifyWebsocket);
   await app.register(fastifyStatic, {
@@ -578,9 +582,14 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
     const timestamp = Date.now();
 
     // An approach is announced once and its number never reused (#1199), so a
-    // button pressed twice, whose data is fixed, needs a new one each time.
+    // button pressed twice, whose data is fixed, needs a new one each time. A
+    // briefing on the same car is due again only laps later (#1117).
     const dataOf = (entry: { event: SimEventName; data: Record<string, unknown> }): Record<string, unknown> =>
-      entry.event === "closingCar.entered" ? { ...entry.data, approachId: nextApproachId++ } : entry.data;
+      entry.event === "closingCar.entered"
+        ? { ...entry.data, approachId: nextApproachId++ }
+        : entry.event === "classNeighbor.offered"
+          ? { ...entry.data, lapsCompleted: (nextBriefingLap += MOST_BRIEFING_LAPS) }
+          : entry.data;
 
     for (const entry of entries as { event: SimEventName; data: Record<string, unknown> }[]) {
       ctx.bus.publish({

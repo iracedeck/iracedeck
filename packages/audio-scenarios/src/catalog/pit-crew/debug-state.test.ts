@@ -17,6 +17,7 @@ import * as interpreterModule from "../../interpreter.js";
 import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "../../interpreter.js";
 import { isStatePartError, type StatePartError } from "../../state-part.js";
 import { _resetBackgroundTest, playBackgroundTest, readBackgroundTestDebugState } from "./background-test.js";
+import { _resetBriefings } from "./briefing.js";
 import { buildCautionContracts, readCautionDebugState } from "./caution.js";
 import { _resetClosingCarIntroductions } from "./closing-car.js";
 import { type RaceEngineerState, raceEngineerStateHeadline, readRaceEngineerState } from "./debug-state.js";
@@ -116,6 +117,7 @@ const manifest: AudioAssetsManifest = {
 /** Every key of `families`, sorted: one per pit-crew file that holds state. */
 const FAMILY_KEYS = [
   "backgroundTest",
+  "briefing",
   "caution",
   "closingCar",
   "fasterClass",
@@ -140,6 +142,7 @@ const FAMILY_KEYS = [
 /** What every family reads as before anything has happened — and before anything was registered. */
 const UNTOUCHED_FAMILIES = {
   backgroundTest: { testInFlight: false, builtInFramePlaying: false, pauseStopRegistered: false },
+  briefing: { ahead: null, behind: null },
   caution: { lastNamed: null, lastCatchUp: null },
   closingCar: { introducedApproach: [] },
   fasterClass: { heardFirstCalls: [] },
@@ -228,6 +231,7 @@ afterEach(() => {
   _resetBackgroundTest();
   _setFurledRaisedSpoken(false);
   _resetBlueFlagSpoken();
+  _resetBriefings();
   _resetClosingCarIntroductions();
   _resetFasterClassCalls();
   _resetGapCalloutCooldown();
