@@ -129,6 +129,10 @@ describe("readLapFraction (#1682)", () => {
     expect(readLapFraction(-0.0009)).toBe(-0.0009);
   });
 
+  it("returns a fraction past 1 unclamped: the car is just over the line (#2108)", () => {
+    expect(readLapFraction(1.0000126)).toBe(1.0000126);
+  });
+
   it("reads iRacing's not-in-world sentinel as nowhere", () => {
     expect(readLapFraction(-1)).toBeNull();
   });

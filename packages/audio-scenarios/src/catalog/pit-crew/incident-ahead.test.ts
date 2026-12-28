@@ -131,6 +131,15 @@ describe("incidentStillAhead", () => {
     expect(admits(at(0.28, 45))).toBe(true);
   });
 
+  it("judges a car stopped on the line and read a hair under 0 by its place all the same (#2108)", () => {
+    const raised = { ...incidentEvent(), telemetry: tick(0.9, -0.00004) } as IncidentEvent;
+    const near = { ...tick(0.98, -0.00004), Speed: 45 } as TelemetryData;
+
+    expect(admits(tick(0.9, -0.00004), raised)).toBe(true);
+    expect(admits(tick(0.02, -0.00004), raised)).toBe(false);
+    expect(admits(near, raised)).toBe(false);
+  });
+
   it("still warns of the others when the first of several cars was towed to its pit stall far round the lap", () => {
     const raised = { ...incidentEvent({ carCount: 2 }), telemetry: tick(0.2, 0.3) } as IncidentEvent;
 

@@ -1,6 +1,6 @@
 # @iracedeck/logger
 
-The `ILogger` interface every package logs through, the console and silent loggers, and the error boundary every dispatcher puts around the callbacks it calls (#1558). The Node-only `./file-sink` entry is the per-day log file the Mirabox and Ulanzi adapters write (#1375); log levels and conventions are in `.claude/rules/logging.md`.
+The `ILogger` interface every package logs through, the console and silent loggers, and the error boundary every dispatcher puts around the callbacks it calls (#1558). The Node-only `./file-sink` entry is the per-day log file the Mirabox and Ulanzi adapters write (#1375); log levels and conventions are in `.claude/rules/logging.md`, retention and each host's gate in `logging-internals.md`.
 
 ## The error boundary
 

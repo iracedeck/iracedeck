@@ -25,7 +25,7 @@ const RACE_ENGINEER_LIMIT = 110_000;
 // The whole of the heaviest package. It is far too much; its rules get a split of their own, and
 // until then this only stops it growing (#2112). Lower it when it shrinks.
 const ACTIONS_PACKAGE = "iracing-actions";
-const ACTIONS_LIMIT = 494_000;
+const ACTIONS_LIMIT = 464_000;
 
 // The ceiling `instruction-files.md` states for a package CLAUDE.md: an overview, not a record of
 // every decision. `scripts/CLAUDE.md` is held to it too: it loads whole for every task that

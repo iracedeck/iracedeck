@@ -420,6 +420,7 @@ describe("diffTrafficPitExit", () => {
         ["the entry not a number", (r) => tel({ cars: [arriving(5, r)], pct: "0.1" as unknown as number })],
         ["the entry NaN", (r) => tel({ cars: [arriving(5, r)], pct: Number.NaN })],
         ["the entry infinite", (r) => tel({ cars: [arriving(5, r)], pct: Number.POSITIVE_INFINITY })],
+        ["the entry a hair short of the line (#2108)", (r) => tel({ cars: [arriving(5, r)], pct: -0.00004 })],
         ["the entry clearly past the line", (r) => tel({ cars: [arriving(5, r)], pct: 1.5 })],
       ];
 

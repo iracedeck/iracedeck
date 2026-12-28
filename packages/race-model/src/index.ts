@@ -45,6 +45,7 @@ export {
   resolveClassNeighbors,
   type StandingsNeighbors,
 } from "./gap-utils.js";
+export { lapPosition } from "./lap-position.js";
 export {
   createLapRateChain,
   type LapRateChain,
@@ -73,3 +74,4 @@ export {
   readRoadGap,
   type RoadGapCar,
 } from "./pair-gap.js";
+export type { RaceMoment } from "./race-moment.js";
