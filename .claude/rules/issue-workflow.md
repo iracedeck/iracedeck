@@ -15,7 +15,7 @@ In the agent team (#1520) the PO (`/po`) runs steps 1–2 and is the only team s
 | 5   | `install` → `build` → `typecheck` → `format` → `lint` → `test`, by hand | all green | `build-and-commit.md` |
 | 6   | Document it: the website and a changelog fragment, in the same PR | required if user-facing | `website` skill |
 | 7   | Run the code review, the second read where it applies, then the CodeRabbit CLI | — | `review-process` skill |
-| 8   | Manual testing | **blocks the PR** | `issue-lead` skill |
+| 8   | Manual testing | **blocks the PR**; who tests a Work Item: *Epics* below | `issue-lead` skill |
 | 9   | Push, open the PR | — | `issue-lead` skill |
 | 10  | Babysit the review | every thread answered | `issue-lead` skill |
 | 11  | Merge | approved (a `no-coderabbit` PR: prose only) + checks green **at the current head** | `issue-lead` skill |
@@ -29,12 +29,12 @@ Cutting a release or back-merging a release branch is the `release` skill. How R
 These hold in every session, and in a cloud thread no hook stops you.
 
 - **Never relink, link or unlink a deck host on your own**, not even back to `master` (Niklas, 2026-09-25), and never restart, stop or start one without his go in chat. Leave the link and its worktree as they are and tell him.
-- **Never push code to `master` or merge outside the gate.** Work reaches it through an approved PR whose checks are green at the current head, or a prose-only `no-coderabbit` PR. Direct work on `master` happens only when Niklas states it himself.
+- **Never push code to `master` or merge outside the gate.** Work reaches it through an approved PR whose checks are green at the current head, or a prose-only `no-coderabbit` PR, which needs no approval but the same green checks. Direct work on `master` happens only when Niklas states it himself.
 - **Never merge from a review step.** A review reports only: it never runs with `--fix`, never edits, never merges.
 - **Never file an issue without Niklas's approval**; his own request for it is the approval. A milestone or an assignee is never set at filing, only when work starts.
 - **Never push a tag or cut a release** without his word: a tag cuts a release.
 - **Never generate or regenerate a voice clip** before he approves its text, since generating costs ElevenLabs credit, and never commit a clip or icon design before he approves it on a review page.
-- **Never open a PR before the manual test has passed.** Niklas tests what he sees or hears; dev tooling is tested for real by an agent. Text a user reads is shown to him in full instead; rule and `CLAUDE.md` prose needs no approval.
+- **Never open a PR before the manual test has passed.** Niklas tests what he sees or hears; dev tooling is tested for real by an agent, and an epic's groundwork and flagged slices as *Epics* says. Text a user reads is shown to him in full instead; rule and `CLAUDE.md` prose needs no approval.
 - **Never act on a red `master` yourself.** Report it; Niklas decides.
 - **Never let an agent's finding be declined by the code's author alone** (#1528): a fresh judge rules on it (`review-process` skill).
 - **Never offer Niklas a cheaper, worse option.** Build the thorough one and report what it cost.

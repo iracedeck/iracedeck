@@ -229,7 +229,7 @@ const LAST_COMMAND = new RegExp(String.raw`(?:[^\n;&|()\x60]|${CLOBBER_BAR})*$`)
 const OWN_END = new RegExp(String.raw`[;&\n()\x60]|${BAR}`);
 /** A code-review invocation, by its name or its alias `/review`, carrying `--fix`, its arguments read past a `>|` redirection (#1821). */
 const CODE_REVIEW_FIX = new RegExp(
-  String.raw`(?:code-review|(?<![\w./-])/review\b)(?:[^\n|;&]|${CLOBBER_BAR})*--fix\b`,
+  String.raw`(?:code-review|(?<![\w./-])/review(?![\w./-]))(?:[^\n|;&]|${CLOBBER_BAR})*--fix\b`,
 );
 /**
  * A `gh run list` with a `--commit`, its arguments read past a `>|` redirection

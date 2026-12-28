@@ -49,7 +49,7 @@ git worktree add ../ir-<n> <the thread's branch>
 cd ../ir-<n>
 ```
 
-Stay in the tree from then on: reading a file there with the Read tool loads its rules.
+Stay in the tree from then on: reading a file there with the Read tool loads its rules, although the session started in the main checkout (seen 2026-12-28 on Claude Code 2.1.358; on the PC, on 2.1.303, it does not, so there a session starts in the tree).
 
 One issue per thread and branch. Merge `origin/master` in or rebase onto it first if the branch is behind. Then `pnpm install` and `pnpm build` in the tree. Set the assignee: `gh api repos/iracedeck/iracedeck/issues/<n>/assignees -f "assignees[]=niklam"`.
 

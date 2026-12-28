@@ -238,6 +238,8 @@ describe("code review", () => {
   it("refuses --fix on the alias, not on a path that ends in it", () => {
     expect(deny(`claude -p "/review high x --fix"`)).toMatch(/--fix/);
     passes("node tools/review --fix");
+    passes("node /review/report.mjs --fix");
+    passes("node /review-helper.mjs --fix");
   });
 });
 
