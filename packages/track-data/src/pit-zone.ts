@@ -200,7 +200,8 @@ export type PitZoneFoldResult =
   { accepted: true; section: PitZoneSection } | { accepted: false; reason: "invalid" | "duplicate" | "stale" };
 
 /**
- * Add one clip to a section: the only way a clip enters one. A clip that adds
+ * Add one clip to a section: this and {@link foldPitZoneClips} are the only way
+ * a clip enters one. A clip that adds
  * nothing to one already there ({@link isDuplicatePitZoneClip}) and one older
  * than all of a full list change nothing, so folding a clip twice is safe,
  * which the store's merge on write rests on. The section is never mutated.
@@ -212,12 +213,32 @@ export function foldPitZoneClip(section: PitZoneSection, clip: PitZoneClip): Pit
     return { accepted: false, reason: "duplicate" };
   }
 
-  const added = { ...clip };
-  const clips = orderAndTrim([...section.clips, added]);
+  const folded = foldPitZoneClips(section, [clip]);
 
-  return clips.includes(added)
-    ? { accepted: true, section: { ...section, clips } }
-    : { accepted: false, reason: "stale" };
+  return folded.added.length > 0 ? { accepted: true, section: folded.section } : { accepted: false, reason: "stale" };
+}
+
+/**
+ * Fold several clips in at once, and answer the ones taken: what a merge uses.
+ * One by one, the two of a pair ({@link orderAndTrim}) would each be refused by
+ * a full list before the other is there. The very section when none is taken.
+ */
+export function foldPitZoneClips(
+  section: PitZoneSection,
+  clips: readonly PitZoneClip[],
+): { section: PitZoneSection; added: PitZoneClip[] } {
+  const fresh: PitZoneClip[] = [];
+
+  for (const clip of clips) {
+    if (isPitZoneClip(clip) && ![...section.clips, ...fresh].some((stored) => isDuplicatePitZoneClip(stored, clip))) {
+      fresh.push({ ...clip });
+    }
+  }
+
+  const kept = orderAndTrim([...section.clips, ...fresh]);
+  const added = fresh.filter((clip) => kept.includes(clip));
+
+  return added.length > 0 ? { section: { ...section, clips: kept }, added } : { section, added };
 }
 
 /** Whether two clips by the player are of two laps: other numbers, or the same ones too far apart ({@link PIT_ZONE_SAME_LAP_MS}). */
@@ -248,7 +269,11 @@ export function isPitZoneClipped(section: PitZoneSection, now: number): boolean 
   );
   const player = recent.filter((clip) => clip.by === "player");
   const others = recent.filter((clip) => clip.by === "other");
-  const laps = player.filter((clip, at) => player.slice(0, at).every((earlier) => areTwoLaps(earlier, clip)));
+  // Against the laps already told apart, not every clip: one between two laps must not hide the second.
+  const laps = player.reduce<PitZoneClip[]>(
+    (told, clip) => (told.every((lap) => areTwoLaps(lap, clip)) ? [...told, clip] : told),
+    [],
+  );
 
   return (
     laps.length >= PIT_ZONE_KNOWN_PLAYER_LAPS ||

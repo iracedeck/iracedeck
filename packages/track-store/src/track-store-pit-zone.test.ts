@@ -317,3 +317,32 @@ it("clips a wrong clock dated ahead don't keep a real one out of a full list", (
   later.flushSync();
   expect((JSON.parse(readFileSync(file, "utf8")) as TrackFile).pitZone?.clips).toEqual([clip(1)]);
 });
+
+it("an own clip stays while the file's section needs it, though newer ones of its own would push it out", () => {
+  const rival = (carIdx: number, subSessionId: number, minutes: number): PitZoneClip =>
+    clip(1, { by: "other", carIdx, subSessionId, at: new Date(T0 + minutes * 60_000).toISOString() });
+  const [fromFile, partner] = [rival(3, 900, 0), rival(5, 900, 1)];
+  const singles = [2, 3, 4, 5, 6].map((minutes) => rival(7, 900 + minutes, minutes));
+  const first = makeStore();
+
+  first.recordPitZoneClip({ track: TRACK, clip: fromFile });
+  first.flushSync();
+
+  const before = readFileSync(file, "utf8");
+  const store = makeStore();
+
+  store.loadPitZone(TRACK);
+
+  for (const seen of [partner, ...singles]) store.recordPitZoneClip({ track: TRACK, clip: seen });
+
+  store.flushSync();
+  // The file as if none of it had been written, and one more clip.
+  writeFileSync(file, before);
+  store.recordPitZoneClip({ track: TRACK, clip: rival(7, 950, 7) });
+  store.flushSync();
+
+  const clips = (JSON.parse(readFileSync(file, "utf8")) as TrackFile).pitZone?.clips;
+
+  expect(clips).toEqual(expect.arrayContaining([fromFile, partner]));
+  expect(clips).toHaveLength(5);
+});

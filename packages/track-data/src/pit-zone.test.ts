@@ -5,6 +5,7 @@ import {
   createPitZoneSection,
   dropPitZoneClipsAhead,
   foldPitZoneClip,
+  foldPitZoneClips,
   isNewerPitZoneSection,
   isPitZoneClipped,
   normalizePitZoneSection,
@@ -63,6 +64,11 @@ describe("isPitZoneClipped", () => {
       "the player twice on one lap",
       [clip(), clip({ at: T0 + PIT_ZONE_DUPLICATE_WINDOW_MS })],
       false,
+    ],
+    [
+      "the player on one lap number three times, the ends a lap apart",
+      [clip(), clip({ at: T0 + 50_000 }), clip({ at: T0 + 100_000 })],
+      true,
     ],
     [
       "the player on lap 3 of two offline sessions an hour apart",
@@ -132,6 +138,21 @@ describe("foldPitZoneClip", () => {
     const partner = { ...last, carIdx: 9 };
 
     expect(sectionOf(...pair, ...singles, partner).clips).toEqual([pair[1], ...singles.slice(2), partner]);
+  });
+
+  it("a merge takes a pair into a full list of single cars, which would refuse each alone", () => {
+    const pair = [other(3), other(5, { at: T0 + 1 })];
+    const singles = Array.from({ length: PIT_ZONE_CLIPS_CAP }, (_, i) =>
+      other(7, { subSessionId: 901 + i, at: T0 + (i + 1) * DAY }),
+    );
+    const full = sectionOf(...singles);
+
+    expect(foldPitZoneClip(full, pair[0]!)).toMatchObject({ reason: "stale" });
+    expect(foldPitZoneClips(full, pair)).toMatchObject({
+      section: { clips: [...pair, ...singles.slice(2)] },
+      added: pair,
+    });
+    expect(foldPitZoneClips(full, singles).section).toBe(full);
   });
 
   it("counts no clip a wrong clock dated ahead, and drops it", () => {

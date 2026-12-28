@@ -128,6 +128,7 @@ export {
   createPitZoneSection,
   dropPitZoneClipsAhead,
   foldPitZoneClip,
+  foldPitZoneClips,
   isDuplicatePitZoneClip,
   isNewerPitZoneSection,
   isPitZoneClip,

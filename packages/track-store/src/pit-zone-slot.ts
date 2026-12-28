@@ -5,6 +5,8 @@ import {
   createPitZoneSection,
   dropPitZoneClipsAhead,
   foldPitZoneClip,
+  foldPitZoneClips,
+  isDuplicatePitZoneClip,
   type PitLaneTrackIdentity,
   type PitZoneClip,
   type PitZoneSection,
@@ -15,17 +17,16 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
   /** The file's section at the session's track length plus this process's clips. */
   private section: PitZoneSection;
   /**
-   * This process's own clips, all of the session's track length. Kept as a
-   * section, since one its fold evicts could not re-enter the file's either.
+   * This process's own clips, all of the session's track length, as long as
+   * {@link section} keeps them: it alone sees a pair whose other car is the file's.
    */
-  private own: PitZoneSection;
+  private own: PitZoneClip[] = [];
 
   constructor(
     private identity: PitLaneTrackIdentity,
     private readonly now: () => Date,
   ) {
     this.section = createPitZoneSection(identity.trackLength);
-    this.own = createPitZoneSection(identity.trackLength);
   }
 
   /** A copy of the section in memory, or `null` when it holds no clip. */
@@ -42,9 +43,9 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
 
     this.section = result.section;
 
-    const own = foldPitZoneClip(dropPitZoneClipsAhead(this.own, now), clip);
-
-    if (own.accepted) this.own = own.section;
+    this.own = [...this.own, clip].filter((own) =>
+      result.section.clips.some((kept) => isDuplicatePitZoneClip(kept, own)),
+    );
 
     return null;
   }
@@ -55,7 +56,7 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
       // An unsaved one goes with them. Left dirty, the slot would empty the
       // stored section on the next save, with no clip of its own.
       this.dirty = false;
-      this.own = createPitZoneSection(track.trackLength);
+      this.own = [];
     }
 
     this.identity = track;
@@ -74,7 +75,7 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
 
     if (!this.dirty && stored !== undefined && stored.trackLength !== trackLength) {
       // With no clip of its own there is nothing to hold back.
-      if (this.own.clips.length === 0) return { section: stored, missing: 0 };
+      if (this.own.length === 0) return { section: stored, missing: 0 };
 
       return {
         held: {
@@ -92,21 +93,12 @@ export class PitZoneSlot implements SectionSlot<PitLaneTrackIdentity, PitZoneSec
 
   /** `stored` brought to the session's track length and rid of clips a wrong clock dated ahead, with this process's own clips folded in. */
   private mergeOwn(stored: PitZoneSection | undefined): { section: PitZoneSection; missing: number } {
-    let section = dropPitZoneClipsAhead(
+    const base = dropPitZoneClipsAhead(
       applyPitZoneTrackLength(stored, this.identity.trackLength),
       this.now().getTime(),
     );
-    let missing = 0;
+    const { section, added } = foldPitZoneClips(base, this.own);
 
-    for (const clip of this.own.clips) {
-      const result = foldPitZoneClip(section, clip);
-
-      if (result.accepted) {
-        section = result.section;
-        missing++;
-      }
-    }
-
-    return { section, missing };
+    return { section, missing: added.length };
   }
 }

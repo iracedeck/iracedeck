@@ -12,7 +12,7 @@ The translator (`sim-events-iracing`) folds each accepted pit-lane edge with tra
 - `pit-lane-slot.ts`, `fuel-slot.ts`, `pit-zone-slot.ts` — one slot per section per track (`SectionSlot`): this process's own records, the section in memory, and how the two merge. A further section is a slot, its entry in `TRACK_FILE_DESCRIPTION.sections` and its line in `TrackFileSections` and `TrackSlots`; one without the others does not compile.
 - `track-store.ts` — `createTrackStore` and `initializeTrackStore` (`_resetTrackStore` for tests): the names and payloads the plugin uses, over the engine. `initializeTrackStore` only guards against a second store in the process (two would share the pid in their temp-file names and each re-fold only its own samples); there is deliberately no getter. The plugin threads the handle it returns, and consumers read the translator, never the store or the file (spec decision 4), which a global getter would invite. The `io` and `pid` options exist so tests can fail, count or interleave file operations and run two stores as two processes on one folder.
 
-Never reimplement the fold, the median or the rebuild here: a sample enters a record only through `foldSample`, a lap only through `foldFuelLap` and a clip only through `foldPitZoneClip`, so the store and the translator always agree.
+Never reimplement the fold, the median or the rebuild here: a sample enters a record only through `foldSample`, a lap only through `foldFuelLap` and a clip only through `foldPitZoneClip` and `foldPitZoneClips`, so the store and the translator always agree.
 
 ## One folder for every deck host, and why merging is safe
 

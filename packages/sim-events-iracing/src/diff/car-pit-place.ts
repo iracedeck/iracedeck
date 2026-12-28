@@ -257,6 +257,9 @@ export function stepCarPitPlaces(
         else if (episode !== null && place !== null) place = "circuit";
       }
 
+      // Read ahead of every write, so that a throw leaves the car's baseline for the next tick.
+      const lap = laps?.[carIdx];
+
       current[carIdx] = place;
       // A `NotInWorld` tick keeps the last in-world place; any other surface,
       // an unreadable one included (which clears it), replaces it.
@@ -276,8 +279,6 @@ export function stepCarPitPlaces(
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 
       if (clippedZone && !onFirstLap[carIdx] && !justRejoined(rejoined[carIdx], clock)) {
-        const lap = laps?.[carIdx];
-
         leftZone[carIdx] = { ...clock, lap: Number.isSafeInteger(lap) ? (lap as number) : null, at: now };
       }
       // In the pits after all, so it wavered over the zone's edge on its way in,

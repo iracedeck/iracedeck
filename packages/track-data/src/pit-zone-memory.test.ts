@@ -147,6 +147,14 @@ describe("loadPitZoneMemory (#2067)", () => {
     expect(memory).toMatchObject({ clipped: false, rivals: [], section: { clips: [] } });
   });
 
+  it("keeps what it settled when only the track's version changes", () => {
+    const memory = loaded();
+
+    recordPitZoneClips(memory, [player(1)], "unknown");
+    loadPitZoneMemory(memory, { ...TRACK, trackVersion: "2026.12.28" }, null, T0);
+    expect(memory.clipped).toBe(true);
+  });
+
   it("reads nothing from a section of another length", () => {
     const memory = loaded(() => ({ ...stored(player(3), player(4)), trackLength: "2.70 km" }));
 

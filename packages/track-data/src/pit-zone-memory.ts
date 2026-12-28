@@ -36,6 +36,7 @@ import {
   createPitZoneSection,
   dropPitZoneClipsAhead,
   foldPitZoneClip,
+  foldPitZoneClips,
   isPitZoneClipped,
   normalizePitZoneSection,
   type PitZoneClip,
@@ -112,8 +113,7 @@ export function loadPitZoneMemory(
 ): PitZoneLoad {
   if (track === null) return KEPT;
 
-  const same =
-    memory.track !== null && (memory.track === track || pitLaneTrackKey(memory.track) === pitLaneTrackKey(track));
+  const same = memory.track !== null && isSameZone(memory.track, track);
 
   if (same) {
     memory.track = track;
@@ -145,17 +145,11 @@ export function loadPitZoneMemory(
     return { kind: "unavailable", attempt: memory.retry.attempts, retryInMs: memory.retry.delayMs };
   }
 
-  let section = dropPitZoneClipsAhead(
+  const read = dropPitZoneClipsAhead(
     applyPitZoneTrackLength(normalizePitZoneSection(answer) ?? undefined, track.trackLength),
     now,
   );
-  const stored = section.clips.length;
-
-  for (const clip of memory.section?.clips ?? []) {
-    const result = foldPitZoneClip(section, clip);
-
-    if (result.accepted) section = result.section;
-  }
+  const { section } = foldPitZoneClips(read, memory.section?.clips ?? []);
 
   memory.section = section;
 
@@ -163,7 +157,12 @@ export function loadPitZoneMemory(
 
   if (known) settle(memory);
 
-  return { kind: "loaded", clips: stored, known };
+  return { kind: "loaded", clips: read.clips.length, known };
+}
+
+/** Whether two identities have one approach zone: all but the track's version, which moves on any update of the sim. */
+function isSameZone(a: PitLaneTrackIdentity, b: PitLaneTrackIdentity): boolean {
+  return a === b || pitLaneTrackKey({ ...a, trackVersion: null }) === pitLaneTrackKey({ ...b, trackVersion: null });
 }
 
 /** The question is answered for this track, until the disconnect. */
