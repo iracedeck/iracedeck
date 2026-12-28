@@ -1075,7 +1075,7 @@ Under **Closing Cars**, four opt-ins are enabled by default (see [Closing cars (
 - **Safety rating readout** (`calloutEnabledClosingCarReadout`) — the line for a driver with a safety rating of 1.95 or more.
 - **Low safety rating warning** (`calloutEnabledClosingCarWarning`) — the line with a warning, for a driver below 1.95.
 - **Add the driver's iRating** (`calloutEnabledClosingCarIrating`) — the iRating at the end of either line.
-- **Slower or faster class ahead** (`calloutEnabledClosingCarClassAhead`) — whether a car of another class that you are catching is slower or faster, in either line or by itself. Off, those cars are announced as *"Car ahead"*.
+- **Slower or faster class ahead** (`calloutEnabledClosingCarClassAhead`) — whether a car of another class that you are catching is slower or faster, in either line or by itself. Off, such a car is *"Car ahead"* in its rating line, and a driver with no rating, such as an AI driver, is not announced.
 
 Under **Spotter**, two callouts are toggleable, both enabled by default (see [Spotter (side-awareness calls)](#spotter-side-awareness-calls) above for the full behavior):
 
