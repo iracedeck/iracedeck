@@ -116,3 +116,19 @@ export function forwardDistanceMeters(from: number, to: number, trackLengthMeter
 
   return (delta < 0 ? delta + 1 : delta) * trackLengthMeters;
 }
+
+/** Far more than a parked car's place wavers, and far less than a pace car's roll-out covers: 5 m on a 5 km lap. */
+const PARKED_PLACE_TOLERANCE = 0.001;
+
+/**
+ * Whether a car that may have been parked is somewhere else round the lap than
+ * it was, both places in `[0, 1)`; an unknown one is no evidence that it moved.
+ * It tells a pace car that came out unseen from one that waits parked on the track.
+ */
+export function hasDrivenOff(was: number | null, is: number | null): boolean {
+  if (was === null || is === null) return false;
+
+  const apart = Math.abs(is - was);
+
+  return Math.min(apart, 1 - apart) > PARKED_PLACE_TOLERANCE;
+}

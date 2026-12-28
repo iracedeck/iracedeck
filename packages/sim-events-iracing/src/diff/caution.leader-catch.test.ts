@@ -309,7 +309,12 @@ describe("the leader catching the pace car (issue #1170)", () => {
       const s = setup();
 
       s.run({ gaps: FAR });
-      s.state.cautionPaceCarSurface = { carIdx: PACE, surface: TrkLoc.OnTrack, place: PACE_CAR_PLACE - 0.01 };
+      s.state.cautionPaceCarSurface = {
+        carIdx: PACE,
+        surface: TrkLoc.OnTrack,
+        place: PACE_CAR_PLACE - 0.01,
+        isStale: false,
+      };
       lookAway(s);
       s.run({ gaps: FAR });
       s.run({ gaps: NEAR });
@@ -328,15 +333,34 @@ describe("the leader catching the pace car (issue #1170)", () => {
       expect(s.catches()).toHaveLength(2);
     });
 
-    it("does not report the pace car's move late when the first tick back cannot read it", () => {
+    it("still comes, and reports no late move, when the first ticks back cannot read the pace car", () => {
       const s = setup();
 
       s.run({ flags: RACING, paceCar: TrkLoc.AproachingPits, gaps: FAR });
       lookAway(s);
       s.run({ gaps: FAR }, undefined, undefined, null);
+      s.run({ gaps: FAR }, undefined, undefined, null);
       s.run({ gaps: FAR });
-
       expect(s.names()).toEqual([]);
+      s.run({ gaps: NEAR });
+      expect(s.names()).toEqual(["caution.leaderCaughtPaceCar"]);
+
+      // Only that one comparison is with the past: the next move is news again.
+      s.run({ paceCar: TrkLoc.AproachingPits, gaps: FAR });
+      expect(s.names()).toEqual(["caution.leaderCaughtPaceCar", "paceCar.off"]);
+    });
+
+    it("comes in a second caution when the tick that finds the first one's pace car gone is not the first back", () => {
+      const s = deployed();
+
+      s.run({ gaps: NEAR });
+      lookAway(s);
+      s.run({ gaps: FAR }, undefined, undefined, null);
+      s.run({ paceCar: TrkLoc.AproachingPits, gaps: FAR });
+      s.run({ gaps: FAR });
+      s.run({ gaps: NEAR });
+
+      expect(s.catches()).toHaveLength(2);
     });
   });
 });

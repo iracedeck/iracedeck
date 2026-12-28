@@ -33,6 +33,8 @@ export type LeaderCatchContext = {
   paceCarIdx: number | null;
   /** The move the pace car's own diff saw this tick. */
   paceCarMove: LeaderCatchWindowInput["paceCarMove"];
+  /** That move was made during a replay glance, whichever tick found it. */
+  isMoveUnseen: boolean;
   /** The race leader, resolved only on a tick that measures; null = unknown. */
   resolveLeaderIdx: () => number | null;
   sessionInfo: Record<string, unknown> | null;
@@ -56,12 +58,12 @@ export function readLeaderCaughtPaceCar(
   telemetry: TelemetryData,
   context: LeaderCatchContext,
 ): SimEventOf<"caution.leaderCaughtPaceCar">["data"] | null {
-  const { phase, seeding, paceCarIdx, paceCarMove, sessionInfo, trackLengthMeters } = context;
+  const { phase, seeding, paceCarIdx, paceCarMove, isMoveUnseen, sessionInfo, trackLengthMeters } = context;
   const flags = telemetry.SessionFlags ?? 0;
 
   // The pace car leaves the track only once a caution is over, so one that left
   // during a replay glance means the catch remembered is an earlier caution's.
-  if (seeding && paceCarMove === "off") Object.assign(leaderCatch, createLeaderCatchState());
+  if (isMoveUnseen && paceCarMove === "off") Object.assign(leaderCatch, createLeaderCatchState());
 
   // The seed starts no phase, so a caution thrown during the glance is read off
   // the flag here: the tick that starts its phase no longer sees the pace car's move.

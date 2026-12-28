@@ -191,7 +191,7 @@
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { carLapPosition, Flags, hasFlag, type TelemetryData } from "@iracedeck/iracing-sdk";
-import type { LeaderCatchWindowInput } from "@iracedeck/race-model";
+import { hasDrivenOff, type LeaderCatchWindowInput } from "@iracedeck/race-model";
 
 import type { TranslatorState } from "../state.js";
 import { isOvalTrack } from "../track-type.js";
@@ -982,7 +982,8 @@ function resolveLeaderLapCompleted(
  * else: on a road course it waits parked where it reads `OnTrack`, and the
  * few seconds its roll-out reads otherwise fit inside a glance.
  *
- * @returns the move it saw, for {@link readLeaderCaughtPaceCar}, so the two never read it twice
+ * @returns the move it saw, for {@link readLeaderCaughtPaceCar}, so the two never read it twice, and
+ *   whether it was made out of sight, during a glance
  */
 function diffPaceCar(
   state: TranslatorState,
@@ -990,7 +991,7 @@ function diffPaceCar(
   seeding: boolean,
   paceCarIdx: number | null,
   emit: EmitFn<(typeof CAUTION_EVENTS)[number]>,
-): LeaderCatchWindowInput["paceCarMove"] {
+): { move: LeaderCatchWindowInput["paceCarMove"]; isUnseen: boolean } {
   const surfaces = telemetry.CarIdxTrackSurface;
   const surface = paceCarIdx !== null && Array.isArray(surfaces) ? surfaces[paceCarIdx] : undefined;
 
@@ -999,53 +1000,43 @@ function diffPaceCar(
   // kept through it, so a transition that straddles the gap is still an edge
   // on the next tick that can read; writing `null` here instead would turn
   // that tick into a fresh seed and swallow "Pace car's out" for good.
-  // The seed is the exception: with no reading on the first tick back, a later
-  // one would report a move from before it as news.
+  // On the seed it is also marked stale: the next tick that can read still
+  // compares with a reading from before the glance, so a move it finds is no
+  // news either.
   if (surface === undefined || paceCarIdx === null) {
-    if (seeding) state.cautionPaceCarSurface = null;
+    if (seeding && state.cautionPaceCarSurface !== null) state.cautionPaceCarSurface.isStale = true;
 
-    return null;
+    return { move: null, isUnseen: false };
   }
 
   // Another pace car's surface is no baseline for this one's.
   const last = state.cautionPaceCarSurface?.carIdx === paceCarIdx ? state.cautionPaceCarSurface : null;
   const place = carLapPosition(telemetry, paceCarIdx);
 
-  state.cautionPaceCarSurface = { carIdx: paceCarIdx, surface, place };
+  state.cautionPaceCarSurface = { carIdx: paceCarIdx, surface, place, isStale: false };
 
-  if (last === null) return null;
+  if (last === null) return { move: null, isUnseen: false };
 
   const was = last.surface;
+  const isUnseen = seeding || last.isStale;
 
   // The pace car is on the road when its surface is a track surface rather
   // than a pit one — the test the catch-up measurement stands down on too.
   if (!isRacingSurface(was) && isRacingSurface(surface)) {
-    if (!seeding) emit({ event: "paceCar.deployed", data: {} });
+    if (!isUnseen) emit({ event: "paceCar.deployed", data: {} });
 
-    return "deployed";
+    return { move: "deployed", isUnseen };
   }
 
   if (isRacingSurface(was) && !isRacingSurface(surface)) {
-    if (!seeding) emit({ event: "paceCar.off", data: {} });
+    if (!isUnseen) emit({ event: "paceCar.off", data: {} });
 
-    return "off";
+    return { move: "off", isUnseen };
   }
 
-  if (seeding && isRacingSurface(surface) && hasDrivenOff(last.place, place)) return "deployed";
+  if (isUnseen && isRacingSurface(surface) && hasDrivenOff(last.place, place)) return { move: "deployed", isUnseen };
 
-  return null;
-}
-
-/** Far more than a parked car's place wavers, and far less than the pace car's roll-out covers: 5 m on a 5 km lap. */
-const PARKED_PLACE_TOLERANCE = 0.001;
-
-/** Whether a car is somewhere else round the lap than it was; an unknown place is no evidence that it moved. */
-function hasDrivenOff(was: number | null, is: number | null): boolean {
-  if (was === null || is === null) return false;
-
-  const apart = Math.abs(is - was);
-
-  return Math.min(apart, 1 - apart) > PARKED_PLACE_TOLERANCE;
+  return { move: null, isUnseen };
 }
 
 /**
@@ -1455,7 +1446,7 @@ export function diffCaution(
 
   // The player's own at a start behind several (`diff/start-pace-car.ts`).
   const paceCarIdx = startPaceCarIdx ?? resolvePaceCarIdx(sessionInfo);
-  const paceCarMove = diffPaceCar(state, telemetry, seeding, paceCarIdx, emit);
+  const paceCar = diffPaceCar(state, telemetry, seeding, paceCarIdx, emit);
 
   diffCautionEpisode(state, telemetry, sessionInfo, canonicalPositions, seeding, emit, now, trackLengthMeters);
 
@@ -1464,7 +1455,8 @@ export function diffCaution(
     phase: state.cautionPhase,
     seeding,
     paceCarIdx,
-    paceCarMove,
+    paceCarMove: paceCar.move,
+    isMoveUnseen: paceCar.isUnseen,
     resolveLeaderIdx: () => resolveLeaderIdx(telemetry, canonicalPositions),
     sessionInfo,
     trackLengthMeters,

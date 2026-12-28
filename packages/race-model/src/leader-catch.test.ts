@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createLeaderCatchState,
   forwardDistanceMeters,
+  hasDrivenOff,
   LEADER_CATCH_DISTANCE_M,
   type LeaderCatchPositions,
   type LeaderCatchState,
@@ -149,5 +150,18 @@ describe("whether the player is at the front", () => {
     ["nowhere that can be read", { player: null }, false],
   ])("a player who is %s", (_, player, isPlayerAtFront) => {
     expect(readLeaderCatch(armed(), positions(100, player))).toEqual({ isPlayerAtFront });
+  });
+});
+
+describe("whether a parked car has driven off", () => {
+  it.each([
+    ["one that wavers in place", 0.4, 0.4004, false],
+    ["one that wavers across the line", 0.9998, 0.0002, false],
+    ["one that is further round the lap", 0.4, 0.402, true],
+    ["one that drove off across the line", 0.999, 0.002, true],
+    ["one that had no place", null, 0.4, false],
+    ["one that has no place now", 0.4, null, false],
+  ])("%s", (_, was, is, expected) => {
+    expect(hasDrivenOff(was, is)).toBe(expected);
   });
 });

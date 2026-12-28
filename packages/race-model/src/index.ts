@@ -57,6 +57,7 @@ export {
 export {
   createLeaderCatchState,
   forwardDistanceMeters,
+  hasDrivenOff,
   LEADER_CATCH_DISTANCE_M,
   type LeaderCatch,
   type LeaderCatchPositions,
