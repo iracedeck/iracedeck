@@ -517,7 +517,7 @@ describe("BindingDispatcher", () => {
           return stalledStart.promise;
         });
 
-        const holds: Promise<void>[] = [];
+        const holds: Promise<boolean>[] = [];
 
         for (let i = 0; i < 3; i += 1) {
           holds.push(getBindingDispatcher().hold("ctx", "a"));
@@ -635,6 +635,55 @@ describe("BindingDispatcher", () => {
   describe("hold", () => {
     beforeEach(() => {
       initializeBindingDispatcher(mockLogger);
+    });
+
+    describe("a press no longer wanted when its turn comes", () => {
+      it("is not sent to a role that was busy, tapped or held", async () => {
+        mockGetGlobalSettings.mockReturnValue({ a: JSON.stringify({ type: "simhub", role: "R" }) });
+        const stalledStart = Promise.withResolvers<boolean>();
+        mockStartRole.mockReturnValueOnce(stalledStart.promise);
+        let isWanted = true;
+
+        const first = getBindingDispatcher().tap("a");
+        const tapped = getBindingDispatcher().tap("a", () => isWanted);
+        const held = getBindingDispatcher().hold("ctx-1", "a", () => isWanted);
+
+        isWanted = false;
+        stalledStart.resolve(true);
+
+        expect(await Promise.all([first, tapped, held])).toEqual([true, false, false]);
+        expect(mockStartRole).toHaveBeenCalledTimes(1);
+      });
+
+      it("is not sent to the keyboard", async () => {
+        mockGetGlobalSettings.mockReturnValue({ a: JSON.stringify({ key: "a", modifiers: [], code: "KeyA" }) });
+
+        expect(await getBindingDispatcher().tap("a", () => false)).toBe(false);
+        expect(await getBindingDispatcher().hold("ctx-1", "a", () => false)).toBe(false);
+        expect(mockSendKeyCombination).not.toHaveBeenCalled();
+        expect(mockPressKeyCombination).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("what it answers", () => {
+      it.each([
+        ["a key that went down", { key: "a", modifiers: [], code: "KeyA" }, true, true],
+        ["a key the keyboard refused", { key: "a", modifiers: [], code: "KeyA" }, false, false],
+        ["a role that started", { type: "simhub", role: "R" }, true, true],
+        ["a role that did not start", { type: "simhub", role: "R" }, false, false],
+      ])("says whether the press went out: %s", async (_case, binding, goesOut, expected) => {
+        mockGetGlobalSettings.mockReturnValue({ myKey: JSON.stringify(binding) });
+        mockPressKeyCombination.mockResolvedValue(goesOut);
+        mockStartRole.mockResolvedValue(goesOut);
+
+        expect(await getBindingDispatcher().hold("ctx-1", "myKey")).toBe(expected);
+      });
+
+      it("is no for nothing bound", async () => {
+        mockGetGlobalSettings.mockReturnValue({});
+
+        expect(await getBindingDispatcher().hold("ctx-1", "myKey")).toBe(false);
+      });
     });
 
     describe("keyboard bindings", () => {

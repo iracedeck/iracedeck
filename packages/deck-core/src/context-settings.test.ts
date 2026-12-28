@@ -1810,8 +1810,11 @@ describe("ContextSettings", () => {
         const around: unknown[] = [];
         const disappear = vi.spyOn(host.settings, "disappear").mockImplementation((ev) => {
           around.push(host.settings.get("ctx"));
-          original(ev);
+          const taken = original(ev);
+
           around.push(host.settings.get("ctx"));
+
+          return taken;
         });
         const appear = vi.spyOn(host.settings, "appear");
 
@@ -1841,8 +1844,11 @@ describe("ContextSettings", () => {
         const afterDisappear: unknown[] = [];
 
         vi.spyOn(host.settings, "disappear").mockImplementation((ev) => {
-          original(ev);
+          const taken = original(ev);
+
           afterDisappear.push(host.settings.get("ctx"));
+
+          return taken;
         });
 
         host.appear("ctx", { mode: "one" });

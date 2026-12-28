@@ -44,13 +44,14 @@ import {
   adjustStyleSettingsFields,
   freshKeyStyleFields,
   hasPairedValueSource,
-  pairedKeyNeedsTelemetry,
+  pairedKeyShowsValue,
   renderPairedIconOrNull,
-  telemetryMemoValue,
+  shownValueOf,
 } from "../../shared/adjust-styles.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
@@ -206,7 +207,7 @@ export function generateSetupHybridSvg(settings: SetupHybridSettings, bindingMis
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      telemetry: null,
+      value: null,
       colorSourceSvg: mgukRegenGainIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -310,7 +311,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
     this.sdkController.subscribe(ev.action.id, (telemetry) => {
       const stored = this.activeContexts.get(ev.action.id);
 
-      if (stored && (isViewSetting(stored.setting) || pairedKeyNeedsTelemetry(stored))) {
+      if (stored && (isViewSetting(stored.setting) || pairedKeyShowsValue(stored))) {
         void this.updateDisplayFromTelemetry(ev.action.id, telemetry, stored);
       }
     });
@@ -567,7 +568,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
   ): Promise<void> {
     const svgDataUri = this.renderIcon(settings);
 
-    const memo = telemetryMemoValue(settings, this.sdkController.getCurrentTelemetry());
+    const memo = shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry()));
 
     if (memo !== null) {
       this.lastRenderedValue.set(ev.action.id, memo);
@@ -586,7 +587,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      telemetry: this.sdkController.getCurrentTelemetry(),
+      value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
       colorSourceSvg: mgukRegenGainIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -599,7 +600,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        telemetry: this.sdkController.getCurrentTelemetry(),
+        value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
         colorSourceSvg: mgukRegenGainIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,
@@ -616,7 +617,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
     telemetry: TelemetryData | null,
     settings: SetupHybridSettings,
   ): Promise<void> {
-    const memo = telemetryMemoValue(settings, telemetry);
+    const memo = shownValueOf(settings, readingOf(settings.setting, telemetry));
 
     if (memo === null) return;
 

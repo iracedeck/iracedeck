@@ -10,6 +10,10 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
+    "./intent-routes": {
+      "import": "./dist/intent-routes.js",
+      "types": "./dist/intent-routes.d.ts"
+    },
     "./testing": {
       "import": "./dist/testing.js",
       "types": "./dist/testing.d.ts"
@@ -28,7 +32,8 @@
     "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/replay-store": "workspace:*",
-    "@iracedeck/settings": "workspace:*"
+    "@iracedeck/settings": "workspace:*",
+    "@iracedeck/sim-contract": "workspace:*"
   },
   "devDependencies": {
     "@tsconfig/node22": "22.0.7",

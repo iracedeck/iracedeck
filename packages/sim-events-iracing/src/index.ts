@@ -265,3 +265,4 @@ export {
   TICK_ORDER,
   type TickStage,
 } from "./tick-order.js";
+export { createIracingStateSource } from "./state-source.js";

@@ -59,7 +59,9 @@ export interface IBindingDispatcher {
    *   was sent; SimHub: the role started, even if stopping it then failed);
    *   false when nothing is bound, SimHub is not initialized, or the send failed.
    */
-  tap(settingKey: string): Promise<boolean>;
+  // `isStillWanted` is asked right before the press goes out, which for a role
+  // may be after a wait.
+  tap(settingKey: string, isStillWanted?: () => boolean): Promise<boolean>;
 
   /**
    * Execute several bindings as ONE atomic key sequence (issue #818).
@@ -79,8 +81,11 @@ export interface IBindingDispatcher {
    */
   tapSequence(settingKeys: string[], holdMs?: number): Promise<boolean>;
 
-  /** Press and hold a binding from global settings. */
-  hold(actionId: string, settingKey: string): Promise<void>;
+  /**
+   * Press and hold a binding from global settings. `isStillWanted` as for
+   * {@link tap}; answers whether the press went out.
+   */
+  hold(actionId: string, settingKey: string, isStillWanted?: () => boolean): Promise<boolean>;
 
   /**
    * Release a previously held binding. Safe to call if nothing is held. A hold
@@ -153,14 +158,16 @@ class BindingDispatcher implements IBindingDispatcher {
    * @param settingKey - The global settings key (e.g., "blackBoxLapTiming")
    * @returns true when the press was dispatched, false otherwise
    */
-  async tap(settingKey: string): Promise<boolean> {
+  async tap(settingKey: string, isStillWanted: () => boolean = () => true): Promise<boolean> {
     const binding = this.resolveGlobalBinding(settingKey);
 
     if (!binding) return false;
 
     if (isSimHubBinding(binding)) {
-      return this.tapSimHub(binding.role);
+      return this.tapSimHub(binding.role, isStillWanted);
     }
+
+    if (!isStillWanted()) return false;
 
     return this.tapKeyboard(binding);
   }
@@ -208,8 +215,9 @@ class BindingDispatcher implements IBindingDispatcher {
    *
    * @param actionId - The action context ID (ev.action.id)
    * @param settingKey - The global settings key
+   * @returns Whether the press went out, whether or not it is still held
    */
-  async hold(actionId: string, settingKey: string): Promise<void> {
+  async hold(actionId: string, settingKey: string, isStillWanted: () => boolean = () => true): Promise<boolean> {
     // Registered before the first await, so the release this press's key-up
     // sends always finds this hold, never an earlier one (#1693).
     const previous = this.pendingHolds.get(actionId);
@@ -227,12 +235,14 @@ class BindingDispatcher implements IBindingDispatcher {
       // the old one must not stay held (would cause a stuck key/role).
       await this.releaseHeld(actionId);
 
-      await this.pressHold(actionId, settingKey, pending);
+      const isSent = await this.pressHold(actionId, settingKey, pending, isStillWanted);
 
       if (pending.released) {
         this.logger.debug("Hold was released while it was pressing; releasing it now");
         await this.releaseHeld(actionId);
       }
+
+      return isSent;
     } finally {
       if (this.pendingHolds.get(actionId) === pending) this.pendingHolds.delete(actionId);
 
@@ -240,11 +250,16 @@ class BindingDispatcher implements IBindingDispatcher {
     }
   }
 
-  /** Press a hold's binding and record it as held when the press went out. */
-  private async pressHold(actionId: string, settingKey: string, pending: PendingHold): Promise<void> {
+  /** Press a hold's binding and record it as held when the press went out, which it answers. */
+  private async pressHold(
+    actionId: string,
+    settingKey: string,
+    pending: PendingHold,
+    isStillWanted: () => boolean,
+  ): Promise<boolean> {
     const binding = this.resolveGlobalBinding(settingKey);
 
-    if (!binding) return;
+    if (!binding) return false;
 
     if (isSimHubBinding(binding)) {
       this.logger.info("Triggering SimHub role (hold)");
@@ -253,22 +268,26 @@ class BindingDispatcher implements IBindingDispatcher {
       if (!isSimHubInitialized()) {
         this.logger.warn("SimHub service not initialized");
 
-        return;
+        return false;
       }
 
       const role = binding.role;
       // A key released while the start was in flight owes a stop: it goes out
       // in the same unit of the role's queue, so no tap of the role queued
       // meanwhile lands between the start and the stop and merges into them.
-      const { started, stopped } = await this.inRoleOrder(role, async () => {
+      const { started, stopped, refused } = await this.inRoleOrder(role, async () => {
+        if (!isStillWanted()) return { started: false, stopped: false, refused: true };
+
         const roleStarted = await getSimHub().startRole(role);
 
-        if (!roleStarted || !pending.released) return { started: roleStarted, stopped: false };
+        if (!roleStarted || !pending.released) return { started: roleStarted, stopped: false, refused: false };
 
-        return { started: true, stopped: await getSimHub().stopRole(role) };
+        return { started: true, stopped: await getSimHub().stopRole(role), refused: false };
       });
 
-      if (!started) {
+      if (refused) {
+        this.logger.debug("The hold was no longer wanted when its turn came");
+      } else if (!started) {
         this.logger.warn("Failed to start SimHub role");
       } else if (stopped) {
         this.logger.info("SimHub role released");
@@ -278,8 +297,10 @@ class BindingDispatcher implements IBindingDispatcher {
         this.heldBindings.set(actionId, { type: "simhub", role });
       }
 
-      return;
+      return started;
     }
+
+    if (!isStillWanted()) return false;
 
     const combination = this.toKeyCombination(binding);
 
@@ -292,6 +313,8 @@ class BindingDispatcher implements IBindingDispatcher {
     } else {
       this.logger.warn("Failed to press key");
     }
+
+    return success;
   }
 
   /**
@@ -492,7 +515,7 @@ class BindingDispatcher implements IBindingDispatcher {
   // between them (#1693).
   // Returns true once the role has started: the press went out even when the
   // stop then fails (that failure is logged, and the role may stay active).
-  private async tapSimHub(role: string): Promise<boolean> {
+  private async tapSimHub(role: string, isStillWanted: () => boolean): Promise<boolean> {
     this.logger.info("Triggering SimHub role");
     this.logger.debug(`SimHub role: ${role}`);
 
@@ -502,7 +525,7 @@ class BindingDispatcher implements IBindingDispatcher {
       return false;
     }
 
-    return this.inRoleOrder(role, () => this.startAndStopRole(role));
+    return this.inRoleOrder(role, async () => isStillWanted() && this.startAndStopRole(role));
   }
 
   private async startAndStopRole(role: string): Promise<boolean> {

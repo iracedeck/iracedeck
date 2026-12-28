@@ -11,6 +11,7 @@ import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
+  NO_READING,
   setupKeyPressShape,
   VIEW_DEFS,
   VIEW_NULL_VALUE,
@@ -133,24 +134,23 @@ describe("isViewSetting", () => {
 });
 
 describe("formatViewValue", () => {
-  it("returns the null placeholder when telemetry is null", () => {
-    expect(formatViewValue("view-brake-bias", null)).toBe(VIEW_NULL_VALUE);
-    expect(formatViewValue("view-brake-bias", undefined)).toBe(VIEW_NULL_VALUE);
+  it("returns the null placeholder with no value", () => {
+    expect(formatViewValue("view-brake-bias", NO_READING)).toBe(VIEW_NULL_VALUE);
   });
 
-  it("reads the telemetry field named by the View definition", () => {
-    // dcBrakeBias is exposed by iRacing in percent units (54, not 0.54); the formatter
-    // must NOT multiply by 100.
-    expect(formatViewValue("view-brake-bias", { dcBrakeBias: 54 })).toBe("54.0%");
-    expect(formatViewValue("view-tc-slot-1", { dcTractionControl: 3 })).toBe("3");
-    expect(formatViewValue("view-tc-slot-2", { dcTractionControl2: 5 })).toBe("5");
-    expect(formatViewValue("view-weight-jacker-right", { dcWeightJackerRight: 0.04 })).toBe("+4%");
-    expect(formatViewValue("view-weight-jacker-left", { dcWeightJackerLeft: -0.03 })).toBe("-3%");
+  it("writes the value the way the View does", () => {
+    const shown = (viewId: ViewSettingId, value: number) => formatViewValue(viewId, { value, unitSystem: "metric" });
+
+    // The bias is in percent already (54, not 0.54): never multiplied by 100.
+    expect(shown("view-brake-bias", 54)).toBe("54.0%");
+    expect(shown("view-tc-slot-1", 3)).toBe("3");
+    expect(shown("view-weight-jacker-right", 0.04)).toBe("+4%");
+    expect(shown("view-weight-jacker-left", -0.03)).toBe("-3%");
   });
 
-  it("returns the null placeholder when the named field is missing", () => {
-    expect(formatViewValue("view-brake-bias", { dcTractionControl: 3 })).toBe(VIEW_NULL_VALUE);
-    expect(formatViewValue("view-mguk-deploy-mode", {})).toBe(VIEW_NULL_VALUE);
+  it("writes a spring offset in the reading's units", () => {
+    expect(formatViewValue("view-lr-spring-offset", { value: 2.54, unitSystem: "metric" })).toBe("3 mm");
+    expect(formatViewValue("view-rr-spring-offset", { value: 3.175, unitSystem: "imperial" })).toBe('0.125"');
   });
 });
 
@@ -190,28 +190,27 @@ describe("VIEW_DEFS registry", () => {
 
     for (const id of ids) {
       expect(VIEW_DEFS[id]).toBeDefined();
-      expect(VIEW_DEFS[id].telemetryField).toMatch(/^dc/);
       expect(VIEW_DEFS[id].label.length).toBeGreaterThan(0);
     }
   });
 });
 
 describe("generateSetupViewSvg — title-aware value centering (#810)", () => {
-  const telemetry = { dcBrakeBias: 54.0 } as never;
+  const value = "54.0%";
 
   it("value re-centers with the resolved title: shown/bottom -> 60, hidden -> 72, top -> 84", () => {
     // Baseline y = center + round(0.36 * fontSize); "view-brake-bias" has no
     // valueFontSize override, so it falls back to the View-native default (36).
-    const shown = dataUriToSvg(generateSetupViewSvg({ viewId: "view-brake-bias", telemetry }));
+    const shown = dataUriToSvg(generateSetupViewSvg({ viewId: "view-brake-bias", value }));
     expect(shown).toContain('y="73"'); // center 60 -> 60 + round(0.36*36=13) = 73
 
     const hidden = dataUriToSvg(
-      generateSetupViewSvg({ viewId: "view-brake-bias", telemetry, titleOverrides: { showTitle: false } }),
+      generateSetupViewSvg({ viewId: "view-brake-bias", value, titleOverrides: { showTitle: false } }),
     );
     expect(hidden).toContain('y="85"'); // center 72 -> 72 + 13 = 85
 
     const top = dataUriToSvg(
-      generateSetupViewSvg({ viewId: "view-brake-bias", telemetry, titleOverrides: { position: "top" } }),
+      generateSetupViewSvg({ viewId: "view-brake-bias", value, titleOverrides: { position: "top" } }),
     );
     expect(top).toContain('y="97"'); // center 84 -> 84 + 13 = 97
   });
@@ -219,45 +218,34 @@ describe("generateSetupViewSvg — title-aware value centering (#810)", () => {
   it("matches the pill-middle styles' centering exactly (same viewValueCenterY helper)", () => {
     // Sanity check that the shown/bottom (established View look) case is
     // unchanged from before #810 — same baseline math as the hidden/top cases above.
-    const shown = dataUriToSvg(generateSetupViewSvg({ viewId: "view-brake-bias", telemetry }));
+    const shown = dataUriToSvg(generateSetupViewSvg({ viewId: "view-brake-bias", value }));
     expect(shown).toContain('x="72" y="73"');
   });
 });
 
 describe("formatSpringOffsetMm (#953)", () => {
   it("renders whole millimeters in metric display units, matching iRacing's F7 rounding", () => {
-    expect(formatSpringOffsetMm(2.54, { DisplayUnits: 1 })).toBe("3 mm");
-    expect(formatSpringOffsetMm(-3.175, { DisplayUnits: 1 })).toBe("-3 mm");
-    expect(formatSpringOffsetMm(0, { DisplayUnits: 1 })).toBe("0 mm");
+    expect(formatSpringOffsetMm(2.54, "metric")).toBe("3 mm");
+    expect(formatSpringOffsetMm(-3.175, "metric")).toBe("-3 mm");
+    expect(formatSpringOffsetMm(0, "metric")).toBe("0 mm");
   });
 
   it("renders three-decimal inches in english display units", () => {
-    expect(formatSpringOffsetMm(3.175, { DisplayUnits: 0 })).toBe('0.125"');
-    expect(formatSpringOffsetMm(-4.445, { DisplayUnits: 0 })).toBe('-0.175"');
+    expect(formatSpringOffsetMm(3.175, "imperial")).toBe('0.125"');
+    expect(formatSpringOffsetMm(-4.445, "imperial")).toBe('-0.175"');
   });
 
-  it("defaults to metric when DisplayUnits is unavailable", () => {
-    expect(formatSpringOffsetMm(156.675, undefined)).toBe("157 mm");
+  it("defaults to metric without a unit system", () => {
+    expect(formatSpringOffsetMm(156.675)).toBe("157 mm");
   });
 
   it("returns the null placeholder for non-numeric values", () => {
-    expect(formatSpringOffsetMm(undefined, { DisplayUnits: 1 })).toBe(VIEW_NULL_VALUE);
-    expect(formatSpringOffsetMm(NaN, { DisplayUnits: 1 })).toBe(VIEW_NULL_VALUE);
+    expect(formatSpringOffsetMm(undefined, "metric")).toBe(VIEW_NULL_VALUE);
+    expect(formatSpringOffsetMm(NaN, "metric")).toBe(VIEW_NULL_VALUE);
   });
 });
 
 describe("spring offset views (#953)", () => {
-  it("formats the pending pit-stop value per the sim's display units", () => {
-    expect(formatViewValue("view-lr-spring-offset", { dpWeightJackerLeft: 2.54, DisplayUnits: 1 })).toBe("3 mm");
-    expect(formatViewValue("view-rr-spring-offset", { dpWeightJackerRight: 3.175, DisplayUnits: 0 })).toBe('0.125"');
-  });
-
-  it("degrades to the null placeholder when the car omits the field (one-sided SRX case)", () => {
-    expect(formatViewValue("view-lr-spring-offset", { dpWeightJackerRight: 157, DisplayUnits: 1 })).toBe(
-      VIEW_NULL_VALUE,
-    );
-  });
-
   it("maps to the renamed adjustment modes for dual-press dispatch", () => {
     expect(getAdjustmentModeForView("view-lr-spring-offset")).toBe("lr-spring");
     expect(getAdjustmentModeForView("view-rr-spring-offset")).toBe("rr-spring");
