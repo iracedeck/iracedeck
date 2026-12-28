@@ -1,25 +1,29 @@
 /**
  * When there is something to say about the cars the player races for position
- * (issue #1117): a new neighbor has settled, or the player has completed
- * another lap with the same one.
+ * (issue #1117): a neighbor has settled, and for as long as it stays there.
  *
- * It says when, never whether: how often a car is worth a line, and what was
- * said about it before, is the caller's. Who the neighbors are is the race
- * order's, handed in ({@link resolveClassNeighbors}).
+ * It offers, it does not decide. How often a car is worth a line, what was said
+ * about it before and whether now is a moment to talk is the caller's, so the
+ * same car is offered again every {@link NEIGHBOR_REOFFER_SECONDS}: a line lost
+ * to an incident or a slow corner is made up for a few seconds later. Who the
+ * neighbors are is the race order's, handed in ({@link resolveClassNeighbors}).
  *
  * A car that is in the pits, off the track or crawling is no opponent for now.
- * It has to hold again once it is racing. A lap completed in the meantime is not
- * lost: it is offered as soon as the car has settled again.
+ * It has to hold again once it is racing.
  */
-import { type ReadonlyProgressTrace, recentProgressRate } from "./gap-utils.js";
+import { type GapTrendDirection, type ReadonlyProgressTrace, recentProgressRate } from "./gap-utils.js";
 import { GAP_ETA_LEADER_CRAWL_MPS, GAP_RATE_WINDOW_S } from "./pair-gap.js";
 
 /** How long (s of session time) a car must be the neighbor, and racing, before it counts as settled. */
 export const NEIGHBOR_SETTLE_SECONDS = 5;
 
+/** How often (s of session time) a neighbor that stays is offered again. */
+export const NEIGHBOR_REOFFER_SECONDS = 5;
+
 /**
- * How long (s of session time) after a lap is done it is offered. The lap time
- * and the position it brought are news of the finished lap and come first.
+ * How long (s of session time) after a lap is done it counts in an offer. The
+ * lap time and the position it brought are news of the finished lap and come
+ * first.
  */
 export const NEIGHBOR_LAP_OFFER_DELAY_SECONDS = 8;
 
@@ -30,49 +34,56 @@ export type ClassNeighborReading = {
   isRacing: boolean;
 };
 
-/** Something to say about a neighbor: it is `"new"`, or another `"lap"` was completed with it. */
+/** A neighbor to say something about: `"new"` until the player has completed a `"lap"` with it there. */
 export type ClassNeighborMoment = {
   side: "ahead" | "behind";
   carIdx: number;
   reason: "new" | "lap";
-  /** The laps the player has completed. */
+  /** The laps the player has completed, a lap counting {@link NEIGHBOR_LAP_OFFER_DELAY_SECONDS} after its end. */
   lapsCompleted: number;
 };
 
-/** The class neighbors that are racing now, by car; null = none on that side. */
-export type RacingClassNeighbors = { ahead: number | null; behind: number | null };
+/** A class neighbor that is racing now, and which way the gap to it moves from lap to lap. */
+export type RacingClassNeighbor = { carIdx: number; trend: GapTrendDirection | null };
+
+/** The class neighbors that are racing now; null = none on that side. */
+export type RacingClassNeighbors = { ahead: RacingClassNeighbor | null; behind: RacingClassNeighbor | null };
 
 type NeighborWatchSide = {
   carIdx: number | null;
   /** When it became the neighbor, or was racing again (session time, s); null = not racing. */
   since: number | null;
-  /** The last car that was offered on this side, kept through others that did not. */
-  settledCarIdx: number | null;
-  /** The laps completed when that car was last offered. */
-  offeredLaps: number;
+  /**
+   * The last car that settled on this side, kept through others that did not:
+   * the laps completed when it did, and when it was last offered.
+   */
+  settled: { carIdx: number; lapsCompleted: number; offeredAt: number | null } | null;
 };
 
 /** What is remembered between readings. */
 export type ClassNeighborsState = {
   ahead: NeighborWatchSide;
   behind: NeighborWatchSide;
-  /** The laps the player has completed and when that was first read; null = nothing read yet. */
-  lap: { completed: number; since: number } | null;
+  /**
+   * The laps the player has completed, when that was first read, and the laps
+   * an offer counts, which follow a little later; null = nothing read yet.
+   */
+  lap: { completed: number; since: number; offered: number } | null;
   readAt: number | null;
-  /** The neighbors at the last reading, those that were racing; null = the player is not. */
-  racing: RacingClassNeighbors | null;
+  /** The cars that were neighbors at the last reading and racing; null = the player is not. */
+  racing: { ahead: number | null; behind: number | null } | null;
 };
 
 /** Nobody seen yet. */
 export function createClassNeighborsState(): ClassNeighborsState {
-  const side = (): NeighborWatchSide => ({ carIdx: null, since: null, settledCarIdx: null, offeredLaps: 0 });
+  const side = (): NeighborWatchSide => ({ carIdx: null, since: null, settled: null });
 
   return { ahead: side(), behind: side(), lap: null, readAt: null, racing: null };
 }
 
 /**
  * The player is not racing (a caution, a spin, the pits): every neighbor has to
- * hold again afterwards. A car that was offered is still not new.
+ * hold again afterwards. A car that had settled is still not new.
  */
 export function pauseClassNeighbors(state: ClassNeighborsState): void {
   state.ahead.since = null;
@@ -81,9 +92,7 @@ export function pauseClassNeighbors(state: ClassNeighborsState): void {
 }
 
 /**
- * Takes one reading and answers what there is to say, the car ahead first. The
- * same is answered on every reading until {@link markClassNeighborOffered} says
- * that it has been offered, so a caller that fails half-way loses nothing.
+ * Takes one reading and answers what there is to say, the car ahead first.
  *
  * @param playerProgress - The player's distance in laps, whole laps and fraction
  * @param readAt - When the positions were read (session time, s)
@@ -101,31 +110,30 @@ export function stepClassNeighbors(
     Object.assign(state, createClassNeighborsState());
   }
 
-  if (state.lap?.completed !== lapsCompleted) state.lap = { completed: lapsCompleted, since: readAt };
+  state.lap ??= { completed: lapsCompleted, since: readAt, offered: lapsCompleted };
 
-  const isLapDue = readAt - state.lap.since >= NEIGHBOR_LAP_OFFER_DELAY_SECONDS;
+  if (state.lap.completed !== lapsCompleted) {
+    state.lap.completed = lapsCompleted;
+    state.lap.since = readAt;
+  }
+
+  if (readAt - state.lap.since >= NEIGHBOR_LAP_OFFER_DELAY_SECONDS) state.lap.offered = lapsCompleted;
 
   state.readAt = readAt;
 
   const moments: ClassNeighborMoment[] = [];
 
   for (const side of ["ahead", "behind"] as const) {
-    const reason = stepSide(state[side], neighbors[side], readAt, lapsCompleted, isLapDue);
+    const reason = stepSide(state[side], neighbors[side], readAt, state.lap.offered);
 
-    if (reason !== null) moments.push({ side, carIdx: neighbors[side]!.carIdx, reason, lapsCompleted });
+    if (reason !== null) {
+      moments.push({ side, carIdx: neighbors[side]!.carIdx, reason, lapsCompleted: state.lap.offered });
+    }
   }
 
   state.racing = { ahead: racingCar(neighbors.ahead), behind: racingCar(neighbors.behind) };
 
   return moments;
-}
-
-/** What {@link stepClassNeighbors} answered has been offered: the car has settled, and its lap is done with. */
-export function markClassNeighborOffered(state: ClassNeighborsState, moment: ClassNeighborMoment): void {
-  const side = state[moment.side];
-
-  side.settledCarIdx = moment.carIdx;
-  side.offeredLaps = moment.lapsCompleted;
 }
 
 function racingCar(car: ClassNeighborReading | null): number | null {
@@ -137,7 +145,6 @@ function stepSide(
   car: ClassNeighborReading | null,
   readAt: number,
   lapsCompleted: number,
-  isLapDue: boolean,
 ): ClassNeighborMoment["reason"] | null {
   if (car === null || car.carIdx !== side.carIdx || !car.isRacing) side.since = null;
 
@@ -149,11 +156,15 @@ function stepSide(
 
   if (readAt - side.since < NEIGHBOR_SETTLE_SECONDS) return null;
 
-  const isNew = side.settledCarIdx !== car.carIdx;
+  if (side.settled?.carIdx !== car.carIdx) side.settled = { carIdx: car.carIdx, lapsCompleted, offeredAt: null };
 
-  if (!isNew && (!isLapDue || lapsCompleted <= side.offeredLaps)) return null;
+  const { settled } = side;
 
-  return isNew ? "new" : "lap";
+  if (settled.offeredAt !== null && readAt - settled.offeredAt < NEIGHBOR_REOFFER_SECONDS) return null;
+
+  settled.offeredAt = readAt;
+
+  return lapsCompleted > settled.lapsCompleted ? "lap" : "new";
 }
 
 /**

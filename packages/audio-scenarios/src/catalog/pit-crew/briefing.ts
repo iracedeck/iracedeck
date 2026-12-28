@@ -4,13 +4,14 @@
  * and which way it is moving, and the first time a car is briefed its driver's
  * license, safety rating and iRating.
  *
- * **When.** The translator offers a neighbor when it has settled there as a new
- * one, and again on every lap (`classNeighbor.offered`). This family speaks
- * about a car it did not brief last on that side, at most one line per side in
- * {@link BRIEFING_COOLDOWN_MS}, and about the same car every N laps, N being the
- * driver's setting. A new car whose line was held back is taken up on the next
- * lap. What was briefed last is claimed by the `speakGate`, when a line takes
- * the radio, and given back when the driver did not hear it.
+ * **When.** A neighbor that has settled is offered every few seconds for as long
+ * as it stays (`classNeighbor.offered`), so a line held back by an incident, a
+ * slow corner or another line is made up for soon after. This family speaks
+ * about a car it has not briefed on that side, or whose driver has changed, and
+ * about the same one every N laps, N being the driver's setting. A side gets at
+ * most one line in {@link BRIEFING_COOLDOWN_MS}. What was briefed is claimed by
+ * the `speakGate`, when a line takes the radio, and given back when the driver
+ * did not hear it.
  *
  * **What is left out.** What the driver has been told is asked of the shared
  * record (`said-about-car.ts`): ratings any line has given are not repeated,
@@ -30,8 +31,8 @@
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { BRIEFING_CALLOUTS, type CalloutIdOf } from "@iracedeck/callout-settings";
-import type { ClassNeighborOffered, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
-import type { RacingClassNeighbors } from "@iracedeck/race-model";
+import type { ClassNeighborOffered, DriverRating, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
+import type { RacingClassNeighbor, RacingClassNeighbors } from "@iracedeck/race-model";
 
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
@@ -97,13 +98,14 @@ export type BriefingDeps = CleanRacingDeps & {
   getGapAlertThresholdSeconds: () => number;
 };
 
-/** The last briefing on one side. */
+/** The last briefing about a car on one side. */
 type Briefing = { carIdx: number; lapsCompleted: number; at: number };
 
-/** A briefing with the offer it came from and the one before it, which is in force again if this one goes unheard. */
-type Claim = Briefing & { offer: ClassNeighborOffered; previous: Briefing | null };
+/** A briefing with the offer it came from and the car's one before, in force again if this one goes unheard. */
+type Claim = Briefing & { offer: ClassNeighborOffered; previous: Claim | null };
 
-const lastBriefing: Record<GapSide, Claim | Briefing | null> = { ahead: null, behind: null };
+/** By car, so that two cars trading a place don't start each other's laps over. */
+const briefings: Record<GapSide, Map<number, Claim>> = { ahead: new Map(), behind: new Map() };
 
 /** What a line on the radio tells, by its offer: it stays the same line when it is said again after a cut. */
 type Told = { license: boolean; irating: boolean; gap: boolean };
@@ -112,8 +114,8 @@ let toldBy = new WeakMap<ClassNeighborOffered, Told>();
 
 /** Forgets the last briefings: the cars are others from here on, or the race begins anew. */
 export function forgetBriefings(): void {
-  lastBriefing.ahead = null;
-  lastBriefing.behind = null;
+  briefings.ahead.clear();
+  briefings.behind.clear();
 }
 
 /** @internal Exported for test isolation only. */
@@ -122,12 +124,21 @@ export function _resetBriefings(): void {
   toldBy = new WeakMap();
 }
 
-/** This file's module state, for the Telemetry Snapshot (issue #1387). A pure read. */
+/** The last briefing on a side, whichever car it was about. */
+function lastBriefing(side: GapSide): Claim | null {
+  let last: Claim | null = null;
+
+  for (const claim of briefings[side].values()) if (last === null || claim.at >= last.at) last = claim;
+
+  return last;
+}
+
+/** This file's module state, for the Telemetry Snapshot (issue #1387): the last briefing per side. A pure read. */
 export function readBriefingDebugState(): Record<GapSide, Briefing | null> {
   const read = (last: Briefing | null): Briefing | null =>
     last && { carIdx: last.carIdx, lapsCompleted: last.lapsCompleted, at: last.at };
 
-  return { ahead: read(lastBriefing.ahead), behind: read(lastBriefing.behind) };
+  return { ahead: read(lastBriefing("ahead")), behind: read(lastBriefing("behind")) };
 }
 
 /** The offer behind a fire; null for any other event, and for an imperative fire. */
@@ -137,21 +148,48 @@ function offerOf(ctx: Pick<ScenarioContext, "event">): ClassNeighborOffered | nu
 
 /** Whether it is time for a line about the offered car (module header). */
 function isDue(offer: ClassNeighborOffered, now: number, everyLaps: number): boolean {
-  const last = lastBriefing[offer.side];
+  const last = lastBriefing(offer.side);
+
+  if (last !== null && now - last.at < BRIEFING_COOLDOWN_MS) return false;
+
+  const own = briefings[offer.side].get(offer.carIdx);
 
   // A lap count that went back belongs to another race.
-  if (last === null || offer.lapsCompleted < last.lapsCompleted) return true;
+  if (!own || offer.lapsCompleted < own.lapsCompleted || isOtherDriver(offer.driver, own.offer.driver)) return true;
 
-  if (last.carIdx !== offer.carIdx) return now - last.at >= BRIEFING_COOLDOWN_MS;
+  return offer.lapsCompleted - own.lapsCompleted >= everyLaps;
+}
 
-  return offer.lapsCompleted - last.lapsCompleted >= everyLaps;
+/** Whether a team car has changed driver, by what is known of the two. */
+function isOtherDriver(now: DriverRating | null, then: DriverRating | null): boolean {
+  return (
+    now !== null &&
+    then !== null &&
+    (now.licenseClass !== then.licenseClass ||
+      now.safetyRatingHundredths !== then.safetyRatingHundredths ||
+      now.irating !== then.irating)
+  );
 }
 
 /** Whether the car is still the neighbor on its side and racing: it may have pitted while the line waited. */
 function isStillNeighbor(offer: ClassNeighborOffered, { getRacingClassNeighbors }: BriefingDeps): boolean {
   const now = getRacingClassNeighbors();
 
-  return now === undefined || now?.[offer.side] === offer.carIdx;
+  return now === undefined || now?.[offer.side]?.carIdx === offer.carIdx;
+}
+
+/** Which way the gap moves as the line is spoken: it may have turned while the line waited. */
+function trendNow(
+  offer: ClassNeighborOffered,
+  { getRacingClassNeighbors }: BriefingDeps,
+): RacingClassNeighbor["trend"] {
+  const now = getRacingClassNeighbors();
+
+  if (now === undefined) return offer.trend;
+
+  const neighbor = now?.[offer.side] ?? null;
+
+  return neighbor?.carIdx === offer.carIdx ? neighbor.trend : null;
 }
 
 /** The gap the line tells, or null when it can't be read or isn't worth telling. */
@@ -184,6 +222,11 @@ function isRatingToTell(offer: ClassNeighborOffered, fact: "license" | "irating"
   if (told) return told[fact];
 
   return offer.driver !== null && driverFactSaidAt(offer.carIdx, fact, offer.driver) === null;
+}
+
+/** Whether there is anything to say about the car, before its clips are known. */
+function hasNews(offer: ClassNeighborOffered, now: number, deps: BriefingDeps): boolean {
+  return isRatingToTell(offer, "license") || isRatingToTell(offer, "irating") || gapToTell(offer, now, deps) !== null;
 }
 
 /** A first name as the name clips are filed: lower case, no accents. Null when it can't be one. */
@@ -261,9 +304,11 @@ export function registerBriefingVocabulary(
     (ctx) => {
       const offer = offerOf(ctx);
 
-      if (offer === null || offer.trend === null || offer.trend === "steady" || gapOf(ctx) === null) return null;
+      if (offer === null || gapOf(ctx) === null) return null;
 
-      return poolRef(BRIEFING_GROUP, `${offer.side}-${offer.trend}`);
+      const trend = trendNow(offer, deps);
+
+      return trend === null || trend === "steady" ? null : poolRef(BRIEFING_GROUP, `${offer.side}-${trend}`);
     },
     "Which way the gap moves from lap to lap, as a sentence after the gap, drawn from the briefing group by side: briefing/ahead-closing (we are catching them), briefing/ahead-opening, briefing/behind-closing (they are catching us) or briefing/behind-opening. Nothing while the gap is steady, before there are two laps to compare, or when briefing.gapIntro has nothing, so keep it in an optional clause.",
     { draws: TREND_DRAWS },
@@ -342,7 +387,8 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
           offer.side === side &&
           isDue(offer, Date.now(), deps.getBriefingLaps()) &&
           cleanRacingAllows(deps) &&
-          isRaceSession(deps.getSessionClass())
+          isRaceSession(deps.getSessionClass()) &&
+          hasNews(offer, Date.now(), deps)
         );
       },
     },
@@ -359,19 +405,16 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
 
         if (!isDue(offer, ctx.now, deps.getBriefingLaps()) || !recordTold(ctx, offer, deps)) return false;
 
-        const previous = lastBriefing[side];
+        const previous = briefings[side].get(offer.carIdx);
 
-        lastBriefing[side] = {
+        briefings[side].set(offer.carIdx, {
           carIdx: offer.carIdx,
           lapsCompleted: offer.lapsCompleted,
           at: ctx.now,
           offer,
-          previous: previous && {
-            carIdx: previous.carIdx,
-            lapsCompleted: previous.lapsCompleted,
-            at: previous.at,
-          },
-        };
+          // One step back is enough: the one before was heard.
+          previous: previous ? { ...previous, previous: null } : null,
+        });
 
         return true;
       },
@@ -394,10 +437,13 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
         takeBackSaid(event);
         toldBy.delete(offer);
 
-        const last = lastBriefing[side];
+        const claim = briefings[side].get(offer.carIdx);
 
         // The claim may be a newer line's by now.
-        if (last && "offer" in last && last.offer === offer) lastBriefing[side] = last.previous;
+        if (claim?.offer !== offer) return;
+
+        if (claim.previous) briefings[side].set(offer.carIdx, claim.previous);
+        else briefings[side].delete(offer.carIdx);
       },
     },
   };

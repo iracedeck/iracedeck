@@ -2104,7 +2104,20 @@ export type { RacingClassNeighbors };
  * not racing: no race, a caution, the lap after a start, off the track.
  */
 export function getRacingClassNeighbors(): RacingClassNeighbors | null {
-  return instance && instance.latestTelemetry ? instance.state.classNeighbors.racing : null;
+  if (!instance?.latestTelemetry) return null;
+
+  const { state } = instance;
+  const { racing } = state.classNeighbors;
+
+  if (racing === null) return null;
+
+  const neighbor = (side: "ahead" | "behind") => {
+    const carIdx = racing[side];
+
+    return carIdx === null ? null : { carIdx, trend: readNeighborGap(state, side).trend };
+  };
+
+  return { ahead: neighbor("ahead"), behind: neighbor("behind") };
 }
 
 /**

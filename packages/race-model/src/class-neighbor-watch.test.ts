@@ -4,21 +4,12 @@ import {
   type ClassNeighborReading,
   createClassNeighborsState,
   isCarCrawling,
-  markClassNeighborOffered,
   NEIGHBOR_LAP_OFFER_DELAY_SECONDS,
+  NEIGHBOR_REOFFER_SECONDS,
   NEIGHBOR_SETTLE_SECONDS,
   pauseClassNeighbors,
-  stepClassNeighbors as readClassNeighbors,
+  stepClassNeighbors,
 } from "./class-neighbor-watch.js";
-
-/** One reading whose moments are all offered. */
-function stepClassNeighbors(...args: Parameters<typeof readClassNeighbors>) {
-  const moments = readClassNeighbors(...args);
-
-  for (const moment of moments) markClassNeighborOffered(args[0], moment);
-
-  return moments;
-}
 
 /** The player laps in 100 s and starts at `from` laps. */
 function race(rate: number, from = 3) {
@@ -56,7 +47,7 @@ function race(rate: number, from = 3) {
 describe.each([60, 5])("the class neighbors read %i times a second", (rate) => {
   it("offers a new neighbor once it has held, the car ahead first", () => {
     const { read } = race(rate);
-    const said = read(0, 60, 7, 8);
+    const said = read(0, 8, 7, 8);
 
     expect(said.map(({ t: _t, ...moment }) => moment)).toEqual([
       { side: "ahead", carIdx: 7, reason: "new", lapsCompleted: 3 },
@@ -65,21 +56,23 @@ describe.each([60, 5])("the class neighbors read %i times a second", (rate) => {
     expect(said[0].t).toBeCloseTo(NEIGHBOR_SETTLE_SECONDS, 1);
   });
 
-  it("offers it again on every lap the player completes", () => {
+  it("offers it again every few seconds, new until a lap is done with it there", () => {
     const { read } = race(rate);
+    const said = read(0, 250, 7);
 
-    expect(read(0, 250, 7).map(({ reason, lapsCompleted }) => [reason, lapsCompleted])).toEqual([
-      ["new", 3],
-      ["lap", 4],
-      ["lap", 5],
-    ]);
+    expect(said[1].t - said[0].t).toBeCloseTo(NEIGHBOR_REOFFER_SECONDS, 1);
+    expect(new Set(said.map(({ reason, lapsCompleted }) => `${reason} ${lapsCompleted}`))).toEqual(
+      new Set(["new 3", "lap 4", "lap 5"]),
+    );
   });
 
-  it("offers a lap a few seconds after it is done, so the news of the lap itself comes first", () => {
+  it("counts a lap a few seconds after it is done, so the news of the lap itself comes first", () => {
     const { read } = race(rate);
 
-    read(0, 90, 7);
-    expect(read(90, 120, 7)[0].t).toBeCloseTo(100 + NEIGHBOR_LAP_OFFER_DELAY_SECONDS, 0);
+    const first = read(0, 130, 7).find(({ reason }) => reason === "lap")!;
+
+    expect(first.t).toBeGreaterThanOrEqual(100 + NEIGHBOR_LAP_OFFER_DELAY_SECONDS);
+    expect(first.t).toBeLessThanOrEqual(101 + NEIGHBOR_LAP_OFFER_DELAY_SECONDS + NEIGHBOR_REOFFER_SECONDS);
   });
 
   it("knows which neighbors are racing now, and nobody during a break", () => {
@@ -97,15 +90,17 @@ describe.each([60, 5])("the class neighbors read %i times a second", (rate) => {
 
     read(0, 20, 7);
     expect(read(20, 24, 9)).toEqual([]);
-    expect(read(24, 60, 7)).toEqual([]);
+    expect(read(24, 28, 7)).toEqual([]);
+    // Back for good, it is the car that was there all along.
+    expect(read(28, 130, 7).at(-1)).toMatchObject({ carIdx: 7, reason: "lap" });
   });
 
   it("offers a car that comes back after another had settled", () => {
     const { read } = race(rate);
 
     read(0, 20, 7);
-    expect(read(20, 40, 9)).toHaveLength(1);
-    expect(read(40, 60, 7)).toMatchObject([{ carIdx: 7, reason: "new" }]);
+    expect(read(20, 28, 9)).toHaveLength(1);
+    expect(read(40, 48, 7)).toMatchObject([{ carIdx: 7, reason: "new" }]);
   });
 
   it("waits for a car that is not racing, and offers the lap done meanwhile once it has settled again", () => {
@@ -113,10 +108,10 @@ describe.each([60, 5])("the class neighbors read %i times a second", (rate) => {
 
     expect(read(0, 30, { carIdx: 7, isRacing: false })).toEqual([]);
     expect(read(30, 34, 7)).toEqual([]);
-    expect(read(34, 40, 7)).toMatchObject([{ reason: "new" }]);
+    expect(read(34, 38, 7)).toMatchObject([{ reason: "new" }]);
     expect(read(40, 110, { carIdx: 7, isRacing: false })).toEqual([]);
     expect(read(110, 114, 7)).toEqual([]);
-    expect(read(114, 150, 7)).toMatchObject([{ reason: "lap", lapsCompleted: 4 }]);
+    expect(read(114, 118, 7)).toMatchObject([{ reason: "lap", lapsCompleted: 4 }]);
   });
 
   it("has a neighbor hold again after a break, and offers the lap done meanwhile without making it new", () => {
@@ -125,7 +120,7 @@ describe.each([60, 5])("the class neighbors read %i times a second", (rate) => {
     read(0, 90, 7);
     pauseClassNeighbors(state);
     expect(read(120, 124, 7)).toEqual([]);
-    expect(read(124, 190, 7)).toMatchObject([{ reason: "lap", lapsCompleted: 4 }]);
+    expect(read(124, 140, 7).at(-1)).toMatchObject({ reason: "lap", lapsCompleted: 4 });
   });
 });
 
@@ -142,6 +137,7 @@ describe("the clock", () => {
     expect(read(14)).toEqual([]);
     expect(read(15)).toHaveLength(1);
     expect(read(16)).toEqual([]);
+    expect(read(20)).toHaveLength(1);
     // The same car is new in a restarted session, whose laps count from the start.
     expect(read(0)).toEqual([]);
     expect(read(5)).toMatchObject([{ reason: "new" }]);
@@ -152,7 +148,7 @@ describe("a race started again", () => {
   const read = (state: ReturnType<typeof createClassNeighborsState>, laps: number, from: number) => {
     const reasons = [];
 
-    for (let t = from; t < from + 20; t++) {
+    for (let t = from; t < from + 9; t++) {
       const cars = { ahead: { carIdx: 7, isRacing: true }, behind: null };
 
       reasons.push(...stepClassNeighbors(state, cars, laps, t).map((m) => m.reason));
@@ -187,22 +183,5 @@ describe("isCarCrawling", () => {
   it("is false when the speed can't be measured", () => {
     expect(isCarCrawling(undefined, 1, 10, 5000)).toBe(false);
     expect(isCarCrawling(trace(5), 50 / 5000, 10, null)).toBe(false);
-  });
-});
-
-describe("a moment that was not offered", () => {
-  it("is answered again until it is marked", () => {
-    const state = createClassNeighborsState();
-    const cars = { ahead: { carIdx: 7, isRacing: true }, behind: null };
-    const moment = { side: "ahead", carIdx: 7, reason: "new", lapsCompleted: 3 };
-
-    readClassNeighbors(state, cars, 3, 0);
-    expect(readClassNeighbors(state, cars, 3, NEIGHBOR_SETTLE_SECONDS)).toEqual([moment]);
-
-    const [again] = readClassNeighbors(state, cars, 3, NEIGHBOR_SETTLE_SECONDS + 1);
-
-    expect(again).toEqual(moment);
-    markClassNeighborOffered(state, again);
-    expect(readClassNeighbors(state, cars, 3, NEIGHBOR_SETTLE_SECONDS + 2)).toEqual([]);
   });
 });

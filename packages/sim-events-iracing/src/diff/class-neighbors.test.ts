@@ -1,11 +1,11 @@
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { createClassNeighborsState, NEIGHBOR_SETTLE_SECONDS } from "@iracedeck/race-model";
+import { createClassNeighborsState, NEIGHBOR_REOFFER_SECONDS, NEIGHBOR_SETTLE_SECONDS } from "@iracedeck/race-model";
 import { describe, expect, it, vi } from "vitest";
 
 import { type ClassNeighborsContext, diffClassNeighbors } from "./class-neighbors.js";
 
 describe("diffClassNeighbors", () => {
-  it("offers both cars on the next tick when reading one of them threw", () => {
+  it("offers both cars again a few seconds later when reading one of them threw", () => {
     const state = createClassNeighborsState();
     const readFirstName = vi.fn((carIdx: number): string | null => `Driver ${carIdx}`);
     const tick = (sessionTime: number) => {
@@ -38,7 +38,6 @@ describe("diffClassNeighbors", () => {
       });
 
     expect(() => tick(NEIGHBOR_SETTLE_SECONDS)).toThrow("no driver list");
-    expect(tick(NEIGHBOR_SETTLE_SECONDS + 1)).toEqual([1, 2]);
-    expect(tick(NEIGHBOR_SETTLE_SECONDS + 2)).toEqual([]);
+    expect(tick(NEIGHBOR_SETTLE_SECONDS + NEIGHBOR_REOFFER_SECONDS)).toEqual([1, 2]);
   });
 });

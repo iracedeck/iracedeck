@@ -31,10 +31,10 @@ describe("classNeighbor.offered through handleTick (issue #1117)", () => {
     vi.useRealTimers();
   });
 
-  it("offers the car ahead in class once, then on every lap, past a car of another class", () => {
+  it("offers the car ahead in class for as long as it stays, past a car of another class", () => {
     const { drive, calls } = start("Race");
 
-    drive(0, 40, {}, ahead);
+    drive(0, 9, {}, ahead);
     expect(calls).toEqual([
       {
         side: "ahead",
@@ -48,14 +48,12 @@ describe("classNeighbor.offered through handleTick (issue #1117)", () => {
       },
     ]);
 
-    expect(getRacingClassNeighbors()).toEqual({ ahead: 2, behind: null });
+    expect(getRacingClassNeighbors()).toEqual({ ahead: { carIdx: 2, trend: null }, behind: null });
 
-    drive(40, 260, {}, ahead);
-    expect(calls.slice(1)).toMatchObject([
-      { reason: "lap", lapsCompleted: 6 },
-      { reason: "lap", lapsCompleted: 7, trend: "steady" },
-      { reason: "lap", lapsCompleted: 8, trend: "steady" },
-    ]);
+    drive(9, 265, {}, ahead);
+    expect(calls.find(({ lapsCompleted }) => lapsCompleted === 6)).toMatchObject({ reason: "lap" });
+    expect(calls.at(-1)).toMatchObject({ reason: "lap", lapsCompleted: 8, trend: "steady" });
+    expect(getRacingClassNeighbors()?.ahead?.trend).toBe("steady");
   });
 
   it("carries which way the gap moves from lap to lap", () => {
@@ -103,6 +101,6 @@ describe("classNeighbor.offered through handleTick (issue #1117)", () => {
     drive(20, 115, {}, ahead);
     expect(calls).toEqual([]);
     drive(115, 130, {}, ahead);
-    expect(calls).toMatchObject([{ reason: "new" }]);
+    expect(calls[0]).toMatchObject({ reason: "new" });
   });
 });

@@ -13,7 +13,6 @@ import {
   type ClassNeighborReading,
   type ClassNeighborsState,
   isCarCrawling,
-  markClassNeighborOffered,
   pauseClassNeighbors,
   type StandingsNeighbors,
   stepClassNeighbors,
@@ -67,19 +66,17 @@ export function diffClassNeighbors(
     progressTick.sessionTime,
   );
 
-  if (moments.length === 0) return;
-
-  // Every read that can throw comes first: a tick that fails here offers the same cars on the next one.
-  const offers = moments.map((moment) => ({
-    ...moment,
-    ...readGap(moment.side),
-    driver: ratings.get(moment.carIdx) ?? null,
-    driverFirstName: readFirstName(moment.carIdx),
-  }));
-
-  for (const data of offers) emit({ event: "classNeighbor.offered", data });
-
-  for (const moment of moments) markClassNeighborOffered(state, moment);
+  for (const moment of moments) {
+    emit({
+      event: "classNeighbor.offered",
+      data: {
+        ...moment,
+        ...readGap(moment.side),
+        driver: ratings.get(moment.carIdx) ?? null,
+        driverFirstName: readFirstName(moment.carIdx),
+      },
+    });
+  }
 }
 
 /** On the track, off pit road and at more than a crawl. A field the sim does not send says nothing against it. */

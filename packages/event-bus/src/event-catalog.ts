@@ -1007,8 +1007,9 @@ export type DriverRating = {
 export type ClassNeighborOffered = {
   side: GapSide;
   carIdx: number;
+  /** `"new"` until the player has completed a lap with the car there. */
   reason: "new" | "lap";
-  /** The laps the player has completed in the race. */
+  /** The laps the player has completed in the race; a lap counts a few seconds after its end. */
   lapsCompleted: number;
   /** Null for an AI car and for a rating that cannot be read. */
   driver: DriverRating | null;

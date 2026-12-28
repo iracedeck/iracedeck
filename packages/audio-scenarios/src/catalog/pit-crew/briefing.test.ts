@@ -327,13 +327,40 @@ describe("the briefing lines", () => {
       expect(say(offer({ lapsCompleted: 9 }))).not.toEqual([]);
     });
 
-    it("keeps thirty seconds between two cars on one side, and picks the second up on a later lap", () => {
+    it("keeps thirty seconds between two cars on one side, and then picks the second up", () => {
       say(offer());
 
       expect(say(offer({ carIdx: 9, reason: "new" }))).toEqual([]);
 
       wait(BRIEFING_COOLDOWN_MS);
+      expect(say(offer({ carIdx: 9, reason: "new" }))).not.toEqual([]);
+    });
+
+    it("counts the laps per car, so two cars trading the place are not briefed at every swap", () => {
+      say(offer());
+      wait(60_000);
       expect(say(offer({ carIdx: 9, lapsCompleted: 6 }))).not.toEqual([]);
+      wait(60_000);
+      expect(say(offer({ reason: "new", lapsCompleted: 7 }))).toEqual([]);
+      expect(say(offer({ reason: "new", lapsCompleted: 8 }))).not.toEqual([]);
+    });
+
+    it("doesn't wait for the laps when the car has a new driver", () => {
+      say(offer());
+      wait(60_000);
+
+      expect(say(offer({ lapsCompleted: 6 }))).toEqual([]);
+      expect(say(offer({ lapsCompleted: 6, driver: null }))).toEqual([]);
+      expect(say(offer({ lapsCompleted: 6, driver: rating({ irating: 2000 }) }))).toContain("irating/20");
+    });
+
+    it("makes up for a line an incident or a slow corner held back at the next offer", () => {
+      gate = { ...PERMISSIVE_OVERTAKE_GATE, msSinceIncident: 6000 };
+      expect(say(offer({ reason: "new" }))).toEqual([]);
+      gate = { ...PERMISSIVE_OVERTAKE_GATE, speedKmh: 45 };
+      expect(say(offer({ reason: "new" }))).toEqual([]);
+      gate = PERMISSIVE_OVERTAKE_GATE;
+      expect(say(offer({ reason: "new" }))).not.toEqual([]);
     });
 
     it("keeps the two sides apart", () => {
@@ -376,7 +403,7 @@ describe("the briefing lines", () => {
 
       fire("test.blocker");
       publish(offer({ side: "behind", carIdx: 8 }));
-      racing = { ahead: null, behind: 9 };
+      racing = { ahead: null, behind: { carIdx: 9, trend: null } };
       expect(heard()).toEqual(["test/blocker"]);
 
       fire("test.blocker");
@@ -389,6 +416,17 @@ describe("the briefing lines", () => {
       racing = null;
       expect(heard()).toEqual(["test/blocker"]);
       expect(readBriefingDebugState().behind).toBeNull();
+    });
+
+    it("tells which way the gap moves by the time it is spoken", () => {
+      fire("test.blocker");
+      publish(offer({ trend: "closing" }));
+      racing = { ahead: { carIdx: 7, trend: "opening" }, behind: null };
+
+      const said = heard();
+
+      expect(said).toContain("briefing/ahead-opening");
+      expect(said).not.toContain("briefing/ahead-closing");
     });
 
     it("lets the other background lines go first", () => {
