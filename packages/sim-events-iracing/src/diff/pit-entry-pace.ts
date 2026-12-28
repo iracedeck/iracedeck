@@ -6,7 +6,7 @@
  *
  * It runs directly before `diffPitApproach`, which takes the signs it returns,
  * and publishes nothing. The memory lives on the translator beside
- * `pitZoneClips`, not in `TranslatorState`, so a session change and a replay
+ * `pitZone`, not in `TranslatorState`, so a session change and a replay
  * glance keep it: a practice teaches the race that follows on the same
  * connection. Another track or another car empties it here, a disconnect in
  * the translator.

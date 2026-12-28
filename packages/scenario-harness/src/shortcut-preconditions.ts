@@ -23,7 +23,7 @@
  */
 import { POSITION_READOUT_COOLDOWN_MS } from "@iracedeck/audio-scenarios/pit-crew";
 import type { SessionClass } from "@iracedeck/event-bus";
-import { isYellowFlagActive, readSubSessionId, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { isYellowFlagActive, readSubSessionId, readTrackId, type TelemetryData } from "@iracedeck/iracing-sdk";
 import {
   classifySession,
   isOvalTrack,
@@ -37,6 +37,7 @@ import {
   resolveSessionType,
 } from "@iracedeck/sim-events-iracing";
 
+import { CLIPPED_TRACK_ID } from "./clipped-track.js";
 import {
   FORMATION_LAP_DIST_PCT,
   FORMATION_PACE_CAR_IDX,
@@ -86,6 +87,9 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * `pace-car-gap` — session info names car {@link FORMATION_PACE_CAR_IDX} as the
  * pace car and carries a track length close to the race presets' (#1170). The leader's catch is a distance
  * between the leader and that car; without either the translator measures none.
+ *
+ * `clipped-track` — the session is at the track the harness's pit-zone loader
+ * knows (#2067), so the first pass through the zone is a known clip.
  *
  * `traffic-player-car` — session info names car {@link TRAFFIC_PLAYER_CAR_IDX}
  * as the player's (#1113): the slot the rejoin train writes the player into
@@ -172,6 +176,7 @@ export type ShortcutPrecondition =
   | "rolling-start-oval-grid"
   | "track-length"
   | "pace-car-gap"
+  | "clipped-track"
   | "traffic-player-car"
   | "race-preset-roster"
   | "multi-class-roster"
@@ -377,6 +382,13 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       "the track length (WeekendInfo.TrackLength): without either it never sees the leader catch it, and the call is " +
       "missing from the run. On a lap much shorter or longer than those presets' the leader's steps land on the wrong " +
       "side of the distance that counts as caught.",
+  },
+  "clipped-track": {
+    satisfied: (state) => readTrackId(state.sessionInfo) === CLIPPED_TRACK_ID,
+    reason:
+      'Apply the "race-clipped-pit-entry" session preset first. It is the one track the harness knows from an ' +
+      "earlier visit for a racing line that runs through the pit entry. At any other the first pass is called as a " +
+      "pit entry, which is what this button shows not to happen.",
   },
   "traffic-player-car": {
     // The translator's own resolver, as for `player-car-index`: asked, not

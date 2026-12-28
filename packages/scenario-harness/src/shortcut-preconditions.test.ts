@@ -81,7 +81,14 @@ const SESSION_PRESETS = readdirSync(join(PACKAGE_ROOT, "presets", "session"))
   .map((file) => file.slice(0, -".json".length));
 
 /** The session presets that are a race on the 18-car roster with car 7 as yours. */
-const RACE_PRESETS = ["race", "race-car-numbers", "race-multi-class", "race-multi-class-start", "race-oval"];
+const RACE_PRESETS = [
+  "race",
+  "race-car-numbers",
+  "race-clipped-pit-entry",
+  "race-multi-class",
+  "race-multi-class-start",
+  "race-oval",
+];
 
 /** Those with two car classes, the second also with a pace car for each. */
 const MULTI_CLASS_PRESETS = ["race-multi-class", "race-multi-class-start"];
