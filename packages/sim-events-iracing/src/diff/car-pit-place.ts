@@ -90,7 +90,8 @@ export type CarPitPlaceTick = {
    * zone (#1728). Named once, on the tick that time is up. Not one that wavered
    * over the zone's edge on its way in, nor one just out of the pits, since
    * iRacing paints the zone past some pit exits too, nor one moved there rather
-   * than driven.
+   * than driven, nor one that came into the zone before the player had completed the
+   * first racing lap, when cars are pushed wide (#2066).
    */
   readonly clipped: readonly number[];
 };
@@ -149,6 +150,7 @@ export function lastSeenPitPlace(view: CarPitPlaceTick, carIdx: number): CarPitP
  *
  * @param slice - The tracker's own slice, `TranslatorState.carPitPlace`
  * @param trackLengthM - The track length in metres (`resolveTrackLengthMeters`), for the confirm distance and the speed check of an approach (#1728); `null` when unknown, and the pit-road flag and the stall alone confirm then
+ * @param firstRacingLapDone - Whether the player has completed the first racing lap (`isFirstRacingLapDone`): a car that came into the zone before that is no clip
  * @param runUnit - The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud
  * @returns The tick's view, or `null` on the seed tick and on a tick without the surface array
  */
@@ -156,6 +158,7 @@ export function stepCarPitPlaces(
   slice: CarPitPlaceState,
   telemetry: TelemetryData,
   trackLengthM: number | null,
+  firstRacingLapDone: boolean,
   runUnit: UnitRunner = runUnitsDirectly,
 ): CarPitPlaceTick | null {
   const surfaces = telemetry.CarIdxTrackSurface as readonly unknown[] | undefined;
@@ -173,6 +176,7 @@ export function stepCarPitPlaces(
   const strayed = new Array<PitApproachPosition | null>(count);
   const rejoined = new Array<CarPitPlaceState["rejoined"][number]>(count);
   const leftZone = new Array<CarPitPlaceState["leftZone"][number]>(count);
+  const onFirstLap = new Array<boolean>(count);
   let approaching: number[] | null = null;
   let confirmed: number[] | null = null;
   let clipped: number[] | null = null;
@@ -186,6 +190,7 @@ export function stepCarPitPlaces(
     strayed[carIdx] = slice.strayed[carIdx] ?? null;
     rejoined[carIdx] = slice.rejoined[carIdx] ?? null;
     leftZone[carIdx] = slice.leftZone[carIdx] ?? null;
+    onFirstLap[carIdx] = slice.onFirstLap[carIdx] ?? false;
 
     runUnit<never>(noEmit, () => {
       const surface: unknown = surfaces[carIdx];
@@ -206,6 +211,9 @@ export function stepCarPitPlaces(
               ...clock,
               trackLengthM,
             };
+
+      onFirstLap[carIdx] = reading !== null && (onFirstLap[carIdx] === true || !firstRacingLapDone);
+
       // Off the approach without a pit entry, driven rather than moved.
       let offApproach =
         reading !== null &&
@@ -247,7 +255,7 @@ export function stepCarPitPlaces(
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 
-      if (clippedZone && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
+      if (clippedZone && !onFirstLap[carIdx] && !justRejoined(rejoined[carIdx], clock)) leftZone[carIdx] = clock;
       // In the pits after all, so it wavered over the zone's edge on its way in,
       // or out of the world, where it may have gone into them unseen.
       else if (place !== "circuit") leftZone[carIdx] = null;
@@ -273,6 +281,7 @@ export function stepCarPitPlaces(
   slice.strayed = strayed;
   slice.rejoined = rejoined;
   slice.leftZone = leftZone;
+  slice.onFirstLap = onFirstLap;
 
   if (!slice.seeded) {
     slice.places = next;

@@ -1,10 +1,11 @@
 # @iracedeck/track-data
 
-Three kinds of track data, kept apart. Zero runtime dependencies, and no IO: nothing here reads a file or the clock.
+Three kinds of track data, kept apart, and one judgement built on them. Zero runtime dependencies, and no IO: nothing here reads a file or the clock.
 
 - **Corner markers** — bundled from Lovely Sim Racing, keyed by `WeekendInfo.TrackName` (`corner-data.ts`, `corners.iracing.ts`, `normalize.ts`).
 - **Pit-lane landmarks** — the pure model of the four pit-lane positions learned from live telemetry (`pit-lane-landmarks.ts`, #1112), and the sim-neutral learner over it (`pit-lane-learner.ts`). Learned values are not Lovely data and carry none of its licence terms.
 - **Fuel laps** — the pure model of the player's fuel use per car at a track (`fuel-history.ts`, #1081), and when a translator asks the store for it (`fuel-history-seed.ts`).
+- **The pit entry by pace** (`pit-entry-pace.ts`, #2066) — whether the player is slowing for the pits, judged by their own usual speed along the stretch around the learned `approachStart`. Its numbers come from recordings, named at the constants, and what it learns is held by the translator in memory, never saved.
 
 `load-retry.ts` is the back-off both loads share while the store cannot read a file.
 

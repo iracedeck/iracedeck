@@ -3,6 +3,7 @@
     "TrackName": "tsukuba 2kfull",
     "TrackDisplayName": "Tsukuba Circuit 2k Full",
     "TrackID": 324,
+    "SubSessionID": 0,
     "TrackPitSpeedLimit": "60.00 kph",
     "EventType": "Race"
   },

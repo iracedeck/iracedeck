@@ -10,7 +10,9 @@
  * #1112) and the sim-neutral learner over it (`pit-lane-learner.ts`):
  * positions measured from live telemetry, not Lovely Sim Racing data. Beside
  * it, the model of the fuel laps stored per car (`fuel-history.ts`, #1081) and
- * the rule that loads them into a session (`fuel-history-seed.ts`).
+ * the rule that loads them into a session (`fuel-history-seed.ts`). And how the
+ * player usually drives past the pit entry (`pit-entry-pace.ts`, #2066), which
+ * is what a real entry is told from; it is kept in memory only.
  */
 export { CORNER_DATA_ATTRIBUTION } from "./attribution.js";
 export { type CornerMarker, listCornerNames, resolveCornerMarkers } from "./corner-data.js";
@@ -45,6 +47,29 @@ export {
 } from "./fuel-history-seed.js";
 export { LOAD_RETRY_MAX_MS, LOAD_RETRY_MS, type LoadRetry } from "./load-retry.js";
 export { normalizeCornerName, normalizeTrackKey, slugifyCornerName } from "./normalize.js";
+export {
+  createPitEntryPace,
+  lastZoneEntryPace,
+  NO_PIT_ENTRY_SIGNS,
+  PIT_ENTRY_CLEAR_AHEAD_M,
+  PIT_ENTRY_HOLD_S,
+  PIT_ENTRY_MARK_M,
+  PIT_ENTRY_MIN_PASSES,
+  PIT_ENTRY_PASSES,
+  PIT_ENTRY_REJOIN_S,
+  PIT_ENTRY_RUN_UP_M,
+  PIT_ENTRY_SETTLE_S,
+  PIT_ENTRY_SLOW_FRACTION,
+  PIT_ENTRY_SPEED_LOSS_M,
+  PIT_ENTRY_SPEED_LOSS_MPS,
+  PIT_ENTRY_START_TOLERANCE_M,
+  PIT_ENTRY_ZONE_M,
+  type PitEntryPace,
+  type PitEntryPaceReading,
+  type PitEntrySigns,
+  type PitZoneEntryPace,
+  stepPitEntryPace,
+} from "./pit-entry-pace.js";
 export {
   applyTrackLength,
   foldSample,
