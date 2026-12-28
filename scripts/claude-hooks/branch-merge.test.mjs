@@ -11,6 +11,7 @@ describe("branchMergeKind", () => {
     ["release/3.12", "master", "back-merge"],
     ["master", "release/3.12", "sync"],
     ["sync/master-into-3.12", "release/3.12", "resolved-sync"],
+    ["release/3.11", "release/3.12", "release-merge"],
   ])("%s into %s is a %s, and nothing from a fork", (head, base, expected) => {
     expect(kind(head, base)).toBe(expected);
     expect(kind(head, base, true)).toBeUndefined();
@@ -23,7 +24,6 @@ describe("branchMergeKind", () => {
     // Another release's sync branch carries a resolution made for that release.
     ["sync/master-into-3.11", "release/3.12"],
     ["sync/master-into-3.12", "master"],
-    ["release/3.11", "release/3.12"],
     ["release/3.12", "feature/1-x"],
     ["master", "feature/1-x"],
     ["releases", "master"],

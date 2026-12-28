@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isExempt, prFiles, prMessages, prProblems } from "./pr-rules.mjs";
+import { isExempt, prFiles, prMessages, prProblems, versionProblem } from "./pr-rules.mjs";
 
 const HOME = { full_name: "iracedeck/iracedeck" };
 const pr = (over = {}) => ({
@@ -98,6 +98,17 @@ describe("prProblems", () => {
     ])("refuses %s", (_, files, over) =>
       expect(judge(TITLE, files, over)).toEqual([expect.stringMatching(/on its own/)]),
     );
+  });
+});
+
+describe("versionProblem", () => {
+  const text = (version) => JSON.stringify({ name: "iracedeck", version });
+
+  it("refuses a merge that gives a release branch another version, naming where to restore it (#2113)", () => {
+    expect(versionProblem("release/3.12", text("3.12.0-dev.0"), text("3.13.0-dev.0"))).toMatch(
+      /release\/3\.12 from 3\.12\.0-dev\.0 to 3\.13\.0-dev\.0.*`sync\/master-into-3\.12`/,
+    );
+    expect(versionProblem("release/3.12", text("3.12.1"), text("3.12.1"))).toBeUndefined();
   });
 });
 

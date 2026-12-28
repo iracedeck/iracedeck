@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { baseMovedSince, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { PR_RULES_JOB } from "./claude-hooks/merge-gate.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
 const REPO = "iracedeck/iracedeck";
@@ -110,7 +111,8 @@ describe("merge-pr", () => {
         head: { sha: HEAD, ref: head, repo: from && { full_name: from } },
         base: { sha: BASE, ref: base, repo: { full_name: REPO } },
       };
-      return github({ pr, ...over });
+      const checks = { check_runs: [green("Run tests"), green(PR_RULES_JOB)] };
+      return github({ pr, checks, ...over });
     };
     const NO_REVIEW = { reviews: [] };
 

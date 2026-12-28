@@ -14,6 +14,7 @@ import {
   MERGE_GATE_CHECK,
   MERGE_GATE_JOB,
   MERGE_GATE_SIGNAL,
+  PR_RULES_JOB,
 } from "./claude-hooks/merge-gate.mjs";
 import { checkHead, eventHeads, judgeEvent } from "./merge-gate-check.mjs";
 
@@ -309,6 +310,12 @@ describe("its workflows", () => {
     expect(failed.run).not.toContain("${{");
     expect(failed.run).toContain(`context='${MERGE_GATE_CHECK}'`);
     expect(failed.run).toContain('[ "$HEAD" = "$JUDGED" ]');
+  });
+
+  it("leave the check that tells a sync's own run from master's to pull requests alone (#2113)", () => {
+    const rules = load("pr-rules.yml");
+    expect(rules.jobs.rules.name).toBe(PR_RULES_JOB);
+    expect(Object.keys(rules.on)).toEqual(["pull_request"]);
   });
 
   it("cut a hung checkout short and try it once more, well inside the job's limit (#2083)", () => {

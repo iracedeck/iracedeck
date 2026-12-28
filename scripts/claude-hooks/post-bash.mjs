@@ -14,6 +14,7 @@
 import { existsSync } from "node:fs";
 
 import { isSpecPrTitle, SPEC_MERGED } from "../lib/pr-title.mjs";
+import { branchMergeKind } from "./branch-merge.mjs";
 import {
   addToBoard,
   ghJson,
@@ -198,7 +199,7 @@ function afterMerge(merge, command, cwd, shell) {
       "view",
       ...(merge.ref ? [merge.ref] : []),
       "--json",
-      "number,state,title,url,mergeCommit,closingIssuesReferences",
+      "number,state,title,url,mergeCommit,closingIssuesReferences,headRefName,baseRefName,isCrossRepository",
     ],
     existsSync(ran) ? ran : cwd,
     named && !repoOfUrl(merge.ref) ? { env: { GH_REPO: named } } : undefined,
@@ -213,10 +214,13 @@ function afterMerge(merge, command, cwd, shell) {
   if (pr.state !== "MERGED") return [`PR #${pr.number} is ${pr.state}, not MERGED — the merge did not go through.`];
   if (isSpecPrTitle(pr.title)) return [SPEC_MERGED];
   const out = [];
-  const { issues, foreign } = boardIssues(pr);
+  // A branch merge ends no issue's work, and the issue its title names is not one it closes (#2113).
+  const kind = branchMergeKind(pr);
+  const { issues, foreign } = kind ? { issues: [], foreign: [] } : boardIssues(pr);
   for (const n of issues) out.push(setBoardStatus(n, "Testing", cwd));
   if (foreign.length) out.push(`Closing issues outside ${HOME_REPO} have no Roadmap card: ${foreign.join(", ")}.`);
-  if (issues.length === 0)
+  if (kind) out.push(`PR #${pr.number} merged a branch into ${pr.baseRefName}: no Roadmap card moves.`);
+  else if (issues.length === 0)
     out.push("No closing issue on the PR; move its Roadmap card to Testing by hand if there is one.");
   const sha = pr.mergeCommit?.oid;
   if (sha) {

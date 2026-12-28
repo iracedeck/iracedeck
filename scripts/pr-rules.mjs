@@ -9,7 +9,8 @@
  *
  * Exempt: Dependabot, whose titles carry no issue, and a merge between `master`
  * and a `release/*` branch of this repository (`claude-hooks/branch-merge.mjs`),
- * which carries whatever the one holds, specs included.
+ * which carries whatever the one holds, specs included. Of one into a release
+ * branch it asks one thing: that the branch keeps its own version (#2113).
  *
  * The title is read from GitHub, not from the event: a run repeats its event
  * when it is run again, so only then does a re-run after the title is fixed
@@ -19,7 +20,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { branchMergeKind } from "./claude-hooks/branch-merge.mjs";
+import { branchMergeKind, isReleaseBranch, syncBranchFor } from "./claude-hooks/branch-merge.mjs";
 import { ghJson, MAIN_BRANCH, SPEC_DIR } from "./claude-hooks/lib.mjs";
 import { missingSpecParts } from "./claude-hooks/spec-sections.mjs";
 import { isPrTitle, isSpecPrTitle, prTitleProblem } from "./lib/pr-title.mjs";
@@ -28,11 +29,26 @@ const PER_PAGE = 100;
 /** GitHub lists at most 3000 of a PR's files. */
 const MAX_PAGES = 30;
 
-/** Whether the rules leave this PR (as the REST API gives it) alone. */
-export function isExempt(pr) {
-  if (pr.user?.login === "dependabot[bot]") return true;
+/** Which kind of branch merge this PR (as the REST API gives it) is, `undefined` for an ordinary one. */
+function mergeKind(pr) {
   const isCrossRepository = !pr.head?.repo?.full_name || pr.head.repo.full_name !== pr.base?.repo?.full_name;
-  return Boolean(branchMergeKind({ headRefName: pr.head?.ref, baseRefName: pr.base?.ref, isCrossRepository }));
+  return branchMergeKind({ headRefName: pr.head?.ref, baseRefName: pr.base?.ref, isCrossRepository });
+}
+
+/** Whether the rules on titles and specs leave this PR alone. */
+export const isExempt = (pr) => pr.user?.login === "dependabot[bot]" || Boolean(mergeKind(pr));
+
+/**
+ * What is wrong with the version a branch merge leaves on the release `branch`,
+ * or `undefined`. git takes `master`'s next version without a conflict as long as
+ * the release branch has not changed its own, and the branch would then build and
+ * release under it. `base` and `merged` are the texts of the root `package.json`,
+ * before the merge and after it.
+ */
+export function versionProblem(branch, base, merged) {
+  const [was, is] = [base, merged].map((text) => JSON.parse(text).version);
+  if (was === is) return undefined;
+  return `This merge would change the version of ${branch} from ${was} to ${is}. A release branch keeps its own: restore every version file on a branch \`${syncBranchFor(branch)}\` (.claude/skills/release/SKILL.md).`;
 }
 
 /** Whether `file` is a spec document: Markdown directly in the specs folder. */
@@ -123,18 +139,37 @@ function main() {
   const read = (at) => ghJson(["api", at], process.cwd(), { maxBuffer: 64 * 1024 * 1024 });
   const pr = read(`repos/${repository.full_name}/pulls/${number}`);
   if (!pr) throw new Error(`could not read PR #${number}`);
+  // The workflow has the PR's merge result checked out.
+  const merged = (file) => readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
   if (isExempt(pr)) {
-    console.log(`PR #${number} is Dependabot's, or merges master and a release branch: nothing to check.`);
-    return 0;
+    let problem;
+    if (mergeKind(pr) && isReleaseBranch(pr.base.ref)) {
+      const base = read(`repos/${repository.full_name}/contents/package.json?ref=${encodeURIComponent(pr.base.ref)}`);
+      if (!base) throw new Error(`could not read the version of ${pr.base.ref}`);
+      problem = versionProblem(
+        pr.base.ref,
+        Buffer.from(base.content, "base64").toString("utf8"),
+        merged("package.json"),
+      );
+    }
+    if (problem) console.log(`::error::${problem}`);
+    else console.log(`PR #${number} is Dependabot's, or merges master and a release branch: nothing else to check.`);
+    return problem ? 1 : 0;
   }
   const { files, added } = prFiles(read, repository.full_name, number, pr.changed_files);
-  // The workflow has the PR's merge result checked out, so a new spec's text is on disk.
-  const textOf = (file) => readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
   // Read for a spec pull request alone, which has a handful.
   const messages = files.some((f) => f.startsWith(SPEC_DIR))
     ? prMessages(read, repository.full_name, number, pr.commits)
     : [];
-  const problems = prProblems({ title: pr.title, body: pr.body, messages, files, base: pr.base.ref, added, textOf });
+  const problems = prProblems({
+    title: pr.title,
+    body: pr.body,
+    messages,
+    files,
+    base: pr.base.ref,
+    added,
+    textOf: merged,
+  });
   for (const p of problems) console.log(`::error::${p.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);
   if (problems.length)
     console.log("After fixing a title or a description, re-run this failed job: the red check stays until then.");
