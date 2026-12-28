@@ -1828,6 +1828,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getUnderFullCourseCaution: d.getUnderFullCourseCaution,
     getOvertakeGate: d.getOvertakeGate,
     getCalloutEnabled: getClosingCarCalloutEnabled,
+    isScripted: (scenarioId: string) => engine.isScripted(scenarioId),
   };
 
   registerClosingCarVocabulary(engine, closingCarDeps);

@@ -7281,7 +7281,7 @@
       },
       {
         "name": "closingCar.classAhead",
-        "description": "Whether the car ahead is of a slower or a faster class than yours, by the reference lap times of the two classes. Read live at speak time, and once until the car has been away. With Slower or faster class ahead switched off it is always none.",
+        "description": "Whether the car ahead is of a slower or a faster class than yours, by the reference lap times of the two classes. Read live at speak time, and once until the car has been away. With Slower or faster class ahead switched off it is always none. A line that uses this counts the class as said, so give slower and faster words of their own.",
         "keys": {
           "slower": "You are catching a car of a slower class.",
           "faster": "You are catching a car of a faster class.",

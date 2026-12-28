@@ -160,6 +160,7 @@ describe("the closing-car lines", () => {
       getUnderFullCourseCaution: () => isUnderCaution,
       getOvertakeGate: () => gate,
       getCalloutEnabled: (id) => !switchedOff.has(id),
+      isScripted: (id) => engine.isScripted(id),
     };
 
     registerClosingCarVocabulary(engine, deps);
@@ -527,6 +528,26 @@ describe("the closing-car lines", () => {
       switchedOff = new Set(["warning"]);
       expect(say(caught({ approachId: 5, driver: LOW }))).toEqual(alone("slower"));
       expect(say(caught({ approachId: 6 }))).toContain("safety-rating/31");
+    });
+
+    it.each([
+      ["readout", rating(), { skip: true, comment: "Not in this voice." }],
+      ["readout", rating(), undefined],
+      ["warning", rating({ safetyRatingHundredths: 120 }), { skip: true, comment: "Not in this voice." }],
+    ])("says it by itself in a voice that leaves out the %s", (line, driver, entry) => {
+      const { [`pit-crew.closing-car-${line}`]: _dropped, ...scenarios } = SCRIPT.scenarios;
+
+      useScript({
+        ...SCRIPT,
+        scenarios: { ...scenarios, ...(entry && { [`pit-crew.closing-car-${line}`]: entry }) },
+      } as CalloutScript);
+
+      const slower = offer({ side: "ahead", isOwnClass: false, classPace: "slower", driver });
+
+      neighbors = beside("ahead", 3, "closing");
+
+      expect(say(slower)).toEqual(["driver-rating/slower-car-ahead-alone"]);
+      expect(say({ ...slower })).toEqual([]);
     });
 
     it("says it no second time in an introduction switched on afterwards", () => {

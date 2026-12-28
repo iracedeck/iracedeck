@@ -18,8 +18,8 @@
  * **The class of a car you are catching** (#2064): "Slower car ahead" or
  * "Faster car ahead" in place of "Car ahead". It is a part of the introduction,
  * and a line by itself ({@link lineDue}) only when no introduction will say it:
- * the driver has no rating, the introduction for that rating is switched off,
- * or the car was introduced without it. That last happens after a cut, when the
+ * the driver has no rating, the introduction for that rating is switched off
+ * or left out by the voice, or the car was introduced without it. That last happens after a cut, when the
  * line came back on a gap that had stopped shrinking. It is said once per
  * approach too, remembered apart from the introduction, and only while the gap
  * is shrinking, so a faster car that has just gone by is not called.
@@ -99,6 +99,8 @@ export type ClosingCarDeps = {
   getOvertakeGate: OvertakeGateResolver;
   /** Whether the driver wants one of the family's lines, or the iRating at the end of one. */
   getCalloutEnabled: (id: ClosingCarCalloutId) => boolean;
+  /** Whether the active voice has words for a contract. */
+  isScripted: (scenarioId: string) => boolean;
 };
 
 /** The offer each car was last introduced for, by car index. */
@@ -284,7 +286,7 @@ export function registerClosingCarVocabulary(
       faster: "You are catching a car of a faster class.",
       none: "Anything else: a car behind you, one of your own class, one you are not catching, or one whose class was already said. Say which car it is with closingCar.side.",
     },
-    "Whether the car ahead is of a slower or a faster class than yours, by the reference lap times of the two classes. Read live at speak time, and once until the car has been away. With Slower or faster class ahead switched off it is always none.",
+    "Whether the car ahead is of a slower or a faster class than yours, by the reference lap times of the two classes. Read live at speak time, and once until the car has been away. With Slower or faster class ahead switched off it is always none. A line that uses this counts the class as said, so give slower and faster words of their own.",
   );
 }
 
@@ -295,6 +297,8 @@ function isWorthRating({ isOwnClass }: ClosingCarEntered, side: GapSide, isClosi
 
 type ClosingCarLine = "readout" | "warning" | "class";
 
+const scenarioIdOf = (line: ClosingCarLine) => `pit-crew.closing-car-${line}` as const;
+
 /**
  * The one line to say about the offered car at `place`, null for none. Every
  * contract asks this, so two of them never speak for one offer.
@@ -302,7 +306,7 @@ type ClosingCarLine = "readout" | "warning" | "class";
 function lineDue(
   offer: ClosingCarEntered,
   place: LivePlace,
-  deps: Pick<ClosingCarDeps, "getCalloutEnabled">,
+  deps: Pick<ClosingCarDeps, "getCalloutEnabled" | "isScripted">,
 ): ClosingCarLine | null {
   const { carIdx, approachId, driver } = offer;
   const introduction = driver && (isWarnedAbout(driver) ? "warning" : "readout");
@@ -314,7 +318,14 @@ function lineDue(
 
   const isIntroduced = introducedBy?.approachId === approachId;
 
-  if (introduction && !isIntroduced && deps.getCalloutEnabled(introduction)) {
+  // One the voice leaves out is as good as switched off, so the class is still said.
+  const willIntroduce =
+    introduction &&
+    !isIntroduced &&
+    deps.getCalloutEnabled(introduction) &&
+    deps.isScripted(scenarioIdOf(introduction));
+
+  if (willIntroduce) {
     return isWorthRating(offer, place.side, place.isClosing) ? introduction : null;
   }
 
@@ -332,7 +343,7 @@ const DESCRIPTIONS: Record<ClosingCarLine, string> = {
 
 function closingCarContract(line: ClosingCarLine, deps: ClosingCarDeps): ScenarioContract {
   return {
-    id: `pit-crew.closing-car-${line}`,
+    id: scenarioIdOf(line),
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
