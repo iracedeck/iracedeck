@@ -42,13 +42,14 @@ import {
   adjustStyleSettingsFields,
   freshKeyStyleFields,
   hasPairedValueSource,
-  pairedKeyNeedsTelemetry,
+  pairedKeyShowsValue,
   renderPairedIconOrNull,
-  telemetryMemoValue,
+  shownValueOf,
 } from "../../shared/adjust-styles.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
+import { readingOf } from "../../shared/setup-view-telemetry.js";
 import {
   generateSetupViewSvg,
   getAdjustmentModeForView,
@@ -175,7 +176,7 @@ export function generateSetupAeroSvg(settings: SetupAeroSettings, bindingMissing
   if (isViewSetting(settings.setting)) {
     return generateSetupViewSvg({
       viewId: settings.setting,
-      telemetry: null,
+      value: null,
       colorSourceSvg: frontWingIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -280,7 +281,7 @@ export class SetupAero extends SimIRacingAction<SetupAeroSettings> {
     this.sdkController.subscribe(ev.action.id, (telemetry) => {
       const stored = this.activeContexts.get(ev.action.id);
 
-      if (stored && (isViewSetting(stored.setting) || pairedKeyNeedsTelemetry(stored))) {
+      if (stored && (isViewSetting(stored.setting) || pairedKeyShowsValue(stored))) {
         void this.updateDisplayFromTelemetry(ev.action.id, telemetry, stored);
       }
     });
@@ -502,7 +503,7 @@ export class SetupAero extends SimIRacingAction<SetupAeroSettings> {
   ): Promise<void> {
     const svgDataUri = this.renderIcon(settings);
 
-    const memo = telemetryMemoValue(settings, this.sdkController.getCurrentTelemetry());
+    const memo = shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry()));
 
     if (memo !== null) {
       this.lastRenderedValue.set(ev.action.id, memo);
@@ -521,7 +522,7 @@ export class SetupAero extends SimIRacingAction<SetupAeroSettings> {
       direction: settings.direction,
       keyStyle: settings.keyStyle,
       pairPosition: settings.pairPosition,
-      telemetry: this.sdkController.getCurrentTelemetry(),
+      value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
       colorSourceSvg: frontWingIncreaseIconSvg,
       colorOverrides: settings.colorOverrides,
       titleOverrides: settings.titleOverrides,
@@ -534,7 +535,7 @@ export class SetupAero extends SimIRacingAction<SetupAeroSettings> {
     if (isViewSetting(settings.setting)) {
       return generateSetupViewSvg({
         viewId: settings.setting,
-        telemetry: this.sdkController.getCurrentTelemetry(),
+        value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
         colorSourceSvg: frontWingIncreaseIconSvg,
         colorOverrides: settings.colorOverrides,
         titleOverrides: settings.titleOverrides,
@@ -551,7 +552,7 @@ export class SetupAero extends SimIRacingAction<SetupAeroSettings> {
     telemetry: TelemetryData | null,
     settings: SetupAeroSettings,
   ): Promise<void> {
-    const memo = telemetryMemoValue(settings, telemetry);
+    const memo = shownValueOf(settings, readingOf(settings.setting, telemetry));
 
     if (memo === null) return;
 

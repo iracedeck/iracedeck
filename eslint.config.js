@@ -64,6 +64,8 @@ export const SIM_NEUTRAL_PACKAGES = Object.freeze([
   'track-data',
   // The race around the player: gaps and which way they move (#2108).
   'race-model',
+  // What the deck and a sim agree on: the neutral state and the intents (#714).
+  'sim-contract',
   'plugin-build',
   // Opt-in usage data's wire contract, a zod-only leaf (#1814).
   'usage-report',

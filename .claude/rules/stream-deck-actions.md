@@ -51,6 +51,7 @@ The `bin/` folder contains build output and must not be committed to git.
 Requirements
 
 - All actions must extend `ConnectionStateAwareAction` from `@iracedeck/deck-core` — or, when the action reads iRacing directly through `this.sdkController` (telemetry, session info, the template context, its own telemetry subscription), `SimIRacingAction` from `@iracedeck/deck-iracing`, which is `ConnectionStateAwareAction` plus the typed controller. `ConnectionStateAwareAction` itself has no `sdkController`; calling `getCommands()` alone does not need `SimIRacingAction`.
+- **An action on the neutral contract (#714; Setup Traction so far)** draws from `keyView` / `dialView` and sends with `sendIntent`. It calls no `setKeyImage`, `setRegenerateCallback`, `isBindingMissing` or `tapBinding`: those patterns below are for the actions that have not moved. How one moves: `packages/sim-contract/CLAUDE.md`.
 - Actions export a UUID constant (e.g., `MY_ACTION_UUID`) — no `@action` decorator.
 - Logger is injected via constructor, not created in the action class.
 - Event types use `IDeck` prefix: `IDeckWillAppearEvent<T>`, `IDeckKeyDownEvent<T>`, etc.
@@ -451,7 +452,7 @@ await this.holdBinding(ev.action.id, "lookDirectionLeft");
 await this.releaseBinding(ev.action.id);
 ```
 
-There is nothing to declare first: `setActiveBinding` and the readiness it fed were removed in #1599. The #612 binding warning is computed per key with `isBindingMissing` (step 3 of the comms checklist below).
+There is nothing to declare first. The #612 binding warning is computed per key with `isBindingMissing` (step 3 of the comms checklist below).
 
 ### Keys that work without the sim — `needsSim` (#1599)
 

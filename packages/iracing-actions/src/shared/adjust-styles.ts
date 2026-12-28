@@ -8,7 +8,7 @@
  * Tasks 2–3) the SVG renderer. Actions stay thin: they spread
  * `adjustStyleSettingsFields`, route rendering through
  * `renderPairedIconOrNull`, gate their telemetry subscription with
- * `pairedKeyNeedsTelemetry` / `telemetryMemoValue`, and seed a fresh key's
+ * `pairedKeyShowsValue` / `shownValueOf`, and seed a fresh key's
  * style in the `addedWithVersion` stamp's own write (#1794, spec 2026-11-29
  * §1–§2), returning it from `firstAppearanceUpdate` for a key, never a dial:
  *
@@ -41,12 +41,18 @@ import {
   svgToDataUri,
   type TitleOverrides,
 } from "@iracedeck/deck-core";
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { getGlobalColors } from "@iracedeck/settings";
 
 import adjustStyleTemplate from "../../icons/adjust-style.svg";
 import { type AdjustKeyStyle, type PairPosition } from "./adjust-style-settings.js";
-import { formatViewValue, isViewSetting, VIEW_DEFS, type ViewSettingId, viewValueCenterY } from "./setup-view.js";
+import {
+  formatViewValue,
+  isViewSetting,
+  VIEW_DEFS,
+  type ViewReading,
+  type ViewSettingId,
+  viewValueCenterY,
+} from "./setup-view.js";
 
 // The catalog and settings fields live in the svg-free leaf; re-exported so
 // every existing import keeps working.
@@ -217,8 +223,8 @@ export function resolvePairPosition(
   return direction === "increase" ? "right" : "left";
 }
 
-/** True when this key's icon must re-render on telemetry ticks beyond the View case. */
-export function pairedKeyNeedsTelemetry(s: { setting: string; keyStyle: AdjustKeyStyle }): boolean {
+/** True when this key, not a View, shows a value the car reports. */
+export function pairedKeyShowsValue(s: { setting: string; keyStyle: AdjustKeyStyle }): boolean {
   return (
     !isViewSetting(s.setting) &&
     s.keyStyle !== "legacy" &&
@@ -228,21 +234,17 @@ export function pairedKeyNeedsTelemetry(s: { setting: string; keyStyle: AdjustKe
 }
 
 /**
- * The string to memoize icon re-renders on, or null when the key's icon does
- * not depend on telemetry. Views memoize the same formatted value they always
- * have; paired adjust keys memoize the SOURCE value (with unit) — stripping is
- * monotonic, so change detection is identical.
+ * The value the key's icon shows, as it shows it, or null when the icon does
+ * not depend on one. An action without a view compares it to know when to draw
+ * again.
  */
-export function telemetryMemoValue(
-  s: { setting: string; keyStyle: AdjustKeyStyle },
-  telemetry: TelemetryData | null,
-): string | null {
-  if (isViewSetting(s.setting)) return formatViewValue(s.setting, telemetry);
+export function shownValueOf(s: { setting: string; keyStyle: AdjustKeyStyle }, reading: ViewReading): string | null {
+  if (isViewSetting(s.setting)) return formatViewValue(s.setting, reading);
 
-  if (pairedKeyNeedsTelemetry(s)) {
+  if (pairedKeyShowsValue(s)) {
     const viewId = getViewIdForAdjustment(s.setting);
 
-    return viewId ? formatViewValue(viewId, telemetry) : null;
+    return viewId ? formatViewValue(viewId, reading) : null;
   }
 
   return null;
@@ -657,7 +659,8 @@ export interface PairedIconOptions {
   readonly direction: "increase" | "decrease";
   readonly keyStyle: AdjustKeyStyle;
   readonly pairPosition: PairPosition;
-  readonly telemetry: TelemetryData | null;
+  /** The value as it is shown, its unit included ({@link shownValueOf}); `null` draws the placeholder. */
+  readonly value: string | null;
   readonly colorSourceSvg: string;
   readonly colorOverrides?: ColorSlots;
   readonly titleOverrides?: TitleOverrides;
@@ -676,6 +679,8 @@ export function renderPairedIconOrNull(opts: PairedIconOptions): string | null {
 
   if (keyStyle === "legacy") return null;
 
+  const value = opts.value === null ? null : stripUnit(opts.value);
+
   if (isViewSetting(setting)) {
     if (!isPillMiddleStyle(keyStyle)) return null;
 
@@ -685,7 +690,7 @@ export function renderPairedIconOrNull(opts: PairedIconOptions): string | null {
       style: keyStyle,
       direction: opts.direction,
       pairPosition: opts.pairPosition,
-      value: stripUnit(formatViewValue(setting, opts.telemetry)),
+      value,
       label: def.label,
       valueFontSize: def.valueFontSize ?? 36,
       colorSourceSvg: opts.colorSourceSvg,
@@ -708,7 +713,7 @@ export function renderPairedIconOrNull(opts: PairedIconOptions): string | null {
     style: keyStyle,
     direction: opts.direction,
     pairPosition: opts.pairPosition,
-    value: styleShowsValue(keyStyle) ? stripUnit(formatViewValue(viewId, opts.telemetry)) : null,
+    value: styleShowsValue(keyStyle) ? value : null,
     label: def.label,
     shortValue: (def.valueFontSize ?? 36) >= 40,
     colorSourceSvg: opts.colorSourceSvg,

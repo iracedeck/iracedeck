@@ -88,6 +88,8 @@ export class OrderedActionHost {
     readonly deviceType: number;
     isKey(): boolean;
     isDial(): boolean;
+    /** No screen of its own: the host is about settings, and a dial draws nothing here. */
+    dialCanvas(): null;
     setSettings(settings: HostSettings): Promise<void>;
     setTitle(title: string): Promise<void>;
     setImage(image: string): Promise<void>;
@@ -112,6 +114,7 @@ export class OrderedActionHost {
       deviceType: 0,
       isKey: () => surface === "key",
       isDial: () => surface === "dial",
+      dialCanvas: () => null,
       setSettings: async (settings) => {
         this.stored = structuredClone(settings);
         this.sent.push(structuredClone(settings));

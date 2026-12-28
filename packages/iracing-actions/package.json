@@ -35,6 +35,7 @@
     "@iracedeck/replay-engine": "workspace:*",
     "@iracedeck/replay-store": "workspace:*",
     "@iracedeck/settings": "workspace:*",
+    "@iracedeck/sim-contract": "workspace:*",
     "@iracedeck/sim-events-iracing": "workspace:*",
     "@iracedeck/usage-data": "workspace:*",
     "semver": "7.8.6",

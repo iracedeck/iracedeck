@@ -1,14 +1,18 @@
+import { createFakeStateSource } from "@iracedeck/sim-contract/testing";
 import * as translator from "@iracedeck/sim-events-iracing";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { createIracingSimRuntime, type SimRuntime } from "./sim-runtime.js";
 
+/** Every member the translator answers: all but the neutral state, which the caller hands in (#714). */
+type Query = Exclude<keyof SimRuntime, "state">;
+
 /**
- * Each declared member against the translator getter that implements it.
+ * Each declared query against the translator getter that implements it.
  * The interface is declared by hand (#1378), so this is what keeps a getter
  * whose signature moves from drifting away from the declaration unnoticed.
  */
-const IMPLEMENTED_BY: { readonly [K in keyof SimRuntime]: keyof typeof translator } = {
+const IMPLEMENTED_BY: { readonly [K in Query]: keyof typeof translator } = {
   getCarNumber: "getCarNumber",
   getCautionEpisode: "getCautionEpisode",
   getCautionGap: "getCautionGap",
@@ -45,12 +49,14 @@ const IMPLEMENTED_BY: { readonly [K in keyof SimRuntime]: keyof typeof translato
 
 describe("createIracingSimRuntime", () => {
   it("hands out the translator's own query functions, unwrapped, one per declared member", () => {
-    const sim = createIracingSimRuntime();
+    const state = createFakeStateSource();
+    const sim = createIracingSimRuntime(state);
 
-    expect(Object.keys(sim).sort()).toEqual(Object.keys(IMPLEMENTED_BY).sort());
+    expect(sim.state).toBe(state);
+    expect(Object.keys(sim).sort()).toEqual([...Object.keys(IMPLEMENTED_BY), "state"].sort());
 
     for (const [name, implementedBy] of Object.entries(IMPLEMENTED_BY)) {
-      expect(sim[name as keyof SimRuntime], name).toBe(translator[implementedBy]);
+      expect(sim[name as Query], name).toBe(translator[implementedBy]);
     }
 
     expect(Object.keys(sim)).toHaveLength(32);
@@ -98,7 +104,7 @@ describe("createIracingSimRuntime", () => {
 
   it("answers the no-translator values for the reads added in #934, #1172, #1378, #1702 and #1926 before the translator is initialised", () => {
     translator._resetSimEventsIracing();
-    const sim = createIracingSimRuntime();
+    const sim = createIracingSimRuntime(createFakeStateSource());
 
     expect(sim.getLatestTelemetry()).toBeNull();
     expect(sim.getSessionClass()).toBeNull();
