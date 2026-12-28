@@ -2,10 +2,11 @@
  * Unit tests for the crossing classifier (issue #943, decision 1): which cars
  * cross the player between two canonical orders, and why.
  */
+import type { CarPitPlace } from "@iracedeck/race-model";
 import { describe, expect, it } from "vitest";
 
 import type { UnitRunner } from "../tick-steps.js";
-import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
+import type { CarPitPlaceTick } from "./car-pit-place.js";
 import {
   carsAheadUnrankedIn,
   classifyCrossing,

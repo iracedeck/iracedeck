@@ -105,6 +105,17 @@ function serialise(value: unknown): string {
   );
 }
 
+/** The calls of one family: when, and what the driver would hear, without the figures that move between readings. */
+function callsOf(family: string, lines: readonly Line[]): { time: number; call: string }[] {
+  return lines.flatMap((line) => {
+    if (!("event" in line) || !line.event.startsWith(family)) return [];
+
+    const { side, relation, carIdx, direction } = line.data as Record<string, string | number | undefined>;
+
+    return [{ time: line.time, call: [line.event, side, relation, carIdx, direction].join(" ") }];
+  });
+}
+
 function readGolden(): Map<string, Line[]> {
   const golden = new Map<string, Line[]>();
   let current: Line[] = [];
@@ -164,22 +175,20 @@ describe("a recorded race through the translator (#2108)", () => {
   }
 
   it(
-    "makes the same gap calls at 5 readings a second, within half a second",
+    "makes the same gap and pit entry calls at 5 readings a second, within half a second",
     () => {
-      const calls = (lines: readonly Line[]) =>
-        lines.flatMap((line) => {
-          if (!("event" in line) || !line.event.startsWith("gap.")) return [];
+      const full = UPDATE_GOLDEN ? played.get(TAPES[0]!.name)! : golden.get(TAPES[0]!.name)!;
+      const slow = play("5 a second", { ...TAPES[0]!.options, everyNth: SLOW_EVERY_NTH });
 
-          const { side, carIdx, direction } = line.data as { side: string; carIdx: number; direction?: string };
+      // Per family: two of different ones within half a second may change places.
+      for (const family of ["gap.", "opponentPit."]) {
+        const expected = callsOf(family, full);
+        const calls = callsOf(family, slow);
 
-          return [{ time: line.time, call: [line.event, side, carIdx, direction].join(" ") }];
-        });
-      const full = calls(UPDATE_GOLDEN ? played.get(TAPES[0]!.name)! : golden.get(TAPES[0]!.name)!);
-      const slow = calls(play("5 a second", { ...TAPES[0]!.options, everyNth: SLOW_EVERY_NTH }));
-
-      expect(full.length).toBeGreaterThan(0);
-      expect(slow.map(({ call }) => call)).toEqual(full.map(({ call }) => call));
-      slow.forEach(({ time }, i) => expect(Math.abs(time - full[i]!.time)).toBeLessThanOrEqual(0.5));
+        expect(expected.length, family).toBeGreaterThan(0);
+        expect(calls.map(({ call }) => call)).toEqual(expected.map(({ call }) => call));
+        calls.forEach(({ time }, at) => expect(Math.abs(time - expected[at]!.time)).toBeLessThanOrEqual(0.5));
+      }
     },
     TAPE_TIMEOUT_MS,
   );

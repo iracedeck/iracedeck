@@ -168,6 +168,7 @@
 import type { SimEventMap, SimEventName } from "@iracedeck/event-bus";
 import { Flags, hasFlag, isPreGreen, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
+import type { CarPitPlace } from "@iracedeck/race-model";
 
 import {
   type CarPitPlaceState,
@@ -177,7 +178,6 @@ import {
   type PitStopPositionState,
   resetPitStopPositionForReplay,
 } from "../state.js";
-import type { CarPitPlace } from "./car-pit-place.js";
 import type { StallVisit } from "./stall-visit.js";
 import { classScreenMiss, playerLiveStanding } from "./standings.js";
 import { isRacingSurface, playerInPitLane } from "./track-surface.js";

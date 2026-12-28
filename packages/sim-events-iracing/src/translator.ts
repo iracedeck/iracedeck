@@ -65,7 +65,13 @@ import {
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
-import { readPairGap, resetRoadCarsForReplay, type RoadCars, type StandingsNeighbors } from "@iracedeck/race-model";
+import {
+  readPairGap,
+  resetOpponentPitForReplay,
+  resetRoadCarsForReplay,
+  type RoadCars,
+  type StandingsNeighbors,
+} from "@iracedeck/race-model";
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
@@ -232,7 +238,6 @@ import {
   resetFastestLapBaselines,
   resetFlagsForReplay,
   resetFuelCalloutBaselines,
-  resetOpponentPitForReplay,
   resetRaceDistanceForReplay,
   resetSectorTimesForReplay,
   resetStartPaceCarForReplay,
@@ -5083,7 +5088,7 @@ function handleOrderSteps(
       isPostRace(telemetry),
       isMultiClass === true,
       canonicalPositions,
-      now,
+      telemetry.SessionTime,
       emit,
       steps.runUnit,
       liveReadings,
