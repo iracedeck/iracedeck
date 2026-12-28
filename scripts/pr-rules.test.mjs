@@ -1,6 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 
-import { isExempt, prFiles, prMessages, prProblems } from "./pr-rules.mjs";
+import {
+  isExempt,
+  prFiles,
+  prMessages,
+  prProblems,
+  releaseMergeProblems,
+  specProblem,
+  versionProblem,
+  versionsIn,
+} from "./pr-rules.mjs";
 
 const HOME = { full_name: "iracedeck/iracedeck" };
 const pr = (over = {}) => ({
@@ -92,6 +104,89 @@ describe("prProblems", () => {
   });
 });
 
+describe("a merge into a release branch (#2113)", () => {
+  const VERSIONS = [
+    ["package.json", "3.12.0-dev.0"],
+    ["packages/a/package.json", "3.12.0-dev.0"],
+    ["packages/a/a.sdPlugin/manifest.json", "3.12.0.3338"],
+    ["packages/b/b.ulanziPlugin/manifest.json", "3.12.0"],
+  ];
+
+  it("keeps the branch's version in every file that carries it", () => {
+    const problem = (versions) => versionProblem("release/3.12", "3.12.0-dev.0", versions);
+    expect(problem(VERSIONS)).toBeUndefined();
+    for (const [i, is] of ["3.13.0-dev.0", "3.13.0-dev.0", "3.13.0.3426", "3.13.0"].entries())
+      expect(problem(VERSIONS.map((v, j) => (i === j ? [v[0], is] : v)))).toMatch(
+        new RegExp(`off its version 3\\.12\\.0-dev\\.0 in ${VERSIONS[i][0]} \\(${is}\\)\\..*sync/master-into-3\\.12`),
+      );
+    expect(problem([["packages/b/b.ulanziPlugin/manifest.json", "3.12.01"]])).toMatch(/3\.12\.01/);
+    expect(problem(Array.from({ length: 7 }, () => ["package.json", "3.13.0"]))).toMatch(/ and 2 more/);
+  });
+
+  it("finds every version file of this repository", () => {
+    const found = versionsIn(path.join(import.meta.dirname, ".."));
+    const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(found.filter(([file]) => file.endsWith("manifest.json"))).toHaveLength(3);
+    expect(versionProblem("release/x", version, found)).toBeUndefined();
+  });
+
+  it("brings no spec but as master has it", () => {
+    const specs = (files) => new Map(Object.entries(files));
+    const judged = (merged) => specProblem(specs(merged), specs({ "a.md": "1" }), specs({ "a.md": "2", "b.md": "3" }));
+    // As the branch had it, or as master has it.
+    expect(judged({ "a.md": "1", "b.md": "3", "x.png": "9" })).toBeUndefined();
+    expect(judged({ "a.md": "2" })).toBeUndefined();
+    expect(judged({ "a.md": "9" })).toMatch(/goes to master first.*specs\/a\.md/);
+    expect(judged({ "b.md": "3", "c.md": "9" })).toMatch(/: docs\/superpowers\/specs\/c\.md$/);
+  });
+
+  describe("as the check reads it", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "pr-rules-"));
+    afterAll(() => rmSync(root, { recursive: true, force: true }));
+    const write = (file, text) => {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    };
+    write("package.json", JSON.stringify({ version: "3.12.0-dev.0" }));
+    write("packages/a/package.json", JSON.stringify({ name: "a", version: "3.12.0-dev.0" }));
+    const specs = (ref) => `git/trees/${encodeURIComponent(`${ref}:docs/superpowers/specs`)}`;
+    const answers = {
+      "git/commits/merge": { parents: [{ sha: "before" }, { sha: "head" }] },
+      "contents/package.json?ref=before": { content: btoa(JSON.stringify({ version: "3.12.0-dev.0" })) },
+      [specs("merge")]: { tree: [{ path: "a.md", sha: "1" }] },
+      [specs("before")]: { tree: [] },
+      [specs("master")]: { tree: [{ path: "a.md", sha: "1" }] },
+    };
+    const problems = (over = {}) =>
+      releaseMergeProblems({
+        read: (at) => ({ ...answers, ...over })[at.replace("repos/o/r/", "")],
+        repo: "o/r",
+        branch: "release/3.12",
+        root,
+        mergeSha: "merge",
+      });
+
+    // Not as it is now: a run repeated after a release has the old merge checked out.
+    it("compares it with the branch at the merge's first parent", () => {
+      expect(problems()).toEqual([]);
+      const released = { content: btoa(JSON.stringify({ version: "3.12.0" })) };
+      expect(problems({ "contents/package.json?ref=before": released })).toEqual([
+        expect.stringMatching(/3\.12\.0 in/),
+      ]);
+      expect(problems({ [specs("master")]: { tree: [] } })).toEqual([expect.stringMatching(/specs\/a\.md/)]);
+    });
+
+    it.each(Object.keys(answers))("throws when it cannot read %s", (at) =>
+      expect(() => problems({ [at]: undefined })).toThrow(/could not read/),
+    );
+
+    it("throws on a commit that is no merge", () =>
+      expect(() => problems({ "git/commits/merge": { parents: [{ sha: "before" }] } })).toThrow(
+        /parents of the merge/,
+      ));
+  });
+});
+
 describe("isExempt", () => {
   it("leaves Dependabot and this repository's release merges alone, and nothing else", () => {
     expect(isExempt(pr())).toBe(false);
@@ -103,6 +198,8 @@ describe("isExempt", () => {
     const toRelease = { base: { ref: "release/3.12", repo: HOME } };
     expect(isExempt(pr({ ...toRelease, head: { ref: "master", repo: HOME } }))).toBe(true);
     expect(isExempt(pr({ ...toRelease, head: { ref: "master", repo: { full_name: "fork/iracedeck" } } }))).toBe(false);
+    expect(isExempt(pr({ ...toRelease, head: { ref: "sync/master-into-3.12", repo: HOME } }))).toBe(true);
+    expect(isExempt(pr({ ...toRelease, head: { ref: "sync/master-into-3.11", repo: HOME } }))).toBe(false);
     expect(isExempt(pr(toRelease))).toBe(false);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: { full_name: "fork/iracedeck" } } }))).toBe(false);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: null } }))).toBe(false);

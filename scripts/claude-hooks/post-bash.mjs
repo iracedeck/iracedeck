@@ -14,6 +14,7 @@
 import { existsSync } from "node:fs";
 
 import { isSpecPrTitle, SPEC_MERGED } from "../lib/pr-title.mjs";
+import { branchMergeKind } from "./branch-merge.mjs";
 import {
   addToBoard,
   ghJson,
@@ -24,6 +25,7 @@ import {
   readInput,
   setBoardStatus,
   setHookDeadline,
+  SPEC_DIR,
 } from "./lib.mjs";
 import { firstMerge } from "./merge-gate.mjs";
 import { GIT_WORKTREE_ADD, issueEdits, issueFromWorktreePath, worktreeAddTarget } from "./rules-bash.mjs";
@@ -157,6 +159,15 @@ if (typeof raw === "string") {
 }
 
 /**
+ * Whether the PR changes specs alone, whose push starts none of the CI workflows
+ * (their `paths-ignore`). gh lists a PR's first files only, so a longer list is a no.
+ */
+function bringsOnlySpecs({ files, changedFiles }) {
+  if (!files?.length || files.length !== changedFiles) return false;
+  return files.every(({ path: file }) => file.startsWith(SPEC_DIR) && file.endsWith(".md"));
+}
+
+/**
  * `merge` is the merge's own arguments (`parseMerge`), so a pin or a body value
  * is never read as the PR. The PR is read back from the repository the merge
  * named, in the directory it ran in, and only one in {@link HOME_REPO} moves a
@@ -198,7 +209,7 @@ function afterMerge(merge, command, cwd, shell) {
       "view",
       ...(merge.ref ? [merge.ref] : []),
       "--json",
-      "number,state,title,url,mergeCommit,closingIssuesReferences",
+      "number,state,title,url,mergeCommit,closingIssuesReferences,headRefName,baseRefName,isCrossRepository,changedFiles,files",
     ],
     existsSync(ran) ? ran : cwd,
     named && !repoOfUrl(merge.ref) ? { env: { GH_REPO: named } } : undefined,
@@ -211,15 +222,21 @@ function afterMerge(merge, command, cwd, shell) {
       `gh pr merge: PR ${pr.url ?? `#${pr.number}`} is in ${prRepo ?? "an unknown repository"}, not ${HOME_REPO}: no Roadmap card moved and no post-merge runs listed.`,
     ];
   if (pr.state !== "MERGED") return [`PR #${pr.number} is ${pr.state}, not MERGED — the merge did not go through.`];
-  if (isSpecPrTitle(pr.title)) return [SPEC_MERGED];
+  // A branch merge ends no issue's work, and the issue its title names is not one it closes (#2113).
+  const kind = branchMergeKind(pr);
+  if (!kind && isSpecPrTitle(pr.title)) return [SPEC_MERGED];
   const out = [];
-  const { issues, foreign } = boardIssues(pr);
+  const { issues, foreign } = kind ? { issues: [], foreign: [] } : boardIssues(pr);
   for (const n of issues) out.push(setBoardStatus(n, "Testing", cwd));
   if (foreign.length) out.push(`Closing issues outside ${HOME_REPO} have no Roadmap card: ${foreign.join(", ")}.`);
-  if (issues.length === 0)
+  if (kind)
+    out.push(
+      `PR #${pr.number} merged a branch into ${pr.baseRefName}: no Roadmap card moves.${bringsOnlySpecs(pr) ? " It brings only specs, so no CI runs on the merge commit." : ""}`,
+    );
+  else if (issues.length === 0)
     out.push("No closing issue on the PR; move its Roadmap card to Testing by hand if there is one.");
   const sha = pr.mergeCommit?.oid;
-  if (sha) {
+  if (sha && !(kind && bringsOnlySpecs(pr))) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 8_000); // give Actions a moment to create the runs
     const runs =
       ghJson(

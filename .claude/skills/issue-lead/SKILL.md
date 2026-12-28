@@ -119,7 +119,7 @@ gh pr merge <pr> --squash --match-head-commit <full head sha>
 
 A `no-coderabbit` PR has no approver: once every check is green, `gh pr merge <pr> --squash --admin --match-head-commit <full head sha>`; the hook lets it through only when it still qualifies and every required check is green, and otherwise refuses it or asks Niklas.
 
-The hook judges the head; act on what a refusal names. Any other `--admin` only when Niklas has said so through the PO, after you sent the PO the evidence. Report `merged` with the merge commit's sha.
+The hook judges the head; act on what a refusal names. It is the tree's own copy of the gate, so a branch can change what judges it. On `master` GitHub's required `Merge gate` check, which runs `master`'s copy, still holds. When the branch changes `scripts/claude-hooks/**`, `scripts/merge-pr.mjs` or `.claude/settings.json`, or merges into a `release/*` branch, whose own copy is older, merge with the main checkout's copy instead: `cd <master> && git fetch origin && git diff --quiet origin/master -- scripts && node scripts/merge-pr.mjs <pr>` (`--admin` as above; when the diff stops it, that checkout is behind: ask the PO to pull it first), then move the card to `Testing` with the helper, since no hook sees that merge. Any other `--admin` only when Niklas has said so through the PO, after you sent the PO the evidence. Report `merged` with the merge commit's sha.
 
 ## 12. Post-merge runs
 

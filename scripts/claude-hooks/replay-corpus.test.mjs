@@ -241,6 +241,7 @@ describe("the fixed context", () => {
     expect(ctx.packages()).toEqual({});
     for (const f of [
       "committedText",
+      "masterText",
       "issueLabels",
       "issueParent",
       "scriptsAt",
@@ -249,7 +250,7 @@ describe("the fixed context", () => {
       "prComments",
     ])
       expect(ctx[f]("a", "b", "c"), f).toBeUndefined();
-    for (const f of ["replayRebase", "prChangedFiles", "requiredChecks"])
+    for (const f of ["replayRebase", "prChangedFiles", "requiredChecks", "testRuns"])
       expect(ctx[f]({ head: "a", base: "b", dir: "c" }), f).toMatchObject({ ok: false });
     expect(ctx.isInside("C:/repo/ir-1/a", "C:/repo/ir-1")).toBe(true);
     expect(ctx.isInside("C:/repo/ir-10", "C:/repo/ir-1")).toBe(false);
