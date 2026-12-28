@@ -11,6 +11,7 @@ Where this section and the text below differ, this one holds.
 1. **Decisions 1 to 3 are now #2109's.** The two holds are entries in the bus's list, of the kinds `pit-exit` and `alongside`. `playsThroughHold` is not built: the five limiter warnings get `passes: ["pit-exit", "alongside"]`, and so do the five Session Info readouts and the clips a key press plays. None of them passes #1996's `quiet`.
 2. **The car comes from `road-cars`,** which #2108's Work Item 3 moves to `race-model`. It already knows the nearest car on each side. Decision 6's `findNearestCarOnTrack` would be a second choice of car that could name another one. `road-cars` gives a gap in seconds and a trend over about a tenth of a lap, which is too slow for this, so the model works out that car's distance in meters and its closing speed over the last half second itself.
 3. **Order:** the pit-exit part needs only #2109. The alongside part also needs Work Item 3, and still ships only if decision 7's measurement passes.
+4. **Two more calls pass the pit-exit hold.** The limiter's still engaged reminder (`limiter-on-track`) and the pit-service confirmations also play during the wait, since a long exit lane would lose them.
 
 ## Sim boundary
 
