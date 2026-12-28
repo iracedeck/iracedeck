@@ -123,7 +123,7 @@ The hook judges the head; act on what a refusal names. It is the tree's own copy
 
 ## 12. Post-merge runs
 
-Watch all four (`ci-format`, `ci-lint`, `ci-test`, `ci-typecheck`) on the merge commit to completion from the `master` checkout: `gh run list --branch <the PR's base> --commit <full sha>`, in a `Monitor` until-loop with a timeout. First check all four appeared. A red one: report `red-run` at once and do nothing else about it.
+Watch all four (`ci-format`, `ci-lint`, `ci-test`, `ci-typecheck`) on the merge commit to completion from the `master` checkout: `gh run list --branch <the PR's base> --commit <full sha>`, in a `Monitor` until-loop with a timeout. First check all four appeared; a merge that brings only specs starts none of them, so there is nothing to watch. A red one: report `red-run` at once and do nothing else about it.
 
 ## 13. Clean up
 
