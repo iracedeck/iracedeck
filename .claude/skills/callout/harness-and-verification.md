@@ -42,7 +42,7 @@ pnpm lint:fix
 pnpm format:fix
 ```
 
-Manual: trigger from the scenario harness (no iRacing required), then in iRacing for the real-telemetry path. Toggle the PI checkbox mid-session to confirm the live-read path silences future fires without cutting an in-flight clip.
+Manual: trigger from the scenario harness (no iRacing required), then in iRacing for the real-telemetry path. Toggle the callout's checkbox in the settings window's Callouts card mid-session to confirm the live-read path silences future fires without cutting an in-flight clip.
 
 ## Auditioning a voice change in the sim (#1143, #1214)
 
