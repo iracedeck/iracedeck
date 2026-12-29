@@ -1,7 +1,8 @@
-import { type SDKController, templateContextFromMaps } from "@iracedeck/iracing-sdk";
+import type { SDKController } from "@iracedeck/iracing-sdk";
+import { templateContextFromMaps } from "@iracedeck/template-engine";
 import { describe, expect, it, vi } from "vitest";
 
-import { EMPTY_TEMPLATE_CONTEXT, SimIRacingConnection } from "./sim-iracing-connection.js";
+import { SimIRacingConnection } from "./sim-iracing-connection.js";
 
 // SessionFlags bits (irsdk_Flags): green 0x4, yellow 0x8.
 const GREEN = 0x4;
@@ -183,15 +184,5 @@ describe("SimIRacingConnection", () => {
       expect(connection.resolveTitleTemplate("CAR {{track_ahead.car_number}}")).toBe("CAR ");
       expect(connection.resolveTitleTemplate("{{= self.position + }}")).toBe("{{= self.position + }}");
     });
-  });
-});
-
-describe("EMPTY_TEMPLATE_CONTEXT", () => {
-  it("is empty and frozen, so a shared fallback cannot be mutated by one consumer", () => {
-    expect(Object.isFrozen(EMPTY_TEMPLATE_CONTEXT)).toBe(true);
-    expect(EMPTY_TEMPLATE_CONTEXT.display("self.name")).toBeUndefined();
-    expect(EMPTY_TEMPLATE_CONTEXT.raw("self.name")).toEqual({ found: false });
-    expect(EMPTY_TEMPLATE_CONTEXT.display("constructor")).toBeUndefined();
-    expect(EMPTY_TEMPLATE_CONTEXT.raw("toString")).toEqual({ found: false });
   });
 });

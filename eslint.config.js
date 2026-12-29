@@ -66,6 +66,9 @@ export const SIM_NEUTRAL_PACKAGES = Object.freeze([
   'race-model',
   // What the deck and a sim agree on: the neutral state and the intents (#714).
   'sim-contract',
+  // The template engine, which every sim's context and deck-core's namespaces
+  // are built on (#1736).
+  'template-engine',
   'plugin-build',
   // Opt-in usage data's wire contract, a zod-only leaf (#1814).
   'usage-report',

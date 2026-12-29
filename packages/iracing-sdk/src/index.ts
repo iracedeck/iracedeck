@@ -104,8 +104,7 @@ export {
   IRSDK_BROADCAST_MSG_NAME,
 } from "./commands/index.js";
 
-// Template variable system
-export { resolveTemplate } from "./template-resolver.js";
+// iRacing's template variables; the engine that resolves them is @iracedeck/template-engine
 export {
   buildTemplateContext,
   buildTemplateContextFromData,
@@ -113,10 +112,6 @@ export {
   findNearestDriverOnTrack,
   findDriverByRacePosition,
   type LivePositionsSource,
-  templateContextFromMaps,
-  type TemplateContext,
-  type TemplateLookup,
-  type TemplateValue,
 } from "./template-context.js";
 
 // Track utilities

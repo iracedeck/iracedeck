@@ -21,14 +21,15 @@ import {
   resolveTitleSettings,
   svgToDataUri,
 } from "@iracedeck/deck-core";
-import { EMPTY_TEMPLATE_CONTEXT, getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
+import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
 import cancelIcon from "@iracedeck/icons/chat/cancel.svg";
 import openChatIcon from "@iracedeck/icons/chat/open-chat.svg";
 import replyIcon from "@iracedeck/icons/chat/reply.svg";
 import toggleIcon from "@iracedeck/icons/chat/toggle.svg";
 import whisperIcon from "@iracedeck/icons/chat/whisper.svg";
-import { buildTemplateContext, resolveTemplate } from "@iracedeck/iracing-sdk";
+import { buildTemplateContext } from "@iracedeck/iracing-sdk";
 import { getGlobalColors, getGlobalSettings } from "@iracedeck/settings";
+import { EMPTY_TEMPLATE_CONTEXT, resolveTemplate } from "@iracedeck/template-engine";
 import z from "zod";
 
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";

@@ -12,7 +12,13 @@
  * templates touch, instead of materialising every driver field and a flatten of
  * all telemetry and the whole session YAML.
  */
-import type { ExpressionValue, VariableLookupResult } from "./expression-evaluator.js";
+import {
+  type TemplateContext,
+  templateContextFromMaps,
+  type TemplateLookup,
+  type TemplateValue,
+} from "@iracedeck/template-engine";
+
 import { extractQualifyResults } from "./grid-utils.js";
 import { estimateIRatingChanges, type IRatingEstimates, resolveIRatingEstimateOrder } from "./irating-utils.js";
 import { classPositionOrOfficial } from "./position-utils.js";
@@ -20,29 +26,6 @@ import type { SDKController } from "./SDKController.js";
 import { formatSessionClock, resolveLapsRemaining, resolveShownTimeRemainingS } from "./session-limit.js";
 import { findNearestCarOnTrack } from "./track-utils.js";
 import type { SessionInfo, TelemetryData } from "./types.js";
-
-/** Value type for raw template-context entries. */
-export type TemplateValue = ExpressionValue;
-
-/**
- * The raw value at a path. `found: false` means the context has no such path,
- * which an expression reports as an unknown variable; `found: true` with an
- * `undefined` value is a path that exists but holds nothing. The evaluator's
- * lookup result under the context's name: one type, so the two cannot drift.
- */
-export type TemplateLookup = VariableLookupResult;
-
-/**
- * Template variables, answered one dot-notation path at a time
- * (e.g. "self.name", "telemetry.Speed"). Both methods are plain closures, so a
- * detached `context.display` still works.
- */
-export interface TemplateContext {
-  /** Display-formatted string a plain {{path}} renders, or undefined when the path is absent. */
-  display(path: string): string | undefined;
-  /** Full-precision value a {{= expression }} reads. */
-  raw(path: string): TemplateLookup;
-}
 
 /**
  * Where the live race order comes from: the order itself, or a provider called
@@ -63,21 +46,6 @@ export interface FieldMaps {
 }
 
 const NOT_FOUND: TemplateLookup = Object.freeze({ found: false });
-
-/**
- * A context over two prebuilt maps, keyed by full path. Own keys only, so
- * prototype names such as "constructor" are absent rather than inherited.
- * Used for each eager namespace, for the empty fallback context, and by tests.
- */
-export function templateContextFromMaps(
-  display: Record<string, string>,
-  raw: Record<string, TemplateValue> = {},
-): TemplateContext {
-  return {
-    display: (path) => (Object.hasOwn(display, path) ? display[path] : undefined),
-    raw: (path) => (Object.hasOwn(raw, path) ? { found: true, value: raw[path] } : NOT_FOUND),
-  };
-}
 
 /** A namespace with no keys: every path in it is absent. */
 const EMPTY_NAMESPACE = templateContextFromMaps({});

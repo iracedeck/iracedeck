@@ -1,25 +1,6 @@
 import type { OverlayFlag, SimConnection } from "@iracedeck/deck-core";
-import {
-  resolveAllActiveFlags,
-  resolveTemplate,
-  type SDKController,
-  type TelemetryData,
-  type TemplateContext,
-} from "@iracedeck/iracing-sdk";
-
-/**
- * Empty context used when the sim is disconnected: {{variable}} placeholders
- * render empty and {{= expression }} parse errors stay visible — the same rules
- * Telemetry Display values follow. Exported so other display paths that read
- * a template context (Chat's key text, #1337) fall back the same way instead
- * of defining their own.
- */
-export const EMPTY_TEMPLATE_CONTEXT: TemplateContext = Object.freeze({
-  // Inline rather than templateContextFromMaps({}): a module-scope call into
-  // iracing-sdk would break every test that mocks that package without it.
-  display: () => undefined,
-  raw: () => ({ found: false }),
-});
+import { resolveAllActiveFlags, type SDKController, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { EMPTY_TEMPLATE_CONTEXT, resolveTemplate, type TemplateContext } from "@iracedeck/template-engine";
 
 /**
  * iRacing's {@link SimConnection}: the SDK controller behind the deck layer's

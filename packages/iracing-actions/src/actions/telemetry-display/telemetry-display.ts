@@ -17,8 +17,8 @@ import {
   svgToDataUri,
 } from "@iracedeck/deck-core";
 import { SimIRacingAction } from "@iracedeck/deck-iracing";
-import { resolveTemplate } from "@iracedeck/iracing-sdk";
 import { getGlobalColors } from "@iracedeck/settings";
+import { resolveTemplate } from "@iracedeck/template-engine";
 import z from "zod";
 
 import telemetryDisplayTemplate from "../../../icons/telemetry-display.svg";

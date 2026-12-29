@@ -13,12 +13,11 @@
 import { _resetSimConnection, initializeSimConnection, resolveTitleTemplate } from "@iracedeck/deck-core";
 import {
   buildTemplateContextFromData,
-  resolveTemplate,
   type SDKController,
   type SessionInfo,
   type TelemetryData,
-  type TemplateContext,
 } from "@iracedeck/iracing-sdk";
+import { resolveTemplate, type TemplateContext } from "@iracedeck/template-engine";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";

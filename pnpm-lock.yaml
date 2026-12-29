@@ -629,6 +629,9 @@ importers:
       '@iracedeck/sim-contract':
         specifier: workspace:*
         version: link:../sim-contract
+      '@iracedeck/template-engine':
+        specifier: workspace:*
+        version: link:../template-engine
     devDependencies:
       '@tsconfig/node22':
         specifier: 22.0.7
@@ -788,6 +791,9 @@ importers:
       '@iracedeck/sim-events-iracing':
         specifier: workspace:*
         version: link:../sim-events-iracing
+      '@iracedeck/template-engine':
+        specifier: workspace:*
+        version: link:../template-engine
       '@iracedeck/usage-data':
         specifier: workspace:*
         version: link:../usage-data
@@ -966,6 +972,9 @@ importers:
       '@iracedeck/race-model':
         specifier: workspace:*
         version: link:../race-model
+      '@iracedeck/template-engine':
+        specifier: workspace:*
+        version: link:../template-engine
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -1566,6 +1575,24 @@ importers:
       '@iracedeck/iracing-native':
         specifier: workspace:*
         version: link:../iracing-native
+      '@tsconfig/node22':
+        specifier: 22.0.7
+        version: 22.0.7
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/template-engine:
+    devDependencies:
       '@tsconfig/node22':
         specifier: 22.0.7
         version: 22.0.7

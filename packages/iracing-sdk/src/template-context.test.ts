@@ -1,3 +1,4 @@
+import { resolveTemplate, type TemplateContext } from "@iracedeck/template-engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildReferenceTemplateMaps } from "./template-context-reference.test-helper.js";
@@ -8,9 +9,7 @@ import {
   findNearestDriverOnTrack,
   namespaceBuilders,
   splitDriverName,
-  type TemplateContext,
 } from "./template-context.js";
-import { resolveTemplate } from "./template-resolver.js";
 import { IRSDK_UNLIMITED_LAPS, IRSDK_UNLIMITED_TIME, type SessionInfo, type TelemetryData } from "./types.js";
 
 function makeDriver(overrides: Record<string, unknown> = {}) {

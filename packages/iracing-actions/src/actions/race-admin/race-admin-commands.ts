@@ -3,7 +3,8 @@
  *
  * Pure functions for constructing admin chat command strings.
  */
-import { buildTemplateContext, resolveTemplate, type SDKController } from "@iracedeck/iracing-sdk";
+import { buildTemplateContext, type SDKController } from "@iracedeck/iracing-sdk";
+import { resolveTemplate } from "@iracedeck/template-engine";
 
 import { RACE_ADMIN_MODE_META, type RaceAdminMode, type RaceAdminModeMeta } from "./race-admin-modes.js";
 

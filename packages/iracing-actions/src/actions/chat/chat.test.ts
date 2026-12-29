@@ -1,4 +1,5 @@
-import { buildTemplateContext, type TemplateContext, templateContextFromMaps } from "@iracedeck/iracing-sdk";
+import { buildTemplateContext } from "@iracedeck/iracing-sdk";
+import { type TemplateContext, templateContextFromMaps } from "@iracedeck/template-engine";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

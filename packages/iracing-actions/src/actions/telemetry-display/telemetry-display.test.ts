@@ -16,7 +16,8 @@ const { templateState } = vi.hoisted(() => ({
   templateState: { speed: "156.79" },
 }));
 
-vi.mock("@iracedeck/iracing-sdk", () => ({
+vi.mock("@iracedeck/template-engine", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/template-engine")>()),
   resolveTemplate: vi.fn((template: string) => template.replace("{{telemetry.Speed}}", templateState.speed)),
 }));
 

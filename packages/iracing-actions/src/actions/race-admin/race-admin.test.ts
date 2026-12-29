@@ -5,7 +5,6 @@ import {
   classifyCarNumberTarget,
   getCarNumberRawFromSessionInfo,
   getPlayerCarNumberFromSessionInfo,
-  resolveTemplate,
 } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { beginReplayJump, pressReplayCommand, runReplayJump } from "@iracedeck/replay-engine";
@@ -17,6 +16,7 @@ import {
   steppedReplayState,
 } from "@iracedeck/replay-engine/testing";
 import { getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
+import { resolveTemplate } from "@iracedeck/template-engine";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,6 +48,10 @@ vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => ({
   classifyCarNumberTarget: vi.fn(() => "user"),
   getPlayerCarNumberFromSessionInfo: vi.fn(() => null),
   buildTemplateContext: vi.fn(() => ({ display: () => undefined, raw: () => ({ found: false }) })),
+}));
+
+vi.mock("@iracedeck/template-engine", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/template-engine")>()),
   resolveTemplate: vi.fn((template: string) => template),
 }));
 
