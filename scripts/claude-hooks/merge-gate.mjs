@@ -116,10 +116,15 @@ export const MERGE_GATE_SIGNAL = "Signal the merge gate";
 export const LOCAL_REVIEW = "CodeRabbit CLI";
 /** The commit status it records the fix judge's answer in (#2213). */
 export const FIX_JUDGE = "Fix judge";
+/** What each of the two has to start with for a small fix to merge without another PR review. */
+const WANTED = { [LOCAL_REVIEW]: /^0 findings\b/, [FIX_JUDGE]: /^simple\b/ };
+/** Whether a commit status is evidence that speaks against a small fix. */
+export const speaksAgainst = (status) =>
+  Object.hasOwn(WANTED, status?.context ?? "") && !WANTED[status.context].test(status.description ?? "");
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
-/** What this gate never waits for: it judges the same itself, and a job that failed once stays red beside a later pass. */
-const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL]);
+/** What this gate never waits for, nor takes for a check that ran: it judges the same itself, and a job that failed once stays red beside a later pass. */
+const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL, LOCAL_REVIEW, FIX_JUDGE]);
 
 /** The `run-name` `ci-test.yml` gives its run of a pull request, by which {@link untestedSync} knows it. */
 export const testRunName = (number, base, tip) => `Tests of #${number} into ${base} at ${tip}`;
@@ -574,7 +579,7 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   // Another review would only approve the same way where the proof itself could not be read.
   const reviewAgain =
     approvedUnread && proven.reason
-      ? `see what the \`${MERGE_GATE_CHECK}\` check on the head says once it has run, and only where that finds no review ask \`@coderabbitai review\``
+      ? `see what the \`${MERGE_GATE_CHECK}\` check on the head says once it has run, and only where that finds no review ask \`@coderabbitai review\`; where the comment stays unprovable, a new pull request from the same branch gets a fresh one`
       : "ask `@coderabbitai review`";
   if (!proven.reviews.length)
     return `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}${byCommand} — ${reviewAgain}.`;
@@ -659,17 +664,17 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
   if (fix.conflicted.length) return `the reviewed change conflicts with the base in ${names(fix.conflicted)}`;
   if (fix.binary.length) return `the fix changes a binary file (${names(fix.binary)})`;
   if (fix.lines > SMALL_FIX_LINES) return `the fix is ${fix.lines} lines, more than ${SMALL_FIX_LINES}`;
-  /** Why the newest `context` status does not show `wanted`, or `null`. */
-  const lacks = (context, wanted, how) => {
+  /** Why the newest `context` status does not speak for the fix, or `null`. */
+  const lacks = (context, how) => {
     const said = ctx.fixEvidence?.(repoOfUrl(pr.url), head, context, dir);
     if (said === undefined) return `the \`${context}\` status on the head could not be read`;
     if (said === null) return `the head has no \`${context}\` status: ${how}, then ask \`@coderabbitai approve\` again`;
-    return wanted.test(said) ? null : `the \`${context}\` status on the head says "${said}"`;
+    return WANTED[context].test(said) ? null : `the \`${context}\` status on the head says "${said}"`;
   };
-  const found = lacks(LOCAL_REVIEW, /^0 findings\b/, `run \`node scripts/fix-evidence.mjs ${pr.number}\``);
-  // Text runs nothing, so there is no behaviour for the judge to weigh.
-  if (found || fix.files.every((f) => /\.mdx?$/.test(f))) return found;
-  return lacks(FIX_JUDGE, /^simple\b/, "let the fix judge of the `review-process` skill read the fix");
+  const found = lacks(LOCAL_REVIEW, `run \`node scripts/fix-evidence.mjs ${pr.number}\``);
+  // Text runs nothing, so there is no behaviour for the judge to weigh. An `.mdx` page can, and a skill's or agent's frontmatter is configuration.
+  if (found || fix.files.every((f) => f.endsWith(".md") && !hasConfigFrontmatter(f))) return found;
+  return lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix");
 }
 
 /**

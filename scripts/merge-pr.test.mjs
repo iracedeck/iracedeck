@@ -108,6 +108,9 @@ describe("merge-pr", () => {
     expect(await of(status({ state: "pending" }), status())).toMatchObject({ code: 1, merges: [] });
     expect(await of(status({ creator: { login: "someone" } }))).toMatchObject({ code: 1, merges: [] });
     expect(await of()).toMatchObject({ code: 1, merges: [] });
+    const cli = (description) => ({ context: "CodeRabbit CLI", state: "success", description });
+    expect(await of(cli("0 findings"), status(), cli("3 findings"))).toMatchObject({ code: 0 });
+    expect(await of(cli("3 findings"), status())).toMatchObject({ code: 1, merges: [] });
   });
 
   it("reads the newest local review, and none from a run that did not pass or an unreadable list", () => {

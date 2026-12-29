@@ -29,7 +29,7 @@ import {
   replayRebase,
 } from "./claude-hooks/merge-gate-reads.mjs";
 import { fixEvidence, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { MERGE_GATE_CHECK, reviewVerdict } from "./claude-hooks/merge-gate.mjs";
+import { MERGE_GATE_CHECK, reviewVerdict, speaksAgainst } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
 const PER_PAGE = 100;
@@ -158,10 +158,12 @@ export async function checkHead(head, own, deps) {
   if (!verdicts.length) return `No open pull request into ${MAIN_BRANCH} or a release branch has ${head}.`;
   const why = verdicts.find(Boolean);
   const verdict = why ? status("pending", why) : status("success", "It has the review its merge needs.");
-  const shown = deps
-    .read(`repos/${HOME_REPO}/commits/${head}/status?per_page=${PER_PAGE}`)
-    ?.statuses?.find((s) => s.context === MERGE_GATE_CHECK);
-  if (shown?.state !== verdict.state || shown.description !== verdict.description) deps.post(head, verdict);
+  const statuses = deps.read(`repos/${HOME_REPO}/commits/${head}/status?per_page=${PER_PAGE}`)?.statuses ?? [];
+  const shown = statuses.find((s) => s.context === MERGE_GATE_CHECK);
+  // `gateCheckPassed` takes no verdict older than evidence against the fix, so the same one is said again after it.
+  const overtaken = statuses.some((s) => speaksAgainst(s) && s.updated_at >= shown?.updated_at);
+  if (shown?.state !== verdict.state || shown.description !== verdict.description || overtaken)
+    deps.post(head, verdict);
   return oneLine(why ?? `${head} has the review its merge needs.`);
 }
 

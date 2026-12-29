@@ -220,6 +220,12 @@ describe("checkHead", () => {
     expect((await judge({ shown: [{ ...verdict, target_url: "x" }] })).posts).toEqual([]);
     expect((await judge({ pr: UNREVIEWED, shown: [verdict] })).posts).toHaveLength(1);
     expect((await judge({ shown: [{ ...verdict, context: "other" }] })).posts).toHaveLength(1);
+    // Evidence against the fix that came later makes `gateCheckPassed` wait for a newer one.
+    const at = (hour, status) => ({ ...status, updated_at: `2026-12-29T${hour}:00:00Z` });
+    const cli = (description) => ({ context: "CodeRabbit CLI", state: "success", description });
+    expect((await judge({ shown: [at(10, verdict), at(11, cli("3 findings"))] })).posts).toHaveLength(1);
+    expect((await judge({ shown: [at(12, verdict), at(11, cli("3 findings"))] })).posts).toEqual([]);
+    expect((await judge({ shown: [at(10, verdict), at(11, cli("0 findings"))] })).posts).toEqual([]);
   });
 });
 

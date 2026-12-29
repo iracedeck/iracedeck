@@ -51,7 +51,8 @@ export function readRun({ ok, out }, files) {
   }
   if (last?.type !== "complete" || last.outcome !== "completed" || !Number.isSafeInteger(last.findings))
     return { reason: `it ended with ${last?.outcome ?? last?.type ?? "no result"}` };
-  const read = new Set(last.reviewedFiles ?? []);
+  // It names the binaries apart, as it reads none. One in the fix itself the gate refuses.
+  const read = new Set([...(last.reviewedFiles ?? []), ...(last.excludedBinaryFiles ?? [])]);
   const missed = files.filter((f) => !read.has(f));
   if (missed.length) return { reason: `it did not read ${missed.join(", ")}` };
   // Findings it could not verify are counted apart, and are findings to dispose of all the same.
@@ -70,7 +71,9 @@ export async function fixEvidence(argv, deps) {
   const head = pr.headRefOid;
   /** Posts `description` as the head's `context` status and returns `code`. */
   const record = (context, description, code) => {
-    const posted = deps.post(head, { context, state: "success", description: description.slice(0, MAX_DESCRIPTION) });
+    // A cut could halve an emoji, which GitHub would refuse.
+    const text = description.replace(/[\u{10000}-\u{10ffff}]/gu, "?").slice(0, MAX_DESCRIPTION);
+    const posted = deps.post(head, { context, state: "success", description: text });
     if (!posted.ok)
       return stop(`The result, ${description}, could not be recorded: ${(posted.err || posted.out).trim()}`);
     deps.log(`Recorded on ${head}: ${description}.`);
@@ -81,8 +84,8 @@ export async function fixEvidence(argv, deps) {
     if (!r.ok) throw new Error(`git ${args[0]} failed: ${r.err.trim()}`);
     return r.out.split("\0").filter(Boolean);
   };
-  if (deps.git(["rev-parse", "HEAD"]).out.trim() !== head)
-    return stop(`This tree is not at the head of PR #${pr.number}, ${head}: push or check it out first.`);
+  const atHead = () => deps.git(["rev-parse", "HEAD"]).out.trim() === head;
+  if (!atHead()) return stop(`This tree is not at the head of PR #${pr.number}, ${head}: push or check it out first.`);
   if (lines(["status", "--porcelain", "-z"]).length) return stop("This tree has uncommitted changes.");
   if (judging) return record(FIX_JUDGE, `${answer}: ${reason.trim()}`, answer === "simple" ? 0 : 1);
   const said = coderabbitReviews(pr.reviews).filter((r) => (r.body ?? "").trim());
@@ -101,6 +104,7 @@ export async function fixEvidence(argv, deps) {
   deps.log(`Reviewing ${range}, ${files.length} file(s). This takes up to 15 minutes.`);
   const result = readRun(deps.review(reaches ? ["--base-commit", reviewed] : ["--base", base]), files);
   if (result.reason) return stop(`Nothing recorded: the review does not count, because ${result.reason}.`);
+  if (!atHead()) return stop("Nothing recorded: this tree got a commit during the review.");
   const from = reaches ? `since ${reviewed.slice(0, 9)}` : "in the whole branch";
   return record(LOCAL_REVIEW, `${result.findings} findings ${from}`, result.findings ? 1 : 0);
 }
@@ -124,4 +128,7 @@ function realDeps() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exitCode = await fixEvidence(process.argv.slice(2), realDeps());
+  process.exitCode = await fixEvidence(process.argv.slice(2), realDeps()).catch((e) => {
+    console.error(e);
+    return 2;
+  });

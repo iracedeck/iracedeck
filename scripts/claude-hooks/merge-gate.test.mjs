@@ -1100,7 +1100,7 @@ describe("gh pr merge", () => {
         passes(merge, smallFix({ fixSize: (r) => (sizes.push(r), small) }));
         expect(sizes).toEqual([{ reviewed, head, base, dir: MASTER }]);
         // Text needs no judge.
-        const text = { ...small, files: ["changelog.d/7.md", "packages/website/src/content/docs/x.mdx"] };
+        const text = { ...small, files: ["changelog.d/7.md", "scripts/CLAUDE.md"] };
         passes(merge, smallFix({ fixSize: () => text, fixEvidence: says({ "Fix judge": null }) }));
         // Rebased as well as fixed.
         passes(merge, smallFix({ replay: { ...clean, differing: ["packages/logger/src/index.ts"] } }));
@@ -1136,6 +1136,11 @@ describe("gh pr merge", () => {
           /says "3 findings/,
         ],
         ["ten local findings", { fixEvidence: says({ "CodeRabbit CLI": "10 findings" }) }, /says "10 findings/],
+        ...["packages/website/src/content/docs/x.mdx", ".claude/skills/x/SKILL.md"].map((f) => [
+          `no judge of ${f}, which can run something`,
+          { fixSize: () => ({ ...small, files: [f] }), fixEvidence: says({ "Fix judge": null }) },
+          /no `Fix judge` status/,
+        ]),
         ["no judge", { fixEvidence: says({ "Fix judge": null }) }, /no `Fix judge` status: let the fix judge/],
         [
           "an unread judge",
@@ -1843,6 +1848,9 @@ describe("gh pr merge", () => {
     const signal = { ...failed, name: "Signal the merge gate", conclusion: "CANCELLED" };
     passes(merge, checks(...green().statusCheckRollup, own, failed, signal));
     expect(deny(merge, checks(own))).toMatch(/no checks reported at all/);
+    // Nor is the evidence for a small fix a check that ran (#2213).
+    const evidence = (context) => ({ __typename: "StatusContext", context, state: "SUCCESS" });
+    expect(deny(merge, checks(evidence("CodeRabbit CLI"), evidence("Fix judge")))).toMatch(/no checks reported at all/);
   });
 
   it("works the decision out from the reviews where GitHub gives none, as a base that requires no approval does (#2011)", () => {
