@@ -42,7 +42,7 @@ Anything can be broken if someone really tries, so a finding that holds is not y
 |---|---|
 | **Ordinary use:** a normal race, session or settings change | Fix |
 | **Unusual, but someone will hit it:** one ordinary thing at an awkward moment | Fix if small (inside the change's scope, no new state), otherwise decline or propose an issue |
-| **Theoretical:** several coincidences at once, an exact value, a changed PC clock, or code nobody calls that way | Decline in one line: no fix, no issue |
+| **Theoretical:** several coincidences at once, an exact value only chance produces, a changed PC clock, or code nobody calls that way | Decline in one line: no fix, no issue |
 
 **The exceptions.** A finding about any of these is fixed when it holds, whatever its row and however large the fix, because someone may try on purpose, nobody is watching, or the loss is final:
 
