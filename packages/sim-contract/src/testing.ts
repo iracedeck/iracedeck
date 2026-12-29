@@ -5,9 +5,19 @@
  */
 import type { SimRouteTable } from "./commander.js";
 import { SIM_INTENTS } from "./intents.js";
-import { STATE_FIELDS } from "./state-fields.js";
+import { STATE_FIELDS, STRUCTURED_FIELDS } from "./state-fields.js";
 import type { SimStateSource } from "./state-source.js";
-import type { CarState, ReplayState, SimState, SimStateGroup } from "./state.js";
+import type {
+  CarState,
+  DisplayState,
+  FuelState,
+  PitState,
+  RaceState,
+  ReplayState,
+  SessionState,
+  SimState,
+  SimStateGroup,
+} from "./state.js";
 
 /** What a sim's route table gets wrong: an intent with no answer, or a binding the settings don't know. */
 export function routeTableProblems(table: SimRouteTable, isKnownBinding: (key: string) => boolean): string[] {
@@ -35,7 +45,7 @@ export function routeTableProblems(table: SimRouteTable, isKnownBinding: (key: s
  */
 export function stateProblems(state: SimState): string[] {
   const problems: string[] = [];
-  const paths = new Set<string>(Object.keys(STATE_FIELDS));
+  const paths = new Set<string>([...Object.keys(STATE_FIELDS), ...Object.keys(STRUCTURED_FIELDS)]);
   const seen = new Set<string>();
 
   const check = (path: string, value: unknown): void => {
@@ -53,15 +63,12 @@ export function stateProblems(state: SimState): string[] {
   for (const [group, fields] of Object.entries(state) as [string, object][]) {
     check(group, fields);
 
-    for (const [field, value] of Object.entries(fields)) {
+    for (const field of Object.keys(fields)) {
       const path = `${group}.${field}`;
 
       seen.add(path);
 
-      // A list or an object is no single value, so the catalog has no entry for it.
-      if (!paths.has(path) && (typeof value !== "object" || value === null)) {
-        problems.push(`"${path}" is not in the contract`);
-      }
+      if (!paths.has(path)) problems.push(`"${path}" is not in the contract`);
     }
   }
 
@@ -96,6 +103,7 @@ export function carState(values: Partial<CarState> = {}): CarState {
     tractionControl2: null,
     tractionControl3: null,
     tractionControl4: null,
+    heading: null,
     ...values,
   });
 }
@@ -105,12 +113,76 @@ export function replayState(values: Partial<ReplayState> = {}): ReplayState {
   return Object.freeze({ speed: null, hasRace: null, ...values });
 }
 
+/** A race the sim says nothing about but what `values` names. */
+export function raceState(values: Partial<RaceState> = {}): RaceState {
+  return Object.freeze({
+    positionOverall: null,
+    positionClass: null,
+    standingOverall: null,
+    standingClass: null,
+    carsOverall: null,
+    carsClass: null,
+    isMultiClass: null,
+    gapAhead: null,
+    gapBehind: null,
+    ratingChange: null,
+    ...values,
+  });
+}
+
+/** A session the sim says nothing about but what `values` names. */
+export function sessionState(values: Partial<SessionState> = {}): SessionState {
+  return Object.freeze({
+    lap: null,
+    lapsTotal: null,
+    lapsRemaining: null,
+    timeRemaining: null,
+    endsOn: null,
+    flag: null,
+    incidentCount: null,
+    trackWetness: null,
+    trackTemperature: null,
+    airTemperature: null,
+    windSpeed: null,
+    windBearing: null,
+    ...values,
+  });
+}
+
+/** A display in metric units but for what `values` names. */
+export function displayState(values: Partial<DisplayState> = {}): DisplayState {
+  return Object.freeze({ unitSystem: "metric", ...values });
+}
+
+/** A tank the sim says nothing about, with no lap driven, but what `values` names. */
+export function fuelState(values: Partial<FuelState> = {}): FuelState {
+  return Object.freeze({ level: null, levelShare: null, usedPerLap: Object.freeze([]), ...values });
+}
+
+/** Pits with no stop made but what `values` names. */
+export function pitState(values: Partial<PitState> = {}): PitState {
+  return Object.freeze({ lastStopTireTemperatures: null, ...values });
+}
+
 /** A frozen state the sim says nothing in but what `groups` names, each with only the fields a test is about. */
 export function simState({
+  race,
+  session,
+  display,
+  fuel,
+  pit,
   car,
   replay,
 }: { readonly [Group in SimStateGroup]?: Partial<SimState[Group]> } = {}): SimState {
-  return Object.freeze({ car: carState(car), replay: replayState(replay) });
+  return Object.freeze({
+    race: raceState(race),
+    session: sessionState(session),
+    display: displayState(display),
+    fuel: fuelState(fuel),
+    pit: pitState(pit),
+    car: carState(car),
+    replay: replayState(replay),
+  });
 }
 
 /** A source that holds what the test gives it. */

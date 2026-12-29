@@ -1,0 +1,119 @@
+/** The neutral state's `session` group (#2142): the laps and the clock, the flag, the incidents and the weather. */
+import { TrackWetness } from "@iracedeck/event-bus";
+import {
+  IRSDK_UNLIMITED_LAPS,
+  resolveActiveFlag,
+  resolveBindingLimit,
+  resolveLapsRemaining,
+  resolveShownTimeRemainingS,
+  type TelemetryData,
+} from "@iracedeck/iracing-sdk";
+import type { SessionState, TrackWetnessLevel } from "@iracedeck/sim-contract";
+
+import { resolveReportedTrackWetness } from "./diff/track-wetness.js";
+import { numberOrNull } from "./number-or-null.js";
+import { resolveSessionType } from "./session-type.js";
+import { raceBindingLimit, type RaceReadings, resolveLeaderLapTimeS } from "./translator.js";
+
+const WETNESS_LEVELS: Readonly<Record<Exclude<TrackWetness, TrackWetness.Unknown>, TrackWetnessLevel>> = {
+  [TrackWetness.Dry]: "dry",
+  [TrackWetness.MostlyDry]: "mostly-dry",
+  [TrackWetness.VeryLightlyWet]: "very-lightly-wet",
+  [TrackWetness.LightlyWet]: "lightly-wet",
+  [TrackWetness.ModeratelyWet]: "moderately-wet",
+  [TrackWetness.VeryWet]: "very-wet",
+  [TrackWetness.ExtremelyWet]: "extremely-wet",
+};
+
+const NONE: SessionState = {
+  lap: null,
+  lapsTotal: null,
+  lapsRemaining: null,
+  timeRemaining: null,
+  endsOn: null,
+  flag: null,
+  incidentCount: null,
+  trackWetness: null,
+  trackTemperature: null,
+  airTemperature: null,
+  windSpeed: null,
+  windBearing: null,
+};
+
+/** iRacing counts from 0 up, and says -1 or more laps than a session can have where there is no count. */
+function lapCountOrNull(value: unknown): number | null {
+  const laps = numberOrNull(value);
+
+  return laps !== null && laps >= 0 && laps < IRSDK_UNLIMITED_LAPS ? laps : null;
+}
+
+/** A compass bearing iRacing reports in radians, as degrees from 0 up to 360. */
+export function bearingOrNull(radians: unknown): number | null {
+  const value = numberOrNull(radians);
+
+  return value === null ? null : ((((value * 180) / Math.PI) % 360) + 360) % 360;
+}
+
+function wetnessLevel(value: unknown): TrackWetnessLevel | null {
+  const wetness = resolveReportedTrackWetness(value);
+
+  return wetness === null || wetness === TrackWetness.Unknown ? null : WETNESS_LEVELS[wetness];
+}
+
+/**
+ * Which limit ends the session first. A race answers as its distance calls do
+ * (`raceBindingLimit`), and by its laps until the leader has a racing lap to
+ * tell the clock by.
+ *
+ * A lap count at 0 has been reached, so it can't be what ends a session that
+ * still has a clock: iRacing lets a driver go on after the counted laps of a
+ * qualifying (#776). A clock at 0 has run out, and the leader is running to the
+ * flag it brought out.
+ */
+function endsOn(
+  telemetry: TelemetryData,
+  isRace: boolean,
+  order: readonly number[],
+  lapsRemaining: number | null,
+  timeRemaining: number | null,
+): SessionState["endsOn"] {
+  if (timeRemaining === null) return lapsRemaining === null ? null : "laps";
+
+  if (lapsRemaining === null || lapsRemaining === 0 || timeRemaining === 0) return "time";
+
+  if (isRace) return raceBindingLimit(telemetry, order) === "time" ? "time" : "laps";
+
+  const lapSeconds = resolveLeaderLapTimeS(telemetry, order);
+
+  return resolveBindingLimit(lapsRemaining, lapSeconds === null ? Infinity : timeRemaining / lapSeconds) === "time"
+    ? "time"
+    : "laps";
+}
+
+export function readSessionState(readings: RaceReadings | null): SessionState {
+  if (!readings) return NONE;
+
+  const { telemetry, sessionInfo, order, isInReplay } = readings;
+  const isRace = resolveSessionType(sessionInfo, telemetry) === "Race";
+  const lapsRemaining = resolveLapsRemaining(telemetry);
+  const timeRemaining = resolveShownTimeRemainingS(telemetry);
+
+  return {
+    lap: lapCountOrNull(telemetry.Lap),
+    lapsTotal: lapCountOrNull(telemetry.SessionLapsTotal),
+    lapsRemaining,
+    timeRemaining,
+    endsOn: endsOn(telemetry, isRace, order, lapsRemaining, timeRemaining),
+    flag: resolveActiveFlag(telemetry.SessionFlags),
+    // A replay on screen makes iRacing report -1, not the driver's count.
+    incidentCount: isInReplay ? null : lapCountOrNull(telemetry.PlayerCarMyIncidentCount),
+    trackWetness: wetnessLevel(telemetry.TrackWetness),
+    trackTemperature: numberOrNull(telemetry.TrackTempCrew),
+    airTemperature: numberOrNull(telemetry.AirTemp),
+    windSpeed: numberOrNull(telemetry.WindVel),
+    // Clockwise from true north, where the wind blows from, checked in the sim
+    // for #947: a wind set to north read 0 and one set to east 1.5708.
+    // `TrackNorthOffset` has no part in it.
+    windBearing: bearingOrNull(telemetry.WindDir),
+  };
+}

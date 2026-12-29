@@ -124,6 +124,7 @@ import {
   computeFuelStats,
   createFuelLapTracker,
   diffFuelLaps,
+  type FuelLap,
   type FuelLapTracker,
   type FuelStats,
 } from "./diff/fuel-laps.js";
@@ -1540,11 +1541,21 @@ function hasPlayerFinished(state: TranslatorState, telemetry: TelemetryData): bo
 export function getRaceFinishResult(sessionNum: number | undefined): RaceFinishResult | null {
   if (!instance) return null;
 
-  const finish = instance.state.raceFinish;
+  return raceFinishResult(
+    instance.state.raceFinish,
+    sessionNum,
+    instance.controller.getSessionInfo() as Record<string, unknown> | null,
+  );
+}
 
+/** {@link getRaceFinishResult}'s answer from a finish and a session info of the caller's. */
+export function raceFinishResult(
+  finish: TranslatorState["raceFinish"],
+  sessionNum: number | undefined,
+  sessionInfo: Record<string, unknown> | null,
+): RaceFinishResult | null {
   if (!isFinishRecordedFor(finish, sessionNum)) return null;
 
-  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
   const row = resolvePlayerResultsSnapshot(sessionInfo, resolvePlayerCarIdx(sessionInfo), sessionNum ?? 0);
   const synced = row !== null && row.lapsComplete >= finish.lap;
 
@@ -1734,7 +1745,7 @@ function resolveStartingGridPosition(sessionInfo: Record<string, unknown>): numb
  *
  * @internal Exported for testing.
  */
-function resolveStartingGridSlots(
+export function resolveStartingGridSlots(
   sessionInfo: Record<string, unknown>,
 ): { overall: number; class: number } | undefined {
   const driverInfo = sessionInfo.DriverInfo as Record<string, unknown> | undefined;
@@ -1909,15 +1920,24 @@ export function getLivePosition(): LivePosition | null {
 
   const telemetry = instance.latestTelemetry;
   const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  // The tick's memoised order (#711), as for getLiveCarPosition.
+  return playerPositionInOrder(readCanonicalOrder(instance, telemetry, sessionInfo), telemetry, sessionInfo);
+}
+
+/** The player's place in `order`, which {@link getLivePosition} and the neutral state's `race` group answer with. */
+export function playerPositionInOrder(
+  order: readonly number[],
+  telemetry: TelemetryData,
+  sessionInfo: Record<string, unknown> | null,
+): LivePosition | null {
   const playerCarIdx = resolvePlayerCarIdx(sessionInfo);
 
   if (playerCarIdx < 0) return null;
 
   // One shared read path (issue #622): the frozen-order rank comes from
   // carPositionInOrder, as for getLiveCarPosition, so the player readout and
-  // the per-car reads can never silently diverge; both read the tick's
-  // memoised order (#711).
-  const order = readCanonicalOrder(instance, telemetry, sessionInfo);
+  // the per-car reads can never silently diverge.
   const base = carPositionInOrder(order, telemetry, sessionInfo, playerCarIdx);
 
   if (!base) return null;
@@ -1933,6 +1953,43 @@ export function getLivePosition(): LivePosition | null {
   );
 
   return { ...base, classPosition };
+}
+
+/**
+ * What the neutral state's `race` and `session` groups are worked out from, as
+ * of the latest tick (#2142). References only: every value here is replaced,
+ * never changed, so a reading of it stays right after the sim has moved on.
+ */
+export type RaceReadings = {
+  readonly telemetry: TelemetryData;
+  readonly sessionInfo: Record<string, unknown> | null;
+  /** The canonical live order. */
+  readonly order: readonly number[];
+  readonly raceFinish: TranslatorState["raceFinish"];
+  /** The race gaps, or the gaps on the road outside a race; the two are never there together. */
+  readonly gaps: LiveGaps | null;
+  readonly isInReplay: boolean;
+};
+
+export function takeRaceReadings(): RaceReadings | null {
+  if (!instance || !instance.latestTelemetry) return null;
+
+  const telemetry = instance.latestTelemetry;
+  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  return {
+    telemetry,
+    sessionInfo,
+    order: readCanonicalOrder(instance, telemetry, sessionInfo),
+    raceFinish: instance.state.raceFinish,
+    gaps: getLiveGaps() ?? getTrackGaps(),
+    isInReplay: instance.controller.getReplayState().inReplay,
+  };
+}
+
+/** The laps of the fuel history as they are now, oldest first; the history itself changes in place. */
+export function takeFuelLaps(): readonly FuelLap[] {
+  return instance ? [...instance.fuelLaps.history] : [];
 }
 
 /**

@@ -1543,6 +1543,10 @@ importers:
         version: 6.0.3
 
   packages/sim-contract:
+    dependencies:
+      '@iracedeck/app-constants':
+        specifier: workspace:*
+        version: link:../app-constants
     devDependencies:
       '@tsconfig/node22':
         specifier: 22.0.7
