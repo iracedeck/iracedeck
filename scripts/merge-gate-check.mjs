@@ -29,7 +29,7 @@ import {
   replayRebase,
 } from "./claude-hooks/merge-gate-reads.mjs";
 import { fixEvidence, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { MERGE_GATE_CHECK, reviewVerdict, speaksAgainst } from "./claude-hooks/merge-gate.mjs";
+import { MERGE_GATE_CHECK, passedText, reviewVerdict, speaksAgainst } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
 const PER_PAGE = 100;
@@ -128,7 +128,7 @@ async function judge(number, head, deps) {
       };
       const why = reviewVerdict(pr, gate, deps.cwd);
       if (why && failed.length) throw new Error(failed.join("; "));
-      return { why };
+      return { why, number, baseRefName: pr.baseRefName };
     } catch (e) {
       if (--left === 0) throw new Error(`could not judge PR #${number}: ${e.message}`, { cause: e });
     }
@@ -144,21 +144,37 @@ async function judge(number, head, deps) {
  * reads, `post` and `wait`.
  */
 export async function checkHead(head, own, deps) {
-  const verdicts = [];
+  const readStatuses = () =>
+    deps.read(`repos/${HOME_REPO}/commits/${head}/status?per_page=${PER_PAGE}`)?.statuses ?? [];
+  const against = (statuses) =>
+    statuses
+      .filter(speaksAgainst)
+      .map((s) => s.updated_at)
+      .join();
+  let verdicts;
+  let statuses = readStatuses();
+  let left = TRIES;
+  let seen;
   try {
-    const listed = openPrs(deps.read).filter((pr) => pr.head.sha === head);
-    for (const n of new Set([...(own ? [own] : []), ...listed.map((pr) => pr.number)])) {
-      const verdict = await judge(n, head, deps);
-      if (verdict) verdicts.push(verdict.why);
-    }
+    // Evidence against a fix that came in while it was judged may not have been read, so it is judged again.
+    do {
+      if (left-- === 0) throw new Error(`the evidence on ${head} kept changing`);
+      seen = against(statuses);
+      verdicts = [];
+      const listed = openPrs(deps.read).filter((pr) => pr.head.sha === head);
+      for (const n of new Set([...(own ? [own] : []), ...listed.map((pr) => pr.number)])) {
+        const verdict = await judge(n, head, deps);
+        if (verdict) verdicts.push(verdict);
+      }
+      statuses = readStatuses();
+    } while (against(statuses) !== seen);
   } catch (e) {
     deps.post(head, status("error", "Could not be judged: re-run the failed Merge gate workflow."));
     throw e;
   }
   if (!verdicts.length) return `No open pull request into ${MAIN_BRANCH} or a release branch has ${head}.`;
-  const why = verdicts.find(Boolean);
-  const verdict = why ? status("pending", why) : status("success", "It has the review its merge needs.");
-  const statuses = deps.read(`repos/${HOME_REPO}/commits/${head}/status?per_page=${PER_PAGE}`)?.statuses ?? [];
+  const why = verdicts.find((v) => v.why)?.why;
+  const verdict = why ? status("pending", why) : status("success", passedText(verdicts));
   const shown = statuses.find((s) => s.context === MERGE_GATE_CHECK);
   // `gateCheckPassed` takes no verdict older than evidence against the fix, so the same one is said again after it.
   const overtaken = statuses.some((s) => speaksAgainst(s) && s.updated_at >= shown?.updated_at);

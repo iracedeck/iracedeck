@@ -129,7 +129,7 @@ function realDeps() {
       baseChangedSince: (number, since) => baseMovedSince(read, HOME_REPO, number, since),
       fixSize,
       fixEvidence: (repo, head, context) => fixEvidence(read, repo, head, context),
-      gateCheckPassed: (repo, head) => gateCheckPassed(read, repo, head),
+      gateCheckPassed: (repo, pr) => gateCheckPassed(read, repo, pr),
     },
   };
 }

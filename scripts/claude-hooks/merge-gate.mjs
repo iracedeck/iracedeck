@@ -116,6 +116,9 @@ export const MERGE_GATE_SIGNAL = "Signal the merge gate";
 export const LOCAL_REVIEW = "CodeRabbit CLI";
 /** The commit status it records the fix judge's answer in (#2213). */
 export const FIX_JUDGE = "Fix judge";
+/** What the `Merge gate` check says of the PRs it passes, each `{ number, baseRefName }`: a status belongs to a commit, which another PR can have too. */
+export const passedText = (prs) =>
+  `Has the review its merge needs: ${prs.map((pr) => `#${pr.number} into ${pr.baseRefName}`).join(", ")}`;
 /** What each of the two has to start with for a small fix to merge without another PR review. */
 const WANTED = { [LOCAL_REVIEW]: /^0 findings\b/, [FIX_JUDGE]: /^simple\b/ };
 /** Whether a commit status is evidence that speaks against a small fix. */
@@ -567,7 +570,7 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   // repository's PR of the same number has its own timeline (#1393 review).
   const repo = repoOfUrl(pr.url);
   const bare = bot.some(saysNothing);
-  if (bare && ctx.gateCheckPassed?.(repo, head, dir)) return null;
+  if (bare && ctx.gateCheckPassed?.(repo, pr, dir)) return null;
   // Read once, and for a branch merge only where an approval has to be proven.
   const comments = bare || !kind ? ctx.prComments?.(pr.number, dir, repo) : undefined;
   const proven = provenReviews(bot, comments);
