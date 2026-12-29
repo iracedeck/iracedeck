@@ -16,6 +16,7 @@ import type { LastStopTireTemps } from "./state.js";
 import {
   getLastStopTireTemps,
   getLatestTelemetry,
+  getStateMoment,
   onTranslatorTick,
   takeFuelLaps,
   takeRaceReadings,
@@ -65,8 +66,7 @@ export function readPitState(lastStop: LastStopTireTemps | null): PitState {
   };
 }
 
-/** iRacing's telemetry is a new object every tick, and never changed after. */
-const translatorSignal: StateSignal = { onChange: onTranslatorTick, moment: getLatestTelemetry };
+const translatorSignal: StateSignal = { onChange: onTranslatorTick, moment: getStateMoment };
 
 /** The groups the translator fills. */
 export const TRANSLATOR_STATE_GROUPS: Omit<StateGroupProviders, "replay"> = {
