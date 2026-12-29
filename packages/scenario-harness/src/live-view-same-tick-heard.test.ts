@@ -95,10 +95,10 @@ describe("a line raised on the tick the live view is left is heard (issue #1759)
   });
 
   describe("the race brief", () => {
-    /** "Time to race. Niklas, qualifying put us to P 5." and the conditions after it. */
+    /** "Time to race. <Name>, qualifying put us to P 5.", with the harness's seeded name, and the conditions after it. */
     const BRIEF = [
       "race-start/time-to-race",
-      "names/niklas",
+      expect.stringMatching(/^names\//),
       "race-start/qualifying-put-us-to",
       "position-number/5",
       "session-start/track-temp-intro",
