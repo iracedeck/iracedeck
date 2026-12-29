@@ -76,7 +76,7 @@ describe("a line raised on the tick the live view is left is heard (issue #1759)
     apply([tick({ ...OUT_OF_CAR, SessionState: SessionState.GetInCar, SessionTimeRemain: 85 }, 10_000)]);
 
     expect(heard()).toEqual([
-      expect.stringMatching(/^race-end-greeting\//),
+      expect.stringMatching(/^names\//),
       "race-end/second-place",
       "start-lights/countdown-90",
     ]);
@@ -88,16 +88,17 @@ describe("a line raised on the tick the live view is left is heard (issue #1759)
     apply([tick({ ...IN_CAR, SessionState: SessionState.GetInCar, SessionTimeRemain: 85 }, 10_000)]);
 
     expect(heard()).toEqual([
-      expect.stringMatching(/^race-end-greeting\//),
+      expect.stringMatching(/^names\//),
       "race-end/second-place",
       "start-lights/countdown-90",
     ]);
   });
 
   describe("the race brief", () => {
-    /** "Time to race, Niklas. Qualifying put us to P 5." and the conditions after it. */
+    /** "Time to race. <Name>, qualifying put us to P 5.", with the harness's seeded name, and the conditions after it. */
     const BRIEF = [
-      "race-start-greeting/niklas",
+      "race-start/time-to-race",
+      expect.stringMatching(/^names\//),
       "race-start/qualifying-put-us-to",
       "position-number/5",
       "session-start/track-temp-intro",

@@ -65,7 +65,7 @@ describe('what the "Live View" buttons are heard to do (issue #1759)', () => {
     press(KEEPS_RESULT);
 
     // The greeting names the seeded driver name, whichever the manifest lists first.
-    expect(heard()).toEqual([...LAP_TIME, expect.stringMatching(/^race-end-greeting\//), "race-end/second-place"]);
+    expect(heard()).toEqual([...LAP_TIME, expect.stringMatching(/^names\//), "race-end/second-place"]);
   });
 
   it("both buttons leave the live view while the first line is still playing, so the second is still waiting at the exit", () => {
