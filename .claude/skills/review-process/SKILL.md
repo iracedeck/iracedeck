@@ -36,7 +36,7 @@ The hook refuses `--fix`, because findings are candidates rather than verdicts: 
 
 ## Which findings are fixed (#2212)
 
-Anything can be broken if someone really tries, so a finding that holds is not yet worth a fix. This goes for every review: `/code-review`, the second read, the CodeRabbit CLI and CodeRabbit on the PR. For a finding about how something behaves, write down the steps by which a user would run into it. The steps pick the row; between two rows, take the more likely one.
+Anything can be broken if someone really tries, so a finding that holds is not yet worth a fix. This goes for every review: `/code-review`, the second read, the CodeRabbit CLI and CodeRabbit on the PR. For a finding about how something behaves, write down the steps by which a user would run into it (for dev tooling, the user is the developer or agent who runs it). The steps pick the row; between two rows, take the more likely one.
 
 | How likely | What we do |
 |---|---|
@@ -44,14 +44,14 @@ Anything can be broken if someone really tries, so a finding that holds is not y
 | **Unusual, but someone will hit it:** one ordinary thing at an awkward moment | Fix if small (inside the change's scope, no new state), otherwise decline or propose an issue |
 | **Theoretical:** several coincidences at once, an exact value, a changed PC clock, or code nobody calls that way | Decline in one line: no fix, no issue |
 
-**Likelihood is no reason to decline** a finding about any of these, where someone may try on purpose, nobody is watching, or the loss is final:
+**The exceptions.** A finding about any of these is fixed when it holds, whatever its row and however large the fix, because someone may try on purpose, nobody is watching, or the loss is final:
 
 - a security check, such as the settings window's request guard;
 - the merge gate or a command guard;
 - a release or publish path;
 - anything that could lose a user's settings.
 
-The table does not apply to wrong text (a sentence in a doc, a rule or a comment, or a message a user reads) or to a test that cannot fail: both are fixed when they hold.
+The table is only for findings about behaviour. Every other finding is fixed when it holds: wrong text (in a doc, a rule, a comment or a message a user reads), a test that cannot fail, a missing test or changelog fragment, code in the wrong package.
 
 ## Always target the worktree that holds the work
 
