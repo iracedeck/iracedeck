@@ -49,11 +49,17 @@ describe("readSessionState", () => {
     ["a clock alone", { SessionTimeRemain: 600, ...NO_LAPS }, "time"],
     ["neither", { ...NO_LAPS, ...NO_CLOCK }, null],
     ["laps that end before the clock", { SessionLapsRemainEx: 5, SessionTimeRemain: 3000 }, "laps"],
-    ["laps used up and a clock still running", { SessionLapsRemainEx: 0, SessionTimeRemain: 600 }, "time"],
     ["laps used up and no clock", { SessionLapsRemainEx: 0, ...NO_CLOCK }, "laps"],
   ] as const)("says what ends the session with %s", (_label, limits, expected) => {
     expect(read({ ...LEADER, ...limits }).endsOn).toBe(expected);
     expect(read({ ...LEADER, ...limits }, { type: "Lone Qualify" }).endsOn).toBe(expected);
+  });
+
+  it("goes by the laps when a race has used them up, and by the clock when a qualifying has", () => {
+    const usedUp = { ...LEADER, SessionLapsRemainEx: 0, SessionTimeRemain: 600 };
+
+    expect(read(usedUp).endsOn).toBe("laps");
+    expect(read(usedUp, { type: "Lone Qualify" }).endsOn).toBe("time");
   });
 
   it("goes by a clock that has run out, but by the laps while iRacing says -1 before it starts", () => {

@@ -65,9 +65,8 @@ function wetnessLevel(value: unknown): TrackWetnessLevel | null {
  * tell the clock by. Outside a race the laps stand: nobody leads there, and the
  * car furthest along may well be on a slow lap that says nothing of the clock.
  *
- * A lap count at 0 has been reached, so it can't be what ends a session that
- * still has a clock: iRacing lets a driver go on after the counted laps of a
- * qualifying (#776). A clock at 0 has run out once the leader has a racing lap,
+ * A lap count at 0 ends a race. It doesn't end a qualifying that still has a
+ * clock: iRacing lets a driver go on after the counted laps (#776). A clock at 0 has run out once the leader has a racing lap,
  * and they are running to the flag it brought out. Before that it has not
  * started: iRacing says -1 until the leader first crosses the line.
  */
@@ -80,7 +79,7 @@ function endsOn(
 ): SessionState["endsOn"] {
   if (timeRemaining === null) return lapsRemaining === null ? null : "laps";
 
-  if (lapsRemaining === null || lapsRemaining === 0) return "time";
+  if (lapsRemaining === null || (lapsRemaining === 0 && !isRace)) return "time";
 
   if (!isRace || !hasRacingLap(telemetry, order.indexOf(1))) return "laps";
 

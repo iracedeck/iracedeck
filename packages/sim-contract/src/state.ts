@@ -101,7 +101,7 @@ export interface SessionState {
   readonly timeRemaining: number | null;
   /**
    * Which of the two ends the session first, or `null` when neither does. With
-   * both, it is the laps outside a race, and in one until the leader's pace is
+   * both, it is the laps outside a race while there are any left, and in one until the leader's pace is
    * there to tell the clock by.
    */
   readonly endsOn: "laps" | "time" | null;
