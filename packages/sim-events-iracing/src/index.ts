@@ -56,6 +56,7 @@ export {
   getPlayerInPitStall,
   getPlayerOnOvalTrack,
   isPlayerFinalLapStarted,
+  isPlayerSessionOver,
   isPitActionsAllowed,
   isPlayerOnTrack,
   isRaceFinished,

@@ -567,7 +567,7 @@ flowchart TB
 
 | Interface | Declared by | Read by |
 | --- | --- | --- |
-| `SimRuntime` | `race-engineer-wiring` | The Race Engineer: live positions, gaps, the caution and so on, 30 reads in all, plus the tick and the neutral state source |
+| `SimRuntime` | `race-engineer-wiring` | The Race Engineer: live positions, gaps, the caution and so on, 31 reads in all, plus the tick and the neutral state source |
 | `HostSim` | `plugin-runtime` | A plugin's own extension, such as Stream Deck's profile switch by session kind |
 | `UsageSim` | `usage-data` | The usage data client |
 

@@ -27,6 +27,9 @@ describe("branchMergeKind", () => {
     ["sync/master-into-3.12", "master"],
     ["sync/master-into-13.12", "release/3.12"],
     ["sync/-into-3.12", "release/3.12"],
+    // The source is `master` or another release, nothing else.
+    ["sync/feature-into-3.12", "release/3.12"],
+    ["sync/3.12-into-3.12", "release/3.12"],
     ["sync/3.12", "release/3.12"],
     ["release/3.12", "feature/1-x"],
     ["master", "feature/1-x"],

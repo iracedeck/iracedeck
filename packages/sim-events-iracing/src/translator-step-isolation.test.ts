@@ -455,7 +455,7 @@ describe("every step, made to throw in turn (#1559)", () => {
     {
       throwing: "readRaceMoment",
       ids: ["readRaceMoment"],
-      skipped: ["diffClassNeighbors", "diffFasterClass", "diffClosingCar"],
+      skipped: ["diffClassNeighbors", "diffFasterClass", "diffClosingCar", "diffIncidentAhead"],
     },
     { throwing: "resolveSessionType", ids: ["resolveSessionType"], skipped: [] },
     { throwing: "resolveTrackType", ids: ["resolveTrackType"], skipped: [] },
