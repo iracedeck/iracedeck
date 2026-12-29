@@ -29,3 +29,4 @@ Worst first:
 - `as any` in a test, which is the repository's declared exception.
 - A choice that a spec, a rule or a comment outside the change says is deliberate.
 - A problem the change neither introduced nor touched.
+- A theoretical case: one that takes several coincidences at once, an exact value, a changed PC clock, or a caller that does not exist. Name the steps by which a user gets there in ordinary use; if there are none, leave it out. Still report one in a security check, the merge gate or a command guard, a release or publish path, or one that could lose a user's settings.

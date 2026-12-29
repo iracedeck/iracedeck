@@ -1,6 +1,6 @@
 ---
 name: review-process
-description: Use before manual testing or a pull request, whenever a branch, spec or fix is to be reviewed. It says which /code-review level, how to target it, the order of the reviews, who judges a declined finding, the CodeRabbit rounds, and which pull requests skip CodeRabbit.
+description: Use before manual testing or a pull request, whenever a branch, spec or fix is to be reviewed. It says which /code-review level, how to target it, the order of the reviews, which findings are worth fixing, who judges a declined one, the CodeRabbit rounds, and which pull requests skip CodeRabbit.
 ---
 
 # Code Review
@@ -32,7 +32,26 @@ Two tie-breakers: a diff that spans rows takes the **highest** row any changed f
 
 ## Report only — `--fix` is not part of the command
 
-The hook refuses `--fix`, because findings are candidates rather than verdicts: a review produces confident-sounding findings about behavior that is deliberate, and an auto-applied one rewrites a decision nobody re-litigated — in whatever tree the run targeted, which is how one bare invocation put eight files of unrelated edits into the `master` checkout. So read the findings, verify each against the code, apply the ones that hold as your own edits, and say which you declined and why. The author of the code never declines a finding alone (#1528): every finding they would not fix goes to one fresh read-only `opus` judge per review round, given only the code, the finding and the reason, whose ruling binds (brief in the `issue-lead` skill, step 7). Any review-ish subagent gets the same instruction — read-only, report only.
+The hook refuses `--fix`, because findings are candidates rather than verdicts: a review produces confident-sounding findings about behavior that is deliberate, and an auto-applied one rewrites a decision nobody re-litigated — in whatever tree the run targeted, which is how one bare invocation put eight files of unrelated edits into the `master` checkout. So read the findings, verify each against the code, fix the ones that hold and are worth it (next section) as your own edits, and say which you declined and why. The author of the code never declines a finding alone (#1528): every finding they would not fix goes to one fresh read-only `opus` judge per review round, given only the code, the finding, the reason and the next section, whose ruling binds (brief in the `issue-lead` skill, step 7). Any review-ish subagent gets the same instruction — read-only, report only.
+
+## Which findings are fixed (#2212)
+
+Anything can be broken if someone really tries, so a finding that holds is not yet worth a fix. This goes for every review: `/code-review`, the second read, the CodeRabbit CLI and CodeRabbit on the PR. For a finding about how something behaves, write down the steps by which a user would run into it. The steps pick the row; between two rows, take the more likely one.
+
+| How likely | What we do |
+|---|---|
+| **Ordinary use:** a normal race, session or settings change | Fix |
+| **Unusual, but someone will hit it:** one ordinary thing at an awkward moment | Fix if small (inside the change's scope, no new state), otherwise decline or propose an issue |
+| **Theoretical:** several coincidences at once, an exact value, a changed PC clock, or code nobody calls that way | Decline in one line: no fix, no issue |
+
+**Likelihood is no reason to decline** a finding about any of these, where someone may try on purpose, nobody is watching, or the loss is final:
+
+- a security check, such as the settings window's request guard;
+- the merge gate or a command guard;
+- a release or publish path;
+- anything that could lose a user's settings.
+
+The table does not apply to wrong text (a sentence in a doc, a rule or a comment, or a message a user reads) or to a test that cannot fail: both are fixed when they hold.
 
 ## Always target the worktree that holds the work
 
@@ -70,7 +89,7 @@ The repo's skills and the `superpowers` plugin describe a per-task review cadenc
 
 Once the `/code-review` findings that hold are applied, a branch whose diff changes **a gate or guard**, **a build, release or publish path**, or **a state machine** gets one more pass before manual testing: the `second-read` skill, which says what counts as each and carries the reviewer's brief. It is one read-only `opus` agent that puts each changed behaviour through fixed questions about ordering, lifecycle, failure half-way and bad input. That is the class both the full read and CodeRabbit missed on the eleven PRs measured in the #1396 spec, where it found #1390–#1395; it re-found only 5 of CodeRabbit's 18 majors there, so it replaces neither. It does not run on prose, icons, generated artifacts, PI templates or renames.
 
-Say whether a second read applies, and which of the three kinds the diff is, when naming the `/code-review` level. Its findings are candidates like any review's: verify each against the code; fix what holds and is reachable; fix, file or decline with the reason what holds and is narrow; and put the tally in the PR body, counting how many held. After ten runs in which none held, the step is removed — the skill lists every place that names it.
+Say whether a second read applies, and which of the three kinds the diff is, when naming the `/code-review` level. Its findings are candidates like any review's: verify each against the code; dispose of what holds by the table in *Which findings are fixed*; and put the tally in the PR body, counting how many held. After ten runs in which none held, the step is removed — the skill lists every place that names it.
 
 ## The CodeRabbit CLI round
 
