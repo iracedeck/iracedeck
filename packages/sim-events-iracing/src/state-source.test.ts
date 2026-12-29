@@ -74,6 +74,37 @@ describe("createIracingStateSource", () => {
     expect(stale).toEqual([]);
   });
 
+  it("builds the state again for a live step's events when something read it ahead of the steps", () => {
+    const source = createIracingStateSource(silentLogger, { replay: NO_REPLAY });
+    const getSessionInfo = controller.getSessionInfo.bind(controller);
+    const stale: string[] = [];
+    let early: unknown = null;
+    let events = 0;
+
+    // The tick asks for the session info ahead of its steps, and so does the state while it is built.
+    vi.spyOn(controller, "getSessionInfo").mockImplementation(() => {
+      if (early === null) {
+        early = "being built";
+        early = source.current();
+      }
+
+      return getSessionInfo();
+    });
+    vi.spyOn(getEventBus(), "publish").mockImplementation(({ event }) => {
+      events += 1;
+
+      if (source.current() === early) stale.push(event);
+    });
+
+    for (const next of raceTicks({ from: 300, until: 420, everyNth: 12 })) {
+      early = null;
+      controller.deliver(next, session);
+    }
+
+    expect(events).toBeGreaterThan(50);
+    expect(stale).toEqual([]);
+  });
+
   it("reports a listener's throw", () => {
     const logger = { ...silentLogger, error: vi.fn() };
     const source = createIracingStateSource(logger, { replay: NO_REPLAY });

@@ -306,6 +306,8 @@ type TranslatorInstance = {
   logger: ILogger;
   state: TranslatorState;
   latestTelemetry: TelemetryData | null;
+  /** What {@link getStateMoment} answers; `null` with no telemetry. */
+  stateMoment: object | null;
   /**
    * The lineup `getPaceLineup()` last resolved, keyed on the IDENTITY of
    * the telemetry snapshot and session-info object it was resolved from
@@ -900,6 +902,7 @@ export function initializeSimEventsIracing(
     logger,
     state: createInitialState(),
     latestTelemetry: null,
+    stateMoment: null,
     paceLineupMemo: null,
     cautionGapMemo: null,
     canonicalOrderMemo: null,
@@ -1015,12 +1018,23 @@ function handleCallback(self: TranslatorInstance, telemetry: TelemetryData | nul
   if (!telemetry) return;
 
   self.latestTelemetry = telemetry;
+  self.stateMoment = {};
   handleTick(self, telemetry);
 }
 
 /** Returns the latest telemetry snapshot, or null if never received / disconnected. */
 export function getLatestTelemetry(): TelemetryData | null {
   return instance?.latestTelemetry ?? null;
+}
+
+/**
+ * What stands for what the translator knows now, compared by identity (#2142):
+ * new with each tick, and new again once the tick's live steps have run. So an
+ * event they publish never meets a state that an event ahead of them had built
+ * from the order and gaps before them.
+ */
+export function getStateMoment(): object | null {
+  return instance?.stateMoment ?? null;
 }
 
 /**
@@ -2995,7 +3009,7 @@ export function raceBindingLimit(telemetry: TelemetryData, positions: readonly n
 const LEADER_FIRST_LAP_SETTLED_PCT = 0.1;
 
 /** Whether the leader has completed a racing lap and its time has had time to arrive. */
-function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
+export function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
   const completed = telemetry.CarIdxLapCompleted?.[leaderIdx] ?? -1;
 
   if (completed !== 1) return completed > 1;
@@ -3543,6 +3557,7 @@ function handleDisconnect(self: TranslatorInstance): void {
   // session change, but not the sim going away.
   self.state = createInitialState();
   self.latestTelemetry = null;
+  self.stateMoment = null;
   // The order belongs to the telemetry just dropped (#711), and so do the
   // line-progress steps' readings (issues #1682, #1742).
   self.canonicalOrderMemo = null;
@@ -4308,6 +4323,8 @@ function handleTick(self: TranslatorInstance, telemetry: TelemetryData): void {
   try {
     handleLiveSteps(self, telemetry, sessionInfo, now, pending, emit);
   } finally {
+    self.stateMoment = {};
+
     for (const p of pending) {
       publish(self, p, telemetry, now);
     }
