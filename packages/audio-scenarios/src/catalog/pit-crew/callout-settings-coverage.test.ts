@@ -1,5 +1,6 @@
 import {
   AUTO_FUEL_CALLOUTS,
+  BRIEFING_CALLOUTS,
   CALLOUT_SETTING_KEYS,
   type CalloutFamily,
   CAUTION_CALLOUTS,
@@ -42,6 +43,7 @@ import {
 } from "@iracedeck/callout-settings";
 import { describe, expect, it } from "vitest";
 
+import { SCENARIO_ID_TO_BRIEFING_ID } from "./briefing.js";
 import { SCENARIO_ID_TO_CLOSING_CAR_ID } from "./closing-car.js";
 import { SCENARIO_ID_TO_CORNER_NAME_ID } from "./corner-name.js";
 import { SCENARIO_ID_TO_FASTER_CLASS_ID } from "./faster-class.js";
@@ -240,6 +242,7 @@ const GATED: readonly GatedFamily[] = [
   { name: "start-light", scenarios: SCENARIO_ID_TO_START_LIGHT_ID, family: START_LIGHT_CALLOUTS },
   { name: "tire-wear", scenarios: SCENARIO_ID_TO_TIRE_WEAR_ID, family: TIRE_WEAR_CALLOUTS },
   { name: "track-conditions", scenarios: SCENARIO_ID_TO_TRACK_CONDITIONS_ID, family: TRACK_CONDITIONS_CALLOUTS },
+  { name: "briefing", scenarios: SCENARIO_ID_TO_BRIEFING_ID, family: BRIEFING_CALLOUTS },
   { name: "closing-car", scenarios: SCENARIO_ID_TO_CLOSING_CAR_ID, family: CLOSING_CAR_CALLOUTS, clauses: ["irating"] },
   { name: "faster-class", scenarios: SCENARIO_ID_TO_FASTER_CLASS_ID, family: FASTER_CLASS_CALLOUTS },
   { name: "traffic", scenarios: SCENARIO_ID_TO_TRAFFIC_ID, family: TRAFFIC_CALLOUTS },

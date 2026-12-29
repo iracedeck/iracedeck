@@ -89,6 +89,19 @@ describe("POST /api/bus/publish", () => {
     expect(new Set(seen).size).toBe(2);
   });
 
+  it("puts twenty laps between two presses of a briefing, so the second is due (issue #1117)", async () => {
+    const seen: number[] = [];
+    getEventBus().subscribe("classNeighbor.offered", (e) => seen.push(e.data.lapsCompleted));
+
+    const { event, data } = SCENARIO_SHORTCUTS.find((s) => s.id === "briefing-ahead")!;
+
+    for (let press = 0; press < 2; press++) {
+      await app.inject({ method: "POST", url: "/api/bus/publish", payload: { event, data } });
+    }
+
+    expect(seen[1] - seen[0]).toBe(20);
+  });
+
   it("publishes nothing when any entry of the batch is invalid", async () => {
     const seen: string[] = [];
     getEventBus().subscribe("incident.scored", (e) => seen.push(e.event));

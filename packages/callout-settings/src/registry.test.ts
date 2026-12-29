@@ -132,7 +132,18 @@ describe("Callouts card sections (#1700)", () => {
       ["flags-and-incidents", ["flags", "caution", "incident-ahead", "opponent-flags", "incidents", "qualifying"]],
       [
         "racing",
-        ["race", "race-distance", "position", "overtakes", "gaps", "closing-cars", "spotter", "traffic", "lap-time"],
+        [
+          "race",
+          "race-distance",
+          "position",
+          "overtakes",
+          "gaps",
+          "briefing",
+          "closing-cars",
+          "spotter",
+          "traffic",
+          "lap-time",
+        ],
       ],
       [
         "pit-stops",
@@ -199,13 +210,29 @@ describe("Lap Time group (#1163, #1571)", () => {
   });
 });
 
+describe("Briefing group (#1117)", () => {
+  it("renders one opt-in per side under its own heading, both on by default", () => {
+    const group = CALLOUT_PI_GROUPS.find((g) => g.id === "briefing")!;
+
+    expect(group.title).toBe("Briefing");
+    expect(
+      group.families.flatMap((f: CalloutFamily) => Object.values(f.callouts)).map((e) => [e.key, e.label]),
+    ).toEqual([
+      ["calloutEnabledBriefingAhead", "Car ahead"],
+      ["calloutEnabledBriefingBehind", "Car behind"],
+    ]);
+    expect(calloutDefault("calloutEnabledBriefingAhead")).toBe(true);
+    expect(calloutDefault("calloutEnabledBriefingBehind")).toBe(true);
+  });
+});
+
 describe("Closing Cars group (#1199)", () => {
-  it("renders the readout, the warning, the iRating and the class under its own heading, between Gaps and Spotter", () => {
+  it("renders the readout, the warning, the iRating and the class under its own heading, between Briefing and Spotter", () => {
     const ids: string[] = CALLOUT_PI_GROUPS.map((g) => g.id);
     const at = ids.indexOf("closing-cars");
     const group = CALLOUT_PI_GROUPS[at];
 
-    expect([ids[at - 1], ids[at + 1]]).toEqual(["gaps", "spotter"]);
+    expect([ids[at - 1], ids[at + 1]]).toEqual(["briefing", "spotter"]);
     expect(group.title).toBe("Closing Cars");
     expect(
       group.families.flatMap((f: CalloutFamily) => Object.values(f.callouts)).map((e) => [e.key, e.label]),

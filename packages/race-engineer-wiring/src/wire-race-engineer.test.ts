@@ -1,5 +1,10 @@
 import { _resetAudioScenarios, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
-import { forgetSaidAboutCars, readRaceEngineerState, registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";
+import {
+  forgetBriefings,
+  forgetSaidAboutCars,
+  readRaceEngineerState,
+  registerPitCrew,
+} from "@iracedeck/audio-scenarios/pit-crew";
 import { _resetEventBus, type IEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
 import { createFakeStateSource } from "@iracedeck/sim-contract/testing";
@@ -13,6 +18,7 @@ const order = vi.hoisted((): string[] => []);
 
 vi.mock("@iracedeck/audio-scenarios/pit-crew", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  forgetBriefings: vi.fn(),
   forgetSaidAboutCars: vi.fn(),
   registerPitCrew: vi.fn(() => order.push("registerPitCrew")),
 }));
@@ -60,7 +66,7 @@ describe("wireRaceEngineer", () => {
 
     expect(vi.mocked(registerPitCrew)).toHaveBeenCalledExactlyOnceWith(bus, passed);
     expect(passed.getQualifyingInvalidationSnapshot).toBe(getQualifyingInvalidationSnapshot);
-    expect(Object.keys(passed)).toHaveLength(41);
+    expect(Object.keys(passed)).toHaveLength(45);
   });
 
   it("drops an override whose value is undefined rather than erasing the built dependency", () => {
@@ -73,7 +79,7 @@ describe("wireRaceEngineer", () => {
     expect(Object.values(passed).every((value) => value !== undefined)).toBe(true);
   });
 
-  it("forgets what was said about each car on every new connection, and on no other update (#2110)", () => {
+  it("forgets what was said about each car, and the last briefings, on every new connection, and on no other update (#2110, #1117)", () => {
     let telemetry: object | null = null;
     let tick = (): void => {};
     const sim = {
@@ -91,6 +97,7 @@ describe("wireRaceEngineer", () => {
     wireRaceEngineer(bus as never, deps({ sim }));
 
     expect([update(null), update({}), update({}), update(null), update({})]).toEqual([0, 1, 1, 1, 2]);
+    expect(forgetBriefings).toHaveBeenCalledTimes(2);
   });
 
   it("passes no override key when given none", () => {

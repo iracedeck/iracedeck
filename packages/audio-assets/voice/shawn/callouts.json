@@ -2267,8 +2267,116 @@
         "{{spotterClip}}"
       ]
     },
+    "pit-crew.briefing-ahead": {
+      "comment": "In a race, a briefing on the car one place ahead of you in your class, when it has just taken that place and then every few laps (three by default): who it is and which way the gap moves, the gap, and the first time the license, the safety rating and the iRating, \"Chris ahead, two point four seconds. Closing. B license, safety rating three point two. iRating one point five K.\". The driver is called by first name where the voice records it and names are switched on, else it is the car. The gap and its direction are left out for a new car already within the gap alert threshold. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "test": "Harness → Briefing → Car ahead, closing; press it again after thirty seconds for the later, shorter line, and New car ahead, close for the line without a gap. In-sim: in a race, hold your place for a few laps with a car in your class ahead.",
+      "sequence": [
+        {
+          "if": "briefing.hasName",
+          "then": [
+            "{{briefing.name}}",
+            {
+              "if": "briefing.isOpening",
+              "then": [
+                "pool:briefing/is-pulling-away"
+              ],
+              "else": [
+                "pool:briefing/is-ahead"
+              ]
+            },
+            "@briefing-gap",
+            {
+              "if": "briefing.isClosing",
+              "then": [
+                "pool:briefing/ahead-closing"
+              ]
+            }
+          ],
+          "else": [
+            {
+              "if": "briefing.hasGap",
+              "then": [
+                "{{briefing.gapSecond}}",
+                "{{briefing.gapTenths}}",
+                "pool:briefing/number-ahead",
+                {
+                  "if": "briefing.isClosing",
+                  "then": [
+                    "pool:briefing/ahead-closing"
+                  ]
+                },
+                {
+                  "if": "briefing.isOpening",
+                  "then": [
+                    "pool:briefing/ahead-opening"
+                  ]
+                }
+              ],
+              "else": [
+                "pool:driver-rating/car-ahead"
+              ]
+            }
+          ]
+        },
+        "@briefing-ratings"
+      ]
+    },
+    "pit-crew.briefing-behind": {
+      "comment": "In a race, a briefing on the car one place behind you in your class, when it has just taken that place and then every few laps (three by default): who it is and which way the gap moves, the gap, and the first time the license, the safety rating and the iRating, \"One point four behind. Closing. B license, safety rating three point two. iRating one point five K.\". The driver is called by first name where the voice records it and names are switched on, else it is the car. The gap and its direction are left out for a new car already within the gap alert threshold. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "test": "Harness → Briefing → Car behind, pulling away; press it again after thirty seconds for the later, shorter line. In-sim: in a race, hold your place for a few laps with a car in your class behind.",
+      "sequence": [
+        {
+          "if": "briefing.hasName",
+          "then": [
+            "{{briefing.name}}",
+            {
+              "if": "briefing.isClosing",
+              "then": [
+                "pool:briefing/is-catching"
+              ],
+              "else": [
+                "pool:briefing/is-behind"
+              ]
+            },
+            "@briefing-gap",
+            {
+              "if": "briefing.isOpening",
+              "then": [
+                "pool:briefing/behind-opening"
+              ]
+            }
+          ],
+          "else": [
+            {
+              "if": "briefing.hasGap",
+              "then": [
+                "{{briefing.gapSecond}}",
+                "{{briefing.gapTenths}}",
+                "pool:briefing/number-behind",
+                {
+                  "if": "briefing.isClosing",
+                  "then": [
+                    "pool:briefing/behind-closing"
+                  ]
+                },
+                {
+                  "if": "briefing.isOpening",
+                  "then": [
+                    "pool:briefing/behind-opening"
+                  ]
+                }
+              ],
+              "else": [
+                "pool:driver-rating/car-behind"
+              ]
+            }
+          ]
+        },
+        "@briefing-ratings"
+      ]
+    },
     "pit-crew.closing-car-readout": {
-      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away. A car of another class only counts ahead of you, while you are catching it. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away. A car of another class only counts ahead of you, while you are catching it. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
       "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
       "sequence": [
         "@closing-car-identity",
@@ -2688,6 +2796,38 @@
           "if": "readback.windshieldQueued",
           "then": [
             "pool:pit-readback/windshield-on"
+          ]
+        }
+      ]
+    },
+    "briefing-gap": {
+      "comment": "The bare gap, after a driver's name. One optional clause, since the vars resolve together or not at all.",
+      "sequence": [
+        {
+          "optional": [
+            "{{briefing.gapSecond}}",
+            "{{briefing.gapDecimal}}"
+          ]
+        }
+      ]
+    },
+    "briefing-ratings": {
+      "comment": "What both briefing lines end with, the first time a driver is briefed, every part in an optional clause of its own, because any of them may have nothing to say.",
+      "sequence": [
+        {
+          "optional": [
+            "{{briefing.license}}"
+          ]
+        },
+        {
+          "optional": [
+            "{{briefing.safetyRating}}"
+          ]
+        },
+        {
+          "optional": [
+            "pause:150",
+            "{{briefing.irating}}"
           ]
         }
       ]

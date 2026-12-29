@@ -1,5 +1,6 @@
 import type { CalloutFamily } from "./define.js";
 import { AUTO_FUEL_CALLOUTS } from "./families/auto-fuel.js";
+import { BRIEFING_CALLOUTS } from "./families/briefing.js";
 import { CAUTION_CALLOUTS } from "./families/caution.js";
 import { CLOSING_CAR_CALLOUTS } from "./families/closing-car.js";
 import { CORNER_NAME_CALLOUTS } from "./families/corner-name.js";
@@ -203,6 +204,13 @@ export const CALLOUT_PI_SECTIONS = [
         description:
           "In a race, the engineer tells you when the gap to the car ahead or behind starts closing or opening, and in which sectors you gain or lose time.",
         families: [GAP_CALLOUTS, SECTOR_COMPARISON_CALLOUTS],
+      },
+      {
+        id: "briefing",
+        title: "Briefing",
+        description:
+          "In a race, the engineer briefs you on the cars one place ahead and behind in your class: the gap and its trend, and the first time also the driver's ratings.",
+        families: [BRIEFING_CALLOUTS],
       },
       {
         id: "closing-cars",

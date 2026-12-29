@@ -507,7 +507,7 @@ describe("gap closing-announcement horizon at the call site (issues #1311, #1380
   beforeEach(() => {
     initializeEventBus(createMockLogger());
     // A reset, not a clear: one test runs the real `diffGaps` behind the spy.
-    diffGapsSpy.mockReset();
+    diffGapsSpy.mockReset().mockReturnValue(null);
   });
 
   afterEach(() => {

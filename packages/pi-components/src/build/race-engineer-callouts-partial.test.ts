@@ -25,7 +25,7 @@ type Section = { id: string; title: string; groups: Heading[] };
 const calloutPiSections: Section[] = loadCalloutPiSections().sections;
 
 /** The heading ids the partial appends non-callout items to (its HEADING_EXTRAS map). */
-const EXTRAS_IDS = ["opponent-flags", "gaps", "spotter", "traffic", "fuel", "corner-names"] as const;
+const EXTRAS_IDS = ["opponent-flags", "gaps", "briefing", "spotter", "traffic", "fuel", "corner-names"] as const;
 
 /** Every platform flag a row names, on, as in a development build with all of them (#1113). */
 const ALL_FEATURES = Object.fromEntries(
@@ -279,6 +279,7 @@ describe("race-engineer-callouts.ejs: the non-callout items (#1700)", () => {
   it.each([
     ["opponent-flags", ["opponentFlagRangeSeconds"]],
     ["gaps", ["gapAlertThresholdSeconds", "gapCalloutCooldownSeconds", "gapCalloutMinChangeSeconds"]],
+    ["briefing", ["raceEngineerBriefingLaps"]],
     ["spotter", ["spotterStillThereSeconds"]],
     [
       "traffic",
@@ -462,8 +463,8 @@ describe("race-engineer-callouts.ejs: the rules that hold whatever the registry 
       expect(gaps.querySelector(".ird-callout-heading-title")!.textContent).toBe("Title gaps");
       expect(gaps.querySelector(".ird-callout-heading-description")!.textContent).toBe("Description of gaps.");
       expect(gaps.querySelector('ird-range-input[setting="gapAlertThresholdSeconds"]')).not.toBeNull();
-      // Five carriers with one row each are counted; the hidden gaps row is not.
-      expect(root.querySelector('[data-callout-section="carriers"] ird-callout-count')!.textContent).toBe("5 of 5 on");
+      // Six carriers with one row each are counted; the hidden gaps row is not.
+      expect(root.querySelector('[data-callout-section="carriers"] ird-callout-count')!.textContent).toBe("6 of 6 on");
       expect(
         root.querySelector('[data-callout-section="carriers"] .ird-callout-section-headings')!.textContent,
       ).toContain("Title gaps");

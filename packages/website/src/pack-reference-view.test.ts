@@ -282,9 +282,12 @@ describe("unused lines and groups", () => {
 
   // The artifact carries the plugin-played lines; the page derives everything
   // from it. Whatever the generator marked has no script consumer (the plugin
-  // is its only one), and the driver names read as one group note.
-  it("finds every playedBy line in the artifact free of script consumers, and the names group hoisted", () => {
-    const played = artifact.recordingScript.flatMap((g) => g.lines.filter((l) => l.playedBy !== null));
+  // is its only one), but for the driver names, which a briefing says too
+  // (#1117) and which read as one group note.
+  it("finds every playedBy line but the driver names free of script consumers, and the names group hoisted", () => {
+    const played = artifact.recordingScript.flatMap((g) =>
+      g.lines.filter((l) => l.playedBy !== null && g.group !== "names"),
+    );
 
     expect(played.length).toBeGreaterThan(0);
 
