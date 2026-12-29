@@ -206,6 +206,12 @@ function historyProblem(history, body) {
   return null;
 }
 
+/** Whether a PR's comments were read whole: its one summary comment has its edit history, which is a second read. */
+export function commentsRead(comments) {
+  const summaries = comments?.nodes?.filter(isSummaryComment);
+  return summaries !== undefined && (summaries.length !== 1 || summaries[0].userContentEdits !== undefined);
+}
+
 /**
  * The PR's one summary comment, proven to be CodeRabbit's and nobody else's:
  * `{ summary }`, or `{ reason }`. Says nothing of what the comment states.
@@ -255,8 +261,10 @@ export function readCoverage(comments) {
   if (reason) return refuse(reason);
   const commits = new Set();
   for (const body of [summary.body, ...summary.userContentEdits.nodes.map((e) => e.diff)]) {
-    const commit = isSummaryComment({ body }) ? coverageMarker(body).coverage?.coveredCommitId : undefined;
-    if (FULL_SHA.test(commit ?? "")) commits.add(commit);
+    const { coveredCommitId: commit, sourceCommitId } =
+      (isSummaryComment({ body }) ? coverageMarker(body).coverage : undefined) ?? {};
+    // Two that differ may be a coverage carried over to a commit nobody read, as in `markerDisagreement`.
+    if (FULL_SHA.test(commit ?? "") && sourceCommitId === commit) commits.add(commit);
   }
   return { ok: true, commits };
 }

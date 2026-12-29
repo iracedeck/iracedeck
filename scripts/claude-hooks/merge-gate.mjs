@@ -61,22 +61,23 @@ export const coderabbitReviews = (reviews) =>
   );
 
 /**
- * An approval that does not itself show CodeRabbit read the commit (#2213): a
- * review that found nothing approves with an empty body, and so does
- * `@coderabbitai approve`, at whatever the head is by then. PR 2207 passed the
+ * A review that does not itself show CodeRabbit read the commit (#2213): one
+ * that found nothing approves with an empty body, and so does
+ * `@coderabbitai approve`, at whatever the head is by then. A dismissal changes
+ * the state and not what it shows, so the state is not asked. PR 2207 passed the
  * gate on one of a head nobody had reviewed. {@link provenReviews} tells them apart.
  */
-const bareApproval = (r) => r.state === "APPROVED" && !(r.body ?? "").trim();
+const saysNothing = (r) => !(r.body ?? "").trim();
 
 /**
  * CodeRabbit's reviews that show it read their commit: `{ reviews }`, those
- * that say something and the bare approvals of a commit its summary comment
+ * that say something and the others of a commit its summary comment
  * says it reviewed (`readCoverage`). `reason` says why the summary proved none.
  */
 function provenReviews(bot, comments) {
-  if (!bot.some(bareApproval)) return { reviews: bot };
+  if (!bot.some(saysNothing)) return { reviews: bot };
   const coverage = readCoverage(comments);
-  const reviews = bot.filter((r) => !bareApproval(r) || (coverage.ok && coverage.commits.has(r.commit?.oid)));
+  const reviews = bot.filter((r) => !saysNothing(r) || (coverage.ok && coverage.commits.has(r.commit?.oid)));
   return { reviews, reason: coverage.reason };
 }
 
@@ -140,7 +141,7 @@ function noPullRequest(kind, pr) {
 /**
  * What the PR's reviews lack for a merge, and whether the head still has to be
  * shown reviewed, by the summary or as a pure rebase ({@link unreviewedHeadVerdict}).
- * A {@link bareApproval} at the head does not show it.
+ * A {@link saysNothing} at the head does not show it.
  */
 function reviewProblems(pr, bot) {
   const problems = [];
@@ -157,7 +158,7 @@ function reviewProblems(pr, bot) {
     problems.push(
       `CodeRabbit's newest review is ${newest}, not an approval (answer its points and ask \`@coderabbitai review\`; where that posts no approval, ask \`@coderabbitai approve\`)`,
     );
-  return { problems, rebaseCheck: !bot.some((r) => r.commit?.oid === pr.headRefOid && !bareApproval(r)) };
+  return { problems, rebaseCheck: !bot.some((r) => r.commit?.oid === pr.headRefOid && !saysNothing(r)) };
 }
 
 /**
@@ -558,7 +559,7 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   // checkout or an inherited GH_REPO resolves `{owner}/{repo}` to: another
   // repository's PR of the same number has its own timeline (#1393 review).
   const repo = repoOfUrl(pr.url);
-  const bare = bot.some(bareApproval);
+  const bare = bot.some(saysNothing);
   if (bare && ctx.gateCheckPassed?.(repo, head, dir)) return null;
   // Read once, and for a branch merge only where an approval has to be proven.
   const comments = bare || !kind ? ctx.prComments?.(pr.number, dir, repo) : undefined;
@@ -568,12 +569,16 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   const byCommand = approvedUnread
     ? `, and the approval there does not show that CodeRabbit read it (${proven.reason ?? "its summary comment does not name that commit as reviewed"}), as \`@coderabbitai approve\` files one unread`
     : "";
+  // Another review would only approve the same way where the proof itself could not be read.
+  const reviewAgain =
+    approvedUnread && proven.reason
+      ? `see what the \`${MERGE_GATE_CHECK}\` check on the head says once it has run, and only where that finds no review ask \`@coderabbitai review\``
+      : "ask `@coderabbitai review`";
   if (!proven.reviews.length)
-    return `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}${byCommand} — ask \`@coderabbitai review\`.`;
+    return `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}${byCommand} — ${reviewAgain}.`;
   const newest = newestReview(proven.reviews);
   const lastObject = newest.commit?.oid ?? "";
   const notAtHead = `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}${byCommand}`;
-  const reviewAgain = "ask `@coderabbitai review`";
   if (kind)
     return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}, and a branch merge lands its commits one by one, so its tip needs a review of its own — ask \`@coderabbitai full review\`.`;
   const summary = readSummary(comments, head);
@@ -615,8 +620,9 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   const stale = `${notAtHead} — the newest one is at a previous head ${reviewed.slice(0, 9) || "(no commit)"}${why}`;
   const v = replay(reviewed, head);
   if (!v?.ok) return `${stale}, and ${v?.reason ?? "the rebase check could not run"}.`;
-  // An approval by command is enough for a small fix, never for a rebase only a human can judge (#2213).
-  const again = approvedUnread && !v.conflicted?.length ? needsReviewAgain(pr, reviewed, ctx, dir) : undefined;
+  // An approval by command is enough for a small fix (#2213). A pure rebase needs none, and one that conflicted a human judges.
+  const fixed = v.followUp || (v.differing.length && !v.conflicted.length);
+  const again = approvedUnread && fixed ? needsReviewAgain(pr, reviewed, ctx, dir) : undefined;
   if (again === null) return null;
   if (again) return `${stale}, and that approval is not enough: ${again} — else ${reviewAgain}.`;
   if (v.followUp)
