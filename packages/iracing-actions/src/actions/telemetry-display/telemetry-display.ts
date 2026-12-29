@@ -141,13 +141,19 @@ export class TelemetryDisplay extends ConnectionStateAwareAction<TelemetryDispla
 
     const contextId = ev.action.id;
 
-    subscribeTemplateRefresh(contextId, () => {
+    const refresh = (): void => {
       // Schedule the whole refresh, template resolution included (#1339): the
       // tick itself never asks for a template context.
       if (this.activeContexts.has(contextId)) {
         this.imageThrottle.schedule(contextId, () => this.refreshDisplay(contextId));
       }
-    });
+    };
+
+    subscribeTemplateRefresh(contextId, refresh);
+    // The signal says nothing at registration, and the values may have changed
+    // while the first image went out. The key then shows the new ones, and this
+    // makes `lastState` say so too.
+    refresh();
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<TelemetryDisplaySettings>): Promise<void> {

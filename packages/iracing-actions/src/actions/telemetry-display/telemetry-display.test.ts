@@ -50,6 +50,8 @@ async function appear(action: TelemetryDisplay, id: string, settings: Record<str
   const key = keyAction(id);
 
   await action.onWillAppear({ action: key, payload: { settings: { title: "SPEED", ...settings } } } as never);
+  // Past the window of the one refresh a key schedules as it appears.
+  await vi.advanceTimersByTimeAsync(100);
 
   return key;
 }
@@ -206,7 +208,7 @@ describe("TelemetryDisplay", () => {
       expect(shownValue(key)).toBe("---");
     });
 
-    it("catches a sim that closes while the first image is on its way out", async () => {
+    it("catches a sim that closes while the first image is on its way out, and comes back", async () => {
       sim.setVariables({ "telemetry.Speed": "100" });
       const key = keyAction("key-1");
       key.setImage.mockImplementationOnce(async () => {
@@ -220,6 +222,13 @@ describe("TelemetryDisplay", () => {
       await vi.advanceTimersByTimeAsync(200);
 
       expect(shownValue(key)).toBe("---");
+
+      // The value it had before: the key must not take it as already shown.
+      sim.setVariables({ "telemetry.Speed": "100" });
+      sim.tick();
+      await vi.advanceTimersByTimeAsync(200);
+
+      expect(shownValue(key)).toBe("100");
     });
 
     it("falls back to --- once the sim's context goes", async () => {

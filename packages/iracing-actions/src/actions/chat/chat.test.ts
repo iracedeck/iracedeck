@@ -908,8 +908,6 @@ describe("Chat", () => {
       setPosition("3");
       vi.mocked(action["setKeyImage"]).mockImplementationOnce(async () => {
         setPosition(null);
-
-        return true;
       });
       await appear("key-1", { keyText: "P{{self.position}}" });
 
