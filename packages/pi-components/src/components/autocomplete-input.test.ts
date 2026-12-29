@@ -127,6 +127,28 @@ describe("ird-autocomplete, pick only", () => {
     expect(highlighted()).toBe("Rich");
   });
 
+  it.each([
+    ["a pick", "Enter", "Rich"],
+    ["Escape", "Escape", "Marcus"],
+  ])("leaves the text selected after %s, so typing starts a new search", (_name, key, text) => {
+    type("rich");
+    input().setSelectionRange(4, 4);
+    press(key);
+
+    expect(input().value).toBe(text);
+    expect([input().selectionStart, input().selectionEnd]).toEqual([0, text.length]);
+  });
+
+  it("selects the text of a name whose list arrives while the field waits for it", () => {
+    mount({ pickOnly: true });
+    field.value = "marcus";
+    input().focus();
+    field.setGroups(GROUPS);
+
+    expect([input().selectionStart, input().selectionEnd]).toEqual([0, 6]);
+    expect(highlighted()).toBe("Marcus");
+  });
+
   it("picks a clicked row", () => {
     input().focus();
     row("Adam").click();
@@ -347,6 +369,16 @@ describe("ird-autocomplete, free text", () => {
     expect(isOpen()).toBe(false);
     type("Wip");
     expect(isOpen()).toBe(true);
+  });
+
+  it.each([
+    ["Down", () => void press("ArrowDown")],
+    ["a click", () => input().click()],
+  ])("shows the whole list on %s after text that matched nothing", (_name, open) => {
+    type("xyz");
+    open();
+    expect(texts()).toHaveLength(3);
+    expect(field.value).toBe("xyz");
   });
 
   it("shows the whole list on focus whatever the field holds", () => {

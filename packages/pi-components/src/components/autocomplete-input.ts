@@ -312,9 +312,9 @@ class AutocompleteInput extends HTMLElement {
     });
 
     input.addEventListener("click", () => {
-      if (!this.isOpen) this.startBrowsing();
+      if (!this.isShowing()) this.startBrowsing();
       // The click that focused the field has placed the caret and dropped the selection.
-      else if (this.isPickOnly && !this.searching) input.select();
+      else if (!this.searching) this.selectText();
     });
 
     input.addEventListener("blur", () => {
@@ -405,11 +405,15 @@ class AutocompleteInput extends HTMLElement {
 
   // --- Opening, closing, picking ---
 
+  /** Whether there is a list on screen: in free text one with no match is open and hidden. */
+  private isShowing(): boolean {
+    return this.isOpen && !this.panel!.hidden;
+  }
+
   /** Open the whole list at the current value, with the field's text ready to be replaced. */
   private startBrowsing(): void {
     this.open("");
-
-    if (this.isPickOnly) this.input!.select();
+    this.selectText();
   }
 
   private open(query: string): void {
@@ -462,6 +466,7 @@ class AutocompleteInput extends HTMLElement {
     this.picked = item.value;
     this.searching = false;
     this.input!.value = item.label;
+    this.selectText();
     this.close();
     this.updateButtons();
     this.emitChange();
@@ -597,7 +602,7 @@ class AutocompleteInput extends HTMLElement {
   }
 
   private step(by: number): void {
-    if (!this.isOpen) {
+    if (!this.isShowing()) {
       this.startBrowsing();
 
       if (this.highlighted !== -1) return;
@@ -693,6 +698,12 @@ class AutocompleteInput extends HTMLElement {
     const item = this.groups.flatMap((group) => group.items).find((row) => row.value === this.picked);
 
     this.input.value = item?.label ?? "";
+    this.selectText();
+  }
+
+  /** While the field is in use its text stays selected, so typing starts a new search instead of adding to a name. */
+  private selectText(): void {
+    if (this.isPickOnly && document.activeElement === this.input) this.input!.select();
   }
 
   private updateButtons(): void {
