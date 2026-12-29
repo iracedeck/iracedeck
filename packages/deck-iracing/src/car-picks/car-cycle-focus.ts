@@ -25,8 +25,8 @@
  *
  * Kept apart from `car-cycle-bindings.ts`, which stays dependency-free.
  */
+import { CAR_CYCLE_BINDING_KEY_LIST } from "../car-cycle-bindings.js";
 import { getCommands } from "../sdk-singleton.js";
-import { CAR_CYCLE_BINDING_KEY_LIST } from "./car-cycle-bindings.js";
 
 /**
  * Call right before tapping the key binding `settingKey`: when it is iRacing's

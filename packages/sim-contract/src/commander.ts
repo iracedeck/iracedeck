@@ -2,7 +2,7 @@
  * How a sim carries out what the driver asks for (#714): its table of routes,
  * and the interface a button sends through.
  */
-import type { IntentValues, PlainIntent, SimIntent } from "./intents.js";
+import type { IntentValues, PlainIntent, ReplayIntent, SimIntent, SteppedIntent } from "./intents.js";
 
 /**
  * How a sim carries out one intent:
@@ -26,10 +26,10 @@ export type SimRouteTable = Readonly<Record<SimIntent, IntentRoute>>;
  *
  * - `sent`: it went out.
  * - `waiting`: it goes out once something under way has finished.
- * - `ignored`: the sim's side chose not to send it, because of what is under way.
- * - `not-sent`: it could not go out: nothing bound, no sim, a refused send, or no longer wanted.
+ * - `not-sent`: nothing went out and nothing will: nothing bound, no sim, a refused send, no longer
+ *   wanted, or nothing to do beside what is under way.
  */
-export type SendOutcome = "sent" | "waiting" | "ignored" | "not-sent";
+export type SendOutcome = "sent" | "waiting" | "not-sent";
 
 /** Where a command came from. */
 export interface CommandOrigin {
@@ -39,6 +39,7 @@ export interface CommandOrigin {
   readonly isRepeat?: boolean;
 }
 
+/** Everything a sender may be handed. What a caller may pass for an intent is {@link SendOptionsFor}. */
 export interface SendOptions {
   readonly origin: CommandOrigin;
   /** `hold` keeps it down until {@link SimCommander.release} is called for the same key. `tap` by default. */
@@ -49,10 +50,16 @@ export interface SendOptions {
   readonly isStillWanted?: () => boolean;
 }
 
-/** {@link SendOptions}, with the value for an intent that has one. */
-export type SendOptionsFor<Intent extends SimIntent> = [Intent] extends [PlainIntent]
-  ? SendOptions
-  : SendOptions & { readonly value: IntentValues[Intent & keyof IntentValues] };
+/**
+ * {@link SendOptions} as `Intent` takes them, so that a caller can only ask
+ * for what every sim then does: its value, where it has one; `steps` only for
+ * a {@link SteppedIntent}; and no `isStillWanted` for a {@link ReplayIntent},
+ * which once asked for is carried out whether or not its key is still shown.
+ */
+export type SendOptionsFor<Intent extends SimIntent> = SendOptions &
+  ([Intent] extends [PlainIntent] ? unknown : { readonly value: IntentValues[Intent & keyof IntentValues] }) &
+  ([Intent] extends [SteppedIntent] ? unknown : { readonly steps?: undefined }) &
+  ([Extract<Intent, ReplayIntent>] extends [never] ? unknown : { readonly isStillWanted?: undefined });
 
 /** How far the commands of one key or dial have come. */
 export interface CommandProgress {
@@ -73,7 +80,7 @@ export const NO_PROGRESS: CommandProgress = Object.freeze({ isWaiting: false, un
 export interface ProgressChange {
   readonly contextId: string;
   readonly progress: CommandProgress;
-  /** Whether one was given up in this change, so that what the driver asked for did not happen. */
+  /** Whether one was given up or turned away in this change, so that what the driver asked for did not happen. */
   readonly hasFailed: boolean;
 }
 

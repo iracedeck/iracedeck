@@ -8,6 +8,7 @@
  * (`race-start-press.test.ts` in `@iracedeck/replay-engine`).
  */
 import { createIracingCommander } from "@iracedeck/deck-iracing";
+import { COMMAND_PROGRESS } from "@iracedeck/deck-iracing/testing";
 import { getCarNumberRawFromSessionInfo, type ReplayPosMode, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { pressJumpToRaceStart } from "@iracedeck/replay-engine";
 import {
@@ -74,14 +75,13 @@ const busy = vi.hoisted(() => {
   return {
     looks,
     getLook: vi.fn((token: string): Look => looks.get(token) ?? { kind: "rest" }),
-    reportIgnored: vi.fn((_token: string) => {}),
+    toldFailed: vi.fn((_token: string) => {}),
   };
 });
 
 vi.mock("../../shared/replay-busy-indicator.js", () => ({
   registerReplayBusySurface: vi.fn(() => () => {}),
   getReplayBusyLook: busy.getLook,
-  reportReplayPressIgnored: busy.reportIgnored,
   setReplayBusyIndicatorLogger: vi.fn(),
 }));
 
@@ -229,6 +229,8 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
     }));
   };
 
+  let stopTelling = (): void => {};
+
   beforeEach(async () => {
     vi.clearAllMocks();
     busy.looks.clear();
@@ -237,6 +239,9 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
     // The replay command gate (#1430) and the target it records are module
     // state every press reaches: each test starts with nothing under way.
     resetEngine();
+    stopTelling = COMMAND_PROGRESS.onProgress(({ contextId, hasFailed }) => {
+      if (hasFailed) busy.toldFailed(contextId);
+    });
 
     const { getReplaySessionStore, isReplaySessionStoreInitialized } = await import("@iracedeck/replay-store");
     const { getCommands } = await import("@iracedeck/deck-iracing");
@@ -275,6 +280,7 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
   });
 
   afterEach(() => {
+    stopTelling();
     vi.useRealTimers();
   });
 
@@ -285,15 +291,15 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
       await press("ctx-1");
 
       expect(pressJumpToRaceStart).toHaveBeenCalledExactlyOnceWith({ origin: "ctx-1" });
-      expect(busy.reportIgnored).not.toHaveBeenCalled();
+      expect(busy.toldFailed).not.toHaveBeenCalled();
     });
 
-    it("an ignored Jump to Race Start press is reported to the busy indicator", async () => {
+    it("an ignored Jump to Race Start press is told as one that failed", async () => {
       vi.mocked(pressJumpToRaceStart).mockReturnValueOnce({ kind: "ignored" });
 
       await press("ctx-1");
 
-      expect(busy.reportIgnored).toHaveBeenCalledExactlyOnceWith("ctx-1");
+      expect(busy.toldFailed).toHaveBeenCalledExactlyOnceWith("ctx-1");
     });
 
     it("an ignored press of the dial's gesture is reported under the dial's token", async () => {
@@ -303,7 +309,7 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
       await pressSettled();
 
       expect(pressJumpToRaceStart).toHaveBeenCalledExactlyOnceWith({ origin: "dial-1" });
-      expect(busy.reportIgnored).toHaveBeenCalledExactlyOnceWith("dial-1");
+      expect(busy.toldFailed).toHaveBeenCalledExactlyOnceWith("dial-1");
     });
   });
 

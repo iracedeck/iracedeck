@@ -14,12 +14,12 @@
  * `camera.switchNum`, never `switchPos`, which iRacing would resolve against
  * its own, possibly different, official order.
  *
- * As with the car-number walk (`car-cycling.ts`, #1281) there is no
+ * As with the car-number walk (`walkCars`, #1281) there is no
  * world-presence filter: every ranked car is a target, frozen ranks of a
  * towed, finished or departed car included.
  */
-import { type CarCycleDirection, wrapIndex } from "@iracedeck/deck-iracing/car-picks";
 import { getCarNumberRawFromSessionInfo } from "@iracedeck/iracing-sdk";
+import { type CarWalkDirection, wrapIndex } from "@iracedeck/race-model";
 
 /**
  * Compute the target race position for a rotation. `order` is a per-car,
@@ -53,7 +53,7 @@ import { getCarNumberRawFromSessionInfo } from "@iracedeck/iracing-sdk";
 export function computeRacePositionTarget(
   camCarIdx: number | undefined,
   order: readonly number[] | null,
-  direction: CarCycleDirection,
+  direction: CarWalkDirection,
   steps = 1,
 ): { currentPosition: number | null; targetPosition: number; maxPosition: number } | null {
   if (!order || camCarIdx === undefined || camCarIdx < 0) return null;

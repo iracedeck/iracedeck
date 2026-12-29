@@ -8,8 +8,8 @@ import type { ILogger } from "@iracedeck/logger";
 import type { SimCommander } from "@iracedeck/sim-contract";
 
 import { createCameraSenders } from "./camera-senders.js";
+import { COMMAND_PROGRESS } from "./command-progress.js";
 import { IRACING_ROUTES } from "./intent-routes.js";
-import { REPLAY_PROGRESS } from "./replay-progress.js";
 import { REPLAY_SENDERS } from "./replay-senders.js";
 
 export function createIracingCommander(logger: ILogger): SimCommander {
@@ -17,6 +17,6 @@ export function createIracingCommander(logger: ILogger): SimCommander {
 
   return createRoutedCommander(IRACING_ROUTES, { ...REPLAY_SENDERS, ...camera.senders }, logger, {
     guards: camera.guards,
-    progress: REPLAY_PROGRESS,
+    progress: COMMAND_PROGRESS,
   });
 }

@@ -12,7 +12,9 @@ import {
   type CameraSwitchJumps,
   type CameraSwitchOptions,
   isCameraSwitchWaiting,
+  isCameraSwitchWaitingFor,
   requestCameraSwitch,
+  subscribeCameraSwitchWaits,
   YIELDING_SWITCH_MAX_WAIT_MS,
 } from "./camera-switch-waiter.js";
 import { holdLapPressSlot } from "./lap-press.js";
@@ -229,6 +231,93 @@ describe("requestCameraSwitch", () => {
 
       await expect(sending).rejects.toBe(failure);
       expect(warn).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("whose switch waits (#2141)", () => {
+    const [began, ended] = [true, false].map((isWaiting) => (origin: string, hasGivenUp = false) => ({
+      origin,
+      isWaiting,
+      hasGivenUp,
+    }));
+
+    function listen() {
+      const heard = vi.fn();
+
+      subscribeCameraSwitchWaits(heard);
+
+      return () => heard.mock.calls.map(([notice]) => notice as unknown);
+    }
+
+    it("is told as it begins and as it goes out, and not for a switch that waits for nothing", async () => {
+      const heard = listen();
+      const jump = jumpUnderWay();
+
+      await requestCameraSwitch(vi.fn(), options({ jumps: quiet(), origin: "key" }));
+      expect(heard()).toEqual([]);
+
+      const send = vi.fn(() => expect(isCameraSwitchWaitingFor("key")).toBe(false));
+      const request = requestCameraSwitch(send, options({ jumps: jump.jumps, origin: "key" }));
+
+      expect(isCameraSwitchWaitingFor("key")).toBe(true);
+      expect(isCameraSwitchWaitingFor("other")).toBe(false);
+      jump.land();
+      await request;
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(heard()).toEqual([began("key"), ended("key")]);
+    });
+
+    it("passes from a replaced switch to the newer one, once for a key that asks again", async () => {
+      const heard = listen();
+      const jump = jumpUnderWay();
+
+      void requestCameraSwitch(vi.fn(), options({ jumps: jump.jumps, origin: "a" }));
+      void requestCameraSwitch(vi.fn(), options({ jumps: jump.jumps, origin: "b" }));
+      void requestCameraSwitch(vi.fn(), options({ jumps: jump.jumps, origin: "b" }));
+      expect(heard()).toEqual([began("a"), ended("a"), began("b")]);
+
+      // One that names nobody takes the place without a word of its own.
+      void requestCameraSwitch(vi.fn(), options({ jumps: jump.jumps }));
+      expect(heard().slice(3)).toEqual([ended("b")]);
+    });
+
+    it("says it was given up only when what it waited for never ended", async () => {
+      const heard = listen();
+      const waitToSettle = vi.fn(async () => "gave-up" as const);
+
+      await requestCameraSwitch(vi.fn(), options({ jumps: { isUnderWay: () => true, waitToSettle }, origin: "key" }));
+      waitToSettle.mockRejectedValueOnce(new Error("no reading"));
+      await requestCameraSwitch(vi.fn(), options({ jumps: { isUnderWay: () => true, waitToSettle }, origin: "key" }));
+      expect(heard()).toEqual([began("key"), ended("key", true), began("key"), ended("key", true)]);
+
+      const jump = jumpUnderWay();
+      const request = requestCameraSwitch(
+        vi.fn(),
+        options({ jumps: jump.jumps, origin: "gone", stillValid: () => false }),
+      );
+
+      jump.land();
+      await request;
+      expect(heard().slice(4)).toEqual([began("gone"), ended("gone")]);
+    });
+
+    it("outlives a listener that throws, and stops telling one that has left", async () => {
+      const left = vi.fn();
+      const stop = subscribeCameraSwitchWaits(left);
+
+      subscribeCameraSwitchWaits(() => {
+        throw new Error("no such key");
+      });
+
+      const heard = listen();
+      const jump = jumpUnderWay();
+
+      stop();
+      void requestCameraSwitch(vi.fn(), options({ jumps: jump.jumps, origin: "key" }));
+
+      expect(heard()).toEqual([began("key")]);
+      expect(left).not.toHaveBeenCalled();
     });
   });
 

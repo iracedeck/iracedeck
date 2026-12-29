@@ -99,7 +99,7 @@ export {
   stopRaceEngineerPlayback,
   syncFeatureGates,
 } from "@iracedeck/iracing-actions";
-export { CAR_CYCLE_BINDING_DEFAULTS } from "@iracedeck/deck-iracing/car-picks";
+export { CAR_CYCLE_BINDING_DEFAULTS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 
 /**
  * Every action all three plugins register, in registration order (#1349).

@@ -7,6 +7,8 @@
  */
 import type { SimRouteTable } from "@iracedeck/sim-contract";
 
+import { CAR_CYCLE_BINDING_KEYS } from "./car-cycle-bindings.js";
+
 const binding = (name: string): { readonly method: "binding"; readonly binding: string } => ({
   method: "binding",
   binding: name,
@@ -48,8 +50,8 @@ export const IRACING_ROUTES = {
   "replay.jumpToMyFastestLap": API,
   "replay.jumpToRaceStart": API,
   "camera.myCar": API,
-  "camera.nextCar": binding("replayControlNextCar"),
-  "camera.previousCar": binding("replayControlPrevCar"),
+  "camera.nextCar": binding(CAR_CYCLE_BINDING_KEYS.next),
+  "camera.previousCar": binding(CAR_CYCLE_BINDING_KEYS.previous),
   "camera.nextCarNumber": API,
   "camera.previousCarNumber": API,
   "camera.leader": API,

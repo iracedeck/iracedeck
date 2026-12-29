@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CAR_CYCLE_BINDING_KEYS } from "./car-cycle-bindings.js";
+import { CAR_CYCLE_BINDING_KEYS } from "../car-cycle-bindings.js";
 import { noteCameraKeyTap } from "./car-cycle-focus.js";
 
 const { noteCarKeyTapped } = vi.hoisted(() => ({ noteCarKeyTapped: vi.fn() }));

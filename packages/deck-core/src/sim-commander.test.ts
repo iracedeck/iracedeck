@@ -121,13 +121,13 @@ describe("createRoutedCommander", () => {
 
   it("hands an api or chat intent to its sender with the options, and gives its answer", async () => {
     const api = vi.fn(() => "waiting" as const);
-    const chat = vi.fn(async () => "ignored" as const);
+    const chat = vi.fn(async () => "not-sent" as const);
     const routes = tableWith({ [UP]: { method: "api" }, [DOWN]: { method: "chat" } });
     const mixed = createRoutedCommander(routes, { [UP]: api, [DOWN]: chat } as never, silentLogger);
     const options = { origin, steps: 2 };
 
     expect(await mixed.send(UP, options)).toBe("waiting");
-    expect(await mixed.send(DOWN, options)).toBe("ignored");
+    expect(await mixed.send(DOWN, options)).toBe("not-sent");
     expect(api).toHaveBeenCalledWith(options);
     expect(mixed.routeOf(UP)).toEqual({ method: "api" });
     expect(dispatcher.tap).not.toHaveBeenCalled();
@@ -210,9 +210,9 @@ describe("createRoutedCommander", () => {
     });
 
     it("has nothing to end when it did not start", async () => {
-      const api = held(() => "ignored");
+      const api = held(() => "waiting");
 
-      expect(await api.send(UP, { origin, press: "hold" })).toBe("ignored");
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("waiting");
       await expect(api.release("key-1")).resolves.toBeUndefined();
     });
   });
@@ -305,10 +305,10 @@ describe("a guarded binding", () => {
     guard.mockImplementation((_options, guarded) => {
       dispatcher.isConfigured.mockReturnValue(false);
 
-      return guarded.isBound() ? "sent" : "ignored";
+      return guarded.isBound() ? "sent" : "waiting";
     });
 
-    expect(await commander.send(UP, { origin })).toBe("ignored");
+    expect(await commander.send(UP, { origin })).toBe("waiting");
   });
 
   it("goes past the guard when the user has not set it, for the dispatcher to say so", async () => {

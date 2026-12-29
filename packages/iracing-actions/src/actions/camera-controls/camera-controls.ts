@@ -32,12 +32,12 @@ import {
   svgToDataUri,
 } from "@iracedeck/deck-core";
 import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
+import { carCycleBindingKey } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import {
   canAskFocusOn,
   canAskMyCar,
   canStepCarNumber,
   canSwitchByPosition,
-  carCycleBindingKey,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   type FocusOnTarget,

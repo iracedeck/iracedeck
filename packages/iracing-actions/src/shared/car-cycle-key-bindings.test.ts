@@ -3,7 +3,7 @@ import {
   CAR_CYCLE_BINDING_DEFAULTS,
   CAR_CYCLE_BINDING_KEY_LIST,
   CAR_CYCLE_BINDING_KEYS,
-} from "@iracedeck/deck-iracing/car-picks";
+} from "@iracedeck/deck-iracing/car-cycle-bindings";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

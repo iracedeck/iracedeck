@@ -13,7 +13,7 @@
  */
 import { _resetKeyboard, type IKeyboardService, initializeKeyboard, type KeyCombination } from "@iracedeck/deck-core";
 import { getCommands, getController } from "@iracedeck/deck-iracing";
-import { CAR_CYCLE_BINDING_KEY_LIST } from "@iracedeck/deck-iracing/car-picks";
+import { CAR_CYCLE_BINDING_KEY_LIST } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { configureReplayEngine, type ReplaySpeed } from "@iracedeck/replay-engine";

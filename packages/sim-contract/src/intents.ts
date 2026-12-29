@@ -63,3 +63,14 @@ export interface IntentValues {
 
 /** An intent that says everything by its name. */
 export type PlainIntent = Exclude<SimIntent, keyof IntentValues>;
+
+/** An intent that moves the replay. */
+export type ReplayIntent = Extract<SimIntent, `replay.${string}`>;
+
+/** An intent that can be asked for several steps at once. */
+export type SteppedIntent =
+  | Extract<SimIntent, `tractionControl.${string}.${"increase" | "decrease"}`>
+  | "replay.fastForward"
+  | "replay.rewind"
+  | "replay.slowMotion"
+  | "replay.slowMotionRewind";

@@ -1,3 +1,4 @@
+import { reportFailedPress } from "@iracedeck/deck-iracing/testing";
 import {
   getCarNumberRawFromSessionInfo,
   REPLAY_EXIT_GRACE_MS,
@@ -145,11 +146,11 @@ configureEngine();
 vi.mock("@iracedeck/deck-core", async () => {
   // The REAL hold preview, release classifier and 10/s throttle: their timing is under test.
   const real = await import("@iracedeck/deck-core/testing");
-  const { REPLAY_PROGRESS } = await import("@iracedeck/deck-iracing/testing");
+  const { COMMAND_PROGRESS } = await import("@iracedeck/deck-iracing/testing");
 
   return {
     // The busy look reads how far a command has come from the commander; this is iRacing's half of it.
-    getSimCommander: () => REPLAY_PROGRESS,
+    getSimCommander: () => COMMAND_PROGRESS,
     createHoldPreview: real.createHoldPreview,
     NOOP_HOLD_PREVIEW: real.NOOP_HOLD_PREVIEW,
     classifyDialRelease: real.classifyDialRelease,
@@ -4652,7 +4653,7 @@ describe("ReplayControlDialSurface — the busy look (#1437)", () => {
       busy.real = true;
       const { surface, ctx } = await onScreen(speed(1));
 
-      busy.actual!.reportReplayPressIgnored("dial-1");
+      reportFailedPress("dial-1");
       await settle();
 
       expect(shownMark(lastBox(ctx))).toBe("not-done");

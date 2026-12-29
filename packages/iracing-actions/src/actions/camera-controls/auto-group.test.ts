@@ -1,6 +1,6 @@
 import { createIracingCommander } from "@iracedeck/deck-iracing";
+import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import {
-  CAR_CYCLE_BINDING_KEYS,
   type CarPickReads,
   noteCameraKeyTap,
   sendCarNumber,
@@ -1305,7 +1305,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
         return createIracingCommander(logger).send(intent, {
           origin: { contextId: "rc-key" },
           value,
-        } as SendOptionsFor<Intent>);
+        } as unknown as SendOptionsFor<Intent>);
       }
 
       it.each(FOCUS_MODES)("a Replay Control %s key press keeps the director", async (mode, focus) => {

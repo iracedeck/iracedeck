@@ -7,6 +7,7 @@ import {
 import { SIM_INTENTS } from "@iracedeck/sim-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { reportFailedPress } from "./command-progress.js";
 import { outcomeOf, REPLAY_SENDERS } from "./replay-senders.js";
 
 vi.mock("@iracedeck/replay-engine", () => ({
@@ -15,6 +16,8 @@ vi.mock("@iracedeck/replay-engine", () => ({
   pressJumpToFastestLap: vi.fn(() => ({ kind: "started" })),
   pressJumpToRaceStart: vi.fn(() => ({ kind: "ignored" })),
 }));
+
+vi.mock("./command-progress.js", () => ({ reportFailedPress: vi.fn() }));
 
 const origin = { contextId: "key-1", isRepeat: true };
 
@@ -71,8 +74,20 @@ describe("REPLAY_SENDERS", () => {
       [{ origin: "key-1", target: "always-my-car" }],
     ]);
 
-    expect(REPLAY_SENDERS["replay.jumpToRaceStart"]({ origin })).toBe("ignored");
+    vi.mocked(pressJumpToRaceStart).mockReturnValueOnce({ kind: "started" });
+    expect(REPLAY_SENDERS["replay.jumpToRaceStart"]({ origin })).toBe("sent");
     expect(pressJumpToRaceStart).toHaveBeenCalledWith({ origin: "key-1" });
+    expect(reportFailedPress).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "replay.jumpToViewedCarsFastestLap",
+    "replay.jumpToMyFastestLap",
+    "replay.jumpToRaceStart",
+  ] as const)("says a %s turned away behind another came to nothing", (intent) => {
+    vi.mocked(pressJumpToFastestLap).mockReturnValueOnce({ kind: "ignored" });
+    expect(REPLAY_SENDERS[intent]({ origin })).toBe("not-sent");
+    expect(reportFailedPress).toHaveBeenCalledExactlyOnceWith("key-1");
   });
 });
 
@@ -84,7 +99,7 @@ describe("outcomeOf", () => {
     [{ kind: "held" }, "waiting"],
     [{ kind: "taking-over", ok: true }, "waiting"],
     [{ kind: "taking-over", ok: false }, "not-sent"],
-    [{ kind: "ignored" }, "ignored"],
+    [{ kind: "ignored" }, "not-sent"],
     [{ kind: "not-sent", reason: "no frame" }, "not-sent"],
     [{ kind: "refused", reason: "no lap" }, "not-sent"],
   ] as const)("%o is %s", (result, outcome) => {

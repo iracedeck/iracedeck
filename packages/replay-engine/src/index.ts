@@ -38,7 +38,13 @@ export {
   reverseRememberedSpeed,
 } from "./replay-speed-state.js";
 export { shownReplaySpeed } from "./replay-speed-view.js";
-export { type CameraSwitchOptions, requestCameraSwitch } from "./camera-switch-waiter.js";
+export {
+  type CameraSwitchOptions,
+  type CameraSwitchWaitNotice,
+  isCameraSwitchWaitingFor,
+  requestCameraSwitch,
+  subscribeCameraSwitchWaits,
+} from "./camera-switch-waiter.js";
 export { type LapPressResult, pressJumpToFastestLap } from "./fastest-lap-press.js";
 export { canJumpToRaceStart, pressJumpToRaceStart } from "./race-start-press.js";
 export {

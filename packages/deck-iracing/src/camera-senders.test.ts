@@ -3,7 +3,8 @@ import type { CameraSwitchOptions } from "@iracedeck/replay-engine";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCameraSenders } from "./camera-senders.js";
-import { CAR_CYCLE_BINDING_KEY_LIST } from "./car-picks/car-cycle-bindings.js";
+import { CAR_CYCLE_BINDING_KEY_LIST } from "./car-cycle-bindings.js";
+import { reportFailedPress } from "./command-progress.js";
 import { IRACING_ROUTES } from "./intent-routes.js";
 
 const { camera, sim, waiter } = vi.hoisted(() => ({
@@ -33,6 +34,8 @@ vi.mock("@iracedeck/replay-engine", async (importOriginal) => ({
     if (!waiter.isHeld) options.onSent?.(Promise.resolve(send()));
   }),
 }));
+
+vi.mock("./command-progress.js", () => ({ reportFailedPress: vi.fn() }));
 
 const origin = { contextId: "key-1" };
 const { senders, guards } = createCameraSenders(silentLogger);
@@ -93,6 +96,13 @@ describe("the camera senders", () => {
     expect(stillValid()).toBe(false);
   });
 
+  it("say who asked, so that the wait shows as that key's", () => {
+    waiter.isHeld = true;
+    void senders["camera.leader"]({ origin });
+
+    expect(waiter.asked[0].options.origin).toBe("key-1");
+  });
+
   it("ask nothing of the waiter with nothing to send", () => {
     expect(senders["camera.position"]({ origin, value: 40_000 })).toBe("not-sent");
     expect(senders["camera.carNumber"]({ origin, value: "0099" })).toBe("not-sent");
@@ -135,6 +145,8 @@ describe("iRacing's own next and previous car keys", () => {
     const press = async () => "not-sent" as const;
 
     expect(await guards["camera.previousCar"]({ origin }, { isBound: () => true, press })).toBe("not-sent");
+    // The answer has said so.
+    expect(reportFailedPress).not.toHaveBeenCalled();
   });
 
   it("note nothing and tap nothing once the binding is gone", async () => {
@@ -146,6 +158,9 @@ describe("iRacing's own next and previous car keys", () => {
     await waiter.asked[0].send();
 
     expect(press).not.toHaveBeenCalled();
+
+    waiter.asked[0].options.onSent?.(Promise.resolve("not-sent"));
+    await vi.waitFor(() => expect(reportFailedPress).toHaveBeenCalledExactlyOnceWith("key-1"));
     expect(camera.noteCarKeyTapped).not.toHaveBeenCalled();
   });
 });

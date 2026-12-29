@@ -10,6 +10,10 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
+    "./car-cycle-bindings": {
+      "import": "./dist/car-cycle-bindings.js",
+      "types": "./dist/car-cycle-bindings.d.ts"
+    },
     "./car-picks": {
       "import": "./dist/car-picks/index.js",
       "types": "./dist/car-picks/index.d.ts"
@@ -39,6 +43,7 @@
     "@iracedeck/deck-core": "workspace:*",
     "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
+    "@iracedeck/race-model": "workspace:*",
     "@iracedeck/replay-engine": "workspace:*",
     "@iracedeck/replay-store": "workspace:*",
     "@iracedeck/settings": "workspace:*",

@@ -9,7 +9,6 @@ import {
   REPLAY_BUSY_MAX_SHOW_MS,
   REPLAY_BUSY_NOT_DONE_MS,
   type ReplayBusyLook,
-  reportReplayPressIgnored,
   setReplayBusyIndicatorLogger,
 } from "./replay-busy-indicator.js";
 
@@ -48,6 +47,13 @@ function notify(contextId: string, fact: Fact, { hasFailed = false } = {}): void
   const progress = setProgress(contextId, fact);
 
   for (const listener of [...sim.listeners]) listener({ contextId, progress, hasFailed });
+}
+
+/** Tells the listeners that a press of `contextId`'s came to nothing, what it does otherwise as it was. */
+function turnAway(contextId: string): void {
+  const progress = sim.progress.get(contextId) ?? NO_PROGRESS;
+
+  for (const listener of [...sim.listeners]) listener({ contextId, progress, hasFailed: true });
 }
 
 function surface(token: string, drawsWorking = true) {
@@ -254,11 +260,11 @@ describe("replay busy indicator", () => {
     expect(kinds(key.looks)).toEqual(["waiting", "not-done"]);
   });
 
-  it("an ignored press draws not done for one second", () => {
+  it("a press turned away draws not done for one second", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    reportReplayPressIgnored("k1");
+    turnAway("k1");
 
     expect(kinds(key.looks)).toEqual(["not-done"]);
 
@@ -267,13 +273,13 @@ describe("replay busy indicator", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("an ignored press pressed again keeps not done without a second redraw, and restarts its second", () => {
+  it("a press turned away twice keeps not done without a second redraw, and restarts its second", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    reportReplayPressIgnored("k1");
+    turnAway("k1");
     vi.advanceTimersByTime(600);
-    reportReplayPressIgnored("k1");
+    turnAway("k1");
     vi.advanceTimersByTime(600);
 
     expect(kinds(key.looks)).toEqual(["not-done"]);
@@ -282,7 +288,7 @@ describe("replay busy indicator", () => {
     expect(kinds(key.looks)).toEqual(["not-done", "rest"]);
   });
 
-  it("an ignored press draws nothing on a key already working or waiting", () => {
+  it("a press turned away draws nothing on a key already working or waiting", () => {
     const working = surface("k1");
     const waiting = surface("k2");
 
@@ -291,8 +297,8 @@ describe("replay busy indicator", () => {
     notify("k1", { underWay: Date.now() });
     notify("k2", { waiting: true });
 
-    reportReplayPressIgnored("k1");
-    reportReplayPressIgnored("k2");
+    turnAway("k1");
+    turnAway("k2");
 
     expect(kinds(working.looks)).toEqual(["working@0"]);
     expect(kinds(waiting.looks)).toEqual(["waiting"]);
@@ -306,8 +312,8 @@ describe("replay busy indicator", () => {
     expect(kinds(waiting.looks)).toEqual(["waiting", "rest"]);
   });
 
-  it("an ignored press on an unregistered token does nothing", () => {
-    reportReplayPressIgnored("nobody");
+  it("a press turned away on an unregistered token does nothing", () => {
+    turnAway("nobody");
 
     expect(vi.getTimerCount()).toBe(0);
     expect(getReplayBusyLook("nobody")).toEqual({ kind: "rest" });
@@ -317,7 +323,7 @@ describe("replay busy indicator", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    reportReplayPressIgnored("k1");
+    turnAway("k1");
     vi.advanceTimersByTime(200);
     notify("k1", { underWay: Date.now() });
 
@@ -607,7 +613,7 @@ describe("replay busy indicator", () => {
     registerReplayBusySurface(key);
     registerReplayBusySurface(surface("k2"));
     notify("k1", { underWay: Date.now() });
-    reportReplayPressIgnored("k2");
+    turnAway("k2");
     expect(vi.getTimerCount()).toBe(2);
 
     _resetReplayBusyIndicator();

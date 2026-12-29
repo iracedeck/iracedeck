@@ -9,8 +9,8 @@ import { requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/de
 import * as deckCore from "@iracedeck/deck-core";
 import { arrivalEventFields, ContextEventOrder } from "@iracedeck/deck-core/testing";
 import { getCommands } from "@iracedeck/deck-iracing";
+import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import {
-  CAR_CYCLE_BINDING_KEYS,
   sendCarNumber,
   sendCarNumberStep,
   sendFocusOn,
@@ -1992,7 +1992,7 @@ describe("cycle-driving keeps focus by car number (pace-car stall #803)", () => 
 // POSITION, so it jumped to whatever car sat at that position and stalled on the
 // pace car (no valid position). Cycle Car is keypad-only (the dial split it into
 // car-number / race-position modes), so it is exercised through onKeyDown. The
-// fix cycles the neighbour by ascending car number (the same computeCarNumberTarget
+// fix cycles the neighbour by ascending car number (the same walkCars
 // ordering the dial car-number mode uses) and focuses it via switchNum.
 describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)", () => {
   function sdk(action: CameraControls) {
@@ -2172,7 +2172,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
 // The keypad Cycle Car coerced a missing CamCarIdx to car index 0 while the
 // dial's car-number mode passed it raw (#1072). Index 0 is a listed competitor
 // in a session with no pace car, so the keypad stepped from that car where the
-// dial entered the walk at an end. Both now hand computeCarNumberTarget the
+// dial entered the walk at an end. Both now hand walkCars the
 // reading as it is.
 describe("Cycle Car and the dial's car-number mode agree on a missing CamCarIdx (#1072)", () => {
   function dialContext() {

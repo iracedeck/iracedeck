@@ -67,6 +67,7 @@ export default defineConfig({
       "@iracedeck/deck-adapter-ulanzi": packageSrc("deck-adapter-ulanzi"),
       "@iracedeck/deck-core/testing": packageSrc("deck-core", "src/testing.ts"),
       "@iracedeck/deck-core": packageSrc("deck-core"),
+      "@iracedeck/deck-iracing/car-cycle-bindings": packageSrc("deck-iracing", "src/car-cycle-bindings.ts"),
       "@iracedeck/deck-iracing/car-picks": packageSrc("deck-iracing", "src/car-picks/index.ts"),
       "@iracedeck/deck-iracing/intent-routes": packageSrc("deck-iracing", "src/intent-routes.ts"),
       "@iracedeck/deck-iracing/sdk-singleton": packageSrc("deck-iracing", "src/sdk-singleton.ts"),

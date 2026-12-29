@@ -37,10 +37,10 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import { type CarWalkDirection, walkCars } from "@iracedeck/race-model";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import { getCommands } from "../sdk-singleton.js";
-import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
 import { carPickGroup } from "./car-pick-group.js";
 
 /**
@@ -230,7 +230,7 @@ function stepFromCarIdx(telemetry: TelemetryData): number | undefined {
  * The car beside the camera's car by ascending car number (Cycle by Car #,
  * Car # Next / Previous, keys): every car the session has had, departed ones
  * included (#1281), through the walk the dials share
- * (`computeCarNumberTarget`). Without telemetry the camera's car is unknown,
+ * (`walkCars`). Without telemetry the camera's car is unknown,
  * so it is a miss; with a camera on no car it enters the field at an end. A
  * session with no car, or only the camera's, is a miss — there is no fallback
  * to iRacing's own car cycle, which takes a car index for a race position.
@@ -242,15 +242,15 @@ function stepFromCarIdx(telemetry: TelemetryData): number | undefined {
 export function carNumberStepTarget(
   telemetry: TelemetryData | null,
   sessionInfo: unknown,
-  direction: CarCycleDirection,
+  direction: CarWalkDirection,
   steps = 1,
 ): CarPickTarget | CarPickMiss {
   if (!telemetry) return { miss: "No telemetry available for the car number step" };
 
   const cars = getAllCarNumbers(sessionInfo, true, true);
-  const target = computeCarNumberTarget(stepFromCarIdx(telemetry), cars, direction, steps);
+  const target = walkCars(stepFromCarIdx(telemetry), cars, direction, steps);
 
-  if (target !== null) return target;
+  if (target !== null) return { carNumberRaw: target.carNumberRaw, carNumber: target.carNumber };
 
   if (cars.length === 0) return { miss: "No cars in the session to step through" };
 
@@ -282,7 +282,7 @@ export function canStepCarNumber(reads: CarPickReads): boolean {
  * the car beside the one on camera then, group and camera kept. With no such
  * car it warns and sends nothing.
  */
-export function sendCarNumberStep(direction: CarCycleDirection, reads: CarPickReads): void {
+export function sendCarNumberStep(direction: CarWalkDirection, reads: CarPickReads): void {
   const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), direction);
 
   if ("miss" in target) {

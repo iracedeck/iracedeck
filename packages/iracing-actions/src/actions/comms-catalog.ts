@@ -38,7 +38,7 @@ import {
   keybindFixed,
   keybindKeys,
 } from "@iracedeck/deck-core";
-import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-picks";
+import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import { IRACING_ROUTES } from "@iracedeck/deck-iracing/intent-routes";
 
 import { BLACK_BOX_CONTROL_KEYS, BLACK_BOX_GLOBAL_KEYS, BLACK_BOX_SELECTED_CONTROL_KEYS } from "../shared/black-box.js";

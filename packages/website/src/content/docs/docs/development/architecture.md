@@ -540,6 +540,7 @@ flowchart TB
   acts --> sett
   acts --> rstore
   acts --> reng
+  acts --> rmodel
   acts --> diag
   pic -.-> appc
   pic -.-> futils
@@ -560,6 +561,7 @@ flowchart TB
   dkir --> appc
   dkir --> rstore
   dkir --> reng
+  dkir --> rmodel
   sei --> eb
   sei --> sdk
   sei --> tdata

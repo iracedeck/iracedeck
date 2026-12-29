@@ -16,7 +16,14 @@ export {
   type SimCommander,
   type SimRouteTable,
 } from "./commander.js";
-export { type IntentValues, type PlainIntent, SIM_INTENTS, type SimIntent } from "./intents.js";
+export {
+  type IntentValues,
+  type PlainIntent,
+  type ReplayIntent,
+  SIM_INTENTS,
+  type SimIntent,
+  type SteppedIntent,
+} from "./intents.js";
 export {
   all,
   type AllIntents,

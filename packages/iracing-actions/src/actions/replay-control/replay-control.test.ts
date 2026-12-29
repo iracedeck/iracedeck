@@ -2,6 +2,7 @@ import type { ReplayJumpPlayback } from "@iracedeck/app-constants";
 import { requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import type { PressShape } from "@iracedeck/deck-core";
 import { createIracingCommander } from "@iracedeck/deck-iracing";
+import { COMMAND_PROGRESS } from "@iracedeck/deck-iracing/testing";
 import {
   getAllCarNumbers,
   getCarNumberRawFromSessionInfo,
@@ -149,7 +150,7 @@ const busy = vi.hoisted(() => {
       return unregister;
     }),
     getLook: vi.fn((token: string): Look => looks.get(token) ?? { kind: "rest" }),
-    reportIgnored: vi.fn((_token: string) => {}),
+    toldFailed: vi.fn((_token: string) => {}),
     setLogger: vi.fn(),
   };
 });
@@ -157,7 +158,6 @@ const busy = vi.hoisted(() => {
 vi.mock("../../shared/replay-busy-indicator.js", () => ({
   registerReplayBusySurface: busy.register,
   getReplayBusyLook: busy.getLook,
-  reportReplayPressIgnored: busy.reportIgnored,
   setReplayBusyIndicatorLogger: busy.setLogger,
 }));
 
@@ -306,6 +306,8 @@ function readingAt(action: ReplayControl, speed: number, slowMotion = false): vo
 const sentSpeeds: Array<{ speed: number; slowMotion: boolean }> = [];
 
 describe("ReplayControl", () => {
+  let stopTelling = (): void => {};
+
   beforeEach(() => {
     vi.clearAllMocks();
     // The replay command gate (#1430) and the target it records are module
@@ -315,9 +317,13 @@ describe("ReplayControl", () => {
     busy.surfaces.clear();
     sentSpeeds.length = 0;
     onReplaySpeedChanged((speed) => sentSpeeds.push(speed));
+    stopTelling = COMMAND_PROGRESS.onProgress(({ contextId, hasFailed }) => {
+      if (hasFailed) busy.toldFailed(contextId);
+    });
   });
 
   afterEach(() => {
+    stopTelling();
     // And ends with nothing under way: a test on real timers that leaves the
     // gate polling would otherwise have its timer fire in a later test.
     resetEngine();
@@ -2031,10 +2037,10 @@ describe("ReplayControl", () => {
       );
 
       expect(pressJumpToFastestLap).toHaveBeenCalledExactlyOnceWith({ origin: "ctx-1", target: "always-my-car" });
-      expect(busy.reportIgnored).not.toHaveBeenCalled();
+      expect(busy.toldFailed).not.toHaveBeenCalled();
     });
 
-    it("an ignored Jump to Fastest Lap press is reported to the busy indicator", async () => {
+    it("an ignored Jump to Fastest Lap press is told as one that failed", async () => {
       vi.mocked(pressJumpToFastestLap).mockReturnValueOnce({ kind: "ignored" });
 
       await action.onWillAppear(fakeEvent("ctx-1", { mode: "jump-to-fastest-lap" }) as any);
@@ -2042,7 +2048,7 @@ describe("ReplayControl", () => {
 
       await pressSettled();
 
-      expect(busy.reportIgnored).toHaveBeenCalledExactlyOnceWith("ctx-1");
+      expect(busy.toldFailed).toHaveBeenCalledExactlyOnceWith("ctx-1");
     });
 
     describe("dispatch", () => {
@@ -2140,7 +2146,7 @@ describe("ReplayControl", () => {
               "Jump to fastest lap: replay session not settled yet; press ignored",
             );
             // Not a press ignored behind one in flight: out of #1437's scope.
-            expect(busy.reportIgnored).not.toHaveBeenCalled();
+            expect(busy.toldFailed).not.toHaveBeenCalled();
             expect(mockCamera.switchNum).not.toHaveBeenCalled();
             expect(mockStore.laps.findLapStart).not.toHaveBeenCalled();
             expect(countReplayCommands()).toBe(0);
@@ -2172,7 +2178,7 @@ describe("ReplayControl", () => {
             );
             // The ignored key shows not done (#1437); the walking one is left alone.
             await pressSettled();
-            expect(busy.reportIgnored).toHaveBeenCalledExactlyOnceWith("ctx-2");
+            expect(busy.toldFailed).toHaveBeenCalledExactlyOnceWith("ctx-2");
 
             await vi.runAllTimersAsync();
 

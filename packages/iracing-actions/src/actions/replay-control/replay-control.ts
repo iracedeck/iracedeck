@@ -70,7 +70,7 @@ import switchByPositionIconSvg from "@iracedeck/icons/replay-control/switch-by-p
 import { replaySpeedFromTelemetry, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { canJumpToRaceStart, recordStepSource } from "@iracedeck/replay-engine";
 import { getGlobalColors } from "@iracedeck/settings";
-import type { PlainIntent, SendOutcome, SimState } from "@iracedeck/sim-contract";
+import type { SimState } from "@iracedeck/sim-contract";
 import { getLiveRacePositions } from "@iracedeck/sim-events-iracing";
 import z from "zod";
 
@@ -79,11 +79,7 @@ import { pressFocusSelectCar } from "../../shared/focus-select-car.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
-import {
-  getReplayBusyLook,
-  registerReplayBusySurface,
-  reportReplayPressIgnored,
-} from "../../shared/replay-busy-indicator.js";
+import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
 import { replayBusyKeyMark } from "../../shared/replay-busy-mark.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import { REPLAY_CONTROL_COMMANDS } from "./replay-control-commands.js";
@@ -220,14 +216,6 @@ const REPEAT_MODES: ReadonlySet<ReplayControlMode> = new Set([
   "speed-decrease",
 ]);
 
-/** The modes that move the replay as far as the key's Step Rate says. */
-const STEP_RATE_MODES: ReadonlySet<ReplayControlMode> = new Set([
-  "fast-forward",
-  "rewind",
-  "slow-motion",
-  "slow-motion-rewind",
-]);
-
 const REPEAT_HOLD_MS = 500;
 const REPEAT_GAP_MS = 250;
 /** How long a hold repeats at most, for a release that never arrives. */
@@ -251,14 +239,25 @@ const DRAWS_WORKING_MODES: ReadonlySet<ReplayControlMode> = new Set([
   "jump-to-race-start",
 ]);
 
-/** Whether the key shows how far its press has come: every mode that moves the replay, which can take a while. */
-function showsProgress(mode: ReplayControlMode): boolean {
-  if (mode === "jump-to-fastest-lap") return true;
-
-  const needs = keyNeeds({ mode });
-
-  return needs !== null && "intent" in needs && needs.intent.startsWith("replay.");
-}
+/**
+ * The modes whose key never shows how far its press has come: the ones that
+ * move the camera, and the two that ask the sim for nothing. Every other one
+ * moves the replay, which can take a while.
+ */
+const SHOWS_NO_PROGRESS_MODES: ReadonlySet<ReplayControlMode> = new Set([
+  "speed-display",
+  "jump-to-my-car",
+  "next-car",
+  "prev-car",
+  "next-car-number",
+  "prev-car-number",
+  "focus-on-leader",
+  "focus-on-incident",
+  "focus-on-most-exciting",
+  "switch-by-position",
+  "switch-by-car-number",
+  "focus-select-car",
+]);
 
 /**
  * @internal Exported for the usage catalog (#1814)
@@ -408,8 +407,8 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     // changes without it. The surface takes one per entry; a tick brings its own.
     telemetry: () => this.sdkController.getCurrentTelemetry(),
     // Both as the keys ask for them, under the dial's own context so its box shows the busy look (#1437).
-    jumpToLive: (origin) => void this.ask("replay.jumpToLive", origin),
-    jumpToRaceStart: (origin) => void this.ask("replay.jumpToRaceStart", origin),
+    jumpToLive: (origin) => void this.sendIntent("replay.jumpToLive", { origin: { contextId: origin } }),
+    jumpToRaceStart: (origin) => void this.sendIntent("replay.jumpToRaceStart", { origin: { contextId: origin } }),
     canJumpToRaceStart: () => canJumpToRaceStart(),
     // The keypad's Jump to My Car switch (#801), the shared my-car send (#1806):
     // the dial's gesture hands it to the engine's camera-switch waiter, as the
@@ -524,7 +523,7 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     const { mode } = this.parseSettings(payload.settings);
     const endPrevious = this.busyRegistrations.get(id);
 
-    if (showsProgress(mode)) {
+    if (!SHOWS_NO_PROGRESS_MODES.has(mode)) {
       this.busyRegistrations.set(
         id,
         registerReplayBusySurface({
@@ -619,11 +618,9 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   /** Asks the sim for one press's worth of the key's mode. */
   private async press(settings: ReplayControlSettings, contextId: string, isRepeat = false): Promise<void> {
     const { mode } = settings;
-    const options = {
-      origin: { contextId, isRepeat },
-      // A press can wait behind a jump: by then the key may be on no screen.
-      isStillWanted: () => this.getContextSettings(contextId) !== undefined,
-    };
+    const origin = { contextId, isRepeat };
+    // A camera pick can wait behind a jump: by then the key may be on no screen.
+    const pick = { origin, isStillWanted: () => this.getContextSettings(contextId) !== undefined };
 
     switch (mode) {
       case "speed-display":
@@ -631,40 +628,42 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
         this.logger.debug(`${mode} pressed: nothing to ask for`);
 
         return;
+      case "fast-forward":
+      case "rewind":
+      case "slow-motion":
+      case "slow-motion-rewind":
+        await this.sendIntent(REPLAY_CONTROL_COMMANDS[mode].intent, { origin, steps: settings.stepRate });
+
+        return;
       case "set-speed":
-        await this.sendIntent("replay.setSpeed", { ...options, value: parsePlaybackSpeed(settings.speed) });
-
-        return;
-      case "switch-by-position":
-        await this.sendIntent("camera.position", { ...options, value: settings.position });
-
-        return;
-      case "switch-by-car-number":
-        await this.sendIntent("camera.carNumber", { ...options, value: settings.carNumber });
+        await this.sendIntent("replay.setSpeed", { origin, value: parsePlaybackSpeed(settings.speed) });
 
         return;
       case "jump-to-fastest-lap":
-        this.noteOutcome(
-          contextId,
-          await this.sendIntent(REPLAY_CONTROL_COMMANDS[mode].intents[settings.fastestLapTarget], options),
-        );
+        await this.sendIntent(REPLAY_CONTROL_COMMANDS[mode].intents[settings.fastestLapTarget], { origin });
 
         return;
-      default: {
-        const steps = STEP_RATE_MODES.has(mode) ? settings.stepRate : 1;
+      case "switch-by-position":
+        await this.sendIntent("camera.position", { ...pick, value: settings.position });
 
-        this.noteOutcome(contextId, await this.sendIntent(REPLAY_CONTROL_COMMANDS[mode].intent, { ...options, steps }));
-      }
+        return;
+      case "switch-by-car-number":
+        await this.sendIntent("camera.carNumber", { ...pick, value: settings.carNumber });
+
+        return;
+      case "jump-to-my-car":
+      case "next-car":
+      case "prev-car":
+      case "next-car-number":
+      case "prev-car-number":
+      case "focus-on-leader":
+      case "focus-on-incident":
+      case "focus-on-most-exciting":
+        await this.sendIntent(REPLAY_CONTROL_COMMANDS[mode].intent, pick);
+
+        return;
+      default:
+        await this.sendIntent(REPLAY_CONTROL_COMMANDS[mode].intent, { origin });
     }
-  }
-
-  /** Asks for one of the dial's jumps, shown on its box as on a key. */
-  private async ask(intent: PlainIntent, contextId: string): Promise<void> {
-    this.noteOutcome(contextId, await this.sendIntent(intent, { origin: { contextId } }));
-  }
-
-  /** A press ignored behind one in flight never gets under way, so nothing else would show it. */
-  private noteOutcome(contextId: string, outcome: SendOutcome): void {
-    if (outcome === "ignored") reportReplayPressIgnored(contextId);
   }
 }

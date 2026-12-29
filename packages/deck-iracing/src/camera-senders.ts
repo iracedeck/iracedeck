@@ -7,12 +7,12 @@
  */
 import type { BindingGuard } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
+import type { CarWalkDirection } from "@iracedeck/race-model";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 import type { SendOptions, SendOptionsFor, SendOutcome } from "@iracedeck/sim-contract";
 
-import { CAR_CYCLE_BINDING_KEYS } from "./car-picks/car-cycle-bindings.js";
+import { CAR_CYCLE_BINDING_KEYS } from "./car-cycle-bindings.js";
 import { noteCameraKeyTap } from "./car-picks/car-cycle-focus.js";
-import type { CarCycleDirection } from "./car-picks/car-cycling.js";
 import {
   canAskFocusOn,
   canAskMyCar,
@@ -28,6 +28,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "./car-picks/car-picks.js";
+import { reportFailedPress } from "./command-progress.js";
 import { getController } from "./sdk-singleton.js";
 
 type Sent = SendOutcome | Promise<SendOutcome>;
@@ -47,11 +48,17 @@ export function createCameraSenders(logger: ILogger) {
    * dropped if by then it is no longer wanted or the sim has gone. A replay
    * left meanwhile does not drop it: iRacing takes a camera switch live too.
    */
-  const requestSwitch = (name: string, { isStillWanted = () => true }: SendOptions, send: () => unknown): Sent => {
+  const requestSwitch = (
+    name: string,
+    { origin: { contextId }, isStillWanted = () => true }: SendOptions,
+    send: () => unknown,
+  ): Sent => {
     let outcome: Sent = "waiting";
+    let hasAnswered = false;
 
     // The waiter logs a send that fails and never rejects for one.
     void requestCameraSwitch(send, {
+      origin: contextId,
       by: name,
       label: "Camera",
       name,
@@ -59,13 +66,20 @@ export function createCameraSenders(logger: ILogger) {
       surface: "the key",
       stillValid: () => isStillWanted() && reads.telemetry() !== null,
       onSent: (sending) => {
-        outcome = sending.then(
+        const sent = sending.then(
           (result) => (result === "not-sent" ? "not-sent" : "sent"),
-          () => "not-sent",
+          () => "not-sent" as const,
         );
+
+        outcome = sent;
+
+        // The answer was `waiting`, so this is the only way left to say it came to nothing.
+        if (hasAnswered) void sent.then((came) => came === "not-sent" && reportFailedPress(contextId));
       },
       logger,
     });
+
+    hasAnswered = true;
 
     return outcome;
   };
@@ -80,7 +94,7 @@ export function createCameraSenders(logger: ILogger) {
   // The car beside the one on camera when the switch goes out, not at the
   // press: behind a jump the camera may be on another car by then.
   const stepCarNumber =
-    (direction: CarCycleDirection): Sender =>
+    (direction: CarWalkDirection): Sender =>
     (options) =>
       canStepCarNumber(reads)
         ? requestSwitch(`${direction} car number`, options, () => sendCarNumberStep(direction, reads))
@@ -93,7 +107,7 @@ export function createCameraSenders(logger: ILogger) {
    * tap, so a tap that throws still counts as the driver's pick.
    */
   const tapCarKey =
-    (direction: CarCycleDirection): BindingGuard =>
+    (direction: CarWalkDirection): BindingGuard =>
     (options, { isBound, press }) =>
       requestSwitch(`${direction} car`, options, async () => {
         if (!isBound()) return "not-sent";

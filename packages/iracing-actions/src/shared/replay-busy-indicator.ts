@@ -5,8 +5,7 @@
  *
  * It reads only what the sim's commander says of a key's or dial's commands (#714): how far they
  * have come, and that one failed. It decides nothing about the replay and sends nothing; when a
- * jump has landed is the sim's to say. The one thing the commander reports no progress of is a
- * press it ignored, which the action hands on here ({@link reportReplayPressIgnored}).
+ * jump has landed is the sim's to say.
  *
  * Everything timed lives here: one interval for the whole plugin, alive only while a registered
  * surface is showing working, and a one-shot timer per token for the second of not done. Every
@@ -320,21 +319,6 @@ export function registerReplayBusySurface(surface: ReplayBusySurface): () => voi
 
     syncInterval();
   };
-}
-
-/**
- * A press the action ignored itself, because a fastest-lap or green-flag press is in flight. Shows
- * not done for one second, unless the token is already showing working or waiting.
- */
-export function reportReplayPressIgnored(token: string): void {
-  if (!surfaces.has(token)) return;
-
-  const look = computeLook(token);
-
-  if (look.kind === "working" || look.kind === "waiting") return;
-
-  startNotDone(token);
-  update(token, "ignored");
 }
 
 /** @internal Reset for tests: timers, registrations, state and the progress subscription. */

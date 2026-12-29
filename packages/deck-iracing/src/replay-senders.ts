@@ -16,6 +16,7 @@ import {
 } from "@iracedeck/replay-engine";
 import type { SendOptions, SendOutcome } from "@iracedeck/sim-contract";
 
+import { reportFailedPress } from "./command-progress.js";
 import type { IRACING_ROUTES } from "./intent-routes.js";
 
 type Senders = IntentSenders<typeof IRACING_ROUTES>;
@@ -33,7 +34,6 @@ export function outcomeOf(result: ReplayPressResult | LapPressResult): SendOutco
     case "taking-over":
       return result.ok ? "waiting" : "not-sent";
     case "ignored":
-      return "ignored";
     case "not-sent":
     case "refused":
       return "not-sent";
@@ -49,10 +49,20 @@ const key =
   async (options: SendOptions): Promise<SendOutcome> =>
     outcomeOf(await pressReplayKey(command, pressBy(options)));
 
+/**
+ * What came of a press that jumps to a lap. One turned away behind another
+ * never gets under way, so the gate has nothing to tell about it.
+ */
+function lapOutcome(result: LapPressResult, { origin }: SendOptions): SendOutcome {
+  if (result.kind === "ignored") reportFailedPress(origin.contextId);
+
+  return outcomeOf(result);
+}
+
 const fastestLap =
   (target: "viewed-car" | "always-my-car") =>
-  ({ origin }: SendOptions): SendOutcome =>
-    outcomeOf(pressJumpToFastestLap({ origin: origin.contextId, target }));
+  (options: SendOptions): SendOutcome =>
+    lapOutcome(pressJumpToFastestLap({ origin: options.origin.contextId, target }), options);
 
 export const REPLAY_SENDERS = {
   "replay.playPause": key("play-pause"),
@@ -77,5 +87,6 @@ export const REPLAY_SENDERS = {
   "replay.jumpToLive": key("jump-to-live"),
   "replay.jumpToViewedCarsFastestLap": fastestLap("viewed-car"),
   "replay.jumpToMyFastestLap": fastestLap("always-my-car"),
-  "replay.jumpToRaceStart": ({ origin }) => outcomeOf(pressJumpToRaceStart({ origin: origin.contextId })),
+  "replay.jumpToRaceStart": (options) =>
+    lapOutcome(pressJumpToRaceStart({ origin: options.origin.contextId }), options),
 } satisfies Pick<Senders, Extract<keyof Senders, `replay.${string}`>>;

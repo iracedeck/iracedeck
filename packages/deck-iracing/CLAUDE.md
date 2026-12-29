@@ -19,17 +19,17 @@ It has the same shape `@iracedeck/sim-events-iracing` has on the bus side: a sec
 - `intent-routes.ts` — `IRACING_ROUTES`, how iRacing carries out every intent of `@iracedeck/sim-contract`. Plain data that loads no SDK, on its own `./intent-routes` entry, because the generator of `action-comms.json` reads it too. A binding's name is a stored setting: never rename one.
 - `iracing-commander.ts` — `createIracingCommander(logger)`, `deck-core`'s routed commander over that table. An `api` or `chat` route needs its sender, which the compiler asks for. `plugin-runtime`'s `initSim` installs it.
 - `replay-senders.ts` — each `replay.*` intent paired with the replay engine's press, and what came of it in the contract's words (`outcomeOf`). The engine decides; nothing is decided here.
+- `car-cycle-bindings.ts` — on its own `./car-cycle-bindings` entry, the one home of iRacing's Next Car / Previous Car binding keys (#801, #1277), which the table above names too; it imports nothing, for the same generator. One sim control, one setting: `key-bindings.json` lists the pair under both Replay Control and Camera Controls, and every plugin seeds `CAR_CYCLE_BINDING_DEFAULTS` at startup (`seedBindingDefaultsIfAbsent`).
 - `camera-senders.ts` — each `camera.*` intent: whether there is anything to send, asked at the press, then the engine's one camera-switch waiter. `camera.nextCar` / `camera.previousCar` are iRacing's own keys, so they are bindings with a guard that waits the same way and calls `noteCameraKeyTap` first. No scan sees that tap, so `camera-senders.test.ts` holds every intent on such a key to a guard.
-- `replay-progress.ts` — `REPLAY_PROGRESS`, the commander's progress read from the replay command gate's view of a key or dial. Leaving the replay or losing the sim is no failure.
+- `command-progress.ts` — `COMMAND_PROGRESS`, the commander's progress: the replay command gate's view of a key or dial, joined with the camera-switch waiter's one waiting switch. `reportFailedPress` adds what neither knows, a lap press turned away behind another and a switch that waited and then came to nothing. Leaving the replay or losing the sim is no failure.
 
 ### Which car the camera watches (`car-picks/`)
 
 Every car pick once (#1806), on its own `./car-picks` entry, for the commander and for the actions and dials that still send for themselves.
 
 - `car-picks.ts` — the picks as named sends (`sendFocusOn`, `sendMyCar`, `sendCarNumberStep`, `sendSwitchByPosition`, `sendCarNumber`, `sendSwitchByCarNumber`). Each is called lexically inside the callback handed to `requestCameraSwitch`, never taking a requester, and reads through the caller's `CarPickReads` when the send goes out. The argument forms are in its header. A position above `MAX_SWITCH_POSITION` is refused with a warning, since iRacing's broadcast carries it in 16 bits (#1840).
-- `car-cycle-bindings.ts` — the one home of iRacing's Next Car / Previous Car binding keys (#801, #1277). One sim control, one setting: `key-bindings.json` lists the pair under both Replay Control and Camera Controls, and every plugin seeds `CAR_CYCLE_BINDING_DEFAULTS` at startup (`seedBindingDefaultsIfAbsent`).
 - `car-cycle-focus.ts` — `noteCameraKeyTap(key)`, called right before every camera key tap, inside the waiter callback: a tapped Next / Previous Car key ends iRacing's director focus, which the SDK cannot see (#1656). `replay-engine`'s single-policy test checks the calls.
-- `car-cycling.ts` — the car-number walk (#1281), and `car-pick-group.ts` the camera group a pick keeps.
+- `car-pick-group.ts` — the camera group a pick keeps. The walk to the next car is `race-model`'s `walkCars`.
 
 ### iRacing helpers
 

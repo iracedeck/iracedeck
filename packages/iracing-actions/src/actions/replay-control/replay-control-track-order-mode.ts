@@ -70,7 +70,7 @@
  * label is `TRK ORD`: `TRACK ORDER` ran into the side marks on the Stream
  * Dock knob (`labelClearsSideMarks`); the Mode option keeps the full name.
  */
-import { CAR_CYCLE_BINDING_KEY_LIST, CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-picks";
+import { CAR_CYCLE_BINDING_KEY_LIST, CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import { carInWorld, findNearestCarOnTrack, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { NO_CAR_IDX, requestCameraSwitch } from "@iracedeck/replay-engine";
 

@@ -108,6 +108,8 @@ export interface CameraSwitchJumps {
 export interface CameraSwitchOptions {
   /** The name the lap walks are interrupted under. */
   readonly by: string;
+  /** The opaque token of what asked for it, for {@link subscribeCameraSwitchWaits}; none for one nobody follows. */
+  readonly origin?: string;
   /**
    * Whether the switch changes the camera's car, and so interrupts a lap walk
    * (#1428 / #1435): true by default. A switch of the camera's angle only
@@ -223,6 +225,52 @@ export const YIELDING_SWITCH_MAX_WAIT_MS = SEARCH_QUEUE_MAX * REPLAY_JUMP_MAX_WA
 
 /** The one camera switch waiting behind a jump, for the whole plugin: the newest one asked for. */
 let waiting: CameraSwitchRequest | null = null;
+
+/** A switch of `origin`'s that began or stopped waiting. */
+export interface CameraSwitchWaitNotice {
+  readonly origin: string;
+  readonly isWaiting: boolean;
+  /** Whether it was given up: what it waited for never ended. Not one replaced, or no longer valid. */
+  readonly hasGivenUp: boolean;
+}
+
+const waitListeners = new Set<(notice: CameraSwitchWaitNotice) => void>();
+
+/** Calls `listener` whenever a switch that names its origin begins or stops waiting. Returns what ends it. */
+export function subscribeCameraSwitchWaits(listener: (notice: CameraSwitchWaitNotice) => void): () => void {
+  waitListeners.add(listener);
+
+  return () => waitListeners.delete(listener);
+}
+
+/** Whether the one switch that waits is `origin`'s. */
+export function isCameraSwitchWaitingFor(origin: string): boolean {
+  return waiting?.options.origin === origin;
+}
+
+function tellWait(notice: CameraSwitchWaitNotice): void {
+  for (const listener of waitListeners) {
+    try {
+      listener(notice);
+    } catch (error) {
+      engineLogger("CameraSwitch").debug(`Camera switch listener failed: ${String(error)}`);
+    }
+  }
+}
+
+/** Puts `next` in the one waiting place, or empties it, and tells whose wait that ends and begins. */
+function setWaiting(next: CameraSwitchRequest | null, hasGivenUp = false): void {
+  const before = waiting?.options.origin;
+  const after = next?.options.origin;
+
+  waiting = next;
+
+  if (before === after) return;
+
+  if (before !== undefined) tellWait({ origin: before, isWaiting: false, hasGivenUp });
+
+  if (after !== undefined) tellWait({ origin: after, isWaiting: true, hasGivenUp: false });
+}
 
 /** The wait that switch sits behind, or null when none waits. */
 let waiter: Promise<void> | null = null;
@@ -510,7 +558,7 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
   } catch (error) {
     // A wait that failed sends nothing, and leaves no switch waiting: the
     // next one asked for is one of its own.
-    if (waitGeneration === generation) waiting = null;
+    if (waitGeneration === generation) setWaiting(null, true);
 
     loggerOf(starter).warn(
       `${starter.label}: ${droppedOf(starter)}, the wait for the jump under way failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -528,7 +576,7 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
 
   const turn = waiting;
 
-  waiting = null;
+  setWaiting(null, outcome !== "settled");
 
   if (turn === null) return;
 
@@ -608,7 +656,7 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
   if (waiter !== null) {
     const replaced = waiting?.options.name;
 
-    waiting = request;
+    setWaiting(request);
     loggerOf(options).debug(
       `${options.label}: ${options.asked}; the switch waiting for a jump now goes to the ${options.name}` +
         (replaced === undefined ? "" : ` (was ${replaced})`),
@@ -619,7 +667,7 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
 
   if (!isUnderWay(options)) return send(request);
 
-  waiting = request;
+  setWaiting(request);
   loggerOf(options).debug(
     `${options.label}: ${options.asked}; a jump is under way, the ${options.name} switch waits for it`,
   );
@@ -651,7 +699,7 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
 function endYieldingWait(by: CameraSwitchOptions): void {
   const dropped = waiting;
 
-  waiting = null;
+  setWaiting(null);
 
   if (waiter !== null) {
     waiter = null;
@@ -689,7 +737,7 @@ onLapPressStarted((label) => {
 
   const dropped = waiting;
 
-  waiting = null;
+  setWaiting(null);
 
   if (waiter !== null) {
     waiter = null;
@@ -714,6 +762,7 @@ export function isCameraSwitchWaiting(): boolean {
  */
 export function _resetCameraSwitchWaiter(): void {
   waiting = null;
+  waitListeners.clear();
   waiter = null;
   waitGeneration++;
   replayDeparted = false;
