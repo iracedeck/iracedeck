@@ -846,7 +846,7 @@ The **Faster class approaching** opt-in, on by default, and the **Faster class n
 
 ## Closing cars (races)
 
-In a race, when a car comes within two seconds of you, the engineer tells you who you are about to be side by side with: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning. If you're catching a car of another class, he also says whether that class is slower or faster than yours.
+In a race, when a car comes within four seconds of you, the engineer tells you who it is: the driver's license and safety rating, and their iRating. Below a safety rating of 1.95 he adds a warning. If you're catching a car of another class, he also says whether that class is slower or faster than yours.
 
 | Safety rating | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
@@ -861,7 +861,7 @@ In a race, when a car comes within two seconds of you, the engineer tells you wh
 
 The car is the nearest one ahead of or behind you on the road, however many laps apart you are. The safety rating is cut to one decimal, so 2.49 is "two point four", and the iRating is rounded to the nearest hundred. A license other than Rookie, D, C, B or A is left out of the line, and so is an iRating iRacing doesn't show.
 
-- **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than ten seconds away, or when a team car changes driver. On a lap under about 20 seconds no car gets that far, so each is announced once.
+- **Once until it has been away.** A car is not announced again while it stays near you, however long that is. It is announced again once it has been more than 30 seconds away, which a pit stop usually takes, or when a team car changes driver. On a lap under about a minute no car gets that far, so each is announced once.
 - **Not twice in a row.** If the [briefing](#briefing-races) has already told you the driver's ratings and the car has stayed around since, it is not announced when it comes close. The warning about a driver below 1.95 is still given.
 - **It waits for the spotter.** The line never talks over the spotter or any other call. If the spotter cuts it off, the engineer says it again afterwards, unless the car is no longer the nearest one ahead or behind. If the car has passed you in the meantime, he names the side it is on now.
 - **Cars of another class** are only announced ahead of you, and only while you are catching them. About one behind you, that it is coming is what matters, which [Faster class approaching](#faster-class-approaching) tells you. A slower class is one with a longer reference lap than yours. When the two are within about 2 % of each other, the car is just *"Car ahead"*. A faster car that has just gone past you is not announced, since it is pulling away.

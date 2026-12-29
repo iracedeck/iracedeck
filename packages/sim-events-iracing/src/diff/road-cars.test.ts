@@ -409,28 +409,28 @@ describe("stepRoadCars: approaches", () => {
   const ramp = (t: number, from: number, to: number, a: number, b: number): number =>
     a + (b - a) * Math.min(1, Math.max(0, (t - from) / (to - from)));
 
-  it("is one approach while the car stays within ten seconds, however long", () => {
-    const road = new Road({ cars: [steady(0.5), behindBy((t) => 5 + 4 * Math.sin(t / 30))] }).to(20);
+  it("is one approach while the car stays within thirty seconds, however long", () => {
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => 15 + 12 * Math.sin(t / 30))] }).to(20);
     const id = road.approach(1);
 
     road.to(400, () => expect(road.approach(1)).toBe(id));
   });
 
-  it("is a new one after the car has dropped back past ten seconds", () => {
-    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t < 60 ? 5 : ramp(t, 60, 100, 5, 15)))] }).to(60);
+  it("is a new one after the car has dropped back past thirty seconds", () => {
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t < 60 ? 5 : ramp(t, 60, 100, 5, 35)))] }).to(60);
     const id = road.approach(1);
 
-    expect(road.to(79).approach(1)).toBe(id);
+    expect(road.to(93).approach(1)).toBe(id);
 
-    expect(road.to(85).approach(1)).not.toBe(id);
+    expect(road.to(97).approach(1)).not.toBe(id);
 
     const settled = road.to(110).approach(1);
 
     expect(road.to(200).approach(1)).toBe(settled);
   });
 
-  it("keeps the approach from outside the ten seconds to inside them", () => {
-    const road = new Road({ cars: [steady(0.8), steady(0.55, V * 1.1)] }).to(40);
+  it("keeps the approach from outside the thirty seconds to inside them", () => {
+    const road = new Road({ cars: [steady(0.9), steady(0.5, V * 1.1)] }).to(40);
     const id = road.approach(1);
 
     expect(road.live?.behind?.gapSeconds).toBeGreaterThan(ROAD_APPROACH_RELEASE_S);
@@ -442,10 +442,11 @@ describe("stepRoadCars: approaches", () => {
     const road = new Road({ cars: [steady(0.5), steady(0.45, V * 1.1)] }).to(60);
     const id = road.approach(1);
 
-    expect(road.to(200).approach(1)).not.toBe(id);
+    expect(road.to(340).approach(1)).toBe(id);
+    expect(road.to(400).approach(1)).not.toBe(id);
   });
 
-  it.each([10, 20])("is one approach while the car hovers around %d seconds", (window) => {
+  it.each([30, 40])("is one approach while the car hovers around %d seconds", (window) => {
     const road = new Road({
       cars: [steady(0.5), behindBy((t) => (t < 60 ? window + 5 - t / 12 : window + Math.sin(t / 5)))],
     }).to(65);
@@ -455,7 +456,7 @@ describe("stepRoadCars: approaches", () => {
   });
 
   it("is a new one after a car noticed far back has fallen away without coming near", () => {
-    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t < 60 ? 14 : ramp(t, 60, 120, 14, 40)))] }).to(60);
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t < 60 ? 34 : ramp(t, 60, 120, 34, 44)))] }).to(60);
     const id = road.approach(1);
 
     expect(road.to(120).approach(1)).not.toBe(id);
@@ -475,14 +476,14 @@ describe("stepRoadCars: approaches", () => {
   });
 
   it("does not end on a bad reading or two", () => {
-    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.25 ? 12 : 5))] }).to(50);
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.25 ? 35 : 5))] }).to(50);
     const id = road.approach(1);
 
     expect(road.to(100).approach(1)).toBe(id);
   });
 
   it("does not end on a bad near reading of a car that hovers further back", () => {
-    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.25 ? 1 : 20))] }).to(50);
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.25 ? 1 : 35))] }).to(50);
     const id = road.approach(1);
 
     expect(road.to(100).approach(1)).toBe(id);
@@ -506,9 +507,9 @@ describe("stepRoadCars: approaches", () => {
   });
 
   it("measures a new driver's approach from the start, not from the last driver's closest", () => {
-    // Five seconds back at first, eleven from 50 s; the driver changes there.
+    // Five seconds back at first, thirty-one from 50 s; the driver changes there.
     const road = new Road({
-      cars: [steady(0.5), behindBy((t) => (t < 50 ? 5 : 11))],
+      cars: [steady(0.5), behindBy((t) => (t < 50 ? 5 : 31))],
       users: (t) => [1, t < 50 ? 2 : 3],
     }).to(50);
     const id = road.approach(1);
@@ -537,17 +538,18 @@ describe("stepRoadCars: approaches", () => {
     expect(after(steady(0.45), gone(30, 30.65, 0.5))).toBe(true);
   });
 
-  /** A stop on pit road: in the lane from 30 s to 60 s at the clock, standing for all but ten of them. */
+  /** A visit to pit road from 30 s on the clock: ten seconds in the lane, and `standing` more in the box. */
   const stopping =
-    (pos0: number): CarFn =>
+    (pos0: number, standing = 20): CarFn =>
     (t) => {
-      const driven = t < 35 ? t : t < 55 ? 35 : t - 20;
-      const pitting = t >= 30 && t < 60;
+      const go = 35 + standing;
+      const driven = t < 35 ? t : t < go ? 35 : t - standing;
+      const pitting = t >= 30 && t < go + 5;
 
       return {
         pos: pos0 + V * driven,
         pitRoad: pitting,
-        surface: !pitting ? TrkLoc.OnTrack : t >= 35 && t < 55 ? TrkLoc.InPitStall : TrkLoc.AproachingPits,
+        surface: !pitting ? TrkLoc.OnTrack : t >= 35 && t < go ? TrkLoc.InPitStall : TrkLoc.AproachingPits,
       };
     };
 
@@ -568,15 +570,18 @@ describe("stepRoadCars: approaches", () => {
     expect(road.to(24).approach(1) === id).toBe(isKept);
   });
 
-  it("is a new one after the car's pit stop, and after the player's", () => {
+  it.each([
+    ["a new one after a stop that puts the two more than thirty seconds apart", 40, false],
+    ["the same one after a shorter stop", 20, true],
+  ])("is %s, the car's or the player's", (_, standing, isKept) => {
     for (const cars of [
-      [steady(0.5), stopping(0.55)],
-      [stopping(0.5), steady(0.45)],
+      [steady(0.5), stopping(0.55, standing)],
+      [stopping(0.5, standing), steady(0.45)],
     ]) {
       const road = new Road({ cars }).to(25);
       const id = road.approach(1);
 
-      expect(road.to(80).approach(1)).not.toBe(id);
+      expect(road.to(140).approach(1) === id).toBe(isKept);
     }
   });
 
@@ -634,8 +639,8 @@ describe("stepRoadCars: approaches", () => {
     expect(road.to(120).approach(1)).toBe(next);
   });
 
-  it("never ends on a lap too short to be ten seconds away", () => {
-    const road = new Road({ cars: [steady(0, 1 / 15), steady(0.5, 1 / 14)] }).to(30);
+  it("never ends on a lap too short to be thirty seconds away", () => {
+    const road = new Road({ cars: [steady(0, 1 / 50), steady(0.5, 1 / 45)] }).to(30);
     const id = road.approach(1);
 
     expect(road.to(400).approach(1)).toBe(id);

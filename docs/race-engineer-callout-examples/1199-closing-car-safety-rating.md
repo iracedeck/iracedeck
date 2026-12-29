@@ -19,3 +19,5 @@ issue #1199 (epic #1973, on the measurement of #1981). Specs: `docs/superpowers/
 **Judge by the exact value, not the figure spoken.** The warning starts below 1.95, between two spoken figures, so 1.97 and 1.92 both sound like "one point nine" and only the second is warned about. The safety rating is cut to one decimal and the iRating rounded to the nearest hundred.
 
 **One take per figure.** Both ratings are whole phrases ("safety rating three point one.", "iRating four point four K."), not a word joined to digits (Niklas, 2026-12-25 and 2026-12-26): no join falls inside a phrase, and another language can put its words in its own order. A figure from a small closed scale is worth its fifty clips.
+
+*Later:* #2164 changed the two distances: the call comes within four seconds, and an approach ends thirty seconds away, not ten, because a car that stayed around for a whole race was introduced again and again.
