@@ -1,7 +1,7 @@
 /**
  * A car about to be beside the player in a race (issue #1199, epic #1973):
  * publishes `closingCar.entered` for the nearest car on each side once it is
- * within two seconds on the road, with what the driver list says about its
+ * within four seconds on the road, with what the driver list says about its
  * driver. Any lap, and any class: the payload says whether it is the player's
  * own and whether the gap is closing. Spec:
  * `2026-09-21-issue-1199-closing-car-safety-rating.md`.
@@ -28,8 +28,8 @@ import type { EmitFn } from "./types.js";
 /** The events {@link diffClosingCar} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const CLOSING_CAR_EVENTS = ["closingCar.entered"] as const satisfies readonly SimEventName[];
 
-/** How near (s) on the road a car is when it is published. Niklas's value. */
-export const CLOSING_CAR_TRIGGER_S = 2;
+/** How near (s) on the road a car is when it is published. Niklas's value (2 until #2164). */
+export const CLOSING_CAR_TRIGGER_S = 4;
 
 /** How often (s) a car that stays that near is published again. */
 export const CLOSING_CAR_REOFFER_S = 5;
