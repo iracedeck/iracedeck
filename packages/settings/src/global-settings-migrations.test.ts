@@ -1390,7 +1390,13 @@ describe("migrateSwappedBindingDefaults (#2192)", () => {
 
   it("migrates a store whose host migration was given up on", async () => {
     initWithStore(
-      defaultsFile({ upKey: stored("Alt+S"), downKey: stored("Alt+W"), [MIGRATION_ABANDONED_KEY]: "3.3.0" }),
+      defaultsFile({
+        upKey: stored("Alt+S"),
+        downKey: stored("Alt+W"),
+        stepUp: "",
+        stepDown: stored("="),
+        [MIGRATION_ABANDONED_KEY]: "3.3.0",
+      }),
     );
     await tick();
     expect(getSettingsStoreHostDerivation()).toBe("abandoned");
@@ -1398,6 +1404,30 @@ describe("migrateSwappedBindingDefaults (#2192)", () => {
     run();
 
     expect(cache()).toMatchObject({ upKey: stored("Alt+W"), downKey: stored("Alt+S"), [MARKER]: VERSION });
+  });
+
+  it("waits on a given-up store without the bindings, then corrects what a later re-ask of the host brings", async () => {
+    const first = createMemorySettingsStore(defaultsFile({ [MIGRATION_ABANDONED_KEY]: VERSION }));
+    initGlobalSettings(createMockAdapter(), createMockLogger(), first, { pluginVersion: VERSION });
+    run();
+    await tick();
+
+    expect(getSettingsStoreHostDerivation()).toBe("abandoned");
+    expect(cache()).not.toHaveProperty(MARKER);
+
+    // A newer build asks the host again (#1047), and this time it answers.
+    const file = (first.saved.at(-1) ?? defaultsFile({ [MIGRATION_ABANDONED_KEY]: VERSION })) as Record<
+      string,
+      unknown
+    >;
+    _resetGlobalSettings();
+    const { adapter, echo } = createEchoAdapter();
+    initGlobalSettings(adapter, createMockLogger(), createMemorySettingsStore(file), { pluginVersion: "3.14.0" });
+    run(createMockLogger(), "3.14.0");
+    await tick();
+    echo({ upKey: stored("Alt+S"), downKey: stored("Alt+W") });
+
+    expect(cache()).toMatchObject({ upKey: stored("Alt+W"), downKey: stored("Alt+S"), [MARKER]: "3.14.0" });
   });
 
   it("returns a disposer that cancels a still-pending migration", async () => {

@@ -569,8 +569,11 @@ function isStoredDefault(stored: unknown, defaultText: string): boolean {
  * changelog says so.
  *
  * The marker, when it runs and why it waits on a store not read from the host
- * are {@link migrateFuelMarginDefault}'s. Here the wait matters because the
- * user's bindings may still be only in the host's copy.
+ * are {@link migrateFuelMarginDefault}'s, with one difference. A binding can be
+ * absent from the file, unlike a schema field, and on an `abandoned` store it
+ * may still sit in the host's copy, which a later upgrade's re-ask merges in
+ * (#1047). So such a store is left alone, unmarked, until it holds every
+ * binding; opening the action's panel stores them all.
  *
  * @param pairs - The pairs, each with the wrong defaults it had
  * @param pluginVersion - The running plugin version (`getPluginVersion()`)
@@ -591,6 +594,17 @@ export function migrateSwappedBindingDefaults(
 
     if (derivation !== "host-derived" && derivation !== "abandoned") {
       logger?.debug(SWAPPED_BINDINGS_NOT_MIGRATED[derivation]);
+
+      return;
+    }
+
+    if (
+      derivation === "abandoned" &&
+      pairs.some(({ first, second }) => settings[first.setting] === undefined || settings[second.setting] === undefined)
+    ) {
+      logger?.debug(
+        "Swapped binding defaults migration skipped: the migration from the deck host was given up on and a binding is not stored; the host may still hold it",
+      );
 
       return;
     }
