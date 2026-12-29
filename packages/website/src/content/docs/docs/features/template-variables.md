@@ -143,7 +143,7 @@ Whole-number results render bare (`5`); other numbers render with 2 decimals by 
 Expressions compute on the raw, full-precision values — not the text that plain `{{variable}}` placeholders show.
 
 - Intermediate math is exact: `{{= round(ird.car.speed * 3.6, 0) }}` multiplies the full-precision speed in m/s by 3.6 before rounding, which makes it km/h.
-- For the `ird` names, `{{x}}` and `{{= x }}` therefore look different: `{{ird.car.speed}}` is in km/h or mph, and `{{= ird.car.speed }}` in m/s with two decimals. For every other name the two look the same, since only the final result gets display formatting.
+- For the `ird` names, `{{x}}` and `{{= x }}` therefore look different: `{{ird.car.speed}}` is in km/h or mph, and `{{= ird.car.speed }}` in m/s with two decimals. Most other names look the same both ways. The exceptions are `irating_change`, whose placeholder is a signed whole number such as `+31`, and iRacing's own `0`/`1` flags, whose placeholder is `Yes` or `No`.
 - A lap time or a clock is a number of seconds: `{{= round(ird.session.timeRemaining / 60, 0) + ' min' }}` shows the minutes left.
 - Yes and no values are true or false inside expressions, not `"Yes"`/`"No"`, so use them as the condition itself: `{{= ird.car.tractionControlOn ? 'TC' : 'TC OFF' }}`. iRacing's own flags may be `0`/`1` instead; compare them against the number: `{{= telemetry.OnPitRoad == 1 ? 'PIT' : '' }}`.
 - A value that is one of a few words is compared as its table writes it: `{{= ird.session.flag == 'blue' ? 'LET BY' : '' }}`.
