@@ -1011,10 +1011,10 @@ function readOptionalNumber(id) {
 }
 
 function readSessionStartSnapshot() {
-  const driverName = ($("session-start-driver").value || "").trim().toLowerCase() || "driver";
-
   return {
-    driverName,
+    // The name is the Driver Name setting, which `driver.name` reads by itself
+    // (#2178). A pack's older `sessionStart.greeting` reads it from here.
+    driverName: state.settings.driverName || "driver",
     sessionType: $("session-start-session-type").value,
     pitSpeedLimit: Math.round(Number($("session-start-pit-speed").value)),
     speedUnit: $("session-start-speed-unit").value,

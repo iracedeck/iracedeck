@@ -1,5 +1,9 @@
 {
   "default": {
-    "lap-time-last/intro-03": "You did a..."
+    "lap-time-last/intro-03": "You did a...",
+    "position-overtake/come-on-01": "Come on..."
+  },
+  "shawn": {
+    "position-overtake/come-on-01": "Come on..."
   }
 }
