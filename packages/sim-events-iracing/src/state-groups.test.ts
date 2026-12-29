@@ -2,7 +2,8 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import type { FuelLap } from "./diff/fuel-laps.js";
-import { readCarState, readDisplayState, readFuelState, readPitState } from "./state-groups.js";
+import { readDisplayState } from "./display-state.js";
+import { readCarState, readFuelState, readPitState } from "./state-groups.js";
 
 const NONE = {
   tractionControlOn: null,
