@@ -51,10 +51,20 @@ describe("readSessionState", () => {
     ["laps that end before the clock", { SessionLapsRemainEx: 5, SessionTimeRemain: 3000 }, "laps"],
     ["laps used up and a clock still running", { SessionLapsRemainEx: 0, SessionTimeRemain: 600 }, "time"],
     ["laps used up and no clock", { SessionLapsRemainEx: 0, ...NO_CLOCK }, "laps"],
-    ["a clock that has run out", { SessionLapsRemainEx: 5, SessionTimeRemain: -1 }, "time"],
   ] as const)("says what ends the session with %s", (_label, limits, expected) => {
     expect(read({ ...LEADER, ...limits }).endsOn).toBe(expected);
     expect(read({ ...LEADER, ...limits }, { type: "Lone Qualify" }).endsOn).toBe(expected);
+  });
+
+  it("goes by a clock that has run out, but by the laps while iRacing says -1 before it starts", () => {
+    const limits = { SessionLapsRemainEx: 15, SessionTimeRemain: -1 };
+    const firstLap = { ...LEADER, CarIdxLapCompleted: [0], CarIdxLap: [1], CarIdxLastLapTime: [90] };
+
+    expect(read({ ...LEADER, ...limits }).endsOn).toBe("time");
+    expect(read({ ...firstLap, ...limits }).endsOn).toBe("laps");
+    expect(read({ ...firstLap, ...limits, SessionState: 3 }).endsOn).toBe("laps");
+    expect(read(limits).endsOn).toBe("laps");
+    expect(read({ ...LEADER, ...limits }, { type: "Lone Qualify" }).endsOn).toBe("laps");
   });
 
   it("compares the clock with the laps in a race only, since nobody leads outside one", () => {
