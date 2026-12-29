@@ -19,7 +19,7 @@ import {
   type IScenarioEngine,
 } from "../../interpreter.js";
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
-import { driverNameRef } from "./driver-name-ref.js";
+import { driverNameRef, registerDriverNameVocabulary } from "./driver-name-ref.js";
 import { registerPitCrew } from "./index.js";
 import { registerOvertakeVocabulary } from "./overtake.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
@@ -84,6 +84,31 @@ describe("driverNameRef (#1580)", () => {
     driverNameRef(engine, "position-overtake-come-on", "geoff");
 
     expect(recordedBases.mock.calls).toEqual([["names"]]);
+  });
+});
+
+describe("driver.name (#2178)", () => {
+  /** What `driver.name` draws in a voice that records `names`, with `picked` as the picked name. */
+  function drawn(names: string[], picked: string | null): string | null {
+    const { engine, vars } = stubEngine(names);
+
+    registerDriverNameVocabulary(engine, () => picked);
+
+    return vars.get("driver.name")!(CTX);
+  }
+
+  it("draws the picked name from the names group, an alias as its canonical", () => {
+    expect(drawn(["niklas"], "niklas")).toBe("pool:names/niklas");
+    expect(drawn(["jeff"], "geoff")).toBe("pool:names/jeff");
+    expect(drawn(["geoff", "jeff"], "geoff")).toBe("pool:names/geoff");
+  });
+
+  it.each([null, ""])("says driver when the picked name is %j", (picked) => {
+    expect(drawn(["driver", "niklas"], picked)).toBe("pool:names/driver");
+  });
+
+  it("never swaps the driver's own name for a close one", () => {
+    expect(drawn(["tommy"], "tomi")).toBe("pool:names/tomi");
   });
 });
 
@@ -225,7 +250,7 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
       getSessionStartSnapshot: () => named,
       getRaceStartSnapshot: () => named,
       getRaceFinishedSnapshot: () => named,
-      getOvertakeDriverName: () => "geoff",
+      getDriverName: () => "geoff",
     });
 
     return new Map(
@@ -243,10 +268,11 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
       })),
     );
 
-    // The floor: the four greeting vars. A heuristic that stopped matching
+    // The floor: driver.name and the four greeting vars. A heuristic that stopped matching
     // them would leave this test checking nothing.
     expect(nameVars.map((v) => v.name).sort()).toEqual(
       expect.arrayContaining([
+        "driver.name",
         "overtake.lost.comeOn",
         "raceEnd.greeting",
         "raceStart.greeting",

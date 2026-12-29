@@ -149,7 +149,7 @@ export function buildPitCrewDeps(
       // rest of the brief is not about the name (#1284).
       return { ...conditions, driverName: driverName ?? "driver" };
     },
-    getOvertakeDriverName: () => resolveActiveDriverName(voice.driverNames, "driver"),
+    getDriverName: () => resolveActiveDriverName(voice.driverNames, "driver"),
     getLivePosition: () => sim.getLivePosition(),
     getOvertakeGate: getOvertakeGate,
     getSetupWarningMismatch: (kind) => evaluateSetupWarning(kind, getGlobalSettings(), sim.getDriverSetupName()),

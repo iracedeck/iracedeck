@@ -297,7 +297,7 @@ describe("pluginPlayedClips (#1580)", () => {
     ]);
   });
 
-  it("lists every alias with its canonical on the names line, sorted by alias", () => {
+  it("lists a few aliases with their canonicals on the names line, sorted by alias", () => {
     const text = namesLine(HAND_MADE_ALIASES);
 
     for (const [alias, canonical] of Object.entries(HAND_MADE_ALIASES)) {
@@ -316,6 +316,15 @@ describe("pluginPlayedClips (#1580)", () => {
       "The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by",
     );
     expect(text).toContain("A voice that records an alias spelling itself plays its own clips for it.");
+  });
+
+  it("lists the first three of a longer map, with the count and where the rest is (#2178)", () => {
+    const text = namesLine({ d: "x", b: "x", a: "x", c: "x" });
+
+    expect(text).toContain(
+      "a is spoken with x's clips, b is spoken with x's clips and c is spoken with x's clips (4 spellings in all, listed in packages/callout-script/src/driver-name-aliases.ts). A voice",
+    );
+    expect(text).not.toContain("d is spoken");
   });
 
   it("reads one alias without a list", () => {

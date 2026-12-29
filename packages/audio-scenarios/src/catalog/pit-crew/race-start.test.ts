@@ -139,7 +139,7 @@ const SESSION_START_CLIPS = [
   ...WETNESS_SUFFIXES.map((s) => `wetness-${s}`),
 ];
 
-const RACE_START_CLIPS = ["starting-from-pole-01", "qualifying-put-us-to-01"];
+const RACE_START_CLIPS = ["time-to-race-01", "starting-from-pole-01", "qualifying-put-us-to-01"];
 
 const GREETING_NAMES = ["niklas", "driver"];
 
@@ -157,7 +157,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-tick-open.mp3",
     "sfx/IRD-tick-close.mp3",
     "sfx/IRD-ambient-pit.mp3",
-    ...GREETING_NAMES.map((n) => `voice/${VOICE}/race-start-greeting/${n}.mp3`),
+    ...GREETING_NAMES.map((n) => `voice/${VOICE}/names/${n}.mp3`),
     ...RACE_START_CLIPS.map((c) => `voice/${VOICE}/race-start/${c}.mp3`),
     ...SESSION_START_CLIPS.map((c) => `voice/${VOICE}/session-start/${c}.mp3`),
     // The conditions-still-unknown line (issue #1284).
@@ -195,7 +195,7 @@ const manifest: AudioAssetsManifest = {
     // The two lines that cut a brief at a start (issue #1681): the go and the spotter's "Car left".
     `voice/${VOICE}/start-lights/start-go-01.mp3`,
     `voice/${VOICE}/spotter/car-left.mp3`,
-    `voice/${BARE_VOICE}/race-start-greeting/driver.mp3`,
+    `voice/${BARE_VOICE}/names/driver.mp3`,
     ...RACE_START_CLIPS.map((c) => `voice/${BARE_VOICE}/race-start/${c}.mp3`),
     ...SESSION_START_CLIPS.map((c) => `voice/${BARE_VOICE}/session-start/${c}.mp3`),
     ...TEMP_CLIP_NAMES.map((n) => `voice/${BARE_VOICE}/numbers-degrees/${n}.mp3`),
@@ -331,6 +331,7 @@ beforeEach(() => {
     getRaceEngineerMasterEnabled: () => masterEnabled,
     isCalloutEnabled: familyGate(RACE_START_CALLOUTS, () => raceStartEnabled),
     getRaceStartSnapshot: () => currentSnapshot,
+    getDriverName: () => currentSnapshot?.driverName ?? null,
     getSetupWarningMismatch: (kind) => setupWarningMismatch(kind),
     ...SIM_READS,
   });
@@ -375,11 +376,12 @@ describe("per-voice clip availability (issue #835)", () => {
     expect(hasClip("/session-start/wetness-mostly-dry.mp3")).toBe(true);
   });
 
-  it("skips the greeting for a voice lacking the picked name clip, playing the rest", () => {
+  it('skips the name for a voice lacking the picked name clip, playing "Time to race." and the rest', () => {
     activeVoice = BARE_VOICE;
     fire(snap({ driverName: "niklas" }));
 
-    expect(voicePaths().some((p) => p.includes("race-start-greeting"))).toBe(false);
+    expect(voicePaths().some((p) => p.includes("/names/"))).toBe(false);
+    expect(hasClip("/race-start/time-to-race-01.mp3")).toBe(true);
     expect(hasClip("/session-start/track-temp-intro.mp3")).toBe(true);
   });
 });
@@ -388,7 +390,7 @@ describe("race-start scenario", () => {
   it("plays the full readout on session.changed in race sessions", () => {
     fire(snap());
 
-    expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+    expect(hasClip("/names/niklas.mp3")).toBe(true);
     expect(hasClip("/race-start/qualifying-put-us-to-01.mp3")).toBe(true);
     expect(hasClip("/position-number/7.mp3")).toBe(true);
     expect(hasClip("/session-start/track-temp-intro.mp3")).toBe(true);
@@ -409,7 +411,7 @@ describe("race-start scenario", () => {
 
     // Once the delay elapses the readout begins.
     flush(audio);
-    expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+    expect(hasClip("/names/niklas.mp3")).toBe(true);
   });
 
   // Regression: where: is implemented as `triggerDelay` rather than a leading
@@ -432,7 +434,7 @@ describe("race-start scenario", () => {
     // Complete the delay — where: should re-evaluate and now pass.
     flush(audio);
 
-    expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+    expect(hasClip("/names/niklas.mp3")).toBe(true);
   });
 
   it("does not fire when the snapshot resolver returns null", () => {
@@ -494,7 +496,7 @@ describe("race-start scenario", () => {
       expect(hasClip("/race-start/starting-from-pole-01.mp3")).toBe(false);
       expect(voicePaths().some((p) => p.includes("/position-number/"))).toBe(false);
       // Greeting + conditions still play.
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
       expect(hasClip("/session-start/track-temp-intro.mp3")).toBe(true);
     });
 
@@ -504,7 +506,7 @@ describe("race-start scenario", () => {
       expect(hasClip("/race-start/qualifying-put-us-to-01.mp3")).toBe(false);
       expect(hasClip("/race-start/starting-from-pole-01.mp3")).toBe(false);
       // Greeting + conditions still play.
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
       expect(hasClip("/session-start/wetness-intro.mp3")).toBe(true);
     });
   });
@@ -513,7 +515,7 @@ describe("race-start scenario", () => {
     it("falls back to driver when the snapshot name is empty", () => {
       fire(snap({ driverName: "" }));
 
-      expect(hasClip("/race-start-greeting/driver.mp3")).toBe(true);
+      expect(hasClip("/names/driver.mp3")).toBe(true);
     });
   });
 
@@ -594,7 +596,7 @@ describe("race-start scenario", () => {
 
       expect(hasClip("/setup-warning/race-01.mp3")).toBe(true);
       // The rest of the readout still plays — the clause is appended, not a replacement.
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
       expect(hasClip("/session-start/wetness-mostly-dry.mp3")).toBe(true);
     });
 
@@ -635,19 +637,19 @@ describe("race-start scenario", () => {
     it("still briefs on a synthetic fresh connect on the pre-green grid (Warmup)", () => {
       fire(snap(), { from: -1, to: 1 }, { SessionState: SessionState.Warmup });
 
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
     });
 
     it("still briefs on a genuine session transition when the state reads Racing", () => {
       fire(snap(), { from: 0, to: 1 }, { SessionState: SessionState.Racing });
 
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
     });
 
     it("briefs on a synthetic fresh connect with no telemetry attached (don't punish missing data)", () => {
       fire(snap(), { from: -1, to: 1 });
 
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
     });
 
     // Issue #1284: the settle wait can hold the fire for up to 10 s, so a
@@ -667,7 +669,7 @@ describe("race-start scenario", () => {
       mockLatestTelemetry.mockReturnValue({ SessionState: SessionState.Warmup });
       fire(snap(), { from: -1, to: 1 }, { SessionState: SessionState.Warmup });
 
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
     });
 
     // #1284 review: a queueable brief that waits behind another line must not
@@ -684,14 +686,14 @@ describe("race-start scenario", () => {
       mockLatestTelemetry.mockReturnValue({ SessionNum: 2 });
       fire(snap(), { from: 1, to: 2 }, { SessionNum: 2 });
 
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
     });
 
     it("still briefs on a genuine transition even when the live telemetry reads Racing", () => {
       mockLatestTelemetry.mockReturnValue({ SessionState: SessionState.Racing });
       fire(snap(), { from: 0, to: 1 }, { SessionState: SessionState.Warmup });
 
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
     });
   });
 
@@ -701,7 +703,8 @@ describe("race-start scenario", () => {
       fire(snap({ playerCarPosition: 7 }));
 
       expect(voicePaths().map((p) => p.split(`voice/${VOICE}/`)[1])).toEqual([
-        "race-start-greeting/niklas.mp3",
+        "race-start/time-to-race-01.mp3",
+        "names/niklas.mp3",
         "race-start/qualifying-put-us-to-01.mp3",
         "position-number/7.mp3",
         "session-start/track-temp-intro.mp3",
@@ -733,7 +736,7 @@ describe("settle wait for the conditions (issue #1284)", () => {
   // Scoped to this contract: registerPitCrew also registers session-start,
   // whose snapshot resolver is absent here and so writes its own line at 10 s.
   const PROCEEDING = 'Scenario "pit-crew.race-start" proceeding without';
-  const greetings = () => voicePaths().filter((p) => p.endsWith("/race-start-greeting/niklas.mp3"));
+  const greetings = () => voicePaths().filter((p) => p.endsWith("/race-start/time-to-race-01.mp3"));
 
   it("speaks once, with the wetness clause, after a wetness that was unknown at +3 s arrives at +5 s", () => {
     publish(snap({ wetness: null }));
@@ -778,7 +781,7 @@ describe("settle wait for the conditions (issue #1284)", () => {
 
     const played = voicePaths();
 
-    expect(hasClip("/race-start-greeting/driver.mp3")).toBe(true);
+    expect(hasClip("/names/driver.mp3")).toBe(true);
     expect(played.some((p) => p.includes("/session-start/wetness-"))).toBe(false);
     expect(played.at(-1)).toMatch(/[/]numbers-degrees[/]20[.]mp3$/);
   });
@@ -800,7 +803,7 @@ describe("settle wait for the conditions (issue #1284)", () => {
       expect(hasClip(`/numbers-degrees/${droppedFigure}.mp3`)).toBe(false);
       expect(hasClip(`/session-start/${keptIntro}.mp3`)).toBe(true);
       expect(hasClip(`/numbers-degrees/${keptFigure}.mp3`)).toBe(true);
-      expect(hasClip("/race-start-greeting/niklas.mp3")).toBe(true);
+      expect(hasClip("/names/niklas.mp3")).toBe(true);
       expect(hasClip("/session-start/wetness-mostly-dry.mp3")).toBe(true);
       expect(infoMessages()).toContainEqual(expect.stringContaining(`${PROCEEDING} ${logged}`));
     },
@@ -893,7 +896,7 @@ describe("settle wait for the conditions (issue #1284)", () => {
 
     expect(greetings()).toHaveLength(1);
     expect(played[0]).toMatch(/setup-warning[/]race-01[.]mp3$/);
-    expect(played.findIndex((p) => p.endsWith("/race-start-greeting/niklas.mp3"))).toBeGreaterThan(0);
+    expect(played.findIndex((p) => p.endsWith("/race-start/time-to-race-01.mp3"))).toBeGreaterThan(0);
     expect(hasClip("/session-start/wetness-mostly-dry.mp3")).toBe(true);
   });
 
@@ -943,7 +946,7 @@ describe("a cut brief is dropped, never replayed (issue #1681)", () => {
   const HEAVIER_CLIP = `voice/${VOICE}/setup-warning/qualifying-01.mp3`;
   /** Live in the car: what the start-light gantry gate asks of the event's tick. */
   const LIVE_IN_CAR = { IsOnTrack: true, IsReplayPlaying: false };
-  const greetings = () => voicePaths().filter((p) => p.endsWith("/race-start-greeting/niklas.mp3"));
+  const greetings = () => voicePaths().filter((p) => p.endsWith("/race-start/time-to-race-01.mp3"));
   const heard = (clip: string) => voicePaths().filter((p) => p === clip);
 
   /** The two interrupt lines that cut a brief at a start, through the real catalog. */
@@ -1243,9 +1246,10 @@ describe("the bundled script's race-start entry (issue #1065)", () => {
     expect(entry.sequence?.length ?? 0, `${BRIEF_ID}: sequence`).toBeGreaterThan(0);
   });
 
-  it("keeps every clause optional, the grid position a case inside its clause, and the wetness a branch on whether it is known (issue #1284)", () => {
+  it("keeps every clause after the opener optional, the grid position a case inside its clause, and the wetness a branch on whether it is known (issue #1284)", () => {
     expect(SCRIPT.scenarios["pit-crew.race-start"].sequence).toEqual([
-      { optional: ["{{raceStart.greeting}}"] },
+      "pool:race-start/time-to-race",
+      { optional: ["{{driver.name}}"] },
       {
         optional: [
           {
@@ -1274,8 +1278,8 @@ describe("the bundled script's race-start entry (issue #1065)", () => {
     const vocabulary = getScenarioEngine().vocabulary();
 
     expect(refs.vars).toEqual([
+      "driver.name",
       "raceStart.airTempNumber",
-      "raceStart.greeting",
       "raceStart.position",
       "raceStart.trackTempNumber",
       "raceStart.wetness",
@@ -1307,6 +1311,7 @@ describe("the bundled script's race-start entry (issue #1065)", () => {
       "position-intro-worse/currently",
       "race-start/qualifying-put-us-to",
       "race-start/starting-from-pole",
+      "race-start/time-to-race",
       "session-start/air-temp-intro",
       "session-start/track-temp-intro",
       "session-start/wetness-intro",
