@@ -206,6 +206,22 @@ describe("TelemetryDisplay", () => {
       expect(shownValue(key)).toBe("---");
     });
 
+    it("catches a sim that closes while the first image is on its way out", async () => {
+      sim.setVariables({ "telemetry.Speed": "100" });
+      const key = keyAction("key-1");
+      key.setImage.mockImplementationOnce(async () => {
+        sim.state.context = null;
+      });
+
+      await action.onWillAppear({
+        action: key,
+        payload: { settings: { title: "SPEED", template: "{{telemetry.Speed}}" } },
+      } as never);
+      await vi.advanceTimersByTimeAsync(200);
+
+      expect(shownValue(key)).toBe("---");
+    });
+
     it("falls back to --- once the sim's context goes", async () => {
       sim.setVariables({ "telemetry.Speed": "100" });
       const key = await appear(action, "key-1", { template: "Speed: {{telemetry.Speed}}" });

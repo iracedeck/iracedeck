@@ -806,6 +806,8 @@ describe("Chat", () => {
 
     async function appear(id: string, settings: Record<string, unknown>): Promise<void> {
       await action.onWillAppear(fakeEvent(id, { mode: "send-message", ...settings }) as any);
+      // Past the window of the one refresh a key schedules as it appears.
+      await vi.advanceTimersByTimeAsync(100);
     }
 
     /** Decoded image of every telemetry-driven push, in order. */
@@ -854,7 +856,7 @@ describe("Chat", () => {
       await appear("key-1", { keyText: "P{{self.position}}" });
 
       expect(buildTemplateContext).not.toHaveBeenCalled();
-      expect(contextReads).toHaveBeenCalledTimes(1);
+      expect(contextReads).toHaveBeenCalledTimes(2); // the first image, and the refresh after it
     });
 
     it("coalesces a burst of ticks inside one window into a leading and a trailing refresh", async () => {
@@ -884,7 +886,7 @@ describe("Chat", () => {
 
       tick();
 
-      expect(contextReads).toHaveBeenCalledTimes(2);
+      expect(contextReads).toHaveBeenCalledTimes(3);
       expect(action["updateKeyImage"]).not.toHaveBeenCalled();
     });
 
@@ -900,6 +902,20 @@ describe("Chat", () => {
       expect(contextReads).not.toHaveBeenCalled();
       expect(buildTemplateContext).not.toHaveBeenCalled();
       expect(action["updateKeyImage"]).not.toHaveBeenCalled();
+    });
+
+    it("catches a sim that closes while the first image is on its way out (#1736)", async () => {
+      setPosition("3");
+      vi.mocked(action["setKeyImage"]).mockImplementationOnce(async () => {
+        setPosition(null);
+
+        return true;
+      });
+      await appear("key-1", { keyText: "P{{self.position}}" });
+
+      // No tick follows: a closed sim sends none.
+      expect(pushedImages()).toHaveLength(1);
+      expect(pushedImages()[0]).not.toContain("P3");
     });
 
     it("drops a pending refresh when the key disappears", async () => {

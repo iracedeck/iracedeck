@@ -307,14 +307,20 @@ export class Chat extends SimIRacingAction<ChatSettings> {
 
     const contextId = ev.action.id;
 
-    subscribeTemplateRefresh(contextId, () => {
+    const refresh = (): void => {
       const storedSettings = this.activeContexts.get(contextId);
 
       // Keys without templates never schedule a refresh, so they never ask for a context.
       if (storedSettings && hasTemplateVars(storedSettings)) {
         this.iconThrottle.schedule(contextId, () => this.refreshIconFromTelemetry(contextId));
       }
-    });
+    };
+
+    subscribeTemplateRefresh(contextId, refresh);
+    // The signal says nothing at registration, and the values may have changed
+    // while the first image went out: a sim that closed then ticks no more. The
+    // regenerate callback cannot catch that, since it holds the resolved text.
+    refresh();
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<ChatSettings>): Promise<void> {
