@@ -88,7 +88,7 @@ The first review of a PR is always asked for. After that, a fix merges on `@code
 2. The PR changes no file on the list below, anywhere in it, tests aside.
 3. The fix is at most 100 lines, added plus removed, over all files and all rounds since that review, with no binary file. A rebase or a merge of `master` does not count, unless it conflicted.
 4. The CodeRabbit CLI found nothing at this head.
-5. The fix judge called it simple at this head. A fix of nothing but `.md` files outside `.claude/skills/` and `.claude/agents/`, whose frontmatter is configuration, needs no judge.
+5. The fix judge called it simple at this head.
 
 The list, whose PRs get a review after every fix:
 
@@ -100,12 +100,13 @@ The list, whose PRs get a review after every fix:
 
 In this order: fix or decline every finding and answer its thread, commit, push, run `node scripts/fix-evidence.mjs <pr>` from the tree (it runs the CLI and records the result on the head as the status `CodeRabbit CLI`), let the fix judge read the fix and record its answer with `node scripts/fix-evidence.mjs judge <pr> simple|not-simple "<reason>"`, then comment `@coderabbitai approve`. The approval comes last because it makes the `Merge gate` check judge the PR again. Findings of that CLI run are handled like any others and the round starts over; where they are all declined, or any condition fails, ask `@coderabbitai review` instead. An approval by command on a head CodeRabbit has not read counts for nothing else, so never ask for one to get around a review.
 
-**The fix judge** is a fresh read-only agent on `opus`: not the author, and not the judge of declined findings. Its brief is the worktree path, the range of the fix, the findings it answers, and these two questions, to be answered about the change in the code and not about what the findings ask for:
+**The fix judge** is a fresh read-only agent on `opus`: not the author, and not the judge of declined findings. Its brief is the worktree path, the range of the fix, the findings it answers, and these three questions:
 
 1. Does the fix change state, timing or the order of events?
 2. Does it change stored data, or something other packages use?
+3. Does it do more than fix the findings?
 
-Two times no is `simple`. A yes, or a doubt, is `not-simple`, and the PR gets a review. It answers with the word and one line of reason, which the author records as given.
+Three times no is `simple`. A yes, or a doubt, is `not-simple`, and the PR gets a review. It answers with the word and one line of reason, which the author records as given.
 
 The list is `always-review-paths.mjs`, held to this section by its test. Why these five: `docs/superpowers/specs/2026-12-29-issue-2213-skip-second-review.md`.
 

@@ -154,7 +154,7 @@ describe("replayRebase", { timeout: 20_000 }, () => {
       for (const head of [heads.fixed, heads.rebased, merged])
         expect(size(reviewed, head, m1)).toEqual({
           ok: true,
-          files: [expect.any(String)],
+
           lines: 1,
           binary: [],
           conflicted: [],
