@@ -191,7 +191,7 @@ export interface CameraScanOptions {
   /**
    * The call every camera key tap must make first, with the same key
    * (`noteCameraKeyTap`, #1656): its name and the scanned file that exports
-   * it as a function (`shared/car-cycle-focus.ts`), or none to check nothing.
+   * it as a function (`deck-iracing's car-picks/car-cycle-focus.ts`), or none to check nothing.
    * A call counts as the note only when it resolves to that export. See
    * {@link CameraScan.keyTaps} for the rule.
    */

@@ -262,7 +262,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           "deck-iracing/car-picks/car-picks.ts",
         ]),
       );
-      // Every car pick's send is a named send in `shared/car-picks.ts` (#1806),
+      // Every car pick's send is a named send in `car-picks/car-picks.ts` (#1806),
       // inside the waiter through its every use: each action calls it within
       // its own waiter callback. `sendCarNumber` is also the dials' Car # /
       // Position switch, reached through the dial io's `switchToCarNumber`.

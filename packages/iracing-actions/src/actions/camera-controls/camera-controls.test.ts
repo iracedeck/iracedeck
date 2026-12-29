@@ -2516,7 +2516,7 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
   });
 
   // The persisted key strings, and their presence in both key-binding catalog
-  // sections, are covered by `shared/car-cycle-bindings.test.ts`.
+  // sections, are covered by `shared/car-cycle-key-bindings.test.ts`.
 
   it("taps Next Car on a CAR AHEAD press and sends no camera broadcast", async () => {
     const action = newAction();

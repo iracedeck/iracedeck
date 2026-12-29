@@ -100,13 +100,13 @@ The suite's positive controls are `context-event-order-scenarios.test.ts`: it ru
 
 ### Neutral state and commands (#714)
 
-The deck's end of `@iracedeck/sim-contract`, whose `CLAUDE.md` has how an action moves onto it. Setup Traction is the only one so far; an action without a view draws and sends as before.
+The deck's end of `@iracedeck/sim-contract`, whose `CLAUDE.md` has how an action moves onto it. Setup Traction and Replay Control's keys have moved; an action without a view draws and sends as before.
 
 - `sim-state.ts` — the installed `SimStateSource`: `initializeSimState` (throws on a second call), `getSimState()` (`null` with no sim) and `onSimStateChange`, which waits for the source when a key appears before it.
 - `sim-state-wrapper.ts` — `withSimState(handler)`, which puts the state on every event as `ird`. `plugin-runtime`'s `registerActions` makes it the innermost wrapper, so a press that waited for the sim's window gets the state of the moment its handler runs. Typed against every `IDeckActionHandler` member like the other wrappers.
 - `sim-view.ts` — `SimKeyView` and `SimDialView`, what an action declares, and `SimViews`, the one check that decides for every key and dial whether to draw: nothing runs while the values the view read are the same; otherwise the view runs, at most ten times a second, the last change included; and nothing is drawn when the view and the look come out the same. New settings, a plugin-wide setting and a key that has just appeared always draw, and new settings clear what the action remembered.
 - `noted-state.ts` — the reading copy of the state that a view gets. It notes every value read and refuses a read once the view has returned.
-- `sim-commander.ts` — the installed `SimCommander` (`initializeSimCommander`, `getSimCommander`), `createRoutedCommander`, which every sim builds its own from (bindings go through the binding dispatcher, the rest through the sim's senders), and `isAnyBindingMissing`, behind the warning on a key with a view.
+- `sim-commander.ts` — the installed `SimCommander` (`initializeSimCommander`, `getSimCommander`), `createRoutedCommander`, which every sim builds its own from (bindings go through the binding dispatcher, behind the sim's guard where it has one, and the rest through the sim's senders; the progress of a command is the sim's to tell), and `isAnyBindingMissing`, behind the warning on a key with a view.
 - On the base classes: `keyView`, `dialView`, `simState()`, `getViewLocal` and `setViewLocal` on `BaseAction`, `sendIntent` on `ConnectionStateAwareAction`. A view's images pass the same funnels as any other, so the flag overlay, the disconnected look and the deprecation badge need nothing.
 
 ### Icon Assembly (re-exported from `@iracedeck/icon-composer`)

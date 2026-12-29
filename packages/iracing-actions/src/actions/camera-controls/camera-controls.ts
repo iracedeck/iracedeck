@@ -1991,7 +1991,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * at the press: an unset one has nothing to send, so it never replaces a
    * switch waiting behind a jump. It is checked again as the waiter sends,
    * since it can be cleared while the switch waits: then nothing is tapped,
-   * and nothing is noted, as Replay Control's `tapCarCycleBinding` does.
+   * and nothing is noted, as iRacing's commander does for Replay Control's keys.
    */
   private tapCycleBinding(
     settingKey: string,
