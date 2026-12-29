@@ -33,6 +33,7 @@ describe("flag-utils", () => {
       ["red over yellow", Flags.Red | Flags.Yellow, "red"],
       ["black over yellow", Flags.Black | Flags.Yellow, "black"],
       ["yellow over blue", Flags.Yellow | Flags.Blue, "yellow"],
+      ["green, not the blue iRacing sets with it at a start", Flags.Green | Flags.Blue, "green"],
       ["yellow over green", Flags.Yellow | Flags.Green, "yellow"],
     ] as const)("puts %s", (_label, flags, expected) => {
       expect(resolveActiveFlag(flags)).toBe(expected);

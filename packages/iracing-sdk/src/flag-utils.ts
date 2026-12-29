@@ -25,29 +25,24 @@ export const FLAG_DEFINITIONS: ReadonlyArray<{ flag: RaceFlag; check: (flags: nu
 ];
 
 /**
- * The highest-priority flag shown in the session flags bitfield, or `null` when none is.
+ * The flags shown, in priority order. iRacing sets blue together with green at
+ * a race start, where it isn't a real blue: a faster car approaching never has
+ * green beside it. So blue is left out while green is there.
  */
-export function resolveActiveFlag(sessionFlags: number | undefined): RaceFlag | null {
-  if (sessionFlags === undefined) return null;
-
-  return FLAG_DEFINITIONS.find((definition) => definition.check(sessionFlags))?.flag ?? null;
-}
-
-/**
- * How every flag shown in the session flags bitfield looks, in priority order.
- * Blue is suppressed when green is also active — this combination occurs only
- * at race start (rolling/standing start), not mid-race where blue means a
- * faster car is approaching.
- */
-export function resolveAllActiveFlags(sessionFlags: number | undefined): RaceFlagLook[] {
+function shownFlags(sessionFlags: number | undefined): RaceFlag[] {
   if (sessionFlags === undefined) return [];
 
   const shown = FLAG_DEFINITIONS.filter((definition) => definition.check(sessionFlags)).map(({ flag }) => flag);
 
-  // Suppress blue when green is active — green only appears at race start
-  // (rolling start moment), and iRacing sets both Green + Blue bits together.
-  // Mid-race blue (faster car approaching) never has green set.
-  const flags = shown.includes("green") ? shown.filter((flag) => flag !== "blue") : shown;
+  return shown.includes("green") ? shown.filter((flag) => flag !== "blue") : shown;
+}
 
-  return flags.map((flag) => RACE_FLAG_LOOKS[flag]);
+/** The highest-priority flag shown in the session flags bitfield, or `null` when none is. */
+export function resolveActiveFlag(sessionFlags: number | undefined): RaceFlag | null {
+  return shownFlags(sessionFlags)[0] ?? null;
+}
+
+/** How every flag shown in the session flags bitfield looks, in priority order. */
+export function resolveAllActiveFlags(sessionFlags: number | undefined): RaceFlagLook[] {
+  return shownFlags(sessionFlags).map((flag) => RACE_FLAG_LOOKS[flag]);
 }
