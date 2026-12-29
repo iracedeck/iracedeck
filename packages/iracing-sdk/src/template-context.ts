@@ -13,10 +13,13 @@
  * all telemetry and the whole session YAML.
  */
 import {
+  formatScalarLeaf,
+  type LeafEntry,
+  namespacedContext,
   type TemplateContext,
   templateContextFromMaps,
-  type TemplateLookup,
   type TemplateValue,
+  walkingNamespace,
 } from "@iracedeck/template-engine";
 
 import { extractQualifyResults } from "./grid-utils.js";
@@ -44,11 +47,6 @@ export interface FieldMaps {
   display: Record<string, string>;
   raw: Record<string, TemplateValue>;
 }
-
-const NOT_FOUND: TemplateLookup = Object.freeze({ found: false });
-
-/** A namespace with no keys: every path in it is absent. */
-const EMPTY_NAMESPACE = templateContextFromMaps({});
 
 /**
  * Raw driver field values — numeric fields stay numbers until display formatting.
@@ -150,99 +148,26 @@ const BOOLEAN_INT_FIELDS = new Set([
   "PlayerCarInPitStall",
 ]);
 
-/** One telemetry or session-info leaf, formatted for both kinds of placeholder. */
-interface LeafEntry {
-  display: string;
-  raw: TemplateLookup;
-}
-
 /**
  * @internal Exported for testing
  *
- * The per-leaf rule for `telemetry.*` and `sessionInfo.*`: display-formatted
- * string (floats rounded to 2 decimals, booleans and known boolean-semantic
- * integers as Yes/No) and full-precision raw value (numbers stay numbers —
- * including BOOLEAN_INT_FIELDS, which stay 0/1 — booleans stay booleans, strings
- * stay strings). `key` is the leaf's own segment. Returns undefined for what is
- * not a leaf: arrays, objects, null and undefined.
+ * The per-leaf rule for `telemetry.*` and `sessionInfo.*`: the engine's
+ * {@link formatScalarLeaf}, except that a known boolean-semantic integer shows
+ * as Yes or No. Its raw value stays 0/1. `key` is the leaf's own segment.
  *
  * This is the rule the pre-#1339 `flattenContext` applied while flattening the
  * whole object; the reference copy of that flatten in
  * `template-context-reference.test-helper.ts` is what the equivalence test
- * holds it to.
- */
-export function formatLeaf(key: string, value: unknown): LeafEntry | undefined {
-  if (value === null || value === undefined || typeof value === "object") return undefined;
-
-  if (typeof value === "boolean") {
-    return { display: value ? "Yes" : "No", raw: { found: true, value } };
-  }
-
-  if (typeof value === "number") {
-    let display: string;
-
-    if (BOOLEAN_INT_FIELDS.has(key) && (value === 0 || value === 1)) {
-      display = value === 1 ? "Yes" : "No";
-    } else {
-      display = Number.isInteger(value) ? String(value) : value.toFixed(2);
-    }
-
-    return { display, raw: { found: true, value } };
-  }
-
-  if (typeof value === "string") {
-    return { display: value, raw: { found: true, value } };
-  }
-
-  // Exotic primitive (e.g. bigint): display only — not a valid expression value.
-  return { display: String(value), raw: NOT_FOUND };
-}
-
-/**
- * Walks `root` along a dot-separated path and formats the leaf it ends at.
- *
- * Mirrors what flattening the whole object used to expose, one path at a time:
- * every step must be an own key (so prototype names are absent), a path through
- * or ending at an array is absent, and one ending at an object, null or undefined
- * is absent. `excludePrefix` is checked against EVERY segment, not only the
- * first, because the flatten skipped matching keys at every depth.
- *
- * Splitting on "." assumes no key in the source contains a dot — the flatten
- * would have produced such a key as one path segment the walk cannot address.
- * None does: iRacing's telemetry names are identifiers, and a scan of 91
+ * holds it to. Walking a path assumes no key in the source contains a dot, and
+ * none does: iRacing's telemetry names are identifiers, and a scan of 91
  * captured session-info documents (198k keys) found no key with a dot (#1339).
  */
-function leafAt(root: object, path: string, excludePrefix?: string): LeafEntry | undefined {
-  let current: object = root;
-  let start = 0;
-
-  for (;;) {
-    const dot = path.indexOf(".", start);
-    const key = dot < 0 ? path.slice(start) : path.slice(start, dot);
-
-    if (excludePrefix && key.startsWith(excludePrefix)) return undefined;
-
-    if (!Object.hasOwn(current, key)) return undefined;
-
-    const value = (current as Record<string, unknown>)[key];
-
-    if (dot < 0) return formatLeaf(key, value);
-
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
-
-    current = value;
-    start = dot + 1;
+export function formatLeaf(key: string, value: unknown): LeafEntry | undefined {
+  if (BOOLEAN_INT_FIELDS.has(key) && (value === 0 || value === 1)) {
+    return { display: value === 1 ? "Yes" : "No", raw: { found: true, value } };
   }
-}
 
-/** A namespace answered by walking a source object per lookup — no flatten, no memo. */
-function walkingNamespace(root: object | null, excludePrefix?: string): TemplateContext {
-  if (!root) return EMPTY_NAMESPACE;
-
-  return {
-    display: (path) => leafAt(root, path, excludePrefix)?.display,
-    raw: (path) => leafAt(root, path, excludePrefix)?.raw ?? NOT_FOUND,
-  };
+  return formatScalarLeaf(value);
 }
 
 /**
@@ -538,9 +463,12 @@ export const namespaceBuilders = {
   },
   // `telemetry.CarIdx*` stays out, as it always has: per-car arrays are not template values.
   telemetry: (s: NamespaceSources): TemplateContext =>
-    walkingNamespace(s.telemetry as Record<string, unknown> | null, "CarIdx"),
-  sessionInfo: (s: NamespaceSources): TemplateContext => walkingNamespace(s.sessionInfo as object | null),
+    walkingNamespace(s.telemetry, { skipKey: (key) => key.startsWith("CarIdx"), formatLeaf }),
+  sessionInfo: (s: NamespaceSources): TemplateContext => walkingNamespace(s.sessionInfo, { formatLeaf }),
 };
+
+/** The first path segments iRacing's context answers: every namespace there is a builder for. */
+export const IRACING_TEMPLATE_NAMESPACES: readonly string[] = Object.freeze(Object.keys(namespaceBuilders));
 
 type NamespaceName = keyof typeof namespaceBuilders;
 
@@ -570,27 +498,14 @@ export function buildTemplateContextFromData(
   };
   const built: Partial<Record<NamespaceName, TemplateContext>> = {};
 
-  /** The namespace a path's first segment names, built on first use; undefined when there is none. */
-  function namespaceOf(name: string): TemplateContext | undefined {
+  // Each namespace is built on its first lookup and kept for the context's life.
+  return namespacedContext((name) => {
     if (!Object.hasOwn(namespaceBuilders, name)) return undefined;
 
     const key = name as NamespaceName;
 
     return (built[key] ??= namespaceBuilders[key](sources));
-  }
-
-  return {
-    display: (path) => {
-      const dot = path.indexOf(".");
-
-      return dot < 0 ? undefined : namespaceOf(path.slice(0, dot))?.display(path.slice(dot + 1));
-    },
-    raw: (path) => {
-      const dot = path.indexOf(".");
-
-      return (dot < 0 ? undefined : namespaceOf(path.slice(0, dot))?.raw(path.slice(dot + 1))) ?? NOT_FOUND;
-    },
-  };
+  });
 }
 
 /**

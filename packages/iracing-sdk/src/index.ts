@@ -108,6 +108,7 @@ export {
 export {
   buildTemplateContext,
   buildTemplateContextFromData,
+  IRACING_TEMPLATE_NAMESPACES,
   splitDriverName,
   findNearestDriverOnTrack,
   findDriverByRacePosition,
