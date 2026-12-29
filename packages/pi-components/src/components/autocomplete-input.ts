@@ -58,8 +58,12 @@ function injectStyle(): void {
       padding: 0 4px; flex-shrink: 0; line-height: ${SDPI_THEME.height};
     }
     ird-autocomplete .ird-ac-arrow {
-      color: ${SDPI_THEME.text}; font-size: 10px; padding: 0 6px; flex-shrink: 0; cursor: default;
-      line-height: ${SDPI_THEME.height};
+      display: flex; align-items: center; height: ${SDPI_THEME.height}; padding: 0 5px; flex-shrink: 0; cursor: default;
+    }
+    /* The chevron the browser draws on the dropdowns beside this field. */
+    ird-autocomplete .ird-ac-arrow::before {
+      content: ""; width: 5px; height: 5px; margin-top: -3px; transform: rotate(45deg);
+      border-right: 2px solid ${SDPI_THEME.text}; border-bottom: 2px solid ${SDPI_THEME.text};
     }
     ird-autocomplete .ird-ac-panel {
       position: fixed; z-index: 1001; box-sizing: border-box; overflow-y: auto;
@@ -218,7 +222,6 @@ class AutocompleteInput extends HTMLElement {
 
     this.arrow = document.createElement("span");
     this.arrow.className = "ird-ac-arrow";
-    this.arrow.textContent = "▼";
     this.arrow.setAttribute("aria-hidden", "true");
 
     this.append(this.input, this.clearBtn, this.arrow, this.panel);
