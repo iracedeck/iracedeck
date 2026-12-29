@@ -138,7 +138,6 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/setup-hybrid/setup-hybrid-dial-surface.ts",
   "packages/iracing-actions/src/actions/setup-hybrid/setup-hybrid.ts",
   "packages/iracing-actions/src/actions/telemetry-control/telemetry-control.ts",
-  "packages/iracing-actions/src/actions/telemetry-display/telemetry-display.ts",
   "packages/iracing-actions/src/actions/tire-service/tire-service.ts",
   "packages/iracing-actions/src/actions/toggle-ui-elements/toggle-ui-elements.ts",
   "packages/iracing-actions/src/actions/view-adjustment/view-adjustment-dial-surface.ts",
@@ -155,6 +154,7 @@ export const EXISTING = [
 export const LEFT = [
   "packages/iracing-actions/src/actions/setup-traction/setup-traction-dial-surface.ts",
   "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts",
+  "packages/iracing-actions/src/actions/telemetry-display/telemetry-display.ts",
   "packages/iracing-actions/src/shared/adjust-styles.ts",
   "packages/iracing-actions/src/shared/car-cycle-focus.ts",
   "packages/iracing-actions/src/shared/car-picks.ts",

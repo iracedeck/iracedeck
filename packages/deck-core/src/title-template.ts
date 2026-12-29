@@ -2,14 +2,16 @@
  * Title Template Resolution (issue #899)
  *
  * Resolves Mustache template placeholders ({{variable}} and {{= expression }})
- * in user-entered key title text through the sim connection — against the same
- * context Telemetry Display values use.
+ * in user-entered key title text, against the same combined context Telemetry
+ * Display values use (#1736).
  *
  * Lives in deck-core (not @iracedeck/icon-composer) so the icon assembly
  * package stays zero-dependency: title text is resolved before it flows into
  * resolveTitleSettings/assembleIcon.
  */
-import { getSimConnection } from "./sim-connection.js";
+import { resolveTemplate } from "@iracedeck/template-engine";
+
+import { getTemplateContext } from "./template-context.js";
 
 /**
  * True when user-entered title text contains a template placeholder.
@@ -20,22 +22,18 @@ export function titleHasTemplate(text: string | undefined): boolean {
 }
 
 /**
- * Resolves {{…}} placeholders in user-entered title text through the sim
- * connection (#899, #1351). Text without `{{` is returned without consulting
- * the connection. With no sim connection yet, and if the connection throws,
- * the text is returned as the user typed it — there is no template engine
- * without a sim.
+ * Resolves {{…}} placeholders in user-entered title text (#899). Text without
+ * `{{` is returned as it is. With no sim connected the sim's variables render
+ * empty, and an expression with a syntax error stays as typed.
  *
- * Never throws: `BaseAction`'s title tick runs inside the sim's subscriber
- * fan-out every frame. The connection isolates a subscriber's throw (see
- * `SimConnection.subscribe`), but a throw here would still cost that key the
- * rest of its tick, every frame.
+ * Never throws: `BaseAction`'s title tick would lose the rest of that key's
+ * work. Nothing below is known to throw; if it does, the text stays as typed.
  */
 export function resolveTitleTemplate(text: string): string {
   if (!text.includes("{{")) return text;
 
   try {
-    return getSimConnection().resolveTitleTemplate(text);
+    return resolveTemplate(text, getTemplateContext());
   } catch {
     return text;
   }

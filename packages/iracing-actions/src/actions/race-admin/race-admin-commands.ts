@@ -3,7 +3,9 @@
  *
  * Pure functions for constructing admin chat command strings.
  */
-import { buildTemplateContext, resolveTemplate, type SDKController } from "@iracedeck/iracing-sdk";
+import { getTemplateContext } from "@iracedeck/deck-core";
+import { buildTemplateContext, type SDKController } from "@iracedeck/iracing-sdk";
+import { resolveTemplate } from "@iracedeck/template-engine";
 
 import { RACE_ADMIN_MODE_META, type RaceAdminMode, type RaceAdminModeMeta } from "./race-admin-modes.js";
 
@@ -168,9 +170,9 @@ export function buildAdminCommand(
       // Collapse newlines to spaces (chat is single-line)
       let message = rawMessage.replace(/\r?\n/g, " ").replace(/\s{2,}/g, " ");
 
-      // Resolve mustache templates
+      // Resolve mustache templates, the sim's part as of the press
       if (message.includes("{{")) {
-        const context = buildTemplateContext(sdkController);
+        const context = getTemplateContext(buildTemplateContext(sdkController));
         message = resolveTemplate(message, context);
       }
 

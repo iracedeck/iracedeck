@@ -1,0 +1,28 @@
+{
+  "name": "@iracedeck/template-engine",
+  "version": "3.13.0-dev.0",
+  "description": "The template engine behind {{variable}} and {{= expression }}: the evaluator, the resolver and the contexts they read. Knows no sim. Zero dependencies.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rimraf dist",
+    "test": "node ../../scripts/test-package.mjs",
+    "test:watch": "node ../../scripts/test-package.mjs --watch"
+  },
+  "devDependencies": {
+    "@tsconfig/node22": "22.0.7",
+    "@types/node": "26.6.11",
+    "rimraf": "6.1.4",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

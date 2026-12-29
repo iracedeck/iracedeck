@@ -17,8 +17,8 @@ import {
   initializeBindingDispatcher,
   initializeSimConnection,
   isSimAbsent,
-  type SimConnection,
 } from "@iracedeck/deck-core";
+import { createFakeSimConnection, type FakeSimConnection } from "@iracedeck/deck-core/testing";
 import { applyDisconnectedLook } from "@iracedeck/icon-composer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,28 +53,6 @@ vi.mock("../../audio/feature-gates.js", () => ({
 
 vi.mock("../../audio/volume-tick.js", () => ({ tickIRacingVolumeStep: vi.fn() }));
 
-/** A sim connection whose ticks the test sends: disconnected from the start. */
-function createDisconnectedSim(): { connection: SimConnection; tick: () => void } {
-  const subscribers = new Map<string, (isConnected: boolean) => void>();
-
-  return {
-    connection: {
-      isConnected: () => false,
-      subscribe: (id, onTick) => {
-        subscribers.set(id, onTick);
-      },
-      unsubscribe: (id) => {
-        subscribers.delete(id);
-      },
-      activeFlags: () => [],
-      resolveTitleTemplate: (text) => text,
-    },
-    tick: () => {
-      for (const onTick of [...subscribers.values()]) onTick(false);
-    },
-  };
-}
-
 function keyAction(id: string) {
   return {
     id,
@@ -105,7 +83,7 @@ function lastImage(action: KeyAction): string {
 }
 
 describe("Audio Controls and the disconnected look (#1599)", () => {
-  let sim: ReturnType<typeof createDisconnectedSim>;
+  let sim: FakeSimConnection;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -113,7 +91,7 @@ describe("Audio Controls and the disconnected look (#1599)", () => {
     _resetSimConnection();
     _resetBindingDispatcher();
     initializeBindingDispatcher();
-    sim = createDisconnectedSim();
+    sim = createFakeSimConnection({ connected: false });
     initializeSimConnection(sim.connection, { absentDelayMs: ABSENT_DELAY_MS });
   });
 
