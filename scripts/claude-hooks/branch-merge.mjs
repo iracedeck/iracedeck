@@ -32,10 +32,16 @@ const shortName = (branch) => (isReleaseBranch(branch) ? branch.slice(RELEASE_PR
 export const syncBranchFor = (releaseBranch, source = MAIN_BRANCH) =>
   `${SYNC_PREFIX}${shortName(source)}-into-${shortName(releaseBranch)}`;
 
-/** Whether `head` is {@link syncBranchFor}'s branch for `releaseBranch`, whatever its source. */
+/** A release branch's name behind its prefix, `3.12`. */
+const RELEASE_NAME = /^\d+\.\d+$/;
+
+/** Whether `head` is {@link syncBranchFor}'s branch for `releaseBranch`, its source `master` or another release. */
 function isSyncBranchFor(head, releaseBranch) {
-  const end = `-into-${shortName(releaseBranch)}`;
-  return isSyncBranch(head) && head.endsWith(end) && head.length > SYNC_PREFIX.length + end.length;
+  const target = shortName(releaseBranch);
+  const end = `-into-${target}`;
+  if (!isSyncBranch(head) || !head.endsWith(end)) return false;
+  const source = head.slice(SYNC_PREFIX.length, -end.length);
+  return source === MAIN_BRANCH || (RELEASE_NAME.test(source) && source !== target);
 }
 
 /**

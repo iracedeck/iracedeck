@@ -16,7 +16,7 @@ import {
 import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSimEventsIracing, initializeSimEventsIracing } from "./translator.js";
+import { _resetSimEventsIracing, initializeSimEventsIracing, isPlayerSessionOver } from "./translator.js";
 
 const TRACK_M = 6210;
 const DT = 0.25;
@@ -27,8 +27,8 @@ type Harness = {
   drive: (from: number, to: number, extra?: Partial<TelemetryData>) => void;
 };
 
-/** The player at 30 m/s, 900 m or so before Bathurst's Hell Corner, where car 1 stands. */
-function start(sessionType = "Race"): Harness {
+/** The player at 30 m/s, by default 900 m or so before Bathurst's Hell Corner, where car 1 stands. */
+function start(sessionType = "Race", { player = 5.9, stopped = 6.05 } = {}): Harness {
   const subscribers = new Map<string, TelemetryCallback>();
   const sessionInfo = {
     SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: sessionType }] },
@@ -59,7 +59,7 @@ function start(sessionType = "Race"): Harness {
     published,
     drive: (from, to, extra = {}) => {
       for (let t = from; t < to; t += DT) {
-        const pos = [5.9 + (30 * t) / TRACK_M, 6.05];
+        const pos = [player + (30 * t) / TRACK_M, stopped];
         const telemetry = {
           SessionTime: 1000 + t,
           SessionNum: 0,
@@ -139,6 +139,42 @@ describe("incidentAhead.raised through handleTick (issue #1978)", () => {
     drive(0, 16, { SessionFlags: Flags.Caution | Flags.CautionWaving });
 
     expect(published).toEqual([]);
+  });
+
+  describe("after the leader's finish (issue #2114)", () => {
+    const chequered = { SessionState: SessionState.Checkered, SessionFlags: Flags.Checkered };
+
+    it("is still published in a race, before the line", () => {
+      const { drive, published } = start("Race", { player: 5.7, stopped: 5.85 });
+
+      drive(0, 6);
+      expect(published).toHaveLength(0);
+      drive(6, 16, chequered);
+      expect(published).toMatchObject([{ carIdx: 1 }]);
+      expect(isPlayerSessionOver()).toBe(false);
+    });
+
+    it("is not published for a car past the line, nor once the player has crossed it", () => {
+      const { drive, published } = start("Race", { player: 5.95, stopped: 6.13 });
+
+      // Over the line after some 10 s, and in range of the car both before and after.
+      drive(0, 1);
+      drive(1, 24, chequered);
+      expect(published).toEqual([]);
+      expect(isPlayerSessionOver()).toBe(true);
+    });
+
+    it.each([
+      ["in the cool-down", "Race", SessionState.CoolDown],
+      ["at the end of a practice", "Practice", SessionState.Checkered],
+    ])("is not published %s", (_when, sessionType, state) => {
+      const { drive, published } = start(sessionType, { player: 5.7, stopped: 5.85 });
+
+      drive(0, 6);
+      drive(6, 16, { SessionState: state, SessionFlags: Flags.Checkered });
+      expect(published).toEqual([]);
+      expect(isPlayerSessionOver()).toBe(true);
+    });
   });
 
   it("is not published in a replay, nor a second time after a replay glance", () => {

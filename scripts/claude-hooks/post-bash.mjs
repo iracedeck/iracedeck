@@ -160,11 +160,14 @@ if (typeof raw === "string") {
 
 /**
  * Whether the PR changes specs alone, whose push starts none of the CI workflows
- * (their `paths-ignore`). gh lists a PR's first files only, so a longer list is a no.
+ * (their `paths-ignore`). gh lists a PR's first files only, so a longer list is a no,
+ * and so is a renamed file, whose old path gh does not give.
  */
 function bringsOnlySpecs({ files, changedFiles }) {
   if (!files?.length || files.length !== changedFiles) return false;
-  return files.every(({ path: file }) => file.startsWith(SPEC_DIR) && file.endsWith(".md"));
+  return files.every(
+    ({ path: file, changeType }) => changeType !== "RENAMED" && file.startsWith(SPEC_DIR) && file.endsWith(".md"),
+  );
 }
 
 /**

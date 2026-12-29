@@ -186,6 +186,9 @@ export function buildPitCrewDeps(
     // Whether the player is in the pit lane (#1926), the translator's one rule
     // for it, which every position line's pit-road check asks.
     getPlayerInPitLane: () => sim.isPlayerInPitLane(),
+    // Whether the session is over for the player (#2114), which the incident
+    // ahead call's speak gate asks.
+    getPlayerSessionOver: () => sim.isPlayerSessionOver(),
     // Whether the player is in its pit stall (#1742), which the pit limiter's
     // missing-limiter speak gate asks.
     getPlayerInPitStall: () => sim.isPlayerInPitStall(),

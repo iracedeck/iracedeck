@@ -1712,11 +1712,34 @@ export type IncidentAheadState = {
   notBefore: number | null;
   /** `SessionTime` of the last tick, to see a gap by; `null` before the first. */
   lastTickAt: number | null;
+  /** The player's own finish, kept through the silent phases that forget the rest (issue #2114). */
+  finish: IncidentAheadFinish;
+};
+
+/** Whether the player has crossed the line under the chequered flag, and what a crossing is seen by. */
+export type IncidentAheadFinish = {
+  over: boolean;
+  /** Whether the session was chequered at the last tick. */
+  chequered: boolean;
+  /** The player's lap fraction at the last tick; `null` when it could not be read. */
+  playerPct: number | null;
+  /** The player's `LapCompleted` at the last tick; `null` when it could not be read. */
+  lap: number | null;
+  /** `SessionTime` of the last tick; `null` before the first. */
+  at: number | null;
 };
 
 /** Nothing seen yet (issue #1978): the initial state. */
 export function createIncidentAheadState(): IncidentAheadState {
-  return { slow: {}, used: {}, places: [], calledCorners: [], notBefore: null, lastTickAt: null };
+  return {
+    slow: {},
+    used: {},
+    places: [],
+    calledCorners: [],
+    notBefore: null,
+    lastTickAt: null,
+    finish: { over: false, chequered: false, playerPct: null, lap: null, at: null },
+  };
 }
 
 /**

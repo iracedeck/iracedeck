@@ -9,6 +9,46 @@ import ChangelogLeadIn from "../../components/ChangelogLeadIn.astro";
 
 Release notes for each version of iRaceDeck. The newest release is listed first. For installation help, see the [installation guide](/docs/getting-started/installation/); to grab the latest build, head to the [downloads page](/downloads/).
 
+## 3.12.0
+
+_2026-12-29_
+
+**Features**
+
+- The **Race Engineer** now warns you when a car of a faster class is catching you in a multiclass session: that it is coming, how many cars are in between, and a last call when it is right behind you. You choose about how early the first call comes. Turn it on or off under Race Engineer Callouts → Traffic. See [Faster class approaching](/docs/actions/audio-voice/pit-crew/#faster-class-approaching).
+- In a race, the **Race Engineer** now tells you about the driver of a car that comes within four seconds of you: their license, safety rating and iRating, with a warning when the safety rating is below 1.95. You hear about the same car again only after it has been more than 30 seconds away, or when another driver takes it over. In a multiclass race, cars of another class are only announced ahead of you, while you are catching them. Choose what you hear under Race Engineer Callouts → Closing Cars. See [Closing cars](/docs/actions/audio-voice/pit-crew/#closing-cars-races).
+- The Race Engineer now warns you when a car has crashed or stopped on the road ahead, before the yellow flag is shown, and names the corner: *"Seems there's an incident in Eau Rouge."* Turn it off with **Incident ahead** under **Race Engineer Callouts**. See [Incident ahead](/docs/actions/audio-voice/pit-crew/#incident-ahead).
+- iRaceDeck now remembers your fuel use for each car and track, so the [fuel displays](/docs/actions/display-session/session-info/#fuel) and the Race Engineer's fuel countdown work from your first lap. Parade, cool-down and qualifying laps no longer count toward the average.
+- In a race that ends on laps, the **Race Engineer** now calls the laps to go at the marks you choose, from 400 down to 2. 10 and 5 are on by default, and the rest are under **Race Distance** in the Settings window. They replace the old **Ten to go** and **Five to go** calls, which played only when iRacing raised its own flag; if you had switched those off, switch the new ones off too. See [Pit Crew](/docs/actions/audio-voice/pit-crew/#laps-to-go-races).
+- In a race that ends on time, the **Race Engineer** now calls the time to go: every full hour, and the marks you choose from 50 down to 5 minutes. Every full hour, 30, 10 and 5 minutes are on by default, and all of them are under **Race Distance** in the Settings window. See [Pit Crew](/docs/actions/audio-voice/pit-crew/#time-to-go-races).
+- The **Race Engineer** now tells you when the race is about half done and how many laps or how much time is left. It is on by default, under **Race Distance** in the Settings window. See [Pit Crew](/docs/actions/audio-voice/pit-crew/#halfway-races).
+- **Replay Markers** can now add a marker by itself at your own incidents, five seconds before each one: choose 1x, 2x or 4x and up under **Incident markers** in the Settings window (off by default). The keys also show what kind of marker a press goes to: an incident, with its count, or one added by hand. The dial shows the same for the marker you are watching. See [Replay Markers](/docs/actions/view-camera/replay-markers/#markers-at-your-own-incidents).
+- You can now choose which Stream Decks switch profile automatically: turn a deck off under **Automatically switch to profile** in the Settings window, and iRaceDeck leaves it on its own profile and no longer brings up the prompt to install one there. See [Stream Deck Profiles](/docs/features/stream-deck-profiles/#switching-automatically-by-session-type).
+- **Pit Quick Actions** has a new **Pit Summary** mode that shows and hides iRacing's pit summary, the box with your stop estimate, service progress, tires and fuel, once you have set the same key for it in iRacing and in iRaceDeck (see [Pit Quick Actions](/docs/actions/pit-service/pit-quick-actions/)).
+
+**Improvements**
+
+- The **gap callouts** now name the car by its number, "We're gaining on car forty-two." instead of "We're gaining on the car ahead.", so you know which car is meant in traffic and in multi-class races. See [Gap callouts](/docs/actions/audio-voice/pit-crew/#gap-callouts-car-ahead--car-behind).
+- The Settings window has a new **Cameras** tab, where the remembered camera groups now live: sort them by name or by when they were last seen, and remove every group not seen for a chosen time, or all of them, in one confirmed step. The groups of the session you are in always stay, and no key changes. See [Cameras](/docs/getting-started/settings/#cameras).
+- **Auto Group on Car Change** now changes the camera group without a wait of its own, in a single cut with the car when you pick a car by number or position or jump to your own car, and as soon as iRacing shows the new car after any other car change; see [Camera Controls](/docs/actions/view-camera/camera-focus/#auto-group-on-car-change) for how it works in a replay.
+- On ovals the Race Engineer now says "pit" instead of "box" in the fuel calls, such as *"Pit this lap for fuel."*; road courses keep "box". The **Box this lap** checkbox is now called **Pit this lap (box)**. See [Laps of fuel left](/docs/actions/audio-voice/pit-crew/#laps-of-fuel-left).
+- The camera group lists in the [Camera Controls](/docs/actions/view-camera/camera-focus/) settings now dim the standard groups the loaded camera file doesn't have, such as **TV Static** where the file renames it, and you can still tick them for other tracks.
+- The **Replay** and **Chat** settings are now on the **General** tab of the Settings window, and the Delays tab is gone. Your settings are unchanged. See [Settings](/docs/getting-started/settings/#general).
+- If you share usage data, a race's anonymous session note now says how many of your stops took fuel, how many changed tires, and roughly how many 1x, 2x and 4x incidents you had. The daily summary no longer counts callouts caused by your incidents and pit stops. See [Privacy](/privacy/).
+
+**Bug Fixes**
+
+- The **Race Engineer** no longer reads out your pit service, reminds you of the pit limit or says that a rival is pitting every time a car drives the racing line through the pit approach zone, as happened every lap at Oran Park. A call about a rival now waits until that car crosses the pit road line or has driven 100 metres into the zone, so it comes a moment later than before, and is not made for a car you have just passed. Your own pit entry calls still come as you reach the zone, and wait in the same way only at a track where cars have been seen cutting through it, so you may hear them once by mistake there. See [Pit Crew](/docs/actions/audio-voice/pit-crew/#pit-service-readback).
+- An out-of-date **Settings** window or key settings page can no longer switch back a setting you changed somewhere else, such as **Share usage data**.
+- The **Race Engineer** now gets the places right when cars in the pits and you swap places more than once: he stays quiet until you are past the pit lane, then says the real difference once, instead of miscounting it or saying *"Don't give up positions like that."* for a place you never heard you had. A real pass right after cars from the pits got by you is no longer missed. See [Overtakes](/docs/actions/audio-voice/pit-crew/#overtakes-gained--lost-during-a-race).
+- At a multi-class **rolling start** with a pace car for each class, the **Race Engineer** now follows your own class's pace car, so *"Pace car's rolling"*, **Green held** and who to follow no longer go by the first class's, and the other pace cars no longer count as traffic. See [Rolling Start](/docs/actions/audio-voice/pit-crew/#rolling-start).
+- The **Race Engineer** no longer calls out fuel on your final lap when you cross the line within a few seconds of the white flag.
+- When iRacing switches autofuel on as you come into the pits, the engineer now still says so when a long pit service readback is playing, instead of often dropping the line and leaving you with the old fuel plan. See [Pit Crew](/docs/actions/audio-voice/pit-crew/).
+- When a **Race Engineer** "Yellow cleared" call has had to wait for another line, the flags are now checked again before it starts, and it is skipped if a yellow is out again.
+- **Race Engineer** lines put together from several recordings, such as lap times and car numbers, no longer have a short gap and a faint tick between some of the words.
+- **Reset my ID** is now saved the moment you press it, so a crash right afterwards can no longer bring the old ID back. See [Privacy](/privacy/).
+- **See exactly what's sent** now always names this computer's IDs, also after you turn sharing off, so you can ask for a copy of your data. See [Privacy](/privacy/).
+
 ## 3.11.0
 
 _2026-12-24_
