@@ -107,7 +107,7 @@ The first review of a PR is always asked for. After that, a fix merges on `@code
 2. The PR changes no file on the list below, anywhere in it, tests aside.
 3. The fix is at most 100 lines, added plus removed, over all files and all rounds since that review, with no binary file. A rebase or a merge of `master` does not count, unless it conflicted.
 4. The CodeRabbit CLI found nothing at this head.
-5. The fix judge called it simple at this head. A fix of nothing but `.md` and `.mdx` files needs no judge.
+5. The fix judge called it simple at this head. A fix of nothing but `.md` files outside `.claude/skills/` and `.claude/agents/`, whose frontmatter is configuration, needs no judge.
 
 The list, whose PRs get a review after every fix:
 

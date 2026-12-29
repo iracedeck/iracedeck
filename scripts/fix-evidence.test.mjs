@@ -25,6 +25,9 @@ describe("readRun", () => {
   it("gives the findings of a run that finished and read every file", () => {
     expect(readRun(out(complete({ findings: 2 })), ["a.ts"])).toEqual({ findings: 2 });
   });
+  it("does not miss a binary, which it names apart", () => {
+    expect(readRun(out(complete({ excludedBinaryFiles: ["x.png"] })), ["a.ts", "x.png"])).toEqual({ findings: 0 });
+  });
   it("counts the findings it could not verify", () => {
     expect(readRun(out(complete({ unverifiedFindings: 2 })), ["a.ts"])).toEqual({ findings: 2 });
   });
@@ -41,7 +44,14 @@ describe("readRun", () => {
 });
 
 /** Runs the script on a tree at the PR's head with `a.ts` in the fix; the options break one thing. */
-async function record({ pr = {}, git = {}, result = out(complete()), argv = ["7"], posted = { ok: true } } = {}) {
+async function record({
+  pr = {},
+  git = {},
+  result = out(complete()),
+  argv = ["7"],
+  posted = { ok: true },
+  moved = false,
+} = {}) {
   const posts = [];
   const ranges = [];
   const answers = {
@@ -64,7 +74,11 @@ async function record({ pr = {}, git = {}, result = out(complete()), argv = ["7"
       ...pr,
     }),
     git: ([name]) =>
-      answers[name] === undefined ? { ok: false, out: "", err: "no" } : { ok: true, out: answers[name], err: "" },
+      name === "rev-parse" && ranges.length && moved
+        ? { ok: true, out: READ, err: "" }
+        : answers[name] === undefined
+          ? { ok: false, out: "", err: "no" }
+          : { ok: true, out: answers[name], err: "" },
     review: (range) => (ranges.push(range), result),
     post: (...args) => (posts.push(args), { out: "", err: "refused", ...posted }),
   });
@@ -125,13 +139,14 @@ describe("fixEvidence", () => {
       posts: [status("simple: one text", "Fix judge")],
       ranges: [],
     });
-    const { code, posts } = await record({ argv: ["judge", "7", "not-simple", "x".repeat(200)] });
+    const { code, posts } = await record({ argv: ["judge", "7", "not-simple", `🏁${"x".repeat(200)}`] });
     expect(code).toBe(1);
-    expect(posts[0][1].description).toBe(`not-simple: ${"x".repeat(128)}`);
+    expect(posts[0][1].description).toBe(`not-simple: ?${"x".repeat(127)}`);
   });
 
   it("records nothing for a run that does not count, and fails where GitHub refuses the status", async () => {
     expect(await record({ result: { ok: false, out: "" } })).toMatchObject({ code: 2, posts: [] });
+    expect(await record({ moved: true })).toMatchObject({ code: 2, posts: [] });
     expect(await record({ posted: { ok: false } })).toMatchObject({ code: 2 });
   });
 });
