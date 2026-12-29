@@ -1,7 +1,7 @@
 /**
  * When a car about to be beside the player in a race is offered to the driver
  * (issue #1199, epic #1973): the nearest car on each side, once it is within
- * two seconds on the road. Any lap, and any class.
+ * four seconds on the road. Any lap, and any class.
  *
  * **It measures nothing.** Which car is nearest, how far it is, its approach
  * and its class come from `stepRoadCars` in the same step. What is kept is
@@ -19,8 +19,8 @@ import { GAP_STABLE_SECONDS, resetGapStability, stepGapStability } from "./gap-s
 import { isRacingSpreadOut, type RaceMoment } from "./race-moment.js";
 import type { RoadCar, RoadCars } from "./road-cars-state.js";
 
-/** How near (s) on the road a car is when it is offered. Niklas's value. */
-export const CLOSING_CAR_TRIGGER_S = 2;
+/** How near (s) on the road a car is when it is offered. Niklas's value (2 until #2164). */
+export const CLOSING_CAR_TRIGGER_S = 4;
 
 /** How often (s) a car that stays that near is offered again. */
 export const CLOSING_CAR_REOFFER_S = 5;
