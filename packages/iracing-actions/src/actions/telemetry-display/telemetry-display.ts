@@ -6,19 +6,12 @@ import {
   generateTitleText,
   getGlobalBorderSettings,
   getGlobalTitleSettings,
-  IconUpdateThrottle,
-  type IDeckDidReceiveSettingsEvent,
-  type IDeckWillAppearEvent,
-  type IDeckWillDisappearEvent,
   renderIconTemplate,
   resolveBorderSettings,
-  resolveDisplayTemplate,
   resolveIconColors,
   resolveTitleSettings,
-  resolveTitleTemplate,
-  subscribeTemplateRefresh,
+  type SimKeyView,
   svgToDataUri,
-  unsubscribeTemplateRefresh,
 } from "@iracedeck/deck-core";
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
@@ -106,136 +99,30 @@ export function generateTelemetryDisplaySvg(title: string, value: string, settin
 
 /**
  * Telemetry Display Action
- * Displays live telemetry values on the Stream Deck key using mustache templates.
+ * Shows the user's own text on a key, the template variables in it filled in.
  *
  * The values come from deck-core's combined template context, whichever source
- * answers them, so the action itself knows no sim (#1736).
- *
- * A template refresh does no work of its own: it schedules a refresh through the
- * per-key throttle, and the refresh resolves the template, compares the result
- * with the last rendered state and pushes an image only when it changed. Asking
- * for the template context per tick rebuilt the shared context every frame for
- * every templated key, which was most of the plugin's allocation (about 92 MB/s
- * in a 35-car race, #1339).
+ * answers them, so the action itself knows no sim (#1736). Its text is the
+ * view's `texts`, so `BaseAction` resolves it, and again only when a value in it
+ * may have changed (#2147).
  */
 export const TELEMETRY_DISPLAY_UUID = "com.iracedeck.sd.core.telemetry-display" as const;
 
 export class TelemetryDisplay extends ConnectionStateAwareAction<TelemetryDisplaySettings> {
-  private activeContexts = new Map<string, TelemetryDisplaySettings>();
-  private lastState = new Map<string, string>();
-  /**
-   * Caps each key's telemetry refresh at 10 Hz with a trailing-edge coalescer.
-   * It first capped `setKeyImage` calls (#493): the SDK delivers up to ~60
-   * unique frames per second, and a fast-changing template like RPM would
-   * otherwise flood them. Since #1339 it also gates template resolution, so a
-   * key asks for a template context at most on the leading and trailing edge
-   * of each window rather than on every tick.
-   */
-  private readonly imageThrottle = new IconUpdateThrottle();
+  protected override readonly keyView: SimKeyView = {
+    readSettings: (stored) =>
+      parseKeepingValidFields(TelemetryDisplaySettings, stored, debugDroppedFields(this.logger)),
+    texts: ({ title, template }) => ({ title, value: template }),
+    // Everything it shows is in its texts.
+    view: () => null,
+    draw: (_shown, settings, { titleOverrides }, { title, value }) => {
+      const { text, hasSource } = value;
 
-  override async onWillAppear(ev: IDeckWillAppearEvent<TelemetryDisplaySettings>): Promise<void> {
-    await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    this.activeContexts.set(ev.action.id, settings);
-    await this.updateDisplay(ev, settings);
-
-    const contextId = ev.action.id;
-
-    const refresh = (): void => {
-      // Schedule the whole refresh, template resolution included (#1339): the
-      // tick itself never asks for a template context.
-      if (this.activeContexts.has(contextId)) {
-        this.imageThrottle.schedule(contextId, () => this.refreshDisplay(contextId));
-      }
-    };
-
-    subscribeTemplateRefresh(contextId, refresh);
-    // The signal says nothing at registration, and the values may have changed
-    // while the first image went out. The key then shows the new ones, and this
-    // makes `lastState` say so too.
-    refresh();
-  }
-
-  override async onWillDisappear(ev: IDeckWillDisappearEvent<TelemetryDisplaySettings>): Promise<void> {
-    // Clear pending throttle + per-context state BEFORE awaiting super so a
-    // queued trailing flush (up to 100 ms) can't fire and call
-    // `updateKeyImage` for a context that's mid-teardown.
-    this.imageThrottle.clear(ev.action.id);
-    this.activeContexts.delete(ev.action.id);
-    this.lastState.delete(ev.action.id);
-
-    await super.onWillDisappear(ev);
-    unsubscribeTemplateRefresh(ev.action.id);
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<TelemetryDisplaySettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    this.activeContexts.set(ev.action.id, settings);
-    this.lastState.delete(ev.action.id);
-    await this.updateDisplay(ev, settings);
-  }
-
-  private parseSettings(settings: unknown): TelemetryDisplaySettings {
-    return parseKeepingValidFields(TelemetryDisplaySettings, settings, debugDroppedFields(this.logger));
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<TelemetryDisplaySettings> | IDeckDidReceiveSettingsEvent<TelemetryDisplaySettings>,
-    settings: TelemetryDisplaySettings,
-  ): Promise<void> {
-    const { title, value } = this.resolveDisplay(settings);
-
-    const svgDataUri = generateTelemetryDisplaySvg(title, value, settings);
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () => {
-      const display = this.resolveDisplay(settings);
-
-      return generateTelemetryDisplaySvg(display.title, display.value, settings);
-    });
-
-    const stateKey = this.buildStateKey(title, value, settings);
-    this.lastState.set(ev.action.id, stateKey);
-  }
-
-  private resolveDisplay(settings: TelemetryDisplaySettings): { title: string; value: string } {
-    // The title setting is user-entered text, so it resolves {{…}} templates
-    // too (issue #899); with no sim its variables are empty.
-    const title = resolveTitleTemplate(settings.title);
-    const { text, hasSource } = resolveDisplayTemplate(settings.template);
-
-    // Without a source the literal text left over (`Speed: `) says nothing.
-    return { title, value: hasSource ? text || "---" : "---" };
-  }
-
-  private buildStateKey(title: string, value: string, settings: TelemetryDisplaySettings): string {
-    const co = settings.colorOverrides;
-    const bo = settings.borderOverrides;
-    const borderKey = `${bo?.enabled ?? ""}|${bo?.borderWidth ?? ""}|${bo?.borderColor ?? ""}|${bo?.glowEnabled ?? ""}|${bo?.glowWidth ?? ""}`;
-
-    return `${title}|${value}|${co?.backgroundColor || ""}|${co?.textColor || ""}|${settings.fontSize}|${borderKey}`;
-  }
-
-  /**
-   * Throttled refresh for a template refresh signal. Re-reads the key's settings at
-   * flush time, so a trailing flush uses the latest settings and a key that has
-   * since disappeared renders nothing; resolves the template once, and pushes
-   * an image only when the resolved state differs from the last one rendered.
-   */
-  private async refreshDisplay(contextId: string): Promise<void> {
-    const settings = this.activeContexts.get(contextId);
-
-    if (!settings) return;
-
-    const { title, value } = this.resolveDisplay(settings);
-    const stateKey = this.buildStateKey(title, value, settings);
-
-    if (this.lastState.get(contextId) === stateKey) return;
-
-    this.lastState.set(contextId, stateKey);
-
-    const svgDataUri = generateTelemetryDisplaySvg(title, value, settings);
-    await this.updateKeyImage(contextId, svgDataUri);
-  }
+      // Without a source the literal text left over (`Speed: `) says nothing.
+      return generateTelemetryDisplaySvg(title.text, hasSource ? text || "---" : "---", {
+        ...settings,
+        titleOverrides,
+      });
+    },
+  } satisfies SimKeyView<TelemetryDisplaySettings, null, unknown, "title" | "value">;
 }

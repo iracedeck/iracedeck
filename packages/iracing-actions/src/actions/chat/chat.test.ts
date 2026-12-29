@@ -2,14 +2,13 @@ import {
   _resetSimConnection,
   _resetTemplateNamespaces,
   createFakeSimConnection,
-  type FakeSimConnection,
   initializeSimConnection,
   registerTemplateNamespace,
 } from "@iracedeck/deck-core/testing";
 import { buildTemplateContext } from "@iracedeck/iracing-sdk";
 import { templateContextFromMaps } from "@iracedeck/template-engine";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
@@ -21,7 +20,6 @@ import {
   generateChatSvg,
   generateMacroSvg,
   generateSendMessageSvg,
-  hasTemplateVars,
 } from "./chat.js";
 import { migrateRespondPmToReply } from "./migrate-respond-pm.js";
 
@@ -89,15 +87,10 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
 }));
 
 vi.mock("@iracedeck/deck-core", async () => ({
-  // The REAL throttle: the refresh tests drive its
-  // leading/trailing window with fake timers.
-  IconUpdateThrottle: (await import("@iracedeck/deck-core/testing")).IconUpdateThrottle,
   // The REAL migration gate (#1794), which the action's migration writes through.
   migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
-  // The REAL template context and refresh signal (#1736), over a fake sim.
+  // The REAL template context (#1736), over a fake sim.
   getTemplateContext: (await import("@iracedeck/deck-core/testing")).getTemplateContext,
-  subscribeTemplateRefresh: (await import("@iracedeck/deck-core/testing")).subscribeTemplateRefresh,
-  unsubscribeTemplateRefresh: (await import("@iracedeck/deck-core/testing")).unsubscribeTemplateRefresh,
   CommonSettings: {
     extend: () => {
       const defaults = {
@@ -262,32 +255,6 @@ describe("Chat", () => {
       expect(CHAT_GLOBAL_KEYS["cancel"]).toBeUndefined();
       expect(CHAT_GLOBAL_KEYS["send-message"]).toBeUndefined();
       expect(CHAT_GLOBAL_KEYS["macro"]).toBeUndefined();
-    });
-  });
-
-  describe("hasTemplateVars", () => {
-    it("should return true when keyText contains template variables", () => {
-      expect(hasTemplateVars({ keyText: "Speed: {{speed}}", message: "" })).toBe(true);
-    });
-
-    it("should return true when message contains template variables", () => {
-      expect(hasTemplateVars({ keyText: "", message: "Going {{speed}} mph" })).toBe(true);
-    });
-
-    it("should return true when both contain template variables", () => {
-      expect(hasTemplateVars({ keyText: "{{gear}}", message: "{{speed}}" })).toBe(true);
-    });
-
-    it("should return false when neither contains template variables", () => {
-      expect(hasTemplateVars({ keyText: "Static", message: "Hello" })).toBe(false);
-    });
-
-    it("should return false for empty strings", () => {
-      expect(hasTemplateVars({ keyText: "", message: "" })).toBe(false);
-    });
-
-    it("should detect partial mustache syntax", () => {
-      expect(hasTemplateVars({ keyText: "", message: "Use {{ for templates" })).toBe(true);
     });
   });
 
@@ -788,163 +755,6 @@ describe("Chat", () => {
       expect(mockSendKeyCombination).not.toHaveBeenCalled();
     });
   });
-
-  describe("telemetry-driven icon refresh (issue #1337)", () => {
-    let action: Chat;
-    let sim: FakeSimConnection;
-    let contextReads: MockInstance<FakeSimConnection["connection"]["templateContext"]>;
-
-    /** One sim tick: the refresh signal reaches every templated key once. */
-    function tick(): void {
-      sim.tick();
-    }
-
-    function setPosition(position: string | null): void {
-      if (position === null) sim.state.context = null;
-      else sim.setVariables({ "self.position": Number(position) });
-    }
-
-    async function appear(id: string, settings: Record<string, unknown>): Promise<void> {
-      await action.onWillAppear(fakeEvent(id, { mode: "send-message", ...settings }) as any);
-      // Past the window of the one refresh a key schedules as it appears.
-      await vi.advanceTimersByTimeAsync(100);
-    }
-
-    /** Decoded image of every telemetry-driven push, in order. */
-    function pushedImages(): string[] {
-      return vi.mocked(action["updateKeyImage"]).mock.calls.map(([, uri]) => decodeURIComponent(uri as string));
-    }
-
-    beforeEach(() => {
-      vi.useFakeTimers();
-      vi.setSystemTime(1_000_000);
-      _resetSimConnection();
-      sim = createFakeSimConnection();
-      contextReads = vi.spyOn(sim.connection, "templateContext");
-      initializeSimConnection(sim.connection);
-      action = new Chat();
-    });
-
-    afterEach(() => {
-      _resetSimConnection();
-      vi.useRealTimers();
-    });
-
-    it("reads the shared per-frame context for every templated key and never builds its own", async () => {
-      setPosition("3");
-      await appear("key-1", { keyText: "P{{self.position}}" });
-      await appear("key-2", { keyText: "P{{self.position}}" });
-      await appear("key-3", { message: "I am P{{self.position}}" });
-      contextReads.mockClear();
-      vi.mocked(buildTemplateContext).mockClear();
-      vi.mocked(action["setRegenerateCallback"]).mockClear();
-
-      setPosition("4");
-      tick();
-      // Let each render's awaited image push settle before checking the callback.
-      await vi.advanceTimersByTimeAsync(0);
-
-      expect(buildTemplateContext).not.toHaveBeenCalled();
-      expect(contextReads).toHaveBeenCalledTimes(3);
-      expect(pushedImages()).toHaveLength(3);
-      expect(pushedImages().every((img) => img.includes("P4"))).toBe(true);
-      expect(action["setRegenerateCallback"]).toHaveBeenCalledTimes(3);
-    });
-
-    it("never builds a context on the display path when the key first appears", async () => {
-      setPosition("3");
-      await appear("key-1", { keyText: "P{{self.position}}" });
-
-      expect(buildTemplateContext).not.toHaveBeenCalled();
-      expect(contextReads).toHaveBeenCalledTimes(2); // the first image, and the refresh after it
-    });
-
-    it("coalesces a burst of ticks inside one window into a leading and a trailing refresh", async () => {
-      setPosition("1");
-      await appear("key-1", { keyText: "P{{self.position}}" });
-
-      for (let position = 2; position <= 7; position++) {
-        setPosition(String(position));
-        tick();
-        vi.advanceTimersByTime(10);
-      }
-
-      // Leading edge only: the five ticks after it fell inside the 100 ms window.
-      expect(pushedImages()).toHaveLength(1);
-      expect(pushedImages()[0]).toContain("P2");
-
-      vi.advanceTimersByTime(100);
-
-      // One trailing flush, rendered from the latest state.
-      expect(pushedImages()).toHaveLength(2);
-      expect(pushedImages()[1]).toContain("P7");
-    });
-
-    it("skips the push when the resolved icon has not changed", async () => {
-      setPosition("5");
-      await appear("key-1", { keyText: "P{{self.position}}" });
-
-      tick();
-
-      expect(contextReads).toHaveBeenCalledTimes(3);
-      expect(action["updateKeyImage"]).not.toHaveBeenCalled();
-    });
-
-    it("never requests a context for a key without templates", async () => {
-      setPosition("5");
-      await appear("key-1", { keyText: "Good race", message: "gg" });
-
-      for (let i = 0; i < 5; i++) {
-        tick();
-        vi.advanceTimersByTime(50);
-      }
-
-      expect(contextReads).not.toHaveBeenCalled();
-      expect(buildTemplateContext).not.toHaveBeenCalled();
-      expect(action["updateKeyImage"]).not.toHaveBeenCalled();
-    });
-
-    it("catches a sim that closes while the first image is on its way out (#1736)", async () => {
-      setPosition("3");
-      vi.mocked(action["setKeyImage"]).mockImplementationOnce(async () => {
-        setPosition(null);
-      });
-      await appear("key-1", { keyText: "P{{self.position}}" });
-
-      // No tick follows: a closed sim sends none.
-      expect(pushedImages()).toHaveLength(1);
-      expect(pushedImages()[0]).not.toContain("P3");
-    });
-
-    it("drops a pending refresh when the key disappears", async () => {
-      setPosition("1");
-      await appear("key-1", { keyText: "P{{self.position}}" });
-
-      setPosition("2");
-      tick(); // leading edge renders P2
-      setPosition("3");
-      vi.advanceTimersByTime(10);
-      tick(); // inside the window: a trailing flush is pending
-
-      await action.onWillDisappear(fakeEvent("key-1") as any);
-      vi.advanceTimersByTime(500);
-
-      expect(pushedImages()).toHaveLength(1);
-      expect(pushedImages()[0]).toContain("P2");
-    });
-
-    it("resolves against the empty context when the sim has no context", async () => {
-      setPosition(null);
-      await appear("key-1", { keyText: "P{{self.position}} {{= self.position + }}" });
-
-      const [, uri] = vi.mocked(action["setKeyImage"]).mock.calls[0];
-      const image = decodeURIComponent(uri as string);
-
-      // Variables render empty; expression parse errors stay verbatim.
-      expect(image).toContain("P {{= self.position + }}");
-      expect(buildTemplateContext).not.toHaveBeenCalled();
-    });
-  });
 });
 
 // ── Settings writes onto the newest record (#1928) ──────────────────
@@ -1020,7 +830,7 @@ describe("Chat writes its migration onto the newest settings (#1928)", () => {
       expect(host.stored).toEqual(expected);
       expect(action["getContextSettings"](host.context.id)).toEqual(expected);
       // The key shows the record, not a payload it was handed.
-      expect(action["activeContexts"].get(host.context.id)).toMatchObject({ mode: "reply", message: "good race" });
+      expect(action["keyView"].readSettings(host.stored)).toMatchObject({ mode: "reply", message: "good race" });
       host.expectNoHandlerErrors();
     });
 

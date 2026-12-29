@@ -1081,7 +1081,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
       this.logger.debug(`Flag overlay enabled for context ${ev.action.id}`);
     }
 
-    this.syncTitleTemplateTracking(ev.action.id, settings);
+    this.syncTitleTemplateTracking(ev.action, settings);
 
     // After the stamp, whose write can add settings the key is drawn with.
     if (isCurrent) this.openView(ev);
@@ -1201,7 +1201,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
       this.cleanupFlagSubscriptionIfUnneeded();
     }
 
-    this.syncTitleTemplateTracking(ev.action.id, settings);
+    this.syncTitleTemplateTracking(ev.action, settings);
     this.showReceivedSettings(ev);
     await parkedWrites;
 
@@ -1508,9 +1508,13 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   /**
    * Track or untrack a context for live title-template updates based on its
    * user-entered title text. Called from onWillAppear and onDidReceiveSettings;
-   * contexts without a template in their title stay untracked and cost nothing.
+   * contexts without a template in their title stay untracked and cost nothing,
+   * and one with a view has its title followed there, with the rest of its look.
    */
-  private syncTitleTemplateTracking(contextId: string, settings: Record<string, unknown>): void {
+  private syncTitleTemplateTracking(action: IDeckActionContext, settings: Record<string, unknown>): void {
+    if (this.surfaceOf(action)) return;
+
+    const contextId = action.id;
     const overrides = settings.titleOverrides as Record<string, unknown> | undefined;
     const titleText = typeof overrides?.titleText === "string" ? overrides.titleText : undefined;
 
@@ -1556,12 +1560,6 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    */
   private onTitleTemplateRefresh(): void {
     for (const contextId of this.titleTemplateContexts.keys()) {
-      // A key with a view has its title compared with the rest of its look.
-      if (this.simViews.has(contextId)) {
-        this.simViews.checkLook(contextId);
-        continue;
-      }
-
       this.titleTemplateThrottle.schedule(contextId, () => this.refreshTitleTemplate(contextId));
     }
   }

@@ -25,7 +25,8 @@ export interface DeckTemplateNamespace {
   /**
    * The sim feeds these values. Reading one then counts as reading the sim: a
    * key that shows only this looks, with the sim closed, as one that reads the
-   * sim's own namespaces does.
+   * sim's own namespaces does. A change it reports during a sim tick is told
+   * with that tick, so that one update refreshes templates once.
    */
   readonly fedBySim?: boolean;
   /**

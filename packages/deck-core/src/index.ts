@@ -100,7 +100,7 @@ export {
 } from "./title-settings.js";
 
 // User-entered title template resolution (issue #899)
-export { getTemplateContext, resolveDisplayTemplate } from "./template-context.js";
+export { getTemplateContext, type ResolvedText } from "./template-context.js";
 export {
   _resetTemplateNamespaces,
   type DeckTemplateNamespace,

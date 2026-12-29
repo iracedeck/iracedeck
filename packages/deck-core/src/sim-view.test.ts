@@ -308,6 +308,123 @@ describe("a key drawn from a view", () => {
     expect(key.images.map((image) => (JSON.parse(image) as { title?: string }).title)).toEqual(["Lap 1", "Lap 2"]);
   });
 
+  describe("text of the user's own", () => {
+    const textView: SimKeyView<Raw, null, unknown, "body"> = {
+      readSettings: (stored) => stored as Raw,
+      texts: ({ body = "" }) => ({ body: body as string }),
+      view: () => null,
+      draw: (_shown, _settings, look, { body }) =>
+        `${look.titleOverrides?.resolvedText ?? ""}|${body.hasSource ? body.text : "---"}`,
+    };
+    const textAction = () => new ViewAction({ key: textView as unknown as SimKeyView<Settings, Shown> });
+    const titled = (titleText: string) => ({ titleOverrides: { titleText } });
+
+    it("is filled in like the title, and draws the key when a neutral value in either changes", async () => {
+      const key = device("a");
+
+      source.set(carNow({ tractionControl1: 5, tractionControl2: 1 }));
+      await appear(textAction(), key, {
+        ...titled("TC {{ird.car.tractionControl1}}"),
+        body: "{{IRD.Car.TractionControl2}}",
+      });
+      await vi.advanceTimersByTimeAsync(200);
+      await update({ tractionControl1: 6, tractionControl2: 1 });
+      await vi.advanceTimersByTimeAsync(200);
+      await update({ tractionControl1: 6, tractionControl2: 2 });
+
+      expect(key.images).toEqual(["TC 5|1", "TC 6|1", "TC 6|2"]);
+    });
+
+    it("is not looked at again while the neutral values it read stay the same", async () => {
+      const key = device("a");
+      const resolve = vi.spyOn(textView, "texts");
+
+      source.set(carNow({ tractionControl1: 5 }));
+      await appear(textAction(), key, { body: "{{ird.car.tractionControl1}}" });
+      resolve.mockClear();
+      await update({ tractionControl1: 5, tractionControl3: 1 });
+      connection.tick();
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(resolve).not.toHaveBeenCalled();
+      expect(connection.subscribers.has("__template_refresh__")).toBe(false);
+
+      await update({ tractionControl1: 6 });
+
+      expect(resolve).toHaveBeenCalledOnce();
+    });
+
+    it("says when the sim has gone and come back, with no variable in it", async () => {
+      const key = device("a");
+
+      source.set(carNow({}));
+      await appear(textAction(), key, { body: "plain" });
+      await vi.advanceTimersByTimeAsync(200);
+      await update(null);
+      await vi.advanceTimersByTimeAsync(200);
+      await update({});
+
+      expect(key.images).toEqual(["|plain", "|---", "|plain"]);
+    });
+
+    it("is looked at once for an update that brings a neutral and an older value", async () => {
+      const key = device("a");
+      const resolve = vi.spyOn(textView, "texts");
+
+      connection.setVariables({ "self.lap": 1 });
+      source.set(carNow({ tractionControl1: 5 }));
+      await appear(textAction(), key, { body: "{{ird.car.tractionControl1}} {{self.lap}}" });
+      await vi.advanceTimersByTimeAsync(200);
+      resolve.mockClear();
+      connection.setVariables({ "self.lap": 2 });
+      source.set(carNow({ tractionControl1: 6 }));
+      connection.tick();
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(resolve).toHaveBeenCalledOnce();
+      expect(key.images).toEqual(["|5 1", "|6 2"]);
+    });
+
+    it("draws a mixed text for a neutral value that changes with no tick, as on a paused replay", async () => {
+      const key = device("a");
+
+      connection.setVariables({ "self.lap": 1 });
+      source.set(simState({ replay: { speed: 1 } }));
+      await appear(textAction(), key, { body: "{{ird.replay.speed}} {{self.lap}}" });
+      await vi.advanceTimersByTimeAsync(200);
+      source.set(simState({ replay: { speed: 0 } }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(key.images).toEqual(["|1 1", "|0 1"]);
+    });
+
+    it("sends nothing when it changes and the image does not show it", async () => {
+      const key = device("a");
+      const draw = vi.fn(() => "the same");
+
+      source.set(carNow({ tractionControl1: 5 }));
+      await appear(new ViewAction({ key: { ...textView, draw } as unknown as SimKeyView<Settings, Shown> }), key, {
+        body: "{{ird.car.tractionControl1}}",
+      });
+      await vi.advanceTimersByTimeAsync(200);
+      await update({ tractionControl1: 6 });
+
+      expect(draw).toHaveBeenCalledTimes(2);
+      expect(key.images).toEqual(["the same"]);
+    });
+
+    it("stops following the templates with its key", async () => {
+      const key = device("a");
+      const action = textAction();
+
+      await appear(action, key, { body: "{{self.lap}}" });
+      expect(connection.subscribers.has("__template_refresh__")).toBe(true);
+
+      await action.onWillDisappear(eventOf(key.context, {}) as IDeckWillDisappearEvent<Raw>);
+      expect(connection.subscribers.has("__template_refresh__")).toBe(false);
+    });
+  });
+
   it("says whether a binding its mode needs is missing", async () => {
     const seen: boolean[] = [];
     const action = new ViewAction({
