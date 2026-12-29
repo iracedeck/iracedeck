@@ -1,10 +1,10 @@
 import { applyBindingWarning } from "@iracedeck/deck-core";
+import { CAR_CYCLE_BINDING_KEY_LIST } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import { getAllCarNumbers } from "@iracedeck/iracing-sdk";
+import { walkCars } from "@iracedeck/race-model";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
-import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { resolveDialBoxColors } from "../../shared/dial-box.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
@@ -243,7 +243,7 @@ afterEach(() => {
 });
 
 describe("camera dial-surface pure helpers", () => {
-  describe("computeCarNumberTarget", () => {
+  describe("walkCars", () => {
     const cars = [
       { carIdx: 1, carNumber: "3", carNumberRaw: 3 },
       { carIdx: 3, carNumber: "42", carNumberRaw: 42 },
@@ -251,27 +251,27 @@ describe("camera dial-surface pure helpers", () => {
     ];
 
     it("steps to the next / previous car by ascending number", () => {
-      expect(computeCarNumberTarget(3, cars, "next")?.carNumberRaw).toBe(99);
-      expect(computeCarNumberTarget(3, cars, "previous")?.carNumberRaw).toBe(3);
+      expect(walkCars(3, cars, "next")?.carNumberRaw).toBe(99);
+      expect(walkCars(3, cars, "previous")?.carNumberRaw).toBe(3);
     });
 
     it("wraps at the ends of the field", () => {
-      expect(computeCarNumberTarget(5, cars, "next")?.carNumberRaw).toBe(3);
-      expect(computeCarNumberTarget(1, cars, "previous")?.carNumberRaw).toBe(99);
+      expect(walkCars(5, cars, "next")?.carNumberRaw).toBe(3);
+      expect(walkCars(1, cars, "previous")?.carNumberRaw).toBe(99);
     });
 
     it("starts from an end when the focused car is not in the list", () => {
-      expect(computeCarNumberTarget(99, cars, "next")?.carNumberRaw).toBe(3);
-      expect(computeCarNumberTarget(undefined, cars, "previous")?.carNumberRaw).toBe(99);
+      expect(walkCars(99, cars, "next")?.carNumberRaw).toBe(3);
+      expect(walkCars(undefined, cars, "previous")?.carNumberRaw).toBe(99);
     });
 
     it("returns null for an empty field", () => {
-      expect(computeCarNumberTarget(3, [], "next")).toBeNull();
+      expect(walkCars(3, [], "next")).toBeNull();
     });
 
     it("returns null when the focused car is the only car listed — it is never re-targeted", () => {
-      expect(computeCarNumberTarget(3, [cars[1]], "next")).toBeNull();
-      expect(computeCarNumberTarget(3, [cars[1]], "previous")).toBeNull();
+      expect(walkCars(3, [cars[1]], "next")).toBeNull();
+      expect(walkCars(3, [cars[1]], "previous")).toBeNull();
     });
   });
 

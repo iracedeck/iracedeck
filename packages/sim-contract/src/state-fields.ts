@@ -33,6 +33,11 @@ export type StateField =
       /** Whether something is so. */
       readonly kind: "flag";
       readonly description: string;
+    }
+  | {
+      /** How fast a replay plays, 1 as it was driven. */
+      readonly kind: "playback-speed";
+      readonly description: string;
     };
 
 function tractionControl(slot: number): StateField {
@@ -45,4 +50,6 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "car.tractionControl2": tractionControl(2),
   "car.tractionControl3": tractionControl(3),
   "car.tractionControl4": tractionControl(4),
+  "replay.speed": { kind: "playback-speed", description: "How fast the replay plays, 1 as it was driven and 0 paused" },
+  "replay.hasRace": { kind: "flag", description: "Whether the replay has a race in it" },
 };

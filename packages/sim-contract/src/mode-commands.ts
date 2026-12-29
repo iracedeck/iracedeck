@@ -6,9 +6,9 @@
 import type { SimIntent } from "./intents.js";
 
 /** A mode that asks for one thing. */
-export interface OneIntent {
+export interface OneIntent<Intent extends SimIntent = SimIntent> {
   readonly kind: "one";
-  readonly intent: SimIntent;
+  readonly intent: Intent;
 }
 
 /** A mode that needs every one of these: a key that steps both ways, or a dial. */
@@ -24,15 +24,17 @@ export interface AnyIntent {
 }
 
 /** A mode whose intent another setting picks: `setting` names it, `intents` has one per value. */
-export interface IntentBySetting {
+export interface IntentBySetting<
+  Intents extends Readonly<Record<string, SimIntent>> = Readonly<Record<string, SimIntent>>,
+> {
   readonly kind: "by-setting";
   readonly setting: string;
-  readonly intents: Readonly<Record<string, SimIntent>>;
+  readonly intents: Intents;
 }
 
 export type ModeCommands = OneIntent | AllIntents | AnyIntent | IntentBySetting;
 
-export function one(intent: SimIntent): OneIntent {
+export function one<const Intent extends SimIntent>(intent: Intent): OneIntent<Intent> {
   return { kind: "one", intent };
 }
 
@@ -44,6 +46,9 @@ export function any(...intents: readonly SimIntent[]): AnyIntent {
   return { kind: "any", intents };
 }
 
-export function bySetting(setting: string, intents: Readonly<Record<string, SimIntent>>): IntentBySetting {
+export function bySetting<const Intents extends Readonly<Record<string, SimIntent>>>(
+  setting: string,
+  intents: Intents,
+): IntentBySetting<Intents> {
   return { kind: "by-setting", setting, intents };
 }

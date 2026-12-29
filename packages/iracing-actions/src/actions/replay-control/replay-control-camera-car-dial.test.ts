@@ -14,6 +14,7 @@
  * The modes' targets and views are `replay-control-camera-car-modes.test.ts`'s;
  * the waiter itself is the engine's (`camera-switch-waiter.test.ts`).
  */
+import { carNumberStepTarget, sendCarNumber } from "@iracedeck/deck-iracing/car-picks";
 import { getCarNumberRawFromSessionInfo, type SessionInfo, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { pressReplayCommand, type RecordStepSource, type ReplayJumpOutcome } from "@iracedeck/replay-engine";
 import {
@@ -27,18 +28,19 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { carNumberStepTarget, sendCarNumber } from "../../shared/car-picks.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import { jumpToMarkerFrame } from "../replay-markers/replay-markers-ops.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import { ReplayControlDialSurface } from "./replay-control-dial-surface.js";
 
-vi.mock("@iracedeck/deck-iracing", () => ({ getCommands: vi.fn() }));
+// The SDK accessors in their own module, where the action and the shared car picks both read them.
+vi.mock("@iracedeck/deck-iracing", async () => import("@iracedeck/deck-iracing/sdk-singleton"));
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", () => ({ getCommands: vi.fn() }));
 
 // The shared car picks (#1806), real, with the step and the send recorded.
-vi.mock("../../shared/car-picks.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+vi.mock("@iracedeck/deck-iracing/car-picks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@iracedeck/deck-iracing/car-picks")>();
 
   return {
     ...actual,
@@ -189,7 +191,6 @@ describe("the Replay Control dial's Car # and Position against a real replay (#1
       canJumpToRaceStart: () => true,
       jumpToMyCar: vi.fn(),
       canJumpToMyCar: () => true,
-      refreshKeys: vi.fn(),
       replayState: (nowMs) => controller.getReplayState(nowMs),
       sessionInfo: () => SESSION_INFO,
       recordSource,

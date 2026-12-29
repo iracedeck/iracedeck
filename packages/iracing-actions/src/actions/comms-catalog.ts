@@ -38,10 +38,10 @@ import {
   keybindFixed,
   keybindKeys,
 } from "@iracedeck/deck-core";
+import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import { IRACING_ROUTES } from "@iracedeck/deck-iracing/intent-routes";
 
 import { BLACK_BOX_CONTROL_KEYS, BLACK_BOX_GLOBAL_KEYS, BLACK_BOX_SELECTED_CONTROL_KEYS } from "../shared/black-box.js";
-import { CAR_CYCLE_BINDING_KEYS } from "../shared/car-cycle-bindings.js";
 import { SPOTTER_GLOBAL_KEYS } from "../shared/spotter-bindings.js";
 import {
   dialMuteBindingMap,
@@ -53,6 +53,7 @@ import {
 import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.js";
 import { WIPERS_AND_VISOR_BINDING_KEYS } from "./car-control/wipers-and-visor-bindings.js";
 import { describeModes } from "./describe-commands.js";
+import { REPLAY_CONTROL_COMMANDS } from "./replay-control/replay-control-commands.js";
 import { SETUP_TRACTION_COMMANDS, SETUP_TRACTION_DIAL_COMMANDS } from "./setup-traction/setup-traction-slots.js";
 
 const api: CommDescriptor = { method: "api" };
@@ -776,48 +777,8 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "pit-summary": keybind("pitQuickActionsPitSummary"),
   }),
 
-  "replay-control": entry("mode", {
-    ...allApi([
-      "play-pause",
-      "play-backward",
-      "stop",
-      "fast-forward",
-      "rewind",
-      "slow-motion",
-      "slow-motion-rewind",
-      "frame-forward",
-      "frame-backward",
-      "speed-increase",
-      "speed-decrease",
-      "set-speed",
-      "speed-display",
-      "next-session",
-      "prev-session",
-      "next-lap",
-      "prev-lap",
-      "next-incident",
-      "prev-incident",
-      "jump-to-beginning",
-      "jump-to-live",
-      "jump-to-my-car",
-      "jump-to-fastest-lap",
-      "jump-to-race-start",
-      "next-car-number",
-      "prev-car-number",
-      // The car picks moved from Camera Controls (#1806): SDK camera
-      // broadcasts (`focusOn*`, `switchPos`, `switchNum`), as there.
-      "focus-on-leader",
-      "focus-on-incident",
-      "focus-on-most-exciting",
-      "switch-by-position",
-      "switch-by-car-number",
-    ]),
-    "next-car": keybind(CAR_CYCLE_BINDING_KEYS.next),
-    "prev-car": keybind(CAR_CYCLE_BINDING_KEYS.previous),
-    // `focus-select-car` (moved from Camera Controls, #1806) opens a Stream
-    // Deck profile rather than talking to iRacing, so it is deliberately
-    // absent here as it is from `camera-focus` (nothing to report).
-  }),
+  // Joined from what the action asks for and how iRacing carries it out (#714).
+  "replay-control": entry("mode", describeModes(REPLAY_CONTROL_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of Replay Control (#1316). Rotation is keyed by `dial.mode`:
   // Speed Control walks the speed ladder with one `setPlaySpeed` broadcast per

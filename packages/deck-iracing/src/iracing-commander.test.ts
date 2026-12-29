@@ -17,16 +17,23 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
   return real;
 });
 
+const routeOf = (intent: (typeof SIM_INTENTS)[number]) => IRACING_ROUTES[intent];
+
 describe("iRacing's commander", () => {
   it("answers for every intent", () => {
     expect(routeTableProblems(IRACING_ROUTES, () => true)).toEqual([]);
   });
 
-  it.each(SIM_INTENTS)("sends %s by its route", async (intent) => {
-    const commander = createIracingCommander(silentLogger);
+  // `replay-senders.test.ts` and `camera-senders.test.ts` have the rest.
+  it.each(SIM_INTENTS.filter((intent) => routeOf(intent).method === "binding"))(
+    "sends %s by its route",
+    async (intent) => {
+      const commander = createIracingCommander(silentLogger);
 
-    expect(commander.routeOf(intent)).toBe(IRACING_ROUTES[intent]);
-    expect(await commander.send(intent, { origin: { contextId: "key" } })).toBe("sent");
-    expect(tap).toHaveBeenLastCalledWith(IRACING_ROUTES[intent].binding);
-  });
+      expect(commander.routeOf(intent)).toBe(IRACING_ROUTES[intent]);
+      // None of these takes a value.
+      expect(await commander.send(intent as "tractionControl.toggle", { origin: { contextId: "key" } })).toBe("sent");
+      expect(tap).toHaveBeenLastCalledWith((routeOf(intent) as { binding: string }).binding);
+    },
+  );
 });

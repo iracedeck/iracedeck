@@ -4,31 +4,34 @@
  * `docs/superpowers/specs/2026-10-24-issue-1428-camera-keys-during-replay-jump.md`.
  * Each of Jump to My Car, Next / Previous Car and Next / Previous Car Number,
  * pressed while a Replay Markers Next jump or Jump to Fastest Lap's record
- * jump is in its pause wait or its landing wait, over the engine configured
- * on the deck mocks and `fakeReplay`: the jump lands on its frame and ends at
- * the speed the Replay jump playback setting asks for, and the key's switch
- * goes out once, after the jump has ended — after the record jump's own
- * camera switch, from the car that switch put on camera.
+ * jump is in its pause wait or its landing wait, as iRacing's commander sends
+ * it, over the engine configured on the deck mocks and `fakeReplay`: the jump
+ * lands on its frame and ends at the speed the Replay jump playback setting
+ * asks for, and the key's switch goes out once, after the jump has ended —
+ * after the record jump's own camera switch, from the car that switch put on
+ * camera.
  *
  * The waiter itself is the engine's (`camera-switch-waiter.test.ts`); the
  * key's park-and-drop cases behind a dial jump are `replay-control.test.ts`'s.
  */
+import { _resetBindingDispatcher, initializeBindingDispatcher } from "@iracedeck/deck-core";
+import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { getAllCarNumbers, getCarNumberRawFromSessionInfo, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { silentLogger } from "@iracedeck/logger";
 import { beginReplayJump, type ReplayJumpOutcome, type ReplaySpeed, runReplayJump } from "@iracedeck/replay-engine";
 import {
   type FakeReplay,
   fakeReplay,
   isReplayJumpSequenceOpen,
   jumpToRecordedLapStart,
-  withSteppedReplayState,
 } from "@iracedeck/replay-engine/testing";
 import { getGlobalSettings } from "@iracedeck/settings";
+import type { SimCommander } from "@iracedeck/sim-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
-import { engineOverDeck, replayControlScopeOn } from "../../shared/replay-engine-deck.test-support.js";
+import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import { jumpToMarkerFrame } from "../replay-markers/replay-markers-ops.js";
-import { ReplayControl } from "./replay-control.js";
+import { REPLAY_CONTROL_COMMANDS } from "./replay-control-commands.js";
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/iracing-sdk")>()),
@@ -36,93 +39,19 @@ vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => ({
   getAllCarNumbers: vi.fn(() => []),
 }));
 
-// The dial surface has its own suite; here the action only needs one to construct.
-vi.mock("./replay-control-dial-surface.js", () => ({
-  ReplayControlDialSurface: class MockReplayControlDialSurface {
-    willAppear = vi.fn(async () => {});
-    willDisappear = vi.fn();
-    didReceiveSettings = vi.fn(async () => {});
-    rotate = vi.fn();
-    down = vi.fn();
-    up = vi.fn(async () => {});
-    touchTap = vi.fn();
-    onTick = vi.fn();
-  },
+const deck = vi.hoisted(() => ({
+  telemetry: (): unknown => null,
+  sessionInfo: (): unknown => null,
 }));
 
-vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
+// The SDK accessors in their own module, where the commander and the car picks read them.
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   getCommands: vi.fn(),
-}));
-
-vi.mock("../../shared/replay-busy-indicator.js", () => ({
-  registerReplayBusySurface: vi.fn(() => () => {}),
-  getReplayBusyLook: vi.fn(() => ({ kind: "rest" })),
-  reportReplayPressIgnored: vi.fn(),
-  setReplayBusyIndicatorLogger: vi.fn(),
-}));
-
-vi.mock("@iracedeck/deck-core", async () => ({
-  BUSY_MARK_FRAMES: 8,
-  // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
-  CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
-  busyMarkSvg: vi.fn(() => "<busy-mark/>"),
-  CommonSettings: {
-    extend: (_fields: unknown) => ({
-      parse: (data: Record<string, unknown>) => ({ ...data }),
-      safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-    }),
-  },
-  // The base's settings half is the REAL per-context record (#1761): Focus
-  // Select Car's profile list is written through it (#1806).
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction
-    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
-  {
-    setDialImage = passThroughDialFunnel().setDialImage;
-    setDialNameCard = passThroughDialFunnel().setDialNameCard;
-    logger = {
-      trace: vi.fn(),
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      // The replay command gate's own scope (#1430): its lines stay out of the action's.
-      createScope: vi.fn(() => ({ trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() })),
-    };
-    sdkController = withSteppedReplayState({
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-      getCurrentTelemetry: vi.fn((): TelemetryData | null => null),
-      getSessionInfo: vi.fn((): unknown => null),
-    });
-    setKeyImage = vi.fn();
-    setRegenerateCallback = vi.fn();
-    updateKeyImage = vi.fn();
-    isBindingMissing = vi.fn(() => false);
-    tapBinding = vi.fn().mockResolvedValue(true);
-  },
-  applyGraphicTransform: vi.fn((content: string) => content),
-  assembleIcon: vi.fn(() => "data:image/svg+xml,"),
-  computeGraphicArea: vi.fn(() => ({ x: 8, y: 8, width: 128, height: 128 })),
-  extractGraphicContent: vi.fn((svg: string) => svg),
-  generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
-  generateTitleText: vi.fn(() => ""),
-  getGlobalBorderSettings: vi.fn(() => ({})),
-  getGlobalGraphicSettings: vi.fn(() => ({})),
-  getGlobalTitleSettings: vi.fn(() => ({})),
-  ICON_BASE_TEMPLATE: "<svg>{{graphicContent}}{{titleContent}}</svg>",
-  LogLevel: { Info: 2 },
-  parseSvgViewBox: vi.fn(() => undefined),
-  renderIconTemplate: vi.fn((template: string) => template),
-  resolveBorderSettings: vi.fn(() => ({ enabled: false, borderWidth: 7, borderColor: "#00aaff" })),
-  resolveGraphicSettings: vi.fn(() => ({ scale: 1 })),
-  resolveIconColors: vi.fn(() => ({})),
-  resolveTitleSettings: vi.fn((_svg: unknown, _global: unknown, _overrides: unknown, defaultTitle?: string) => ({
-    showTitle: true,
-    showGraphics: true,
-    titleText: defaultTitle ?? "",
-  })),
-  svgToDataUri: vi.fn((svg: string) => `data:image/svg+xml,${svg}`),
+  getController: () => ({
+    getCurrentTelemetry: () => deck.telemetry(),
+    getSessionInfo: () => deck.sessionInfo(),
+  }),
 }));
 
 vi.mock("@iracedeck/replay-store", () => ({
@@ -133,7 +62,8 @@ vi.mock("@iracedeck/replay-store", () => ({
   MARKER_DELETE_WINDOW_FRAMES: 60,
 }));
 
-vi.mock("@iracedeck/settings", () => ({
+vi.mock("@iracedeck/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/settings")>()),
   getGlobalColors: vi.fn(() => ({})),
   getGlobalSettings: vi.fn(() => ({})),
 }));
@@ -151,9 +81,6 @@ const { configureEngine, resetEngine } = engineOverDeck({
 
 configureEngine();
 
-type KeyEvent = Parameters<ReplayControl["onKeyDown"]>[0];
-type KeyUpEvent = Parameters<ReplayControl["onKeyUp"]>[0];
-type AppearEvent = Parameters<ReplayControl["onWillAppear"]>[0];
 type Playback = "remember" | "play" | "stopped";
 type CameraMode = "jump-to-my-car" | "next-car" | "prev-car" | "next-car-number" | "prev-car-number";
 
@@ -246,7 +173,8 @@ interface Seen {
 }
 
 describe("Replay Control's camera keys against a real replay jump (#1428 / #1435)", () => {
-  let action: ReplayControl;
+  let commander: SimCommander;
+  const tap = vi.fn<(settingKey: string) => Promise<boolean>>();
   let sim: FakeReplay;
   let camCarIdx = CAMERA_AT_PRESS;
   let seen: Seen[] = [];
@@ -265,23 +193,13 @@ describe("Replay Control's camera keys against a real replay jump (#1428 / #1435
     return { ...sim.telemetry(), CamCarIdx: camCarIdx } as TelemetryData;
   }
 
-  function fakeEvent(actionId: string, mode: CameraMode) {
-    return {
-      action: { id: actionId, isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
-      payload: { settings: { mode } },
-    };
-  }
-
-  /** A tap of a camera key: it appears, goes down and comes straight up. */
+  /** A press of the camera key in `mode`, as Replay Control asks for it. */
   async function pressKey(mode: CameraMode): Promise<void> {
-    const event = fakeEvent(`ctx-${mode}`, mode);
-
-    await action.onWillAppear(event as unknown as AppearEvent);
-    await action.onKeyDown(event as unknown as KeyEvent);
-    await action.onKeyUp(event as unknown as KeyUpEvent);
+    void commander.send(REPLAY_CONTROL_COMMANDS[mode].intent, { origin: { contextId: `ctx-${mode}` } });
+    await vi.advanceTimersByTimeAsync(0);
   }
 
-  /** A fresh replay at `speed` on {@link START}, with the engine and the action over it. */
+  /** A fresh replay at `speed` on {@link START}, with the engine over it. */
   async function setUp(speed: ReplaySpeed, playback: Playback): Promise<void> {
     sim = fakeReplay({ frame: START, speed, speedLagMs: SPEED_LAG_MS });
 
@@ -319,18 +237,22 @@ describe("Replay Control's camera keys against a real replay jump (#1428 / #1435
     });
     await setUp(PAUSED, "remember");
 
-    action = new ReplayControl();
-    action["sdkController"].getCurrentTelemetry = vi.fn(() => read());
-    action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: MY_CAR } }));
-    vi.mocked(action["tapBinding"]).mockImplementation(async (settingKey: string) => {
+    deck.telemetry = read;
+    deck.sessionInfo = () => ({ DriverInfo: { DriverCarIdx: MY_CAR } });
+    tap.mockReset();
+    tap.mockImplementation(async (settingKey) => {
       note(`tap ${settingKey}`);
 
       return true;
     });
-    // The record jump is the engine's (#1467): it reads this action's controller and logs on its logger.
+    _resetBindingDispatcher();
+
+    const dispatcher = initializeBindingDispatcher();
+
+    vi.spyOn(dispatcher, "isConfigured").mockReturnValue(true);
+    vi.spyOn(dispatcher, "tap").mockImplementation(tap);
+    commander = createIracingCommander(silentLogger);
     configureEngine({
-      controller: action["sdkController"],
-      logger: replayControlScopeOn(action["logger"]),
       replay: () => sim.replay,
       readTelemetry: () => read(),
       inReplay: () => true,
@@ -440,7 +362,7 @@ describe("Replay Control's camera keys against a real replay jump (#1428 / #1435
         expect(keySwitch.open).toBe(false);
         // And the key's switch went out exactly once.
         expect(camera.switchNum).toHaveBeenCalledTimes(expected.filter((what) => what.startsWith("switchNum")).length);
-        expect(action["tapBinding"]).toHaveBeenCalledTimes(mode === "next-car" || mode === "prev-car" ? 1 : 0);
+        expect(tap).toHaveBeenCalledTimes(mode === "next-car" || mode === "prev-car" ? 1 : 0);
 
         // The replay ends at the speed the setting asks for, from the speed it had at the jump's press.
         sim.frame();

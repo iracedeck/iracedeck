@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keybind, keybindAnyKeys, keybindBy, keybindFixed, keybindKeys } from "./comm-descriptor.js";
 import {
   _resetSimCommander,
+  type BindingGuard,
   createRoutedCommander,
   getSimCommander,
   initializeSimCommander,
@@ -120,13 +121,13 @@ describe("createRoutedCommander", () => {
 
   it("hands an api or chat intent to its sender with the options, and gives its answer", async () => {
     const api = vi.fn(() => "waiting" as const);
-    const chat = vi.fn(async () => "ignored" as const);
+    const chat = vi.fn(async () => "not-sent" as const);
     const routes = tableWith({ [UP]: { method: "api" }, [DOWN]: { method: "chat" } });
     const mixed = createRoutedCommander(routes, { [UP]: api, [DOWN]: chat } as never, silentLogger);
     const options = { origin, steps: 2 };
 
     expect(await mixed.send(UP, options)).toBe("waiting");
-    expect(await mixed.send(DOWN, options)).toBe("ignored");
+    expect(await mixed.send(DOWN, options)).toBe("not-sent");
     expect(api).toHaveBeenCalledWith(options);
     expect(mixed.routeOf(UP)).toEqual({ method: "api" });
     expect(dispatcher.tap).not.toHaveBeenCalled();
@@ -209,9 +210,9 @@ describe("createRoutedCommander", () => {
     });
 
     it("has nothing to end when it did not start", async () => {
-      const api = held(() => "ignored");
+      const api = held(() => "waiting");
 
-      expect(await api.send(UP, { origin, press: "hold" })).toBe("ignored");
+      expect(await api.send(UP, { origin, press: "hold" })).toBe("waiting");
       await expect(api.release("key-1")).resolves.toBeUndefined();
     });
   });
@@ -277,5 +278,118 @@ describe("isAnyBindingMissing", () => {
     expect(isAnyBindingMissing(commands, { direction: "decrease" })).toBe(true);
     expect(isAnyBindingMissing(commands, { direction: "sideways" })).toBe(false);
     expect(isAnyBindingMissing(commands, undefined)).toBe(false);
+  });
+});
+
+describe("a guarded binding", () => {
+  const guard = vi.fn<BindingGuard>();
+  const commander = createRoutedCommander(tableWith(), {} as never, silentLogger, { guards: { [UP]: guard } });
+
+  it("is pressed when the guard says so, and answers what the guard answers", async () => {
+    let go = (): void => {};
+
+    guard.mockImplementation((_options, guarded) => {
+      go = () => void guarded.press();
+
+      return "waiting";
+    });
+
+    expect(await commander.send(UP, { origin, steps: 2 })).toBe("waiting");
+    expect(dispatcher.tap).not.toHaveBeenCalled();
+
+    go();
+    await vi.waitFor(() => expect(dispatcher.tap).toHaveBeenCalledTimes(2));
+  });
+
+  it("is not asked again whether it is wanted once the guard presses it", async () => {
+    guard.mockImplementation((_options, guarded) => guarded.press());
+    dispatcher.tap.mockImplementation(async (_key, isWanted) => isWanted());
+
+    expect(await commander.send(UP, { origin, isStillWanted: () => false })).toBe("sent");
+  });
+
+  it("is never held once its key was let go while the guard kept it waiting", async () => {
+    let go!: () => Promise<unknown>;
+    let isWanted!: () => boolean;
+
+    guard.mockImplementation(({ isStillWanted }, guarded) => {
+      go = guarded.press;
+      isWanted = isStillWanted!;
+
+      return "waiting";
+    });
+
+    await commander.send(UP, { origin, press: "hold" });
+    expect(isWanted()).toBe(true);
+
+    await commander.release("key-2");
+    expect(isWanted()).toBe(true);
+
+    await commander.release("key-1");
+    expect(isWanted()).toBe(false);
+    expect(await go()).toBe("not-sent");
+    expect(dispatcher.hold).not.toHaveBeenCalled();
+
+    // The next press of the key is a hold of its own.
+    await commander.send(UP, { origin, press: "hold" });
+    expect(await go()).toBe("sent");
+    expect(dispatcher.hold).toHaveBeenCalledTimes(1);
+  });
+
+  it("is told whether it is still bound", async () => {
+    guard.mockImplementation((_options, guarded) => {
+      dispatcher.isConfigured.mockReturnValue(false);
+
+      return guarded.isBound() ? "sent" : "waiting";
+    });
+
+    expect(await commander.send(UP, { origin })).toBe("waiting");
+  });
+
+  it("goes past the guard when the user has not set it, for the dispatcher to say so", async () => {
+    dispatcher.isConfigured.mockReturnValue(false);
+    dispatcher.tap.mockResolvedValue(false);
+
+    expect(await commander.send(UP, { origin })).toBe("not-sent");
+    expect(guard).not.toHaveBeenCalled();
+    expect(dispatcher.tap).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves every other binding alone", async () => {
+    expect(await commander.send(DOWN, { origin })).toBe("sent");
+    expect(guard).not.toHaveBeenCalled();
+  });
+
+  it("answers not-sent for a guard that throws", async () => {
+    guard.mockImplementation(() => {
+      throw new Error("no waiter");
+    });
+
+    expect(await commander.send(UP, { origin })).toBe("not-sent");
+  });
+});
+
+describe("progress", () => {
+  it("is nothing for a sim whose commands take no time", () => {
+    const commander = createRoutedCommander(tableWith(), {} as never, silentLogger);
+
+    expect(commander.progressOf("key-1")).toEqual({ isWaiting: false, underWaySince: null });
+    expect(() => commander.onProgress(() => {})()).not.toThrow();
+  });
+
+  it("is the sim's own otherwise", () => {
+    const stop = vi.fn();
+    const progress = {
+      progressOf: vi.fn(() => ({ isWaiting: true, underWaySince: 5 })),
+      onProgress: vi.fn(() => stop),
+    };
+    const commander = createRoutedCommander(tableWith(), {} as never, silentLogger, { progress });
+    const listener = vi.fn();
+
+    expect(commander.progressOf("key-1")).toEqual({ isWaiting: true, underWaySince: 5 });
+    expect(progress.progressOf).toHaveBeenCalledWith("key-1");
+    commander.onProgress(listener)();
+    expect(progress.onProgress).toHaveBeenCalledWith(listener);
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 });

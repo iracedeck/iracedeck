@@ -4,7 +4,7 @@
  */
 import type { ILogger } from "@iracedeck/logger";
 import { type CarState, one, SIM_INTENTS, type SimRouteTable, type SimState } from "@iracedeck/sim-contract";
-import { carState, createFakeStateSource, type FakeStateSource } from "@iracedeck/sim-contract/testing";
+import { createFakeStateSource, type FakeStateSource, simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BaseAction } from "./base-action.js";
@@ -94,7 +94,7 @@ class ViewAction extends BaseAction<Raw> {
 let source: FakeStateSource;
 let connection: FakeSimConnection;
 
-const carNow = (values: Partial<CarState>): SimState => Object.freeze({ car: carState(values) });
+const carNow = (values: Partial<CarState>): SimState => simState({ car: values });
 /** One update of the sim, 16 ms after the last. */
 const update = async (values: Partial<CarState> | null): Promise<void> => {
   await vi.advanceTimersByTimeAsync(16);

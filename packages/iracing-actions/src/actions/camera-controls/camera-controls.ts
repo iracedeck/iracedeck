@@ -32,6 +32,25 @@ import {
   svgToDataUri,
 } from "@iracedeck/deck-core";
 import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
+import { carCycleBindingKey } from "@iracedeck/deck-iracing/car-cycle-bindings";
+import {
+  canAskFocusOn,
+  canAskMyCar,
+  canStepCarNumber,
+  canSwitchByPosition,
+  type CarPickReads,
+  FOCUS_ON_SWITCH_NAMES,
+  type FocusOnTarget,
+  noteCameraKeyTap,
+  resolveMyCar,
+  resolveSwitchCarNumberRaw,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "@iracedeck/deck-iracing/car-picks";
 // Cycle icons
 import cameraNextSvg from "@iracedeck/icons/camera-cycle/camera-next.svg";
 import cameraPreviousSvg from "@iracedeck/icons/camera-cycle/camera-previous.svg";
@@ -98,27 +117,8 @@ import {
   statusBarOn,
   type ToggleState,
 } from "../../icons/status-bar.js";
-import { carCycleBindingKey } from "../../shared/car-cycle-bindings.js";
-import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
 import { carPickFields } from "../../shared/car-pick-settings.js";
-import {
-  canAskFocusOn,
-  canAskMyCar,
-  canStepCarNumber,
-  canSwitchByPosition,
-  type CarPickReads,
-  FOCUS_ON_SWITCH_NAMES,
-  type FocusOnTarget,
-  pressFocusSelectCar,
-  resolveMyCar,
-  resolveSwitchCarNumberRaw,
-  sendCarNumber,
-  sendCarNumberStep,
-  sendFocusOn,
-  sendMyCar,
-  sendSwitchByCarNumber,
-  sendSwitchByPosition,
-} from "../../shared/car-picks.js";
+import { pressFocusSelectCar } from "../../shared/focus-select-car.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
@@ -593,7 +593,7 @@ export const CycleIconModeField = z.enum(["next", "current"]).default("next").ca
 // fields; re-exported so existing importers (and tests) keep their
 // `camera-controls.js` import path.
 export { CarNumberField, normalizeCarNumber } from "../../shared/car-pick-settings.js";
-export { resolveSwitchCarNumberRaw } from "../../shared/car-picks.js";
+export { resolveSwitchCarNumberRaw } from "@iracedeck/deck-iracing/car-picks";
 
 /**
  * @internal Exported for testing
@@ -1967,7 +1967,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * a replay watched inside a still-connected session it followed the live
    * field rather than the replay the driver sees — the sim's control follows
    * the replay. The binding keys are the ones Replay Control's Next Car /
-   * Previous Car modes tap (`shared/car-cycle-bindings.ts`): one sim control,
+   * Previous Car modes tap (`deck-iracing/src/car-picks/car-cycle-bindings.ts`): one sim control,
    * one setting.
    *
    * One tap per call, a key press or a dial rotate event alike, whatever the
@@ -1991,7 +1991,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * at the press: an unset one has nothing to send, so it never replaces a
    * switch waiting behind a jump. It is checked again as the waiter sends,
    * since it can be cleared while the switch waits: then nothing is tapped,
-   * and nothing is noted, as Replay Control's `tapCarCycleBinding` does.
+   * and nothing is noted, as iRacing's commander does for Replay Control's keys.
    */
   private tapCycleBinding(
     settingKey: string,

@@ -4,11 +4,10 @@ import * as barrel from "./index.js";
 import * as testing from "./testing.js";
 
 describe("deck-iracing's testing entry (#1375)", () => {
-  it("re-exports the very unit conversion the barrel ships, for tests that mock the barrel", () => {
-    expect(Object.keys(testing).sort()).toEqual(["fuelToDisplayUnits"]);
-
-    for (const name of Object.keys(testing) as Array<keyof typeof testing>) {
-      expect(testing[name], name).toBe(barrel[name]);
-    }
+  it("carries what a test that mocks the barrel needs for real, and no more", () => {
+    expect(Object.keys(testing).sort()).toEqual(["COMMAND_PROGRESS", "fuelToDisplayUnits", "reportFailedPress"]);
+    expect(testing.fuelToDisplayUnits).toBe(barrel.fuelToDisplayUnits);
+    // Only the commander uses it in production.
+    expect(barrel).not.toHaveProperty("COMMAND_PROGRESS");
   });
 });

@@ -48,6 +48,7 @@ import {
   NOOP_HOLD_PREVIEW,
   svgToDataUri,
 } from "@iracedeck/deck-core";
+import { type FocusOnTarget } from "@iracedeck/deck-iracing/car-picks";
 import { replaySpeedFromTelemetry, type ReplayState, type TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import {
@@ -81,7 +82,6 @@ import {
   waitForReplaySettled,
 } from "@iracedeck/replay-engine";
 
-import type { FocusOnTarget } from "../../shared/car-picks.js";
 import { type DialBoxArgs, type DialNeighbours, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
@@ -205,8 +205,6 @@ export interface ReplayControlDialHost {
   switchToCarNumber(carNumberRaw: number): boolean;
   /** The canonical live race order (`getLiveRacePositions`, `race-positions.md`), or null: the Position mode's (#1448). */
   racePositions(): readonly number[] | null;
-  /** Redraws the keypad keys whose icon follows the replay speed. */
-  refreshKeys(): void;
   /**
    * The controller's debounced replay state at `nowMs` (#1324): its cursor
    * (`cursorFrame`) is where a Lap or Session turn steps from when no jump of
@@ -656,11 +654,10 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
   /**
    * The one timer that fires when a sent speed's hold runs out, or null. When
    * iRacing does not act on a send (paused at the end of a saved recording) no
-   * tick follows it, so nothing else would take the sent speed off the dials,
-   * or off the keys, which show it from the engine's speed state
-   * (`replay-speed-state`) as the dials do. Like the hold preview's timer it
+   * tick follows it, so nothing else would take the sent speed off the dials
+   * (the keys show the neutral state, which sees to it itself). Like the hold preview's timer it
    * decides nothing and sends nothing: a fresh reading settles the lapsed
-   * hold, and the keys (`refreshKeys`) and the dials redraw from it.
+   * hold, and the dials redraw from it.
    */
   private holdLapseTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -837,8 +834,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // The lapse timer is left running: the pending speed it answers for
     // outlives the dial, and a dial that comes back inside the hold (a page
     // flip and back) draws that speed and needs the redraw. With no dial on
-    // screen it draws nothing and still has the keys redraw from the settled
-    // speed (`refreshKeys`).
+    // screen it draws nothing.
   }
 
   async didReceiveSettings(action: IDeckActionContext, dial: ReplayControlDialSettings): Promise<void> {
@@ -1397,16 +1393,13 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
 
   /**
    * The hold of the last send has run out. The live speed is telemetry's
-   * again, read fresh, and everything that showed the sent speed is redrawn
-   * from it: the keys, so a Play/Pause key does not keep showing (and deciding
-   * from) a speed that never played, and every dial still showing it — a dial
-   * whose frame did not change is left alone. A send that took reads back as
+   * again, read fresh, and every dial still showing the sent speed is redrawn
+   * from it — a dial whose frame did not change is left alone. A send that took reads back as
    * the same speed, and nothing changes.
    */
   private settleLapsedHold(): void {
     // The read settles the lapsed hold, and a provisional resume speed, before anything redraws from it.
     this.io.liveSpeed();
-    this.host.refreshKeys();
     this.renderAll();
   }
 

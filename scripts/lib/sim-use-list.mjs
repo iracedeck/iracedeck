@@ -143,10 +143,7 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/toggle-ui-elements/toggle-ui-elements.ts",
   "packages/iracing-actions/src/actions/view-adjustment/view-adjustment-dial-surface.ts",
   "packages/iracing-actions/src/actions/view-adjustment/view-adjustment.ts",
-  "packages/iracing-actions/src/shared/car-cycle-focus.ts",
-  "packages/iracing-actions/src/shared/car-picks.ts",
   "packages/iracing-actions/src/shared/race-position-cycling.ts",
-  "packages/iracing-actions/src/shared/replay-busy-indicator.ts",
 ];
 
 /**
@@ -159,6 +156,9 @@ export const LEFT = [
   "packages/iracing-actions/src/actions/setup-traction/setup-traction-dial-surface.ts",
   "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts",
   "packages/iracing-actions/src/shared/adjust-styles.ts",
+  "packages/iracing-actions/src/shared/car-cycle-focus.ts",
+  "packages/iracing-actions/src/shared/car-picks.ts",
+  "packages/iracing-actions/src/shared/replay-busy-indicator.ts",
   "packages/iracing-actions/src/shared/setup-view.ts",
 ];
 

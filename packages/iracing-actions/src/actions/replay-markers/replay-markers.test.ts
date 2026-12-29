@@ -94,7 +94,6 @@ const busy = vi.hoisted(() => {
 vi.mock("../../shared/replay-busy-indicator.js", () => ({
   registerReplayBusySurface: busy.register,
   getReplayBusyLook: busy.getLook,
-  reportReplayPressIgnored: vi.fn(),
   setReplayBusyIndicatorLogger: vi.fn(),
 }));
 

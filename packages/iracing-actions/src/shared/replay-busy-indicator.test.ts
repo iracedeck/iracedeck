@@ -1,5 +1,4 @@
-import type { ReplayGateFactEnd, ReplayGateNotice } from "@iracedeck/replay-engine";
-import type { ReplayGateView } from "@iracedeck/replay-engine";
+import { type CommandProgress, NO_PROGRESS, type ProgressChange, type SimCommander } from "@iracedeck/sim-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -10,59 +9,52 @@ import {
   REPLAY_BUSY_MAX_SHOW_MS,
   REPLAY_BUSY_NOT_DONE_MS,
   type ReplayBusyLook,
-  reportReplayPressIgnored,
   setReplayBusyIndicatorLogger,
 } from "./replay-busy-indicator.js";
 
-/** A fake of the gate's state seam: views per token, and notices a test emits. */
-const gate = vi.hoisted(() => {
-  const views = new Map<string, ReplayGateView>();
-  const listeners = new Set<(notice: ReplayGateNotice) => void>();
-
-  return { views, listeners };
-});
-
-vi.mock("@iracedeck/replay-engine", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/replay-engine")>()),
-  getReplayGateView: (origin: string): ReplayGateView => gate.views.get(origin) ?? { underWay: null, waiting: null },
-  subscribeReplayGate: (listener: (notice: ReplayGateNotice) => void) => {
-    gate.listeners.add(listener);
-
-    return () => {
-      gate.listeners.delete(listener);
-    };
-  },
+/** A stand-in for the sim's commander: the progress a test sets per token, and the listeners it tells. */
+const sim = vi.hoisted(() => ({
+  progress: new Map<string, CommandProgress>(),
+  listeners: new Set<(change: ProgressChange) => void>(),
 }));
 
-type Fact = { underWay?: number; waiting?: number };
+vi.mock("@iracedeck/deck-core", () => ({
+  getSimCommander: (): Pick<SimCommander, "progressOf" | "onProgress"> => ({
+    progressOf: (contextId) => sim.progress.get(contextId) ?? NO_PROGRESS,
+    onProgress: (listener) => {
+      sim.listeners.add(listener);
 
-/** Sets the gate's view of `origin` without telling anyone, as a change the indicator only reads. */
-function setView(origin: string, fact: Fact): ReplayGateView {
-  const view: ReplayGateView = {
-    underWay: fact.underWay === undefined ? null : { since: fact.underWay, seen: false },
-    waiting: fact.waiting === undefined ? null : { since: fact.waiting },
-  };
+      return () => {
+        sim.listeners.delete(listener);
+      };
+    },
+  }),
+}));
 
-  if (view.underWay === null && view.waiting === null) gate.views.delete(origin);
-  else gate.views.set(origin, view);
+type Fact = { underWay?: number; waiting?: boolean };
 
-  return view;
+/** Sets how far `contextId`'s commands have come without telling anyone, as a change the indicator only reads. */
+function setProgress(contextId: string, { underWay, waiting = false }: Fact): CommandProgress {
+  const progress = { isWaiting: waiting, underWaySince: underWay ?? null };
+
+  sim.progress.set(contextId, progress);
+
+  return progress;
 }
 
-/** Sets the view and sends the gate's notice for it. */
-function notify(origin: string, fact: Fact, ended: ReplayGateFactEnd[] = []): void {
-  const view = setView(origin, fact);
+/** Sets the progress and tells the listeners. */
+function notify(contextId: string, fact: Fact, { hasFailed = false } = {}): void {
+  const progress = setProgress(contextId, fact);
 
-  for (const listener of [...gate.listeners]) listener({ origin, view, ended });
+  for (const listener of [...sim.listeners]) listener({ contextId, progress, hasFailed });
 }
 
-const completed = (fact: "underWay" | "waiting" = "underWay"): ReplayGateFactEnd => ({
-  fact,
-  class: "completed",
-  reason: fact === "waiting" ? "sent-on-landing" : "read-back",
-});
-const superseded: ReplayGateFactEnd = { fact: "underWay", class: "superseded", reason: "replaced" };
-const gaveUp: ReplayGateFactEnd = { fact: "underWay", class: "gave-up", reason: "nothing-moved" };
+/** Tells the listeners that a press of `contextId`'s came to nothing, what it does otherwise as it was. */
+function turnAway(contextId: string): void {
+  const progress = sim.progress.get(contextId) ?? NO_PROGRESS;
+
+  for (const listener of [...sim.listeners]) listener({ contextId, progress, hasFailed: true });
+}
 
 function surface(token: string, drawsWorking = true) {
   const looks: ReplayBusyLook[] = [];
@@ -98,8 +90,8 @@ describe("replay busy indicator", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    gate.views.clear();
-    gate.listeners.clear();
+    sim.progress.clear();
+    sim.listeners.clear();
     _resetReplayBusyIndicator();
     logger = makeLogger();
     setReplayBusyIndicatorLogger(logger);
@@ -121,21 +113,21 @@ describe("replay busy indicator", () => {
     expect(getReplayBusyLook("k1")).toEqual({ kind: "rest" });
   });
 
-  it("subscribes to the gate lazily, once, and the reset drops it", () => {
-    expect(gate.listeners.size).toBe(0);
+  it("subscribes to the progress lazily, once, and the reset drops it", () => {
+    expect(sim.listeners.size).toBe(0);
 
     registerReplayBusySurface(surface("k1"));
     registerReplayBusySurface(surface("k2"));
 
-    expect(gate.listeners.size).toBe(1);
+    expect(sim.listeners.size).toBe(1);
 
     _resetReplayBusyIndicator();
 
-    expect(gate.listeners.size).toBe(0);
+    expect(sim.listeners.size).toBe(0);
   });
 
   it("an unregistered token reads rest even with a fact standing", () => {
-    setView("k1", { underWay: 1 });
+    setProgress("k1", { underWay: 1 });
 
     expect(getReplayBusyLook("k1")).toEqual({ kind: "rest" });
   });
@@ -164,15 +156,15 @@ describe("replay busy indicator", () => {
     registerReplayBusySurface(surface("k1"));
     notify("k1", { underWay: Date.now() });
     vi.advanceTimersByTime(REPLAY_BUSY_FRAME_MS * 4);
-    notify("k1", {}, [completed()]);
+    notify("k1", {});
 
     const debug = logger.debug.mock.calls.map((c) => String(c[0]));
 
     expect(debug.filter((m) => m.startsWith("Replay busy look started"))).toEqual([
-      "Replay busy look started: k1 working (notice)",
+      "Replay busy look started: k1 working (progress)",
     ]);
     expect(debug.filter((m) => m.startsWith("Replay busy look ended"))).toEqual([
-      "Replay busy look ended: k1 was working (read-back)",
+      "Replay busy look ended: k1 was working (progress)",
     ]);
     expect(logger.info).not.toHaveBeenCalled();
     expect(logger.warn).not.toHaveBeenCalled();
@@ -184,7 +176,7 @@ describe("replay busy indicator", () => {
     registerReplayBusySurface(key);
     notify("k1", { underWay: Date.now() });
     vi.advanceTimersByTime(70);
-    notify("k1", {}, [completed()]);
+    notify("k1", {});
 
     expect(kinds(key.looks)).toEqual(["working@0", "rest"]);
     expect(vi.getTimerCount()).toBe(0);
@@ -197,7 +189,7 @@ describe("replay busy indicator", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    notify("k1", { waiting: Date.now() });
+    notify("k1", { waiting: true });
 
     expect(kinds(key.looks)).toEqual(["waiting"]);
     expect(vi.getTimerCount()).toBe(0);
@@ -210,17 +202,14 @@ describe("replay busy indicator", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    notify("k1", { underWay: 1, waiting: 2 });
+    notify("k1", { underWay: 1, waiting: true });
 
     expect(kinds(key.looks)).toEqual(["waiting"]);
     expect(getReplayBusyLook("k1")).toEqual({ kind: "waiting" });
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it.each([
-    ["completed", completed()],
-    ["superseded", superseded],
-  ])("%s returns to rest with one redraw", (_name, end) => {
+  it("a command that ends returns to rest with one redraw", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
@@ -229,7 +218,7 @@ describe("replay busy indicator", () => {
     key.redraw.mockClear();
     key.looks.length = 0;
 
-    notify("k1", {}, [end]);
+    notify("k1", {});
 
     expect(kinds(key.looks)).toEqual(["rest"]);
     expect(vi.getTimerCount()).toBe(0);
@@ -246,7 +235,7 @@ describe("replay busy indicator", () => {
     vi.advanceTimersByTime(REPLAY_BUSY_FRAME_MS * 2);
     key.looks.length = 0;
 
-    notify("k1", {}, [gaveUp]);
+    notify("k1", {}, { hasFailed: true });
 
     expect(kinds(key.looks)).toEqual(["not-done"]);
     expect(getReplayBusyLook("k1")).toEqual({ kind: "not-done" });
@@ -261,65 +250,21 @@ describe("replay busy indicator", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("a gave-up waiting fact draws not done too", () => {
+  it("a waiting command given up draws not done too", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    notify("k1", { waiting: 1 });
-    notify("k1", {}, [{ fact: "waiting", class: "gave-up", reason: "wait-ran-out" }]);
+    notify("k1", { waiting: true });
+    notify("k1", {}, { hasFailed: true });
 
     expect(kinds(key.looks)).toEqual(["waiting", "not-done"]);
   });
 
-  it.each(["replay-left", "disconnected"] as const)(
-    "a gave-up end by %s returns to rest with no not done pending",
-    (reason) => {
-      const key = surface("k1");
-
-      registerReplayBusySurface(key);
-      notify("k1", { underWay: Date.now() });
-      key.looks.length = 0;
-
-      notify("k1", {}, [{ fact: "underWay", class: "gave-up", reason }]);
-
-      expect(kinds(key.looks)).toEqual(["rest"]);
-      expect(getReplayBusyLook("k1")).toEqual({ kind: "rest" });
-      expect(vi.getTimerCount()).toBe(0);
-    },
-  );
-
-  it("an off-target end still draws not done", () => {
+  it("a press turned away draws not done for one second", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    notify("k1", { waiting: 1 });
-    notify("k1", {}, [{ fact: "waiting", class: "gave-up", reason: "off-target" }]);
-
-    expect(kinds(key.looks)).toEqual(["waiting", "not-done"]);
-    expect(vi.getTimerCount()).toBe(1);
-  });
-
-  it("a notice ending one fact by replay-left and another off target draws not done", () => {
-    const key = surface("k1");
-
-    registerReplayBusySurface(key);
-    notify("k1", { underWay: Date.now(), waiting: 1 });
-    key.looks.length = 0;
-
-    notify("k1", {}, [
-      { fact: "underWay", class: "gave-up", reason: "replay-left" },
-      { fact: "waiting", class: "gave-up", reason: "off-target" },
-    ]);
-
-    expect(kinds(key.looks)).toEqual(["not-done"]);
-    expect(vi.getTimerCount()).toBe(1);
-  });
-
-  it("an ignored press draws not done for one second", () => {
-    const key = surface("k1");
-
-    registerReplayBusySurface(key);
-    reportReplayPressIgnored("k1");
+    turnAway("k1");
 
     expect(kinds(key.looks)).toEqual(["not-done"]);
 
@@ -328,13 +273,13 @@ describe("replay busy indicator", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("an ignored press pressed again keeps not done without a second redraw, and restarts its second", () => {
+  it("a press turned away twice keeps not done without a second redraw, and restarts its second", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    reportReplayPressIgnored("k1");
+    turnAway("k1");
     vi.advanceTimersByTime(600);
-    reportReplayPressIgnored("k1");
+    turnAway("k1");
     vi.advanceTimersByTime(600);
 
     expect(kinds(key.looks)).toEqual(["not-done"]);
@@ -343,32 +288,32 @@ describe("replay busy indicator", () => {
     expect(kinds(key.looks)).toEqual(["not-done", "rest"]);
   });
 
-  it("an ignored press draws nothing on a key already working or waiting", () => {
+  it("a press turned away draws nothing on a key already working or waiting", () => {
     const working = surface("k1");
     const waiting = surface("k2");
 
     registerReplayBusySurface(working);
     registerReplayBusySurface(waiting);
     notify("k1", { underWay: Date.now() });
-    notify("k2", { waiting: Date.now() });
+    notify("k2", { waiting: true });
 
-    reportReplayPressIgnored("k1");
-    reportReplayPressIgnored("k2");
+    turnAway("k1");
+    turnAway("k2");
 
     expect(kinds(working.looks)).toEqual(["working@0"]);
     expect(kinds(waiting.looks)).toEqual(["waiting"]);
 
     // Nothing stale once the facts end cleanly.
-    notify("k1", {}, [completed()]);
-    notify("k2", {}, [completed("waiting")]);
+    notify("k1", {});
+    notify("k2", {});
     vi.advanceTimersByTime(2_000);
 
     expect(kinds(working.looks)).toEqual(["working@0", "rest"]);
     expect(kinds(waiting.looks)).toEqual(["waiting", "rest"]);
   });
 
-  it("an ignored press on an unregistered token does nothing", () => {
-    reportReplayPressIgnored("nobody");
+  it("a press turned away on an unregistered token does nothing", () => {
+    turnAway("nobody");
 
     expect(vi.getTimerCount()).toBe(0);
     expect(getReplayBusyLook("nobody")).toEqual({ kind: "rest" });
@@ -378,14 +323,14 @@ describe("replay busy indicator", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    reportReplayPressIgnored("k1");
+    turnAway("k1");
     vi.advanceTimersByTime(200);
     notify("k1", { underWay: Date.now() });
 
     expect(kinds(key.looks)).toEqual(["not-done", "working@0"]);
 
     vi.advanceTimersByTime(100);
-    notify("k1", {}, [completed()]);
+    notify("k1", {});
 
     expect(kinds(key.looks)).toEqual(["not-done", "working@0", "rest"]);
     expect(vi.getTimerCount()).toBe(0);
@@ -396,11 +341,11 @@ describe("replay busy indicator", () => {
 
     registerReplayBusySurface(key);
     notify("k1", { underWay: 1 });
-    notify("k1", { underWay: 2 }, [gaveUp]);
+    notify("k1", { underWay: 2 }, { hasFailed: true });
 
     expect(kinds(key.looks)).toEqual(["working@0"]);
 
-    notify("k1", {}, [completed()]);
+    notify("k1", {});
     expect(kinds(key.looks)).toEqual(["working@0", "rest"]);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -409,8 +354,8 @@ describe("replay busy indicator", () => {
     const key = surface("k1");
 
     registerReplayBusySurface(key);
-    notify("k1", { waiting: 10 });
-    notify("k1", { underWay: 10 }, [completed("waiting")]);
+    notify("k1", { waiting: true });
+    notify("k1", { underWay: 10 });
 
     expect(kinds(key.looks)).toEqual(["waiting", "working@0"]);
     expect(vi.getTimerCount()).toBe(1);
@@ -423,7 +368,7 @@ describe("replay busy indicator", () => {
     registerReplayBusySurface(key);
 
     for (let i = 0; i < 6; i++) {
-      notify("k1", { underWay: since }, i === 0 ? [] : [superseded]);
+      notify("k1", { underWay: since });
       vi.advanceTimersByTime(60);
     }
 
@@ -452,7 +397,7 @@ describe("replay busy indicator", () => {
     offB();
     expect(vi.getTimerCount()).toBe(0);
 
-    notify("k1", {}, [gaveUp]);
+    notify("k1", {}, { hasFailed: true });
     vi.advanceTimersByTime(2_000);
     expect(a.redraw).toHaveBeenCalledTimes(aCalls);
     expect(vi.getTimerCount()).toBe(0);
@@ -462,7 +407,7 @@ describe("replay busy indicator", () => {
   });
 
   it("a key that registers while a fact stands reads working at once, and the interval runs", () => {
-    setView("k1", { underWay: Date.now() });
+    setProgress("k1", { underWay: Date.now() });
 
     const key = surface("k1");
 
@@ -477,7 +422,7 @@ describe("replay busy indicator", () => {
   });
 
   it("a key that registers while waiting reads waiting and starts no interval", () => {
-    setView("k1", { waiting: Date.now() });
+    setProgress("k1", { waiting: true });
     registerReplayBusySurface(surface("k1"));
 
     expect(getReplayBusyLook("k1")).toEqual({ kind: "waiting" });
@@ -489,7 +434,7 @@ describe("replay busy indicator", () => {
 
     registerReplayBusySurface(key);
     notify("k1", { underWay: Date.now() });
-    setView("k1", {});
+    setProgress("k1", {});
     vi.advanceTimersByTime(REPLAY_BUSY_FRAME_MS);
 
     expect(kinds(key.looks)).toEqual(["working@0", "rest"]);
@@ -517,13 +462,13 @@ describe("replay busy indicator", () => {
     // The same run, noticed again: still rest, no second warning.
     const calls = key.redraw.mock.calls.length;
 
-    notify("k1", { underWay: since }, [superseded]);
+    notify("k1", { underWay: since });
     vi.advanceTimersByTime(REPLAY_BUSY_FRAME_MS * 10);
     expect(key.redraw).toHaveBeenCalledTimes(calls);
     expect(logger.warn).toHaveBeenCalledTimes(1);
 
     // A new run spins again.
-    notify("k1", { underWay: since + 1 }, [completed()]);
+    notify("k1", { underWay: since + 1 });
     expect(key.looks.at(-1)).toEqual({ kind: "working", tick: 0 });
     expect(vi.getTimerCount()).toBe(1);
   });
@@ -582,10 +527,10 @@ describe("replay busy indicator", () => {
     expect(a.looks.at(-1)).toEqual({ kind: "working", tick: 3 });
     expect(b.looks.at(-1)).toEqual({ kind: "working", tick: 3 });
 
-    notify("k1", {}, [completed()]);
+    notify("k1", {});
     expect(vi.getTimerCount()).toBe(1);
 
-    notify("k2", {}, [completed()]);
+    notify("k2", {});
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -595,7 +540,7 @@ describe("replay busy indicator", () => {
     registerReplayBusySurface(key);
     notify("k1", { underWay: 1 });
     vi.advanceTimersByTime(REPLAY_BUSY_FRAME_MS * 5);
-    notify("k1", {}, [completed()]);
+    notify("k1", {});
     notify("k1", { underWay: 2 });
 
     expect(key.looks.at(-1)).toEqual({ kind: "working", tick: 0 });
@@ -613,16 +558,16 @@ describe("replay busy indicator", () => {
     expect(vi.getTimerCount()).toBe(0);
 
     // A run of its own jumps that gives up part-way draws not done even as the next one stands.
-    notify("k1", { underWay: Date.now() }, [gaveUp]);
+    notify("k1", { underWay: Date.now() }, { hasFailed: true });
     expect(kinds(key.looks)).toEqual(["not-done"]);
 
     vi.advanceTimersByTime(REPLAY_BUSY_NOT_DONE_MS);
     expect(kinds(key.looks)).toEqual(["not-done", "rest"]);
 
-    notify("k1", { underWay: Date.now(), waiting: Date.now() });
+    notify("k1", { underWay: Date.now(), waiting: true });
     expect(kinds(key.looks)).toEqual(["not-done", "rest", "waiting"]);
 
-    notify("k1", { underWay: Date.now() }, [completed("waiting")]);
+    notify("k1", { underWay: Date.now() });
     expect(kinds(key.looks)).toEqual(["not-done", "rest", "waiting", "rest"]);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -668,7 +613,7 @@ describe("replay busy indicator", () => {
     registerReplayBusySurface(key);
     registerReplayBusySurface(surface("k2"));
     notify("k1", { underWay: Date.now() });
-    reportReplayPressIgnored("k2");
+    turnAway("k2");
     expect(vi.getTimerCount()).toBe(2);
 
     _resetReplayBusyIndicator();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeCarNumberTarget, wrapIndex } from "./car-cycling.js";
+import { walkCars, wrapIndex } from "./car-walk.js";
 
 /**
  * The walk covers every listed car (issue #1281). The helper takes no
@@ -12,7 +12,7 @@ import { computeCarNumberTarget, wrapIndex } from "./car-cycling.js";
  * post-race snapshot, where every car reads not-in-world, and the formation
  * lap.
  */
-describe("computeCarNumberTarget walks every listed car (#1281)", () => {
+describe("walkCars walks every listed car (#1281)", () => {
   /** A field by ascending car number, carIdx deliberately sparse as in a real session. */
   const cars = [
     { carIdx: 1, carNumber: "1", carNumberRaw: 1 },
@@ -27,7 +27,7 @@ describe("computeCarNumberTarget walks every listed car (#1281)", () => {
     let focused = start;
 
     for (let step = 0; step < cars.length; step++) {
-      const target = computeCarNumberTarget(focused, cars, direction);
+      const target = walkCars(focused, cars, direction);
 
       if (!target) break;
 
@@ -44,19 +44,19 @@ describe("computeCarNumberTarget walks every listed car (#1281)", () => {
   });
 
   it("returns null when the focused car is the only one listed — never re-targets it", () => {
-    expect(computeCarNumberTarget(14, [cars[2]], "next")).toBeNull();
-    expect(computeCarNumberTarget(14, [cars[2]], "previous")).toBeNull();
+    expect(walkCars(14, [cars[2]], "next")).toBeNull();
+    expect(walkCars(14, [cars[2]], "previous")).toBeNull();
   });
 
   it("targets a lone listed car when the focus is elsewhere (the pace car)", () => {
-    expect(computeCarNumberTarget(0, [cars[2]], "next")?.carNumber).toBe("14");
-    expect(computeCarNumberTarget(0, [cars[2]], "previous")?.carNumber).toBe("14");
+    expect(walkCars(0, [cars[2]], "next")?.carNumber).toBe("14");
+    expect(walkCars(0, [cars[2]], "previous")?.carNumber).toBe("14");
   });
 
   it("enters at an end when the focused car is unknown, as for an unlisted one (#1072)", () => {
-    expect(computeCarNumberTarget(undefined, cars, "next")?.carNumber).toBe("1");
-    expect(computeCarNumberTarget(undefined, cars, "previous")?.carNumber).toBe("17");
-    expect(computeCarNumberTarget(undefined, [cars[2]], "next")?.carNumber).toBe("14");
+    expect(walkCars(undefined, cars, "next")?.carNumber).toBe("1");
+    expect(walkCars(undefined, cars, "previous")?.carNumber).toBe("17");
+    expect(walkCars(undefined, [cars[2]], "next")?.carNumber).toBe("14");
   });
 });
 
@@ -64,7 +64,7 @@ describe("computeCarNumberTarget walks every listed car (#1281)", () => {
  * A dial turn of several detents walks that many cars in one computation
  * (#1840 item 6): one switch per event, never one send per detent.
  */
-describe("computeCarNumberTarget walks `steps` cars (#1840)", () => {
+describe("walkCars walks `steps` cars (#1840)", () => {
   const cars = [
     { carIdx: 1, carNumber: "1", carNumberRaw: 1 },
     { carIdx: 11, carNumber: "11", carNumberRaw: 11 },
@@ -73,27 +73,27 @@ describe("computeCarNumberTarget walks `steps` cars (#1840)", () => {
   ];
 
   it("walks the given number of neighbours, wrapping at the ends", () => {
-    expect(computeCarNumberTarget(14, cars, "next", 2)?.carNumber).toBe("1");
-    expect(computeCarNumberTarget(14, cars, "next", 3)?.carNumber).toBe("11");
-    expect(computeCarNumberTarget(14, cars, "previous", 3)?.carNumber).toBe("17");
-    expect(computeCarNumberTarget(14, cars, "next", 5)?.carNumber).toBe("17");
-    expect(computeCarNumberTarget(14, cars, "previous", 6)?.carNumber).toBe("1");
+    expect(walkCars(14, cars, "next", 2)?.carNumber).toBe("1");
+    expect(walkCars(14, cars, "next", 3)?.carNumber).toBe("11");
+    expect(walkCars(14, cars, "previous", 3)?.carNumber).toBe("17");
+    expect(walkCars(14, cars, "next", 5)?.carNumber).toBe("17");
+    expect(walkCars(14, cars, "previous", 6)?.carNumber).toBe("1");
   });
 
   it("is one step when no count is given", () => {
-    expect(computeCarNumberTarget(14, cars, "next")).toEqual(computeCarNumberTarget(14, cars, "next", 1));
+    expect(walkCars(14, cars, "next")).toEqual(walkCars(14, cars, "next", 1));
   });
 
   it("is null when the walk lands back on the focused car", () => {
-    expect(computeCarNumberTarget(14, cars, "next", 4)).toBeNull();
-    expect(computeCarNumberTarget(14, cars, "previous", 8)).toBeNull();
+    expect(walkCars(14, cars, "next", 4)).toBeNull();
+    expect(walkCars(14, cars, "previous", 8)).toBeNull();
   });
 
   it("enters at an end from an unlisted or unknown car, and the rest of the steps follow", () => {
-    expect(computeCarNumberTarget(0, cars, "next", 2)?.carNumber).toBe("11");
-    expect(computeCarNumberTarget(0, cars, "previous", 2)?.carNumber).toBe("14");
-    expect(computeCarNumberTarget(undefined, cars, "next", 5)?.carNumber).toBe("1");
-    expect(computeCarNumberTarget(undefined, cars, "previous", 4)?.carNumber).toBe("1");
+    expect(walkCars(0, cars, "next", 2)?.carNumber).toBe("11");
+    expect(walkCars(0, cars, "previous", 2)?.carNumber).toBe("14");
+    expect(walkCars(undefined, cars, "next", 5)?.carNumber).toBe("1");
+    expect(walkCars(undefined, cars, "previous", 4)?.carNumber).toBe("1");
   });
 });
 

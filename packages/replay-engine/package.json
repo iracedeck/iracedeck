@@ -26,7 +26,8 @@
     "@iracedeck/app-constants": "workspace:*",
     "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
-    "@iracedeck/replay-store": "workspace:*"
+    "@iracedeck/replay-store": "workspace:*",
+    "@iracedeck/sim-contract": "workspace:*"
   },
   "devDependencies": {
     "@tsconfig/node22": "22.0.7",
