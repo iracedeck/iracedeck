@@ -42,6 +42,8 @@ describe("replay-jump-speed", () => {
     [1 / 16, 16, true],
     // Between two speeds, and past the ends.
     [0.9, 1, false],
+    [0.7, 2, true],
+    [0.3, 3, true],
     [1.5, 2, false],
     [40, 16, false],
     [-0.01, -16, true],

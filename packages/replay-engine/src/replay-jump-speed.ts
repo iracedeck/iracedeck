@@ -53,6 +53,13 @@ export function speedMultiplier(s: ReplaySpeed): number {
   return s.slowMotion ? Math.sign(s.speed) / Math.abs(s.speed) : s.speed;
 }
 
+/** The whole number that one divided by comes nearest to `size`, a fraction above 0. */
+function nearestDivisor(size: number): number {
+  const divisor = Math.floor(1 / size);
+
+  return 1 / divisor - size <= size - 1 / (divisor + 1) ? divisor : divisor + 1;
+}
+
 /** The fastest iRacing plays, and the slowest it divides by. */
 const FASTEST = 16;
 
@@ -65,7 +72,7 @@ export function speedFromMultiplier(multiplier: number): ReplaySpeed {
 
   const size = Math.abs(multiplier);
   const isFraction = size < 1;
-  const steps = Math.min(FASTEST, Math.round(isFraction ? 1 / size : size));
+  const steps = Math.min(FASTEST, isFraction ? nearestDivisor(size) : Math.round(size));
 
   // 0.9 is nearest to 1x, which is no slow motion.
   return { speed: Math.sign(multiplier) * steps, slowMotion: isFraction && steps > 1 };
