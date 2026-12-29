@@ -2,8 +2,11 @@
 /**
  * Driver Name Select Web Component for Stream Deck Property Inspector
  *
- * A `<select>` bound to a plugin-global setting that stores the driver
+ * A searchable list bound to a plugin-global setting that stores the driver
  * name the engineer addresses the user as (e.g. `"niklas"`, `"oivindl"`).
+ * The field is an `ird-autocomplete` in its `pickOnly` mode (#2181), so typing
+ * only searches and nothing is saved until a name is picked. The generic names
+ * (`GENERIC_DRIVER_NAMES`) are listed first, under their own heading.
  * Options come from a second global setting (a JSON string array of name
  * keys) which the plugin maintains by inspecting `voice/<voice>/names/…`
  * paths in `@iracedeck/audio-assets/manifest.json`.
@@ -41,12 +44,22 @@
  * The plugin populates `names` via
  * `updateGlobalSettings({ [namesKey]: JSON.stringify(list) })`.
  */
-import { skipUnchanged } from "./settings-change-filter.js";
+import { isGenericDriverName } from "@iracedeck/app-constants";
 
-let styleInjected = false;
+// Registers the element this one is built on; the type import alone is erased.
+import "./autocomplete-input.js";
+import type { AutocompleteInput } from "./autocomplete-input.js";
+import type { AutocompleteGroup } from "./autocomplete-match.js";
+import { SDPI_THEME } from "./key-binding-utils.js";
+import { skipUnchanged } from "./settings-change-filter.js";
 
 const DEFAULT_SETTING = "driverName";
 const DEFAULT_NAMES_SETTING = "_driverNames";
+
+const FIELD_LABEL = "Your Name";
+const PLACEHOLDER = "Type to search...";
+const GENERIC_GROUP_LABEL = "Generic callouts";
+const NAMES_GROUP_LABEL = "Names";
 
 /**
  * @internal Exported for testing — the `-NN` take suffix, a copy of
@@ -63,76 +76,49 @@ function titleCase(s: string): string {
   return s.length === 0 ? s : s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** The rows under their headings, each group in the order `names` came in; an empty group is left out. */
+function groupNames(names: readonly string[]): AutocompleteGroup[] {
+  const rows = (listed: readonly string[]) => listed.map((name) => ({ value: name, label: titleCase(name) }));
+
+  return [
+    { label: GENERIC_GROUP_LABEL, items: rows(names.filter(isGenericDriverName)) },
+    { label: NAMES_GROUP_LABEL, items: rows(names.filter((name) => !isGenericDriverName(name))) },
+  ].filter((group) => group.items.length > 0);
+}
+
 export class NameSelect extends HTMLElement {
-  private select: HTMLSelectElement | null = null;
+  private field: AutocompleteInput | null = null;
+  private names: readonly string[] = [];
   private savedValue = "";
   private saveToStreamDeck: ((value: string) => void) | null = null;
-  private _initialized = false;
-  // Mirror of voice-select / audio-device-select: the chosen-name callback
-  // routinely fires before the names-list callback, and overwriting the
-  // saved key on that first apply would throw away the user's real
-  // selection.
-  private namesLoaded = false;
 
   connectedCallback(): void {
-    if (this._initialized) return;
+    if (this.field) return;
 
-    this._initialized = true;
-
-    this.injectStyle();
     this.buildDOM();
-    this.attachListeners();
     this.hookSettings();
   }
 
-  private injectStyle(): void {
-    if (styleInjected || typeof document === "undefined") return;
-
-    // Mirror sdpi-select's full styling stack — see voice-select.ts for the
-    // explanation of why we flatten the three layers and inline the
-    // resolved CSS-variable values.
-    const style = document.createElement("style");
-    style.textContent = `
-      ird-name-select select {
-        box-sizing: border-box;
-        outline: 0;
-        border: none;
-        border-radius: 0;
-        min-width: 100%;
-        max-width: 100%;
-        color: #d8d8d8;
-        font-size: 9pt;
-        font-family: "Segoe UI", Arial, Roboto, Helvetica, sans-serif,
-                     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-        height: 30px;
-        background-color: #3d3d3d;
-        padding: 6px 0;
-        text-overflow: ellipsis;
-        width: 100%;
-      }
-      ird-name-select select:focus { box-shadow: inset 0 0 1px #969696; }
-      ird-name-select select:disabled { opacity: 0.5; }
-    `;
-    document.head.appendChild(style);
-    styleInjected = true;
-  }
-
   private buildDOM(): void {
-    this.select = document.createElement("select");
-    this.renderOptions([]);
-    this.appendChild(this.select);
-  }
+    Object.assign(this.style, {
+      display: "flex",
+      width: "100%",
+      backgroundColor: SDPI_THEME.background,
+    });
 
-  private attachListeners(): void {
-    this.select?.addEventListener("change", (ev: Event) => {
-      if (!this.select) return;
-
-      ev.stopPropagation();
-
-      this.savedValue = this.select.value;
+    const field = document.createElement("ird-autocomplete") as AutocompleteInput;
+    field.pickOnly = true;
+    field.label = FIELD_LABEL;
+    field.placeholder = PLACEHOLDER;
+    field.noMatchText = (query) => `No name matches "${query}"`;
+    field.addEventListener("change", () => {
+      this.savedValue = field.value;
       this.saveToStreamDeck?.(this.savedValue);
       this.dispatchEvent(new Event("change", { bubbles: true }));
     });
+
+    this.field = field;
+    this.appendChild(field);
   }
 
   private hookSettings(): void {
@@ -161,39 +147,23 @@ export class NameSelect extends HTMLElement {
 
           if (!Array.isArray(list)) return;
 
-          const names = list.filter((v): v is string => typeof v === "string" && v.length > 0);
-
-          this.renderOptions(names);
-          this.namesLoaded = true;
+          this.names = list.filter((v): v is string => typeof v === "string" && v.length > 0);
+          this.field?.setGroups(groupNames(this.names));
           this.applySavedValue();
         } catch {
-          // ignore parse errors; dropdown keeps prior options
+          // ignore parse errors; the list keeps its prior rows
         }
       }),
     );
   }
 
-  private renderOptions(names: string[]): void {
-    if (!this.select) return;
-
-    this.select.replaceChildren();
-
-    for (const name of names) {
-      const opt = document.createElement("option");
-      opt.value = name;
-      opt.textContent = titleCase(name);
-      this.select.appendChild(opt);
-    }
-  }
-
   private applySavedValue(): void {
-    if (!this.select || this.select.options.length === 0) return;
+    // The saved name routinely arrives before the list does, and with no list
+    // there is nothing to fall back to: writing then would lose the real choice.
+    if (!this.field || this.names.length === 0) return;
 
-    const options = Array.from(this.select.options);
-    const exists = options.some((opt) => opt.value === this.savedValue);
-
-    if (exists) {
-      this.select.value = this.savedValue;
+    if (this.names.includes(this.savedValue)) {
+      this.field.value = this.savedValue;
 
       return;
     }
@@ -203,16 +173,14 @@ export class NameSelect extends HTMLElement {
     // choice and still resolves correctly, so rewriting it would buy nothing.
     const base = this.savedValue.replace(NAME_TAKE_SUFFIX, "");
 
-    if (base.length > 0 && options.some((opt) => opt.value === base)) {
-      this.select.value = base;
+    if (this.names.includes(base)) {
+      this.field.value = base;
 
       return;
     }
 
     const fallback = this.resolveFallback();
-    this.select.value = fallback;
-
-    if (!this.namesLoaded) return;
+    this.field.value = fallback;
 
     // Persist the fallback only when there was no choice to lose — see the same
     // rule, and the reasoning behind it, in `voice-select.ts`. Since #1034 this
@@ -226,17 +194,9 @@ export class NameSelect extends HTMLElement {
   }
 
   private resolveFallback(): string {
-    if (!this.select) return "";
-
     const preferred = this.getAttribute("default") ?? "";
 
-    if (preferred.length > 0) {
-      const match = Array.from(this.select.options).find((opt) => opt.value === preferred);
-
-      if (match) return match.value;
-    }
-
-    return this.select.options[0].value;
+    return this.names.includes(preferred) ? preferred : this.names[0];
   }
 }
 
