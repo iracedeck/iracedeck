@@ -35,7 +35,20 @@ export {
   one,
   type OneIntent,
 } from "./mode-commands.js";
-export type { CarState, ReplayState, SimState, SimStateGroup } from "./state.js";
+export type {
+  CarState,
+  DisplayState,
+  FuelState,
+  GapToCar,
+  PitState,
+  RaceState,
+  ReplayState,
+  SessionState,
+  SimState,
+  SimStateGroup,
+  TireTreadTemperatures,
+  TrackWetnessLevel,
+} from "./state.js";
 export { STATE_FIELDS, type StateField, type StateFieldPath } from "./state-fields.js";
 export {
   createSimStateSource,

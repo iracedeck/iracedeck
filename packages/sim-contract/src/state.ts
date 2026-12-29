@@ -5,11 +5,13 @@
  *   phase is decided where the field is filled, never by a reader.
  * - `null` is "not available", now or on this car. Never 0 or a sentinel. A
  *   whole state of `null` is "no sim".
- * - Units are fixed: m/s, metres, litres, °C, seconds, and shares as 0 to 1. A
- *   setting without a unit is the number the car shows.
+ * - Units are fixed: m/s, metres, litres, °C, seconds, degrees, and shares as
+ *   0 to 1. A bearing is clockwise from north. A setting without a unit is the
+ *   number the car shows.
  * - A field is added when a reader needs it, with its entry in
  *   `STATE_FIELDS`. A group is added with its first field.
  */
+import type { RaceFlag, UnitSystem } from "@iracedeck/app-constants";
 
 /** The driver's own car. */
 export interface CarState {
@@ -23,6 +25,128 @@ export interface CarState {
   readonly tractionControl3: number | null;
   /** Traction control 4 as the car shows it, or `null` when the car has none. */
   readonly tractionControl4: number | null;
+  /** The bearing the car's nose points, 0 to 360, or `null` while the driver isn't out in it. */
+  readonly heading: number | null;
+}
+
+/** The gap to one car. */
+export interface GapToCar {
+  /** Seconds between the two, or `null` while there is nothing to work it out from yet. */
+  readonly seconds: number | null;
+  /** Whole laps between the two, 0 on the same lap. */
+  readonly laps: number;
+  /** Which way the gap is going, or `null` while that can't be told. */
+  readonly trend: "closing" | "opening" | "steady" | null;
+}
+
+/** Where the driver is among the others. */
+export interface RaceState {
+  /**
+   * The driver's place in the live order, among all cars, or `null` when the
+   * order doesn't rank them. What to compare with another car's place; for
+   * where the driver stands, read {@link standingOverall}.
+   */
+  readonly positionOverall: number | null;
+  /** The same in the driver's class. */
+  readonly positionClass: number | null;
+  /**
+   * Where the driver stands among all cars, for showing: the starting grid
+   * until their first lap of a race, their live place until they finish, the
+   * official result from then on, and the official standings outside a race.
+   */
+  readonly standingOverall: number | null;
+  /** The same in the driver's class. */
+  readonly standingClass: number | null;
+  /** How many cars are entered, or `null` when the sim doesn't say. */
+  readonly carsOverall: number | null;
+  /** How many of them are in the driver's class. */
+  readonly carsClass: number | null;
+  /** Whether more than one class is entered, or `null` when the sim doesn't say. */
+  readonly isMultiClass: boolean | null;
+  /**
+   * The gap to the car ahead: in a race the next one in the driver's class,
+   * otherwise the next one on the road. `null` with no such car.
+   */
+  readonly gapAhead: GapToCar | null;
+  /** The gap to the car behind, chosen the same way. */
+  readonly gapBehind: GapToCar | null;
+  /**
+   * What the driver's rating would gain or lose if the session ended as it
+   * stands, or `null` when it can't be estimated or the session doesn't count.
+   */
+  readonly ratingChange: number | null;
+}
+
+/** How wet the track is, from dry to wettest. */
+export type TrackWetnessLevel =
+  "dry" | "mostly-dry" | "very-lightly-wet" | "lightly-wet" | "moderately-wet" | "very-wet" | "extremely-wet";
+
+/** The session the driver is in. */
+export interface SessionState {
+  /** The lap the driver is on. */
+  readonly lap: number | null;
+  /** How many laps the session is, or `null` when no lap count ends it. */
+  readonly lapsTotal: number | null;
+  /** Laps left, the one under way included, or `null` when no lap count ends the session. */
+  readonly lapsRemaining: number | null;
+  /** Seconds left, 0 once the clock has run out, or `null` when no clock ends the session. */
+  readonly timeRemaining: number | null;
+  /** Which of the two ends the session first, or `null` when nothing does. */
+  readonly endsOn: "laps" | "time" | null;
+  /** The flag shown to the driver, the most important one when there are several, or `null` with none out. */
+  readonly flag: RaceFlag | null;
+  /** The driver's own incident count, or `null` while a replay is on screen. */
+  readonly incidentCount: number | null;
+  readonly trackWetness: TrackWetnessLevel | null;
+  /** °C. */
+  readonly trackTemperature: number | null;
+  /** °C. */
+  readonly airTemperature: number | null;
+  /** m/s. */
+  readonly windSpeed: number | null;
+  /** The bearing the wind blows from, 0 to 360. */
+  readonly windBearing: number | null;
+}
+
+/** How the driver has the sim show things. */
+export interface DisplayState {
+  /** Metric until the sim says otherwise. */
+  readonly unitSystem: UnitSystem;
+}
+
+/** The fuel on board and what a lap takes. */
+export interface FuelState {
+  /** Litres in the tank. */
+  readonly level: number | null;
+  /** How full the tank is, 0 to 1. */
+  readonly levelShare: number | null;
+  /**
+   * Litres used on each of the latest laps that count, oldest first: laps with
+   * a stop, a tow or a caution are left out. Average them with `track-data`'s
+   * `averageFuelUse`.
+   */
+  readonly usedPerLap: readonly number[];
+}
+
+/** One tire's temperatures in °C across its tread, seen from the car: outside is away from it. */
+export interface TireTreadTemperatures {
+  readonly outside: number;
+  readonly middle: number;
+  readonly inside: number;
+}
+
+/** The pits and the driver's own stops. */
+export interface PitState {
+  /**
+   * The tires as they came in from the last run, never a live reading, or
+   * `null` before the first stop. After a change they are those that came off.
+   */
+  readonly lastStopTireTemperatures: {
+    readonly leftFront: TireTreadTemperatures;
+    readonly rightFront: TireTreadTemperatures;
+    readonly leftRear: TireTreadTemperatures;
+    readonly rightRear: TireTreadTemperatures;
+  } | null;
 }
 
 /** The replay on screen. */
@@ -43,6 +167,11 @@ export interface ReplayState {
  * replaced once the update has settled, so compare values, not objects.
  */
 export interface SimState {
+  readonly race: RaceState;
+  readonly session: SessionState;
+  readonly display: DisplayState;
+  readonly fuel: FuelState;
+  readonly pit: PitState;
   readonly car: CarState;
   readonly replay: ReplayState;
 }
