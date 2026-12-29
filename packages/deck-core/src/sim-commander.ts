@@ -73,7 +73,11 @@ export type IntentSenders<Table extends SimRouteTable> = {
 export interface GuardedPress {
   /** Whether it is bound now, which may have changed while it waited. */
   readonly isBound: () => boolean;
-  /** Presses it. */
+  /**
+   * Presses it. Whether it is still wanted is the guard's to ask first, since
+   * what it does just before the press must not be for nothing. A hold whose
+   * key has been let go meanwhile is not pressed.
+   */
   readonly press: () => Promise<SendOutcome>;
 }
 
@@ -134,11 +138,40 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     return sent > 0 ? "sent" : "not-sent";
   };
 
-  const sendGuarded = (guard: BindingGuard | undefined, binding: string, options: SendOptions) => {
-    const isBound = (): boolean => getBindingDispatcher().isConfigured(binding);
-    const press = (): Promise<SendOutcome> => sendBinding(binding, options);
+  /** The hold of each key or dial that waits for its guard, which the dispatcher doesn't know of yet. */
+  const waitingHolds = new Map<string, { isReleased: boolean }>();
 
-    return guard && isBound() ? guard(options, { isBound, press }) : press();
+  const dropWaitingHold = (contextId: string): void => {
+    const waiting = waitingHolds.get(contextId);
+
+    if (waiting) waiting.isReleased = true;
+
+    waitingHolds.delete(contextId);
+  };
+
+  const sendGuarded = (guard: BindingGuard, binding: string, options: SendOptions) => {
+    const { origin, press, isStillWanted = () => true } = options;
+    const hold = { isReleased: false };
+
+    if (press === "hold") {
+      dropWaitingHold(origin.contextId);
+      waitingHolds.set(origin.contextId, hold);
+    }
+
+    return guard(
+      { ...options, isStillWanted: () => !hold.isReleased && isStillWanted() },
+      {
+        isBound: () => getBindingDispatcher().isConfigured(binding),
+        press: async () => {
+          if (hold.isReleased) return "not-sent";
+
+          // From here on a release finds the hold in the dispatcher.
+          if (waitingHolds.get(origin.contextId) === hold) waitingHolds.delete(origin.contextId);
+
+          return sendBinding(binding, { ...options, isStillWanted: undefined });
+        },
+      },
+    );
   };
 
   /** What each key or dial holds through a sender. */
@@ -202,7 +235,13 @@ export function createRoutedCommander<Table extends SimRouteTable>(
       const route: IntentRoute = routes[intent];
 
       try {
-        if (route.method === "binding") return await sendGuarded(guardOf(intent), route.binding, options);
+        if (route.method === "binding") {
+          const guard = guardOf(intent);
+
+          return guard && getBindingDispatcher().isConfigured(route.binding)
+            ? await sendGuarded(guard, route.binding, options)
+            : await sendBinding(route.binding, options);
+        }
 
         const sender = senderOf(intent);
 
@@ -214,6 +253,8 @@ export function createRoutedCommander<Table extends SimRouteTable>(
       }
     },
     release: async (contextId) => {
+      dropWaitingHold(contextId);
+
       await Promise.all([
         getBindingDispatcher().release(contextId),
         inTurn(contextId, () => endHold(contextId)),

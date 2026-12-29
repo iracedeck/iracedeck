@@ -301,6 +301,41 @@ describe("a guarded binding", () => {
     await vi.waitFor(() => expect(dispatcher.tap).toHaveBeenCalledTimes(2));
   });
 
+  it("is not asked again whether it is wanted once the guard presses it", async () => {
+    guard.mockImplementation((_options, guarded) => guarded.press());
+    dispatcher.tap.mockImplementation(async (_key, isWanted) => isWanted());
+
+    expect(await commander.send(UP, { origin, isStillWanted: () => false })).toBe("sent");
+  });
+
+  it("is never held once its key was let go while the guard kept it waiting", async () => {
+    let go!: () => Promise<unknown>;
+    let isWanted!: () => boolean;
+
+    guard.mockImplementation(({ isStillWanted }, guarded) => {
+      go = guarded.press;
+      isWanted = isStillWanted!;
+
+      return "waiting";
+    });
+
+    await commander.send(UP, { origin, press: "hold" });
+    expect(isWanted()).toBe(true);
+
+    await commander.release("key-2");
+    expect(isWanted()).toBe(true);
+
+    await commander.release("key-1");
+    expect(isWanted()).toBe(false);
+    expect(await go()).toBe("not-sent");
+    expect(dispatcher.hold).not.toHaveBeenCalled();
+
+    // The next press of the key is a hold of its own.
+    await commander.send(UP, { origin, press: "hold" });
+    expect(await go()).toBe("sent");
+    expect(dispatcher.hold).toHaveBeenCalledTimes(1);
+  });
+
   it("is told whether it is still bound", async () => {
     guard.mockImplementation((_options, guarded) => {
       dispatcher.isConfigured.mockReturnValue(false);
