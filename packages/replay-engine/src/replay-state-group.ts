@@ -36,8 +36,8 @@ function readHasRace(sessionInfo: unknown): boolean | null {
  * a value in it differs, and tells of a change only then: a replay under way
  * ticks 60 times a second and says the same.
  *
- * A paused replay may deliver no tick at all, so the speed is never read from
- * the last one: every reading takes the telemetry as it is now, which costs
+ * A paused replay delivers no tick but the one that shows the pause, so the
+ * speed is never read from the last one: every reading takes the telemetry as it is now, which costs
  * nothing while iRacing has written none since. It also follows what the
  * engine sends, and is taken again once iRacing has had its time to show a
  * speed (`REPLAY_SPEED_HOLD_MS`): a speed it ignored goes away then, with no
