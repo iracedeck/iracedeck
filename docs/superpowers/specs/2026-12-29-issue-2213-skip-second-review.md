@@ -8,9 +8,11 @@
 
 Where this section and the text below differ, this one holds.
 
-1. **There is no fix judge.** Condition 4, the section *The fix judge*, `fix-evidence.mjs judge` and the `Fix judge` status are dropped. Fresh judges read the 44 past fixes blind and called 21 simple, just under the half this spec asked for. Of the 23 they would have sent back, the next review found nothing in 19 and only Minor points in 4; of the 21 simple ones, 2 had Minor points. So the judge would have cost 23 reviews for four Minor rounds. Niklas chose the rule without it. The other four conditions stand.
+1. **The fix judge stays, for every fix and with all three questions.** Fresh judges read the 44 past fixes blind and called 21 simple, just under the half this spec asked for, so the question went back to Niklas, who kept the judge. The next review had found something in 6 of the 44. The judges had sent back 4 of those, among them all three with a mistake in the code. The two they called simple had wrong text. With the judge at most 21 of the 82 later reviews are skipped, not 44: 1.69 reviews per PR, or about 41 PRs a week at 10 reviews a day.
 2. **The CodeRabbit CLI runs with `--fresh`.** Without it the CLI reviews only what changed since its last run on that machine, so a finding nobody fixed is missing from the next run, which then reads as clean.
-3. **An approval by command counts nowhere,** so it is not R either. Whether an older approval was a real review is read from the earlier versions of CodeRabbit's summary comment, which each name the commit they covered.
+3. **An approval by command counts nowhere,** so it is not R either. Whether an older approval was a real review is read from the earlier versions of CodeRabbit's summary comment, which each name the commit they covered. A dismissed review with an empty body proves no more than a standing one.
+4. **`fix-evidence.mjs <pr>` runs the CLI,** without the word `cli`. `fix-evidence.mjs judge <pr> simple|not-simple "<reason>"` is as below.
+5. **A green `Merge gate` check names the PRs it passed and their bases,** and `merge-pr.mjs` takes it only for the PR it merges. A result against the fix that was recorded after the check makes `merge-pr.mjs` wait for a newer one.
 
 ## Why
 
