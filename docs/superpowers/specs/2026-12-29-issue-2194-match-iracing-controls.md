@@ -95,7 +95,7 @@ Most of the value therefore arrives before anything is written to iRacing, which
 
 ## Decision 3: the table from binding to control
 
-One table gives every iRaceDeck binding its iRacing control, by name. It is written out, never derived from the words Increase and Decrease: for Latitude, Yaw, Pitch and FOV Zoom our "+" is iRacing's `Dec`, and for the other camera pairs it isn't. A test requires an entry for every key in `BINDING_SETTING_KEYS`, or a named reason for having none. It sits in `iracing-actions`, which owns that list.
+One table, in `@iracedeck/iracing-controls`, gives every iRaceDeck binding its iRacing control, by name. It is written out, never derived from the words Increase and Decrease: for Latitude, Yaw, Pitch and FOV Zoom our "+" is iRacing's `Dec`, and for the other camera pairs it isn't. A test requires an entry for every key in `BINDING_SETTING_KEYS`, or a named reason for having none. Only that test sits in `iracing-actions`, which owns the list and takes `iracing-controls` as a development dependency; `iracing-controls` can't import `iracing-actions`.
 
 `binding-reference.csv` gives the control names. The camera rows were checked against it for this spec: with #2192 fixed, every camera default lands on the control its entry will name.
 
