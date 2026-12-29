@@ -35,7 +35,6 @@ import {
   getLatestTelemetry,
   getLiveCarPosition,
   getLiveGaps,
-  getLivePosition,
   getNearestCarGapMeters,
   getOvertakeTelemetryGate,
   getPaceLineup,
@@ -94,8 +93,6 @@ export interface SimRuntime {
   getLiveCarPosition(carIdx: number): LivePosition | null;
   /** The live gaps to the cars ahead and behind (#933); `null` when unavailable. */
   getLiveGaps(): LiveGaps | null;
-  /** The player's canonical live position in both projections; `null` when unknown. */
-  getLivePosition(): LivePosition | null;
   /** Distance in metres to the nearest car on track, for the spotter's clear buffer (#651); `null` when unavailable. */
   getNearestCarGapMeters(): number | null;
   /** The telemetry half of the overtake gate (#574); `null` when telemetry is unavailable. */
@@ -169,7 +166,6 @@ export function createIracingSimRuntime(state: SimStateSource): SimRuntime {
     getLatestTelemetry,
     getLiveCarPosition,
     getLiveGaps,
-    getLivePosition,
     getNearestCarGapMeters,
     getOvertakeTelemetryGate,
     getPaceLineup,

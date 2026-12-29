@@ -124,6 +124,7 @@ import {
   computeFuelStats,
   createFuelLapTracker,
   diffFuelLaps,
+  type FuelLap,
   type FuelLapTracker,
   type FuelStats,
 } from "./diff/fuel-laps.js";
@@ -220,6 +221,7 @@ import {
   TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS,
 } from "./diff/traffic-settings.js";
 import type { EmitFn, PendingEvent } from "./diff/types.js";
+import { readDisplayState } from "./display-state.js";
 import {
   isClockExpiryConfirmed,
   LAP_LINE_GUARD_PCT,
@@ -232,6 +234,7 @@ import {
   staysWithinLapAtChequered,
   UNKNOWN_LEADER_FINISH,
 } from "./leader-finish.js";
+import { numberOrNull } from "./number-or-null.js";
 import { readRaceMoment } from "./race-moment.js";
 import { calculateCanonicalRacePositions, type CanonicalOrderSource } from "./race-order.js";
 import { type ReplayRecorder, startReplayRecorder } from "./replay-recorder.js";
@@ -303,6 +306,8 @@ type TranslatorInstance = {
   logger: ILogger;
   state: TranslatorState;
   latestTelemetry: TelemetryData | null;
+  /** What {@link getStateMoment} answers; `null` with no telemetry. */
+  stateMoment: object | null;
   /**
    * The lineup `getPaceLineup()` last resolved, keyed on the IDENTITY of
    * the telemetry snapshot and session-info object it was resolved from
@@ -485,7 +490,7 @@ type TranslatorInstance = {
    * (replay-mode ticks) keep the data visible for fuel planning, and a
    * session change only arms `pendingSessionWipe`, which `diffFuelLaps`
    * executes on the first live-in-car tick of the new session. Fully reset by
-   * `handleDisconnect`. Read via `getFuelStats()`.
+   * `handleDisconnect`. Read via `takeFuelLaps()`.
    */
   fuelLaps: FuelLapTracker;
   /**
@@ -897,6 +902,7 @@ export function initializeSimEventsIracing(
     logger,
     state: createInitialState(),
     latestTelemetry: null,
+    stateMoment: null,
     paceLineupMemo: null,
     cautionGapMemo: null,
     canonicalOrderMemo: null,
@@ -1012,12 +1018,23 @@ function handleCallback(self: TranslatorInstance, telemetry: TelemetryData | nul
   if (!telemetry) return;
 
   self.latestTelemetry = telemetry;
+  self.stateMoment = {};
   handleTick(self, telemetry);
 }
 
 /** Returns the latest telemetry snapshot, or null if never received / disconnected. */
 export function getLatestTelemetry(): TelemetryData | null {
   return instance?.latestTelemetry ?? null;
+}
+
+/**
+ * What stands for what the translator knows now, compared by identity (#2142):
+ * new with each tick, and new again once the tick's live steps have run. So an
+ * event they publish never meets a state that an event ahead of them had built
+ * from the order and gaps before them.
+ */
+export function getStateMoment(): object | null {
+  return instance?.stateMoment ?? null;
 }
 
 /**
@@ -1236,31 +1253,6 @@ export function getPlayerOnOvalTrack(): boolean | null {
   const sessionInfo = (instance?.controller.getSessionInfo() ?? null) as Record<string, unknown> | null;
 
   return sessionInfo === null ? null : isOvalTrack(sessionInfo);
-}
-
-/**
- * Rolling fuel consumption statistics over the validated per-lap fuel history
- * (issue #465): the most recent valid lap's usage, the mean over the last
- * `windowLaps` valid laps, and how many laps actually contributed. The history
- * starts from the laps stored for this car and track (issue #1081), so there
- * are figures before the first live lap, `lastLap` included, and live laps
- * then displace the oldest. Values are
- * liters — callers handle `DisplayUnits` formatting. Returns empty stats
- * (`samples: 0`) when the translator isn't initialized or no valid laps have
- * been recorded yet. Backed by `diffFuelLaps`, which gates out refuel /
- * out-lap / in-lap / towed / caution / parade / cool-down / qualifying laps so the average
- * never ingests garbage.
- *
- * The history survives replay/garage visits and stays readable after a
- * session change until the driver is back in the car (deferred wipe) — so the
- * previous session's consumption remains available for garage fuel planning.
- * A disconnect and the diff's session-restart fence clear it immediately. What
- * was stored comes back on the first live tick after any of them.
- */
-export function getFuelStats(windowLaps: number): FuelStats {
-  if (!instance) return { lastLap: null, avg: null, avgLapTime: null, samples: 0 };
-
-  return computeFuelStats(instance.fuelLaps.history, windowLaps);
 }
 
 /**
@@ -1540,11 +1532,21 @@ function hasPlayerFinished(state: TranslatorState, telemetry: TelemetryData): bo
 export function getRaceFinishResult(sessionNum: number | undefined): RaceFinishResult | null {
   if (!instance) return null;
 
-  const finish = instance.state.raceFinish;
+  return raceFinishResult(
+    instance.state.raceFinish,
+    sessionNum,
+    instance.controller.getSessionInfo() as Record<string, unknown> | null,
+  );
+}
 
+/** {@link getRaceFinishResult}'s answer from a finish and a session info of the caller's. */
+export function raceFinishResult(
+  finish: TranslatorState["raceFinish"],
+  sessionNum: number | undefined,
+  sessionInfo: Record<string, unknown> | null,
+): RaceFinishResult | null {
   if (!isFinishRecordedFor(finish, sessionNum)) return null;
 
-  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
   const row = resolvePlayerResultsSnapshot(sessionInfo, resolvePlayerCarIdx(sessionInfo), sessionNum ?? 0);
   const synced = row !== null && row.lapsComplete >= finish.lap;
 
@@ -1578,9 +1580,9 @@ export function getReadbackSnapshot(): PitReadbackSnapshot | null {
  * Shared by both start-brief snapshots so the two can never disagree.
  */
 function toDisplayTemp(celsius: number | undefined, metric: boolean): number | null {
-  if (typeof celsius !== "number" || !Number.isFinite(celsius)) return null;
+  const known = numberOrNull(celsius);
 
-  return Math.round(metric ? celsius : celsius * 1.8 + 32);
+  return known === null ? null : Math.round(metric ? known : known * 1.8 + 32);
 }
 
 /**
@@ -1591,7 +1593,7 @@ function toDisplayTemp(celsius: number | undefined, metric: boolean): number | n
  * yet (wetness `Unknown`, a non-finite temperature), so the scenario can speak
  * what is known instead of skipping the whole callout.
  *
- * Units are resolved here from iRacing's `DisplayUnits` so the engineer
+ * Units are resolved here ({@link readDisplayState}) so the engineer
  * matches the sim: pit speed and temperatures are converted into the user's
  * display unit and rounded to integers. Pit speed is rounded exactly (never
  * stepped) — the scenario decides whether it can speak the value.
@@ -1607,9 +1609,8 @@ export function getSessionStartConditions(): SessionStartConditions | null {
 
   if (!sessionInfo) return null;
 
-  // iRacing `DisplayUnits`: 0 = English (imperial), 1 = Metric. Undefined
-  // (telemetry field absent) defaults to metric.
-  const metric = telemetry.DisplayUnits !== 0;
+  // The neutral state's own reading, so a key and a brief can't disagree (#2142).
+  const metric = readDisplayState(telemetry).unitSystem === "metric";
   const pitSpeedLimitMps = resolvePitSpeedLimit(instance, sessionInfo, telemetry);
   const wetness = resolveReportedTrackWetness(telemetry.TrackWetness);
 
@@ -1658,9 +1659,8 @@ export function getRaceStartConditions(): RaceStartConditions | null {
 
   if (!sessionInfo) return null;
 
-  // iRacing `DisplayUnits`: 0 = English (imperial), 1 = Metric. Undefined
-  // (telemetry field absent) defaults to metric.
-  const metric = telemetry.DisplayUnits !== 0;
+  // The neutral state's own reading, so a key and a brief can't disagree (#2142).
+  const metric = readDisplayState(telemetry).unitSystem === "metric";
   const wetness = resolveReportedTrackWetness(telemetry.TrackWetness);
   const playerCarPosition = resolveStartingGridPosition(sessionInfo);
 
@@ -1719,9 +1719,8 @@ function resolveStartingGridPosition(sessionInfo: Record<string, unknown>): numb
 /**
  * Compute BOTH the overall and class starting-grid slots (1-indexed) from the
  * qualifying results, in one lookup. {@link resolveStartingGridPosition} picks
- * the effective one for the race-start callout; the Session
- * Info position display ({@link getStartingGridPosition}) needs both because
- * the user can show either overall or class. The class slot falls back to the
+ * the effective one for the race-start callout; the neutral state's standing
+ * (`race-state.ts`) needs both. The class slot falls back to the
  * overall slot when the player's class can't be resolved (issue #599).
  *
  * Returns `undefined` when any step misses (no driver info, no qualify results,
@@ -1734,7 +1733,7 @@ function resolveStartingGridPosition(sessionInfo: Record<string, unknown>): numb
  *
  * @internal Exported for testing.
  */
-function resolveStartingGridSlots(
+export function resolveStartingGridSlots(
   sessionInfo: Record<string, unknown>,
 ): { overall: number; class: number } | undefined {
   const driverInfo = sessionInfo.DriverInfo as Record<string, unknown> | undefined;
@@ -1909,15 +1908,24 @@ export function getLivePosition(): LivePosition | null {
 
   const telemetry = instance.latestTelemetry;
   const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  // The tick's memoised order (#711), as for getLiveCarPosition.
+  return playerPositionInOrder(readCanonicalOrder(instance, telemetry, sessionInfo), telemetry, sessionInfo);
+}
+
+/** The player's place in `order`, which {@link getLivePosition} and the neutral state's `race` group answer with. */
+export function playerPositionInOrder(
+  order: readonly number[],
+  telemetry: TelemetryData,
+  sessionInfo: Record<string, unknown> | null,
+): LivePosition | null {
   const playerCarIdx = resolvePlayerCarIdx(sessionInfo);
 
   if (playerCarIdx < 0) return null;
 
   // One shared read path (issue #622): the frozen-order rank comes from
   // carPositionInOrder, as for getLiveCarPosition, so the player readout and
-  // the per-car reads can never silently diverge; both read the tick's
-  // memoised order (#711).
-  const order = readCanonicalOrder(instance, telemetry, sessionInfo);
+  // the per-car reads can never silently diverge.
   const base = carPositionInOrder(order, telemetry, sessionInfo, playerCarIdx);
 
   if (!base) return null;
@@ -1933,6 +1941,54 @@ export function getLivePosition(): LivePosition | null {
   );
 
   return { ...base, classPosition };
+}
+
+/**
+ * What the neutral state's `race` and `session` groups are worked out from, as
+ * of the latest tick (#2142). References only: every value here is replaced,
+ * never changed, so a reading of it stays right after the sim has moved on.
+ */
+export type RaceReadings = {
+  readonly telemetry: TelemetryData;
+  readonly sessionInfo: Record<string, unknown> | null;
+  /** The canonical live order. */
+  readonly order: readonly number[];
+  readonly raceFinish: TranslatorState["raceFinish"];
+  /** The race gaps, or the gaps on the road outside a race; the two are never there together. */
+  readonly gaps: LiveGaps | null;
+  readonly isInReplay: boolean;
+};
+
+export function takeRaceReadings(): RaceReadings | null {
+  if (!instance || !instance.latestTelemetry) return null;
+
+  const telemetry = instance.latestTelemetry;
+  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  return {
+    telemetry,
+    sessionInfo,
+    order: readCanonicalOrder(instance, telemetry, sessionInfo),
+    raceFinish: instance.state.raceFinish,
+    gaps: getLiveGaps() ?? getTrackGaps(),
+    isInReplay: isInReplay(),
+  };
+}
+
+/** Whether a replay is on screen, the controller's debounced answer. */
+export function isInReplay(): boolean {
+  return instance?.controller.getReplayState().inReplay ?? false;
+}
+
+/**
+ * The laps of the fuel history as they are now, oldest first; the history
+ * itself changes in place. It survives replay and garage visits, and a session
+ * change until the driver is back in the car. A disconnect and a restarted
+ * session clear it, and the laps stored for the car and track come back on the
+ * first live tick after.
+ */
+export function takeFuelLaps(): readonly FuelLap[] {
+  return instance ? [...instance.fuelLaps.history] : [];
 }
 
 /**
@@ -2781,12 +2837,7 @@ function resolvePlayerIsLeader(
  * unknown instead, which is what the fuel diff already handles by falling back
  * to the player's own validated average.
  *
- * Public since #1109: Session Info's Time Remaining key converts the session
- * clock into laps through this same estimate, so neither it nor the fuel
- * callouts invent a second reading of the leader's pace. They can still reach
- * different verdicts about which limit binds, and deliberately so — each
- * divides by its own operands — but they do it from one measurement of the
- * leader. It stays pure: the caller supplies the canonical order
+ * It stays pure: the caller supplies the canonical order
  * (`@.claude/rules/race-positions.md`), which is what keeps this the project's
  * one leader-pace reading rather than a second source.
  */
@@ -2963,7 +3014,7 @@ export function raceBindingLimit(telemetry: TelemetryData, positions: readonly n
 const LEADER_FIRST_LAP_SETTLED_PCT = 0.1;
 
 /** Whether the leader has completed a racing lap and its time has had time to arrive. */
-function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
+export function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
   const completed = telemetry.CarIdxLapCompleted?.[leaderIdx] ?? -1;
 
   if (completed !== 1) return completed > 1;
@@ -3511,6 +3562,7 @@ function handleDisconnect(self: TranslatorInstance): void {
   // session change, but not the sim going away.
   self.state = createInitialState();
   self.latestTelemetry = null;
+  self.stateMoment = null;
   // The order belongs to the telemetry just dropped (#711), and so do the
   // line-progress steps' readings (issues #1682, #1742).
   self.canonicalOrderMemo = null;
@@ -4276,6 +4328,8 @@ function handleTick(self: TranslatorInstance, telemetry: TelemetryData): void {
   try {
     handleLiveSteps(self, telemetry, sessionInfo, now, pending, emit);
   } finally {
+    self.stateMoment = {};
+
     for (const p of pending) {
       publish(self, p, telemetry, now);
     }
@@ -5042,7 +5096,7 @@ function handleLiveSteps(
   // the store (#1081), whose laps then start the history: after the diff,
   // which executes the deferred session wipe (`seedFuelLaps`).
   // Deliberately NOT race-gated: consumption stats are just as useful on a
-  // practice long run. Read via `getFuelStats()`. A paused / frame-scrubbed
+  // practice long run. Read via `takeFuelLaps()`. A paused / frame-scrubbed
   // saved replay (`IsReplayPlaying === false` while `SimMode === "replay"`)
   // used to need its own gate here, since feeding that replay-timeline
   // telemetry into the tracker would record bogus laps or trip the

@@ -22,6 +22,9 @@
     "test": "node ../../scripts/test-package.mjs",
     "test:watch": "node ../../scripts/test-package.mjs --watch"
   },
+  "dependencies": {
+    "@iracedeck/app-constants": "workspace:*"
+  },
   "devDependencies": {
     "@tsconfig/node22": "22.0.7",
     "@types/node": "26.6.11",

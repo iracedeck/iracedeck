@@ -82,7 +82,7 @@ export function subscribeRaceEngineerCaches(bus: IEventBus, logger: ILogger): Ra
 
   // Log overtake events for debugging (issue #574). The reaction scenarios read
   // `isLeader` straight off the event payload, and the position readouts read
-  // LIVE telemetry at speak-time via `getLivePosition()` — so no per-event cache
+  // the neutral state's live place at speak-time — so no per-event cache
   // is needed here, just observability.
   const overtakeLogger = logger.createScope("Overtake");
   bus.subscribe("overtake.completed", (ev) => {

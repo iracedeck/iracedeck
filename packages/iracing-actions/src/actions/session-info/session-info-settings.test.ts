@@ -26,7 +26,7 @@ describe("Session Info settings — fuelLapWindow", () => {
     expect(windowOf(10)).toBe(10);
   });
 
-  it("clamps to one lap at the bottom and the translator's history cap at the top", () => {
+  it("clamps to one lap at the bottom and the history's cap at the top", () => {
     expect(windowOf(0)).toBe(1);
     expect(windowOf(-3)).toBe(1);
     expect(windowOf(25)).toBe(20);
@@ -136,5 +136,20 @@ describe("Session Info settings — Tire Temperatures (issue #254)", () => {
       tireTempHotAbove: 90,
       tireTempCriticalAboveF: 210,
     });
+  });
+});
+
+describe("Session Info settings — speakOnPress and the item (issue #466)", () => {
+  it("speaks by default, and reads the PI's boolean and a persisted string alike", () => {
+    expect(SessionInfoSettings.parse({}).speakOnPress).toBe(true);
+    expect(SessionInfoSettings.parse({ speakOnPress: false }).speakOnPress).toBe(false);
+    expect(SessionInfoSettings.parse({ speakOnPress: "false" }).speakOnPress).toBe(false);
+    expect(SessionInfoSettings.parse({ speakOnPress: "true" }).speakOnPress).toBe(true);
+  });
+
+  it("knows the temperature items and no unknown one", () => {
+    expect(SessionInfoSettings.parse({ mode: "track-temp" }).mode).toBe("track-temp");
+    expect(SessionInfoSettings.parse({ mode: "air-temp" }).mode).toBe("air-temp");
+    expect(SessionInfoSettings.safeParse({ mode: "oil-temp" }).success).toBe(false);
   });
 });

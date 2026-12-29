@@ -27,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FUEL_LAPS_LEFT_WINDOW_LAPS, isFuelCovered } from "./diff/fuel-laps-left.js";
 import { createFuelLapTracker, type FuelLap } from "./diff/fuel-laps.js";
+import { computeFuelStats } from "./diff/fuel-laps.js";
 import {
   CLOCK_EXPIRY_CONFIRM_TICKS,
   type LeaderClockExpiry,
@@ -41,7 +42,6 @@ import {
   _resetSimEventsIracing,
   getCautionEpisode,
   getCautionPhase,
-  getFuelStats,
   getLiveGaps,
   getLiveRacePositions,
   getTrackGaps,
@@ -49,7 +49,11 @@ import {
   readSimState,
   resolveLeaderLapTimeS,
   type SimEventsIracingOptions,
+  takeFuelLaps,
 } from "./translator.js";
+
+/** What the fuel laps come to over a window: what the countdown says, and the fuel keys show. */
+const fuelStats = (windowLaps: number) => computeFuelStats(takeFuelLaps(), windowLaps);
 
 /** The seconds half of `predictLeaderChequered`, `null` without a prediction. */
 const predictedChequeredInS = (...args: Parameters<typeof predictLeaderChequered>): number | null =>
@@ -438,7 +442,7 @@ describe("readSimState — the laps-of-fuel-left figure", () => {
     const { fuel } = read();
 
     expect(fuel.windowLaps).toBe(FUEL_LAPS_LEFT_WINDOW_LAPS);
-    expect(fuel.stats).toEqual(getFuelStats(FUEL_LAPS_LEFT_WINDOW_LAPS));
+    expect(fuel.stats).toEqual(fuelStats(FUEL_LAPS_LEFT_WINDOW_LAPS));
     expect(fuel.stats.samples).toBe(2);
     expect(fuel.history.map((lap) => lap.lapNumber)).toEqual([2, 3]);
     expect(fuel.tracker).not.toHaveProperty("history");

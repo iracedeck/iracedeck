@@ -189,3 +189,15 @@ export { formatPlaybackSpeed, parsePlaybackSpeed } from "./playback-speed.js";
 
 // The Your Name entries that are nobody's first name (issue #2181)
 export { GENERIC_DRIVER_NAMES, isGenericDriverName } from "./generic-driver-names.js";
+
+// Race flags, the wind and the session clock as a key shows them (issue #2142)
+export { RACE_FLAG_LOOKS, type RaceFlag, type RaceFlagLook } from "./race-flags.js";
+export { formatSessionClock } from "./session-clock.js";
+export {
+  compassPoint,
+  formatWindSpeed,
+  isCalmWind,
+  normalizeDegrees,
+  relativeWindAngle,
+  type WindSpeedUnit,
+} from "./wind.js";

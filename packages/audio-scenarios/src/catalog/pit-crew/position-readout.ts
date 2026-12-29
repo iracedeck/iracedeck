@@ -116,14 +116,13 @@ import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gat
 export { type OvertakeGate, type OvertakeGateResolver, overtakeContextAllows } from "./overtake-gate.js";
 
 /**
- * Live position snapshot resolved at speak-time. Structurally matches
- * `LivePosition` exported by `@iracedeck/sim-events-iracing` — the plugin's
- * resolver returns that, this package stays sim-agnostic via the structural
- * shape.
+ * The driver's place in the live order, resolved at speak-time: the neutral
+ * state's `race.positionOverall` / `positionClass` (#2142), 0 where one isn't
+ * known.
  */
 export type LivePosition = { position: number; classPosition: number; isMultiClass: boolean };
 
-/** Resolver the plugin wires to `getLivePosition()`. `null` = position not readable right now. */
+/** Resolver the wiring answers from the neutral state. `null` = position not readable right now. */
 export type LivePositionResolver = () => LivePosition | null;
 
 /**

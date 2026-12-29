@@ -3,20 +3,13 @@ import { describe, expect, it } from "vitest";
 import type { SimRouteTable } from "./commander.js";
 import { SIM_INTENTS } from "./intents.js";
 import type { SimState } from "./state.js";
-import { goneSourceProblems, replayState, routeTableProblems, simState, stateProblems } from "./testing.js";
+import { goneSourceProblems, routeTableProblems, simState, stateProblems } from "./testing.js";
 
 const table = Object.fromEntries(
   SIM_INTENTS.map((intent) => [intent, { method: "binding", binding: `key:${intent}` }]),
 ) as unknown as SimRouteTable;
-const car = {
-  tractionControlOn: true,
-  tractionControl1: 3,
-  tractionControl2: null,
-  tractionControl3: null,
-  tractionControl4: null,
-};
-const replay = replayState();
-const freeze = (state: unknown): SimState => Object.freeze(state) as SimState;
+const whole = simState({ car: { tractionControlOn: true, tractionControl1: 3 } });
+const { car } = whole;
 
 describe("routeTableProblems", () => {
   it("finds none in a table that answers for every intent", () => {
@@ -37,13 +30,13 @@ describe("routeTableProblems", () => {
 
 describe("stateProblems", () => {
   it("finds none in a whole, frozen state", () => {
-    expect(stateProblems(freeze({ car: Object.freeze(car), replay }))).toEqual([]);
+    expect(stateProblems(whole)).toEqual([]);
   });
 
   it("names what is not frozen, missing, unknown or no value", () => {
     const { tractionControl4: _, ...rest } = { ...car, tractionControl2: Number.NaN, dcAbs: 1 };
 
-    expect(stateProblems({ car: rest, replay } as unknown as SimState)).toEqual([
+    expect(stateProblems({ ...whole, car: rest } as unknown as SimState)).toEqual([
       "the state is not frozen",
       '"car" is not frozen',
       '"car.tractionControl2" is NaN, not a value or null',
@@ -52,13 +45,14 @@ describe("stateProblems", () => {
     ]);
   });
 
-  it("looks into a list and an object, which the catalog has no entry for", () => {
-    const wheels = [Object.freeze({ wear: 1 }), { wear: Number.NaN }];
+  it("looks into a list and an object", () => {
+    const usedPerLap = Object.freeze([2.1, Number.NaN]);
+    const gapAhead = { seconds: 1.2, laps: 0, trend: null };
+    const state = simState({ fuel: { usedPerLap }, race: { gapAhead } });
 
-    expect(stateProblems(freeze({ car: Object.freeze({ ...car, wheels }), replay }))).toEqual([
-      '"car.wheels" is not frozen',
-      '"car.wheels.1" is not frozen',
-      '"car.wheels.1.wear" is NaN, not a value or null',
+    expect(stateProblems(state)).toEqual([
+      '"race.gapAhead" is not frozen',
+      '"fuel.usedPerLap.1" is NaN, not a value or null',
     ]);
   });
 });
@@ -78,7 +72,7 @@ describe("goneSourceProblems", () => {
 
   it("wants null, not the last state and not a throw", () => {
     expect(goneSourceProblems(source(() => null))).toEqual([]);
-    expect(goneSourceProblems(source(() => freeze({ car, replay })))).toHaveLength(1);
+    expect(goneSourceProblems(source(() => whole))).toHaveLength(1);
     expect(
       goneSourceProblems(
         source(() => {
