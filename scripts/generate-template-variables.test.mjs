@@ -52,14 +52,25 @@ describe("the examples", () => {
     .split("\n")
     .filter((file) => /\.(?:mdx?|ejs)$/.test(file));
 
-  it("name only values that exist", () => {
-    const unknown = files.flatMap((file) =>
-      [...read(file).matchAll(/\bird\.([a-z]\w*\.\w+)/g)]
-        .filter(([, name]) => !(name in contract.STATE_FIELDS))
-        .map(([name]) => `${file}: ${name}`),
-    );
+  const known = new Set(Object.keys(contract.STATE_FIELDS).map((name) => name.toLowerCase()));
+  /** The names in `text` that no value has. A template matches a name in any case, so this does too. */
+  const unknownIn = (text) =>
+    [...text.matchAll(/\bird((?:\.\w+)+)/gi)]
+      .map(([name, rest]) => [name, rest.slice(1).toLowerCase()])
+      .filter(([, name]) => !known.has(name))
+      .map(([name]) => name);
 
+  it("name only values that exist", () => {
     expect(files.length).toBeGreaterThan(50);
-    expect(unknown).toEqual([]);
+    expect(files.flatMap((file) => unknownIn(read(file)).map((name) => `${file}: ${name}`))).toEqual([]);
+  });
+
+  it("are refused for a missing group, a typo in any case or a part too many", () => {
+    expect(unknownIn("{{ird.speed}} {{IRD.Car.Spede}} {{ird.car.speed.kmh}}")).toEqual([
+      "ird.speed",
+      "IRD.Car.Spede",
+      "ird.car.speed.kmh",
+    ]);
+    expect(unknownIn("{{IRD.Car.Speed}} and every `ird.` name")).toEqual([]);
   });
 });
