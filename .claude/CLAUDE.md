@@ -20,6 +20,7 @@ Sim and telemetry
 - `track-data` — sim-neutral corner markers, pit-lane landmarks, the pit entry and the fuel lap model; a corner a refresh adds needs a `corner-names` entry in every voice
 - `race-model` — sim-neutral: the race around the player (gaps and their trends) from plain readings and the race order
 - `sim-contract` — sim-neutral: the state a sim fills, the intents a button sends, and how an action moves onto both
+- `template-engine` — sim-neutral: resolves `{{variable}}` and `{{= expression }}` over the contexts it is handed
 
 Audio and the Race Engineer
 

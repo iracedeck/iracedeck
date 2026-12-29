@@ -184,6 +184,10 @@ describe("renderTakeText", () => {
     expect(renderTakeText("<speak>Hi <emphasis>there</emphasis></speak>")).toBe("Hi there");
   });
 
+  it("turns an audio tag into a note in parentheses", () => {
+    expect(renderTakeText("[sarcastic] Track limits, anyone?")).toBe("(sarcastic) Track limits, anyone?");
+  });
+
   it("leaves plain text alone", () => {
     expect(renderTakeText("Green flag, Green flag. Push now.")).toBe("Green flag, Green flag. Push now.");
   });
@@ -193,7 +197,8 @@ describe("renderTakeText", () => {
   it("strips every tag the committed artifact carries", () => {
     for (const group of artifact.recordingScript) {
       for (const line of group.lines) {
-        for (const text of line.texts) expect(renderTakeText(text), `${group.group}/${line.base}`).not.toMatch(/<|>/);
+        for (const text of line.texts)
+          expect(renderTakeText(text), `${group.group}/${line.base}`).not.toMatch(/[<>[\]]/);
       }
     }
   });

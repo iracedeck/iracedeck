@@ -1775,7 +1775,23 @@
       },
       {
         "name": "off-track-03",
-        "text": "Watch the kerbs out there."
+        "text": "Watch out for track limits."
+      },
+      {
+        "name": "off-track-04",
+        "text": "[sarcastic] Track limits, anyone?"
+      },
+      {
+        "name": "off-track-05",
+        "text": "[sarcastic] Are you aware what the white lines mean?"
+      },
+      {
+        "name": "off-track-06",
+        "text": "Keep it within the track limits."
+      },
+      {
+        "name": "off-track-07",
+        "text": "Track limits. Keep it tidy."
       },
       {
         "name": "out-of-control-01",
@@ -34547,8 +34563,8 @@
       ]
     },
     "pit-crew.closing-car-readout": {
-      "comment": "In a race, the car directly ahead of or behind you on the road has come within two seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about ten seconds away. A car of another class only counts ahead of you, while you are catching it. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
-      "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within two seconds and stay there.",
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within four seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about thirty seconds away. A car of another class only counts ahead of you, while you are catching it. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
+      "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within four seconds and stay there.",
       "sequence": [
         "@closing-car-identity",
         {
@@ -34572,7 +34588,7 @@
       ]
     },
     "pit-crew.closing-car-class": {
-      "comment": "In a race, you are catching a car of a slower or a faster class and it is within two seconds ahead: \"Slower car ahead.\" Said by itself only when neither closing-car line says it: the driver has no rating, as an AI driver, the line for that rating is switched off, or the car was introduced without its class. Once until the car has been about ten seconds away. It waits for the radio and for the spotter, cuts nothing, and is dropped once you are no longer catching the car.",
+      "comment": "In a race, you are catching a car of a slower or a faster class and it is within four seconds ahead: \"Slower car ahead.\" Said by itself only when neither closing-car line says it: the driver has no rating, as an AI driver, the line for that rating is switched off, or the car was introduced without its class. Once until the car has been about thirty seconds away. It waits for the radio and for the spotter, cuts nothing, and is dropped once you are no longer catching the car.",
       "test": "Harness → Closing Car → Slower class ahead, no rating. In-sim: in a multiclass race against AI cars, catch a car of a slower class.",
       "sequence": [
         {

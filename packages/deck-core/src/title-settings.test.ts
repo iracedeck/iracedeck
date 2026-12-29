@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TitleOverrides } from "./common-settings.js";
 import { createFakeSimConnection, type FakeSimConnection } from "./fake-sim-connection.test-support.js";
+import { _resetSimConnection, initializeSimConnection } from "./sim-connection.js";
 import {
   assembleIcon,
   BORDER_DEFAULTS,
@@ -20,17 +21,11 @@ vi.mock("@iracedeck/settings", () => ({
   getGlobalSettings: vi.fn(() => ({})),
 }));
 
-const sim = vi.hoisted(() => ({ fake: null as FakeSimConnection | null, initialized: true }));
-
-vi.mock("./sim-connection.js", () => ({
-  getSimConnection: () => sim.fake!.connection,
-  isSimConnectionInitialized: () => sim.initialized,
-}));
+let sim: FakeSimConnection;
 
 /** Make the fake sim render each `{{name}}` from `values`, and an unknown name empty. */
 function renderTitlesWith(values: Record<string, string>): void {
-  sim.fake!.state.resolve = (text) =>
-    text.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_match, name: string) => values[name] ?? "");
+  sim.setVariables(values);
 }
 
 const GRAPHIC_WITH_TITLE = `<svg><desc>{"colors":{},"title":{"text":"TOGGLE\\nLAP TIMING"}}</desc></svg>`;
@@ -40,8 +35,9 @@ const MOCK_GRAPHIC = `<svg><desc>{"colors":{"backgroundColor":"#2a3444","textCol
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sim.fake = createFakeSimConnection();
-  sim.initialized = true;
+  _resetSimConnection();
+  sim = createFakeSimConnection();
+  initializeSimConnection(sim.connection);
 });
 
 describe("resolveTitleSettings", () => {

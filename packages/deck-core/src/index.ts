@@ -100,6 +100,12 @@ export {
 } from "./title-settings.js";
 
 // User-entered title template resolution (issue #899)
+export { getTemplateContext, resolveDisplayTemplate } from "./template-context.js";
+export {
+  _resetTemplateNamespaces,
+  type DeckTemplateNamespace,
+  registerTemplateNamespace,
+} from "./template-namespace-registry.js";
 export { resolveTitleTemplate, titleHasTemplate } from "./title-template.js";
 
 // Per-context icon-update throttle (issue #493; moved from iracing-actions in #899)
@@ -159,6 +165,8 @@ export {
   onSimPresenceChange,
   type OverlayFlag,
   type SimConnection,
+  subscribeTemplateRefresh,
+  unsubscribeTemplateRefresh,
   type SimConnectionOptions,
 } from "./sim-connection.js";
 

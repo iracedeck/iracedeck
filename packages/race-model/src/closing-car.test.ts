@@ -57,11 +57,11 @@ function driver(step = TICK) {
 }
 
 describe("stepClosingCar (issue #1199)", () => {
-  it("triggers at two seconds, not above", () => {
+  it("triggers at four seconds, not above", () => {
     const { run } = driver();
 
-    expect(run(60, { behind: { carIdx: 7, gapSeconds: 2.01 } })).toEqual([]);
-    expect(run(STABLE, { behind: { carIdx: 7, gapSeconds: 2 } })).toEqual(["behind 7"]);
+    expect(run(60, { behind: { carIdx: 7, gapSeconds: 4.01 } })).toEqual([]);
+    expect(run(STABLE, { behind: { carIdx: 7, gapSeconds: 4 } })).toEqual(["behind 7"]);
   });
 
   it("waits until the gap has held, and starts over after a jump", () => {
@@ -75,9 +75,9 @@ describe("stepClosingCar (issue #1199)", () => {
   it("publishes nothing for one bad frame", () => {
     const { run } = driver();
 
-    run(30, { behind: { carIdx: 7, gapSeconds: 2.4 } });
-    expect(run(1, { behind: { carIdx: 7, gapSeconds: 0.9 } })).toEqual([]);
-    expect(run(30, { behind: { carIdx: 7, gapSeconds: 2.4 } })).toEqual([]);
+    run(30, { behind: { carIdx: 7, gapSeconds: 4.4 } });
+    expect(run(1, { behind: { carIdx: 7, gapSeconds: 2.9 } })).toEqual([]);
+    expect(run(30, { behind: { carIdx: 7, gapSeconds: 4.4 } })).toEqual([]);
   });
 
   it("publishes a car that stays close every five seconds", () => {
@@ -89,13 +89,13 @@ describe("stepClosingCar (issue #1199)", () => {
     expect(run(5, near)).toEqual(["behind 7"]);
   });
 
-  it("publishes a gap hovering around two seconds no more often than that", () => {
+  it("publishes a gap hovering around four seconds no more often than that", () => {
     const { run } = driver();
     const offers: string[] = [];
 
     for (let i = 0; i < 20; i++) {
-      offers.push(...run(15, { behind: { carIdx: 7, gapSeconds: 1.95 } }));
-      run(15, { behind: { carIdx: 7, gapSeconds: 2.05 } });
+      offers.push(...run(15, { behind: { carIdx: 7, gapSeconds: 3.95 } }));
+      run(15, { behind: { carIdx: 7, gapSeconds: 4.05 } });
     }
 
     expect(offers).toHaveLength(2);
@@ -141,9 +141,9 @@ describe("stepClosingCar (issue #1199)", () => {
     expect(run(1, { behind: { carIdx: 7, gapSeconds: 1.9 } })).toEqual([]);
     expect(run(1, { behind: { carIdx: 7, gapSeconds: 1.8 } })).toEqual(["behind 7"]);
 
-    run(5, { ahead: { carIdx: 8, gapSeconds: 2.6 } });
-    expect(run(1, { ahead: { carIdx: 8, gapSeconds: 0.9 } })).toEqual([]);
-    expect(run(5, { ahead: { carIdx: 8, gapSeconds: 2.6 } })).toEqual([]);
+    run(5, { ahead: { carIdx: 8, gapSeconds: 4.6 } });
+    expect(run(1, { ahead: { carIdx: 8, gapSeconds: 2.9 } })).toEqual([]);
+    expect(run(5, { ahead: { carIdx: 8, gapSeconds: 4.6 } })).toEqual([]);
   });
 
   it.each([

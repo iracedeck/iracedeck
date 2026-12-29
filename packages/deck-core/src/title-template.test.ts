@@ -1,27 +1,15 @@
 /**
  * Tests for user-entered title template resolution (issue #899).
  *
- * The sim connection is a fake, so these tests pin what title-template.ts
- * itself decides: the `{{` gate and the fallback when the connection throws.
- * How a sim renders a template (iRacing's empty context included) is tested
- * with its connection, in `@iracedeck/deck-iracing`'s sim-iracing-connection.test.ts.
+ * What the combined context answers is `template-context.test.ts`'s; that
+ * iRacing's own templates render what they always did is pinned by
+ * `@iracedeck/deck-iracing`'s template-golden.test.ts.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeSimConnection, type FakeSimConnection } from "./fake-sim-connection.test-support.js";
+import { _resetSimConnection, initializeSimConnection } from "./sim-connection.js";
 import { resolveTitleTemplate, titleHasTemplate } from "./title-template.js";
-
-const sim = vi.hoisted(() => ({ fake: null as FakeSimConnection | null, initialized: true }));
-
-vi.mock("./sim-connection.js", () => ({
-  getSimConnection: () => sim.fake!.connection,
-  isSimConnectionInitialized: () => sim.initialized,
-}));
-
-beforeEach(() => {
-  sim.fake = createFakeSimConnection();
-  sim.initialized = true;
-});
 
 describe("titleHasTemplate", () => {
   it("returns false for undefined", () => {
@@ -38,24 +26,37 @@ describe("titleHasTemplate", () => {
 });
 
 describe("resolveTitleTemplate", () => {
+  let sim: FakeSimConnection;
+
+  beforeEach(() => {
+    sim = createFakeSimConnection();
+    initializeSimConnection(sim.connection);
+  });
+
+  afterEach(() => _resetSimConnection());
+
   it("does not consult the connection for text without {{", () => {
-    const resolve = vi.spyOn(sim.fake!.connection, "resolveTitleTemplate");
+    const templateContext = vi.spyOn(sim.connection, "templateContext");
 
     expect(resolveTitleTemplate("Plain")).toBe("Plain");
-    expect(resolve).not.toHaveBeenCalled();
+    expect(templateContext).not.toHaveBeenCalled();
   });
 
-  it("resolves templated text through the sim connection", () => {
-    sim.fake!.state.resolve = (text) => text.replace("{{track_ahead.car_number}}", "34");
+  it("resolves placeholders and expressions against the sim's variables", () => {
+    sim.setVariables({ "track_ahead.car_number": 34 });
 
     expect(resolveTitleTemplate("CAR {{track_ahead.car_number}}")).toBe("CAR 34");
+    expect(resolveTitleTemplate("{{= track_ahead.car_number + 1 }}")).toBe("35");
   });
 
-  it("falls back to the raw text when the connection throws", () => {
-    sim.fake!.state.resolve = () => {
-      throw new Error("boom");
-    };
+  it("renders variables empty and keeps a syntax error as typed when the sim has no context", () => {
+    expect(resolveTitleTemplate("v={{telemetry.Speed}}")).toBe("v=");
+    expect(resolveTitleTemplate("{{= self.position + }}")).toBe("{{= self.position + }}");
+  });
 
-    expect(resolveTitleTemplate("v={{x}}")).toBe("v={{x}}");
+  it("renders variables empty before any sim connection exists", () => {
+    _resetSimConnection();
+
+    expect(resolveTitleTemplate("v={{telemetry.Speed}}")).toBe("v=");
   });
 });

@@ -47,7 +47,8 @@
     "@iracedeck/replay-engine": "workspace:*",
     "@iracedeck/replay-store": "workspace:*",
     "@iracedeck/settings": "workspace:*",
-    "@iracedeck/sim-contract": "workspace:*"
+    "@iracedeck/sim-contract": "workspace:*",
+    "@iracedeck/template-engine": "workspace:*"
   },
   "devDependencies": {
     "@tsconfig/node22": "22.0.7",

@@ -23,7 +23,8 @@
  * Freeze it: a change to template output is made in `template-context.ts` and
  * the comparison then fails until the expectation is updated deliberately.
  */
-import type { ExpressionValue } from "./expression-evaluator.js";
+import type { TemplateValue } from "@iracedeck/template-engine";
+
 import { extractQualifyResults } from "./grid-utils.js";
 import { estimateIRatingChanges, type IRatingEstimates, resolveIRatingEstimateOrder } from "./irating-utils.js";
 import {
@@ -44,9 +45,6 @@ import {
   getCurrentSession,
 } from "./template-context.js";
 import type { SessionInfo, TelemetryData } from "./types.js";
-
-/** Value type for raw template-context entries. */
-type TemplateValue = ExpressionValue;
 
 /**
  * Flat template maps — all keys use dot-notation (e.g., "self.name", "telemetry.Speed").
