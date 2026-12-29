@@ -92,11 +92,19 @@ The suite's positive controls are `context-event-order-scenarios.test.ts`: it ru
 
 ### Sim Connection (`sim-connection.ts`)
 
-- `SimConnection` — the deck layer's whole view of a simulator (#1351): `isConnected()`, `subscribe` / `unsubscribe`, `activeFlags()` and `resolveTitleTemplate(text)`. Commands, telemetry and session info are deliberately not on it: the neutral state and commands are two seams of their own (next section), and what #714 has not reached yet stays in the sim's own deck package. **`subscribe` carries an isolation contract** (#1558), written in its TSDoc: a throw from `onTick` never reaches the caller and never stops another subscriber. A second sim's `deck-<sim>` honours it by delivering through `@iracedeck/logger`'s `createErrorBoundary` rather than its own try/catch.
-- The singleton trio `initializeSimConnection` (throws on a second call) / `getSimConnection` / `isSimConnectionInitialized`, plus `_resetSimConnection` for tests. Before initialisation `getSimConnection()` returns a pending connection (never connected, no flags, title text as typed) that queues subscriptions and replays them when the real one is installed, so a key that appears first loses nothing and callers need no `isSimConnectionInitialized()` check.
+- `SimConnection` — the deck layer's whole view of a simulator (#1351): `isConnected()`, `subscribe` / `unsubscribe`, `activeFlags()`, and `templateNamespaces` with `templateContext()`: the template variables the sim answers (#1736). Commands, telemetry and session info are deliberately not on it: the neutral state and commands are two seams of their own (next section), and what #714 has not reached yet stays in the sim's own deck package. **`subscribe` carries an isolation contract** (#1558), written in its TSDoc: a throw from `onTick` never reaches the caller and never stops another subscriber. A second sim's `deck-<sim>` honours it by delivering through `@iracedeck/logger`'s `createErrorBoundary` rather than its own try/catch.
+- The singleton trio `initializeSimConnection` (throws on a second call) / `getSimConnection` / `isSimConnectionInitialized`, plus `_resetSimConnection` for tests. Before initialisation `getSimConnection()` returns a pending connection (never connected, no flags, no template variables) that queues subscriptions and replays them when the real one is installed, so a key that appears first loses nothing and callers need no `isSimConnectionInitialized()` check.
 - **The debounced sim-presence signal (#1599):** `isSimAbsent()` and `onSimPresenceChange(listener) → unsubscribe`. It turns absent only after the sim's absent delay without a connection, and present at once. It is `false` at start, so a short SDK drop or a plugin started with the sim running never reads it absent, and a plugin started with the sim closed does after the delay. The delay is the sim's, passed to `initializeSimConnection(connection, { absentDelayMs, logger })`; `DEFAULT_SIM_ABSENT_DELAY_MS` (5 s) applies when none is.
+- **The template refresh signal (#1736):** `subscribeTemplateRefresh(id, listener)` / `unsubscribeTemplateRefresh(id)`, for whatever shows template values. It fires on each sim tick and when a registered namespace changes, comes or goes, so a template over a namespace that lives without the sim updates while the sim is closed. One sim subscription serves every listener and goes with the last, and a listener that throws stops no other. It never fires at registration.
 - The implementation is installed by the sim's deck package: `@iracedeck/deck-iracing`'s `initializeSDK` constructs `SimIRacingConnection` and initialises it. A second sim is a sibling `deck-<sim>`, chosen in `plugin-runtime`.
-- `fake-sim-connection.test-support.ts` — `createFakeSimConnection()`, a scriptable connection for this package's tests (`state`, `subscribers`, `tick()`); not exported from either entry, imported by relative path from this package's own tests.
+- `fake-sim-connection.test-support.ts` — `createFakeSimConnection()`, the one scriptable connection for tests (`state`, `subscribers`, `tick()`, `setVariables()`). Other packages take it from `./testing`; this package's own tests import it by relative path. Don't write a `SimConnection` literal in a test.
+
+### Template variables (#1736)
+
+The sim's variables and the deck layer's own meet here and nowhere else, so a title, a Telemetry Display and a Chat key can't disagree. The engine is `@iracedeck/template-engine`.
+
+- `template-context.ts` — `getTemplateContext(simContext?)`, the combined context: build one per resolution and hold none across ticks. The argument replaces the sim's per-tick part, for text sent at a press. Each namespace is isolated: one that throws reads as absent and is reported once under `templateNamespace:<name>`. `resolveDisplayTemplate(text)` also says whether there was a source: the sim's context, or a namespace the text reads that is not fed by the sim.
+- `template-namespace-registry.ts` — `registerTemplateNamespace(name, { context, onChange?, fedBySim?, anyCase? })`, how the deck layer adds variables that are not the sim's. A name taken twice, by the sim or another registration, throws in either order. `fedBySim` marks one whose values come from the sim, so it does not count as a source of its own; `anyCase` makes its names match in any case. None is registered yet.
 
 ### Neutral state and commands (#714)
 
@@ -113,7 +121,7 @@ The deck's end of `@iracedeck/sim-contract`, whose `CLAUDE.md` has how an action
 
 Pure icon assembly functions (assembleIcon, extractGraphicContent, generateTitleText, resolveBorderSettings, resolveGraphicSettings, resolveIconColors, etc.) have been moved to the standalone `@iracedeck/icon-composer` package (zero dependencies). They are re-exported from `deck-core` for backward compatibility — existing imports from `@iracedeck/deck-core` continue to work.
 
-**Exception:** `resolveTitleSettings` is no longer a pure re-export (#899) — deck-core's `title-settings.ts` wraps icon-composer's pure function and template-resolves the user-entered `titleOverrides.titleText` through the sim connection's `resolveTitleTemplate` (`title-template.ts`). Always import it from `@iracedeck/deck-core`, never from `@iracedeck/icon-composer` directly, or titles lose template support.
+**Exception:** `resolveTitleSettings` is no longer a pure re-export (#899) — deck-core's `title-settings.ts` wraps icon-composer's pure function and template-resolves the user-entered `titleOverrides.titleText` through `resolveTitleTemplate` (`title-template.ts`). Always import it from `@iracedeck/deck-core`, never from `@iracedeck/icon-composer` directly, or titles lose template support.
 
 deck-core adds global settings readers on top of the pure functions:
 
@@ -129,7 +137,7 @@ deck-core adds global settings readers on top of the pure functions:
 - `clipboard-service.ts` — Clipboard singleton with injected writer (`initializeClipboard`, `getClipboard`); mirrors the keyboard-service DI pattern
 - `simhub-service.ts` — SimHub Control Mapper singleton (`initializeSimHub`, `getSimHub`) plus the reachability API (`isSimHubReachable`, `onSimHubReachabilityChange`)
 - `icon-template.ts` — SVG template rendering and color resolution (delegates to `@iracedeck/icon-composer`)
-- `title-template.ts` — User-entered title template resolution (#899): `titleHasTemplate` (the cheap `{{` gate) and `resolveTitleTemplate`, which asks the sim connection and returns the text as typed if it throws, so it never throws inside the sim's subscriber fan-out
+- `title-template.ts` — User-entered title template resolution (#899): `titleHasTemplate` (the cheap `{{` gate) and `resolveTitleTemplate`, which resolves over `getTemplateContext()`
 - `icon-update-throttle.ts` — `IconUpdateThrottle`, the per-context 10 Hz throttle + trailing-edge coalescer for telemetry-driven `setKeyImage` bursts (#493)
 - `overlay-utils.ts` — re-exports `@iracedeck/icon-composer`'s data-URI helpers under their deck-core import path
 - `key-binding-utils.ts` — Key binding parsing and formatting

@@ -1,7 +1,7 @@
 export { createIracingCommander } from "./iracing-commander.js";
 export { IRACING_ROUTES } from "./intent-routes.js";
 export { SimIRacingAction } from "./sim-iracing-action.js";
-export { EMPTY_TEMPLATE_CONTEXT, SimIRacingConnection } from "./sim-iracing-connection.js";
+export { SimIRacingConnection } from "./sim-iracing-connection.js";
 export { _resetSDK, getCommands, getController, getSDK, initializeSDK, isSDKInitialized } from "./sdk-singleton.js";
 export {
   _resetAppMonitor,

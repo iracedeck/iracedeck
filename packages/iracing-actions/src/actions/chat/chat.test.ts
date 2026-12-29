@@ -1,6 +1,15 @@
-import { buildTemplateContext, type TemplateContext, templateContextFromMaps } from "@iracedeck/iracing-sdk";
+import {
+  _resetSimConnection,
+  _resetTemplateNamespaces,
+  createFakeSimConnection,
+  type FakeSimConnection,
+  initializeSimConnection,
+  registerTemplateNamespace,
+} from "@iracedeck/deck-core/testing";
+import { buildTemplateContext } from "@iracedeck/iracing-sdk";
+import { templateContextFromMaps } from "@iracedeck/template-engine";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
@@ -85,6 +94,10 @@ vi.mock("@iracedeck/deck-core", async () => ({
   IconUpdateThrottle: (await import("@iracedeck/deck-core/testing")).IconUpdateThrottle,
   // The REAL migration gate (#1794), which the action's migration writes through.
   migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
+  // The REAL template context and refresh signal (#1736), over a fake sim.
+  getTemplateContext: (await import("@iracedeck/deck-core/testing")).getTemplateContext,
+  subscribeTemplateRefresh: (await import("@iracedeck/deck-core/testing")).subscribeTemplateRefresh,
+  unsubscribeTemplateRefresh: (await import("@iracedeck/deck-core/testing")).unsubscribeTemplateRefresh,
   CommonSettings: {
     extend: () => {
       const defaults = {
@@ -116,7 +129,6 @@ vi.mock("@iracedeck/deck-core", async () => ({
       subscribe: vi.fn(),
       unsubscribe: vi.fn(),
       getCurrentTelemetry: vi.fn(),
-      getCurrentTemplateContext: vi.fn((): TemplateContext | null => null),
     };
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
@@ -581,6 +593,32 @@ describe("Chat", () => {
       });
     });
 
+    it("resolves the message at the press, over the sim's own build and the deck's namespaces (#1736)", async () => {
+      vi.mocked(buildTemplateContext).mockReturnValueOnce(
+        templateContextFromMaps({ "self.position": "3" }, { "self.position": 3 }),
+      );
+      _resetSimConnection();
+      const sim = createFakeSimConnection();
+      const contextRead = vi.spyOn(sim.connection, "templateContext");
+      initializeSimConnection(sim.connection);
+      registerTemplateNamespace("probe", {
+        context: templateContextFromMaps({ value: "ok" }, { value: "ok" }),
+      });
+
+      try {
+        await action.onKeyDown(
+          fakeEvent("action-1", { mode: "send-message", message: "P{{self.position}} {{probe.value}}" }) as any,
+        );
+      } finally {
+        _resetTemplateNamespaces();
+        _resetSimConnection();
+      }
+
+      expect(mockSendMessage).toHaveBeenCalledWith("P3 ok", expect.anything());
+      // The connection's per-tick context is for the display, not for a send.
+      expect(contextRead).not.toHaveBeenCalled();
+    });
+
     it("should forward configured chat timing delays to chat.sendMessage()", async () => {
       mockGetGlobalSettings.mockReturnValueOnce({
         chatOpenToPasteDelayMs: 350,
@@ -753,24 +791,23 @@ describe("Chat", () => {
 
   describe("telemetry-driven icon refresh (issue #1337)", () => {
     let action: Chat;
+    let sim: FakeSimConnection;
+    let contextReads: MockInstance<FakeSimConnection["connection"]["templateContext"]>;
 
-    /** One SDK frame: the controller notifies every subscriber once. */
+    /** One sim tick: the refresh signal reaches every templated key once. */
     function tick(): void {
-      for (const [, callback] of vi.mocked(action["sdkController"].subscribe).mock.calls) {
-        callback({} as never, false);
-      }
+      sim.tick();
     }
 
     function setPosition(position: string | null): void {
-      vi.mocked(action["sdkController"].getCurrentTemplateContext).mockReturnValue(
-        position === null
-          ? null
-          : templateContextFromMaps({ "self.position": position }, { "self.position": Number(position) }),
-      );
+      if (position === null) sim.state.context = null;
+      else sim.setVariables({ "self.position": Number(position) });
     }
 
     async function appear(id: string, settings: Record<string, unknown>): Promise<void> {
       await action.onWillAppear(fakeEvent(id, { mode: "send-message", ...settings }) as any);
+      // Past the window of the one refresh a key schedules as it appears.
+      await vi.advanceTimersByTimeAsync(100);
     }
 
     /** Decoded image of every telemetry-driven push, in order. */
@@ -781,10 +818,15 @@ describe("Chat", () => {
     beforeEach(() => {
       vi.useFakeTimers();
       vi.setSystemTime(1_000_000);
+      _resetSimConnection();
+      sim = createFakeSimConnection();
+      contextReads = vi.spyOn(sim.connection, "templateContext");
+      initializeSimConnection(sim.connection);
       action = new Chat();
     });
 
     afterEach(() => {
+      _resetSimConnection();
       vi.useRealTimers();
     });
 
@@ -793,7 +835,7 @@ describe("Chat", () => {
       await appear("key-1", { keyText: "P{{self.position}}" });
       await appear("key-2", { keyText: "P{{self.position}}" });
       await appear("key-3", { message: "I am P{{self.position}}" });
-      vi.mocked(action["sdkController"].getCurrentTemplateContext).mockClear();
+      contextReads.mockClear();
       vi.mocked(buildTemplateContext).mockClear();
       vi.mocked(action["setRegenerateCallback"]).mockClear();
 
@@ -803,7 +845,7 @@ describe("Chat", () => {
       await vi.advanceTimersByTimeAsync(0);
 
       expect(buildTemplateContext).not.toHaveBeenCalled();
-      expect(action["sdkController"].getCurrentTemplateContext).toHaveBeenCalledTimes(3);
+      expect(contextReads).toHaveBeenCalledTimes(3);
       expect(pushedImages()).toHaveLength(3);
       expect(pushedImages().every((img) => img.includes("P4"))).toBe(true);
       expect(action["setRegenerateCallback"]).toHaveBeenCalledTimes(3);
@@ -814,7 +856,7 @@ describe("Chat", () => {
       await appear("key-1", { keyText: "P{{self.position}}" });
 
       expect(buildTemplateContext).not.toHaveBeenCalled();
-      expect(action["sdkController"].getCurrentTemplateContext).toHaveBeenCalledTimes(1);
+      expect(contextReads).toHaveBeenCalledTimes(2); // the first image, and the refresh after it
     });
 
     it("coalesces a burst of ticks inside one window into a leading and a trailing refresh", async () => {
@@ -844,7 +886,7 @@ describe("Chat", () => {
 
       tick();
 
-      expect(action["sdkController"].getCurrentTemplateContext).toHaveBeenCalledTimes(2);
+      expect(contextReads).toHaveBeenCalledTimes(3);
       expect(action["updateKeyImage"]).not.toHaveBeenCalled();
     });
 
@@ -857,9 +899,21 @@ describe("Chat", () => {
         vi.advanceTimersByTime(50);
       }
 
-      expect(action["sdkController"].getCurrentTemplateContext).not.toHaveBeenCalled();
+      expect(contextReads).not.toHaveBeenCalled();
       expect(buildTemplateContext).not.toHaveBeenCalled();
       expect(action["updateKeyImage"]).not.toHaveBeenCalled();
+    });
+
+    it("catches a sim that closes while the first image is on its way out (#1736)", async () => {
+      setPosition("3");
+      vi.mocked(action["setKeyImage"]).mockImplementationOnce(async () => {
+        setPosition(null);
+      });
+      await appear("key-1", { keyText: "P{{self.position}}" });
+
+      // No tick follows: a closed sim sends none.
+      expect(pushedImages()).toHaveLength(1);
+      expect(pushedImages()[0]).not.toContain("P3");
     });
 
     it("drops a pending refresh when the key disappears", async () => {
@@ -879,7 +933,7 @@ describe("Chat", () => {
       expect(pushedImages()[0]).toContain("P2");
     });
 
-    it("resolves against the empty context when the controller has no context", async () => {
+    it("resolves against the empty context when the sim has no context", async () => {
       setPosition(null);
       await appear("key-1", { keyText: "P{{self.position}} {{= self.position + }}" });
 

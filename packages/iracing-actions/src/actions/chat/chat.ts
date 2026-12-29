@@ -6,6 +6,7 @@ import {
   getGlobalBorderSettings,
   getGlobalGraphicSettings,
   getGlobalTitleSettings,
+  getTemplateContext,
   IconUpdateThrottle,
   type IDeckDialDownEvent,
   type IDeckDialRotateEvent,
@@ -19,16 +20,19 @@ import {
   resolveGraphicSettings,
   resolveIconColors,
   resolveTitleSettings,
+  subscribeTemplateRefresh,
   svgToDataUri,
+  unsubscribeTemplateRefresh,
 } from "@iracedeck/deck-core";
-import { EMPTY_TEMPLATE_CONTEXT, getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
+import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
 import cancelIcon from "@iracedeck/icons/chat/cancel.svg";
 import openChatIcon from "@iracedeck/icons/chat/open-chat.svg";
 import replyIcon from "@iracedeck/icons/chat/reply.svg";
 import toggleIcon from "@iracedeck/icons/chat/toggle.svg";
 import whisperIcon from "@iracedeck/icons/chat/whisper.svg";
-import { buildTemplateContext, resolveTemplate } from "@iracedeck/iracing-sdk";
+import { buildTemplateContext } from "@iracedeck/iracing-sdk";
 import { getGlobalColors, getGlobalSettings } from "@iracedeck/settings";
+import { resolveTemplate } from "@iracedeck/template-engine";
 import z from "zod";
 
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
@@ -303,14 +307,20 @@ export class Chat extends SimIRacingAction<ChatSettings> {
 
     const contextId = ev.action.id;
 
-    this.sdkController.subscribe(contextId, () => {
+    const refresh = (): void => {
       const storedSettings = this.activeContexts.get(contextId);
 
       // Keys without templates never schedule a refresh, so they never ask for a context.
       if (storedSettings && hasTemplateVars(storedSettings)) {
         this.iconThrottle.schedule(contextId, () => this.refreshIconFromTelemetry(contextId));
       }
-    });
+    };
+
+    subscribeTemplateRefresh(contextId, refresh);
+    // The signal says nothing at registration, and the values may have changed
+    // while the first image went out: a sim that closed then ticks no more. The
+    // regenerate callback cannot catch that, since it holds the resolved text.
+    refresh();
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<ChatSettings>): Promise<void> {
@@ -320,7 +330,7 @@ export class Chat extends SimIRacingAction<ChatSettings> {
     await super.onWillDisappear(ev);
     this.activeContexts.delete(ev.action.id);
     this.lastRenderedIcon.delete(ev.action.id);
-    this.sdkController.unsubscribe(ev.action.id);
+    unsubscribeTemplateRefresh(ev.action.id);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ChatSettings>): Promise<void> {
@@ -449,7 +459,8 @@ export class Chat extends SimIRacingAction<ChatSettings> {
 
     // Resolve template variables if message contains {{...}} placeholders
     if (resolvedMessage.includes("{{")) {
-      const context = buildTemplateContext(this.sdkController);
+      // The sim's part is built at the press, so the message says what is true now.
+      const context = getTemplateContext(buildTemplateContext(this.sdkController));
       resolvedMessage = resolveTemplate(resolvedMessage, context);
       this.logger.debug(`Resolved template: "${resolvedMessage}"`);
     }
@@ -479,14 +490,14 @@ export class Chat extends SimIRacingAction<ChatSettings> {
   }
 
   /** Resolves template variables for display only (icon rendering).
-   *  Reads the controller's per-frame cached context, shared by every key that
-   *  renders on the same frame (#1337); when disconnected it resolves against the
-   *  empty context, as user-entered titles do. The send path in
-   *  executeSdkSendMessage builds its own context at press time. */
+   *  Reads deck-core's combined context, whose sim part is the per-tick one every
+   *  key shares (#1337); with no sim its variables are empty, as in user-entered
+   *  titles. The send path in executeSdkSendMessage builds the sim's part at
+   *  press time. */
   private resolveSettingsTemplates(settings: ChatSettings): ChatSettings {
     if (!hasTemplateVars(settings)) return settings;
 
-    const context = this.sdkController.getCurrentTemplateContext() ?? EMPTY_TEMPLATE_CONTEXT;
+    const context = getTemplateContext();
     const resolvedKeyText = resolveTemplate(settings.keyText, context);
     const resolvedMessage = resolveTemplate(settings.message, context);
 

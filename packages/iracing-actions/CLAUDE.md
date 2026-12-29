@@ -143,7 +143,7 @@ Press sounds (#269) are decided by `@iracedeck/deck-core`'s `withPressSounds`, w
 
 ## Action Pattern
 
-See `.claude/rules/stream-deck-actions.md` for the full requirements. An action that reads iRacing directly through `this.sdkController` (telemetry, session info, the template context, its own telemetry subscription) extends `@iracedeck/deck-iracing`'s `SimIRacingAction` instead, which adds the typed controller; one that only calls `getCommands()` does not need it. An action on the neutral contract (#714) reads no telemetry itself: it extends `ConnectionStateAwareAction`, draws from `keyView` / `dialView` and sends with `sendIntent`.
+See `.claude/rules/stream-deck-actions.md` for the full requirements. An action that reads iRacing directly through `this.sdkController` (telemetry, session info, its own telemetry subscription) extends `@iracedeck/deck-iracing`'s `SimIRacingAction` instead, which adds the typed controller; one that only calls `getCommands()` does not need it. An action on the neutral contract (#714) reads no telemetry itself: it extends `ConnectionStateAwareAction`, draws from `keyView` / `dialView` and sends with `sendIntent`.
 
 ## Dial surfaces
 

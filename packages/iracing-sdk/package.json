@@ -23,6 +23,7 @@
     "@iracedeck/iracing-native": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/race-model": "workspace:*",
+    "@iracedeck/template-engine": "workspace:*",
     "yaml": "2.9.1"
   },
   "devDependencies": {

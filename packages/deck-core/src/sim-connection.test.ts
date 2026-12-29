@@ -1,4 +1,5 @@
 import { _resetBoundaryObservers, observeBoundaryReports, silentLogger } from "@iracedeck/logger";
+import { EMPTY_TEMPLATE_CONTEXT } from "@iracedeck/template-engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeSimConnection } from "./fake-sim-connection.test-support.js";
@@ -11,7 +12,10 @@ import {
   isSimConnectionInitialized,
   onSimPresenceChange,
   type SimConnection,
+  subscribeTemplateRefresh,
+  unsubscribeTemplateRefresh,
 } from "./sim-connection.js";
+import { _resetTemplateNamespaces, registerTemplateNamespace } from "./template-namespace-registry.js";
 
 describe("sim-connection singleton", () => {
   afterEach(() => _resetSimConnection());
@@ -22,7 +26,8 @@ describe("sim-connection singleton", () => {
     expect(isSimConnectionInitialized()).toBe(false);
     expect(connection.isConnected()).toBe(false);
     expect(connection.activeFlags()).toEqual([]);
-    expect(connection.resolveTitleTemplate("Speed {{telemetry.Speed}}")).toBe("Speed {{telemetry.Speed}}");
+    expect(connection.templateNamespaces).toEqual([]);
+    expect(connection.templateContext()).toBeNull();
     expect(() => connection.subscribe("x", vi.fn())).not.toThrow();
     expect(() => connection.unsubscribe("x")).not.toThrow();
   });
@@ -111,7 +116,7 @@ describe("sim-connection singleton", () => {
     const kept = getSimConnection();
     const fake = createFakeSimConnection();
     fake.state.flags = [{ label: "YELLOW", color: "#f1c40f", textColor: "#1a1a1a", pulse: false }];
-    fake.state.resolve = () => "resolved";
+    fake.setVariables({ "self.name": "Player" });
     initializeSimConnection(fake.connection);
 
     const onTick = vi.fn();
@@ -121,7 +126,8 @@ describe("sim-connection singleton", () => {
     expect(onTick).toHaveBeenCalledWith(true);
     expect(kept.isConnected()).toBe(true);
     expect(kept.activeFlags()).toEqual(fake.state.flags);
-    expect(kept.resolveTitleTemplate("{{x}}")).toBe("resolved");
+    expect(kept.templateNamespaces).toEqual(fake.connection.templateNamespaces);
+    expect(kept.templateContext()?.display("self.name")).toBe("Player");
 
     kept.unsubscribe("late");
     expect(fake.subscribers.has("late")).toBe(false);
@@ -552,5 +558,290 @@ describe("sim presence (#1599)", () => {
     expect(next.subscribers.size).toBe(0);
     expect(listener).not.toHaveBeenCalled();
     expect(isSimAbsent()).toBe(false);
+  });
+});
+
+describe("the sim's template namespaces (#1736)", () => {
+  afterEach(() => {
+    _resetSimConnection();
+    _resetTemplateNamespaces();
+  });
+
+  it("are claimed with the connection and released with it", () => {
+    initializeSimConnection(createFakeSimConnection({ templateNamespaces: ["self"] }).connection);
+    expect(() => registerTemplateNamespace("self", { context: EMPTY_TEMPLATE_CONTEXT })).toThrow(/the sim answers/);
+
+    _resetSimConnection();
+    expect(() => registerTemplateNamespace("self", { context: EMPTY_TEMPLATE_CONTEXT })).not.toThrow();
+  });
+
+  it.each([
+    ["one no template can reach", ["a.b"]],
+    ["one listed twice", ["self", "self"]],
+    ["one the deck layer registered", ["simhub"]],
+  ])("refuse %s before anything is installed", (_what, templateNamespaces) => {
+    registerTemplateNamespace("simhub", { context: EMPTY_TEMPLATE_CONTEXT });
+
+    expect(() => initializeSimConnection(createFakeSimConnection({ templateNamespaces }).connection)).toThrow();
+    expect(isSimConnectionInitialized()).toBe(false);
+    expect(() => initializeSimConnection(createFakeSimConnection().connection)).not.toThrow();
+  });
+});
+
+describe("template refresh (#1736)", () => {
+  const REFRESH_ID = "__template_refresh__";
+
+  /** A namespace whose changes the test announces. */
+  function changingNamespace() {
+    const listeners = new Set<() => void>();
+
+    return {
+      listeners,
+      change: () => {
+        for (const listener of [...listeners]) listener();
+      },
+      namespace: {
+        context: EMPTY_TEMPLATE_CONTEXT,
+        onChange: (listener: () => void) => {
+          listeners.add(listener);
+
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      },
+    };
+  }
+
+  afterEach(() => {
+    _resetSimConnection();
+    _resetTemplateNamespaces();
+  });
+
+  it("holds one sim subscription for any number of listeners, and drops it with the last", () => {
+    const fake = createFakeSimConnection();
+    initializeSimConnection(fake.connection);
+    const [a, b] = [vi.fn(), vi.fn()];
+
+    subscribeTemplateRefresh("a", a);
+    subscribeTemplateRefresh("b", b);
+    expect([...fake.subscribers.keys()]).toEqual([REFRESH_ID]);
+
+    fake.tick();
+    expect(a).toHaveBeenCalledOnce();
+    expect(b).toHaveBeenCalledOnce();
+
+    unsubscribeTemplateRefresh("a");
+    unsubscribeTemplateRefresh("a");
+    fake.tick();
+    expect(a).toHaveBeenCalledOnce();
+    expect(b).toHaveBeenCalledTimes(2);
+
+    unsubscribeTemplateRefresh("b");
+    expect(fake.subscribers.size).toBe(0);
+
+    subscribeTemplateRefresh("a", a);
+    expect([...fake.subscribers.keys()]).toEqual([REFRESH_ID]);
+  });
+
+  it("is queued before the connection exists", () => {
+    const listener = vi.fn();
+    subscribeTemplateRefresh("a", listener);
+
+    const fake = createFakeSimConnection();
+    initializeSimConnection(fake.connection);
+    fake.tick();
+
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it("never calls a listener as it is registered, even over a connection that calls back at once", () => {
+    const fake = createFakeSimConnection();
+    initializeSimConnection({
+      ...fake.connection,
+      subscribe: (id, onTick) => {
+        fake.connection.subscribe(id, onTick);
+        onTick(true);
+      },
+    });
+    registerTemplateNamespace("clock", changingNamespace().namespace);
+    const listener = vi.fn();
+
+    subscribeTemplateRefresh("a", listener);
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("follows a deck namespace while something listens, whenever it was registered", () => {
+    const [before, during] = [changingNamespace(), changingNamespace()];
+    const listener = vi.fn();
+
+    registerTemplateNamespace("before", before.namespace);
+    expect(before.listeners.size).toBe(0);
+
+    subscribeTemplateRefresh("a", listener);
+    before.change();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // Coming and going are changes too: its variables gain or lose their values.
+    const remove = registerTemplateNamespace("during", during.namespace);
+    expect(listener).toHaveBeenCalledTimes(2);
+    during.change();
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    remove();
+    expect(listener).toHaveBeenCalledTimes(4);
+    expect(during.listeners.size).toBe(0);
+
+    unsubscribeTemplateRefresh("a");
+    expect(before.listeners.size).toBe(0);
+
+    registerTemplateNamespace("during", during.namespace);
+    expect(during.listeners.size).toBe(0);
+  });
+
+  it("reports a listener's throw once and calls the others", () => {
+    const fake = createFakeSimConnection();
+    const error = vi.fn();
+    const logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error } as never;
+    initializeSimConnection(fake.connection, { logger });
+    const last = vi.fn();
+    subscribeTemplateRefresh("throws", () => {
+      throw new Error("boom");
+    });
+    subscribeTemplateRefresh("last", last);
+
+    expect(() => {
+      fake.tick();
+      fake.tick();
+    }).not.toThrow();
+    expect(last).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it("a listener that ends another in the same refresh has it not called, and one it adds waits", () => {
+    const fake = createFakeSimConnection();
+    initializeSimConnection(fake.connection);
+    const [ended, added] = [vi.fn(), vi.fn()];
+    subscribeTemplateRefresh("first", () => {
+      unsubscribeTemplateRefresh("ended");
+      subscribeTemplateRefresh("added", added);
+    });
+    subscribeTemplateRefresh("ended", ended);
+
+    fake.tick();
+    expect(ended).not.toHaveBeenCalled();
+    expect(added).not.toHaveBeenCalled();
+
+    fake.tick();
+    expect(added).toHaveBeenCalledOnce();
+  });
+
+  it("follows a namespace that is a class instance, and tries one again whose onChange failed", () => {
+    class Changing {
+      readonly context = EMPTY_TEMPLATE_CONTEXT;
+      private readonly listeners = new Set<() => void>();
+      attempts = 0;
+
+      onChange(listener: () => void): () => void {
+        this.attempts++;
+
+        if (this.attempts === 1) throw new Error("not yet");
+
+        this.listeners.add(listener);
+
+        return () => this.listeners.delete(listener);
+      }
+
+      change(): void {
+        for (const listener of this.listeners) listener();
+      }
+    }
+    const namespace = new Changing();
+    const listener = vi.fn();
+    registerTemplateNamespace("probe", namespace);
+
+    subscribeTemplateRefresh("a", listener);
+    subscribeTemplateRefresh("b", vi.fn());
+    subscribeTemplateRefresh("c", vi.fn());
+    namespace.change();
+
+    expect(namespace.attempts).toBe(2);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it("reports in full the first throw of a listener or a namespace that took a used name", () => {
+    const error = vi.fn();
+    const logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error } as never;
+    const fake = createFakeSimConnection();
+    initializeSimConnection(fake.connection, { logger });
+    const boom = (): never => {
+      throw new Error("boom");
+    };
+    subscribeTemplateRefresh("other", vi.fn());
+
+    for (let round = 1; round <= 2; round++) {
+      subscribeTemplateRefresh("a", () => boom());
+      fake.tick();
+      expect(error).toHaveBeenCalledTimes(round);
+    }
+
+    error.mockClear();
+    unsubscribeTemplateRefresh("a");
+
+    for (let round = 1; round <= 2; round++) {
+      const remove = registerTemplateNamespace("probe", { context: EMPTY_TEMPLATE_CONTEXT, onChange: boom });
+      expect(error).toHaveBeenCalledTimes(round);
+      remove();
+    }
+  });
+
+  it("survives a namespace whose onChange throws, and a connection that throws as it subscribes", () => {
+    const fake = createFakeSimConnection();
+    const warn = vi.fn();
+    const logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() } as never;
+    initializeSimConnection(
+      {
+        ...fake.connection,
+        subscribe: (id, onTick) => {
+          fake.connection.subscribe(id, onTick);
+          throw new Error("broken contract");
+        },
+      },
+      { logger },
+    );
+    registerTemplateNamespace("broken", {
+      context: EMPTY_TEMPLATE_CONTEXT,
+      onChange: () => {
+        throw new Error("boom");
+      },
+    });
+    const listener = vi.fn();
+
+    expect(() => subscribeTemplateRefresh("a", listener)).not.toThrow();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("broken contract"));
+
+    fake.tick();
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it("is forgotten on reset: no listener, no subscription, nothing followed", () => {
+    const clock = changingNamespace();
+    registerTemplateNamespace("clock", clock.namespace);
+    const listener = vi.fn();
+    subscribeTemplateRefresh("a", listener);
+    _resetSimConnection();
+
+    expect(clock.listeners.size).toBe(0);
+
+    const fake = createFakeSimConnection();
+    initializeSimConnection(fake.connection);
+    expect(fake.subscribers.size).toBe(0);
+
+    const again = vi.fn();
+    subscribeTemplateRefresh("b", again);
+    fake.tick();
+    expect(again).toHaveBeenCalledOnce();
+    expect(listener).not.toHaveBeenCalled();
   });
 });

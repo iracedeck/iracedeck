@@ -1,3 +1,4 @@
+import { isTemplateNamespaceName, resolveTemplate, type TemplateContext } from "@iracedeck/template-engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildReferenceTemplateMaps } from "./template-context-reference.test-helper.js";
@@ -6,11 +7,10 @@ import {
   findDriverByCamCarIdx,
   findDriverByRacePosition,
   findNearestDriverOnTrack,
+  IRACING_TEMPLATE_NAMESPACES,
   namespaceBuilders,
   splitDriverName,
-  type TemplateContext,
 } from "./template-context.js";
-import { resolveTemplate } from "./template-resolver.js";
 import { IRSDK_UNLIMITED_LAPS, IRSDK_UNLIMITED_TIME, type SessionInfo, type TelemetryData } from "./types.js";
 
 function makeDriver(overrides: Record<string, unknown> = {}) {
@@ -1830,6 +1830,14 @@ describe("lazy template context: equivalence with the eager reference (#1339)", 
 
     expect(display("self.name")).toBe("Player One");
     expect(raw("telemetry.Speed")).toEqual({ found: true, value: 61.23456 });
+  });
+});
+
+describe("IRACING_TEMPLATE_NAMESPACES", () => {
+  it("names every namespace there is a builder for, and cannot be changed", () => {
+    expect(IRACING_TEMPLATE_NAMESPACES).toEqual(Object.keys(namespaceBuilders));
+    expect(IRACING_TEMPLATE_NAMESPACES.every(isTemplateNamespaceName)).toBe(true);
+    expect(Object.isFrozen(IRACING_TEMPLATE_NAMESPACES)).toBe(true);
   });
 });
 

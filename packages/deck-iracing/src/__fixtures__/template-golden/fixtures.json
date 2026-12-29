@@ -1,0 +1,2767 @@
+[
+  {
+    "name": "race with an injected live order",
+    "telemetry": {
+      "SessionNum": 0,
+      "SessionTick": 4242,
+      "SessionTime": 1834.123456,
+      "SessionLapsRemainEx": 12,
+      "SessionTimeRemain": 2201.7,
+      "SessionFlags": 268435456,
+      "Speed": 61.23456,
+      "RPM": 7012.5,
+      "Gear": 4,
+      "FuelLevel": 31.4159,
+      "FuelLevelPct": 0.5,
+      "Lap": 9,
+      "LapCompleted": 8,
+      "LapDistPct": 0.4321,
+      "IsOnTrack": true,
+      "IsOnTrackCar": true,
+      "IsReplayPlaying": false,
+      "IsInGarage": false,
+      "OnPitRoad": false,
+      "PlayerCarInPitStall": 0,
+      "PushToPass": 1,
+      "DriverMarker": 0,
+      "PitstopActive": false,
+      "PlayerCarPosition": 2,
+      "PlayerCarClassPosition": 2,
+      "PlayerCarMyIncidentCount": 4,
+      "PlayerCarIdx": 1,
+      "CamCarIdx": 2,
+      "dcBrakeBias": 54.25,
+      "LFshockDefl_ST": [
+        0.01,
+        0.02,
+        0.03,
+        0.04,
+        0.05,
+        0.06
+      ],
+      "CarIdxPosition": [
+        0,
+        2,
+        1,
+        3,
+        4,
+        0
+      ],
+      "CarIdxClassPosition": [
+        0,
+        2,
+        1,
+        3,
+        1,
+        0
+      ],
+      "CarIdxClass": [
+        11,
+        100,
+        100,
+        100,
+        200,
+        0
+      ],
+      "CarIdxLap": [
+        0,
+        9,
+        9,
+        8,
+        9,
+        -1
+      ],
+      "CarIdxLapCompleted": [
+        0,
+        8,
+        8,
+        7,
+        8,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.2,
+        0.4321,
+        0.47,
+        0.35,
+        0.1,
+        -1
+      ],
+      "CarIdxOnPitRoad": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        -1
+      ]
+    },
+    "sessionInfo": {
+      "WeekendInfo": {
+        "TrackName": "spa up",
+        "TrackDisplayName": "Spa-Francorchamps",
+        "TrackDisplayShortName": "Spa",
+        "TrackLength": "7.00 km",
+        "TrackID": 163,
+        "TrackPitSpeedLimit": "60.00 kph",
+        "TrackNorthLat": 50.4372,
+        "Official": 1,
+        "WeekendOptions": {
+          "NumStarters": 6,
+          "IsFixedSetup": 0,
+          "HasCautions": false,
+          "CommercialMode": "consumer"
+        },
+        "TelemetryOptions": {
+          "TelemetryDiskFile": ""
+        }
+      },
+      "SessionInfo": {
+        "Sessions": [
+          {
+            "SessionNum": 0,
+            "SessionType": "Race",
+            "SessionName": "RACE",
+            "SessionLaps": "unlimited",
+            "ResultsPositions": [
+              {
+                "Position": 1,
+                "CarIdx": 2,
+                "FastestTime": 137.512
+              }
+            ],
+            "ResultsFastestLap": [
+              {
+                "CarIdx": 2,
+                "FastestLap": 3
+              }
+            ],
+            "ResultsAverageLapTime": -1,
+            "ResultsOfficial": 0
+          }
+        ]
+      },
+      "QualifyResultsInfo": {
+        "Results": [
+          {
+            "Position": 0,
+            "ClassPosition": 0,
+            "CarIdx": 2,
+            "FastestTime": 136.1
+          },
+          {
+            "Position": 1,
+            "ClassPosition": 1,
+            "CarIdx": 1,
+            "FastestTime": 136.4
+          },
+          {
+            "Position": 2,
+            "ClassPosition": 2,
+            "CarIdx": 3,
+            "FastestTime": 137
+          },
+          {
+            "Position": 3,
+            "ClassPosition": 0,
+            "CarIdx": 4,
+            "FastestTime": 139.9
+          }
+        ]
+      },
+      "CameraInfo": {
+        "Groups": [
+          {
+            "GroupNum": 1,
+            "GroupName": "Nose",
+            "Cameras": [
+              {
+                "CameraNum": 1
+              }
+            ]
+          }
+        ]
+      },
+      "DriverInfo": {
+        "DriverCarIdx": 1,
+        "DriverUserID": 123456,
+        "DriverCarFuelKgPerLtr": 0.75,
+        "DriverCarRedLine": 8500,
+        "DriverSetupIsModified": 0,
+        "DriverIncidentCount": 2,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Pace Car",
+            "AbbrevName": null,
+            "CarNumber": "0",
+            "IRating": 0,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 1
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Player One",
+            "AbbrevName": "P. One",
+            "CarNumber": "11",
+            "IRating": 3100,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Rival Two",
+            "AbbrevName": "R. Two",
+            "CarNumber": 22,
+            "IRating": 2700,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 3,
+            "UserName": "Rival Three",
+            "AbbrevName": "R. Three",
+            "CarNumber": "33",
+            "IRating": 1900,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 4,
+            "UserName": "Gt Four",
+            "AbbrevName": "G. Four",
+            "CarNumber": "44",
+            "IRating": 2400,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 5,
+            "UserName": "Watcher",
+            "AbbrevName": null,
+            "CarNumber": null,
+            "IRating": 1500,
+            "LicString": "A 4.99",
+            "IsSpectator": 1,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "SplitTimeInfo": {
+        "Sectors": [
+          {
+            "SectorNum": 0,
+            "SectorStartPct": 0
+          }
+        ]
+      },
+      "CarSetup": {
+        "UpdateCount": 3,
+        "Tires": {
+          "LeftFront": {
+            "StartingPressure": "165 kPa",
+            "TreadRemaining": "100%"
+          }
+        },
+        "Chassis": {
+          "Front": {
+            "ArbBlades": 2,
+            "BrakePressureBias": "54.3%"
+          }
+        }
+      }
+    },
+    "livePositions": [
+      0,
+      3,
+      1,
+      2,
+      4,
+      0
+    ]
+  },
+  {
+    "name": "practice (the injected order is ignored outside a race)",
+    "telemetry": {
+      "SessionNum": 0,
+      "SessionTick": 4242,
+      "SessionTime": 1834.123456,
+      "SessionLapsRemainEx": 12,
+      "SessionTimeRemain": 2201.7,
+      "SessionFlags": 268435456,
+      "Speed": 61.23456,
+      "RPM": 7012.5,
+      "Gear": 4,
+      "FuelLevel": 31.4159,
+      "FuelLevelPct": 0.5,
+      "Lap": 9,
+      "LapCompleted": 8,
+      "LapDistPct": 0.4321,
+      "IsOnTrack": true,
+      "IsOnTrackCar": true,
+      "IsReplayPlaying": false,
+      "IsInGarage": false,
+      "OnPitRoad": false,
+      "PlayerCarInPitStall": 0,
+      "PushToPass": 1,
+      "DriverMarker": 0,
+      "PitstopActive": false,
+      "PlayerCarPosition": 2,
+      "PlayerCarClassPosition": 2,
+      "PlayerCarMyIncidentCount": 4,
+      "PlayerCarIdx": 1,
+      "CamCarIdx": -1,
+      "dcBrakeBias": 54.25,
+      "LFshockDefl_ST": [
+        0.01,
+        0.02,
+        0.03,
+        0.04,
+        0.05,
+        0.06
+      ],
+      "CarIdxPosition": [
+        0,
+        2,
+        1,
+        3,
+        4,
+        0
+      ],
+      "CarIdxClassPosition": [
+        0,
+        2,
+        1,
+        3,
+        1,
+        0
+      ],
+      "CarIdxClass": [
+        11,
+        100,
+        100,
+        100,
+        200,
+        0
+      ],
+      "CarIdxLap": [
+        0,
+        9,
+        9,
+        8,
+        9,
+        -1
+      ],
+      "CarIdxLapCompleted": [
+        0,
+        8,
+        8,
+        7,
+        8,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.2,
+        0.4321,
+        0.47,
+        0.35,
+        0.1,
+        -1
+      ],
+      "CarIdxOnPitRoad": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        -1
+      ]
+    },
+    "sessionInfo": {
+      "WeekendInfo": {
+        "TrackName": "spa up",
+        "TrackDisplayName": "Spa-Francorchamps",
+        "TrackDisplayShortName": "Spa",
+        "TrackLength": "7.00 km",
+        "TrackID": 163,
+        "TrackPitSpeedLimit": "60.00 kph",
+        "TrackNorthLat": 50.4372,
+        "Official": 1,
+        "WeekendOptions": {
+          "NumStarters": 6,
+          "IsFixedSetup": 0,
+          "HasCautions": false,
+          "CommercialMode": "consumer"
+        },
+        "TelemetryOptions": {
+          "TelemetryDiskFile": ""
+        }
+      },
+      "SessionInfo": {
+        "Sessions": [
+          {
+            "SessionNum": 0,
+            "SessionType": "Practice",
+            "SessionName": "PRACTICE",
+            "SessionLaps": "unlimited",
+            "ResultsPositions": [
+              {
+                "Position": 1,
+                "CarIdx": 2,
+                "FastestTime": 137.512
+              }
+            ],
+            "ResultsFastestLap": [
+              {
+                "CarIdx": 2,
+                "FastestLap": 3
+              }
+            ],
+            "ResultsAverageLapTime": -1,
+            "ResultsOfficial": 0
+          }
+        ]
+      },
+      "QualifyResultsInfo": {
+        "Results": [
+          {
+            "Position": 0,
+            "ClassPosition": 0,
+            "CarIdx": 2,
+            "FastestTime": 136.1
+          },
+          {
+            "Position": 1,
+            "ClassPosition": 1,
+            "CarIdx": 1,
+            "FastestTime": 136.4
+          },
+          {
+            "Position": 2,
+            "ClassPosition": 2,
+            "CarIdx": 3,
+            "FastestTime": 137
+          },
+          {
+            "Position": 3,
+            "ClassPosition": 0,
+            "CarIdx": 4,
+            "FastestTime": 139.9
+          }
+        ]
+      },
+      "CameraInfo": {
+        "Groups": [
+          {
+            "GroupNum": 1,
+            "GroupName": "Nose",
+            "Cameras": [
+              {
+                "CameraNum": 1
+              }
+            ]
+          }
+        ]
+      },
+      "DriverInfo": {
+        "DriverCarIdx": 1,
+        "DriverUserID": 123456,
+        "DriverCarFuelKgPerLtr": 0.75,
+        "DriverCarRedLine": 8500,
+        "DriverSetupIsModified": 0,
+        "DriverIncidentCount": 2,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Pace Car",
+            "AbbrevName": null,
+            "CarNumber": "0",
+            "IRating": 0,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 1
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Player One",
+            "AbbrevName": "P. One",
+            "CarNumber": "11",
+            "IRating": 3100,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Rival Two",
+            "AbbrevName": "R. Two",
+            "CarNumber": 22,
+            "IRating": 2700,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 3,
+            "UserName": "Rival Three",
+            "AbbrevName": "R. Three",
+            "CarNumber": "33",
+            "IRating": 1900,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 4,
+            "UserName": "Gt Four",
+            "AbbrevName": "G. Four",
+            "CarNumber": "44",
+            "IRating": 2400,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 5,
+            "UserName": "Watcher",
+            "AbbrevName": null,
+            "CarNumber": null,
+            "IRating": 1500,
+            "LicString": "A 4.99",
+            "IsSpectator": 1,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "SplitTimeInfo": {
+        "Sectors": [
+          {
+            "SectorNum": 0,
+            "SectorStartPct": 0
+          }
+        ]
+      },
+      "CarSetup": {
+        "UpdateCount": 3,
+        "Tires": {
+          "LeftFront": {
+            "StartingPressure": "165 kPa",
+            "TreadRemaining": "100%"
+          }
+        },
+        "Chassis": {
+          "Front": {
+            "ArbBlades": 2,
+            "BrakePressureBias": "54.3%"
+          }
+        }
+      }
+    },
+    "livePositions": [
+      0,
+      3,
+      1,
+      2,
+      4,
+      0
+    ]
+  },
+  {
+    "name": "qualifying on the official counters",
+    "telemetry": {
+      "SessionNum": 0,
+      "SessionTick": 4242,
+      "SessionTime": 1834.123456,
+      "SessionLapsRemainEx": 12,
+      "SessionTimeRemain": 2201.7,
+      "SessionFlags": 268435456,
+      "Speed": 61.23456,
+      "RPM": 7012.5,
+      "Gear": 4,
+      "FuelLevel": 31.4159,
+      "FuelLevelPct": 0.5,
+      "Lap": 9,
+      "LapCompleted": 8,
+      "LapDistPct": 0.4321,
+      "IsOnTrack": true,
+      "IsOnTrackCar": true,
+      "IsReplayPlaying": false,
+      "IsInGarage": false,
+      "OnPitRoad": false,
+      "PlayerCarInPitStall": 0,
+      "PushToPass": 1,
+      "DriverMarker": 0,
+      "PitstopActive": false,
+      "PlayerCarPosition": 2,
+      "PlayerCarClassPosition": 2,
+      "PlayerCarMyIncidentCount": 4,
+      "PlayerCarIdx": 1,
+      "CamCarIdx": 1,
+      "dcBrakeBias": 54.25,
+      "LFshockDefl_ST": [
+        0.01,
+        0.02,
+        0.03,
+        0.04,
+        0.05,
+        0.06
+      ],
+      "CarIdxPosition": [
+        0,
+        2,
+        1,
+        3,
+        4,
+        0
+      ],
+      "CarIdxClassPosition": [
+        0,
+        2,
+        1,
+        3,
+        1,
+        0
+      ],
+      "CarIdxClass": [
+        11,
+        100,
+        100,
+        100,
+        200,
+        0
+      ],
+      "CarIdxLap": [
+        0,
+        9,
+        9,
+        8,
+        9,
+        -1
+      ],
+      "CarIdxLapCompleted": [
+        0,
+        8,
+        8,
+        7,
+        8,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.2,
+        0.4321,
+        0.47,
+        0.35,
+        0.1,
+        -1
+      ],
+      "CarIdxOnPitRoad": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        -1
+      ]
+    },
+    "sessionInfo": {
+      "WeekendInfo": {
+        "TrackName": "spa up",
+        "TrackDisplayName": "Spa-Francorchamps",
+        "TrackDisplayShortName": "Spa",
+        "TrackLength": "7.00 km",
+        "TrackID": 163,
+        "TrackPitSpeedLimit": "60.00 kph",
+        "TrackNorthLat": 50.4372,
+        "Official": 1,
+        "WeekendOptions": {
+          "NumStarters": 6,
+          "IsFixedSetup": 0,
+          "HasCautions": false,
+          "CommercialMode": "consumer"
+        },
+        "TelemetryOptions": {
+          "TelemetryDiskFile": ""
+        }
+      },
+      "SessionInfo": {
+        "Sessions": [
+          {
+            "SessionNum": 0,
+            "SessionType": "Lone Qualify",
+            "SessionName": "LONE QUALIFY",
+            "SessionLaps": "unlimited",
+            "ResultsPositions": [
+              {
+                "Position": 1,
+                "CarIdx": 2,
+                "FastestTime": 137.512
+              }
+            ],
+            "ResultsFastestLap": [
+              {
+                "CarIdx": 2,
+                "FastestLap": 3
+              }
+            ],
+            "ResultsAverageLapTime": -1,
+            "ResultsOfficial": 0
+          }
+        ]
+      },
+      "QualifyResultsInfo": {
+        "Results": [
+          {
+            "Position": 0,
+            "ClassPosition": 0,
+            "CarIdx": 2,
+            "FastestTime": 136.1
+          },
+          {
+            "Position": 1,
+            "ClassPosition": 1,
+            "CarIdx": 1,
+            "FastestTime": 136.4
+          },
+          {
+            "Position": 2,
+            "ClassPosition": 2,
+            "CarIdx": 3,
+            "FastestTime": 137
+          },
+          {
+            "Position": 3,
+            "ClassPosition": 0,
+            "CarIdx": 4,
+            "FastestTime": 139.9
+          }
+        ]
+      },
+      "CameraInfo": {
+        "Groups": [
+          {
+            "GroupNum": 1,
+            "GroupName": "Nose",
+            "Cameras": [
+              {
+                "CameraNum": 1
+              }
+            ]
+          }
+        ]
+      },
+      "DriverInfo": {
+        "DriverCarIdx": 1,
+        "DriverUserID": 123456,
+        "DriverCarFuelKgPerLtr": 0.75,
+        "DriverCarRedLine": 8500,
+        "DriverSetupIsModified": 0,
+        "DriverIncidentCount": 2,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Pace Car",
+            "AbbrevName": null,
+            "CarNumber": "0",
+            "IRating": 0,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 1
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Player One",
+            "AbbrevName": "P. One",
+            "CarNumber": "11",
+            "IRating": 3100,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Rival Two",
+            "AbbrevName": "R. Two",
+            "CarNumber": 22,
+            "IRating": 2700,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 3,
+            "UserName": "Rival Three",
+            "AbbrevName": "R. Three",
+            "CarNumber": "33",
+            "IRating": 1900,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 4,
+            "UserName": "Gt Four",
+            "AbbrevName": "G. Four",
+            "CarNumber": "44",
+            "IRating": 2400,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 5,
+            "UserName": "Watcher",
+            "AbbrevName": null,
+            "CarNumber": null,
+            "IRating": 1500,
+            "LicString": "A 4.99",
+            "IsSpectator": 1,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "SplitTimeInfo": {
+        "Sectors": [
+          {
+            "SectorNum": 0,
+            "SectorStartPct": 0
+          }
+        ]
+      },
+      "CarSetup": {
+        "UpdateCount": 3,
+        "Tires": {
+          "LeftFront": {
+            "StartingPressure": "165 kPa",
+            "TreadRemaining": "100%"
+          }
+        },
+        "Chassis": {
+          "Front": {
+            "ArbBlades": 2,
+            "BrakePressureBias": "54.3%"
+          }
+        }
+      }
+    },
+    "livePositions": null
+  },
+  {
+    "name": "race pre-green from the qualifying grid",
+    "telemetry": {
+      "SessionNum": 0,
+      "SessionTick": 4242,
+      "SessionTime": 1834.123456,
+      "SessionLapsRemainEx": 32767,
+      "SessionTimeRemain": 604800,
+      "SessionFlags": 268435456,
+      "Speed": 61.23456,
+      "RPM": 7012.5,
+      "Gear": 4,
+      "FuelLevel": 31.4159,
+      "FuelLevelPct": 0.5,
+      "Lap": 9,
+      "LapCompleted": 8,
+      "LapDistPct": 0.4321,
+      "IsOnTrack": true,
+      "IsOnTrackCar": true,
+      "IsReplayPlaying": false,
+      "IsInGarage": false,
+      "OnPitRoad": false,
+      "PlayerCarInPitStall": 0,
+      "PushToPass": 1,
+      "DriverMarker": 0,
+      "PitstopActive": false,
+      "PlayerCarPosition": 2,
+      "PlayerCarClassPosition": 2,
+      "PlayerCarMyIncidentCount": 4,
+      "PlayerCarIdx": 1,
+      "CamCarIdx": 2,
+      "dcBrakeBias": 54.25,
+      "LFshockDefl_ST": [
+        0.01,
+        0.02,
+        0.03,
+        0.04,
+        0.05,
+        0.06
+      ],
+      "CarIdxPosition": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "CarIdxClassPosition": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "CarIdxClass": [
+        11,
+        100,
+        100,
+        100,
+        200,
+        0
+      ],
+      "CarIdxLap": [
+        0,
+        9,
+        9,
+        8,
+        9,
+        -1
+      ],
+      "CarIdxLapCompleted": [
+        0,
+        8,
+        8,
+        7,
+        8,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.2,
+        0.4321,
+        0.47,
+        0.35,
+        0.1,
+        -1
+      ],
+      "CarIdxOnPitRoad": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        -1
+      ]
+    },
+    "sessionInfo": {
+      "WeekendInfo": {
+        "TrackName": "spa up",
+        "TrackDisplayName": "Spa-Francorchamps",
+        "TrackDisplayShortName": "Spa",
+        "TrackLength": "7.00 km",
+        "TrackID": 163,
+        "TrackPitSpeedLimit": "60.00 kph",
+        "TrackNorthLat": 50.4372,
+        "Official": 1,
+        "WeekendOptions": {
+          "NumStarters": 6,
+          "IsFixedSetup": 0,
+          "HasCautions": false,
+          "CommercialMode": "consumer"
+        },
+        "TelemetryOptions": {
+          "TelemetryDiskFile": ""
+        }
+      },
+      "SessionInfo": {
+        "Sessions": [
+          {
+            "SessionNum": 0,
+            "SessionType": "Race",
+            "SessionName": "RACE",
+            "SessionLaps": "unlimited",
+            "ResultsPositions": [
+              {
+                "Position": 1,
+                "CarIdx": 2,
+                "FastestTime": 137.512
+              }
+            ],
+            "ResultsFastestLap": [
+              {
+                "CarIdx": 2,
+                "FastestLap": 3
+              }
+            ],
+            "ResultsAverageLapTime": -1,
+            "ResultsOfficial": 0
+          }
+        ]
+      },
+      "QualifyResultsInfo": {
+        "Results": [
+          {
+            "Position": 0,
+            "ClassPosition": 0,
+            "CarIdx": 2,
+            "FastestTime": 136.1
+          },
+          {
+            "Position": 1,
+            "ClassPosition": 1,
+            "CarIdx": 1,
+            "FastestTime": 136.4
+          },
+          {
+            "Position": 2,
+            "ClassPosition": 2,
+            "CarIdx": 3,
+            "FastestTime": 137
+          },
+          {
+            "Position": 3,
+            "ClassPosition": 0,
+            "CarIdx": 4,
+            "FastestTime": 139.9
+          }
+        ]
+      },
+      "CameraInfo": {
+        "Groups": [
+          {
+            "GroupNum": 1,
+            "GroupName": "Nose",
+            "Cameras": [
+              {
+                "CameraNum": 1
+              }
+            ]
+          }
+        ]
+      },
+      "DriverInfo": {
+        "DriverCarIdx": 1,
+        "DriverUserID": 123456,
+        "DriverCarFuelKgPerLtr": 0.75,
+        "DriverCarRedLine": 8500,
+        "DriverSetupIsModified": 0,
+        "DriverIncidentCount": 2,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Pace Car",
+            "AbbrevName": null,
+            "CarNumber": "0",
+            "IRating": 0,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 1
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Player One",
+            "AbbrevName": "P. One",
+            "CarNumber": "11",
+            "IRating": 3100,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Rival Two",
+            "AbbrevName": "R. Two",
+            "CarNumber": 22,
+            "IRating": 2700,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 3,
+            "UserName": "Rival Three",
+            "AbbrevName": "R. Three",
+            "CarNumber": "33",
+            "IRating": 1900,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 4,
+            "UserName": "Gt Four",
+            "AbbrevName": "G. Four",
+            "CarNumber": "44",
+            "IRating": 2400,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 5,
+            "UserName": "Watcher",
+            "AbbrevName": null,
+            "CarNumber": null,
+            "IRating": 1500,
+            "LicString": "A 4.99",
+            "IsSpectator": 1,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "SplitTimeInfo": {
+        "Sectors": [
+          {
+            "SectorNum": 0,
+            "SectorStartPct": 0
+          }
+        ]
+      },
+      "CarSetup": {
+        "UpdateCount": 3,
+        "Tires": {
+          "LeftFront": {
+            "StartingPressure": "165 kPa",
+            "TreadRemaining": "100%"
+          }
+        },
+        "Chassis": {
+          "Front": {
+            "ArbBlades": 2,
+            "BrakePressureBias": "54.3%"
+          }
+        }
+      }
+    },
+    "livePositions": []
+  },
+  {
+    "name": "spectator with the camera on another car",
+    "telemetry": {
+      "SessionNum": 0,
+      "SessionTick": 4242,
+      "SessionTime": 1834.123456,
+      "SessionLapsRemainEx": 12,
+      "SessionTimeRemain": 2201.7,
+      "SessionFlags": 268435456,
+      "Speed": 61.23456,
+      "RPM": 7012.5,
+      "Gear": 4,
+      "FuelLevel": 31.4159,
+      "FuelLevelPct": 0.5,
+      "Lap": 9,
+      "LapCompleted": 8,
+      "LapDistPct": 0.4321,
+      "IsOnTrack": true,
+      "IsOnTrackCar": true,
+      "IsReplayPlaying": false,
+      "IsInGarage": false,
+      "OnPitRoad": false,
+      "PlayerCarInPitStall": 0,
+      "PushToPass": 1,
+      "DriverMarker": 0,
+      "PitstopActive": false,
+      "PlayerCarPosition": 2,
+      "PlayerCarClassPosition": 2,
+      "PlayerCarMyIncidentCount": 0,
+      "PlayerCarIdx": 1,
+      "CamCarIdx": 3,
+      "dcBrakeBias": 54.25,
+      "LFshockDefl_ST": [
+        0.01,
+        0.02,
+        0.03,
+        0.04,
+        0.05,
+        0.06
+      ],
+      "CarIdxPosition": [
+        0,
+        2,
+        1,
+        3,
+        4,
+        0
+      ],
+      "CarIdxClassPosition": [
+        0,
+        2,
+        1,
+        3,
+        1,
+        0
+      ],
+      "CarIdxClass": [
+        11,
+        100,
+        100,
+        100,
+        200,
+        0
+      ],
+      "CarIdxLap": [
+        0,
+        9,
+        9,
+        8,
+        9,
+        -1
+      ],
+      "CarIdxLapCompleted": [
+        0,
+        8,
+        8,
+        7,
+        8,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.2,
+        0.4321,
+        0.47,
+        0.35,
+        0.1,
+        -1
+      ],
+      "CarIdxOnPitRoad": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        -1
+      ]
+    },
+    "sessionInfo": {
+      "WeekendInfo": {
+        "TrackName": "spa up",
+        "TrackDisplayName": "Spa-Francorchamps",
+        "TrackDisplayShortName": "Spa",
+        "TrackLength": "7.00 km",
+        "TrackID": 163,
+        "TrackPitSpeedLimit": "60.00 kph",
+        "TrackNorthLat": 50.4372,
+        "Official": 1,
+        "WeekendOptions": {
+          "NumStarters": 6,
+          "IsFixedSetup": 0,
+          "HasCautions": false,
+          "CommercialMode": "consumer"
+        },
+        "TelemetryOptions": {
+          "TelemetryDiskFile": ""
+        }
+      },
+      "SessionInfo": {
+        "Sessions": [
+          {
+            "SessionNum": 0,
+            "SessionType": "Race",
+            "SessionName": "RACE",
+            "SessionLaps": "unlimited",
+            "ResultsPositions": [
+              {
+                "Position": 1,
+                "CarIdx": 2,
+                "FastestTime": 137.512
+              }
+            ],
+            "ResultsFastestLap": [
+              {
+                "CarIdx": 2,
+                "FastestLap": 3
+              }
+            ],
+            "ResultsAverageLapTime": -1,
+            "ResultsOfficial": 0
+          }
+        ]
+      },
+      "QualifyResultsInfo": {
+        "Results": [
+          {
+            "Position": 0,
+            "ClassPosition": 0,
+            "CarIdx": 2,
+            "FastestTime": 136.1
+          },
+          {
+            "Position": 1,
+            "ClassPosition": 1,
+            "CarIdx": 1,
+            "FastestTime": 136.4
+          },
+          {
+            "Position": 2,
+            "ClassPosition": 2,
+            "CarIdx": 3,
+            "FastestTime": 137
+          },
+          {
+            "Position": 3,
+            "ClassPosition": 0,
+            "CarIdx": 4,
+            "FastestTime": 139.9
+          }
+        ]
+      },
+      "CameraInfo": {
+        "Groups": [
+          {
+            "GroupNum": 1,
+            "GroupName": "Nose",
+            "Cameras": [
+              {
+                "CameraNum": 1
+              }
+            ]
+          }
+        ]
+      },
+      "DriverInfo": {
+        "DriverCarIdx": 5,
+        "DriverUserID": 123456,
+        "DriverCarFuelKgPerLtr": 0.75,
+        "DriverCarRedLine": 8500,
+        "DriverSetupIsModified": 0,
+        "DriverIncidentCount": 2,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Pace Car",
+            "AbbrevName": null,
+            "CarNumber": "0",
+            "IRating": 0,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 1
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Player One",
+            "AbbrevName": "P. One",
+            "CarNumber": "11",
+            "IRating": 3100,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Rival Two",
+            "AbbrevName": "R. Two",
+            "CarNumber": 22,
+            "IRating": 2700,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 3,
+            "UserName": "Rival Three",
+            "AbbrevName": "R. Three",
+            "CarNumber": "33",
+            "IRating": 1900,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 4,
+            "UserName": "Gt Four",
+            "AbbrevName": "G. Four",
+            "CarNumber": "44",
+            "IRating": 2400,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 5,
+            "UserName": "Watcher",
+            "AbbrevName": null,
+            "CarNumber": null,
+            "IRating": 1500,
+            "LicString": "A 4.99",
+            "IsSpectator": 1,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "SplitTimeInfo": {
+        "Sectors": [
+          {
+            "SectorNum": 0,
+            "SectorStartPct": 0
+          }
+        ]
+      },
+      "CarSetup": {
+        "UpdateCount": 3,
+        "Tires": {
+          "LeftFront": {
+            "StartingPressure": "165 kPa",
+            "TreadRemaining": "100%"
+          }
+        },
+        "Chassis": {
+          "Front": {
+            "ArbBlades": 2,
+            "BrakePressureBias": "54.3%"
+          }
+        }
+      }
+    },
+    "livePositions": [
+      0,
+      3,
+      1,
+      2,
+      4,
+      0
+    ]
+  },
+  {
+    "name": "camera on the pace car",
+    "telemetry": {
+      "SessionNum": 0,
+      "SessionTick": 4242,
+      "SessionTime": 1834.123456,
+      "SessionLapsRemainEx": 12,
+      "SessionTimeRemain": 2201.7,
+      "SessionFlags": 268435456,
+      "Speed": 61.23456,
+      "RPM": 7012.5,
+      "Gear": 4,
+      "FuelLevel": 31.4159,
+      "FuelLevelPct": 0.5,
+      "Lap": 9,
+      "LapCompleted": 8,
+      "LapDistPct": 0.4321,
+      "IsOnTrack": true,
+      "IsOnTrackCar": true,
+      "IsReplayPlaying": false,
+      "IsInGarage": false,
+      "OnPitRoad": false,
+      "PlayerCarInPitStall": 0,
+      "PushToPass": 1,
+      "DriverMarker": 0,
+      "PitstopActive": false,
+      "PlayerCarPosition": 2,
+      "PlayerCarClassPosition": 2,
+      "PlayerCarMyIncidentCount": 4,
+      "PlayerCarIdx": 1,
+      "CamCarIdx": 0,
+      "dcBrakeBias": 54.25,
+      "LFshockDefl_ST": [
+        0.01,
+        0.02,
+        0.03,
+        0.04,
+        0.05,
+        0.06
+      ],
+      "CarIdxPosition": [
+        0,
+        2,
+        1,
+        3,
+        4,
+        0
+      ],
+      "CarIdxClassPosition": [
+        0,
+        2,
+        1,
+        3,
+        1,
+        0
+      ],
+      "CarIdxClass": [
+        11,
+        100,
+        100,
+        100,
+        200,
+        0
+      ],
+      "CarIdxLap": [
+        0,
+        9,
+        9,
+        8,
+        9,
+        -1
+      ],
+      "CarIdxLapCompleted": [
+        0,
+        8,
+        8,
+        7,
+        8,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.2,
+        0.4321,
+        0.47,
+        0.35,
+        0.1,
+        -1
+      ],
+      "CarIdxOnPitRoad": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        -1
+      ]
+    },
+    "sessionInfo": {
+      "WeekendInfo": {
+        "TrackName": "spa up",
+        "TrackDisplayName": "Spa-Francorchamps",
+        "TrackDisplayShortName": "Spa",
+        "TrackLength": "7.00 km",
+        "TrackID": 163,
+        "TrackPitSpeedLimit": "60.00 kph",
+        "TrackNorthLat": 50.4372,
+        "Official": 1,
+        "WeekendOptions": {
+          "NumStarters": 6,
+          "IsFixedSetup": 0,
+          "HasCautions": false,
+          "CommercialMode": "consumer"
+        },
+        "TelemetryOptions": {
+          "TelemetryDiskFile": ""
+        }
+      },
+      "SessionInfo": {
+        "Sessions": [
+          {
+            "SessionNum": 0,
+            "SessionType": "Race",
+            "SessionName": "RACE",
+            "SessionLaps": "unlimited",
+            "ResultsPositions": [
+              {
+                "Position": 1,
+                "CarIdx": 2,
+                "FastestTime": 137.512
+              }
+            ],
+            "ResultsFastestLap": [
+              {
+                "CarIdx": 2,
+                "FastestLap": 3
+              }
+            ],
+            "ResultsAverageLapTime": -1,
+            "ResultsOfficial": 0
+          }
+        ]
+      },
+      "QualifyResultsInfo": {
+        "Results": [
+          {
+            "Position": 0,
+            "ClassPosition": 0,
+            "CarIdx": 2,
+            "FastestTime": 136.1
+          },
+          {
+            "Position": 1,
+            "ClassPosition": 1,
+            "CarIdx": 1,
+            "FastestTime": 136.4
+          },
+          {
+            "Position": 2,
+            "ClassPosition": 2,
+            "CarIdx": 3,
+            "FastestTime": 137
+          },
+          {
+            "Position": 3,
+            "ClassPosition": 0,
+            "CarIdx": 4,
+            "FastestTime": 139.9
+          }
+        ]
+      },
+      "CameraInfo": {
+        "Groups": [
+          {
+            "GroupNum": 1,
+            "GroupName": "Nose",
+            "Cameras": [
+              {
+                "CameraNum": 1
+              }
+            ]
+          }
+        ]
+      },
+      "DriverInfo": {
+        "DriverCarIdx": 1,
+        "DriverUserID": 123456,
+        "DriverCarFuelKgPerLtr": 0.75,
+        "DriverCarRedLine": 8500,
+        "DriverSetupIsModified": 0,
+        "DriverIncidentCount": 2,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Pace Car",
+            "AbbrevName": null,
+            "CarNumber": "0",
+            "IRating": 0,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 1
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Player One",
+            "AbbrevName": "P. One",
+            "CarNumber": "11",
+            "IRating": 3100,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Rival Two",
+            "AbbrevName": "R. Two",
+            "CarNumber": 22,
+            "IRating": 2700,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 3,
+            "UserName": "Rival Three",
+            "AbbrevName": "R. Three",
+            "CarNumber": "33",
+            "IRating": 1900,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 4,
+            "UserName": "Gt Four",
+            "AbbrevName": "G. Four",
+            "CarNumber": "44",
+            "IRating": 2400,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 5,
+            "UserName": "Watcher",
+            "AbbrevName": null,
+            "CarNumber": null,
+            "IRating": 1500,
+            "LicString": "A 4.99",
+            "IsSpectator": 1,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "SplitTimeInfo": {
+        "Sectors": [
+          {
+            "SectorNum": 0,
+            "SectorStartPct": 0
+          }
+        ]
+      },
+      "CarSetup": {
+        "UpdateCount": 3,
+        "Tires": {
+          "LeftFront": {
+            "StartingPressure": "165 kPa",
+            "TreadRemaining": "100%"
+          }
+        },
+        "Chassis": {
+          "Front": {
+            "ArbBlades": 2,
+            "BrakePressureBias": "54.3%"
+          }
+        }
+      }
+    },
+    "livePositions": [
+      0,
+      3,
+      1,
+      2,
+      4,
+      0
+    ]
+  },
+  {
+    "name": "disconnected with session info only",
+    "telemetry": null,
+    "sessionInfo": {
+      "WeekendInfo": {
+        "TrackName": "spa up",
+        "TrackDisplayName": "Spa-Francorchamps",
+        "TrackDisplayShortName": "Spa",
+        "TrackLength": "7.00 km",
+        "TrackID": 163,
+        "TrackPitSpeedLimit": "60.00 kph",
+        "TrackNorthLat": 50.4372,
+        "Official": 1,
+        "WeekendOptions": {
+          "NumStarters": 6,
+          "IsFixedSetup": 0,
+          "HasCautions": false,
+          "CommercialMode": "consumer"
+        },
+        "TelemetryOptions": {
+          "TelemetryDiskFile": ""
+        }
+      },
+      "SessionInfo": {
+        "Sessions": [
+          {
+            "SessionNum": 0,
+            "SessionType": "Race",
+            "SessionName": "RACE",
+            "SessionLaps": "unlimited",
+            "ResultsPositions": [
+              {
+                "Position": 1,
+                "CarIdx": 2,
+                "FastestTime": 137.512
+              }
+            ],
+            "ResultsFastestLap": [
+              {
+                "CarIdx": 2,
+                "FastestLap": 3
+              }
+            ],
+            "ResultsAverageLapTime": -1,
+            "ResultsOfficial": 0
+          }
+        ]
+      },
+      "QualifyResultsInfo": {
+        "Results": [
+          {
+            "Position": 0,
+            "ClassPosition": 0,
+            "CarIdx": 2,
+            "FastestTime": 136.1
+          },
+          {
+            "Position": 1,
+            "ClassPosition": 1,
+            "CarIdx": 1,
+            "FastestTime": 136.4
+          },
+          {
+            "Position": 2,
+            "ClassPosition": 2,
+            "CarIdx": 3,
+            "FastestTime": 137
+          },
+          {
+            "Position": 3,
+            "ClassPosition": 0,
+            "CarIdx": 4,
+            "FastestTime": 139.9
+          }
+        ]
+      },
+      "CameraInfo": {
+        "Groups": [
+          {
+            "GroupNum": 1,
+            "GroupName": "Nose",
+            "Cameras": [
+              {
+                "CameraNum": 1
+              }
+            ]
+          }
+        ]
+      },
+      "DriverInfo": {
+        "DriverCarIdx": 1,
+        "DriverUserID": 123456,
+        "DriverCarFuelKgPerLtr": 0.75,
+        "DriverCarRedLine": 8500,
+        "DriverSetupIsModified": 0,
+        "DriverIncidentCount": 2,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Pace Car",
+            "AbbrevName": null,
+            "CarNumber": "0",
+            "IRating": 0,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 1
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Player One",
+            "AbbrevName": "P. One",
+            "CarNumber": "11",
+            "IRating": 3100,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Rival Two",
+            "AbbrevName": "R. Two",
+            "CarNumber": 22,
+            "IRating": 2700,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 3,
+            "UserName": "Rival Three",
+            "AbbrevName": "R. Three",
+            "CarNumber": "33",
+            "IRating": 1900,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 4,
+            "UserName": "Gt Four",
+            "AbbrevName": "G. Four",
+            "CarNumber": "44",
+            "IRating": 2400,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 5,
+            "UserName": "Watcher",
+            "AbbrevName": null,
+            "CarNumber": null,
+            "IRating": 1500,
+            "LicString": "A 4.99",
+            "IsSpectator": 1,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "SplitTimeInfo": {
+        "Sectors": [
+          {
+            "SectorNum": 0,
+            "SectorStartPct": 0
+          }
+        ]
+      },
+      "CarSetup": {
+        "UpdateCount": 3,
+        "Tires": {
+          "LeftFront": {
+            "StartingPressure": "165 kPa",
+            "TreadRemaining": "100%"
+          }
+        },
+        "Chassis": {
+          "Front": {
+            "ArbBlades": 2,
+            "BrakePressureBias": "54.3%"
+          }
+        }
+      }
+    },
+    "livePositions": [
+      0,
+      3,
+      1,
+      2,
+      4,
+      0
+    ]
+  },
+  {
+    "name": "nothing at all",
+    "telemetry": null,
+    "sessionInfo": null,
+    "livePositions": null
+  },
+  {
+    "name": "the suite's small race fixture",
+    "telemetry": {
+      "PlayerCarPosition": 2,
+      "PlayerCarClassPosition": 2,
+      "PlayerCarMyIncidentCount": 3,
+      "Lap": 5,
+      "LapCompleted": 4,
+      "SessionNum": 0,
+      "SessionLapsRemainEx": 10,
+      "SessionTimeRemain": 3661,
+      "CarIdxPosition": [
+        2,
+        1,
+        3
+      ],
+      "CarIdxClassPosition": [
+        2,
+        1,
+        3
+      ],
+      "CarIdxLap": [
+        5,
+        6,
+        4
+      ],
+      "CarIdxLapCompleted": [
+        4,
+        5,
+        3
+      ],
+      "CarIdxLapDistPct": [
+        0.5,
+        0.7,
+        0.3
+      ],
+      "CarIdxOnPitRoad": [
+        false,
+        false,
+        false
+      ],
+      "Speed": 156.789,
+      "IsOnTrack": true,
+      "CamCarIdx": 1
+    },
+    "sessionInfo": {
+      "DriverInfo": {
+        "DriverCarIdx": 0,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Test Driver",
+            "AbbrevName": "T. Driver",
+            "CarNumber": "1",
+            "IRating": 3000,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Jane Doe",
+            "AbbrevName": "T. Driver",
+            "CarNumber": "1",
+            "IRating": 3000,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Test Driver",
+            "AbbrevName": "T. Driver",
+            "CarNumber": "1",
+            "IRating": 3000,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "WeekendInfo": {
+        "TrackDisplayName": "Spa-Francorchamps",
+        "TrackDisplayShortName": "Spa"
+      },
+      "SessionInfo": {
+        "Sessions": [
+          {
+            "SessionType": "Race",
+            "SessionName": "RACE"
+          }
+        ]
+      }
+    },
+    "livePositions": null
+  },
+  {
+    "name": "every documented telemetry and session-info name has a value",
+    "telemetry": {
+      "Speed": 84.12345,
+      "SessionTime": 91.12345,
+      "SessionTick": 92,
+      "SessionNum": 0,
+      "SessionState": false,
+      "SessionUniqueID": 1,
+      "SessionFlags": "text 96",
+      "SessionTimeRemain": -97.5,
+      "SessionLapsRemain": 98.12345,
+      "SessionLapsRemainEx": 99,
+      "SessionTimeTotal": true,
+      "SessionLapsTotal": false,
+      "SessionJokerLapsRemain": 0,
+      "SessionOnJokerLap": "text 103",
+      "SessionTimeOfDay": -104.5,
+      "RadioTransmitCarIdx": 105.12345,
+      "RadioTransmitRadioIdx": 106,
+      "RadioTransmitFrequencyIdx": true,
+      "PushToTalk": false,
+      "DisplayUnits": 1,
+      "FrameRate": "text 110",
+      "CpuUsageFG": -111.5,
+      "CpuUsageBG": 112.12345,
+      "GpuUsage": 113,
+      "MemPageFaultSec": true,
+      "MemSoftPageFaultSec": false,
+      "ChanAvgLatency": 0,
+      "ChanLatency": "text 117",
+      "ChanQuality": -118.5,
+      "ChanPartnerQuality": 119.12345,
+      "ChanClockSkew": 120,
+      "IsGarageVisible": true,
+      "VidCapEnabled": false,
+      "VidCapActive": 1,
+      "OkToReloadTextures": "text 124",
+      "LoadNumTextures": -125.5,
+      "PlayerCarIdx": 1,
+      "PlayerCarPosition": 127,
+      "PlayerCarClassPosition": true,
+      "PlayerCarClass": false,
+      "PlayerTrackSurface": 0,
+      "PlayerTrackSurfaceMaterial": "text 131",
+      "PlayerCarTeamIncidentCount": -132.5,
+      "PlayerCarMyIncidentCount": 133.12345,
+      "PlayerCarDriverIncidentCount": 134,
+      "PlayerCarWeightPenalty": true,
+      "PlayerCarPowerAdjust": false,
+      "PlayerCarDryTireSetLimit": 1,
+      "PlayerCarTowTime": "text 138",
+      "PlayerCarInPitStall": 1,
+      "PlayerCarPitSvStatus": 140.12345,
+      "PlayerTireCompound": 141,
+      "PlayerFastRepairsUsed": true,
+      "PlayerIncidents": false,
+      "IsOnTrack": 1,
+      "IsOnTrackCar": "text 145",
+      "IsInGarage": -146.5,
+      "OnPitRoad": 1,
+      "PaceMode": 148,
+      "CarLeftRight": true,
+      "SteeringWheelAngle": false,
+      "SteeringWheelAngleMax": 1,
+      "Throttle": "text 152",
+      "ThrottleRaw": -153.5,
+      "Brake": 154.12345,
+      "BrakeRaw": 155,
+      "BrakeABSactive": true,
+      "Clutch": false,
+      "ClutchRaw": 0,
+      "HandbrakeRaw": "text 159",
+      "Gear": -160.5,
+      "RPM": 161.12345,
+      "Shifter": 162,
+      "DriverMarker": true,
+      "PushToPass": 1,
+      "ManualBoost": 1,
+      "ManualNoBoost": "text 166",
+      "EnterExitReset": -167.5,
+      "PlayerCarSLFirstRPM": 168.12345,
+      "PlayerCarSLShiftRPM": 169,
+      "PlayerCarSLLastRPM": true,
+      "PlayerCarSLBlinkRPM": false,
+      "ShiftPowerPct": 0,
+      "ShiftGrindRPM": "text 173",
+      "Lap": -174.5,
+      "LapCompleted": 175.12345,
+      "LapDist": 176,
+      "LapDistPct": true,
+      "RaceLaps": false,
+      "CarDistAhead": 1,
+      "CarDistBehind": "text 180",
+      "LapBestLap": -181.5,
+      "LapBestLapTime": 182.12345,
+      "LapLastLapTime": 183,
+      "LapCurrentLapTime": true,
+      "LapLasNLapSeq": false,
+      "LapLastNLapTime": 0,
+      "LapBestNLapLap": "text 187",
+      "LapBestNLapTime": -188.5,
+      "LapDeltaToBestLap": 189.12345,
+      "LapDeltaToBestLap_DD": 190,
+      "LapDeltaToBestLap_OK": true,
+      "LapDeltaToOptimalLap": false,
+      "LapDeltaToOptimalLap_DD": 1,
+      "LapDeltaToOptimalLap_OK": "text 194",
+      "LapDeltaToSessionBestLap": -195.5,
+      "LapDeltaToSessionBestLap_DD": 196.12345,
+      "LapDeltaToSessionBestLap_OK": 197,
+      "LapDeltaToSessionOptimalLap": true,
+      "LapDeltaToSessionOptimalLap_DD": false,
+      "LapDeltaToSessionOptimalLap_OK": 0,
+      "LapDeltaToSessionLastlLap": "text 201",
+      "LapDeltaToSessionLastlLap_DD": -202.5,
+      "LapDeltaToSessionLastlLap_OK": 203.12345,
+      "Yaw": 204,
+      "YawNorth": true,
+      "Pitch": false,
+      "Roll": 1,
+      "VelocityX": "text 208",
+      "VelocityY": -209.5,
+      "VelocityZ": 210.12345,
+      "YawRate": 211,
+      "PitchRate": true,
+      "RollRate": false,
+      "VertAccel": 0,
+      "LatAccel": "text 215",
+      "LongAccel": -216.5,
+      "TrackTempCrew": 217.12345,
+      "AirTemp": 218,
+      "TrackWetness": true,
+      "Skies": false,
+      "AirDensity": 1,
+      "AirPressure": "text 222",
+      "WindVel": -223.5,
+      "WindDir": 224.12345,
+      "RelativeHumidity": 225,
+      "FogLevel": true,
+      "Precipitation": false,
+      "SolarAltitude": 0,
+      "SolarAzimuth": "text 229",
+      "WeatherDeclaredWet": -230.5,
+      "FuelLevel": 231.12345,
+      "FuelLevelPct": 232,
+      "FuelUsePerHour": true,
+      "FuelPress": false,
+      "Voltage": 1,
+      "WaterTemp": "text 236",
+      "WaterLevel": -237.5,
+      "OilTemp": 238.12345,
+      "OilPress": 239,
+      "OilLevel": true,
+      "ManifoldPress": false,
+      "Engine0_RPM": 0,
+      "Engine1_RPM": "text 243",
+      "EngineWarnings": -244.5,
+      "LFtempCL": 245.12345,
+      "LFtempCM": 246,
+      "LFtempCR": true,
+      "LFwearL": false,
+      "LFwearM": 1,
+      "LFwearR": "text 250",
+      "RFtempCL": -251.5,
+      "RFtempCM": 252.12345,
+      "RFtempCR": 253,
+      "RFwearL": true,
+      "RFwearM": false,
+      "RFwearR": 0,
+      "LRtempCL": "text 257",
+      "LRtempCM": -258.5,
+      "LRtempCR": 259.12345,
+      "LRwearL": 260,
+      "LRwearM": true,
+      "LRwearR": false,
+      "RRtempCL": 1,
+      "RRtempCM": "text 264",
+      "RRtempCR": -265.5,
+      "RRwearL": 266.12345,
+      "RRwearM": 267,
+      "RRwearR": true,
+      "LFcoldPressure": false,
+      "LFodometer": 0,
+      "LFbrakeLinePress": "text 271",
+      "RFcoldPressure": -272.5,
+      "RFodometer": 273.12345,
+      "RFbrakeLinePress": 274,
+      "LRcoldPressure": true,
+      "LRodometer": false,
+      "LRbrakeLinePress": 1,
+      "RRcoldPressure": "text 278",
+      "RRodometer": -279.5,
+      "RRbrakeLinePress": 280.12345,
+      "LFTiresUsed": 281,
+      "RFTiresUsed": true,
+      "LRTiresUsed": false,
+      "RRTiresUsed": 0,
+      "LeftTireSetsUsed": "text 285",
+      "RightTireSetsUsed": -286.5,
+      "FrontTireSetsUsed": 287.12345,
+      "RearTireSetsUsed": 288,
+      "TireSetsUsed": true,
+      "LFTiresAvailable": false,
+      "RFTiresAvailable": 1,
+      "LRTiresAvailable": "text 292",
+      "RRTiresAvailable": -293.5,
+      "LeftTireSetsAvailable": 294.12345,
+      "RightTireSetsAvailable": 295,
+      "FrontTireSetsAvailable": true,
+      "RearTireSetsAvailable": false,
+      "TireSetsAvailable": 0,
+      "LFshockDefl": "text 299",
+      "LFshockVel": -300.5,
+      "RFshockDefl": 301.12345,
+      "RFshockVel": 302,
+      "LRshockDefl": true,
+      "LRshockVel": false,
+      "RRshockDefl": 1,
+      "RRshockVel": "text 306",
+      "TireLF_RumblePitch": -307.5,
+      "TireRF_RumblePitch": 308.12345,
+      "TireLR_RumblePitch": 309,
+      "TireRR_RumblePitch": true,
+      "CFshockDefl": false,
+      "CFshockVel": 0,
+      "CRshockDefl": "text 313",
+      "CRshockVel": -314.5,
+      "HFshockDefl": 315.12345,
+      "HFshockVel": 316,
+      "HRshockDefl": true,
+      "HRshockVel": false,
+      "ROLLFshockDefl": 1,
+      "ROLLFshockVel": "text 320",
+      "ROLLRshockDefl": -321.5,
+      "ROLLRshockVel": 322.12345,
+      "LFSHshockDefl": 323,
+      "LFSHshockVel": true,
+      "RFSHshockDefl": false,
+      "RFSHshockVel": 0,
+      "LRSHshockDefl": "text 327",
+      "LRSHshockVel": -328.5,
+      "RRSHshockDefl": 329.12345,
+      "RRSHshockVel": 330,
+      "LR2shockDefl": true,
+      "LR2shockVel": false,
+      "SteeringWheelTorque": 1,
+      "SteeringWheelPctTorque": "text 334",
+      "SteeringWheelPctTorqueSign": -335.5,
+      "SteeringWheelPctTorqueSignStops": 336.12345,
+      "SteeringWheelPctIntensity": 337,
+      "SteeringWheelPctSmoothing": true,
+      "SteeringWheelPctDamper": false,
+      "SteeringWheelLimiter": 0,
+      "SteeringWheelMaxForceNm": "text 341",
+      "SteeringWheelPeakForceNm": -342.5,
+      "SteeringWheelUseLinear": 343.12345,
+      "SteeringFFBEnabled": 344,
+      "PitsOpen": true,
+      "PitstopActive": false,
+      "PitRepairLeft": 1,
+      "PitOptRepairLeft": "text 348",
+      "FastRepairUsed": -349.5,
+      "FastRepairAvailable": 350.12345,
+      "PitSvFlags": 351,
+      "PitSvLFP": true,
+      "PitSvRFP": false,
+      "PitSvLRP": 0,
+      "PitSvRRP": "text 355",
+      "PitSvFuel": -356.5,
+      "PitSvTireCompound": 357.12345,
+      "PowerMGU_K": 358,
+      "TorqueMGU_K": true,
+      "PowerMGU_H": false,
+      "EnergyERSBattery": 1,
+      "EnergyERSBatteryPct": "text 362",
+      "EnergyBatteryToMGU_KLap": -363.5,
+      "EnergyMGU_KLapDeployPct": 364.12345,
+      "DRS_Status": 365,
+      "DRS_Count": true,
+      "P2P_Status": false,
+      "P2P_Count": 0,
+      "IsReplayPlaying": "text 369",
+      "ReplayFrameNum": -370.5,
+      "ReplayFrameNumEnd": 371.12345,
+      "ReplayPlaySpeed": 372,
+      "ReplayPlaySlowMotion": true,
+      "ReplaySessionTime": false,
+      "ReplaySessionNum": 1,
+      "CamCarIdx": "text 376",
+      "CamCameraNumber": -377.5,
+      "CamGroupNumber": 378.12345,
+      "CamCameraState": 379,
+      "dcStarter": true,
+      "dcPitSpeedLimiterToggle": false,
+      "dcTractionControlToggle": 0,
+      "dcTractionControl": "text 383",
+      "dcTractionControl2": -384.5,
+      "dcTractionControl3": 385.12345,
+      "dcTractionControl4": 386,
+      "dcABS": true,
+      "dcBrakeBias": false,
+      "dcBrakeBiasFine": 1,
+      "dcPeakBrakeBias": "text 390",
+      "dcBrakeMisc": -391.5,
+      "dcEngineBraking": 392.12345,
+      "dcEnginePower": 393,
+      "dcThrottleShape": true,
+      "dcFuelMixture": false,
+      "dcFuelCutPosition": 0,
+      "dcFuelNoCutToggle": "text 397",
+      "dcFCYToggle": -398.5,
+      "dcLowFuelAccept": 399.12345,
+      "dcLaunchRPM": 400,
+      "dcPowerSteering": true,
+      "dcAntiRollFront": false,
+      "dcAntiRollRear": 1,
+      "dcWeightJackerRight": "text 404",
+      "dcDashPage": -405.5,
+      "dcDashPage2": 406.12345,
+      "dcInLapToggle": 407,
+      "dcHeadlightFlash": true,
+      "dcToggleWindshieldWipers": false,
+      "dcTriggerWindshieldWipers": 0,
+      "dcTearOffVisor": "text 411",
+      "dcDRSToggle": -412.5,
+      "dcPushToPass": 413.12345,
+      "dcRFBrakeAttachedToggle": 414,
+      "dcMGUKDeployMode": true,
+      "dcMGUKRegenGain": false,
+      "dcMGUKDeployFixed": 1,
+      "dcHysBoostHold": "text 418",
+      "dcDiffEntry": -419.5,
+      "dcDiffMiddle": 420.12345,
+      "dcDiffExit": 421,
+      "IsDiskLoggingEnabled": true,
+      "IsDiskLoggingActive": false,
+      "DCLapStatus": 0,
+      "DCDriversSoFar": "text 425",
+      "dpFuelFill": -426.5,
+      "dpFuelAutoFillEnabled": 427.12345,
+      "dpFuelAutoFillActive": 428,
+      "dpFuelAddKg": true,
+      "dpChargeAddKWh": false,
+      "dpWindshieldTearoff": 1,
+      "dpFastRepair": "text 432",
+      "dpTireChange": -433.5,
+      "dpLFTireChange": 434.12345,
+      "dpRFTireChange": 435,
+      "dpLRTireChange": true,
+      "dpRRTireChange": false,
+      "dpLTireChange": 0,
+      "dpRTireChange": "text 439",
+      "dpLFTireColdPress": -440.5,
+      "dpRFTireColdPress": 441.12345,
+      "dpLRTireColdPress": 442,
+      "dpRRTireColdPress": true,
+      "dpWingFront": false,
+      "dpWingRear": 1,
+      "dpQTape": "text 446",
+      "dpPowerSteering": -447.5,
+      "dpWeightJackerLeft": 448.12345,
+      "dpWeightJackerRight": 449,
+      "X": true,
+      "LFshockDefl_ST": [
+        0.01,
+        0.02,
+        0.03,
+        0.04,
+        0.05,
+        0.06
+      ],
+      "CarIdxPosition": [
+        0,
+        2,
+        1,
+        3,
+        4,
+        0
+      ],
+      "CarIdxClassPosition": [
+        0,
+        2,
+        1,
+        3,
+        1,
+        0
+      ],
+      "CarIdxClass": [
+        11,
+        100,
+        100,
+        100,
+        200,
+        0
+      ],
+      "CarIdxLap": [
+        0,
+        9,
+        9,
+        8,
+        9,
+        -1
+      ],
+      "CarIdxLapCompleted": [
+        0,
+        8,
+        8,
+        7,
+        8,
+        -1
+      ],
+      "CarIdxLapDistPct": [
+        0.2,
+        0.4321,
+        0.47,
+        0.35,
+        0.1,
+        -1
+      ],
+      "CarIdxOnPitRoad": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "CarIdxTrackSurface": [
+        3,
+        3,
+        3,
+        3,
+        1,
+        -1
+      ]
+    },
+    "sessionInfo": {
+      "WeekendInfo": {
+        "TrackName": false,
+        "TrackID": 0,
+        "TrackLength": "text 453",
+        "TrackLengthOfficial": -454.5,
+        "TrackDisplayName": 455.12345,
+        "TrackDisplayShortName": 456,
+        "TrackConfigName": true,
+        "TrackCity": false,
+        "TrackState": 1,
+        "TrackCountry": "text 460",
+        "TrackAltitude": -461.5,
+        "TrackLatitude": 462.12345,
+        "TrackLongitude": 463,
+        "TrackNorthOffset": true,
+        "TrackNumTurns": false,
+        "TrackPitSpeedLimit": 0,
+        "TrackPaceSpeed": "text 467",
+        "TrackNumPitStalls": -468.5,
+        "TrackType": 469.12345,
+        "TrackDirection": 470,
+        "TrackWeatherType": true,
+        "TrackSkies": false,
+        "TrackSurfaceTemp": 1,
+        "TrackSurfaceTempCrew": "text 474",
+        "TrackAirTemp": -475.5,
+        "TrackAirPressure": 476.12345,
+        "TrackAirDensity": 477,
+        "TrackWindVel": true,
+        "TrackWindDir": false,
+        "TrackRelativeHumidity": 0,
+        "TrackFogLevel": "text 481",
+        "TrackPrecipitation": -482.5,
+        "TrackCleanup": 483.12345,
+        "TrackDynamicTrack": 484,
+        "TrackVersion": true,
+        "WeekendOptions": {
+          "NumStarters": false,
+          "StartingGrid": 1,
+          "QualifyScoring": "text 488",
+          "CourseCautions": -489.5,
+          "StandingStart": 490.12345,
+          "ShortParadeLap": 491,
+          "Restarts": true,
+          "WeatherType": false,
+          "Skies": 0,
+          "WindDirection": "text 495",
+          "WindSpeed": -496.5,
+          "WeatherTemp": 497.12345,
+          "RelativeHumidity": 498,
+          "FogLevel": true,
+          "TimeOfDay": false,
+          "Date": 1,
+          "EarthRotationSpeedupFactor": "text 502",
+          "Unofficial": -503.5,
+          "IsFixedSetup": 504.12345,
+          "HasOpenRegistration": 505,
+          "HardcoreLevel": true,
+          "NumJokerLaps": false,
+          "IncidentLimit": 0,
+          "FastRepairsLimit": "text 509",
+          "GreenWhiteCheckeredLimit": -510.5
+        },
+        "SeriesID": 511.12345,
+        "SeasonID": 512,
+        "SessionID": true,
+        "SubSessionID": false,
+        "LeagueID": 1,
+        "Official": "text 516",
+        "RaceWeek": -517.5,
+        "EventType": 518.12345,
+        "Category": 519,
+        "SimMode": true,
+        "TeamRacing": false,
+        "MinDrivers": 0,
+        "MaxDrivers": "text 523",
+        "DCRuleSet": -524.5,
+        "QualifierMustStartRace": 525.12345,
+        "NumCarClasses": 526,
+        "NumCarTypes": true,
+        "HeatRacing": false,
+        "BuildType": 1,
+        "BuildTarget": "text 530",
+        "BuildVersion": -531.5,
+        "RaceFarm": 532.12345,
+        "TelemetryOptions": {
+          "TelemetryDiskFile": 533
+        }
+      },
+      "SessionInfo": {
+        "CurrentSessionNum": true,
+        "Sessions": [
+          {
+            "SessionNum": 0,
+            "SessionType": "Race",
+            "SessionName": "RACE",
+            "SessionLaps": "unlimited",
+            "ResultsPositions": [
+              {
+                "Position": 1,
+                "CarIdx": 2,
+                "FastestTime": 137.512
+              }
+            ],
+            "ResultsFastestLap": [
+              {
+                "CarIdx": 2,
+                "FastestLap": 3
+              }
+            ],
+            "ResultsAverageLapTime": -1,
+            "ResultsOfficial": 0
+          }
+        ]
+      },
+      "DriverInfo": {
+        "DriverCarIdx": 1,
+        "DriverUserID": 0,
+        "PaceCarIdx": "text 537",
+        "DriverIsAdmin": -538.5,
+        "DriverHeadPosX": 539.12345,
+        "DriverHeadPosY": 540,
+        "DriverHeadPosZ": true,
+        "DriverCarIsElectric": false,
+        "DriverCarIdleRPM": 1,
+        "DriverCarRedLine": "text 544",
+        "DriverCarEngCylinderCount": -545.5,
+        "DriverCarFuelKgPerLtr": 546.12345,
+        "DriverCarFuelMaxLtr": 547,
+        "DriverCarMaxFuelPct": true,
+        "DriverCarGearNumForward": false,
+        "DriverGearboxType": 0,
+        "DriverCarSLFirstRPM": "text 551",
+        "DriverCarSLShiftRPM": -552.5,
+        "DriverCarSLLastRPM": 553.12345,
+        "DriverCarSLBlinkRPM": 554,
+        "DriverCarVersion": true,
+        "DriverPitTrkPct": false,
+        "DriverCarEstLapTime": 1,
+        "DriverSetupName": "text 558",
+        "DriverSetupIsModified": -559.5,
+        "DriverIncidentCount": 560.12345,
+        "Drivers": [
+          {
+            "CarIdx": 0,
+            "UserName": "Pace Car",
+            "AbbrevName": null,
+            "CarNumber": "0",
+            "IRating": 0,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 1
+          },
+          {
+            "CarIdx": 1,
+            "UserName": "Player One",
+            "AbbrevName": "P. One",
+            "CarNumber": "11",
+            "IRating": 3100,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 2,
+            "UserName": "Rival Two",
+            "AbbrevName": "R. Two",
+            "CarNumber": 22,
+            "IRating": 2700,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 3,
+            "UserName": "Rival Three",
+            "AbbrevName": "R. Three",
+            "CarNumber": "33",
+            "IRating": 1900,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 4,
+            "UserName": "Gt Four",
+            "AbbrevName": "G. Four",
+            "CarNumber": "44",
+            "IRating": 2400,
+            "LicString": "A 4.99",
+            "IsSpectator": 0,
+            "CarIsPaceCar": 0
+          },
+          {
+            "CarIdx": 5,
+            "UserName": "Watcher",
+            "AbbrevName": null,
+            "CarNumber": null,
+            "IRating": 1500,
+            "LicString": "A 4.99",
+            "IsSpectator": 1,
+            "CarIsPaceCar": 0
+          }
+        ]
+      },
+      "RadioInfo": {
+        "SelectedRadioNum": 561
+      },
+      "CarSetup": {
+        "UpdateCount": true,
+        "TiresAero": {
+          "TireType": {
+            "TireType": false
+          },
+          "LeftFront": {
+            "ColdPressure": 0,
+            "LastHotPressure": "text 565",
+            "LastTempsOMI": -566.5,
+            "TreadRemaining": 567.12345
+          },
+          "LeftRear": {
+            "ColdPressure": 568,
+            "LastHotPressure": true,
+            "LastTempsOMI": false,
+            "TreadRemaining": 1
+          },
+          "RightFront": {
+            "ColdPressure": "text 572",
+            "LastHotPressure": -573.5,
+            "LastTempsIMO": 574.12345,
+            "TreadRemaining": 575
+          },
+          "RightRear": {
+            "ColdPressure": true,
+            "LastHotPressure": false,
+            "LastTempsIMO": 0,
+            "TreadRemaining": "text 579"
+          },
+          "FrontAero": {
+            "FlapAngle": -580.5
+          },
+          "RearAero": {
+            "WingAngle": 581.12345,
+            "GurneyFlap": 582
+          },
+          "AeroCalculator": {
+            "FrontRhAtSpeed": true,
+            "RearRhAtSpeed": false,
+            "FrontDownforce": 1,
+            "DownforceToDrag": "text 586"
+          }
+        },
+        "Chassis": {
+          "Front": {
+            "ArbDiameter": -587.5,
+            "BrakePressureBias": 588.12345,
+            "DisplayPage": 589
+          },
+          "Rear": {
+            "FuelLevel": true,
+            "ArbDiameter": false
+          }
+        },
+        "Drivetrain": {
+          "Differential": {
+            "Preload": 0
+          },
+          "EngineInCarDials": {
+            "ThrottleShaping": "text 593",
+            "LaunchControlRpm": -594.5
+          }
+        }
+      }
+    },
+    "livePositions": [
+      0,
+      3,
+      1,
+      2,
+      4,
+      0
+    ]
+  }
+]

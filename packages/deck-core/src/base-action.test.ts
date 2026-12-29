@@ -13,6 +13,7 @@ import type { Deprecation } from "@iracedeck/app-constants";
 import type { OverlayBuilder } from "@iracedeck/icon-composer";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { onGlobalSettingsChange } from "@iracedeck/settings";
+import { templateContextFromMaps } from "@iracedeck/template-engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BaseAction } from "./base-action.js";
@@ -27,6 +28,8 @@ import {
 import { createFakeSimConnection, type FakeSimConnection } from "./fake-sim-connection.test-support.js";
 import { _resetPluginConfig, initPluginConfig } from "./plugin-config.js";
 import { _resetSimConnection, initializeSimConnection, type OverlayFlag } from "./sim-connection.js";
+import { registerTemplateNamespace } from "./template-namespace-registry.js";
+import { resolveTitleTemplate } from "./title-template.js";
 import type {
   IDeckActionContext,
   IDeckActionHandler,
@@ -527,20 +530,20 @@ describe("BaseAction regenerate-callback reconciliation (issue #642)", () => {
 
 describe("BaseAction title template live updates (issue #899)", () => {
   const CONTEXT_ID = "ctx-title";
-  const TITLE_TEMPLATE_PREFIX = "__title_template__";
+  const TEMPLATE_REFRESH_ID = "__template_refresh__";
 
-  // What the fake connection resolves `{{self.car_number}}` to; undefined
-  // renders it empty, as a disconnected sim does. Every call to
-  // `resolveTitle` is one title resolution.
+  // What the fake connection answers for `self.car_number`; undefined renders
+  // it empty, as a disconnected sim does. Every call to `readContext` is one
+  // title resolution: a combined context asks the sim for its own at most once.
   let carNumber: string | undefined;
-  const resolveTitle = vi.fn((text: string) => text.replaceAll("{{self.car_number}}", carNumber ?? ""));
+  const readContext = vi.fn(() => templateContextFromMaps({ "self.car_number": carNumber ?? "" }));
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     mockGetGlobalSettings.mockReturnValue({});
     carNumber = undefined;
-    sim.fake!.state.resolve = resolveTitle;
+    sim.fake!.connection.templateContext = readContext;
   });
 
   afterEach(() => {
@@ -593,7 +596,7 @@ describe("BaseAction title template live updates (issue #899)", () => {
 
   function titleSubscriber(): ((isConnected: boolean) => void) | undefined {
     for (const [id, onTick] of sim.fake!.subscribers) {
-      if (id.startsWith(TITLE_TEMPLATE_PREFIX)) return onTick;
+      if (id === TEMPLATE_REFRESH_ID) return onTick;
     }
 
     return undefined;
@@ -639,20 +642,20 @@ describe("BaseAction title template live updates (issue #899)", () => {
   });
 
   it("re-resolves a templated title on tick", () => {
-    const ctx = createTitleContext("{{x}}");
+    const ctx = createTitleContext("{{self.car_number}}");
     const regenerate = vi.fn(() => "<svg>regenerated</svg>");
 
     ctx.action.registerRegenerateCallback(CONTEXT_ID, regenerate);
     vi.advanceTimersByTime(200);
     regenerate.mockClear();
 
-    sim.fake!.state.resolve = () => "A";
+    setDisplayValue("A");
     sim.fake!.tick();
     expect(regenerate).toHaveBeenCalledOnce();
 
     // Past the 10 Hz window, a tick that resolves differently regenerates again.
     vi.advanceTimersByTime(200);
-    sim.fake!.state.resolve = () => "B";
+    setDisplayValue("B");
     sim.fake!.tick();
     expect(regenerate).toHaveBeenCalledTimes(2);
   });
@@ -664,6 +667,37 @@ describe("BaseAction title template live updates (issue #899)", () => {
 
     initializeSimConnection(sim.fake!.connection);
     expect(titleSubscriber()).toBeDefined();
+  });
+
+  it("refreshes a title over the deck's own namespace when that changes, with the sim closed (#1736)", () => {
+    let value = "one";
+    let announce: () => void = () => {
+      throw new Error("nobody listens to the namespace");
+    };
+    const remove = registerTemplateNamespace("clock", {
+      context: { display: () => value, raw: () => ({ found: true, value }) },
+      onChange: (listener) => {
+        announce = listener;
+
+        return () => {};
+      },
+    });
+
+    try {
+      sim.fake!.state.connected = false;
+      const ctx = createTitleContext("{{clock.now}}");
+      ctx.action.registerRegenerateCallback(CONTEXT_ID, () => `<svg>${resolveTitleTemplate("{{clock.now}}")}</svg>`);
+      announce();
+      vi.advanceTimersByTime(200);
+      ctx.setImageSpy.mockClear();
+
+      value = "two";
+      announce();
+
+      expect(ctx.setImageSpy).toHaveBeenLastCalledWith("<svg>two</svg>");
+    } finally {
+      remove();
+    }
   });
 
   it("does not re-render when the resolved title is unchanged", () => {
@@ -710,7 +744,7 @@ describe("BaseAction title template live updates (issue #899)", () => {
 
   describe("resolution inside the throttle (#1339)", () => {
     // The regenerate callback reads `shown` rather than resolving a title,
-    // so every resolveTitle call counted here is a title resolution made by
+    // so every readContext call counted here is a title resolution made by
     // the tick path.
     let shown = "34";
     const regenerate = vi.fn(() => `<svg>${shown}</svg>`);
@@ -729,7 +763,7 @@ describe("BaseAction title template live updates (issue #899)", () => {
       vi.advanceTimersByTime(200);
       ctx.driveTick();
       vi.advanceTimersByTime(200);
-      resolveTitle.mockClear();
+      readContext.mockClear();
       regenerate.mockClear();
       ctx.setImageSpy.mockClear();
 
@@ -745,11 +779,11 @@ describe("BaseAction title template live updates (issue #899)", () => {
       }
 
       // Only the leading tick resolved; the other nine are one pending flush.
-      expect(resolveTitle).toHaveBeenCalledTimes(1);
+      expect(readContext).toHaveBeenCalledTimes(1);
 
       vi.advanceTimersByTime(100);
 
-      expect(resolveTitle).toHaveBeenCalledTimes(2);
+      expect(readContext).toHaveBeenCalledTimes(2);
     });
 
     it("an unchanged title neither regenerates nor pushes", () => {
@@ -788,7 +822,7 @@ describe("BaseAction title template live updates (issue #899)", () => {
       ctx.driveTick();
       setShown("35");
       ctx.driveTick();
-      resolveTitle.mockClear();
+      readContext.mockClear();
 
       const settingsEvent = {
         action: ctx.fakeAction,
@@ -799,7 +833,7 @@ describe("BaseAction title template live updates (issue #899)", () => {
       ctx.setImageSpy.mockClear();
       vi.advanceTimersByTime(200);
 
-      expect(resolveTitle).not.toHaveBeenCalled();
+      expect(readContext).not.toHaveBeenCalled();
       expect(ctx.setImageSpy).not.toHaveBeenCalled();
     });
   });
@@ -1156,7 +1190,7 @@ describe("BaseAction image store and overlays", () => {
 
 describe("BaseAction disconnected look: the one image funnel (#1599)", () => {
   const CONTEXT_ID = "ctx-look";
-  const TITLE_TEMPLATE_PREFIX = "__title_template__";
+  const TEMPLATE_REFRESH_ID = "__template_refresh__";
 
   function fakeKey(contextId: string): IDeckActionContext {
     return {
@@ -1261,9 +1295,9 @@ describe("BaseAction disconnected look: the one image funnel (#1599)", () => {
       expected: "<svg>new</svg>",
       send: async (action, key) => {
         await action.onDidReceiveSettings(
-          appearEvent(key, { titleOverrides: { titleText: "{{x}}" } }) as unknown as IDeckDidReceiveSettingsEvent<
-            Record<string, unknown>
-          >,
+          appearEvent(key, {
+            titleOverrides: { titleText: "{{self.car_number}}" },
+          }) as unknown as IDeckDidReceiveSettingsEvent<Record<string, unknown>>,
         );
         action.registerRegenerateCallback(CONTEXT_ID, () => "<svg>base</svg>");
         vi.advanceTimersByTime(200);
@@ -1273,8 +1307,8 @@ describe("BaseAction disconnected look: the one image funnel (#1599)", () => {
         await action.updateImage(CONTEXT_ID, "<svg>base</svg>");
         vi.mocked(key.setImage).mockClear();
 
-        sim.fake!.state.resolve = () => "changed";
-        const onTick = [...sim.fake!.subscribers].find(([id]) => id.startsWith(TITLE_TEMPLATE_PREFIX))?.[1];
+        sim.fake!.setVariables({ "self.car_number": "changed" });
+        const onTick = [...sim.fake!.subscribers].find(([id]) => id === TEMPLATE_REFRESH_ID)?.[1];
 
         if (!onTick) throw new Error("the title-template subscription did not register");
 

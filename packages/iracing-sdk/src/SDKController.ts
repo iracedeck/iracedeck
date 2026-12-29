@@ -11,12 +11,13 @@ import {
   silentLogger,
   throwHeld,
 } from "@iracedeck/logger";
+import type { TemplateContext } from "@iracedeck/template-engine";
 
 import { IRacingSDK } from "./IRacingSDK.js";
 import { type PauseEdge, PauseStateTracker } from "./pause-state-tracker.js";
 import { type ReplaySeekHold, ReplayStateTracker } from "./replay-state-tracker.js";
 import type { PauseState, ReplayState } from "./telemetry-features.js";
-import { buildTemplateContextFromData, type TemplateContext } from "./template-context.js";
+import { buildTemplateContextFromData } from "./template-context.js";
 import { SessionInfo, TelemetryData } from "./types.js";
 
 export type TelemetryCallback = (telemetry: TelemetryData | null, isConnected: boolean) => void;
