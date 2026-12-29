@@ -59,6 +59,7 @@ describe("readSessionState", () => {
     const usedUp = { ...LEADER, SessionLapsRemainEx: 0, SessionTimeRemain: 600 };
 
     expect(read(usedUp).endsOn).toBe("laps");
+    expect(read({ ...usedUp, SessionTimeRemain: 0 }).endsOn).toBe("laps");
     expect(read(usedUp, { type: "Lone Qualify" }).endsOn).toBe("time");
   });
 

@@ -35,7 +35,7 @@ Whether pressing the key has the Race Engineer read the value out. Defaults to *
 
 ### Time / Laps Remaining
 
-Show how much of the session is left, in whichever form actually ends it. In a timed session that's the clock, counting down under the title `TIME LEFT`. In a session counted in laps it's the number of laps to go, under `LAPS LEFT` — in a race that's the count the checkered flag follows, so it steps down as the leader crosses the line and reads the same for you as for anyone else in the field, lapped cars included. A race can carry a lap limit and a time limit at once; the key then shows whichever of the two will end it first, and switches over if that changes as the race runs. The Race Engineer's calls for the laps and the time to go pick the limit the same way. A session with neither limit — an open practice, say — shows `UNLIM`.
+Show how much of the session is left, in whichever form actually ends it. In a timed session that's the clock, counting down under the title `TIME LEFT`. In a session counted in laps it's the number of laps to go, under `LAPS LEFT` — in a race that's the count the checkered flag follows, so it steps down as the leader crosses the line and reads the same for you as for anyone else in the field, lapped cars included. A race can carry a lap limit and a time limit at once; the key then shows whichever of the two will end it first, and switches over if that changes as the race runs. Until the leader has finished their first racing lap there's no pace to compare the two by, so it shows the laps. After that the Race Engineer's calls for the laps and the time to go pick the limit the same way. A session with neither limit — an open practice, say — shows `UNLIM`.
 
 #### Details
 
