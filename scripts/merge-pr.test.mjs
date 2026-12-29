@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { baseMovedSince, fixEvidence, gateCheckPassed, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, fixEvidence, headReviewed, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { testRunName } from "./claude-hooks/merge-gate.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
@@ -104,14 +104,11 @@ describe("merge-pr", () => {
       ...over,
     });
     const of = (...statuses) =>
-      run(["7"], read, { gateCheckPassed: (repo, pr) => gateCheckPassed(() => statuses, repo, pr) });
+      run(["7"], read, { headReviewed: (repo, pr) => headReviewed(() => statuses, repo, pr) });
     expect(await of({ context: "CodeRabbit", state: "success" }, status())).toMatchObject({ code: 0 });
     expect(await of(status({ state: "pending" }), status())).toMatchObject({ code: 1, merges: [] });
     expect(await of(status({ creator: { login: "someone" } }))).toMatchObject({ code: 1, merges: [] });
     expect(await of()).toMatchObject({ code: 1, merges: [] });
-    const cli = (description) => ({ context: "CodeRabbit CLI", state: "success", description });
-    expect(await of(cli("0 findings"), status(), cli("3 findings"))).toMatchObject({ code: 0 });
-    expect(await of(cli("3 findings"), status())).toMatchObject({ code: 1, merges: [] });
     // Passed for another PR at the head, or for this one into another base.
     for (const description of ["#77 into master", "#7 into release/3.12", ""])
       expect(await of(status({ description: `Has the review its merge needs: ${description}` }))).toMatchObject({

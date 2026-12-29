@@ -101,7 +101,7 @@ Every PR here is niklam's, so all share one per-author allowance (its hourly ref
 
 ## Small fixes skip the second PR review (#2213)
 
-The first review of a PR is always asked for. After that, a fix merges on `@coderabbitai approve`, which spends no review, when all of these hold; the merge gate checks each at the head and names the one that fails:
+The first review of a PR is always asked for, a `no-coderabbit` PR aside (next section). After that, a fix merges on `@coderabbitai approve`, which spends no review, when all of these hold; the merge gate checks each at the head and names the one that fails:
 
 1. An earlier commit of the PR has a real CodeRabbit review.
 2. The PR changes no file on the list below, anywhere in it, tests aside.

@@ -116,14 +116,16 @@ export const MERGE_GATE_SIGNAL = "Signal the merge gate";
 export const LOCAL_REVIEW = "CodeRabbit CLI";
 /** The commit status it records the fix judge's answer in (#2213). */
 export const FIX_JUDGE = "Fix judge";
-/** What the `Merge gate` check says of the PRs it passes, each `{ number, baseRefName }`: a status belongs to a commit, which another PR can have too. */
-export const passedText = (prs) =>
+/**
+ * What the `Merge gate` check says of the PRs whose head it took as reviewed, each
+ * `{ number, baseRefName }`: a status belongs to a commit, which another PR can
+ * have too. A PR it passed on a small fix's evidence is not among them, since
+ * `merge-pr.mjs` can read that evidence itself, and as it stands by then.
+ */
+export const reviewedText = (prs) =>
   `Has the review its merge needs: ${prs.map((pr) => `#${pr.number} into ${pr.baseRefName}`).join(", ")}`;
 /** What each of the two has to start with for a small fix to merge without another PR review. */
 const WANTED = { [LOCAL_REVIEW]: /^0 findings\b/, [FIX_JUDGE]: /^simple\b/ };
-/** Whether a commit status is evidence that speaks against a small fix. */
-export const speaksAgainst = (status) =>
-  Object.hasOwn(WANTED, status?.context ?? "") && !WANTED[status.context].test(status.description ?? "");
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
 /** What this gate never waits for, nor takes for a check that ran: it judges the same itself, and a job that failed once stays red beside a later pass. */
@@ -570,7 +572,11 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   // repository's PR of the same number has its own timeline (#1393 review).
   const repo = repoOfUrl(pr.url);
   const bare = bot.some(saysNothing);
-  if (bare && ctx.gateCheckPassed?.(repo, pr, dir)) return null;
+  if (bare && ctx.headReviewed?.(repo, pr, dir)) {
+    // The check does not judge again when the base moves, so its word is good only until then.
+    if (ctx.baseChangedSince?.(pr.number, newestReview(bot).submittedAt, dir, repo) === false) return null;
+    return `Not merging PR #${pr.number}: the \`${MERGE_GATE_CHECK}\` check took its head as reviewed, but its base branch was retargeted or force-pushed after the newest review, or gh could not read whether it was — ask \`@coderabbitai review\` if it was.`;
+  }
   // Read once, and for a branch merge only where an approval has to be proven.
   const comments = bare || !kind ? ctx.prComments?.(pr.number, dir, repo) : undefined;
   const proven = provenReviews(bot, comments);

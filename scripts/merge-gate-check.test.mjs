@@ -35,9 +35,7 @@ async function judge({ pr = {}, files = CODE, gate = {}, sharing = {}, shown = [
   const base = { ref: "master" };
   const listed = Object.keys(sharing).map((n) => ({ number: Number(n), head: { sha: HEAD }, base }));
   const read = (at) =>
-    at.includes("/pulls?")
-      ? [{ number: 6, head: { sha: OLD }, base }, ...listed]
-      : { statuses: typeof shown === "function" ? shown() : shown };
+    at.includes("/pulls?") ? [{ number: 6, head: { sha: OLD }, base }, ...listed] : { statuses: shown };
   let waits = 0;
   const view = {
     number: 7,
@@ -104,7 +102,9 @@ describe("checkHead", () => {
       fixEvidence: (_repo, _head, context) => (context === "Fix judge" ? "simple: x" : "0 findings since ccccccccc"),
     };
     const files = { ...CODE, files: ["packages/logger/src/index.ts"] };
-    expect(await outcome({ pr, files, gate })).toBe("success");
+    const [[, passed]] = (await judge({ pr, files, gate })).posts;
+    // `merge-pr.mjs` judges it from the evidence itself, so the check does not vouch for the PR.
+    expect(passed).toMatchObject({ state: "success", description: "A small fix with the evidence it needs." });
     expect(await outcome({ pr, files, gate: { ...gate, fixEvidence: () => null } })).toBe("pending");
     expect(await outcome({ pr, files, gate: { ...gate, fixEvidence: () => undefined } })).toBe("error");
     expect(await outcome({ pr, files, gate: { ...gate, fixSize: () => ({ ok: false, reason: "x" }) } })).toBe("error");
@@ -195,16 +195,13 @@ describe("checkHead", () => {
     }
   });
 
-  it("judges again when evidence against a fix comes in meanwhile, and names the PRs it passes", async () => {
-    const found = { context: "Fix judge", state: "success", description: "not-simple: x", updated_at: "2026-12-29" };
-    let reads = 0;
-    const { posts, said } = await judge({ sharing: { 8: {} }, shown: () => (reads++ ? [found] : []) });
-    expect(reads).toBe(3);
-    expect(posts).toHaveLength(1);
+  it("names the PRs whose head it took as reviewed, and passes no more of them than it can name", async () => {
+    const { posts } = await judge({ sharing: { 8: {} } });
     expect(posts[0][1].description).toBe("Has the review its merge needs: #7 into master, #8 into master");
-    expect(said).toMatch(/has the review/);
-    const changing = await judge({ shown: () => [{ ...found, updated_at: String(reads++) }] });
-    expect(changing.posts).toEqual([[HEAD, expect.objectContaining({ state: "error" })]]);
+    const many = Object.fromEntries([...Array(9).keys()].map((n) => [n + 8, {}]));
+    const [[, { state, description }]] = (await judge({ sharing: many })).posts;
+    expect(state).toBe("pending");
+    expect(description).toMatch(/Too many open pull requests/);
   });
 
   describe("on a PR between master and a release branch (#2113)", () => {
@@ -234,12 +231,6 @@ describe("checkHead", () => {
     expect((await judge({ shown: [{ ...verdict, target_url: "x" }] })).posts).toEqual([]);
     expect((await judge({ pr: UNREVIEWED, shown: [verdict] })).posts).toHaveLength(1);
     expect((await judge({ shown: [{ ...verdict, context: "other" }] })).posts).toHaveLength(1);
-    // Evidence against the fix that came later makes `gateCheckPassed` wait for a newer one.
-    const at = (hour, status) => ({ ...status, updated_at: `2026-12-29T${hour}:00:00Z` });
-    const cli = (description) => ({ context: "CodeRabbit CLI", state: "success", description });
-    expect((await judge({ shown: [at(10, verdict), at(11, cli("3 findings"))] })).posts).toHaveLength(1);
-    expect((await judge({ shown: [at(12, verdict), at(11, cli("3 findings"))] })).posts).toEqual([]);
-    expect((await judge({ shown: [at(10, verdict), at(11, cli("0 findings"))] })).posts).toEqual([]);
   });
 });
 

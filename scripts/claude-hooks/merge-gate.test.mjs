@@ -1081,9 +1081,13 @@ describe("gh pr merge", () => {
       it("goes by the Merge gate check on the head where the comments cannot be read whole", () => {
         const asked = [];
         const { c } = arrange({ pr: byCommand, read: () => undefined, replay: { ...clean, followUp: 1 } });
-        passes(merge, { ...c, gateCheckPassed: (...args) => (asked.push(args), true) });
+        passes(merge, { ...c, headReviewed: (...args) => (asked.push(args), true) });
         expect(asked).toEqual([["iracedeck/iracedeck", byCommand(), MASTER]]);
-        deny(merge, { ...c, gateCheckPassed: () => false });
+        deny(merge, { ...c, headReviewed: () => false });
+        for (const moved of [true, undefined])
+          expect(deny(merge, { ...c, headReviewed: () => true, baseChangedSince: () => moved })).toMatch(/base branch/);
+        // A small fix needs no word from the check: its evidence can be read there too.
+        passes(merge, smallFix({ read: () => undefined, headReviewed: () => false }));
       });
 
       it("is never the reviewed commit a rebase is measured from", () => {
