@@ -504,8 +504,8 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   };
 }
 
-/** A closing-car shortcut (#2064): heard in a race only, on track at racing speed. */
-function closingCar(shortcut: BusEventShortcut): BusEventShortcut {
+/** A closing-car (#2064) or briefing (#1117) shortcut: heard in a race only, on track at racing speed. */
+function raceOnlyAtRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   return atRacingSpeed({
     ...shortcut,
     description: `${shortcut.description} Apply the "race", "race-oval" or "race-multi-class" session preset first, with the mock SDK CONNECTED.`,
@@ -5631,7 +5631,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // `classNeighbor.offered` directly (issue #1117): when a neighbor has settled
   // is `race-model`'s, tested there. The server raises `lapsCompleted` on each
   // publish, so every press is due.
-  atRacingSpeed({
+  raceOnlyAtRacingSpeed({
     id: "briefing-ahead",
     category: "Briefing",
     label: "Car ahead, closing",
@@ -5650,7 +5650,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       trend: "closing",
     },
   }),
-  atRacingSpeed({
+  raceOnlyAtRacingSpeed({
     id: "briefing-behind",
     category: "Briefing",
     label: "Car behind, pulling away",
@@ -5669,7 +5669,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       trend: "opening",
     },
   }),
-  atRacingSpeed({
+  raceOnlyAtRacingSpeed({
     id: "briefing-behind-named",
     category: "Briefing",
     label: "Chris behind, closing",
@@ -5688,7 +5688,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       trend: "closing",
     },
   }),
-  atRacingSpeed({
+  raceOnlyAtRacingSpeed({
     id: "briefing-new-close",
     category: "Briefing",
     label: "New car ahead, close",
@@ -5711,7 +5711,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // translator's, tested there. The server stamps a fresh `approachId` on each
   // publish, so every press is a new approach. The first two are the
   // issue's own examples, one per line; the others are about another class (#2064).
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-readout",
     category: "Closing Car",
     label: "B license, 3.10, behind",
@@ -5729,7 +5729,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-careful",
     category: "Closing Car",
     label: "A license, 1.60, behind",
@@ -5747,7 +5747,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-slower-class",
     category: "Closing Car",
     label: "Slower class ahead, being caught",
@@ -5765,7 +5765,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-faster-class",
     category: "Closing Car",
     label: "Faster class ahead, being caught",
@@ -5782,7 +5782,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-slower-class-unrated",
     category: "Closing Car",
     label: "Slower class ahead, no rating",
@@ -5799,7 +5799,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-faster-class-unrated",
     category: "Closing Car",
     label: "Faster class ahead, no rating",
@@ -5817,7 +5817,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     },
   }),
   // Silent by class: on track at racing speed, so nothing else is what refuses it.
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-other-class-behind",
     category: "Closing Car",
     label: "Another class, behind: silent",
