@@ -1099,9 +1099,6 @@ describe("gh pr merge", () => {
         const sizes = [];
         passes(merge, smallFix({ fixSize: (r) => (sizes.push(r), small) }));
         expect(sizes).toEqual([{ reviewed, head, base, dir: MASTER }]);
-        // Text needs no judge.
-        const text = { ...small, files: ["changelog.d/7.md", "scripts/CLAUDE.md"] };
-        passes(merge, smallFix({ fixSize: () => text, fixEvidence: says({ "Fix judge": null }) }));
         // Rebased as well as fixed.
         passes(merge, smallFix({ replay: { ...clean, differing: ["packages/logger/src/index.ts"] } }));
         // A test on the list's paths runs nothing.
@@ -1136,11 +1133,6 @@ describe("gh pr merge", () => {
           /says "3 findings/,
         ],
         ["ten local findings", { fixEvidence: says({ "CodeRabbit CLI": "10 findings" }) }, /says "10 findings/],
-        ...["packages/website/src/content/docs/x.mdx", ".claude/skills/x/SKILL.md"].map((f) => [
-          `no judge of ${f}, which can run something`,
-          { fixSize: () => ({ ...small, files: [f] }), fixEvidence: says({ "Fix judge": null }) },
-          /no `Fix judge` status/,
-        ]),
         ["no judge", { fixEvidence: says({ "Fix judge": null }) }, /no `Fix judge` status: let the fix judge/],
         [
           "an unread judge",

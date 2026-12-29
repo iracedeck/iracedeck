@@ -100,8 +100,8 @@ describe("checkHead", () => {
     const pr = { reviews: [found, { ...APPROVAL, body: "", submittedAt: "2026-12-25T11:00:00Z" }] };
     const gate = {
       replayRebase: () => ({ ok: true, followUp: 1 }),
-      fixSize: () => ({ ok: true, files: ["a.md"], lines: 3, binary: [], conflicted: [] }),
-      fixEvidence: () => "0 findings since ccccccccc",
+      fixSize: () => ({ ok: true, lines: 3, binary: [], conflicted: [] }),
+      fixEvidence: (_repo, _head, context) => (context === "Fix judge" ? "simple: x" : "0 findings since ccccccccc"),
     };
     const files = { ...CODE, files: ["packages/logger/src/index.ts"] };
     expect(await outcome({ pr, files, gate })).toBe("success");

@@ -652,9 +652,9 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
  * Why the fix after the reviewed commit needs a CodeRabbit review of its own,
  * or `null` where an approval by command is enough (#2213): the PR changes no
  * file on the always-reviewed list, the fix is small, the CodeRabbit CLI found
- * nothing at this head and, unless the fix is all text, the fix judge called it
- * simple. A read that fails is a no. That the review's
- * findings were fixed or declined through the judge is the author's duty.
+ * nothing at this head and the fix judge called it simple. A read that fails is
+ * a no. That the review's findings were fixed or declined through the judge is
+ * the author's duty.
  */
 function needsReviewAgain(pr, reviewed, ctx, dir) {
   const head = pr.headRefOid;
@@ -674,10 +674,10 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
     if (said === null) return `the head has no \`${context}\` status: ${how}, then ask \`@coderabbitai approve\` again`;
     return WANTED[context].test(said) ? null : `the \`${context}\` status on the head says "${said}"`;
   };
-  const found = lacks(LOCAL_REVIEW, `run \`node scripts/fix-evidence.mjs ${pr.number}\``);
-  // Text runs nothing, so there is no behaviour for the judge to weigh. An `.mdx` page can, and a skill's or agent's frontmatter is configuration.
-  if (found || fix.files.every((f) => f.endsWith(".md") && !hasConfigFrontmatter(f))) return found;
-  return lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix");
+  return (
+    lacks(LOCAL_REVIEW, `run \`node scripts/fix-evidence.mjs ${pr.number}\``) ??
+    lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix")
+  );
 }
 
 /**
