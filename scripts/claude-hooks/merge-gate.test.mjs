@@ -1035,7 +1035,11 @@ describe("gh pr merge", () => {
         conflicted: [],
       };
       const says = (over) => (_repo, _head, context) =>
-        ({ "CodeRabbit CLI": "0 findings since 222222222", "Fix judge": "simple: one text", ...over })[context];
+        ({
+          "CodeRabbit CLI": "0 findings in #7: the fix since 222222222",
+          "Fix judge": "simple in #7: one text",
+          ...over,
+        })[context];
       /** A small fix with every condition met; `over` breaks one. */
       const smallFix = (over = {}) => {
         const { read = covering(reviewed), replay = { ok: true, followUp: 1 }, pr = byCommand, ...facts } = over;
@@ -1133,10 +1137,16 @@ describe("gh pr merge", () => {
         ],
         [
           "local findings",
-          { fixEvidence: says({ "CodeRabbit CLI": "3 findings since 222222222" }) },
+          { fixEvidence: says({ "CodeRabbit CLI": "3 findings in #7: the whole branch" }) },
           /says "3 findings/,
         ],
-        ["ten local findings", { fixEvidence: says({ "CodeRabbit CLI": "10 findings" }) }, /says "10 findings/],
+        [
+          "ten local findings",
+          { fixEvidence: says({ "CodeRabbit CLI": "10 findings in #7: x" }) },
+          /says "10 findings/,
+        ],
+        ["another PR's local review", { fixEvidence: says({ "CodeRabbit CLI": "0 findings in #77: x" }) }, /says "0 f/],
+        ["another PR's judge", { fixEvidence: says({ "Fix judge": "simple in #6: x" }) }, /says "simple in #6/],
         ["no judge", { fixEvidence: says({ "Fix judge": null }) }, /no `Fix judge` status: let the fix judge/],
         [
           "an unread judge",
@@ -1145,8 +1155,8 @@ describe("gh pr merge", () => {
         ],
         [
           "a fix that is not simple",
-          { fixEvidence: says({ "Fix judge": "not-simple: timing" }) },
-          /says "not-simple: t/,
+          { fixEvidence: says({ "Fix judge": "not-simple in #7: timing" }) },
+          /says "not-simple in #7: t/,
         ],
         ["a base moved under the PR", { baseChangedSince: () => true }, /retargeted or force-pushed/],
       ])("is not enough with %s", (_, over, why) => expect(deny(merge, smallFix(over))).toMatch(why));

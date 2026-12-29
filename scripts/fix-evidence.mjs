@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { gh, git, run } from "./claude-hooks/lib.mjs";
 import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { coderabbitReviews, FIX_JUDGE, LOCAL_REVIEW } from "./claude-hooks/merge-gate.mjs";
+import { coderabbitReviews, evidenceText, FIX_JUDGE, LOCAL_REVIEW } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
 const USAGE =
@@ -87,7 +87,8 @@ export async function fixEvidence(argv, deps) {
   const atHead = () => deps.git(["rev-parse", "HEAD"]).out.trim() === head;
   if (!atHead()) return stop(`This tree is not at the head of PR #${pr.number}, ${head}: push or check it out first.`);
   if (lines(["status", "--porcelain", "-z"]).length) return stop("This tree has uncommitted changes.");
-  if (judging) return record(FIX_JUDGE, `${answer}: ${reason.trim()}`, answer === "simple" ? 0 : 1);
+  if (judging)
+    return record(FIX_JUDGE, `${evidenceText(answer, pr.number)}: ${reason.trim()}`, answer === "simple" ? 0 : 1);
   const said = coderabbitReviews(pr.reviews).filter((r) => (r.body ?? "").trim());
   const reviewed = said.reduce((a, b) => ((b.submittedAt ?? "") >= (a?.submittedAt ?? "") ? b : a), undefined)?.commit
     .oid;
@@ -96,17 +97,23 @@ export async function fixEvidence(argv, deps) {
     reviewed !== head &&
     deps.git(["merge-base", "--is-ancestor", reviewed, head]).ok &&
     deps.git(["rev-list", "--merges", "--count", `${reviewed}..${head}`]).out.trim() === "0";
-  const base = `origin/${pr.baseRefName}`;
-  if (!reaches && !deps.git(["fetch", "--quiet", "origin", pr.baseRefName]).ok)
-    return stop(`${base} could not be fetched.`);
-  const range = reaches ? `${reviewed}..${head}` : `${base}...${head}`;
+  // By its address: `origin` can be a fork.
+  if (!reaches && !deps.git(["fetch", "--quiet", `https://github.com/${HOME_REPO}.git`, pr.baseRefOid]).ok)
+    return stop(`The tip of ${pr.baseRefName}, ${pr.baseRefOid}, could not be fetched.`);
+  const [from] = reaches ? [reviewed] : deps.git(["merge-base", pr.baseRefOid, head]).out.trim().split("\n");
+  if (!from) return stop(`The branch shares no commit with ${pr.baseRefName}.`);
+  const range = `${from}..${head}`;
   const files = lines(["diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", range]);
   deps.log(`Reviewing ${range}, ${files.length} file(s). This takes up to 15 minutes.`);
-  const result = readRun(deps.review(reaches ? ["--base-commit", reviewed] : ["--base", base]), files);
+  const result = readRun(deps.review(["--base-commit", from]), files);
   if (result.reason) return stop(`Nothing recorded: the review does not count, because ${result.reason}.`);
   if (!atHead()) return stop("Nothing recorded: this tree got a commit during the review.");
-  const from = reaches ? `since ${reviewed.slice(0, 9)}` : "in the whole branch";
-  return record(LOCAL_REVIEW, `${result.findings} findings ${from}`, result.findings ? 1 : 0);
+  const read = reaches ? `the fix since ${reviewed.slice(0, 9)}` : "the whole branch";
+  return record(
+    LOCAL_REVIEW,
+    `${evidenceText(`${result.findings} findings`, pr.number)}: ${read}`,
+    result.findings ? 1 : 0,
+  );
 }
 
 function realDeps() {

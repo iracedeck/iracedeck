@@ -124,8 +124,10 @@ export const FIX_JUDGE = "Fix judge";
  */
 export const reviewedText = (prs) =>
   `Has the review its merge needs: ${prs.map((pr) => `#${pr.number} into ${pr.baseRefName}`).join(", ")}`;
-/** What each of the two has to start with for a small fix to merge without another PR review. */
-const WANTED = { [LOCAL_REVIEW]: /^0 findings\b/, [FIX_JUDGE]: /^simple\b/ };
+/** How each of the two starts for a small fix that may merge without another PR review. */
+const WANTED = { [LOCAL_REVIEW]: "0 findings", [FIX_JUDGE]: "simple" };
+/** How `result` is recorded of PR `number`: another PR with the same head may have more to review. */
+export const evidenceText = (result, number) => `${result} in #${number}`;
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
 /** What this gate never waits for, nor takes for a check that ran: it judges the same itself, and a job that failed once stays red beside a later pass. */
@@ -678,7 +680,10 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
     const said = ctx.fixEvidence?.(repoOfUrl(pr.url), head, context, dir);
     if (said === undefined) return `the \`${context}\` status on the head could not be read`;
     if (said === null) return `the head has no \`${context}\` status: ${how}, then ask \`@coderabbitai approve\` again`;
-    return WANTED[context].test(said) ? null : `the \`${context}\` status on the head says "${said}"`;
+    const wanted = evidenceText(WANTED[context], pr.number);
+    return said === wanted || said.startsWith(`${wanted}:`)
+      ? null
+      : `the \`${context}\` status on the head says "${said}"`;
   };
   return (
     lacks(LOCAL_REVIEW, `run \`node scripts/fix-evidence.mjs ${pr.number}\``) ??

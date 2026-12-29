@@ -4,6 +4,8 @@ import { fixEvidence, readRun } from "./fix-evidence.mjs";
 
 const HEAD = "a".repeat(40);
 const READ = "b".repeat(40);
+const BASE = "d".repeat(40);
+const FORK = "e".repeat(40);
 const complete = (over = {}) => ({
   type: "complete",
   outcome: "completed",
@@ -70,15 +72,18 @@ async function record({
       state: "OPEN",
       headRefOid: HEAD,
       baseRefName: "master",
+      baseRefOid: BASE,
       reviews: [review()],
       ...pr,
     }),
-    git: ([name]) =>
+    git: ([name, option]) =>
       name === "rev-parse" && ranges.length && moved
         ? { ok: true, out: READ, err: "" }
-        : answers[name] === undefined
-          ? { ok: false, out: "", err: "no" }
-          : { ok: true, out: answers[name], err: "" },
+        : name === "merge-base" && option === BASE
+          ? { ok: true, out: `${FORK}\n`, err: "" }
+          : answers[name] === undefined
+            ? { ok: false, out: "", err: "no" }
+            : { ok: true, out: answers[name], err: "" },
     review: (range) => (ranges.push(range), result),
     post: (...args) => (posts.push(args), { out: "", err: "refused", ...posted }),
   });
@@ -95,7 +100,7 @@ describe("fixEvidence", () => {
     ];
     expect(await record({ pr: { reviews } })).toEqual({
       code: 0,
-      posts: [status("0 findings since bbbbbbbbb")],
+      posts: [status("0 findings in #7: the fix since bbbbbbbbb")],
       ranges: [["--base-commit", READ]],
     });
   });
@@ -103,7 +108,7 @@ describe("fixEvidence", () => {
   it("records findings too, as a success, and says so with its exit code", async () => {
     const { code, posts } = await record({ result: out(complete({ findings: 3 })) });
     expect(code).toBe(1);
-    expect(posts).toEqual([status("3 findings since bbbbbbbbb")]);
+    expect(posts).toEqual([status("3 findings in #7: the fix since bbbbbbbbb")]);
   });
 
   it.each([
@@ -114,8 +119,8 @@ describe("fixEvidence", () => {
   ])("reads the whole branch where it %s", async (_, over) => {
     expect(await record(over)).toEqual({
       code: 0,
-      posts: [status("0 findings in the whole branch")],
-      ranges: [["--base", "origin/master"]],
+      posts: [status("0 findings in #7: the whole branch")],
+      ranges: [["--base-commit", FORK]],
     });
   });
 
@@ -136,12 +141,12 @@ describe("fixEvidence", () => {
   it("records what the fix judge said without running the CLI, cut to what GitHub takes", async () => {
     expect(await record({ argv: ["judge", "7", "simple", "one text"] })).toEqual({
       code: 0,
-      posts: [status("simple: one text", "Fix judge")],
+      posts: [status("simple in #7: one text", "Fix judge")],
       ranges: [],
     });
     const { code, posts } = await record({ argv: ["judge", "7", "not-simple", `🏁${"x".repeat(200)}`] });
     expect(code).toBe(1);
-    expect(posts[0][1].description).toBe(`not-simple: ?${"x".repeat(127)}`);
+    expect(posts[0][1].description).toBe(`not-simple in #7: ?${"x".repeat(121)}`);
   });
 
   it("records nothing for a run that does not count, and fails where GitHub refuses the status", async () => {
