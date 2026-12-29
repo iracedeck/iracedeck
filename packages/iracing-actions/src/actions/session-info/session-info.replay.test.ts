@@ -52,6 +52,9 @@ const KEYS: readonly Settings[] = [
   { mode: "tire-temps", tireTempCorner: "lf", tireTempMethod: "max" },
 ];
 
+/** The items that flash. */
+const FLASHING = /"mode":"(incidents|flags)"/;
+
 /** What the recording lacks, stepping every few seconds. */
 function laidOver(tick: TelemetryData, seconds: number): Partial<TelemetryData> {
   const step = Math.floor(seconds / 7);
@@ -230,5 +233,30 @@ describe("Session Info over a recorded race", () => {
     }
 
     expect(seen).toEqual(golden[segment.name]);
+  });
+
+  it.each(SEGMENTS)("shows of $name what a fresh drawing would", { timeout: 300_000 }, async (segment) => {
+    const live = await startDeck(segment);
+    const stale: string[] = [];
+    let compared = 0;
+
+    await live.play(segment.from, segment.until, async (second) => {
+      const shown = new Map([...live.outputs].map(([id, output]) => [id, { ...output }]));
+
+      await live.drawAll();
+
+      for (const [id, { image, draws }] of live.outputs) {
+        // New settings end a flash, so in the middle of one the two differ by design.
+        if (FLASHING.test(id)) continue;
+
+        expect(draws, `${id} was drawn afresh`).toBeGreaterThan(shown.get(id)!.draws);
+        compared += 1;
+
+        if (image !== shown.get(id)!.image) stale.push(`${second} ${id}`);
+      }
+    });
+
+    expect(compared).toBeGreaterThanOrEqual(100);
+    expect(stale).toEqual([]);
   });
 });

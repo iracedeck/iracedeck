@@ -39,6 +39,7 @@
     "@iracedeck/sim-contract": "workspace:*",
     "@iracedeck/sim-events-iracing": "workspace:*",
     "@iracedeck/template-engine": "workspace:*",
+    "@iracedeck/track-data": "workspace:*",
     "@iracedeck/usage-data": "workspace:*",
     "semver": "7.8.6",
     "zod": "4.6.7"
