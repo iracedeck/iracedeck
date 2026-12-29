@@ -138,19 +138,6 @@ export {
 // Replay speed encoding (#1202)
 export { replaySpeedFromTelemetry, replaySpeedToSdk } from "./replay-speed.js";
 
-// Wind utilities (#947). Only the symbols with production consumers are
-// re-exported here — the rest stay module-local so they don't become public
-// API nothing calls; the unit tests import them from the module directly.
-export {
-  absoluteWindBearingDeg,
-  compassPoint,
-  formatWindSpeed,
-  isCalmWind,
-  normalizeDegrees,
-  relativeWindAngleDeg,
-  type WindSpeedUnit,
-} from "./wind-utils.js";
-
 // Qualifying-grid utilities (#974) — the pre-green starting order from session YAML
 export {
   calculateGridPositions,
@@ -179,7 +166,7 @@ export {
 export { type DriverRating, type LicenseClass, parseLicenseString, resolveDriverRatings } from "./license-utils.js";
 
 // Flag utilities
-export { type FlagInfo, FLAG_DEFINITIONS, resolveActiveFlag, resolveAllActiveFlags } from "./flag-utils.js";
+export { resolveActiveFlag, resolveAllActiveFlags } from "./flag-utils.js";
 
 // Penalty flag utilities (#936)
 export { decodePenaltyFlags, PENALTY_FLAG_MASK, type CarPenaltyFlags } from "./penalty-flag-utils.js";
@@ -223,12 +210,10 @@ export { type PauseEdge, PauseStateTracker } from "./pause-state-tracker.js";
 export { type ReplaySeekHold, ReplayStateTracker } from "./replay-state-tracker.js";
 
 // Session limits (#1109) — sentinel decoding and the whichever-ends-sooner
-// rule shared by the fuel callouts, Session Info and the template context,
-// and the one clock formatter the last two show the time side through (#1292)
+// rule shared by the fuel callouts, the neutral state and the template context
 export {
   type BindingLimit,
   bindingLapsToGo,
-  formatSessionClock,
   resolveBindingLimit,
   resolveLapsRemaining,
   resolveShownTimeRemainingS,

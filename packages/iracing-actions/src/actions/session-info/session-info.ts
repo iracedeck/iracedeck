@@ -1,4 +1,14 @@
-import { litersToGallons } from "@iracedeck/app-constants";
+import {
+  compassPoint,
+  formatSessionClock,
+  formatWindSpeed,
+  isCalmWind,
+  litersToGallons,
+  normalizeDegrees,
+  RACE_FLAG_LOOKS,
+  type RaceFlagLook,
+  relativeWindAngle,
+} from "@iracedeck/app-constants";
 import {
   generateBorderParts,
   generateTitleText,
@@ -23,23 +33,15 @@ import {
   type TelemetryReadoutRequest,
 } from "@iracedeck/event-bus";
 import {
-  absoluteWindBearingDeg,
   type BindingLimit,
-  compassPoint,
   DisplayUnits,
   estimateIRatingChanges,
   extractQualifyResults,
-  type FlagInfo,
-  formatSessionClock,
-  formatWindSpeed,
   type SessionInfo as IRacingSessionInfo,
   type IRatingFieldDriver,
   IRSDK_UNLIMITED_LAPS,
-  isCalmWind,
   isLiveOnTrack,
   isPreGreen,
-  normalizeDegrees,
-  relativeWindAngleDeg,
   resolveActiveFlag,
   resolveBindingLimit,
   resolveIRatingEstimateOrder,
@@ -75,6 +77,17 @@ import {
   tireTempsStateKey,
   tireTempsTitle,
 } from "./tire-temps.js";
+
+function degreesOrNull(radians: number | undefined): number | null {
+  return radians === undefined ? null : normalizeDegrees((radians * 180) / Math.PI);
+}
+
+/** How the flag shown to the driver looks, or `null` when none is. */
+function shownFlag(telemetry: TelemetryData | null): RaceFlagLook | null {
+  const flag = resolveActiveFlag(telemetry?.SessionFlags);
+
+  return flag && RACE_FLAG_LOOKS[flag];
+}
 
 const BACKGROUND_FLASH = "#e74c3c";
 
@@ -453,16 +466,16 @@ function quantizeArrowDeg(degrees: number): number {
 export function resolveWindDisplay(settings: SessionInfoSettings, telemetry: TelemetryData | null): WindDisplay | null {
   if (!telemetry) return null;
 
-  const speed = formatWindSpeed(telemetry.WindVel, settings.windSpeedUnit);
+  const speed = formatWindSpeed(telemetry.WindVel ?? null, settings.windSpeedUnit);
 
   if (speed === null) return null;
 
   // A calm reading still shows the speed, but with no arrow — pointing one
   // would assert a direction the number says doesn't exist.
-  const calm = isCalmWind(telemetry.WindVel, settings.windSpeedUnit);
+  const calm = isCalmWind(telemetry.WindVel ?? null, settings.windSpeedUnit);
 
   if (settings.windDirectionMode === "absolute") {
-    const bearing = absoluteWindBearingDeg(telemetry.WindDir);
+    const bearing = degreesOrNull(telemetry.WindDir);
     const name = compassPoint(bearing);
 
     if (bearing === null || name === null) return null;
@@ -478,7 +491,7 @@ export function resolveWindDisplay(settings: SessionInfoSettings, telemetry: Tel
 
   if (!isLiveOnTrack(telemetry)) return null;
 
-  const relative = relativeWindAngleDeg(telemetry.WindDir, telemetry.YawNorth);
+  const relative = relativeWindAngle(degreesOrNull(telemetry.WindDir), degreesOrNull(telemetry.YawNorth));
 
   if (relative === null) return null;
 
@@ -1030,7 +1043,7 @@ export class SessionInfo extends SimIRacingAction<SessionInfoSettings> {
 
     // Initialize flag baseline
     if (settings.mode === "flags") {
-      const flagInfo = resolveActiveFlag(telemetry?.SessionFlags);
+      const flagInfo = shownFlag(telemetry);
       this.lastFlagKey.set(ev.action.id, flagInfo?.label ?? "none");
     }
   }
@@ -1254,7 +1267,7 @@ export class SessionInfo extends SimIRacingAction<SessionInfoSettings> {
     }
 
     if (settings.mode === "flags") {
-      const flagInfo = resolveActiveFlag(telemetry.SessionFlags);
+      const flagInfo = shownFlag(telemetry);
 
       if (flagInfo) return flagInfo.label;
 
@@ -1365,7 +1378,7 @@ export class SessionInfo extends SimIRacingAction<SessionInfoSettings> {
   ): { background: string; text: string } | undefined {
     if (settings.mode !== "flags") return undefined;
 
-    const flagInfo = resolveActiveFlag(telemetry?.SessionFlags);
+    const flagInfo = shownFlag(telemetry);
 
     if (!flagInfo) return undefined;
 
@@ -1417,7 +1430,7 @@ export class SessionInfo extends SimIRacingAction<SessionInfoSettings> {
 
     // Check for flag changes
     if (settings.mode === "flags") {
-      const flagInfo = resolveActiveFlag(telemetry?.SessionFlags);
+      const flagInfo = shownFlag(telemetry);
       const flagKey = flagInfo?.label ?? "none";
       const lastKey = this.lastFlagKey.get(contextId);
 
@@ -1660,7 +1673,7 @@ export class SessionInfo extends SimIRacingAction<SessionInfoSettings> {
     doStep();
   }
 
-  private startFlagColorFlash(contextId: string, settings: SessionInfoSettings, flagInfo: FlagInfo): void {
+  private startFlagColorFlash(contextId: string, settings: SessionInfoSettings, flagInfo: RaceFlagLook): void {
     this.cancelFlash(contextId);
 
     let step = 0;
@@ -1703,7 +1716,7 @@ export class SessionInfo extends SimIRacingAction<SessionInfoSettings> {
     doStep();
   }
 
-  private startFlagPulse(contextId: string, settings: SessionInfoSettings, flagInfo: FlagInfo): void {
+  private startFlagPulse(contextId: string, settings: SessionInfoSettings, flagInfo: RaceFlagLook): void {
     this.cancelFlagPulse(contextId);
 
     // Show flag color immediately
