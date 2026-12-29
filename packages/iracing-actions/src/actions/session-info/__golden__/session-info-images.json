@@ -1,0 +1,1359 @@
+{
+  "grid and start": {
+    "{\"mode\":\"incidents\"}": [
+      "appeared f105707d INCIDENTS | --",
+      "141 cf066476 INCIDENTS | 0x"
+    ],
+    "{\"mode\":\"time-remaining\"}": [
+      "appeared 52c2e529 TIME LEFT | --:--",
+      "141 d6e3076f TIME LEFT | 23:57:38",
+      "142 d8bd2a4c TIME LEFT | 23:57:37",
+      "146 5d5631c5 TIME LEFT | 23:57:33",
+      "147 cbaf1318 TIME LEFT | 23:57:32",
+      "148 6c744002 TIME LEFT | 23:57:31",
+      "149 0683eb86 TIME LEFT | 23:57:30",
+      "150 4a556980 TIME LEFT | 23:57:29",
+      "151 fe067c05 TIME LEFT | 23:57:28",
+      "152 ba3d173e TIME LEFT | 23:57:27",
+      "153 a720cb08 TIME LEFT | 23:57:26",
+      "154 15056eb4 TIME LEFT | 23:57:25",
+      "155 6a334d0b TIME LEFT | 23:57:24",
+      "156 6f383601 TIME LEFT | 23:57:23",
+      "157 218fdf96 TIME LEFT | 23:57:22",
+      "158 f0a3ebd9 TIME LEFT | 23:57:21",
+      "159 6c6799ac TIME LEFT | 23:57:20",
+      "160 fc544394 LAPS LEFT | 15"
+    ],
+    "{\"mode\":\"laps\"}": [
+      "appeared 8c2cc400 LAPS | -/-",
+      "141 6346ad49 LAPS | 0/15",
+      "170 a039db29 LAPS | 1/15"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "141 510d08fe POSITION | P12/30",
+      "170 99eb8554 POSITION | P30/30",
+      "185 19555d19 POSITION | P29/30",
+      "192 6333fcfa POSITION | P28/30",
+      "197 21cfccc0 POSITION | P26/30",
+      "199 397a690d POSITION | P25/30"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
+      "appeared 49ec8e93 POSITION | P-",
+      "141 8cbb5a3a POSITION | P12",
+      "170 31c117b6 POSITION | P30",
+      "185 6bca2cb8 POSITION | P29",
+      "192 8c5c31c5 POSITION | P28",
+      "197 ca0d0303 POSITION | P26",
+      "199 af0d5dfd POSITION | P25"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "141 510d08fe POSITION | P12/30",
+      "170 99eb8554 POSITION | P30/30",
+      "185 19555d19 POSITION | P29/30",
+      "192 6333fcfa POSITION | P28/30",
+      "197 21cfccc0 POSITION | P26/30",
+      "199 397a690d POSITION | P25/30"
+    ],
+    "{\"mode\":\"irating\"}": [
+      "appeared f289c7ce IRATING | --",
+      "141 70c1ae56 IRATING | +50",
+      "160 f9778d3e IRATING | -69",
+      "185 20fe181e IRATING | -63",
+      "192 117b0312 IRATING | -56",
+      "197 cc285c64 IRATING | -43",
+      "199 dbd29453 IRATING | -36"
+    ],
+    "{\"mode\":\"gaps\"}": [
+      "appeared 2fa84b58 – | – | GAPS",
+      "171 4c384864 0.9 | – | GAPS",
+      "172 6356ef86 0.7 | – | GAPS",
+      "173 c5898272 0.6 | – | GAPS",
+      "175 6452cbe4 0.5 | – | GAPS",
+      "176 ec3ff8b4 0.4 | – | GAPS",
+      "177 fc76f280 0.3 | – | GAPS",
+      "178 ec3ff8b4 0.4 | – | GAPS",
+      "180 fc76f280 0.3 | – | GAPS",
+      "181 ec3ff8b4 0.4 | – | GAPS",
+      "182 fc76f280 0.3 | – | GAPS",
+      "183 2fa84b58 – | – | GAPS",
+      "184 4208f5d8 0.1 | – | GAPS",
+      "185 6452cbe4 0.5 | – | GAPS",
+      "186 969ea5c0 0.4 | – | GAPS",
+      "187 6452cbe4 0.5 | – | GAPS",
+      "188 239191ae 0.5 | 0.1 | GAPS",
+      "189 d5695bcc 0.4 | 0.3 | GAPS",
+      "190 c194bc08 0.2 | 0.5 | GAPS",
+      "191 2a54b4d8 – | 0.7 | GAPS",
+      "192 bae6a65d 0.3 | – | GAPS",
+      "193 62aceae0 0.2 | – | GAPS",
+      "194 c841309c 0.2 | 0.1 | GAPS",
+      "195 526fff57 – | 0.3 | GAPS",
+      "197 969ea5c0 0.4 | – | GAPS",
+      "198 1d3c9c26 0.2 | 0.3 | GAPS",
+      "199 6452cbe4 0.5 | – | GAPS",
+      "202 432adc43 0.5 | 0.0 | GAPS",
+      "203 ba71dbc2 0.4 | 0.2 | GAPS",
+      "204 d5695bcc 0.4 | 0.3 | GAPS",
+      "205 6c121455 0.5 | 0.3 | GAPS",
+      "206 a2f029aa 0.4 | 0.4 | GAPS"
+    ],
+    "{\"mode\":\"gaps\",\"gapShowBehind\":false}": [
+      "appeared cb96bb03 – | GAPS",
+      "171 acbed3b0 0.9 | GAPS",
+      "172 a9d2b05c 0.7 | GAPS",
+      "173 8db07495 0.6 | GAPS",
+      "175 775370dc 0.5 | GAPS",
+      "176 8d27e514 0.4 | GAPS",
+      "177 f2c92aaa 0.3 | GAPS",
+      "178 8d27e514 0.4 | GAPS",
+      "180 f2c92aaa 0.3 | GAPS",
+      "181 8d27e514 0.4 | GAPS",
+      "182 f2c92aaa 0.3 | GAPS",
+      "183 cb96bb03 – | GAPS",
+      "184 f684d791 0.1 | GAPS",
+      "185 775370dc 0.5 | GAPS",
+      "186 17f30440 0.4 | GAPS",
+      "187 775370dc 0.5 | GAPS",
+      "189 17f30440 0.4 | GAPS",
+      "190 f8931a22 0.2 | GAPS",
+      "191 cb96bb03 – | GAPS",
+      "192 94bbe0a8 0.3 | GAPS",
+      "193 f8931a22 0.2 | GAPS",
+      "195 cb96bb03 – | GAPS",
+      "197 17f30440 0.4 | GAPS",
+      "198 f8931a22 0.2 | GAPS",
+      "199 775370dc 0.5 | GAPS",
+      "203 17f30440 0.4 | GAPS",
+      "205 775370dc 0.5 | GAPS",
+      "206 17f30440 0.4 | GAPS"
+    ],
+    "{\"mode\":\"fuel\"}": [
+      "appeared 090b57eb FUEL | -- L",
+      "141 9de1d964 FUEL | 0.0 L",
+      "146 6c69a62d FUEL | 5.7 L",
+      "162 3829abe5 FUEL | 5.6 L",
+      "165 dec67c4a FUEL | 5.5 L",
+      "168 4ffc1237 FUEL | 5.4 L",
+      "171 dce938b9 FUEL | 5.3 L",
+      "174 e346763e FUEL | 5.2 L",
+      "182 7572f046 FUEL | 5.1 L",
+      "190 0c076f14 FUEL | 5.0 L",
+      "194 0367b2aa FUEL | 4.9 L",
+      "204 86dca85e FUEL | 4.8 L"
+    ],
+    "{\"mode\":\"fuel\",\"fuelFormat\":\"percentage\"}": [
+      "appeared 6202f548 FUEL | --%",
+      "141 7850a48c FUEL | 0%",
+      "146 b255eaf1 FUEL | 10%",
+      "160 2ad2c5f4 FUEL | 9%",
+      "188 bbbb2b1d FUEL | 8%"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"lastLap\"}": [
+      "appeared f72d26a9 LAST LAP | --"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"avgN\",\"fuelLapWindow\":3}": [
+      "appeared ece6daee AVG 3 LAPS | --"
+    ],
+    "{\"mode\":\"laps-to-empty\"}": [
+      "appeared 519afae8 LAPS TO | EMPTY | --"
+    ],
+    "{\"mode\":\"flags\"}": [
+      "appeared 721c9f80 FLAGS | --",
+      "160 e1f54981 FLAGS | GREEN",
+      "161 758d3331 FLAGS | GREEN",
+      "195 721c9f80 FLAGS | --"
+    ],
+    "{\"mode\":\"flags\",\"blankWhenNoFlag\":true}": [
+      "appeared c0523ed5 FLAGS",
+      "160 e1f54981 FLAGS | GREEN",
+      "161 758d3331 FLAGS | GREEN",
+      "195 c0523ed5 FLAGS"
+    ],
+    "{\"mode\":\"track-wetness\"}": [
+      "appeared cca5bb34 --",
+      "141 59c7fdbe MODERATE",
+      "150 739f56ca DRY",
+      "165 0257fff9 MOSTLY DRY",
+      "180 5e1e0efe V. LIGHT",
+      "195 40588396 LIGHT"
+    ],
+    "{\"mode\":\"wind\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "141 dd1bb9fd 7 km/h | WIND",
+      "147 945eec10 11 km/h | WIND",
+      "154 20d8ce7a 14 km/h | WIND",
+      "161 69224678 18 km/h | WIND",
+      "168 e6e1497a 7 km/h | WIND",
+      "175 49bcca90 11 km/h | WIND",
+      "182 8dc23d12 14 km/h | WIND",
+      "189 60e66f26 18 km/h | WIND",
+      "196 a747c5f7 7 km/h | WIND",
+      "203 315e2c9b 11 km/h | WIND"
+    ],
+    "{\"mode\":\"wind\",\"windDirectionMode\":\"absolute\",\"windSpeedUnit\":\"ms\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "141 dcc4c3de E 2.0 m/s | WIND",
+      "147 ddc07e4a SE 3.0 m/s | WIND",
+      "154 675584ca S 4.0 m/s | WIND",
+      "161 4856c471 SW 5.0 m/s | WIND",
+      "168 b066e114 N 2.0 m/s | WIND",
+      "175 f81116e2 NE 3.0 m/s | WIND",
+      "182 37ae3cfe E 4.0 m/s | WIND",
+      "189 6550b2cd SE 5.0 m/s | WIND",
+      "196 7771d42b S 2.0 m/s | WIND",
+      "203 9c89dff8 SW 3.0 m/s | WIND"
+    ],
+    "{\"mode\":\"track-temp\"}": [
+      "appeared 3e3b8fd7 TRACK TEMP | --",
+      "141 c68fa72b TRACK TEMP | 31°C",
+      "154 8f301f97 TRACK TEMP | 32°C",
+      "168 c68fa72b TRACK TEMP | 31°C",
+      "182 8f301f97 TRACK TEMP | 32°C",
+      "196 c68fa72b TRACK TEMP | 31°C"
+    ],
+    "{\"mode\":\"air-temp\"}": [
+      "appeared 59c49549 AIR TEMP | --",
+      "141 5f1752c5 AIR TEMP | 21°C",
+      "147 cb901701 AIR TEMP | 20°C",
+      "154 5f1752c5 AIR TEMP | 21°C",
+      "168 cb901701 AIR TEMP | 20°C",
+      "175 5f1752c5 AIR TEMP | 21°C",
+      "189 cb901701 AIR TEMP | 20°C",
+      "196 5f1752c5 AIR TEMP | 21°C"
+    ],
+    "{\"mode\":\"tire-temps\"}": [
+      "appeared e1dcb722 -- | -- | -- | -- | PIT TEMPS"
+    ],
+    "{\"mode\":\"tire-temps\",\"tireTempCorner\":\"lf\",\"tireTempMethod\":\"max\"}": [
+      "appeared f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS"
+    ]
+  },
+  "pit stop": {
+    "{\"mode\":\"incidents\"}": [
+      "appeared f105707d INCIDENTS | --",
+      "481 cf066476 INCIDENTS | 0x",
+      "497 2f02e7a5 INCIDENTS | 1x",
+      "498 d5379661 INCIDENTS | 1x",
+      "499 2f02e7a5 INCIDENTS | 1x",
+      "500 d5379661 INCIDENTS | 1x",
+      "518 c0f8574f INCIDENTS | 3x",
+      "519 c3a47e7b INCIDENTS | 3x",
+      "520 c0f8574f INCIDENTS | 3x",
+      "521 c3a47e7b INCIDENTS | 3x",
+      "gone 1fe7c828 INCIDENTS | --",
+      "561 c3a47e7b INCIDENTS | 3x"
+    ],
+    "{\"mode\":\"time-remaining\"}": [
+      "appeared 52c2e529 TIME LEFT | --:--",
+      "481 528c1abd LAPS LEFT | 12",
+      "497 ce320d85 LAPS LEFT | 11",
+      "gone 12a20065 TIME LEFT | --:--",
+      "561 ce320d85 LAPS LEFT | 11"
+    ],
+    "{\"mode\":\"laps\"}": [
+      "appeared 8c2cc400 LAPS | -/-",
+      "481 e9b05538 LAPS | 4/15",
+      "497 c1d251ef LAPS | 5/15",
+      "gone 337932e1 LAPS | -/-",
+      "561 c1d251ef LAPS | 5/15"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "481 3c5837ab POSITION | P1/30",
+      "493 b35ff587 POSITION | P7/30",
+      "530 e075a471 POSITION | P2/30",
+      "gone 2d19d9c2 POSITION | P-/-",
+      "561 e075a471 POSITION | P2/30"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
+      "appeared 49ec8e93 POSITION | P-",
+      "481 22772376 POSITION | P1",
+      "493 53aa323a POSITION | P7",
+      "530 2c7ac9aa POSITION | P2",
+      "gone 11742531 POSITION | P-",
+      "561 2c7ac9aa POSITION | P2"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "481 3c5837ab POSITION | P1/30",
+      "493 b35ff587 POSITION | P7/30",
+      "530 e075a471 POSITION | P2/30",
+      "gone 2d19d9c2 POSITION | P-/-",
+      "561 e075a471 POSITION | P2/30"
+    ],
+    "{\"mode\":\"irating\"}": [
+      "appeared f289c7ce IRATING | --",
+      "481 5a3f4316 IRATING | +122",
+      "529 af0429c0 IRATING | +116",
+      "gone c968d23e IRATING | --",
+      "561 af0429c0 IRATING | +116"
+    ],
+    "{\"mode\":\"gaps\"}": [
+      "appeared 2fa84b58 – | – | GAPS",
+      "509 f1f82b8b – | 28.2 | GAPS",
+      "510 39ecd51c – | 28.1 | GAPS",
+      "511 f1f82b8b – | 28.2 | GAPS",
+      "512 2dd00d80 – | 28.3 | GAPS",
+      "514 81e630c2 – | 28.4 | GAPS",
+      "515 8a7dd9b0 – | 28.5 | GAPS",
+      "516 edebab83 – | 28.6 | GAPS",
+      "517 737c3139 – | 28.7 | GAPS",
+      "518 edebab83 – | 28.6 | GAPS",
+      "519 81e630c2 – | 28.4 | GAPS",
+      "520 f1f82b8b – | 28.2 | GAPS",
+      "521 5a29b2a3 – | 27.9 | GAPS",
+      "522 cbba94e5 – | 7.4 | GAPS",
+      "523 a504fbe9 – | 5.8 | GAPS",
+      "524 849c5058 – | 4.4 | GAPS",
+      "525 e0026394 – | 3.1 | GAPS",
+      "526 8314966d – | 1.9 | GAPS",
+      "527 3da9f7fa – | 0.9 | GAPS",
+      "528 fbca2225 – | 0.0 | GAPS",
+      "529 ecd79be9 0.8 | 4.1 | GAPS",
+      "530 39df2a63 1.5 | 19.3 | GAPS",
+      "531 ebf33676 2.2 | 16.0 | GAPS",
+      "532 3ddb9524 2.8 | 12.1 | GAPS",
+      "533 a439cae2 3.2 | 2.3 | GAPS",
+      "534 08dda0bd 3.5 | 1.2 | GAPS",
+      "535 1c5ae286 3.7 | 0.6 | GAPS",
+      "536 ac5c6c83 3.7 | 0.5 | GAPS",
+      "538 1c5ae286 3.7 | 0.6 | GAPS",
+      "gone 2eb4b067 – | – | GAPS",
+      "561 2fa84b58 – | – | GAPS",
+      "563 3553de00 2.2 | – | GAPS"
+    ],
+    "{\"mode\":\"gaps\",\"gapShowBehind\":false}": [
+      "appeared cb96bb03 – | GAPS",
+      "529 248ba5cc 0.8 | GAPS",
+      "530 0d279055 1.5 | GAPS",
+      "531 b8007360 2.2 | GAPS",
+      "532 c795eb0e 2.8 | GAPS",
+      "533 9b0171db 3.2 | GAPS",
+      "534 fb124277 3.5 | GAPS",
+      "535 97c1d7b3 3.7 | GAPS",
+      "gone a57b80c5 – | GAPS",
+      "561 cb96bb03 – | GAPS",
+      "563 b8007360 2.2 | GAPS"
+    ],
+    "{\"mode\":\"fuel\"}": [
+      "appeared 090b57eb FUEL | -- L",
+      "481 b01ea8cf FUEL | 0.3 L",
+      "486 2a2c12f6 FUEL | 0.2 L",
+      "496 3475620d FUEL | 0.1 L",
+      "522 25e7d7cb FUEL | 0.4 L",
+      "523 f6e0d612 FUEL | 2.1 L",
+      "524 5a152da5 FUEL | 3.8 L",
+      "525 dec67c4a FUEL | 5.5 L",
+      "526 6c69a62d FUEL | 5.7 L",
+      "531 3829abe5 FUEL | 5.6 L",
+      "534 dec67c4a FUEL | 5.5 L",
+      "gone b89102db FUEL | -- L",
+      "561 0c076f14 FUEL | 5.0 L"
+    ],
+    "{\"mode\":\"fuel\",\"fuelFormat\":\"percentage\"}": [
+      "appeared 6202f548 FUEL | --%",
+      "481 7850a48c FUEL | 0%",
+      "522 99d6b1ae FUEL | 1%",
+      "523 0b754dcc FUEL | 4%",
+      "524 45d77d96 FUEL | 6%",
+      "525 2ad2c5f4 FUEL | 9%",
+      "526 b255eaf1 FUEL | 10%",
+      "528 2ad2c5f4 FUEL | 9%",
+      "gone 4064441b FUEL | --%",
+      "561 bbbb2b1d FUEL | 8%"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"lastLap\"}": [
+      "appeared f72d26a9 LAST LAP | --",
+      "gone 2f6b2688 LAST LAP | --",
+      "561 f72d26a9 LAST LAP | --"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"avgN\",\"fuelLapWindow\":3}": [
+      "appeared ece6daee AVG 3 LAPS | --",
+      "gone 13ee111e AVG 3 LAPS | --",
+      "561 ece6daee AVG 3 LAPS | --"
+    ],
+    "{\"mode\":\"laps-to-empty\"}": [
+      "appeared 519afae8 LAPS TO | EMPTY | --",
+      "gone ce2e605a LAPS TO | EMPTY | --",
+      "561 519afae8 LAPS TO | EMPTY | --"
+    ],
+    "{\"mode\":\"flags\"}": [
+      "appeared 721c9f80 FLAGS | --",
+      "gone 4ce6933d FLAGS | --",
+      "561 721c9f80 FLAGS | --"
+    ],
+    "{\"mode\":\"flags\",\"blankWhenNoFlag\":true}": [
+      "appeared c0523ed5 FLAGS",
+      "gone 426f7e3c FLAGS",
+      "561 c0523ed5 FLAGS"
+    ],
+    "{\"mode\":\"track-wetness\"}": [
+      "appeared cca5bb34 --",
+      "481 5e1e0efe V. LIGHT",
+      "495 40588396 LIGHT",
+      "510 59c7fdbe MODERATE",
+      "525 739f56ca DRY",
+      "gone 36a2f2be --",
+      "561 5e1e0efe V. LIGHT"
+    ],
+    "{\"mode\":\"wind\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "481 66bd2df5 7 km/h | WIND",
+      "483 3fb61227 11 km/h | WIND",
+      "490 0b067435 14 km/h | WIND",
+      "497 4f0aefb5 18 km/h | WIND",
+      "504 d0930730 7 km/h | WIND",
+      "511 ab2f68e3 11 km/h | WIND",
+      "518 aff3cd1b 14 km/h | WIND",
+      "525 a8d186f4 18 km/h | WIND",
+      "532 11dafffb 7 km/h | WIND",
+      "539 e85dae47 11 km/h | WIND",
+      "gone 0a01f473 -- | WIND",
+      "561 dd1bb9fd 7 km/h | WIND"
+    ],
+    "{\"mode\":\"wind\",\"windDirectionMode\":\"absolute\",\"windSpeedUnit\":\"ms\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "481 dcc4c3de E 2.0 m/s | WIND",
+      "483 ddc07e4a SE 3.0 m/s | WIND",
+      "490 675584ca S 4.0 m/s | WIND",
+      "497 4856c471 SW 5.0 m/s | WIND",
+      "504 b066e114 N 2.0 m/s | WIND",
+      "511 f81116e2 NE 3.0 m/s | WIND",
+      "518 37ae3cfe E 4.0 m/s | WIND",
+      "525 6550b2cd SE 5.0 m/s | WIND",
+      "532 7771d42b S 2.0 m/s | WIND",
+      "539 9c89dff8 SW 3.0 m/s | WIND",
+      "gone 0a01f473 -- | WIND",
+      "561 dcc4c3de E 2.0 m/s | WIND"
+    ],
+    "{\"mode\":\"track-temp\"}": [
+      "appeared 3e3b8fd7 TRACK TEMP | --",
+      "481 c68fa72b TRACK TEMP | 31°C",
+      "490 8f301f97 TRACK TEMP | 32°C",
+      "504 c68fa72b TRACK TEMP | 31°C",
+      "518 8f301f97 TRACK TEMP | 32°C",
+      "532 c68fa72b TRACK TEMP | 31°C",
+      "gone 9c5007f1 TRACK TEMP | --",
+      "561 c68fa72b TRACK TEMP | 31°C"
+    ],
+    "{\"mode\":\"air-temp\"}": [
+      "appeared 59c49549 AIR TEMP | --",
+      "481 5f1752c5 AIR TEMP | 21°C",
+      "483 cb901701 AIR TEMP | 20°C",
+      "490 5f1752c5 AIR TEMP | 21°C",
+      "504 cb901701 AIR TEMP | 20°C",
+      "511 5f1752c5 AIR TEMP | 21°C",
+      "525 cb901701 AIR TEMP | 20°C",
+      "532 5f1752c5 AIR TEMP | 21°C",
+      "gone 64c10ae9 AIR TEMP | --",
+      "561 5f1752c5 AIR TEMP | 21°C"
+    ],
+    "{\"mode\":\"tire-temps\"}": [
+      "appeared e1dcb722 -- | -- | -- | -- | PIT TEMPS",
+      "522 23bedda9 89° | 93° | 97° | 101° | PIT TEMPS",
+      "gone 35b2942d -- | -- | -- | -- | PIT TEMPS",
+      "561 e1dcb722 -- | -- | -- | -- | PIT TEMPS"
+    ],
+    "{\"mode\":\"tire-temps\",\"tireTempCorner\":\"lf\",\"tireTempMethod\":\"max\"}": [
+      "appeared f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS",
+      "522 1047bfa6 87° | O | 89° | M | 91° | I | LF PIT TEMPS",
+      "gone aa86cb1e -- | O | -- | M | -- | I | LF PIT TEMPS",
+      "561 f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS"
+    ]
+  },
+  "blue and black flag": {
+    "{\"mode\":\"incidents\"}": [
+      "appeared f105707d INCIDENTS | --",
+      "726 c3a47e7b INCIDENTS | 3x"
+    ],
+    "{\"mode\":\"time-remaining\"}": [
+      "appeared 52c2e529 TIME LEFT | --:--",
+      "726 29de7c05 LAPS LEFT | 9",
+      "755 b7ff4cc5 LAPS LEFT | 8"
+    ],
+    "{\"mode\":\"laps\"}": [
+      "appeared 8c2cc400 LAPS | -/-",
+      "726 f34d4cf5 LAPS | 7/15",
+      "755 1cf321b3 LAPS | 8/15"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "726 3c5837ab POSITION | P1/30"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
+      "appeared 49ec8e93 POSITION | P-",
+      "726 22772376 POSITION | P1"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "726 3c5837ab POSITION | P1/30"
+    ],
+    "{\"mode\":\"irating\"}": [
+      "appeared f289c7ce IRATING | --",
+      "726 5a3f4316 IRATING | +122"
+    ],
+    "{\"mode\":\"gaps\"}": [
+      "appeared 2fa84b58 – | – | GAPS"
+    ],
+    "{\"mode\":\"gaps\",\"gapShowBehind\":false}": [
+      "appeared cb96bb03 – | GAPS"
+    ],
+    "{\"mode\":\"fuel\"}": [
+      "appeared 090b57eb FUEL | -- L",
+      "726 89ce2490 FUEL | 1.6 L",
+      "731 72f0d96a FUEL | 1.5 L",
+      "735 24c50b13 FUEL | 1.4 L",
+      "743 6b624ef5 FUEL | 1.3 L",
+      "747 d1e03e37 FUEL | 1.2 L",
+      "755 2670f404 FUEL | 1.1 L"
+    ],
+    "{\"mode\":\"fuel\",\"fuelFormat\":\"percentage\"}": [
+      "appeared 6202f548 FUEL | --%",
+      "726 96f095e3 FUEL | 3%",
+      "733 3d1ee930 FUEL | 2%"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"lastLap\"}": [
+      "appeared f72d26a9 LAST LAP | --"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"avgN\",\"fuelLapWindow\":3}": [
+      "appeared ece6daee AVG 3 LAPS | --"
+    ],
+    "{\"mode\":\"laps-to-empty\"}": [
+      "appeared 519afae8 LAPS TO | EMPTY | --"
+    ],
+    "{\"mode\":\"flags\"}": [
+      "appeared 721c9f80 FLAGS | --",
+      "752 1d697cd8 FLAGS | BLACK",
+      "754 706829b1 FLAGS | BLACK",
+      "756 1d697cd8 FLAGS | BLACK",
+      "758 706829b1 FLAGS | BLACK"
+    ],
+    "{\"mode\":\"flags\",\"blankWhenNoFlag\":true}": [
+      "appeared c0523ed5 FLAGS",
+      "752 1d697cd8 FLAGS | BLACK",
+      "754 706829b1 FLAGS | BLACK",
+      "756 1d697cd8 FLAGS | BLACK",
+      "758 706829b1 FLAGS | BLACK"
+    ],
+    "{\"mode\":\"track-wetness\"}": [
+      "appeared cca5bb34 --",
+      "726 40588396 LIGHT",
+      "735 59c7fdbe MODERATE",
+      "750 739f56ca DRY"
+    ],
+    "{\"mode\":\"wind\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "726 53d3128b 18 km/h | WIND",
+      "728 c1b71395 7 km/h | WIND",
+      "735 9c3952df 11 km/h | WIND",
+      "742 2c55186b 14 km/h | WIND",
+      "749 538f1d67 18 km/h | WIND",
+      "756 a9c701a8 7 km/h | WIND"
+    ],
+    "{\"mode\":\"wind\",\"windDirectionMode\":\"absolute\",\"windSpeedUnit\":\"ms\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "726 4076e25e NE 5.0 m/s | WIND",
+      "728 dcc4c3de E 2.0 m/s | WIND",
+      "735 ddc07e4a SE 3.0 m/s | WIND",
+      "742 675584ca S 4.0 m/s | WIND",
+      "749 4856c471 SW 5.0 m/s | WIND",
+      "756 b066e114 N 2.0 m/s | WIND"
+    ],
+    "{\"mode\":\"track-temp\"}": [
+      "appeared 3e3b8fd7 TRACK TEMP | --",
+      "726 8f301f97 TRACK TEMP | 32°C",
+      "728 c68fa72b TRACK TEMP | 31°C",
+      "742 8f301f97 TRACK TEMP | 32°C",
+      "756 c68fa72b TRACK TEMP | 31°C"
+    ],
+    "{\"mode\":\"air-temp\"}": [
+      "appeared 59c49549 AIR TEMP | --",
+      "726 5f1752c5 AIR TEMP | 21°C",
+      "735 cb901701 AIR TEMP | 20°C",
+      "742 5f1752c5 AIR TEMP | 21°C",
+      "756 cb901701 AIR TEMP | 20°C"
+    ],
+    "{\"mode\":\"tire-temps\"}": [
+      "appeared e1dcb722 -- | -- | -- | -- | PIT TEMPS"
+    ],
+    "{\"mode\":\"tire-temps\",\"tireTempCorner\":\"lf\",\"tireTempMethod\":\"max\"}": [
+      "appeared f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS"
+    ]
+  },
+  "finish": {
+    "{\"mode\":\"incidents\"}": [
+      "appeared f105707d INCIDENTS | --",
+      "1371 c3a47e7b INCIDENTS | 3x"
+    ],
+    "{\"mode\":\"time-remaining\"}": [
+      "appeared 52c2e529 TIME LEFT | --:--",
+      "1371 f2da5db0 LAPS LEFT | 2",
+      "1388 53b54c3e LAPS LEFT | 1",
+      "1447 fea82c5a TIME LEFT | 23:35:52",
+      "1448 76b2f5d3 TIME LEFT | 23:35:51",
+      "1449 204722e9 TIME LEFT | 23:35:50",
+      "1450 2afc427b TIME LEFT | 23:35:49",
+      "1451 e6fb8040 TIME LEFT | 23:35:48",
+      "1452 d0559c9c TIME LEFT | 23:35:47",
+      "1453 039cc261 TIME LEFT | 23:35:46",
+      "1454 9288baec TIME LEFT | 23:35:45",
+      "1455 01586cec TIME LEFT | 23:35:44",
+      "1456 441c59d7 TIME LEFT | 23:35:43",
+      "1457 b866ef55 TIME LEFT | 23:35:42",
+      "1458 fff898ec TIME LEFT | 23:35:41",
+      "1459 241ccac0 TIME LEFT | 23:35:40",
+      "1460 fc7dd012 TIME LEFT | 23:35:39",
+      "1461 aca06b59 TIME LEFT | 23:35:38",
+      "1462 0fb505a5 TIME LEFT | 23:35:37",
+      "1463 989e9396 TIME LEFT | 23:35:36",
+      "1464 ed54af8c TIME LEFT | 23:35:35",
+      "1465 3116ed87 TIME LEFT | 23:35:34",
+      "1466 42fbd2cd TIME LEFT | 23:35:33",
+      "1467 1270b498 TIME LEFT | 23:35:32",
+      "1468 ae6ec858 TIME LEFT | 23:35:31",
+      "1469 724ece97 TIME LEFT | 23:35:30",
+      "1470 0ff45e25 TIME LEFT | 23:35:29",
+      "1471 b7a86e26 TIME LEFT | 23:35:28",
+      "1472 553ae9d0 TIME LEFT | 23:35:27",
+      "1473 d863c300 TIME LEFT | 23:35:26",
+      "1474 b634d5ed TIME LEFT | 23:35:25",
+      "1475 e32b5b79 TIME LEFT | 23:35:24",
+      "1476 9adc35d6 TIME LEFT | 23:35:23",
+      "1477 ffe7e5b7 TIME LEFT | 23:35:22",
+      "1478 0da39a9b TIME LEFT | 23:35:21",
+      "1479 efb3e137 TIME LEFT | 23:35:20",
+      "1480 a3fc7f35 TIME LEFT | 23:35:19",
+      "1481 e35e1375 TIME LEFT | 23:35:18",
+      "1482 2a9348c2 TIME LEFT | 23:35:17",
+      "1483 768333b3 TIME LEFT | 23:35:16",
+      "1484 1f3119f6 TIME LEFT | 23:35:15",
+      "1485 e4ecc787 TIME LEFT | 23:35:14"
+    ],
+    "{\"mode\":\"laps\"}": [
+      "appeared 8c2cc400 LAPS | -/-",
+      "1371 b6e6b062 LAPS | 14/15",
+      "1388 53d34503 LAPS | 15/15",
+      "1459 8559e5a8 LAPS | 16/15",
+      "1483 6346ad49 LAPS | 0/15"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "1371 3c5837ab POSITION | P1/30",
+      "1466 9a4bbe99 POSITION | P4/30"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
+      "appeared 49ec8e93 POSITION | P-",
+      "1371 22772376 POSITION | P1",
+      "1466 e95e523a POSITION | P4"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "1371 3c5837ab POSITION | P1/30",
+      "1466 9a4bbe99 POSITION | P4/30"
+    ],
+    "{\"mode\":\"irating\"}": [
+      "appeared f289c7ce IRATING | --",
+      "1371 5a3f4316 IRATING | +122"
+    ],
+    "{\"mode\":\"gaps\"}": [
+      "appeared 2fa84b58 – | – | GAPS",
+      "1414 a1e4a59d – | 43.3 | GAPS",
+      "1415 3f76e008 – | 43.4 | GAPS",
+      "1419 60e82237 – | 43.5 | GAPS",
+      "1422 3f76e008 – | 43.4 | GAPS",
+      "1423 8301fe2f – | 43.3 | GAPS",
+      "1425 683b82f5 – | 43.4 | GAPS",
+      "1429 ea6b57a7 – | 43.5 | GAPS",
+      "1430 a27e614f – | 43.8 | GAPS",
+      "1431 7683ce44 – | 44.3 | GAPS",
+      "1432 57ca4db3 – | 45.0 | GAPS",
+      "1433 7f15ff31 – | 45.7 | GAPS",
+      "1434 aac92af2 – | 45.8 | GAPS",
+      "1441 7f15ff31 – | 45.7 | GAPS",
+      "1442 b2fe5b6c – | 45.6 | GAPS",
+      "1443 0a002b9c – | 45.4 | GAPS",
+      "1445 0f984338 – | 45.3 | GAPS",
+      "1447 47dee7b2 – | 45.2 | GAPS",
+      "1449 0f984338 – | 45.3 | GAPS",
+      "1453 47dee7b2 – | 45.2 | GAPS",
+      "1454 2a198d92 – | 45.1 | GAPS",
+      "1455 d8c8d7d3 – | 45.0 | GAPS",
+      "1456 ae4c8056 – | 44.9 | GAPS",
+      "1458 d8c8d7d3 – | 45.0 | GAPS",
+      "1459 2a198d92 – | 45.1 | GAPS",
+      "1463 a0ed7437 – | 45.1 | GAPS",
+      "1464 2a198d92 – | 45.1 | GAPS",
+      "1465 c954e104 – | 45.2 | GAPS",
+      "1466 6c4c3156 – | 45.2 | GAPS",
+      "1470 c5d657ff – | 45.1 | GAPS",
+      "1471 47dee7b2 – | 45.2 | GAPS",
+      "1473 e752223a – | 45.3 | GAPS",
+      "1477 587981f3 – | 45.4 | GAPS",
+      "1478 8686629c – | 45.5 | GAPS",
+      "1480 3127c73f – | 45.6 | GAPS",
+      "1482 4f846265 – | 41.5 | GAPS",
+      "1483 2fa84b58 – | – | GAPS"
+    ],
+    "{\"mode\":\"gaps\",\"gapShowBehind\":false}": [
+      "appeared cb96bb03 – | GAPS"
+    ],
+    "{\"mode\":\"fuel\"}": [
+      "appeared 090b57eb FUEL | -- L",
+      "1371 83b6992d FUEL | 4.7 L",
+      "1372 0cfc8675 FUEL | 4.6 L",
+      "1376 bf45e83b FUEL | 4.5 L",
+      "1383 1a620705 FUEL | 4.4 L",
+      "1386 629343ec FUEL | 4.3 L",
+      "1389 6c42fb31 FUEL | 4.2 L",
+      "1392 9c0c8511 FUEL | 4.1 L",
+      "1394 fdbbce5f FUEL | 4.0 L",
+      "1405 8db680fe FUEL | 3.9 L",
+      "1408 5a152da5 FUEL | 3.8 L",
+      "1415 8779a023 FUEL | 3.7 L",
+      "1421 7627722f FUEL | 3.6 L",
+      "1425 53b48a8f FUEL | 3.5 L",
+      "1429 3889b271 FUEL | 3.4 L",
+      "1435 c16314d0 FUEL | 3.3 L",
+      "1440 ff5c2d54 FUEL | 3.2 L",
+      "1443 557fdf49 FUEL | 3.1 L",
+      "1446 0af994dd FUEL | 3.0 L",
+      "1453 e09557a8 FUEL | 2.9 L",
+      "1456 d251ffb1 FUEL | 2.8 L",
+      "1459 9bd46de7 FUEL | 2.7 L",
+      "1462 c5b26f71 FUEL | 2.6 L",
+      "1465 c748c128 FUEL | 2.5 L",
+      "1475 40c74cfe FUEL | 2.4 L",
+      "1483 9de1d964 FUEL | 0.0 L"
+    ],
+    "{\"mode\":\"fuel\",\"fuelFormat\":\"percentage\"}": [
+      "appeared 6202f548 FUEL | --%",
+      "1371 bbbb2b1d FUEL | 8%",
+      "1382 916a77b9 FUEL | 7%",
+      "1406 45d77d96 FUEL | 6%",
+      "1438 ab5c9b6b FUEL | 5%",
+      "1460 0b754dcc FUEL | 4%",
+      "1483 7850a48c FUEL | 0%"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"lastLap\"}": [
+      "appeared f72d26a9 LAST LAP | --",
+      "1459 9c7f4103 LAST LAP | 1.50 L"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"avgN\",\"fuelLapWindow\":3}": [
+      "appeared ece6daee AVG 3 LAPS | --",
+      "1459 0381660c AVG 3 LAPS | 1.50 L"
+    ],
+    "{\"mode\":\"laps-to-empty\"}": [
+      "appeared 519afae8 LAPS TO | EMPTY | --",
+      "1459 2f802f1f LAPS TO | EMPTY | 1.82",
+      "1460 c303e801 LAPS TO | EMPTY | 1.80",
+      "1461 2b12642e LAPS TO | EMPTY | 1.77",
+      "1462 f87a64e1 LAPS TO | EMPTY | 1.75",
+      "1463 21fa3828 LAPS TO | EMPTY | 1.72",
+      "1464 bbd4c4ef LAPS TO | EMPTY | 1.70",
+      "1466 a0680da1 LAPS TO | EMPTY | 1.69",
+      "1469 e45d016f LAPS TO | EMPTY | 1.68",
+      "1472 3d4cfab0 LAPS TO | EMPTY | 1.67",
+      "1473 4267ffec LAPS TO | EMPTY | 1.66",
+      "1474 c16b479a LAPS TO | EMPTY | 1.64",
+      "1475 7a96d166 LAPS TO | EMPTY | 1.62",
+      "1476 95367619 LAPS TO | EMPTY | 1.61",
+      "1477 5b4aae81 LAPS TO | EMPTY | 1.60",
+      "1483 21b8380d LAPS TO | EMPTY | 0.00"
+    ],
+    "{\"mode\":\"flags\"}": [
+      "appeared 721c9f80 FLAGS | --",
+      "1377 416c2e73 FLAGS | WHITE",
+      "1378 eaa3be1a FLAGS | WHITE",
+      "1379 416c2e73 FLAGS | WHITE",
+      "1447 02f2ebe3 FLAGS | FINISH",
+      "1448 b2b25ffd FLAGS | FINISH"
+    ],
+    "{\"mode\":\"flags\",\"blankWhenNoFlag\":true}": [
+      "appeared c0523ed5 FLAGS",
+      "1377 416c2e73 FLAGS | WHITE",
+      "1378 eaa3be1a FLAGS | WHITE",
+      "1379 416c2e73 FLAGS | WHITE",
+      "1447 02f2ebe3 FLAGS | FINISH",
+      "1448 b2b25ffd FLAGS | FINISH"
+    ],
+    "{\"mode\":\"track-wetness\"}": [
+      "appeared cca5bb34 --",
+      "1371 0257fff9 MOSTLY DRY",
+      "1380 5e1e0efe V. LIGHT",
+      "1395 40588396 LIGHT",
+      "1410 59c7fdbe MODERATE",
+      "1425 739f56ca DRY",
+      "1440 0257fff9 MOSTLY DRY",
+      "1455 5e1e0efe V. LIGHT",
+      "1470 40588396 LIGHT",
+      "1485 59c7fdbe MODERATE"
+    ],
+    "{\"mode\":\"wind\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "1371 a8d186f4 18 km/h | WIND",
+      "1372 11dafffb 7 km/h | WIND",
+      "1379 e85dae47 11 km/h | WIND",
+      "1386 86fa7b84 14 km/h | WIND",
+      "1393 d504ff4a 18 km/h | WIND",
+      "1400 dd1bb9fd 7 km/h | WIND",
+      "1407 945eec10 11 km/h | WIND",
+      "1414 20d8ce7a 14 km/h | WIND",
+      "1421 69224678 18 km/h | WIND",
+      "1428 e6e1497a 7 km/h | WIND",
+      "1435 49bcca90 11 km/h | WIND",
+      "1442 8dc23d12 14 km/h | WIND",
+      "1449 60e66f26 18 km/h | WIND",
+      "1456 a747c5f7 7 km/h | WIND",
+      "1463 315e2c9b 11 km/h | WIND",
+      "1470 47d47e78 14 km/h | WIND",
+      "1477 adc96b48 18 km/h | WIND",
+      "1484 1ee0c7ec 7 km/h | WIND"
+    ],
+    "{\"mode\":\"wind\",\"windDirectionMode\":\"absolute\",\"windSpeedUnit\":\"ms\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "1371 6550b2cd SE 5.0 m/s | WIND",
+      "1372 7771d42b S 2.0 m/s | WIND",
+      "1379 9c89dff8 SW 3.0 m/s | WIND",
+      "1386 9bab1bcb N 4.0 m/s | WIND",
+      "1393 4076e25e NE 5.0 m/s | WIND",
+      "1400 dcc4c3de E 2.0 m/s | WIND",
+      "1407 ddc07e4a SE 3.0 m/s | WIND",
+      "1414 675584ca S 4.0 m/s | WIND",
+      "1421 4856c471 SW 5.0 m/s | WIND",
+      "1428 b066e114 N 2.0 m/s | WIND",
+      "1435 f81116e2 NE 3.0 m/s | WIND",
+      "1442 37ae3cfe E 4.0 m/s | WIND",
+      "1449 6550b2cd SE 5.0 m/s | WIND",
+      "1456 7771d42b S 2.0 m/s | WIND",
+      "1463 9c89dff8 SW 3.0 m/s | WIND",
+      "1470 9bab1bcb N 4.0 m/s | WIND",
+      "1477 4076e25e NE 5.0 m/s | WIND",
+      "1484 dcc4c3de E 2.0 m/s | WIND"
+    ],
+    "{\"mode\":\"track-temp\"}": [
+      "appeared 3e3b8fd7 TRACK TEMP | --",
+      "1371 8f301f97 TRACK TEMP | 32°C",
+      "1372 c68fa72b TRACK TEMP | 31°C",
+      "1386 8f301f97 TRACK TEMP | 32°C",
+      "1400 c68fa72b TRACK TEMP | 31°C",
+      "1414 8f301f97 TRACK TEMP | 32°C",
+      "1428 c68fa72b TRACK TEMP | 31°C",
+      "1442 8f301f97 TRACK TEMP | 32°C",
+      "1456 c68fa72b TRACK TEMP | 31°C",
+      "1470 8f301f97 TRACK TEMP | 32°C",
+      "1484 c68fa72b TRACK TEMP | 31°C"
+    ],
+    "{\"mode\":\"air-temp\"}": [
+      "appeared 59c49549 AIR TEMP | --",
+      "1371 cb901701 AIR TEMP | 20°C",
+      "1372 5f1752c5 AIR TEMP | 21°C",
+      "1386 cb901701 AIR TEMP | 20°C",
+      "1393 5f1752c5 AIR TEMP | 21°C",
+      "1407 cb901701 AIR TEMP | 20°C",
+      "1414 5f1752c5 AIR TEMP | 21°C",
+      "1428 cb901701 AIR TEMP | 20°C",
+      "1435 5f1752c5 AIR TEMP | 21°C",
+      "1449 cb901701 AIR TEMP | 20°C",
+      "1456 5f1752c5 AIR TEMP | 21°C",
+      "1470 cb901701 AIR TEMP | 20°C",
+      "1477 5f1752c5 AIR TEMP | 21°C"
+    ],
+    "{\"mode\":\"tire-temps\"}": [
+      "appeared e1dcb722 -- | -- | -- | -- | PIT TEMPS"
+    ],
+    "{\"mode\":\"tire-temps\",\"tireTempCorner\":\"lf\",\"tireTempMethod\":\"max\"}": [
+      "appeared f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS"
+    ]
+  },
+  "two classes": {
+    "{\"mode\":\"incidents\"}": [
+      "appeared f105707d INCIDENTS | --",
+      "481 cf066476 INCIDENTS | 0x",
+      "497 2f02e7a5 INCIDENTS | 1x",
+      "498 d5379661 INCIDENTS | 1x",
+      "499 2f02e7a5 INCIDENTS | 1x",
+      "500 d5379661 INCIDENTS | 1x",
+      "518 c0f8574f INCIDENTS | 3x",
+      "519 c3a47e7b INCIDENTS | 3x",
+      "520 c0f8574f INCIDENTS | 3x",
+      "521 c3a47e7b INCIDENTS | 3x"
+    ],
+    "{\"mode\":\"time-remaining\"}": [
+      "appeared 52c2e529 TIME LEFT | --:--",
+      "481 528c1abd LAPS LEFT | 12",
+      "497 ce320d85 LAPS LEFT | 11"
+    ],
+    "{\"mode\":\"laps\"}": [
+      "appeared 8c2cc400 LAPS | -/-",
+      "481 e9b05538 LAPS | 4/15",
+      "497 c1d251ef LAPS | 5/15"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "481 af0ed80d POSITION | P1/15"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
+      "appeared 49ec8e93 POSITION | P-",
+      "481 22772376 POSITION | P1",
+      "529 2c7ac9aa POSITION | P2"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "481 3c5837ab POSITION | P1/30",
+      "529 e075a471 POSITION | P2/30"
+    ],
+    "{\"mode\":\"irating\"}": [
+      "appeared f289c7ce IRATING | --",
+      "481 6bcc1f49 IRATING | +117",
+      "486 230accdc IRATING | +118"
+    ],
+    "{\"mode\":\"gaps\"}": [
+      "appeared 2fa84b58 – | – | GAPS",
+      "516 c4c5de46 – | 35.9 | GAPS",
+      "517 8863d46b – | 36.0 | GAPS",
+      "518 c3203c19 – | 36.1 | GAPS",
+      "519 c8e471cb – | 36.2 | GAPS",
+      "521 02b56566 – | 36.3 | GAPS",
+      "522 9c5d583c – | 25.3 | GAPS",
+      "523 ab84c461 – | 24.4 | GAPS",
+      "524 61d1864f – | 22.1 | GAPS",
+      "525 fa3eb494 – | 18.9 | GAPS",
+      "526 af4777c8 – | 15.5 | GAPS",
+      "527 ccf6cf21 – | 12.5 | GAPS",
+      "528 80b507ea – | 10.2 | GAPS",
+      "529 3ee52667 – | 8.4 | GAPS",
+      "530 53e1043b – | 30.2 | GAPS",
+      "531 4ef1f761 – | 27.5 | GAPS",
+      "532 4255904e – | 24.5 | GAPS",
+      "533 5aeca5ae – | 21.4 | GAPS",
+      "534 7503f49d – | 18.1 | GAPS"
+    ],
+    "{\"mode\":\"gaps\",\"gapShowBehind\":false}": [
+      "appeared cb96bb03 – | GAPS"
+    ],
+    "{\"mode\":\"fuel\"}": [
+      "appeared 090b57eb FUEL | -- L",
+      "481 b01ea8cf FUEL | 0.3 L",
+      "486 2a2c12f6 FUEL | 0.2 L",
+      "496 3475620d FUEL | 0.1 L",
+      "522 25e7d7cb FUEL | 0.4 L",
+      "523 f6e0d612 FUEL | 2.1 L",
+      "524 5a152da5 FUEL | 3.8 L",
+      "525 dec67c4a FUEL | 5.5 L",
+      "526 6c69a62d FUEL | 5.7 L",
+      "531 3829abe5 FUEL | 5.6 L",
+      "534 dec67c4a FUEL | 5.5 L"
+    ],
+    "{\"mode\":\"fuel\",\"fuelFormat\":\"percentage\"}": [
+      "appeared 6202f548 FUEL | --%",
+      "481 7850a48c FUEL | 0%",
+      "522 99d6b1ae FUEL | 1%",
+      "523 0b754dcc FUEL | 4%",
+      "524 45d77d96 FUEL | 6%",
+      "525 2ad2c5f4 FUEL | 9%",
+      "526 b255eaf1 FUEL | 10%",
+      "528 2ad2c5f4 FUEL | 9%"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"lastLap\"}": [
+      "appeared f72d26a9 LAST LAP | --"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"avgN\",\"fuelLapWindow\":3}": [
+      "appeared ece6daee AVG 3 LAPS | --"
+    ],
+    "{\"mode\":\"laps-to-empty\"}": [
+      "appeared 519afae8 LAPS TO | EMPTY | --"
+    ],
+    "{\"mode\":\"flags\"}": [
+      "appeared 721c9f80 FLAGS | --"
+    ],
+    "{\"mode\":\"flags\",\"blankWhenNoFlag\":true}": [
+      "appeared c0523ed5 FLAGS"
+    ],
+    "{\"mode\":\"track-wetness\"}": [
+      "appeared cca5bb34 --",
+      "481 5e1e0efe V. LIGHT",
+      "495 40588396 LIGHT",
+      "510 59c7fdbe MODERATE",
+      "525 739f56ca DRY"
+    ],
+    "{\"mode\":\"wind\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "481 66bd2df5 7 km/h | WIND",
+      "483 3fb61227 11 km/h | WIND",
+      "490 0b067435 14 km/h | WIND",
+      "497 4f0aefb5 18 km/h | WIND",
+      "504 d0930730 7 km/h | WIND",
+      "511 ab2f68e3 11 km/h | WIND",
+      "518 aff3cd1b 14 km/h | WIND",
+      "525 a8d186f4 18 km/h | WIND",
+      "532 11dafffb 7 km/h | WIND"
+    ],
+    "{\"mode\":\"wind\",\"windDirectionMode\":\"absolute\",\"windSpeedUnit\":\"ms\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "481 dcc4c3de E 2.0 m/s | WIND",
+      "483 ddc07e4a SE 3.0 m/s | WIND",
+      "490 675584ca S 4.0 m/s | WIND",
+      "497 4856c471 SW 5.0 m/s | WIND",
+      "504 b066e114 N 2.0 m/s | WIND",
+      "511 f81116e2 NE 3.0 m/s | WIND",
+      "518 37ae3cfe E 4.0 m/s | WIND",
+      "525 6550b2cd SE 5.0 m/s | WIND",
+      "532 7771d42b S 2.0 m/s | WIND"
+    ],
+    "{\"mode\":\"track-temp\"}": [
+      "appeared 3e3b8fd7 TRACK TEMP | --",
+      "481 c68fa72b TRACK TEMP | 31°C",
+      "490 8f301f97 TRACK TEMP | 32°C",
+      "504 c68fa72b TRACK TEMP | 31°C",
+      "518 8f301f97 TRACK TEMP | 32°C",
+      "532 c68fa72b TRACK TEMP | 31°C"
+    ],
+    "{\"mode\":\"air-temp\"}": [
+      "appeared 59c49549 AIR TEMP | --",
+      "481 5f1752c5 AIR TEMP | 21°C",
+      "483 cb901701 AIR TEMP | 20°C",
+      "490 5f1752c5 AIR TEMP | 21°C",
+      "504 cb901701 AIR TEMP | 20°C",
+      "511 5f1752c5 AIR TEMP | 21°C",
+      "525 cb901701 AIR TEMP | 20°C",
+      "532 5f1752c5 AIR TEMP | 21°C"
+    ],
+    "{\"mode\":\"tire-temps\"}": [
+      "appeared e1dcb722 -- | -- | -- | -- | PIT TEMPS",
+      "522 23bedda9 89° | 93° | 97° | 101° | PIT TEMPS"
+    ],
+    "{\"mode\":\"tire-temps\",\"tireTempCorner\":\"lf\",\"tireTempMethod\":\"max\"}": [
+      "appeared f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS",
+      "522 1047bfa6 87° | O | 89° | M | 91° | I | LF PIT TEMPS"
+    ]
+  },
+  "practice on a clock, in US units": {
+    "{\"mode\":\"incidents\"}": [
+      "appeared f105707d INCIDENTS | --",
+      "481 cf066476 INCIDENTS | 0x",
+      "497 2f02e7a5 INCIDENTS | 1x",
+      "498 d5379661 INCIDENTS | 1x",
+      "499 2f02e7a5 INCIDENTS | 1x",
+      "500 d5379661 INCIDENTS | 1x"
+    ],
+    "{\"mode\":\"time-remaining\"}": [
+      "appeared 52c2e529 TIME LEFT | --:--",
+      "481 6e72f1ca TIME LEFT | 0:13",
+      "482 f499cbcd TIME LEFT | 0:12",
+      "483 80cf7013 TIME LEFT | 0:11",
+      "484 bb940de1 TIME LEFT | 0:10",
+      "485 443e32e0 TIME LEFT | 0:09",
+      "486 c37c8fef TIME LEFT | 0:08",
+      "487 475b9d0d TIME LEFT | 0:07",
+      "488 d8009705 TIME LEFT | 0:06",
+      "489 6a70318a TIME LEFT | 0:05",
+      "490 24c69d97 TIME LEFT | 0:04",
+      "491 960d2b7b TIME LEFT | 0:03",
+      "492 c144909e TIME LEFT | 0:02",
+      "493 a8784900 TIME LEFT | 0:01",
+      "494 a4a0a55c TIME LEFT | 0:00"
+    ],
+    "{\"mode\":\"laps\"}": [
+      "appeared 8c2cc400 LAPS | -/-",
+      "481 642ac472 LAPS | 4/∞",
+      "497 4c33c016 LAPS | 5/∞"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "481 3c5837ab POSITION | P1/30"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
+      "appeared 49ec8e93 POSITION | P-",
+      "481 22772376 POSITION | P1"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "481 3c5837ab POSITION | P1/30"
+    ],
+    "{\"mode\":\"irating\"}": [
+      "appeared f289c7ce IRATING | --"
+    ],
+    "{\"mode\":\"gaps\"}": [
+      "appeared 2fa84b58 – | – | GAPS"
+    ],
+    "{\"mode\":\"gaps\",\"gapShowBehind\":false}": [
+      "appeared cb96bb03 – | GAPS"
+    ],
+    "{\"mode\":\"fuel\"}": [
+      "appeared 090b57eb FUEL | -- L",
+      "481 7c41a4a4 FUEL | 0.1 gal",
+      "488 1b6f23d4 FUEL | 0.0 gal"
+    ],
+    "{\"mode\":\"fuel\",\"fuelFormat\":\"percentage\"}": [
+      "appeared 6202f548 FUEL | --%",
+      "481 7850a48c FUEL | 0%"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"lastLap\"}": [
+      "appeared f72d26a9 LAST LAP | --"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"avgN\",\"fuelLapWindow\":3}": [
+      "appeared ece6daee AVG 3 LAPS | --"
+    ],
+    "{\"mode\":\"laps-to-empty\"}": [
+      "appeared 519afae8 LAPS TO | EMPTY | --"
+    ],
+    "{\"mode\":\"flags\"}": [
+      "appeared 721c9f80 FLAGS | --"
+    ],
+    "{\"mode\":\"flags\",\"blankWhenNoFlag\":true}": [
+      "appeared c0523ed5 FLAGS"
+    ],
+    "{\"mode\":\"track-wetness\"}": [
+      "appeared cca5bb34 --",
+      "481 5e1e0efe V. LIGHT",
+      "495 40588396 LIGHT"
+    ],
+    "{\"mode\":\"wind\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "481 66bd2df5 7 km/h | WIND",
+      "483 3fb61227 11 km/h | WIND",
+      "490 0b067435 14 km/h | WIND",
+      "497 4f0aefb5 18 km/h | WIND",
+      "504 d0930730 7 km/h | WIND"
+    ],
+    "{\"mode\":\"wind\",\"windDirectionMode\":\"absolute\",\"windSpeedUnit\":\"ms\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "481 dcc4c3de E 2.0 m/s | WIND",
+      "483 ddc07e4a SE 3.0 m/s | WIND",
+      "490 675584ca S 4.0 m/s | WIND",
+      "497 4856c471 SW 5.0 m/s | WIND",
+      "504 b066e114 N 2.0 m/s | WIND"
+    ],
+    "{\"mode\":\"track-temp\"}": [
+      "appeared 3e3b8fd7 TRACK TEMP | --",
+      "481 0a2a2e59 TRACK TEMP | 88°F",
+      "483 0169ac0e TRACK TEMP | 89°F",
+      "497 d262a4e6 TRACK TEMP | 90°F",
+      "504 0a2a2e59 TRACK TEMP | 88°F"
+    ],
+    "{\"mode\":\"air-temp\"}": [
+      "appeared 59c49549 AIR TEMP | --",
+      "481 44f46699 AIR TEMP | 70°F",
+      "483 93978283 AIR TEMP | 68°F",
+      "490 2a15f4a6 AIR TEMP | 69°F",
+      "497 44f46699 AIR TEMP | 70°F",
+      "504 93978283 AIR TEMP | 68°F"
+    ],
+    "{\"mode\":\"tire-temps\"}": [
+      "appeared e1dcb722 -- | -- | -- | -- | PIT TEMPS"
+    ],
+    "{\"mode\":\"tire-temps\",\"tireTempCorner\":\"lf\",\"tireTempMethod\":\"max\"}": [
+      "appeared f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS"
+    ]
+  },
+  "race on both limits": {
+    "{\"mode\":\"incidents\"}": [
+      "appeared f105707d INCIDENTS | --",
+      "481 cf066476 INCIDENTS | 0x",
+      "497 2f02e7a5 INCIDENTS | 1x",
+      "498 d5379661 INCIDENTS | 1x",
+      "499 2f02e7a5 INCIDENTS | 1x"
+    ],
+    "{\"mode\":\"time-remaining\"}": [
+      "appeared 52c2e529 TIME LEFT | --:--",
+      "481 e37a3358 TIME LEFT | 12:02",
+      "482 bb72e1e5 TIME LEFT | 11:55",
+      "483 d401f2a4 TIME LEFT | 11:48",
+      "484 802ef219 TIME LEFT | 11:41",
+      "485 823dd11c TIME LEFT | 11:34",
+      "486 bd682e95 TIME LEFT | 11:27",
+      "487 a6ad8cd3 TIME LEFT | 11:20",
+      "488 20ba333b TIME LEFT | 11:13",
+      "489 f7391e05 TIME LEFT | 11:06",
+      "490 78e36866 TIME LEFT | 10:59",
+      "491 d196dac4 TIME LEFT | 10:52",
+      "492 f29f263f TIME LEFT | 10:45",
+      "493 0b2d08d4 TIME LEFT | 10:38",
+      "494 6dfbd18a TIME LEFT | 10:31",
+      "495 eb04442d TIME LEFT | 10:24",
+      "496 4981c197 TIME LEFT | 10:17",
+      "497 97123c4d TIME LEFT | 10:10",
+      "498 47def370 TIME LEFT | 10:03",
+      "499 d06cd401 TIME LEFT | 9:56"
+    ],
+    "{\"mode\":\"laps\"}": [
+      "appeared 8c2cc400 LAPS | -/-",
+      "481 e9b05538 LAPS | 4/15",
+      "497 c1d251ef LAPS | 5/15"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "481 3c5837ab POSITION | P1/30"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
+      "appeared 49ec8e93 POSITION | P-",
+      "481 22772376 POSITION | P1"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "481 3c5837ab POSITION | P1/30"
+    ],
+    "{\"mode\":\"irating\"}": [
+      "appeared f289c7ce IRATING | --",
+      "481 5a3f4316 IRATING | +122"
+    ],
+    "{\"mode\":\"gaps\"}": [
+      "appeared 2fa84b58 – | – | GAPS"
+    ],
+    "{\"mode\":\"gaps\",\"gapShowBehind\":false}": [
+      "appeared cb96bb03 – | GAPS"
+    ],
+    "{\"mode\":\"fuel\"}": [
+      "appeared 090b57eb FUEL | -- L",
+      "481 b01ea8cf FUEL | 0.3 L",
+      "486 2a2c12f6 FUEL | 0.2 L",
+      "496 3475620d FUEL | 0.1 L"
+    ],
+    "{\"mode\":\"fuel\",\"fuelFormat\":\"percentage\"}": [
+      "appeared 6202f548 FUEL | --%",
+      "481 7850a48c FUEL | 0%"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"lastLap\"}": [
+      "appeared f72d26a9 LAST LAP | --"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"avgN\",\"fuelLapWindow\":3}": [
+      "appeared ece6daee AVG 3 LAPS | --"
+    ],
+    "{\"mode\":\"laps-to-empty\"}": [
+      "appeared 519afae8 LAPS TO | EMPTY | --"
+    ],
+    "{\"mode\":\"flags\"}": [
+      "appeared 721c9f80 FLAGS | --"
+    ],
+    "{\"mode\":\"flags\",\"blankWhenNoFlag\":true}": [
+      "appeared c0523ed5 FLAGS"
+    ],
+    "{\"mode\":\"track-wetness\"}": [
+      "appeared cca5bb34 --",
+      "481 5e1e0efe V. LIGHT",
+      "495 40588396 LIGHT"
+    ],
+    "{\"mode\":\"wind\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "481 66bd2df5 7 km/h | WIND",
+      "483 3fb61227 11 km/h | WIND",
+      "490 0b067435 14 km/h | WIND",
+      "497 4f0aefb5 18 km/h | WIND"
+    ],
+    "{\"mode\":\"wind\",\"windDirectionMode\":\"absolute\",\"windSpeedUnit\":\"ms\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "481 dcc4c3de E 2.0 m/s | WIND",
+      "483 ddc07e4a SE 3.0 m/s | WIND",
+      "490 675584ca S 4.0 m/s | WIND",
+      "497 4856c471 SW 5.0 m/s | WIND"
+    ],
+    "{\"mode\":\"track-temp\"}": [
+      "appeared 3e3b8fd7 TRACK TEMP | --",
+      "481 c68fa72b TRACK TEMP | 31°C",
+      "490 8f301f97 TRACK TEMP | 32°C"
+    ],
+    "{\"mode\":\"air-temp\"}": [
+      "appeared 59c49549 AIR TEMP | --",
+      "481 5f1752c5 AIR TEMP | 21°C",
+      "483 cb901701 AIR TEMP | 20°C",
+      "490 5f1752c5 AIR TEMP | 21°C"
+    ],
+    "{\"mode\":\"tire-temps\"}": [
+      "appeared e1dcb722 -- | -- | -- | -- | PIT TEMPS"
+    ],
+    "{\"mode\":\"tire-temps\",\"tireTempCorner\":\"lf\",\"tireTempMethod\":\"max\"}": [
+      "appeared f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS"
+    ]
+  },
+  "replay": {
+    "{\"mode\":\"incidents\"}": [
+      "appeared f105707d INCIDENTS | --",
+      "495 cf066476 INCIDENTS | 0x",
+      "497 d5379661 INCIDENTS | 1x"
+    ],
+    "{\"mode\":\"time-remaining\"}": [
+      "appeared 52c2e529 TIME LEFT | --:--",
+      "495 528c1abd LAPS LEFT | 12",
+      "497 ce320d85 LAPS LEFT | 11"
+    ],
+    "{\"mode\":\"laps\"}": [
+      "appeared 8c2cc400 LAPS | -/-",
+      "495 e9b05538 LAPS | 4/15",
+      "497 c1d251ef LAPS | 5/15"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "495 3c5837ab POSITION | P1/30"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
+      "appeared 49ec8e93 POSITION | P-",
+      "495 22772376 POSITION | P1"
+    ],
+    "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
+      "appeared cf9f5c7a POSITION | P-/-",
+      "495 3c5837ab POSITION | P1/30"
+    ],
+    "{\"mode\":\"irating\"}": [
+      "appeared f289c7ce IRATING | --",
+      "495 5a3f4316 IRATING | +122"
+    ],
+    "{\"mode\":\"gaps\"}": [
+      "appeared 2fa84b58 – | – | GAPS"
+    ],
+    "{\"mode\":\"gaps\",\"gapShowBehind\":false}": [
+      "appeared cb96bb03 – | GAPS"
+    ],
+    "{\"mode\":\"fuel\"}": [
+      "appeared 090b57eb FUEL | -- L",
+      "495 2a2c12f6 FUEL | 0.2 L",
+      "496 3475620d FUEL | 0.1 L"
+    ],
+    "{\"mode\":\"fuel\",\"fuelFormat\":\"percentage\"}": [
+      "appeared 6202f548 FUEL | --%",
+      "495 7850a48c FUEL | 0%"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"lastLap\"}": [
+      "appeared f72d26a9 LAST LAP | --"
+    ],
+    "{\"mode\":\"fuel\",\"fuelSubMode\":\"avgN\",\"fuelLapWindow\":3}": [
+      "appeared ece6daee AVG 3 LAPS | --"
+    ],
+    "{\"mode\":\"laps-to-empty\"}": [
+      "appeared 519afae8 LAPS TO | EMPTY | --"
+    ],
+    "{\"mode\":\"flags\"}": [
+      "appeared 721c9f80 FLAGS | --"
+    ],
+    "{\"mode\":\"flags\",\"blankWhenNoFlag\":true}": [
+      "appeared c0523ed5 FLAGS"
+    ],
+    "{\"mode\":\"track-wetness\"}": [
+      "appeared cca5bb34 --",
+      "495 40588396 LIGHT"
+    ],
+    "{\"mode\":\"wind\"}": [
+      "appeared 50a2c32c -- | WIND"
+    ],
+    "{\"mode\":\"wind\",\"windDirectionMode\":\"absolute\",\"windSpeedUnit\":\"ms\"}": [
+      "appeared 50a2c32c -- | WIND",
+      "495 675584ca S 4.0 m/s | WIND",
+      "497 4856c471 SW 5.0 m/s | WIND"
+    ],
+    "{\"mode\":\"track-temp\"}": [
+      "appeared 3e3b8fd7 TRACK TEMP | --",
+      "495 8f301f97 TRACK TEMP | 32°C"
+    ],
+    "{\"mode\":\"air-temp\"}": [
+      "appeared 59c49549 AIR TEMP | --",
+      "495 5f1752c5 AIR TEMP | 21°C"
+    ],
+    "{\"mode\":\"tire-temps\"}": [
+      "appeared e1dcb722 -- | -- | -- | -- | PIT TEMPS"
+    ],
+    "{\"mode\":\"tire-temps\",\"tireTempCorner\":\"lf\",\"tireTempMethod\":\"max\"}": [
+      "appeared f3f02994 -- | O | -- | M | -- | I | LF PIT TEMPS"
+    ]
+  }
+}

@@ -92,7 +92,7 @@ export interface SimMemory {
 class TapeSdk implements SimMemory {
   connected = true;
   tick: TelemetryData | null = null;
-  private readonly session = raceSessionInfo();
+  session: unknown = raceSessionInfo();
 
   isConnected(): boolean {
     return this.connected;
@@ -128,6 +128,10 @@ export interface LiveDeckOptions {
   readonly advance: (ms: number) => Promise<unknown>;
   /** The sim to read instead of the recorded race; {@link LiveDeck.play} and `setConnected` are then not for use. */
   readonly memory?: SimMemory;
+  /** Lays values the recording lacks over a tick, by its session time. */
+  readonly overlay?: (tick: TelemetryData, seconds: number) => Partial<TelemetryData>;
+  /** Splits the recorded field into two classes. */
+  readonly twoClasses?: boolean;
   /** Bindings that have a key, beside `setup-traction`'s. */
   readonly bound?: readonly string[];
   /** Called once the SDK, the state and the commander are there, before any key appears. */
@@ -150,7 +154,9 @@ export class LiveDeck {
     createScope: () => this.logger,
   };
 
-  constructor(private readonly options: LiveDeckOptions) {}
+  constructor(private readonly options: LiveDeckOptions) {
+    this.tape.session = raceSessionInfo({ twoClasses: options.twoClasses });
+  }
 
   async start(): Promise<void> {
     const bound = [...BOUND, ...(this.options.bound ?? [])];
@@ -216,7 +222,7 @@ export class LiveDeck {
     let previous: number | null = null;
     let second = Math.floor(from);
 
-    for (const tick of raceTicks({ from, until })) {
+    for (const tick of raceTicks({ from, until, twoClasses: this.options.twoClasses })) {
       const time = tick.SessionTime as number;
       const [tc1, tc2, tc3, tc4] = tractionControlAt(time);
 
@@ -228,6 +234,7 @@ export class LiveDeck {
         dcTractionControl2: tc2,
         dcTractionControl3: tc3,
         dcTractionControl4: tc4,
+        ...this.options.overlay?.(tick, time),
       } as TelemetryData;
 
       if (onSecond && Math.floor(time) > second) {
@@ -236,6 +243,11 @@ export class LiveDeck {
         await onSecond(second);
       }
     }
+  }
+
+  /** What the sim says of the session from now on, in place of the recording's. */
+  setSession(session: unknown): void {
+    this.tape.session = session;
   }
 
   /** Draws every key and dial afresh, whether or not it thinks it has anything new to show. */
