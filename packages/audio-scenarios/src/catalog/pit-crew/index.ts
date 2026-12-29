@@ -1069,8 +1069,9 @@ export type PitCrewDeps = {
   // line stays a complete sentence even when the user's name isn't in the
   // greeting pool. Default `() => null` skips the name step (rare; tests).
   getOvertakeDriverName?: OvertakeDriverNameResolver;
-  // Live position resolver (issue #574 follow-up). Plugins wire this to
-  // `getLivePosition()` from `@iracedeck/sim-events-iracing`. Read at
+  // Live position resolver (issue #574 follow-up). The wiring answers it from
+  // the neutral state's live place, `race.positionOverall` / `positionClass`
+  // (#2142), which the Session Info key reads as well. Read at
   // speak-time inside the "We're currently P[n]" var resolvers (overtake
   // readout, race position-change, race-status) so the spoken position is
   // accurate to the moment it's said, not frozen at the triggering event.
