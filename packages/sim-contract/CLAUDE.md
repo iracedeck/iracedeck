@@ -29,9 +29,10 @@ The two ends are elsewhere. `deck-core` holds the installed source and commander
 
 1. The field in `state.ts`, documented, and its entry in `STATE_FIELDS`. A group comes with its first field.
 2. `null` for it in its group's factory in `testing.ts` (`carState()`, `raceState()` and so on).
-3. How iRacing fills it, in `sim-events-iracing`'s `state-groups.ts`, with a test for a value and for a missing one. A new group also needs its provider there, or in the package that owns the reading, handed to `createIracingStateSource`. Its `capture` only keeps references to values that are replaced and never changed, such as a tick's telemetry; the work goes in what it returns. A group that needs a value the tick works out needs that value replaced, not changed, and must be right for a handler that reads it in the middle of the tick.
+3. `pnpm generate:template-variables`, which adds it to the website's table. A new group needs its heading in `scripts/lib/template-variables-table.mjs`.
+4. How iRacing fills it, in `sim-events-iracing`'s `state-groups.ts`, with a test for a value and for a missing one. A new group also needs its provider there, or in the package that owns the reading, handed to `createIracingStateSource`. Its `capture` only keeps references to values that are replaced and never changed, such as a tick's telemetry; the work goes in what it returns. A group that needs a value the tick works out needs that value replaced, not changed, and must be right for a handler that reads it in the middle of the tick.
 
-The build fails until 1 to 3 agree.
+The build fails until 1, 2 and 4 agree, and a test until 3 is done.
 
 A group whose value can change with no update from the sim, as a replay's speed does at a press on a paused replay, brings a signal of its own. A program without the group's subject hands over an empty one (`NO_REPLAY`).
 
@@ -52,6 +53,7 @@ Setup Traction (`packages/iracing-actions/src/actions/setup-traction/`) is the e
    - `readSettings` parses the stored settings, and `needs` names the mode's commands, for the missing-binding warning, or a descriptor of its own (`keybind…` in `deck-core`) for a mode only this sim has. A need that depends on the car is read from what the key shows, its second argument.
    - `view(ird, settings, local)` returns the few plain values the image depends on, as they are shown: whole km/h, not the speed. Pure and synchronous, and it can't keep `ird`.
    - `draw(shown, settings, look)` makes the image from these and the plugin-wide settings.
+   - `texts(settings)`, optional and for keys, names the texts of the user's own the image shows, beside the title. `draw` gets them as its fourth argument with their templates filled in, and a value in one that changes draws the key again.
    - `onState`, optional, runs on every update that changes a value it read, for something that shows only for a moment.
 4. **Send with `sendIntent(intent, { origin: { contextId } })`**, `isRepeat` for a held key.
 5. **Take the state from the event's `ird`** (`WithSimState`), or from `simState()` in a timer or after an `await`. What the action remembers for a key, such as a preview, goes through `setViewLocal`; new settings clear it. Something that goes on without the key, such as a press still being worked on, is also the view's `startingLocal`, so the first image shows it. That image is drawn inside `super.onWillAppear`, before anything the action does after it.

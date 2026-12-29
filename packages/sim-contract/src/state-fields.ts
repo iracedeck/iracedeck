@@ -3,7 +3,9 @@
  * decimals it is shown with, and one line for the docs (#714). A `Record`
  * over every path, so a field without an entry fails the build.
  */
-import type { SimState } from "./state.js";
+import { RACE_FLAG_LOOKS, type UnitSystem } from "@iracedeck/app-constants";
+
+import type { SessionState, SimState, TrackWetnessLevel } from "./state.js";
 
 /** The single values a field can hold. */
 type SingleValue = number | string | boolean | null;
@@ -58,6 +60,8 @@ export type StateField =
   | {
       /** One of a few words. */
       readonly kind: "choice";
+      /** The words, as an expression gets them. */
+      readonly choices: readonly string[];
       readonly description: string;
     }
   | {
@@ -79,6 +83,21 @@ export type StateField =
 function tractionControl(slot: number): StateField {
   return { kind: "setting", unit: null, decimals: 1, description: `Traction control ${slot}, as the car shows it` };
 }
+
+/** A choice among the keys of `choices`, a `Record` so that none can be left out. */
+function choice<T extends string>(description: string, choices: Readonly<Record<T, unknown>>): StateField {
+  return { kind: "choice", choices: Object.keys(choices), description };
+}
+
+const TRACK_WETNESS_LEVELS: Readonly<Record<TrackWetnessLevel, true>> = {
+  dry: true,
+  "mostly-dry": true,
+  "very-lightly-wet": true,
+  "lightly-wet": true,
+  "moderately-wet": true,
+  "very-wet": true,
+  "extremely-wet": true,
+};
 
 /** Every field with more than one value in it, for the checks: none is a value a key or a text can show as it is. */
 export const STRUCTURED_FIELDS: Readonly<Record<StructuredFieldPath, true>> = {
@@ -113,15 +132,18 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
     description: "Laps left, the one under way included; in a race, until the leader finishes",
   },
   "session.timeRemaining": { kind: "duration", description: "Time left in the session" },
-  "session.endsOn": { kind: "choice", description: "What ends the session first, laps or time" },
-  "session.flag": { kind: "choice", description: "The most important flag shown to you" },
+  "session.endsOn": choice<NonNullable<SessionState["endsOn"]>>("What ends the session first", {
+    laps: true,
+    time: true,
+  }),
+  "session.flag": choice("The most important flag shown to you", RACE_FLAG_LOOKS),
   "session.incidentCount": { kind: "count", description: "Your own incidents" },
-  "session.trackWetness": { kind: "choice", description: "How wet the track is" },
+  "session.trackWetness": choice("How wet the track is", TRACK_WETNESS_LEVELS),
   "session.trackTemperature": { kind: "temperature", description: "Track temperature" },
   "session.airTemperature": { kind: "temperature", description: "Air temperature" },
   "session.windSpeed": { kind: "speed", description: "Wind speed" },
   "session.windBearing": { kind: "bearing", description: "Where the wind blows from" },
-  "display.unitSystem": { kind: "choice", description: "The units you have the sim show, metric or imperial" },
+  "display.unitSystem": choice<UnitSystem>("The units you have the sim show", { metric: true, imperial: true }),
   "fuel.level": { kind: "volume", description: "Fuel in the tank" },
   "fuel.levelShare": { kind: "share", description: "How full the tank is" },
   "car.speed": { kind: "speed", description: "How fast your car goes" },

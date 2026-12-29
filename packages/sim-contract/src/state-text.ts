@@ -28,6 +28,9 @@ export interface FieldUnits {
   readonly imperial: string | null;
 }
 
+/** How a duration reads. */
+const CLOCK = "M:SS, or H:MM:SS from an hour up";
+
 function same(unit: string | null): FieldUnits {
   return { value: unit, metric: unit, imperial: unit };
 }
@@ -40,11 +43,11 @@ export function unitsOfField(field: StateField): FieldUnits {
     case "temperature":
       return { value: "°C", metric: "°C", imperial: "°F" };
     case "volume":
-      return { value: "litres", metric: "litres", imperial: "US gallons" };
+      return { value: "liters", metric: "liters", imperial: "US gallons" };
     case "share":
       return { value: "0 to 1", metric: "%", imperial: "%" };
     case "duration":
-      return { value: "seconds", metric: "M:SS", imperial: "M:SS" };
+      return { value: "seconds", metric: CLOCK, imperial: CLOCK };
     case "lap-time":
       return { value: "seconds", metric: "M:SS.mmm", imperial: "M:SS.mmm" };
     case "bearing":
