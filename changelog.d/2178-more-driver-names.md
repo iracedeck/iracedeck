@@ -1,5 +1,5 @@
 ---
-category: Improvements
+category: Features
 weight: 75
 ---
 
