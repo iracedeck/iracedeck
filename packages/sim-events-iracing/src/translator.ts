@@ -488,7 +488,7 @@ type TranslatorInstance = {
    * (replay-mode ticks) keep the data visible for fuel planning, and a
    * session change only arms `pendingSessionWipe`, which `diffFuelLaps`
    * executes on the first live-in-car tick of the new session. Fully reset by
-   * `handleDisconnect`. Read via `getFuelStats()`.
+   * `handleDisconnect`. Read via `takeFuelLaps()`.
    */
   fuelLaps: FuelLapTracker;
   /**
@@ -1242,31 +1242,6 @@ export function getPlayerOnOvalTrack(): boolean | null {
 }
 
 /**
- * Rolling fuel consumption statistics over the validated per-lap fuel history
- * (issue #465): the most recent valid lap's usage, the mean over the last
- * `windowLaps` valid laps, and how many laps actually contributed. The history
- * starts from the laps stored for this car and track (issue #1081), so there
- * are figures before the first live lap, `lastLap` included, and live laps
- * then displace the oldest. Values are
- * liters — callers handle `DisplayUnits` formatting. Returns empty stats
- * (`samples: 0`) when the translator isn't initialized or no valid laps have
- * been recorded yet. Backed by `diffFuelLaps`, which gates out refuel /
- * out-lap / in-lap / towed / caution / parade / cool-down / qualifying laps so the average
- * never ingests garbage.
- *
- * The history survives replay/garage visits and stays readable after a
- * session change until the driver is back in the car (deferred wipe) — so the
- * previous session's consumption remains available for garage fuel planning.
- * A disconnect and the diff's session-restart fence clear it immediately. What
- * was stored comes back on the first live tick after any of them.
- */
-export function getFuelStats(windowLaps: number): FuelStats {
-  if (!instance) return { lastLap: null, avg: null, avgLapTime: null, samples: 0 };
-
-  return computeFuelStats(instance.fuelLaps.history, windowLaps);
-}
-
-/**
  * The tire carcass temperatures from the last time the car came in from a run
  * (issue #254), per corner and tread zone, in °C and unrounded — callers
  * handle `DisplayUnits` and rounding. `null` when the translator isn't
@@ -1730,9 +1705,8 @@ function resolveStartingGridPosition(sessionInfo: Record<string, unknown>): numb
 /**
  * Compute BOTH the overall and class starting-grid slots (1-indexed) from the
  * qualifying results, in one lookup. {@link resolveStartingGridPosition} picks
- * the effective one for the race-start callout; the Session
- * Info position display ({@link getStartingGridPosition}) needs both because
- * the user can show either overall or class. The class slot falls back to the
+ * the effective one for the race-start callout; the neutral state's standing
+ * (`race-state.ts`) needs both. The class slot falls back to the
  * overall slot when the player's class can't be resolved (issue #599).
  *
  * Returns `undefined` when any step misses (no driver info, no qualify results,
@@ -1987,7 +1961,13 @@ export function takeRaceReadings(): RaceReadings | null {
   };
 }
 
-/** The laps of the fuel history as they are now, oldest first; the history itself changes in place. */
+/**
+ * The laps of the fuel history as they are now, oldest first; the history
+ * itself changes in place. It survives replay and garage visits, and a session
+ * change until the driver is back in the car. A disconnect and a restarted
+ * session clear it, and the laps stored for the car and track come back on the
+ * first live tick after.
+ */
 export function takeFuelLaps(): readonly FuelLap[] {
   return instance ? [...instance.fuelLaps.history] : [];
 }
@@ -2838,9 +2818,9 @@ function resolvePlayerIsLeader(
  * unknown instead, which is what the fuel diff already handles by falling back
  * to the player's own validated average.
  *
- * Public since #1109: Session Info's Time Remaining key converts the session
- * clock into laps through this same estimate, so neither it nor the fuel
- * callouts invent a second reading of the leader's pace. They can still reach
+ * The neutral state's `session.endsOn` converts the session clock into laps
+ * through this same estimate (#1109), so neither it nor the fuel callouts
+ * invent a second reading of the leader's pace. They can still reach
  * different verdicts about which limit binds, and deliberately so — each
  * divides by its own operands — but they do it from one measurement of the
  * leader. It stays pure: the caller supplies the canonical order
@@ -5099,7 +5079,7 @@ function handleLiveSteps(
   // the store (#1081), whose laps then start the history: after the diff,
   // which executes the deferred session wipe (`seedFuelLaps`).
   // Deliberately NOT race-gated: consumption stats are just as useful on a
-  // practice long run. Read via `getFuelStats()`. A paused / frame-scrubbed
+  // practice long run. Read via `takeFuelLaps()`. A paused / frame-scrubbed
   // saved replay (`IsReplayPlaying === false` while `SimMode === "replay"`)
   // used to need its own gate here, since feeding that replay-timeline
   // telemetry into the tracker would record bogus laps or trip the
