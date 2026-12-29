@@ -31,13 +31,13 @@ Every iRaceDeck button that presses a key or a SimHub role does what it says in 
 
 ### The file
 
-Little-endian. `GFCC`, version, length, a settings block; then `LRTC`, version, length, and records to exactly that length; then up to a few bytes of padding. A record is a name, a zero byte and 68 bytes: a flag, the accepted types, the type (0 none, 1 axis, 2 button, 4 key) and 56 bytes that depend on the type.
+Little-endian. `GFCC`, version, length, a settings block; then `LRTC`, version, length, and records to exactly that length; then up to a few bytes of padding. The two lengths differ in kind: `GFCC`'s covers the whole rest of the file, so it is the file's size minus 12, and `LRTC`'s covers the records only. The settings block has no length of its own and ends where `LRTC` begins. A record is a name, a zero byte and 68 bytes: a flag, the accepted types, the type (0 none, 1 axis, 2 button, 4 key) and 56 bytes that depend on the type.
 
 Three details matter beyond that:
 
 - **One button record can hold several buttons** of one device. It is read as such and never reduced to one.
 - **Buttons 128 to 159 are the directions of a hat switch**, so a number above 127 is not an error.
-- **Punctuation codes run in ASCII order** (`[` 0x76, `\` 0x77, `]` 0x78). iBinds lists the brackets the other way round; the order and Niklas's own file say ours is right. The test in the sim settles it.
+- **Punctuation codes run in ASCII order** (`[` 0x76, `\` 0x77, `]` 0x78). iBinds lists the brackets the other way round, but profiles iRacing saved on Niklas's PC hold `[` as 0x76 and `]` as 0x78.
 
 ## Work Items
 
@@ -105,12 +105,14 @@ Four iRaceDeck bindings are for such controls (Handbrake, Second Clutch, Second 
 
 ## Decision 4: keys on other keyboard layouts
 
-iRaceDeck sends a physical key. iRacing seems to store the character it produces. The two agree on a US keyboard and may not on a Finnish one.
+iRaceDeck sends a physical key. iRacing seems to store the character it produces. The two agree on a US keyboard and not on a Finnish one: there the default `[` and `]` of FOV Zoom arrive as `å` and `¨` and do nothing in the sim, although the profile holds `[` and `]` (#2208).
 
 - **Compare** by turning the physical key into a character with the user's current Windows layout, and that into iRacing's code.
 - **Take over** by going the other way. A character that needs Shift or AltGr on this layout, or that no key makes, is shown as "can't be taken over on this keyboard".
 - **Add** only function keys, letters and digits that the layout gives without Shift. No punctuation, ever.
 - **If the layout can't be read**, everything but function and navigation keys is shown as "can't be compared", not as wrong.
+
+**The comparison uses the key iRaceDeck really sends.** Today a default on a symbol is sent as its position on a US keyboard, so on a Finnish layout `[` is compared as `å` and shown as different, which is true. #2208 may change how a default finds its key; the comparison then asks the same code instead of working it out a second time.
 
 If the test shows iRacing stores the physical key instead, the translation step is removed and nothing else changes.
 
@@ -295,7 +297,7 @@ I found no rule that names this file. I could not open the current terms of use 
 
 | Before | Test |
 | --- | --- |
-| WI 2 | On a Finnish layout, bind the key right of P, a letter and Shift with a digit in iRacing, and read the codes. Bind `[` and `]` on a US layout |
+| WI 2 | On a Finnish layout, bind the key right of P, a letter and Shift with a digit in iRacing, and read the codes. |
 | WI 1 | Give a profile a name with å, ä or ö, select it, close iRacing and read `app.ini`, for the file's encoding |
 | WI 1 | Change a key in iRacing without closing it, and see if `controls.cfg` has changed |
 | WI 5 | A copied folder with a new name: does iRacing list it, with and without its launcher open? |
