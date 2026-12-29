@@ -53,6 +53,7 @@ const FUEL_FILL = 0x0010;
 vi.mock("@iracedeck/iracing-sdk", () => ({
   DisplayUnits: { English: 0, Metric: 1 },
   PitSvFlags: { FuelFill: 0x0010 },
+  unitSystemOf: (displayUnits: number | undefined) => (displayUnits === 1 ? "metric" : "imperial"),
   hasFlag: (value: number | undefined, flag: number) => ((value ?? 0) & flag) === flag,
 }));
 

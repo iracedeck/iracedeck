@@ -168,6 +168,9 @@ export { type DriverRating, type LicenseClass, parseLicenseString, resolveDriver
 // Flag utilities
 export { resolveActiveFlag, resolveAllActiveFlags } from "./flag-utils.js";
 
+// The units the driver has iRacing show (#1662)
+export { unitSystemOf } from "./unit-system.js";
+
 // Penalty flag utilities (#936)
 export { decodePenaltyFlags, PENALTY_FLAG_MASK, type CarPenaltyFlags } from "./penalty-flag-utils.js";
 
