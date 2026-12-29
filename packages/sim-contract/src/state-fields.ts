@@ -95,7 +95,10 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "race.ratingChange": { kind: "change", description: "What your rating would change if the session ended now" },
   "session.lap": { kind: "count", description: "The lap you are on" },
   "session.lapsTotal": { kind: "count", description: "Laps in the session" },
-  "session.lapsRemaining": { kind: "count", description: "Laps left, the one under way included" },
+  "session.lapsRemaining": {
+    kind: "count",
+    description: "Laps left, the one under way included; in a race, until the leader finishes",
+  },
   "session.timeRemaining": { kind: "duration", description: "Time left in the session" },
   "session.endsOn": { kind: "choice", description: "What ends the session first, laps or time" },
   "session.flag": { kind: "choice", description: "The most important flag shown to you" },
