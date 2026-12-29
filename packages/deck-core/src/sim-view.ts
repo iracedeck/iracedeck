@@ -9,7 +9,12 @@
  * 1. Is every value the view read last time the same? Then nothing runs.
  * 2. If not, the view runs on the newest state, at most ten times a second for
  *    a key. The last change always gets its turn.
- * 3. Are the view and the look the same as last time? Then nothing is drawn.
+ * 3. Are the view and the look the same as last time? Then nothing is drawn,
+ *    and an image that comes out the same is not sent.
+ *
+ * What the user's own text reads of the state, in its title or its `texts`, is
+ * part of question 1 (decision 27). Text with an older template name is looked
+ * at again at every template refresh, within the same limit.
  *
  * New settings, a global setting and a key that has just appeared always draw.
  */
@@ -22,9 +27,11 @@ import type { DialCanvasProfile } from "./dial-canvas.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { NotedState } from "./noted-state.js";
 import { isAnyBindingMissing, type ModeNeeds } from "./sim-commander.js";
+import { subscribeTemplateRefresh, unsubscribeTemplateRefresh } from "./sim-connection.js";
 import { getSimState, onSimStateChange } from "./sim-state.js";
+import { type ResolvedText, resolveViewText } from "./template-context.js";
 import type { DrawnTitleOverrides } from "./title-settings.js";
-import { resolveTitleTemplate, titleHasTemplate } from "./title-template.js";
+import { titleHasTemplate } from "./title-template.js";
 
 /** The settings every key has that say how it looks. */
 type LookSettings = Partial<
@@ -91,7 +98,22 @@ export interface SimView<Settings, Shown, Local, Look> {
   onState?(ird: SimState | null, previous: SimState | null, settings: Settings, key: LocalHandle<Local>): void;
 }
 
-export type SimKeyView<Settings = unknown, Shown = unknown, Local = unknown> = SimView<Settings, Shown, Local, KeyLook>;
+/** A key's view. `Texts` names the texts of the user's own it shows, if any. */
+export interface SimKeyView<
+  Settings = unknown,
+  Shown = unknown,
+  Local = unknown,
+  Texts extends string = string,
+> extends Omit<SimView<Settings, Shown, Local, KeyLook>, "draw"> {
+  /**
+   * Text the user wrote for the key beside its title. Templates in it are
+   * filled in as a title's are, and a value in one that changes draws the key
+   * again.
+   */
+  texts?(settings: Settings): Readonly<Record<Texts, string>>;
+  /** As every view's, and from the filled-in {@link SimKeyView.texts}. */
+  draw(shown: Shown, settings: Settings, look: KeyLook, texts: Readonly<Record<Texts, ResolvedText>>): string;
+}
 export type SimDialView<Settings = unknown, Shown = unknown, Local = unknown> = SimView<
   Settings,
   Shown,
@@ -116,6 +138,14 @@ export interface SimViewsOptions {
   readonly show: (contextId: string, image: string) => void;
 }
 
+type ResolvedTexts = Readonly<Record<string, ResolvedText>>;
+
+/** What an image was made from, and the image. */
+interface Drawn {
+  readonly from: { readonly shown: unknown; readonly look: KeyLook | DialLook; readonly texts: ResolvedTexts };
+  readonly image: string;
+}
+
 /** What can fail apart from the rest of a view. */
 type ViewPart = "settings" | "onState" | "drawing";
 
@@ -131,8 +161,10 @@ interface OpenView {
   /** What `onState` read last, and the state it ran on. */
   watched: NotedState<SimState> | null;
   watchedState: SimState | null;
+  /** What the title and the texts read of `ird` last; `null` for a dial. */
+  resolved: NotedState<SimState> | null;
   /** What was drawn last; `null` until something was, and while whatever comes next has to be. */
-  drawn: { readonly shown: unknown; readonly look: KeyLook | DialLook } | null;
+  drawn: Drawn | null;
   /** Whether the device refused the last image, so that the next change of the state sends one again. */
   isUnsent: boolean;
   /** While `true` a drawing is coming anyway, so a change in `local` asks for none of its own. */
@@ -143,10 +175,16 @@ interface OpenView {
   era: object;
 }
 
+/** How many {@link SimViews} there have been, for a refresh id of each one's own. */
+let viewSets = 0;
+
 export class SimViews {
   private readonly views = new Map<string, OpenView>();
   private readonly throttle = new IconUpdateThrottle();
   private endUpdates: (() => void) | null = null;
+  /** The contexts whose title or texts can change with `ird` the same. */
+  private readonly followers = new Set<string>();
+  private readonly refreshId = `simViews:${++viewSets}`;
 
   constructor(private readonly options: SimViewsOptions) {}
 
@@ -172,6 +210,7 @@ export class SimViews {
       viewed: null,
       watched: null,
       watchedState: null,
+      resolved: null,
       drawn: null,
       isUnsent: false,
       isSettling: false,
@@ -188,6 +227,7 @@ export class SimViews {
   close(contextId: string): void {
     if (!this.views.delete(contextId)) return;
 
+    this.followTemplates(contextId, false);
     this.throttle.clear(contextId);
 
     if (this.views.size === 0) {
@@ -247,13 +287,6 @@ export class SimViews {
     view.isUnsent = true;
   }
 
-  /** Something the look depends on may have changed outside the state: checks it within the limit on drawing. */
-  checkLook(contextId: string): void {
-    const view = this.views.get(contextId);
-
-    if (view) this.schedule(view);
-  }
-
   local(contextId: string): unknown {
     return this.views.get(contextId)?.local;
   }
@@ -299,7 +332,37 @@ export class SimViews {
     for (const view of [...this.views.values()]) {
       if (view.watched && !view.watched.isSameIn(state)) this.runOnState(view, state, view.watchedState);
 
-      if (view.isUnsent || !view.viewed?.isSameIn(state)) this.schedule(view);
+      if (view.isUnsent || !view.viewed?.isSameIn(state) || !this.isTextSameIn(view, state)) this.schedule(view);
+    }
+  }
+
+  /** One that follows the templates is asked at their refresh, which this update brings as well. */
+  private isTextSameIn({ contextId, resolved }: OpenView, state: SimState | null): boolean {
+    return this.followers.has(contextId) || resolved === null || resolved.isSameIn(state);
+  }
+
+  /** Has the context's text resolved again at every template refresh, or no longer. */
+  private followTemplates(contextId: string, follows: boolean): void {
+    if (this.followers.has(contextId) === follows) return;
+
+    if (!follows) {
+      this.followers.delete(contextId);
+
+      if (this.followers.size === 0) unsubscribeTemplateRefresh(this.refreshId);
+
+      return;
+    }
+
+    this.followers.add(contextId);
+
+    if (this.followers.size === 1) {
+      subscribeTemplateRefresh(this.refreshId, () => {
+        for (const id of [...this.followers]) {
+          const view = this.views.get(id);
+
+          if (view) this.schedule(view);
+        }
+      });
     }
   }
 
@@ -357,18 +420,22 @@ export class SimViews {
 
   /** The image, or `null` when nothing it shows has changed or it can't be drawn. */
   private draw(view: OpenView): string | null {
-    const noted = new NotedState(getSimState());
+    const state = getSimState();
+    const noted = new NotedState(state);
 
     view.isUnsent = false;
 
     try {
       const { surface, settings } = view;
       const shown = this.runView(view, noted);
-      const look = this.lookOf(view, shown);
+      const { title, texts } = this.resolveTexts(view, state);
+      const look = this.lookOf(view, shown, title);
 
       if (look === null) return null;
 
-      if (view.drawn && isDeepStrictEqual(view.drawn, { shown, look })) {
+      const from = { shown, look, texts };
+
+      if (view.drawn && isDeepStrictEqual(view.drawn.from, from)) {
         view.failed.delete("drawing");
 
         return null;
@@ -376,13 +443,15 @@ export class SimViews {
 
       const image =
         surface.kind === "key"
-          ? surface.view.draw(shown, settings, look as KeyLook)
+          ? surface.view.draw(shown, settings, look as KeyLook, texts)
           : surface.view.draw(shown, settings, look as DialLook);
 
-      view.drawn = { shown, look };
+      const isSame = view.drawn?.image === image;
+
+      view.drawn = { from, image };
       view.failed.delete("drawing");
 
-      return image;
+      return isSame ? null : image;
     } catch (error) {
       this.reportFailure(view, "drawing", error);
 
@@ -401,7 +470,8 @@ export class SimViews {
     }
   }
 
-  private lookOf({ surface, settings }: OpenView, shown: unknown): KeyLook | DialLook | null {
+  /** `title` is the title's text with its templates filled in, `null` for one without any. */
+  private lookOf({ surface, settings }: OpenView, shown: unknown, title: string | null): KeyLook | DialLook | null {
     const needs = surface.view.needs?.(settings, shown) ?? null;
     const bindingMissing = needs !== null && isAnyBindingMissing(needs, settings);
 
@@ -412,18 +482,43 @@ export class SimViews {
     }
 
     const { borderOverrides, colorOverrides, graphicOverrides, titleOverrides } = settings as LookSettings;
-    const text = titleOverrides?.titleText;
 
     return {
       borderOverrides,
       colorOverrides,
       graphicOverrides,
-      titleOverrides:
-        text && titleHasTemplate(text)
-          ? { ...titleOverrides, resolvedText: resolveTitleTemplate(text) }
-          : titleOverrides,
+      titleOverrides: title === null ? titleOverrides : { ...titleOverrides, resolvedText: title },
       bindingMissing,
     };
+  }
+
+  /** Fills in the templates of a key's title and of its view's own texts, noting what they read. */
+  private resolveTexts(view: OpenView, state: SimState | null): { title: string | null; texts: ResolvedTexts } {
+    const { surface, settings } = view;
+
+    if (surface.kind === "dial") return { title: null, texts: {} };
+
+    const titleText = (settings as LookSettings).titleOverrides?.titleText;
+    const ownTexts = surface.view.texts?.(settings) ?? {};
+    const noted = new NotedState(state);
+    let follows = false;
+
+    const resolve = (typed: string): ResolvedText => {
+      const { text, hasSource, followsTemplates } = resolveViewText(typed, noted.reading);
+
+      follows ||= followsTemplates;
+
+      return { text, hasSource };
+    };
+
+    const title = titleText && titleHasTemplate(titleText) ? resolve(titleText).text : null;
+    const texts = Object.fromEntries(Object.entries(ownTexts).map(([name, typed]) => [name, resolve(typed)]));
+
+    noted.close();
+    view.resolved = noted;
+    this.followTemplates(view.contextId, follows);
+
+    return { title, texts };
   }
 
   private reportFailure(view: OpenView, part: ViewPart, error: unknown): void {

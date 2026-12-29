@@ -195,9 +195,21 @@ export { RACE_FLAG_LOOKS, type RaceFlag, type RaceFlagLook } from "./race-flags.
 export { formatSessionClock } from "./session-clock.js";
 export {
   compassPoint,
+  convertWindSpeed,
   formatWindSpeed,
   isCalmWind,
   normalizeDegrees,
   relativeWindAngle,
   type WindSpeedUnit,
 } from "./wind.js";
+
+// What a template shows for a single value (issue #2147)
+export {
+  formatChangeText,
+  formatChoiceText,
+  formatFixedText,
+  formatFlagText,
+  formatGearText,
+  formatLapTimeText,
+  formatNumberText,
+} from "./value-text.js";

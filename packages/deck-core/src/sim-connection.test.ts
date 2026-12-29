@@ -700,6 +700,26 @@ describe("template refresh (#1736)", () => {
     expect(during.listeners.size).toBe(0);
   });
 
+  it("tells a change of a namespace the sim feeds with the tick that brought it, or right after it on its own", async () => {
+    const fake = createFakeSimConnection();
+    initializeSimConnection(fake.connection);
+    const fed = changingNamespace();
+    const listener = vi.fn();
+    registerTemplateNamespace("fed", { ...fed.namespace, fedBySim: true });
+    subscribeTemplateRefresh("a", listener);
+
+    fed.change();
+    fake.tick();
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    fed.change();
+    fed.change();
+    expect(listener).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
   it("reports a listener's throw once and calls the others", () => {
     const fake = createFakeSimConnection();
     const error = vi.fn();

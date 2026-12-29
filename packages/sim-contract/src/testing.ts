@@ -98,6 +98,11 @@ export interface FakeStateSource extends SimStateSource {
 /** A car with nothing on it but what `values` names. */
 export function carState(values: Partial<CarState> = {}): CarState {
   return Object.freeze({
+    speed: null,
+    gear: null,
+    engineSpeed: null,
+    waterTemperature: null,
+    oilTemperature: null,
     tractionControlOn: null,
     tractionControl1: null,
     tractionControl2: null,
@@ -134,6 +139,9 @@ export function raceState(values: Partial<RaceState> = {}): RaceState {
 export function sessionState(values: Partial<SessionState> = {}): SessionState {
   return Object.freeze({
     lap: null,
+    currentLapTime: null,
+    lastLapTime: null,
+    bestLapTime: null,
     lapsTotal: null,
     lapsRemaining: null,
     timeRemaining: null,

@@ -163,6 +163,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1065-migrate-the-whole-callout-catalog-to.md` — **Whole catalog to pack scripts** (#1065): finish a half-migration — one shape, one procedure, a within-pack coverage check replacing one the format invalidated; extended by #1138.
 - `1066-document-the-voice-pack-format.md` — **Voice-pack format documented** (#1066): generate the half of the reference that would drift, hand-write the half that decides; the harness as the audition path; `lint:pack`.
 - `1187-temperature-figures-recorded-with-the-word.md` — **Temperatures recorded with "degrees"** (#1187): delete a clip join rather than tune it — each figure is one clip carrying its unit word, leaving one conditioned seam.
+- `2178-one-take-per-driver-name.md` — **One take per driver name** (#2178): reword the line so one recording of an open-ended value fits everywhere; an opener inside its value's `optional`; one list for sounds the same, another for close enough.
 
 ## Adding an entry
 

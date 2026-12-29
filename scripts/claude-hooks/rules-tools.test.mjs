@@ -116,6 +116,10 @@ describe("post rules", () => {
     expect(generatorsFor("packages/iracing-actions/src/actions/comms-catalog.ts").map((g) => g.args)).toEqual([
       ["generate:action-comms"],
     ]);
+    expect(generatorsFor("packages/sim-contract/src/state-fields.ts").map((g) => g.args)).toEqual([
+      ["generate:template-variables"],
+    ]);
+    expect(generatorsFor("packages/sim-contract/src/state-fields.test.ts")).toEqual([]);
     expect(generatorsFor("packages/audio-assets/configs/default.voice.json").map((g) => g.args)).toEqual([
       ["generate:callout-scripts"],
     ]);

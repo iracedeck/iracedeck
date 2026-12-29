@@ -3,9 +3,10 @@
  * key shows depends on deck-core's combined template context, its refresh
  * signal and its throttle, so a double of any of them would test itself.
  */
-import { _resetSimConnection, initializeSimConnection } from "@iracedeck/deck-core";
+import { _resetSimConnection, _resetSimState, initializeSimConnection, initializeSimState } from "@iracedeck/deck-core";
 import { createFakeSimConnection, type FakeSimConnection } from "@iracedeck/deck-core/testing";
 import { dataUriToSvg } from "@iracedeck/icon-composer";
+import { createFakeStateSource, simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -50,7 +51,7 @@ async function appear(action: TelemetryDisplay, id: string, settings: Record<str
   const key = keyAction(id);
 
   await action.onWillAppear({ action: key, payload: { settings: { title: "SPEED", ...settings } } } as never);
-  // Past the window of the one refresh a key schedules as it appears.
+  // Past the window in which a key that has just been drawn waits.
   await vi.advanceTimersByTimeAsync(100);
 
   return key;
@@ -213,6 +214,7 @@ describe("TelemetryDisplay", () => {
       const key = keyAction("key-1");
       key.setImage.mockImplementationOnce(async () => {
         sim.state.context = null;
+        sim.tick();
       });
 
       await action.onWillAppear({
@@ -253,9 +255,12 @@ describe("TelemetryDisplay", () => {
     }
 
     beforeEach(() => {
+      initializeSimState(createFakeStateSource(simState()));
       setSpeed(100);
       contextReads = vi.spyOn(sim.connection, "templateContext");
     });
+
+    afterEach(() => _resetSimState());
 
     it("asks for a context only on the leading and trailing edge of a burst", async () => {
       const key = await appear(action, "key-1", SPEED);

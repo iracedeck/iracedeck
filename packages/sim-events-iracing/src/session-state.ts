@@ -26,6 +26,9 @@ const WETNESS_LEVELS: Readonly<Record<Exclude<TrackWetness, TrackWetness.Unknown
 
 const NONE: SessionState = {
   lap: null,
+  currentLapTime: null,
+  lastLapTime: null,
+  bestLapTime: null,
   lapsTotal: null,
   lapsRemaining: null,
   timeRemaining: null,
@@ -44,6 +47,13 @@ function lapCountOrNull(value: unknown): number | null {
   const laps = numberOrNull(value);
 
   return laps !== null && laps >= 0 && laps < IRSDK_UNLIMITED_LAPS ? laps : null;
+}
+
+/** A lap time in seconds; iRacing says 0 or -1 where there is none. */
+function lapTimeOrNull(value: unknown): number | null {
+  const seconds = numberOrNull(value);
+
+  return seconds !== null && seconds > 0 ? seconds : null;
 }
 
 /** A compass bearing iRacing reports in radians, as degrees from 0 up to 360. */
@@ -66,9 +76,10 @@ function wetnessLevel(value: unknown): TrackWetnessLevel | null {
  * car furthest along may well be on a slow lap that says nothing of the clock.
  *
  * A lap count at 0 ends a race. It doesn't end a qualifying that still has a
- * clock: iRacing lets a driver go on after the counted laps (#776). A clock at 0 has run out once the leader has a racing lap,
- * and they are running to the flag it brought out. Before that it has not
- * started: iRacing says -1 until the leader first crosses the line.
+ * clock: iRacing lets a driver go on after the counted laps (#776). A clock at
+ * 0 has run out once the leader has a racing lap, and they are running to the
+ * flag it brought out. Before that it has not started: iRacing says -1 until
+ * the leader first crosses the line.
  */
 function endsOn(
   telemetry: TelemetryData,
@@ -79,7 +90,9 @@ function endsOn(
 ): SessionState["endsOn"] {
   if (timeRemaining === null) return lapsRemaining === null ? null : "laps";
 
-  if (lapsRemaining === null || (lapsRemaining === 0 && !isRace)) return "time";
+  if (lapsRemaining === null) return "time";
+
+  if (lapsRemaining === 0) return isRace ? "laps" : "time";
 
   if (!isRace || !hasRacingLap(telemetry, order.indexOf(1))) return "laps";
 
@@ -96,6 +109,9 @@ export function readSessionState(readings: RaceReadings | null): SessionState {
 
   return {
     lap: lapCountOrNull(telemetry.Lap),
+    currentLapTime: telemetry.IsOnTrack === true && !isInReplay ? lapTimeOrNull(telemetry.LapCurrentLapTime) : null,
+    lastLapTime: lapTimeOrNull(telemetry.LapLastLapTime),
+    bestLapTime: lapTimeOrNull(telemetry.LapBestLapTime),
     lapsTotal: lapCountOrNull(telemetry.SessionLapsTotal),
     lapsRemaining,
     timeRemaining,

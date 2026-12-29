@@ -18,7 +18,8 @@
 		</sdpi-item>
 		<div class="ird-supporting-text">
 			Supports <b>{{variable}}</b> placeholders for live data and <b>{{= expression }}</b> calculations
-			(e.g. <b>{{= round(telemetry.Speed * 3.6, 0) }}</b>).
+			(e.g. <b>{{ird.car.speed}}</b> for your speed in km/h or mph,
+			or <b>{{= round(ird.fuel.level, 1) + ' L' }}</b> for your fuel in liters).
 			<a href="https://iracedeck.com/docs/features/template-variables/"
 			   style="color: #4a90d9;"
 			   target="_blank"

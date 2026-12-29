@@ -15,14 +15,19 @@
  * whole stack (`heard-rig.test-util.ts`): the real translator, the real engine
  * and the plugins' wiring, with only the device replaced.
  */
+import { selectableDriverNames } from "@iracedeck/audio-scenarios";
 import { TrackWetness } from "@iracedeck/event-bus";
 import { type SessionInfo, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { getAudioAssetsManifest } from "./bootstrap-settings.js";
 import { type ClipDurations, useHeardRig } from "./heard-rig.test-util.js";
 import type { TelemetryPatch } from "./mock-sdk-controller.js";
 import { setHarnessRaceStartSnapshot } from "./race-start-snapshot.js";
 import type { TelemetryStep } from "./scenario-shortcuts.js";
+
+/** The clip of the Driver Name setting `seedGlobalSettings` seeds: the first selectable name. */
+const SEEDED_NAME = `names/${selectableDriverNames(getAudioAssetsManifest())[0]}`;
 
 /** The race result runs long, so it is still playing when the countdown mark arrives. */
 const CLIP_MS: ClipDurations = [
@@ -76,7 +81,7 @@ describe("a line raised on the tick the live view is left is heard (issue #1759)
     apply([tick({ ...OUT_OF_CAR, SessionState: SessionState.GetInCar, SessionTimeRemain: 85 }, 10_000)]);
 
     expect(heard()).toEqual([
-      expect.stringMatching(/^race-end-greeting\//),
+      SEEDED_NAME,
       "race-end/second-place",
       "start-lights/countdown-90",
     ]);
@@ -88,16 +93,17 @@ describe("a line raised on the tick the live view is left is heard (issue #1759)
     apply([tick({ ...IN_CAR, SessionState: SessionState.GetInCar, SessionTimeRemain: 85 }, 10_000)]);
 
     expect(heard()).toEqual([
-      expect.stringMatching(/^race-end-greeting\//),
+      SEEDED_NAME,
       "race-end/second-place",
       "start-lights/countdown-90",
     ]);
   });
 
   describe("the race brief", () => {
-    /** "Time to race, Niklas. Qualifying put us to P 5." and the conditions after it. */
+    /** "Time to race. <Name>, qualifying put us to P 5.", with the harness's seeded name, and the conditions after it. */
     const BRIEF = [
-      "race-start-greeting/niklas",
+      "race-start/time-to-race",
+      SEEDED_NAME,
       "race-start/qualifying-put-us-to",
       "position-number/5",
       "session-start/track-temp-intro",

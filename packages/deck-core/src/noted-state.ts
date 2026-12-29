@@ -21,12 +21,26 @@ interface Note {
 const GONE = Symbol("gone");
 /** What a value that is a list or an object answers: its own values are noted one by one. */
 const NESTED = Symbol("nested");
+/**
+ * What a question answers when the sim's reading of it throws. Equal to itself,
+ * so a reading that keeps failing is no change and one that works again is.
+ */
+const FAILED = Symbol("failed");
 
 function isNested(value: unknown): value is object {
   return typeof value === "object" && value !== null;
 }
 
-function answerOf({ path, ask }: Note, state: unknown): unknown {
+/** Never throws: one failing value must not stop the check of the others. */
+function answerOf(note: Note, state: unknown): unknown {
+  try {
+    return readAnswer(note, state);
+  } catch {
+    return FAILED;
+  }
+}
+
+function readAnswer({ path, ask }: Note, state: unknown): unknown {
   const parents = ask === "keys" ? path.length : path.length - 1;
   let at: unknown = state;
 
@@ -110,12 +124,19 @@ export class NotedState<State extends object> {
     const read = (key: string): unknown => {
       this.requireOpen();
 
-      const value = (original as Record<string, unknown>)[key];
+      const at = [...path, key];
+      let value: unknown;
+
+      try {
+        value = (original as Record<string, unknown>)[key];
+      } catch (error) {
+        this.note(at, "value");
+
+        throw error;
+      }
 
       // A list's methods read the list through this copy, so they need no note.
       if (typeof value === "function") return value;
-
-      const at = [...path, key];
 
       this.note(at, "value");
 

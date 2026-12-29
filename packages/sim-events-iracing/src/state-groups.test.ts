@@ -6,6 +6,11 @@ import { readDisplayState } from "./display-state.js";
 import { readCarState, readFuelState, readPitState } from "./state-groups.js";
 
 const NONE = {
+  speed: null,
+  gear: null,
+  engineSpeed: null,
+  waterTemperature: null,
+  oilTemperature: null,
   tractionControlOn: null,
   tractionControl1: null,
   tractionControl2: null,
@@ -24,12 +29,12 @@ describe("readCarState", () => {
     } as TelemetryData;
 
     expect(readCarState(telemetry, false)).toEqual({
+      ...NONE,
       tractionControlOn: false,
       tractionControl1: 0,
       tractionControl2: 1.5,
       tractionControl3: 7,
       tractionControl4: 12,
-      heading: null,
     });
   });
 
@@ -49,6 +54,27 @@ describe("readCarState", () => {
     expect(readCarState(out, false).heading).toBeCloseTo(90, 6);
     expect(readCarState({ ...out, IsOnTrack: false }, false).heading).toBeNull();
     expect(readCarState(out, true).heading).toBeNull();
+  });
+});
+
+describe("readCarState while the driver is out in the car", () => {
+  const out = { IsOnTrack: true, Speed: 53.4, Gear: 4, RPM: 6512, WaterTemp: 88.5, OilTemp: 101.2 } as TelemetryData;
+
+  it("has the speed, the gear and the engine", () => {
+    expect(readCarState(out, false)).toMatchObject({
+      speed: 53.4,
+      gear: 4,
+      engineSpeed: 6512,
+      waterTemperature: 88.5,
+      oilTemperature: 101.2,
+    });
+    expect(readCarState({ ...out, Speed: 0, Gear: -1 }, false)).toMatchObject({ speed: 0, gear: -1 });
+  });
+
+  it("has none of them outside the car, in a replay, or where iRacing gives none", () => {
+    expect(readCarState({ ...out, IsOnTrack: false }, false)).toEqual(NONE);
+    expect(readCarState(out, true)).toEqual(NONE);
+    expect(readCarState({ IsOnTrack: true } as TelemetryData, false)).toEqual(NONE);
   });
 });
 

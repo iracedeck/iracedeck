@@ -38,6 +38,28 @@ describe("readSessionState", () => {
     expect(read({ Lap: -1, ...NO_LAPS })).toMatchObject({ lap: null, lapsTotal: null, lapsRemaining: null });
   });
 
+  it("reads the driver's lap times, and has none where iRacing says 0 or -1", () => {
+    const times = { LapCurrentLapTime: 12.5, LapLastLapTime: 92.345, LapBestLapTime: 91.9 };
+
+    expect(read({ ...times, IsOnTrack: true })).toMatchObject({
+      currentLapTime: 12.5,
+      lastLapTime: 92.345,
+      bestLapTime: 91.9,
+    });
+    expect(read({ IsOnTrack: true, LapCurrentLapTime: 0, LapLastLapTime: -1, LapBestLapTime: 0 })).toMatchObject({
+      currentLapTime: null,
+      lastLapTime: null,
+      bestLapTime: null,
+    });
+  });
+
+  it("has a lap under way only while the driver is out in the car", () => {
+    const tick = { LapCurrentLapTime: 12.5, LapLastLapTime: 92.345 };
+
+    expect(read({ ...tick, IsOnTrack: false })).toMatchObject({ currentLapTime: null, lastLapTime: 92.345 });
+    expect(read({ ...tick, IsOnTrack: true }, { isInReplay: true }).currentLapTime).toBeNull();
+  });
+
   it("reads the clock, 0 once it has run out and none with no limit", () => {
     expect(read({ SessionTimeRemain: 90.5 }).timeRemaining).toBe(90.5);
     expect(read({ SessionTimeRemain: -3 }).timeRemaining).toBe(0);
@@ -59,6 +81,7 @@ describe("readSessionState", () => {
     const usedUp = { ...LEADER, SessionLapsRemainEx: 0, SessionTimeRemain: 600 };
 
     expect(read(usedUp).endsOn).toBe("laps");
+    expect(read({ ...usedUp, SessionTimeRemain: 0 }).endsOn).toBe("laps");
     expect(read(usedUp, { type: "Lone Qualify" }).endsOn).toBe("time");
   });
 

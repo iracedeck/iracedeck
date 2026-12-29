@@ -9,8 +9,10 @@
  * `sim.liveViewChanged`, so this runs the harness's whole stack
  * (`heard-rig.test-util.ts`) and asserts the clips handed to the device.
  */
+import { selectableDriverNames } from "@iracedeck/audio-scenarios";
 import { describe, expect, it } from "vitest";
 
+import { getAudioAssetsManifest } from "./bootstrap-settings.js";
 import { type ClipDurations, shortcutOf, useHeardRig } from "./heard-rig.test-util.js";
 import { LIVE_VIEW_LISTEN_MS } from "./scenario-shortcuts.js";
 
@@ -65,7 +67,11 @@ describe('what the "Live View" buttons are heard to do (issue #1759)', () => {
     press(KEEPS_RESULT);
 
     // The greeting names the seeded driver name, whichever the manifest lists first.
-    expect(heard()).toEqual([...LAP_TIME, expect.stringMatching(/^race-end-greeting\//), "race-end/second-place"]);
+    expect(heard()).toEqual([
+      ...LAP_TIME,
+      `names/${selectableDriverNames(getAudioAssetsManifest())[0]}`,
+      "race-end/second-place",
+    ]);
   });
 
   it("both buttons leave the live view while the first line is still playing, so the second is still waiting at the exit", () => {

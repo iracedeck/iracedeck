@@ -16,10 +16,11 @@
  * bundled script's shape (fires {@link RACE_START_DELAY_MS} after
  * `session.changed`):
  *   [radio open]
- *   "Time to race, <Name>."                        {{raceStart.greeting}} — optional
+ *   "Time to race."                                required
+ *   "<Name>,"                                      {{driver.name}} — optional
  *   ── position clause, optional, `raceStart.gridPosition` case ──
- *     pole                 "Starting from pole. Well done."
- *     composed             "Qualifying put us to," + {{raceStart.position}}
+ *     pole                 "we're starting from pole, well done."
+ *     composed             "qualifying put us to" + {{raceStart.position}}
  *     none                 (clause skipped entirely)
  *   ──
  *   "Track temperature is" <N degrees>             optional clause (session-start intros)
@@ -29,7 +30,7 @@
  *   [radio close]
  *
  * Every optional clause is a whole clause (the #1064 spec's second rule): the
- * brief without the greeting, without the grid position, or without a
+ * brief without the name, without the grid position, or without a
  * temperature reading is shorter and still true, so a voice lacking a name
  * clip, a position clip or a temperature clip skips that clause and speaks the
  * rest. The grid position is a `case` inside the optional clause rather than
@@ -41,11 +42,11 @@
  * `where:` returns false in race sessions, so race entries are spoken
  * exclusively by this contract. Practice and qualifying are unchanged.
  *
- * The greeting is a single per-name clip ("Time to race, Niklas.") rather than
- * a composed "Time to race," + bare-name pair. Composition produced awkward
- * prosody — the prefix ended with a sentence terminator and the bare name
- * read as a fresh utterance instead of a continuation. Per-name clips speak
- * naturally at the cost of one clip per supported name.
+ * The name is a clip of its own that starts the sentence after the opener
+ * ("Time to race. Niklas, qualifying put us to…", #2178). A name composed INTO
+ * a sentence ("Time to race, Niklas.") sounded wrong however it was recorded,
+ * so the wording moves around the name. A pack that records whole greetings
+ * per name still speaks them through `raceStart.greeting`.
  *
  * Snapshot-at-fire-time (session-start pattern, issue #542): every dynamic clip
  * is a `{{var}}` backed by a resolver that reads the snapshot closure at fire
@@ -632,10 +633,8 @@ export function registerRaceStartVocabulary(
   getSetupWarningMismatch: SetupWarningResolver = () => false,
   getLivePosition: LivePositionResolver = () => null,
 ): void {
-  // Single per-name greeting clip — "Time to race, <Name>." recorded as one
-  // sentence rather than composed from a "Time to race," prefix + a bare name
-  // clip. Composition produced awkward prosody (sentence terminator + opening
-  // intonation on the bare name); per-name clips speak naturally.
+  // For packs that record one whole greeting per name; the first-party voices
+  // say `driver.name` since #2178.
   engine.defineVar(
     "raceStart.greeting",
     () => {
@@ -647,7 +646,7 @@ export function registerRaceStartVocabulary(
 
       return driverNameRef(engine, RACE_START_GREETING_GROUP, name);
     },
-    'The race-start greeting with the driver\'s name — "time to race, <name>" as one clip per name the voice recorded (the generic driver clip when no name is picked). Draws from the race-start-greeting clip group; a name the voice lacks resolves to nothing, so keep it optional.',
+    'The race-start greeting with the driver\'s name — "time to race, <name>" as one clip per name the voice recorded (the generic driver clip when no name is picked). Draws from the race-start-greeting clip group; a name the voice lacks resolves to nothing, so keep it optional. The older way, one whole greeting per name: a new script says driver.name instead.',
   );
 
   engine.defineVar(
@@ -1004,12 +1003,12 @@ export const SCENARIO_ID_TO_RACE_START_ID: Record<(typeof RACE_START_SCENARIO_ID
 
 /**
  * The clip sources the race-start script draws from directly — the pools it
- * addresses as `pool:<group>/<base>` rather than through a var: the two
- * position-clause lines under `race-start`, the three conditions intros and
+ * addresses as `pool:<group>/<base>` rather than through a var: the opener and
+ * the two position-clause lines under `race-start`, the three conditions intros and
  * the conditions-still-unknown line it borrows from `session-start` (issue
  * #568 reuses the session-start clips; #1284 added the unknown line), and the
  * setup nudge under `setup-warning`. The value-driven clips (the
- * greeting, the numbers, the wetness) are the vars', whose
+ * name, the numbers, the wetness) are the vars', whose
  * descriptions name their groups. The completeness tests read this list:
  * the bundled voice must ship at least one clip for each, and the bundled
  * script must reference exactly this set. A `(group, base)` a script
@@ -1023,6 +1022,7 @@ export const SCENARIO_ID_TO_RACE_START_ID: Record<(typeof RACE_START_SCENARIO_ID
  * `positionReadout.number`'s.
  */
 export const RACE_START_CLIP_SOURCES: readonly { group: string; base: string }[] = [
+  { group: "race-start", base: "time-to-race" },
   { group: "race-start", base: "starting-from-pole" },
   { group: "race-start", base: "qualifying-put-us-to" },
   { group: "session-start", base: "track-temp-intro" },

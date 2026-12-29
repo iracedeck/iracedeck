@@ -167,9 +167,9 @@ export function buildPitCrewDeps(
       // rest of the brief is not about the name (#1284).
       return { ...conditions, driverName: driverName ?? "driver" };
     },
-    getOvertakeDriverName: () => resolveActiveDriverName(voice.driverNames, "driver"),
+    getDriverName: () => resolveActiveDriverName(voice.driverNames, "driver"),
     // The driver's live place from the neutral state (#2142), which the
-    // Position key reads as well.
+    // Position key shows too while the driver races.
     getLivePosition: () => livePositionOf(sim.state.current()?.race ?? null),
     getOvertakeGate: getOvertakeGate,
     getSetupWarningMismatch: (kind) => evaluateSetupWarning(kind, getGlobalSettings(), sim.getDriverSetupName()),

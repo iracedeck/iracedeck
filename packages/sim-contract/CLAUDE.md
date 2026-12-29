@@ -1,11 +1,12 @@
 # @iracedeck/sim-contract
 
-What the deck and a sim agree on (#714): a button says what the driver wants and shows what the sim reports, and knows neither how it is sent nor where it was read. Design and the order the rest moves in: `docs/superpowers/specs/2026-12-28-issue-714-neutral-deck-contract.md`. No IO, and one runtime dependency, `@iracedeck/app-constants`, for the words both sides share (`RaceFlag`, `UnitSystem`).
+What the deck and a sim agree on (#714): a button says what the driver wants and shows what the sim reports, and knows neither how it is sent nor where it was read. Design and the order the rest moves in: `docs/superpowers/specs/2026-12-28-issue-714-neutral-deck-contract.md`. No IO, and one runtime dependency, `@iracedeck/app-constants`, for the words both sides share (`RaceFlag`, `UnitSystem`) and the text of a value.
 
 What is here:
 
 - **The state** (`state.ts`): `SimState`, in groups: `race`, `session`, `display`, `fuel`, `pit`, `car` and `replay`. A whole state of `null` is "no sim". The variable that holds it is called `ird` everywhere.
 - **What each single value is** (`state-fields.ts`): `STATE_FIELDS`, its kind, unit, decimals and one line of description.
+- **How a value reads** (`state-text.ts`): `stateValueText`, what a template shows for it, by its kind and in the driver's units (#2147), and `unitsOfField`, for whoever documents that.
 - **Where the state comes from** (`state-source.ts`): the `SimStateSource` every reader holds and `createSimStateSource`, the one implementation. A group is captured when the state is asked for, read when someone reads it, kept until the next change and frozen with every list and object in it, so a group nobody reads costs nothing. A state answers for its own moment however late it is read, and one asked for inside an event's handler is the tick under way's.
 - **What a driver can ask for** (`intents.ts`): `SIM_INTENTS`, one closed list of names, and `IntentValues`, the value each intent that has one goes with, such as a playback speed. `send` asks for a value exactly there. `SteppedIntent` names the ones that can take several steps at once, and `ReplayIntent` the ones that are carried out even when their key has left the screen; `SendOptionsFor` lets a caller pass `steps` and `isStillWanted` only where every sim acts on them.
 - **How a sim carries it out** (`commander.ts`): `SimRouteTable`, an answer (`api`, `binding`, `chat` or `none`) for every intent, and `SimCommander`, whose `send` says what came of it and never rejects. A command that takes a while, such as a jump, also has a **progress** per key or dial (`progressOf`, `onProgress`): one waiting, one under way, one given up or turned away. A sim whose `send` answers `waiting` also shows it there. The busy mark draws from that, never from `send`'s answer, which is there before the jump has landed.
@@ -16,10 +17,11 @@ The two ends are elsewhere. `deck-core` holds the installed source and commander
 
 ## Rules
 
-- **A field says its unit, its meaning and when it is not available.** Units are fixed: m/s, metres, litres, °C, seconds, shares as 0 to 1, and bearings in degrees clockwise from north; a setting without a unit is the number the car shows. Not available is `null`, never 0 or a sentinel.
+- **A field says its unit, its meaning and when it is not available.** Units are fixed: m/s, metres, litres, °C, seconds, rpm, shares as 0 to 1, and bearings in degrees clockwise from north; a setting without a unit is the number the car shows. Not available is `null`, never 0 or a sentinel.
 - **A field holds the final answer.** Which of the sim's sources counts in which phase is decided where the field is filled, never by a reader.
 - **A place in the order has two names** (decision 9). `race.positionOverall` / `positionClass` is the live order, for everything that compares the driver with another car. `race.standingOverall` / `standingClass` is what to show the driver: the grid before their first lap, the live order until their finish, then the result. A callout that reads the standing would compare a grid slot with a live rank.
-- **One field at a time, when a reader needs it.** No field without a reader, and never a sim's telemetry list under new names.
+- **Every single value is a template name** (#2147): `{{ird.<group>.<field>}}` shows it by itself, with nothing to register, and the website lists it. So a name is public once it has shipped: never rename or remove one, and never change what it means.
+- **One field at a time, when a reader needs it.** No field without a reader, a template that needs one included, and never a sim's telemetry list under new names.
 - **No iRacing name**, enum or bit field, in a field or an intent. An intent names what the driver wants, never how it is done. The lint rule over `SIM_NEUTRAL_PACKAGES` refuses an iRacing package.
 - **No two field paths differ only in case** (`state-fields.test.ts`).
 
@@ -27,9 +29,10 @@ The two ends are elsewhere. `deck-core` holds the installed source and commander
 
 1. The field in `state.ts`, documented, and its entry in `STATE_FIELDS`. A group comes with its first field.
 2. `null` for it in its group's factory in `testing.ts` (`carState()`, `raceState()` and so on).
-3. How iRacing fills it, in `sim-events-iracing`'s `state-groups.ts`, with a test for a value and for a missing one. A new group also needs its provider there, or in the package that owns the reading, handed to `createIracingStateSource`. Its `capture` only keeps references to values that are replaced and never changed, such as a tick's telemetry; the work goes in what it returns. A group that needs a value the tick works out needs that value replaced, not changed, and must be right for a handler that reads it in the middle of the tick.
+3. `pnpm generate:template-variables`, which adds it to the website's table. A new group needs its heading in `scripts/lib/template-variables-table.mjs`.
+4. How iRacing fills it, in `sim-events-iracing`'s `state-groups.ts`, with a test for a value and for a missing one. A new group also needs its provider there, or in the package that owns the reading, handed to `createIracingStateSource`. Its `capture` only keeps references to values that are replaced and never changed, such as a tick's telemetry; the work goes in what it returns. A group that needs a value the tick works out needs that value replaced, not changed, and must be right for a handler that reads it in the middle of the tick.
 
-The build fails until 1 to 3 agree.
+The build fails until 1, 2 and 4 agree, and a test until 3 is done.
 
 A group whose value can change with no update from the sim, as a replay's speed does at a press on a paused replay, brings a signal of its own. A program without the group's subject hands over an empty one (`NO_REPLAY`).
 
@@ -50,6 +53,7 @@ Setup Traction (`packages/iracing-actions/src/actions/setup-traction/`) is the e
    - `readSettings` parses the stored settings, and `needs` names the mode's commands, for the missing-binding warning, or a descriptor of its own (`keybind…` in `deck-core`) for a mode only this sim has. A need that depends on the car is read from what the key shows, its second argument.
    - `view(ird, settings, local)` returns the few plain values the image depends on, as they are shown: whole km/h, not the speed. Pure and synchronous, and it can't keep `ird`.
    - `draw(shown, settings, look)` makes the image from these and the plugin-wide settings.
+   - `texts(settings)`, optional and for keys, names the texts of the user's own the image shows, beside the title. `draw` gets them as its fourth argument with their templates filled in, and a value in one that changes draws the key again.
    - `onState`, optional, runs on every update that changes a value it read, for something that shows only for a moment.
 4. **Send with `sendIntent(intent, { origin: { contextId } })`**, `isRepeat` for a held key.
 5. **Take the state from the event's `ird`** (`WithSimState`), or from `simState()` in a timer or after an `await`. What the action remembers for a key, such as a preview, goes through `setViewLocal`; new settings clear it. Something that goes on without the key, such as a press still being worked on, is also the view's `startingLocal`, so the first image shows it. That image is drawn inside `super.onWillAppear`, before anything the action does after it.

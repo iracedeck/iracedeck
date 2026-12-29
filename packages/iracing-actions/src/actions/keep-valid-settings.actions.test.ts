@@ -375,7 +375,7 @@ const rows: Row[] = [
     make: () => {
       const a = new TelemetryDisplay();
 
-      return (raw) => a["parseSettings"](raw);
+      return (raw) => a["keyView"].readSettings(raw) as Record<string, unknown>;
     },
     mode: ["template", "{{self.car_number}}"], // no Mode: the template is what the key shows
     other: ["title", "HELLO"],

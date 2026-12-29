@@ -31,9 +31,9 @@ Actions marked "Available via SDK" use SDK commands directly and don't require k
 
 | Action | Default Shortcut | Available via SDK | iRacing Setting |
 |--------|-----------------|-------------------|-----------------|
-| Adjust Horizon (VanishY) | Shift+[ / Shift+] | No | Shift Horizon Up / Down |
-| Adjust Driver Height | Ctrl+[ / Ctrl+] | No | Increase / Decrease Driver Height |
-| Adjust Driver FOV | [ / ] | No | Increase / Decrease Driver FOV |
+| Adjust Horizon (VanishY) | Shift+] / Shift+[ | No | Shift Horizon Up / Down |
+| Adjust Driver Height | Ctrl+] / Ctrl+[ | No | Increase / Decrease Driver Height |
+| Adjust Driver FOV | ] / [ | No | Increase / Decrease Driver FOV |
 | Recenter VR View | ; | No | Recenter VR View |
 
 ### Interface
