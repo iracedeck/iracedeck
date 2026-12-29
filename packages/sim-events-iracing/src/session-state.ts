@@ -3,7 +3,6 @@ import { TrackWetness } from "@iracedeck/event-bus";
 import {
   IRSDK_UNLIMITED_LAPS,
   resolveActiveFlag,
-  resolveBindingLimit,
   resolveLapsRemaining,
   resolveShownTimeRemainingS,
   type TelemetryData,
@@ -13,7 +12,7 @@ import type { SessionState, TrackWetnessLevel } from "@iracedeck/sim-contract";
 import { resolveReportedTrackWetness } from "./diff/track-wetness.js";
 import { numberOrNull } from "./number-or-null.js";
 import { resolveSessionType } from "./session-type.js";
-import { raceBindingLimit, type RaceReadings, resolveLeaderLapTimeS } from "./translator.js";
+import { raceBindingLimit, type RaceReadings } from "./translator.js";
 
 const WETNESS_LEVELS: Readonly<Record<Exclude<TrackWetness, TrackWetness.Unknown>, TrackWetnessLevel>> = {
   [TrackWetness.Dry]: "dry",
@@ -63,7 +62,8 @@ function wetnessLevel(value: unknown): TrackWetnessLevel | null {
 /**
  * Which limit ends the session first. A race answers as its distance calls do
  * (`raceBindingLimit`), and by its laps until the leader has a racing lap to
- * tell the clock by.
+ * tell the clock by. Outside a race the laps stand: nobody leads there, and the
+ * car furthest along may well be on a slow lap that says nothing of the clock.
  *
  * A lap count at 0 has been reached, so it can't be what ends a session that
  * still has a clock: iRacing lets a driver go on after the counted laps of a
@@ -81,13 +81,7 @@ function endsOn(
 
   if (lapsRemaining === null || lapsRemaining === 0 || timeRemaining === 0) return "time";
 
-  if (isRace) return raceBindingLimit(telemetry, order) === "time" ? "time" : "laps";
-
-  const lapSeconds = resolveLeaderLapTimeS(telemetry, order);
-
-  return resolveBindingLimit(lapsRemaining, lapSeconds === null ? Infinity : timeRemaining / lapSeconds) === "time"
-    ? "time"
-    : "laps";
+  return isRace && raceBindingLimit(telemetry, order) === "time" ? "time" : "laps";
 }
 
 export function readSessionState(readings: RaceReadings | null): SessionState {

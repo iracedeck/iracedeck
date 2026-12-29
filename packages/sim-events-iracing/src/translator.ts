@@ -2818,12 +2818,7 @@ function resolvePlayerIsLeader(
  * unknown instead, which is what the fuel diff already handles by falling back
  * to the player's own validated average.
  *
- * The neutral state's `session.endsOn` converts the session clock into laps
- * through this same estimate (#1109), so neither it nor the fuel callouts
- * invent a second reading of the leader's pace. They can still reach
- * different verdicts about which limit binds, and deliberately so — each
- * divides by its own operands — but they do it from one measurement of the
- * leader. It stays pure: the caller supplies the canonical order
+ * It stays pure: the caller supplies the canonical order
  * (`@.claude/rules/race-positions.md`), which is what keeps this the project's
  * one leader-pace reading rather than a second source.
  */

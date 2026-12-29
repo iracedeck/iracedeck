@@ -155,6 +155,28 @@ describe("readRaceState", () => {
     expect(readRaceState(readings({ sessionInfo: sessionInfo({ type: "Practice" }) })).ratingChange).toBeNull();
   });
 
+  it("estimates again when a place, a class or the field changes, and not for another tick of the same", () => {
+    const info = sessionInfo();
+    const first = readRaceState(readings({ sessionInfo: info, order: [2, 1, 3] })).ratingChange;
+
+    expect(readRaceState(readings({ sessionInfo: info, order: [2, 1, 3] })).ratingChange).toBe(first);
+    expect(readRaceState(readings({ sessionInfo: info, order: [1, 2, 3] })).ratingChange).not.toBe(first);
+
+    const alone = readings({ sessionInfo: info, order: [2, 1, 3], tick: { CarIdxClass: [1, 2, 2] } });
+
+    expect(readRaceState(alone).ratingChange).not.toBe(first);
+    expect(readRaceState(readings({ sessionInfo: null, order: [2, 1, 3] })).ratingChange).toBeNull();
+  });
+
+  it("counts the cars again when iRacing sends a new session info", () => {
+    const info = sessionInfo();
+    const before = readRaceState(readings({ sessionInfo: info })).carsOverall;
+    const { DriverInfo } = info as { DriverInfo: { Drivers: object[] } };
+    const joined = { ...info, DriverInfo: { ...DriverInfo, Drivers: [...DriverInfo.Drivers, { CarIdx: 5 }] } };
+
+    expect(readRaceState(readings({ sessionInfo: joined })).carsOverall).toBe(before! + 1);
+  });
+
   it("is all null with no sim", () => {
     expect(new Set(Object.values(readRaceState(null)))).toEqual(new Set([null]));
   });

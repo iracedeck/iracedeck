@@ -49,13 +49,20 @@ describe("readSessionState", () => {
     ["a clock alone", { SessionTimeRemain: 600, ...NO_LAPS }, "time"],
     ["neither", { ...NO_LAPS, ...NO_CLOCK }, null],
     ["laps that end before the clock", { SessionLapsRemainEx: 5, SessionTimeRemain: 3000 }, "laps"],
-    ["a clock that ends before the laps", { SessionLapsRemainEx: 50, SessionTimeRemain: 600 }, "time"],
     ["laps used up and a clock still running", { SessionLapsRemainEx: 0, SessionTimeRemain: 600 }, "time"],
     ["laps used up and no clock", { SessionLapsRemainEx: 0, ...NO_CLOCK }, "laps"],
     ["a clock that has run out", { SessionLapsRemainEx: 5, SessionTimeRemain: -1 }, "time"],
   ] as const)("says what ends the session with %s", (_label, limits, expected) => {
     expect(read({ ...LEADER, ...limits }).endsOn).toBe(expected);
     expect(read({ ...LEADER, ...limits }, { type: "Lone Qualify" }).endsOn).toBe(expected);
+  });
+
+  it("compares the clock with the laps in a race only, since nobody leads outside one", () => {
+    const clockFirst = { ...LEADER, SessionLapsRemainEx: 50, SessionTimeRemain: 600 };
+
+    expect(read(clockFirst).endsOn).toBe("time");
+    expect(read(clockFirst, { type: "Lone Qualify" }).endsOn).toBe("laps");
+    expect(read(clockFirst, { type: "Practice" }).endsOn).toBe("laps");
   });
 
   it("goes by the laps until the leader has a lap time to tell the clock by", () => {
