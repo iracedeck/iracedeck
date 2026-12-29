@@ -2141,7 +2141,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   //   Qualifying + out-lap / post-pit lap → qualifying contract's `where:`
   //                                     returns false (no fire),
   //                                     incident contract fires with generic
-  //                                     "mind the kerbs" coaching.
+  //                                     track-limits coaching.
   //   Race / practice / unknown        → qualifying contract's `where:`
   //                                     returns false (sessionType mismatch),
   //                                     incident contract fires normally.
