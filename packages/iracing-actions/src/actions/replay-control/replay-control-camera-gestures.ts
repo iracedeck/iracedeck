@@ -4,7 +4,7 @@
  * the player's car on camera, the switch the keypad's Jump to My Car makes;
  * Focus on Leader, Incident and Most Exciting hand the pick to iRacing's
  * director, the one-shots Camera Controls' Focus keys and gestures send
- * (`sendFocusOn`, `shared/car-picks.ts`), which moved here with the car picks.
+ * (`sendFocusOn`, `deck-iracing/src/car-picks/car-picks.ts`), which moved here with the car picks.
  * A Focus gesture counts for Auto Group's director rule (#1656) as a key's
  * does: `CameraCommand` records the focus it sends, whichever action sends it.
  *
@@ -26,9 +26,14 @@
  * camera send to. None sends a replay command, so none passes an origin token
  * nor draws anything of #1437's.
  */
+import {
+  canAskFocusOn,
+  FOCUS_ON_SWITCH_NAMES,
+  type FocusOnTarget,
+  sendFocusOn,
+} from "@iracedeck/deck-iracing/car-picks";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 
-import { canAskFocusOn, FOCUS_ON_SWITCH_NAMES, type FocusOnTarget, sendFocusOn } from "../../shared/car-picks.js";
 import type { ReplayDialStepIo } from "./replay-control-dial-mode.js";
 
 /** What a gesture tells the waiter about its switch. */

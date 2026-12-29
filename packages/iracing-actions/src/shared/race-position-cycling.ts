@@ -18,9 +18,8 @@
  * world-presence filter: every ranked car is a target, frozen ranks of a
  * towed, finished or departed car included.
  */
+import { type CarCycleDirection, wrapIndex } from "@iracedeck/deck-iracing/car-picks";
 import { getCarNumberRawFromSessionInfo } from "@iracedeck/iracing-sdk";
-
-import { type CarCycleDirection, wrapIndex } from "./car-cycling.js";
 
 /**
  * Compute the target race position for a rotation. `order` is a per-car,

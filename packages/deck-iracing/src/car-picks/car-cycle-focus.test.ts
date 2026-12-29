@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SUB_CAMERA_BINDING_KEYS } from "../actions/camera-controls/sub-camera-bindings.js";
 import { CAR_CYCLE_BINDING_KEYS } from "./car-cycle-bindings.js";
 import { noteCameraKeyTap } from "./car-cycle-focus.js";
 
 const { noteCarKeyTapped } = vi.hoisted(() => ({ noteCarKeyTapped: vi.fn() }));
 
-vi.mock("@iracedeck/deck-iracing", () => ({
+vi.mock("../sdk-singleton.js", () => ({
   getCommands: () => ({ camera: { noteCarKeyTapped } }),
 }));
 
@@ -25,8 +24,8 @@ describe("noteCameraKeyTap (#1656)", () => {
   });
 
   it.each([
-    ["Next Sub Camera, which keeps the car", SUB_CAMERA_BINDING_KEYS.next],
-    ["Previous Sub Camera, which keeps the car", SUB_CAMERA_BINDING_KEYS.previous],
+    ["Next Sub Camera, which keeps the car", "cameraControlsNextSubCamera"],
+    ["Previous Sub Camera, which keeps the car", "cameraControlsPreviousSubCamera"],
     ["an unrelated key", "blackBoxLapTiming"],
     ["an empty key", ""],
   ])("leaves it for %s", (_name, key) => {

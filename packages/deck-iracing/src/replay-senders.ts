@@ -1,0 +1,81 @@
+/**
+ * The replay commands of iRacing's table (#714). What each one does is the
+ * replay engine's; here an intent is paired with it, and what came of the
+ * press put in the contract's words.
+ */
+import type { IntentSenders } from "@iracedeck/deck-core";
+import {
+  type LapPressResult,
+  pressJumpToFastestLap,
+  pressJumpToRaceStart,
+  pressReplayKey,
+  pressReplaySpeed,
+  type ReplayKeyCommand,
+  type ReplayKeyPress,
+  type ReplayPressResult,
+} from "@iracedeck/replay-engine";
+import type { SendOptions, SendOutcome } from "@iracedeck/sim-contract";
+
+import type { IRACING_ROUTES } from "./intent-routes.js";
+
+type Senders = IntentSenders<typeof IRACING_ROUTES>;
+
+/** What came of a press, in the contract's words. */
+export function outcomeOf(result: ReplayPressResult | LapPressResult): SendOutcome {
+  switch (result.kind) {
+    case "sent":
+      return result.ok ? "sent" : "not-sent";
+    case "started":
+      return "sent";
+    case "held":
+      return "waiting";
+    // Its jump back has gone out, and the command itself follows the landing.
+    case "taking-over":
+      return result.ok ? "waiting" : "not-sent";
+    case "ignored":
+      return "ignored";
+    case "not-sent":
+    case "refused":
+      return "not-sent";
+  }
+}
+
+function pressBy({ origin, steps }: SendOptions): ReplayKeyPress {
+  return { origin: origin.contextId, repeat: origin.isRepeat, steps };
+}
+
+const key =
+  (command: ReplayKeyCommand) =>
+  async (options: SendOptions): Promise<SendOutcome> =>
+    outcomeOf(await pressReplayKey(command, pressBy(options)));
+
+const fastestLap =
+  (target: "viewed-car" | "always-my-car") =>
+  ({ origin }: SendOptions): SendOutcome =>
+    outcomeOf(pressJumpToFastestLap({ origin: origin.contextId, target }));
+
+export const REPLAY_SENDERS = {
+  "replay.playPause": key("play-pause"),
+  "replay.playBackward": key("play-backward"),
+  "replay.stop": key("stop"),
+  "replay.fastForward": key("fast-forward"),
+  "replay.rewind": key("rewind"),
+  "replay.slowMotion": key("slow-motion"),
+  "replay.slowMotionRewind": key("slow-motion-rewind"),
+  "replay.frameForward": key("frame-forward"),
+  "replay.frameBackward": key("frame-backward"),
+  "replay.speedUp": key("speed-increase"),
+  "replay.speedDown": key("speed-decrease"),
+  "replay.setSpeed": (options) => outcomeOf(pressReplaySpeed(options.value, pressBy(options))),
+  "replay.nextSession": key("next-session"),
+  "replay.previousSession": key("prev-session"),
+  "replay.nextLap": key("next-lap"),
+  "replay.previousLap": key("prev-lap"),
+  "replay.nextIncident": key("next-incident"),
+  "replay.previousIncident": key("prev-incident"),
+  "replay.jumpToBeginning": key("jump-to-beginning"),
+  "replay.jumpToLive": key("jump-to-live"),
+  "replay.jumpToViewedCarsFastestLap": fastestLap("viewed-car"),
+  "replay.jumpToMyFastestLap": fastestLap("always-my-car"),
+  "replay.jumpToRaceStart": ({ origin }) => outcomeOf(pressJumpToRaceStart({ origin: origin.contextId })),
+} satisfies Pick<Senders, Extract<keyof Senders, `replay.${string}`>>;

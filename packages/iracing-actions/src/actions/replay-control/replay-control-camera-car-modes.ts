@@ -7,7 +7,7 @@
  *
  * - **The same targets as Camera Controls'**, shared rather than copied: Car #
  *   is the car-number step the Car # keys of both actions take
- *   (`carNumberStepTarget`, `shared/car-picks.ts`, #1806) — every car the
+ *   (`carNumberStepTarget`, `deck-iracing/src/car-picks/car-picks.ts`, #1806) — every car the
  *   session has had by car number, no pace car (#1281), a camera on no car
  *   entering the field at an end, nothing with no telemetry — and
  *   Position walks the race order (`computeRacePositionTarget` over the
@@ -72,11 +72,10 @@
  * (`labelClearsSideMarks`, 9.8 px against 10.2), so the spec's fallback
  * applies; the Mode options keep the full names.
  */
+import { type CarCycleDirection, carNumberStepTarget, computeCarNumberTarget } from "@iracedeck/deck-iracing/car-picks";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 
-import { type CarCycleDirection, computeCarNumberTarget } from "../../shared/car-cycling.js";
-import { carNumberStepTarget } from "../../shared/car-picks.js";
 import type { DialNeighbours } from "../../shared/dial-box.js";
 import {
   carNumberRawAtPosition,

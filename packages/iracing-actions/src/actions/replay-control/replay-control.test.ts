@@ -1,13 +1,7 @@
 import type { ReplayJumpPlayback } from "@iracedeck/app-constants";
-import {
-  assembleIcon,
-  busyMarkSvg,
-  requestProfileSwitch,
-  resolveIconColors,
-  resolveProfileNameForDevice,
-  resolveTitleSettings,
-} from "@iracedeck/deck-core";
+import { requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import type { PressShape } from "@iracedeck/deck-core";
+import { createIracingCommander } from "@iracedeck/deck-iracing";
 import {
   getAllCarNumbers,
   getCarNumberRawFromSessionInfo,
@@ -24,7 +18,6 @@ import {
   onReplaySpeedChanged,
   pressJumpToFastestLap,
   pressReplayCommand,
-  queueReplaySearch,
   rememberedSpeed,
   type ReplayGateNotice,
   type ReplaySettledOutcome,
@@ -40,6 +33,7 @@ import {
   _resetReplaySpeedState,
   cancelLapWalks,
   claimReplayCursor,
+  currentReplaySpeed,
   type FakeReplay,
   fakeReplay,
   FASTEST_LAP_WALK_OWNER,
@@ -65,139 +59,19 @@ import {
 import { getGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import {
-  canAskFocusOn,
-  pressFocusSelectCar,
-  resolveMyCar,
-  resolveSwitchCarNumberRaw,
-  sendCarNumber,
-  sendCarNumberStep,
-  sendFocusOn,
-  sendMyCar,
-  sendSwitchByCarNumber,
-  sendSwitchByPosition,
-} from "../../shared/car-picks.js";
 import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
+import { actionUnderTest, pressSettled, sendThrough } from "../../shared/commanding-action.test-support.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { pressFocusSelectCar } from "../../shared/focus-select-car.js";
 import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
 import { deviceProfileEntries } from "../../shared/profile-entries.js";
 import { engineOverDeck, replayControlScopeOn } from "../../shared/replay-engine-deck.test-support.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import type { ReplayControlDialHost } from "./replay-control-dial-surface.js";
-import {
-  calculateNeedleAngle,
-  formatSetSpeedLabel,
-  formatSpeedDisplay,
-  generateReplayControlSvg,
-  parseSpeedSetting,
-  ReplayControl,
-} from "./replay-control.js";
-import { replaySwitchTargetTemplateValues } from "./replay-switch-target-value.js";
+import { ReplayControl } from "./replay-control.js";
 
 // Mock all replay-control icon SVGs
-vi.mock("@iracedeck/icons/replay-control/play-pause.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">play-pause {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/stop.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">stop {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/fast-forward.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">fast-forward {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/rewind.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">rewind {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/slow-motion.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">slow-motion {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/slow-motion-rewind.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">slow-motion-rewind {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/frame-forward.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">frame-forward {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/frame-backward.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">frame-backward {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/speed-increase.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">speed-increase {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/speed-decrease.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">speed-decrease {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/set-speed.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">set-speed {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/speed-display.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">speed-display {{speedText}} {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/pause.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">pause-icon {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/play-backward.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">play-backward {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/next-session.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">next-session {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/prev-session.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">prev-session {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/next-lap.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">next-lap {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/prev-lap.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">prev-lap {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/next-incident.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">next-incident {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/prev-incident.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">prev-incident {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/jump-to-beginning.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">jump-to-beginning {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/jump-to-live.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">jump-to-live {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/jump-to-my-car.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">jump-to-my-car {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/jump-to-fastest-lap.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">jump-to-fastest-lap {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/next-car.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">next-car {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/prev-car.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">prev-car {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/next-car-number.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">next-car-number {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/prev-car-number.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">prev-car-number {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/focus-on-leader.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-on-leader {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/focus-on-incident.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-on-incident {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/focus-on-most-exciting.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-on-most-exciting {{mainLabel}} {{subLabel}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/switch-by-position.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">switch-by-position {{value}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/switch-by-car-number.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">switch-by-car-number {{value}}</svg>',
-}));
-vi.mock("@iracedeck/icons/replay-control/focus-select-car.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-select-car</svg>',
-}));
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/iracing-sdk")>();
@@ -210,24 +84,10 @@ vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
   };
 });
 
-// The shared car picks (#1806) as they are, each a spy over the real one: a
-// case sees the key and the dial host hand their switch to them.
-vi.mock("../../shared/car-picks.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+vi.mock("../../shared/focus-select-car.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/focus-select-car.js")>();
 
-  return {
-    ...actual,
-    resolveMyCar: vi.fn(actual.resolveMyCar),
-    sendMyCar: vi.fn(actual.sendMyCar),
-    sendCarNumberStep: vi.fn(actual.sendCarNumberStep),
-    sendCarNumber: vi.fn(actual.sendCarNumber),
-    canAskFocusOn: vi.fn(actual.canAskFocusOn),
-    sendFocusOn: vi.fn(actual.sendFocusOn),
-    sendSwitchByPosition: vi.fn(actual.sendSwitchByPosition),
-    resolveSwitchCarNumberRaw: vi.fn(actual.resolveSwitchCarNumberRaw),
-    sendSwitchByCarNumber: vi.fn(actual.sendSwitchByCarNumber),
-    pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar),
-  };
+  return { ...actual, pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar) };
 });
 
 // The dial surface has its own suite (`replay-control-dial-surface.test.ts`);
@@ -309,8 +169,10 @@ vi.mock("@iracedeck/replay-engine", async (importOriginal) => {
   return { ...actual, pressJumpToFastestLap: vi.fn(actual.pressJumpToFastestLap) };
 });
 
-vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
+// The SDK accessors in their own module, where the action and the shared car picks both read them.
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getController: () => actionUnderTest().sdkController,
   getCommands: vi.fn(() => ({
     replay: {
       play: vi.fn(() => true),
@@ -340,29 +202,18 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
 }));
 
 vi.mock("@iracedeck/deck-core", async () => ({
+  BUSY_MARK_FRAMES: 8,
+  createRoutedCommander: (await import("@iracedeck/deck-core/testing")).createRoutedCommander,
   // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
   CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
   // Focus Select Car's profile switch (#1806), as Camera Controls' test mocks it.
   requestProfileSwitch: vi.fn(async () => true),
   resolveProfileNameForDevice: vi.fn((name: string) => `${name} XL`),
-  // The Switch by keys' value text (#1806) escapes what it draws.
-  escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
-  CommonSettings: {
-    extend: (_fields: unknown) => {
-      const schema = {
-        parse: (data: Record<string, unknown>) => ({ ...data }),
-        safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-      };
-
-      return schema;
-    },
-    parse: (data: Record<string, unknown>) => ({ ...data }),
-    safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-  },
+  CommonSettings: (await import("@iracedeck/deck-core/testing")).CommonSettings,
   // The base's settings half is the REAL per-context record (#1761): Focus
   // Select Car's profile list is written through it (#1806).
   ConnectionStateAwareAction: class MockConnectionStateAwareAction
-    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    extends (await import("../../shared/commanding-action.test-support.js")).CommandingActionBase
   {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
@@ -387,75 +238,8 @@ vi.mock("@iracedeck/deck-core", async () => ({
     setRegenerateCallback = vi.fn();
     updateKeyImage = vi.fn();
     isBindingMissing = vi.fn(() => false);
-    tapBinding = vi.fn().mockResolvedValue(undefined);
+    tapBinding = vi.fn().mockResolvedValue(true);
   },
-  applyGraphicTransform: vi.fn((_content: string) => _content),
-  computeGraphicArea: vi.fn(() => ({ x: 8, y: 8, width: 128, height: 128 })),
-  generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
-  getGlobalBorderSettings: vi.fn(() => ({})),
-  getGlobalGraphicSettings: vi.fn(() => ({})),
-  LogLevel: { Info: 2 },
-  parseSvgViewBox: vi.fn(() => undefined),
-  getGlobalTitleSettings: vi.fn(() => ({})),
-  resolveBorderSettings: vi.fn((_svg: unknown, _global: unknown, _overrides?: unknown, _stateColor?: string) => ({
-    enabled: false,
-    borderWidth: 7,
-    borderColor: "#00aaff",
-    glowEnabled: true,
-    glowWidth: 18,
-  })),
-  resolveGraphicSettings: vi.fn(() => ({ scale: 1 })),
-  resolveTitleSettings: vi.fn((_svg: unknown, _global: unknown, _overrides: unknown, defaultTitle?: string) => ({
-    showTitle: true,
-    showGraphics: true,
-    titleText: defaultTitle ?? "",
-    bold: true,
-    fontSize: 18,
-    position: "bottom" as const,
-    customPosition: 0,
-  })),
-  assembleIcon: vi.fn(
-    ({
-      graphicSvg,
-      title,
-      busy: mark,
-    }: {
-      graphicSvg: string;
-      colors: unknown;
-      title: { titleText: string };
-      busy?: { kind: string; step?: number };
-    }) => {
-      const busyText = mark ? `[busy:${mark.kind}${mark.step === undefined ? "" : `:${mark.step}`}]` : "";
-      const encoded = encodeURIComponent(`<svg>${graphicSvg}${busyText}${title?.titleText ?? ""}</svg>`);
-
-      return `data:image/svg+xml,${encoded}`;
-    },
-  ),
-  BUSY_MARK_FRAMES: 8,
-  busyMarkSvg: vi.fn(
-    (mark: { kind: string; step?: number }, _area: unknown, color: string) =>
-      `<busy-mark ${mark.kind}${mark.step === undefined ? "" : `:${mark.step}`} ${color}/>`,
-  ),
-  extractGraphicContent: vi.fn((svg: string) =>
-    svg
-      .replace(/<svg[^>]*>/, "")
-      .replace(/<\/svg>\s*$/, "")
-      .replace(/<desc>[\s\S]*?<\/desc>/, "")
-      .trim(),
-  ),
-  generateTitleText: vi.fn(() => ""),
-  ICON_BASE_TEMPLATE: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144"><rect x="0" y="0" width="144" height="144" fill="{{backgroundColor}}"/>{{graphicContent}}{{titleContent}}</svg>`,
-  resolveIconColors: vi.fn((_svg, _global, _overrides) => ({})),
-  renderIconTemplate: vi.fn((template: string, data: Record<string, string>) => {
-    let result = template;
-
-    for (const [key, value] of Object.entries(data)) {
-      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, "g"), value);
-    }
-
-    return result;
-  }),
-  svgToDataUri: vi.fn((svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`),
 }));
 
 vi.mock("@iracedeck/replay-store", () => ({
@@ -488,6 +272,7 @@ const engineSettings = {
 const { configureEngine, resetEngine } = engineOverDeck({ settings: engineSettings });
 
 configureEngine();
+sendThrough(createIracingCommander);
 
 /**
  * The engine reading `action`'s mocked controller, and logging its lap
@@ -517,20 +302,6 @@ function readingAt(action: ReplayControl, speed: number, slowMotion = false): vo
   } as TelemetryData);
 }
 
-/** The speed the keys show and step from: the engine's one record of it (#1467). */
-function shownSpeed(action: ReplayControl): { speed: number; slowMotion: boolean } {
-  return action["getCurrentSpeed"]();
-}
-
-/**
- * Ends the synchronous turn (#1467): the action reads telemetry once per turn
- * and shares that reading with every draw in it, so a reading a test changes
- * shows from the next turn, as a new reading does in the plugin.
- */
-function laterTurn(): Promise<void> {
-  return Promise.resolve();
-}
-
 /** Every speed the engine recorded as sent in the running test, in order (#1467): what the keys then show. */
 const sentSpeeds: Array<{ speed: number; slowMotion: boolean }> = [];
 
@@ -550,424 +321,6 @@ describe("ReplayControl", () => {
     // And ends with nothing under way: a test on real timers that leaves the
     // gate polling would otherwise have its timer fire in a later test.
     resetEngine();
-  });
-
-  describe("parseSpeedSetting", () => {
-    it("should parse normal speed values", () => {
-      expect(parseSpeedSetting("1")).toEqual({ speed: 1, slowMotion: false });
-      expect(parseSpeedSetting("8")).toEqual({ speed: 8, slowMotion: false });
-      expect(parseSpeedSetting("16")).toEqual({ speed: 16, slowMotion: false });
-    });
-
-    it("should parse slow-motion speed values", () => {
-      expect(parseSpeedSetting("s2")).toEqual({ speed: 2, slowMotion: true });
-      expect(parseSpeedSetting("s8")).toEqual({ speed: 8, slowMotion: true });
-      expect(parseSpeedSetting("s16")).toEqual({ speed: 16, slowMotion: true });
-    });
-
-    it("should clamp normal speeds to valid range", () => {
-      expect(parseSpeedSetting("0")).toEqual({ speed: 1, slowMotion: false });
-      expect(parseSpeedSetting("20")).toEqual({ speed: 16, slowMotion: false });
-    });
-
-    it("should clamp slow-motion speeds to valid range", () => {
-      expect(parseSpeedSetting("s1")).toEqual({ speed: 2, slowMotion: true });
-      expect(parseSpeedSetting("s20")).toEqual({ speed: 16, slowMotion: true });
-    });
-
-    it("should handle invalid input gracefully", () => {
-      expect(parseSpeedSetting("abc")).toEqual({ speed: 1, slowMotion: false });
-      expect(parseSpeedSetting("sabc")).toEqual({ speed: 2, slowMotion: true });
-    });
-  });
-
-  describe("formatSpeedDisplay", () => {
-    it("should format paused state", () => {
-      expect(formatSpeedDisplay(0, false)).toBe("PAUSED");
-    });
-
-    it("should format normal forward speeds", () => {
-      expect(formatSpeedDisplay(1, false)).toBe("1x");
-      expect(formatSpeedDisplay(4, false)).toBe("4x");
-      expect(formatSpeedDisplay(16, false)).toBe("16x");
-    });
-
-    it("should format rewind speeds", () => {
-      expect(formatSpeedDisplay(-2, false)).toBe("-2x");
-      expect(formatSpeedDisplay(-16, false)).toBe("-16x");
-    });
-
-    it("should format slow-motion speeds", () => {
-      expect(formatSpeedDisplay(2, true)).toBe("1/2x");
-      expect(formatSpeedDisplay(4, true)).toBe("1/4x");
-      expect(formatSpeedDisplay(16, true)).toBe("1/16x");
-    });
-
-    it("should format reverse slow-motion speeds", () => {
-      expect(formatSpeedDisplay(-2, true)).toBe("-1/2x");
-      expect(formatSpeedDisplay(-4, true)).toBe("-1/4x");
-      expect(formatSpeedDisplay(-16, true)).toBe("-1/16x");
-    });
-  });
-
-  describe("formatSetSpeedLabel", () => {
-    it("should format normal speed settings", () => {
-      expect(formatSetSpeedLabel("1")).toBe("1x");
-      expect(formatSetSpeedLabel("8")).toBe("8x");
-    });
-
-    it("should format slow-motion speed settings", () => {
-      expect(formatSetSpeedLabel("s2")).toBe("1/2x");
-      expect(formatSetSpeedLabel("s16")).toBe("1/16x");
-    });
-  });
-
-  describe("calculateNeedleAngle", () => {
-    it("should return -90 for slowest speed (1/16x)", () => {
-      expect(calculateNeedleAngle("s16")).toBe(-90);
-    });
-
-    it("should return 0 for normal speed (1x)", () => {
-      expect(calculateNeedleAngle("1")).toBe(0);
-    });
-
-    it("should return 90 for fastest speed (16x)", () => {
-      expect(calculateNeedleAngle("16")).toBe(90);
-    });
-
-    it("should return -6 for 1/2x slow-mo", () => {
-      expect(calculateNeedleAngle("s2")).toBe(-6);
-    });
-
-    it("should return 6 for 2x", () => {
-      expect(calculateNeedleAngle("2")).toBe(6);
-    });
-
-    it("should return 48 for 9x (midpoint of fast range)", () => {
-      expect(calculateNeedleAngle("9")).toBeCloseTo(48, 0);
-    });
-  });
-
-  describe("generateReplayControlSvg", () => {
-    const ALL_MODES = [
-      "play-pause",
-      "play-backward",
-      "stop",
-      "fast-forward",
-      "rewind",
-      "slow-motion",
-      "slow-motion-rewind",
-      "frame-forward",
-      "frame-backward",
-      "speed-increase",
-      "speed-decrease",
-      "set-speed",
-      "speed-display",
-      "next-session",
-      "prev-session",
-      "next-lap",
-      "prev-lap",
-      "next-incident",
-      "prev-incident",
-      "jump-to-beginning",
-      "jump-to-live",
-      "jump-to-my-car",
-      "jump-to-fastest-lap",
-      "jump-to-race-start",
-      "next-car",
-      "prev-car",
-      "next-car-number",
-      "prev-car-number",
-      "focus-on-leader",
-      "focus-on-incident",
-      "focus-on-most-exciting",
-      "switch-by-position",
-      "switch-by-car-number",
-    ] as const;
-
-    it.each(ALL_MODES)("should generate a valid data URI for %s", (mode) => {
-      const result = generateReplayControlSvg({ mode });
-
-      expect(result).toContain("data:image/svg+xml");
-    });
-
-    it("should produce different icons for different modes", () => {
-      const results = ALL_MODES.map((mode) => generateReplayControlSvg({ mode }));
-
-      const uniqueResults = new Set(results);
-      expect(uniqueResults.size).toBe(ALL_MODES.length);
-    });
-
-    it.each([
-      ["focus-on-leader", "FOCUS\nLEADER"],
-      ["focus-on-incident", "FOCUS\nINCIDENT"],
-      ["focus-on-most-exciting", "MOST\nEXCITING"],
-      ["switch-by-position", "SWITCH\nTO POS"],
-      ["switch-by-car-number", "SWITCH\nTO CAR"],
-    ] as const)("titles the car pick %s as its icon's <desc> does (#1806)", (mode, titleText) => {
-      expect(decodeURIComponent(generateReplayControlSvg({ mode }))).toContain(titleText);
-    });
-
-    it.each([
-      ["switch-by-position", { position: 3 }],
-      ["switch-by-car-number", { carNumber: "007" }],
-    ] as const)("draws %s's stored target in its artwork (#1806)", (mode, target) => {
-      vi.mocked(assembleIcon).mockClear();
-      generateReplayControlSvg({ mode, ...target });
-
-      const values = replaySwitchTargetTemplateValues(mode, target);
-
-      expect(values).toBeDefined();
-      expect(vi.mocked(assembleIcon).mock.calls[0][0].templateValues).toEqual(values);
-    });
-
-    it("passes no template values for a mode that draws no setting", () => {
-      vi.mocked(assembleIcon).mockClear();
-      generateReplayControlSvg({ mode: "focus-on-leader", position: 3, carNumber: "42" });
-
-      expect(vi.mocked(assembleIcon).mock.calls[0][0].templateValues).toBeUndefined();
-    });
-
-    // Transport labels
-    it("should include PLAY / PAUSE label for play-pause mode", () => {
-      const result = generateReplayControlSvg({ mode: "play-pause" });
-
-      expect(decodeURIComponent(result)).toContain("PLAY / PAUSE");
-    });
-
-    it("should include PLAY BACKW label for play-backward mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "play-backward" }));
-
-      expect(decoded).toContain("PLAY BACKW");
-    });
-
-    it("should show PLAY BACKW label and pause icon for play-backward when isPlaying is true", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "play-backward" }, true));
-
-      expect(decoded).toContain("PLAY BACKW");
-      expect(decoded).toContain("pause-icon");
-    });
-
-    it("should show PLAY BACKW label for play-backward when isPlaying is false", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "play-backward" }, false));
-
-      expect(decoded).toContain("PLAY BACKW");
-    });
-
-    it("should include STOP label for stop mode", () => {
-      const result = generateReplayControlSvg({ mode: "stop" });
-
-      expect(decodeURIComponent(result)).toContain("STOP");
-    });
-
-    it("should include FORWARD and FAST labels for fast-forward mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "fast-forward" }));
-
-      expect(decoded).toContain("FORWARD");
-      expect(decoded).toContain("FAST");
-    });
-
-    it("should include REWIND label for rewind mode", () => {
-      const result = generateReplayControlSvg({ mode: "rewind" });
-
-      expect(decodeURIComponent(result)).toContain("REWIND");
-    });
-
-    it("should include MOTION and SLOW labels for slow-motion mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "slow-motion" }));
-
-      expect(decoded).toContain("MOTION");
-      expect(decoded).toContain("SLOW");
-    });
-
-    it("should include REWIND and SLOW labels for slow-motion-rewind mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "slow-motion-rewind" }));
-
-      expect(decoded).toContain("REWIND");
-      expect(decoded).toContain("SLOW");
-    });
-
-    it("should include FRAME FWD label for frame-forward mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "frame-forward" }));
-
-      expect(decoded).toContain("FRAME FWD");
-    });
-
-    it("should include FRAME BACK label for frame-backward mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "frame-backward" }));
-
-      expect(decoded).toContain("FRAME BACK");
-    });
-
-    // Speed labels
-    it("should include FASTER and REPLAY labels for speed-increase mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "speed-increase" }));
-
-      expect(decoded).toContain("FASTER");
-      expect(decoded).toContain("REPLAY");
-    });
-
-    it("should include SLOWER and REPLAY labels for speed-decrease mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "speed-decrease" }));
-
-      expect(decoded).toContain("SLOWER");
-      expect(decoded).toContain("REPLAY");
-    });
-
-    // Set speed labels
-    it("should show configured speed label for set-speed mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "set-speed", speed: "4" }));
-
-      expect(decoded).toContain("4x");
-      expect(decoded).not.toContain("SET SPEED");
-    });
-
-    it("should show slow-motion speed label for set-speed mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "set-speed", speed: "s4" }));
-
-      expect(decoded).toContain("1/4x");
-      expect(decoded).not.toContain("SET SPEED");
-    });
-
-    it("should use dynamic title matching speed for set-speed mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "set-speed", speed: "1" }));
-
-      expect(decoded).toContain("1x");
-      expect(decoded).not.toContain("SET SPEED");
-    });
-
-    // Speed display labels
-    it("should show current speed for speed-display mode when playing", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "speed-display" }, true, 4, false));
-
-      expect(decoded).toContain("4x");
-    });
-
-    it("should show PAUSED for speed-display mode when not playing", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "speed-display" }, false, 0, false));
-
-      expect(decoded).toContain("PAUSED");
-    });
-
-    it("should show slow-motion speed for speed-display mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "speed-display" }, true, 4, true));
-
-      expect(decoded).toContain("1/4x");
-    });
-
-    // Navigation labels
-    it("should include NEXT and SESSION labels for next-session mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "next-session" }));
-
-      expect(decoded).toContain("NEXT");
-      expect(decoded).toContain("SESSION");
-    });
-
-    it("should include PREVIOUS and SESSION labels for prev-session mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "prev-session" }));
-
-      expect(decoded).toContain("PREVIOUS");
-      expect(decoded).toContain("SESSION");
-    });
-
-    it("should include LAP and NEXT labels for next-lap mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "next-lap" }));
-
-      expect(decoded).toContain("NEXT");
-      expect(decoded).toContain("LAP");
-    });
-
-    it("should include LAP and PREVIOUS labels for prev-lap mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "prev-lap" }));
-
-      expect(decoded).toContain("PREVIOUS");
-      expect(decoded).toContain("LAP");
-    });
-
-    it("should include NEXT and INCIDENT labels for next-incident mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "next-incident" }));
-
-      expect(decoded).toContain("NEXT");
-      expect(decoded).toContain("INCIDENT");
-    });
-
-    it("should include PREVIOUS and INCIDENT labels for prev-incident mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "prev-incident" }));
-
-      expect(decoded).toContain("PREVIOUS");
-      expect(decoded).toContain("INCIDENT");
-    });
-
-    it("should include BEGINNING and JUMP TO labels for jump-to-beginning mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "jump-to-beginning" }));
-
-      expect(decoded).toContain("BEGINNING");
-      expect(decoded).toContain("JUMP TO");
-    });
-
-    it("should include LIVE and JUMP TO labels for jump-to-live mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "jump-to-live" }));
-
-      expect(decoded).toContain("LIVE");
-      expect(decoded).toContain("JUMP TO");
-    });
-
-    // Camera labels
-    it("should include MY CAR and JUMP TO labels for jump-to-my-car mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "jump-to-my-car" }));
-
-      expect(decoded).toContain("MY CAR");
-      expect(decoded).toContain("JUMP TO");
-    });
-
-    it("should include FASTEST and LAP labels for jump-to-fastest-lap mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "jump-to-fastest-lap" }));
-
-      expect(decoded).toContain("FASTEST");
-      expect(decoded).toContain("LAP");
-    });
-
-    it("should include NEXT and CAR labels for next-car mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "next-car" }));
-
-      expect(decoded).toContain("NEXT");
-      expect(decoded).toContain("CAR");
-    });
-
-    it("should include PREVIOUS and CAR labels for prev-car mode", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "prev-car" }));
-
-      expect(decoded).toContain("PREVIOUS");
-      expect(decoded).toContain("CAR");
-    });
-
-    // Play/pause telemetry-aware label toggle
-    it("should show PLAY / PAUSE label and play icon when not playing", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "play-pause" }, false));
-
-      expect(decoded).toContain("PLAY / PAUSE");
-      expect(decoded).toContain("play-pause");
-    });
-
-    it("should show PLAY / PAUSE label and pause icon when playing", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "play-pause" }, true));
-
-      expect(decoded).toContain("PLAY / PAUSE");
-      expect(decoded).toContain("pause-icon");
-    });
-
-    it("should show PLAY / PAUSE label when isPlaying is undefined", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "play-pause" }));
-
-      expect(decoded).toContain("PLAY / PAUSE");
-    });
-
-    it("should not affect non-play-pause mode labels when isPlaying is true", () => {
-      const decoded = decodeURIComponent(generateReplayControlSvg({ mode: "stop" }, true));
-
-      expect(decoded).toContain("STOP");
-      expect(decoded).not.toContain("PAUSE");
-    });
   });
 
   describe("play/pause behavior", () => {
@@ -1005,16 +358,9 @@ describe("ReplayControl", () => {
     });
 
     describe("slow-motion telemetry (#1202)", () => {
-      function telemetryCallback(): (telemetry: TelemetryData | null) => void {
-        const calls = vi.mocked(action["sdkController"].subscribe).mock.calls;
-
-        return calls[calls.length - 1][1] as (telemetry: TelemetryData | null) => void;
-      }
-
-      /** A tick: the controller holds it as its current reading, then tells the subscriber. */
+      /** A tick: the reading the engine steps from. */
       function tick(telemetry: Partial<TelemetryData>): void {
         vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(telemetry as TelemetryData);
-        telemetryCallback()(telemetry as TelemetryData);
       }
 
       it("reads raw slow-motion N on appear as 1/(N+1)", async () => {
@@ -1025,24 +371,24 @@ describe("ReplayControl", () => {
 
         await action.onWillAppear(fakeEvent("ctx-1", { mode: "speed-display" }) as any);
 
-        expect(shownSpeed(action)).toEqual({ speed: 5, slowMotion: true });
+        expect(currentReplaySpeed()).toEqual({ speed: 5, slowMotion: true });
       });
 
       it("reads raw slow-motion N on each tick as 1/(N+1), keeping direction", async () => {
         await action.onWillAppear(fakeEvent("ctx-1", { mode: "speed-display" }) as any);
 
         tick({ ReplayPlaySpeed: -15, ReplayPlaySlowMotion: true });
-        expect(shownSpeed(action).speed).toBe(-16);
+        expect(currentReplaySpeed().speed).toBe(-16);
 
         tick({ ReplayPlaySpeed: 0, ReplayPlaySlowMotion: true });
-        expect(shownSpeed(action).speed).toBe(0);
+        expect(currentReplaySpeed().speed).toBe(0);
       });
 
       it("leaves normal speeds unchanged", async () => {
         await action.onWillAppear(fakeEvent("ctx-1", { mode: "speed-display" }) as any);
 
         tick({ ReplayPlaySpeed: 4, ReplayPlaySlowMotion: false });
-        expect(shownSpeed(action).speed).toBe(4);
+        expect(currentReplaySpeed().speed).toBe(4);
       });
 
       it("never decodes a tick with a slow-motion flag remembered from an earlier tick", async () => {
@@ -1051,7 +397,7 @@ describe("ReplayControl", () => {
 
         tick({ ReplayPlaySpeed: 4 });
 
-        expect(shownSpeed(action)).toEqual({ speed: 4, slowMotion: false });
+        expect(currentReplaySpeed()).toEqual({ speed: 4, slowMotion: false });
       });
 
       it("steps from the real speed: 1/5x in iRacing decreases to 1/6x", async () => {
@@ -1093,7 +439,7 @@ describe("ReplayControl", () => {
         await action.onKeyDown(fakeEvent("ctx-1", { mode: "play-pause" }) as any);
 
         expect(mockReplay.pause).toHaveBeenCalled();
-        expect(shownSpeed(action).speed).toBe(0);
+        expect(currentReplaySpeed().speed).toBe(0);
       });
 
       it("should play at 1x when paused", async () => {
@@ -1102,7 +448,7 @@ describe("ReplayControl", () => {
         await action.onKeyDown(fakeEvent("ctx-1", { mode: "play-pause" }) as any);
 
         expect(mockReplay.play).toHaveBeenCalled();
-        expect(shownSpeed(action).speed).toBe(1);
+        expect(currentReplaySpeed().speed).toBe(1);
       });
 
       it("should pause when playing backward (not mirror)", async () => {
@@ -1113,7 +459,7 @@ describe("ReplayControl", () => {
         expect(mockReplay.pause).toHaveBeenCalled();
         expect(mockReplay.play).not.toHaveBeenCalled();
         expect(mockReplay.setPlaySpeed).not.toHaveBeenCalled();
-        expect(shownSpeed(action).speed).toBe(0);
+        expect(currentReplaySpeed().speed).toBe(0);
       });
 
       it("should pause when in slow-motion (not mirror)", async () => {
@@ -1123,7 +469,7 @@ describe("ReplayControl", () => {
 
         expect(mockReplay.pause).toHaveBeenCalled();
         expect(mockReplay.setPlaySpeed).not.toHaveBeenCalled();
-        expect(shownSpeed(action).speed).toBe(0);
+        expect(currentReplaySpeed().speed).toBe(0);
       });
 
       it("should always play at 1x, never restore previous speed", async () => {
@@ -1135,7 +481,7 @@ describe("ReplayControl", () => {
         vi.clearAllMocks();
         await action.onKeyDown(fakeEvent("ctx-1", { mode: "play-pause" }) as any);
         expect(mockReplay.play).toHaveBeenCalled();
-        expect(shownSpeed(action).speed).toBe(1);
+        expect(currentReplaySpeed().speed).toBe(1);
       });
     });
 
@@ -1150,7 +496,7 @@ describe("ReplayControl", () => {
         await action.onKeyDown(fakeEvent("ctx-1", { mode: "play-backward" }) as any);
 
         expect(mockReplay.pause).toHaveBeenCalled();
-        expect(shownSpeed(action).speed).toBe(0);
+        expect(currentReplaySpeed().speed).toBe(0);
       });
 
       it("should play backward at -1x when paused", async () => {
@@ -1159,7 +505,7 @@ describe("ReplayControl", () => {
         await action.onKeyDown(fakeEvent("ctx-1", { mode: "play-backward" }) as any);
 
         expect(mockReplay.setPlaySpeed).toHaveBeenCalledWith(-1, false);
-        expect(shownSpeed(action).speed).toBe(-1);
+        expect(currentReplaySpeed().speed).toBe(-1);
       });
 
       it("should pause when playing forward (not switch to backward)", async () => {
@@ -1169,27 +515,7 @@ describe("ReplayControl", () => {
 
         expect(mockReplay.pause).toHaveBeenCalled();
         expect(mockReplay.setPlaySpeed).not.toHaveBeenCalled();
-        expect(shownSpeed(action).speed).toBe(0);
-      });
-    });
-
-    describe("cross-button display sync", () => {
-      it("should update play-pause display when play-backward is pressed", async () => {
-        // Both buttons visible on the same action instance
-        await action.onWillAppear(fakeEvent("pp-ctx", { mode: "play-pause" }) as any);
-        await action.onWillAppear(fakeEvent("pb-ctx", { mode: "play-backward" }) as any);
-
-        // Playing forward — both should show pause state
-        readingAt(action, 1);
-
-        // Press play-backward → pauses
-        await action.onKeyDown(fakeEvent("pb-ctx", { mode: "play-backward" }) as any);
-
-        // Both keys read the one speed: paused
-        expect(shownSpeed(action).speed).toBe(0);
-
-        // Both displays should have been re-rendered
-        expect(action["updateKeyImage"]).toHaveBeenCalled();
+        expect(currentReplaySpeed().speed).toBe(0);
       });
     });
 
@@ -1266,8 +592,8 @@ describe("ReplayControl", () => {
         await action.onKeyDown(fakeEvent("ctx-1", { mode: "slow-motion", stepRate: 3 }) as any);
 
         expect(mockReplay.setPlaySpeed).toHaveBeenCalledWith(2, true);
-        expect(shownSpeed(action).speed).toBe(2);
-        expect(shownSpeed(action).slowMotion).toBe(true);
+        expect(currentReplaySpeed().speed).toBe(2);
+        expect(currentReplaySpeed().slowMotion).toBe(true);
       });
 
       it("should jump to 1/2x on first slow-motion press from paused", async () => {
@@ -1324,8 +650,8 @@ describe("ReplayControl", () => {
         await action.onKeyDown(fakeEvent("ctx-1", { mode: "slow-motion-rewind", stepRate: 1 }) as any);
 
         expect(mockReplay.setPlaySpeed).toHaveBeenCalledWith(-2, true);
-        expect(shownSpeed(action).speed).toBe(-2);
-        expect(shownSpeed(action).slowMotion).toBe(true);
+        expect(currentReplaySpeed().speed).toBe(-2);
+        expect(currentReplaySpeed().slowMotion).toBe(true);
       });
 
       it("should jump to -1/2x on first slow-motion-rewind press from rewind", async () => {
@@ -1366,26 +692,24 @@ describe("ReplayControl", () => {
         await action.onWillAppear(fakeEvent("ctx-1", { mode: "play-pause" }) as any);
 
         readingAt(action, 4);
-        expect(shownSpeed(action).speed).toBe(4);
+        expect(currentReplaySpeed().speed).toBe(4);
 
         vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
-        await laterTurn();
 
-        expect(shownSpeed(action).speed).toBe(0);
-        expect(shownSpeed(action).slowMotion).toBe(false);
+        expect(currentReplaySpeed().speed).toBe(0);
+        expect(currentReplaySpeed().slowMotion).toBe(false);
       });
 
       it("should reset slow-motion flag on disconnect", async () => {
         await action.onWillAppear(fakeEvent("ctx-1", { mode: "play-pause" }) as any);
 
         readingAt(action, 2, true);
-        expect(shownSpeed(action).slowMotion).toBe(true);
+        expect(currentReplaySpeed().slowMotion).toBe(true);
 
         vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
-        await laterTurn();
 
-        expect(shownSpeed(action).speed).toBe(0);
-        expect(shownSpeed(action).slowMotion).toBe(false);
+        expect(currentReplaySpeed().speed).toBe(0);
+        expect(currentReplaySpeed().slowMotion).toBe(false);
       });
     });
   });
@@ -1433,20 +757,16 @@ describe("ReplayControl", () => {
     );
 
     it.each([
-      ["next-car", "replayControlNextCar", "Next car"],
-      ["prev-car", "replayControlPrevCar", "Previous car"],
-    ])(
-      "%s with its binding unset warns and sends nothing, so it ends no director focus (#1656)",
-      async (mode, key, label) => {
-        vi.mocked(action["isBindingMissing"]).mockImplementation((keys) => keys === key);
-        await action.onWillAppear(fakeEvent("ctx-1", { mode }) as any);
-        await action.onKeyDown(fakeEvent("ctx-1", { mode }) as any);
+      ["next-car", "replayControlNextCar"],
+      ["prev-car", "replayControlPrevCar"],
+    ])("%s with its binding unset sends nothing, so it ends no director focus (#1656)", async (mode, key) => {
+      vi.mocked(action["isBindingMissing"]).mockImplementation((keys) => keys === key);
+      await action.onWillAppear(fakeEvent("ctx-1", { mode }) as any);
+      await action.onKeyDown(fakeEvent("ctx-1", { mode }) as any);
 
-        expect(action["tapBinding"]).not.toHaveBeenCalled();
-        expect(cameraFocus.noteCarKeyTapped).not.toHaveBeenCalled();
-        expect(action["logger"].warn).toHaveBeenCalledWith(`${label} binding not configured — nothing sent`);
-      },
-    );
+      expect(action["tapBinding"]).not.toHaveBeenCalled();
+      expect(cameraFocus.noteCarKeyTapped).not.toHaveBeenCalled();
+    });
 
     it("a car binding cleared while the key's switch waited sends nothing and notes nothing (#1656)", async () => {
       await action.onWillAppear(fakeEvent("ctx-1", { mode: "next-car" }) as any);
@@ -1454,9 +774,6 @@ describe("ReplayControl", () => {
       vi.mocked(action["isBindingMissing"]).mockReturnValueOnce(false).mockReturnValue(true);
       await action.onKeyDown(fakeEvent("ctx-1", { mode: "next-car" }) as any);
 
-      expect(action["logger"].debug).toHaveBeenCalledWith(
-        "binding: replayControlNextCar, cleared while the switch waited",
-      );
       expect(action["tapBinding"]).not.toHaveBeenCalled();
       expect(cameraFocus.noteCarKeyTapped).not.toHaveBeenCalled();
     });
@@ -1613,24 +930,14 @@ describe("ReplayControl", () => {
     it.each([
       ["next-car-number", "next"],
       ["prev-car-number", "previous"],
-    ] as const)(
-      "%s hands its switch to the shared car-number step (#1806), reading as it goes out",
-      async (mode, direction) => {
-        await action.onKeyDown({
-          action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
-          payload: { settings: { mode } },
-        } as never);
+    ] as const)("%s steps to the car beside the one on camera", async (mode, direction) => {
+      await action.onKeyDown({
+        action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode } },
+      } as never);
 
-        expect(sendCarNumberStep).toHaveBeenCalledExactlyOnceWith(direction, expect.anything());
-
-        const reads = vi.mocked(sendCarNumberStep).mock.calls[0][1];
-
-        expect(reads.logger).toBe(action["logger"]);
-        expect(reads.telemetry()).toBe(TELEMETRY);
-        expect(reads.sessionInfo()).toEqual({});
-        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(direction === "next" ? 42 : 4, 0, 0);
-      },
-    );
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(direction === "next" ? 42 : 4, 0, 0);
+    });
 
     it.each([
       ["a negative CamCarIdx", -1],
@@ -1665,7 +972,6 @@ describe("ReplayControl", () => {
       } as never);
 
       // Refused at the press: nothing asked of the waiter.
-      expect(sendCarNumberStep).not.toHaveBeenCalled();
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
       expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("No telemetry"));
     });
@@ -1706,7 +1012,6 @@ describe("ReplayControl", () => {
         await done;
 
         expect(waitingSend).toHaveBeenCalledOnce();
-        expect(sendCarNumberStep).not.toHaveBeenCalled();
         expect(mockCamera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].warn).toHaveBeenCalledOnce();
       },
@@ -1746,13 +1051,11 @@ describe("ReplayControl", () => {
       } as never);
     }
 
-    it("hands its switch to the shared my-car send: DriverCarIdx's car, group and camera kept", async () => {
+    it("switches to the player's car: DriverCarIdx's car, group and camera kept", async () => {
       // Read twice: the press's check that there is a car, then the send's own resolve.
       vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42).mockReturnValueOnce(42);
       await press();
 
-      expect(sendMyCar).toHaveBeenCalledOnce();
-      expect(vi.mocked(sendMyCar).mock.calls[0][0].logger).toBe(action["logger"]);
       expect(getCarNumberRawFromSessionInfo).toHaveBeenCalledWith({ DriverInfo: { DriverCarIdx: 3 } }, 3);
       expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
     });
@@ -1769,7 +1072,6 @@ describe("ReplayControl", () => {
       action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
       await press();
 
-      expect(sendMyCar).not.toHaveBeenCalled();
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
       expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("No player's car"));
     });
@@ -1798,7 +1100,6 @@ describe("ReplayControl", () => {
       await done;
 
       expect(waitingSend).toHaveBeenCalledOnce();
-      expect(sendMyCar).not.toHaveBeenCalled();
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
     });
   });
@@ -1895,21 +1196,11 @@ describe("ReplayControl", () => {
         ["focus-on-leader", "focusOnLeader"],
         ["focus-on-incident", "focusOnIncident"],
         ["focus-on-most-exciting", "focusOnMostExciting"],
-      ] as const)(
-        "%s hands its switch to the shared focus send, as Camera Controls does: %s at the angle on screen",
-        async (mode, command) => {
-          await press({ mode });
+      ] as const)("%s sends what Camera Controls does: %s at the angle on screen", async (mode, command) => {
+        await press({ mode });
 
-          expect(canAskFocusOn).toHaveBeenCalledOnce();
-          expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith(mode, expect.anything());
-
-          const reads = vi.mocked(sendFocusOn).mock.calls[0][1];
-
-          expect(reads.logger).toBe(action["logger"]);
-          expect(reads.telemetry()).toBe(TELEMETRY);
-          expect(sent()).toEqual([[command, 4, 2]]);
-        },
-      );
+        expect(sent()).toEqual([[command, 4, 2]]);
+      });
 
       it.each(["focus-on-leader", "focus-on-incident", "focus-on-most-exciting"])(
         "%s sends nothing without telemetry at the press, and warns",
@@ -1917,7 +1208,6 @@ describe("ReplayControl", () => {
           action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
           await press({ mode });
 
-          expect(sendFocusOn).not.toHaveBeenCalled();
           expect(sent()).toEqual([]);
           expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
         },
@@ -1925,11 +1215,9 @@ describe("ReplayControl", () => {
     });
 
     describe("Switch by Position", () => {
-      it("hands its switch to the shared send: iRacing's own order, at the angle on screen", async () => {
+      it("switches in iRacing's own order, at the angle on screen", async () => {
         await press({ mode: "switch-by-position", position: 3 });
 
-        expect(sendSwitchByPosition).toHaveBeenCalledExactlyOnceWith(3, expect.anything());
-        expect(vi.mocked(sendSwitchByPosition).mock.calls[0][1].logger).toBe(action["logger"]);
         expect(sent()).toEqual([["switchPos", 3, 4, 2]]);
       });
 
@@ -1937,7 +1225,6 @@ describe("ReplayControl", () => {
         action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
         await press({ mode: "switch-by-position", position: 3 });
 
-        expect(sendSwitchByPosition).not.toHaveBeenCalled();
         expect(sent()).toEqual([]);
         expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
       });
@@ -1945,7 +1232,6 @@ describe("ReplayControl", () => {
       it("refuses a position above P32767 at the press, which iRacing's broadcast would wrap (#1840)", async () => {
         await press({ mode: "switch-by-position", position: 65_537 });
 
-        expect(sendSwitchByPosition).not.toHaveBeenCalled();
         expect(sent()).toEqual([]);
         expect(action["logger"].warn).toHaveBeenCalledWith(
           "Switch by position refused: P65537 is above P32767, the highest iRacing's camera broadcast carries",
@@ -1960,11 +1246,9 @@ describe("ReplayControl", () => {
     });
 
     describe("Switch by Car Number", () => {
-      it("resolves the stored number through the roster at the press and hands the shared send its raw number", async () => {
+      it("resolves the stored number through the roster and switches to its raw number", async () => {
         await press({ mode: "switch-by-car-number", carNumber: "07" });
 
-        expect(resolveSwitchCarNumberRaw).toHaveBeenCalledExactlyOnceWith(SESSION, "07");
-        expect(sendSwitchByCarNumber).toHaveBeenCalledExactlyOnceWith(2007, "07", expect.anything());
         expect(sent()).toEqual([["switchNum", 2007, 4, 2]]);
       });
 
@@ -1978,7 +1262,6 @@ describe("ReplayControl", () => {
         // A leading-zero number the roster does not list is never sent (#1353).
         await press({ mode: "switch-by-car-number", carNumber: "099" });
 
-        expect(sendSwitchByCarNumber).not.toHaveBeenCalled();
         expect(sent()).toEqual([]);
         expect(action["logger"].info).toHaveBeenCalledWith(
           "Switch by car number skipped: car number not found in session info",
@@ -1989,7 +1272,6 @@ describe("ReplayControl", () => {
         action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
         await press({ mode: "switch-by-car-number", carNumber: "7" });
 
-        expect(resolveSwitchCarNumberRaw).not.toHaveBeenCalled();
         expect(sent()).toEqual([]);
         expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
       });
@@ -2010,18 +1292,6 @@ describe("ReplayControl", () => {
       expect(getReplayGateRecord().search).toBeNull();
       expect(replaySent()).toEqual([]);
       expect(sent()).toHaveLength(1);
-    });
-
-    it("a Switch by key draws its stored target when it appears", async () => {
-      vi.mocked(assembleIcon).mockClear();
-      await action.onWillAppear({
-        action: { id: "ctx-1", isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
-        payload: { settings: { mode: "switch-by-car-number", carNumber: "42" } },
-      } as never);
-
-      expect(vi.mocked(assembleIcon).mock.calls.at(-1)?.[0].templateValues).toEqual(
-        replaySwitchTargetTemplateValues("switch-by-car-number", { carNumber: "42" }),
-      );
     });
 
     describe("Focus Select Car (#1806)", () => {
@@ -2160,18 +1430,6 @@ describe("ReplayControl", () => {
 
         expect(setSettings).not.toHaveBeenCalled();
       });
-
-      it("draws its own icon", async () => {
-        vi.mocked(assembleIcon).mockClear();
-        const { event } = keyContext();
-
-        await action.onWillAppear(event(FOCUS_SELECT));
-
-        const drawn = vi.mocked(assembleIcon).mock.calls.at(-1)?.[0];
-
-        expect(drawn?.graphicSvg).toContain("focus-select-car");
-        expect(drawn?.title.titleText).toBe("FOCUS\nPICK CAR");
-      });
     });
   });
 
@@ -2287,9 +1545,6 @@ describe("ReplayControl", () => {
           expect(host().canJumpToMyCar()).toBe(true);
           host().jumpToMyCar();
 
-          // The shared my-car pick (#1806): its check and its send, as the key's.
-          expect(resolveMyCar).toHaveBeenCalledWith({ DriverInfo: { DriverCarIdx: 3 } });
-          expect(sendMyCar).toHaveBeenCalledOnce();
           expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
           expect(claim.cancelledBy).toBeNull();
         },
@@ -2314,7 +1569,6 @@ describe("ReplayControl", () => {
         vi.mocked(getCommands).mockReturnValue({ replay: mockReplay, camera } as never);
 
         expect(host().switchToCarNumber(3042)).toBe(false);
-        expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(3042);
         expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(3042, 0, 0);
       });
 
@@ -2353,8 +1607,6 @@ describe("ReplayControl", () => {
 
         expect(dialSurface.willAppear).toHaveBeenCalledTimes(1);
         expect(dialSurface.willAppear).toHaveBeenCalledWith(ev.action, DIAL);
-        expect(action["activeContexts"].has("dial-1")).toBe(false);
-        expect(action["setKeyImage"]).not.toHaveBeenCalled();
         expect(ev.action.setTitle).not.toHaveBeenCalled();
       });
 
@@ -2371,8 +1623,6 @@ describe("ReplayControl", () => {
         await action.onWillAppear(keyEvent("key-1", { mode: "play-pause" }) as never);
 
         expect(dialSurface.willAppear).not.toHaveBeenCalled();
-        expect(action["activeContexts"].has("key-1")).toBe(true);
-        expect(action["setKeyImage"]).toHaveBeenCalledTimes(1);
       });
 
       it("a dial's new settings go to the surface, never onto the key path", async () => {
@@ -2383,8 +1633,6 @@ describe("ReplayControl", () => {
         await action.onDidReceiveSettings(ev as never);
 
         expect(dialSurface.didReceiveSettings).toHaveBeenCalledWith(ev.action, changed);
-        expect(action["activeContexts"].has("dial-1")).toBe(false);
-        expect(action["setKeyImage"]).not.toHaveBeenCalled();
       });
 
       it("a key's new settings never reach the surface", async () => {
@@ -2496,7 +1744,7 @@ describe("ReplayControl", () => {
         nowReading(paused);
         tickOf("dial-1")(paused);
 
-        expect(shownSpeed(action).speed).toBe(0);
+        expect(currentReplaySpeed().speed).toBe(0);
       });
 
       it("a disconnect reads as paused and still reaches the surface, so its box can dim", async () => {
@@ -2508,20 +1756,8 @@ describe("ReplayControl", () => {
         nowReading(null);
         tickOf("dial-1")(null);
 
-        expect(shownSpeed(action).speed).toBe(0);
+        expect(currentReplaySpeed().speed).toBe(0);
         expect(dialSurface.onTick).toHaveBeenCalledWith("dial-1", { telemetry: null, speed: null });
-      });
-    });
-
-    describe("a key's telemetry tick", () => {
-      it("feeds the remembered speed nothing either: the engine's own feed does, keys or none (#1427)", async () => {
-        await action.onWillAppear(keyEvent("key-1", { mode: "next-lap" }) as never);
-        nowReading(REPLAY_4X);
-
-        tickOf("key-1")(REPLAY_4X);
-
-        expect(rememberedSpeed()).toEqual({ speed: 1, slowMotion: false });
-        expect(dialSurface.onTick).not.toHaveBeenCalled();
       });
     });
 
@@ -2567,27 +1803,6 @@ describe("ReplayControl", () => {
         expect(read).toHaveBeenCalledTimes(2);
       });
 
-      it("refreshKeys redraws the keys whose icon follows the speed, and no dial", async () => {
-        await action.onWillAppear(keyEvent("key-1", { mode: "speed-display" }) as never);
-        await action.onWillAppear(keyEvent("key-2", { mode: "next-lap" }) as never);
-        await action.onWillAppear(dialEvent() as never);
-
-        // A tick on a paused replay has drawn the speed key.
-        nowReading({ ...REPLAY_4X, ReplayPlaySpeed: 0 });
-
-        for (const contextId of ["key-1", "key-2", "dial-1"]) tickOf(contextId)({ ...REPLAY_4X, ReplayPlaySpeed: 0 });
-
-        vi.mocked(action["updateKeyImage"]).mockClear();
-
-        // The replay plays on at 4x on a frame that delivers no tick.
-        nowReading(REPLAY_4X);
-        await laterTurn();
-        host().refreshKeys();
-
-        expect(action["updateKeyImage"]).toHaveBeenCalledTimes(1);
-        expect(action["updateKeyImage"]).toHaveBeenCalledWith("key-1", expect.stringContaining("4x"));
-      });
-
       it("jumpToLive is the keypad's own jump: cursor take, goToEnd and the replay-state note", () => {
         const cancelledBy = vi.fn();
         claimReplayCursor("fastest-lap", cancelledBy);
@@ -2598,7 +1813,6 @@ describe("ReplayControl", () => {
         expect(cancelledBy).toHaveBeenCalledWith("jump-to-live");
         expect(mockReplay.goToEnd).toHaveBeenCalledTimes(1);
         expect(action["sdkController"].noteReplayLeftForLive).toHaveBeenCalledTimes(1);
-        expect(action["logger"].info).toHaveBeenCalledWith("Jump to live executed");
       });
 
       it("jumpToLive goes out under the dial's own token, so its box can show the busy look (#1437)", () => {
@@ -2667,7 +1881,6 @@ describe("ReplayControl", () => {
       it("the key's speed is then remembered from telemetry again", async () => {
         await action.onWillAppear(keyEvent("key-1", { mode: "set-speed", speed: "8" }) as never);
         nowReading(REPLAY_4X);
-        tickOf("key-1")(REPLAY_4X);
         noteReplaySpeedSent(PAUSED, Date.now(), { rememberSpeed: true });
 
         await action.onKeyDown(keyEvent("key-1", { mode: "set-speed", speed: "8" }) as never);
@@ -2694,19 +1907,6 @@ describe("ReplayControl", () => {
 
         await action.onKeyDown(keyEvent("key-1", { mode: "speed-display" }) as never);
 
-        expect(resolveLiveSpeed(STALE_4X, t0 + 10)).toEqual(PAUSED);
-      });
-
-      it("the key redraw a dial's send asks the host for leaves the pending speed standing", async () => {
-        await action.onWillAppear(keyEvent("key-1", { mode: "play-pause" }) as never);
-        await action.onWillAppear(dialEvent() as never);
-        nowReading(REPLAY_4X);
-        tickOf("dial-1")(REPLAY_4X);
-        noteReplaySpeedSent(PAUSED, t0, { rememberSpeed: true });
-
-        host().refreshKeys();
-
-        expect(shownSpeed(action).speed).toBe(0);
         expect(resolveLiveSpeed(STALE_4X, t0 + 10)).toEqual(PAUSED);
       });
     });
@@ -2840,6 +2040,8 @@ describe("ReplayControl", () => {
       await action.onWillAppear(fakeEvent("ctx-1", { mode: "jump-to-fastest-lap" }) as any);
       await action.onKeyDown(fakeEvent("ctx-1", { mode: "jump-to-fastest-lap" }) as any);
 
+      await pressSettled();
+
       expect(busy.reportIgnored).toHaveBeenCalledExactlyOnceWith("ctx-1");
     });
 
@@ -2877,35 +2079,6 @@ describe("ReplayControl", () => {
       }
 
       describe("walk repairs (#1203)", () => {
-        it("redraws the keys at the walk's pause, with no tick (#1467)", async () => {
-          vi.useFakeTimers();
-
-          try {
-            singleSessionBuffer(4, 4);
-            // The replay plays at 1x when the press comes.
-            const read = action["sdkController"].getCurrentTelemetry;
-
-            action["sdkController"].getCurrentTelemetry = vi.fn(() => ({
-              ...(read() as object),
-              ReplayPlaySpeed: 1,
-            })) as any;
-            await action.onWillAppear(fakeEvent("ctx-speed", { mode: "speed-display" }) as any);
-            await action.onWillAppear(fakeEvent("ctx-1", { mode: "jump-to-fastest-lap" }) as any);
-            await action.onKeyDown(fakeEvent("ctx-1", { mode: "jump-to-fastest-lap" }) as any);
-            expect(mockReplay.pause).not.toHaveBeenCalled();
-            vi.mocked(action["updateKeyImage"]).mockClear();
-
-            await vi.advanceTimersByTimeAsync(0);
-
-            expect(mockReplay.pause).toHaveBeenCalledTimes(1);
-            expect(action["updateKeyImage"]).toHaveBeenCalledWith("ctx-speed", expect.stringContaining("PAUSED"));
-
-            await runPressOut();
-          } finally {
-            vi.useRealTimers();
-          }
-        });
-
         it("a play-pause dispatch during a walk cancels it; the walk sends nothing more", async () => {
           vi.useFakeTimers();
 
@@ -2998,6 +2171,7 @@ describe("ReplayControl", () => {
               "Jump to fastest lap: previous press still in flight; press ignored",
             );
             // The ignored key shows not done (#1437); the walking one is left alone.
+            await pressSettled();
             expect(busy.reportIgnored).toHaveBeenCalledExactlyOnceWith("ctx-2");
 
             await vi.runAllTimersAsync();
@@ -3086,21 +2260,6 @@ describe("ReplayControl", () => {
       await action.onWillAppear(fakeEvent("action-1", { mode: "fast-forward" }) as any);
     });
 
-    it("should auto-stop repeat after safety timeout", async () => {
-      vi.useFakeTimers();
-
-      try {
-        await action.onKeyDown(fakeEvent("action-1", { mode: "fast-forward" }) as any);
-        expect((action as any).repeatTimers.has("action-1")).toBe(true);
-
-        await vi.advanceTimersByTimeAsync(15_000);
-
-        expect((action as any).repeatTimers.has("action-1")).toBe(false);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
     it("should log a warning when safety timeout triggers", async () => {
       vi.useFakeTimers();
 
@@ -3120,15 +2279,12 @@ describe("ReplayControl", () => {
 
       try {
         await action.onKeyDown(fakeEvent("action-1", { mode: "fast-forward" }) as any);
-        expect((action as any).repeatTimers.has("action-1")).toBe(true);
 
         await vi.advanceTimersByTimeAsync(500);
         await action.onKeyUp(fakeEvent("action-1") as any);
-        expect((action as any).repeatTimers.has("action-1")).toBe(false);
 
         // Advance past safety timeout — no error, nothing happens
         await vi.advanceTimersByTimeAsync(15_000);
-        expect((action as any).repeatTimers.has("action-1")).toBe(false);
         expect(action["logger"].warn).not.toHaveBeenCalledWith(expect.stringContaining("safety timeout"));
       } finally {
         vi.useRealTimers();
@@ -3150,7 +2306,6 @@ describe("ReplayControl", () => {
         // No further repeats even after a long wait.
         await vi.advanceTimersByTimeAsync(5_000);
         expect(mockReplay.setPlaySpeed).toHaveBeenCalledTimes(1);
-        expect((action as any).repeatTimers.has("action-1")).toBe(false);
       } finally {
         vi.useRealTimers();
       }
@@ -3188,36 +2343,15 @@ describe("ReplayControl", () => {
       }
     });
 
-    it("startRepeat should be a no-op when the button is no longer held", () => {
-      // Direct guard test: same class of race as the fuel-service stuck bug.
-      // Even though replay-control's executeMode is currently sync (SDK broadcast),
-      // the guard keeps us safe if executeMode ever gains an async path.
-      (action as any).heldButtons.add("action-1");
-      (action as any).heldButtons.delete("action-1");
-
-      (action as any).startRepeat("action-1", {
-        mode: "fast-forward",
-        speed: "1",
-        flagsOverlay: false,
-        addedWithVersion: "0.0.0",
-      });
-
-      expect((action as any).repeatTimers.has("action-1")).toBe(false);
-    });
-
     it("should stop the repeat loop immediately when onDidReceiveSettings fires mid-hold", async () => {
       vi.useFakeTimers();
 
       try {
         await action.onKeyDown(fakeEvent("action-1", { mode: "fast-forward" }) as any);
-        expect((action as any).repeatTimers.has("action-1")).toBe(true);
 
         // Settings update mid-hold should clear both heldButtons and timers.
         await vi.advanceTimersByTimeAsync(200);
         await action.onDidReceiveSettings(fakeEvent("action-1", { mode: "fast-forward" }) as any);
-
-        expect((action as any).heldButtons.has("action-1")).toBe(false);
-        expect((action as any).repeatTimers.has("action-1")).toBe(false);
 
         // No further fires after the mid-hold settings update.
         const callsBefore = mockReplay.setPlaySpeed.mock.calls.length;
@@ -3476,7 +2610,7 @@ describe("ReplayControl", () => {
 
         const steps = vi
           .mocked(action["logger"].info)
-          .mock.calls.filter(([line]) => line === "Frame forward executed").length;
+          .mock.calls.filter(([line]) => line === "Replay frame-forward executed").length;
 
         expect(steps).toBeGreaterThan(1);
         // The first step met the seek under way and went out as a position
@@ -3656,7 +2790,7 @@ describe("ReplayControl", () => {
         expect(sim.frame()).toBe(TARGET);
         expect(camera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].debug).toHaveBeenCalledWith(
-          "Replay control: tap dropped (my car), the key left the screen or the sim went away while it waited",
+          "Camera: tap dropped (my car), the key left the screen or the sim went away while it waited",
         );
       });
 
@@ -3701,7 +2835,7 @@ describe("ReplayControl", () => {
 
         expect(camera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].debug).toHaveBeenCalledWith(
-          "Replay control: tap dropped (my car), the key left the screen or the sim went away while it waited",
+          "Camera: tap dropped (my car), the key left the screen or the sim went away while it waited",
         );
       });
 
@@ -3715,16 +2849,22 @@ describe("ReplayControl", () => {
         claim.release();
       });
 
-      it.each(["jump-to-my-car", "next-car", "prev-car", "next-car-number", "prev-car-number"])(
+      it.each([
+        ["jump-to-my-car", "my car"],
+        ["next-car", "next car"],
+        ["prev-car", "previous car"],
+        ["next-car-number", "next car number"],
+        ["prev-car-number", "previous car number"],
+      ])(
         "a camera key interrupts a running lap walk without taking its cursor (#1428 / #1435): %s",
-        async (mode) => {
+        async (mode, name) => {
           // The car-number keys need a field to step through, or the press asks nothing.
           carsByNumber();
           const walk = claimReplayCursor(FASTEST_LAP_WALK_OWNER);
 
           await pressKey("ctx-cam", mode);
 
-          expect(walk.interruptedBy).toBe(mode);
+          expect(walk.interruptedBy).toBe(name);
           expect(walk.cancelledBy).toBeNull();
         },
       );
@@ -3803,7 +2943,7 @@ describe("ReplayControl", () => {
       configureEngine({
         ...engineOverAction(action),
         replay: () => sim.replay,
-        readTelemetry: telemetry,
+        readTelemetry: () => action["sdkController"].getCurrentTelemetry(),
         inReplay: () => true,
       });
     }
@@ -4178,7 +3318,7 @@ describe("ReplayControl", () => {
         await pressKey("ctx-lap", "next-lap");
         await vi.advanceTimersByTimeAsync(5_000);
 
-        expect(action["logger"].error).toHaveBeenCalledWith("Next lap: step failed: store gone");
+        expect(action["logger"].warn).toHaveBeenCalledWith('Sending "replay.nextLap" failed: Error: store gone');
         expect(seeks()).toEqual([]);
       });
     });
@@ -4203,7 +3343,7 @@ describe("ReplayControl", () => {
       ["prev-lap", "prevLap"],
       ["next-session", "nextSession"],
       ["prev-session", "prevSession"],
-    ])("%s with no cursor to step from sends the key's search through the gate", async (mode, search) => {
+    ])("%s with no cursor to step from sends the key's search once the seek it reads is over", async (mode, search) => {
       // A saved replay whose tick still reads mid-seek once the exit grace is over, with no target standing: the
       // state has no cursor, and the press's own tick is not the replay's either (#1660: a replay tick would be).
       action["sdkController"].getReplayState = vi.fn(() => ({
@@ -4213,6 +3353,8 @@ describe("ReplayControl", () => {
         tickReplayPlaying: false,
         replaySeenAt: null,
       })) as any;
+      const settled = action["sdkController"].getCurrentTelemetry;
+
       action["sdkController"].getCurrentTelemetry = vi.fn((): TelemetryData => ({
         ...telemetry(),
         IsReplayPlaying: false,
@@ -4222,13 +3364,15 @@ describe("ReplayControl", () => {
 
       await pressKey("ctx-key", mode);
 
-      expect(sim.calls).toEqual([search]);
+      // The gate holds it while a seek shows.
+      expect(sim.calls).toEqual([]);
       expect(store.laps.listLapStarts).not.toHaveBeenCalled();
       expect(store.sessions.list).not.toHaveBeenCalled();
       expect(action["logger"].debug).toHaveBeenCalledWith(
         expect.stringMatching(/^(Next|Previous) (lap|session): record MISS \(no cursor\)$/),
       );
 
+      action["sdkController"].getCurrentTelemetry = settled;
       await vi.advanceTimersByTimeAsync(5_000);
 
       expect(sim.calls).toEqual([search]);
@@ -4251,7 +3395,7 @@ describe("ReplayControl", () => {
 
         expect(commands()).toEqual(sent);
         expect(sim.speed()).toEqual(after);
-        expect(shownSpeed(action).speed).toBe(after.speed);
+        expect(currentReplaySpeed().speed).toBe(after.speed);
         expect(sim.thrown).toBe(0);
       });
     });
@@ -4399,14 +3543,27 @@ describe("ReplayControl", () => {
       await action.onWillAppear(fakeEvent(contextId, { mode }, isDial) as any);
     }
 
-    /** The mocked icon functions write a busy mark as `[busy:<kind>(:<step>)]`. */
-    const decoded = (uri: string): string => decodeURIComponent(uri);
-
     beforeEach(() => {
       action = new ReplayControl();
     });
 
     describe("which keys register, and how", () => {
+      it("a key coming back shows the standing look at once, and every later one as it changes", async () => {
+        busy.looks.set("ctx-1", { kind: "waiting" });
+
+        await appear("ctx-1", "next-lap");
+
+        expect(action["setViewLocal"]).toHaveBeenLastCalledWith("ctx-1", { kind: "waiting" });
+
+        busy.surfaces.get("ctx-1")!.surface.redraw({ kind: "working", tick: 10 });
+
+        expect(action["setViewLocal"]).toHaveBeenLastCalledWith("ctx-1", { kind: "working", step: 2 });
+
+        busy.surfaces.get("ctx-1")!.surface.redraw({ kind: "rest" });
+
+        expect(action["setViewLocal"]).toHaveBeenLastCalledWith("ctx-1", undefined);
+      });
+
       const DRAWS_WORKING = [
         "next-session",
         "prev-session",
@@ -4472,17 +3629,6 @@ describe("ReplayControl", () => {
         expect(busy.register).not.toHaveBeenCalled();
       });
 
-      it("registers before the first draw, so a key coming back shows the standing look at once", async () => {
-        busy.looks.set("ctx-1", { kind: "waiting" });
-
-        await appear("ctx-1", "next-lap");
-
-        expect(busy.register.mock.invocationCallOrder[0]).toBeLessThan(
-          vi.mocked(action["setKeyImage"]).mock.invocationCallOrder[0],
-        );
-        expect(decoded(vi.mocked(action["setKeyImage"]).mock.calls[0][1])).toContain("[busy:waiting]");
-      });
-
       it("unregisters on disappear", async () => {
         await appear("ctx-1", "next-lap");
         const { unregister } = busy.surfaces.get("ctx-1")!;
@@ -4526,270 +3672,10 @@ describe("ReplayControl", () => {
       });
     });
 
-    describe("drawing", () => {
-      it("the appear and settings draws pass the look, and the regenerate reads the look of the moment", async () => {
-        busy.looks.set("ctx-1", { kind: "working", tick: 11 });
-        await appear("ctx-1", "next-lap");
-
-        expect(decoded(vi.mocked(action["setKeyImage"]).mock.calls[0][1])).toContain("[busy:working:3]");
-
-        busy.looks.delete("ctx-1");
-        const regenerate = vi.mocked(action["setRegenerateCallback"]).mock.calls.at(-1)![1] as () => string;
-
-        expect(decoded(regenerate())).not.toContain("[busy:");
-
-        busy.looks.set("ctx-1", { kind: "not-done" });
-        await action.onDidReceiveSettings(fakeEvent("ctx-1", { mode: "next-lap" }) as any);
-
-        expect(decoded(vi.mocked(action["setKeyImage"]).mock.calls.at(-1)![1])).toContain("[busy:not-done]");
-      });
-
-      it("the telemetry draw passes the look, and its de-duplication key changes with it", async () => {
-        await appear("ctx-1", "play-pause");
-        const updateKeyImage = vi.mocked(action["updateKeyImage"]);
-        const settings = action["activeContexts"].get("ctx-1")!;
-
-        await action["updateDisplayFromTelemetry"]("ctx-1", settings);
-        const atRest = updateKeyImage.mock.calls.length;
-
-        expect(action["lastState"].get("ctx-1")).toMatch(/:rest$/);
-
-        // The same state again draws nothing.
-        await action["updateDisplayFromTelemetry"]("ctx-1", settings);
-        expect(updateKeyImage).toHaveBeenCalledTimes(atRest);
-
-        // A look the key has not drawn yet is drawn, step by step.
-        busy.looks.set("ctx-1", { kind: "waiting" });
-        await action["updateDisplayFromTelemetry"]("ctx-1", settings);
-
-        expect(updateKeyImage).toHaveBeenCalledTimes(atRest + 1);
-        expect(decoded(updateKeyImage.mock.calls.at(-1)![1])).toContain("[busy:waiting]");
-        expect(action["lastState"].get("ctx-1")).toMatch(/:waiting$/);
-
-        busy.looks.set("ctx-1", { kind: "working", tick: 1 });
-        await action["updateDisplayFromTelemetry"]("ctx-1", settings);
-        busy.looks.set("ctx-1", { kind: "working", tick: 2 });
-        await action["updateDisplayFromTelemetry"]("ctx-1", settings);
-
-        expect(updateKeyImage).toHaveBeenCalledTimes(atRest + 3);
-        expect(action["lastState"].get("ctx-1")).toMatch(/:working:2$/);
-
-        const regenerate = vi.mocked(action["setRegenerateCallback"]).mock.calls.at(-1)![1] as () => string;
-
-        busy.looks.delete("ctx-1");
-        expect(decoded(regenerate())).not.toContain("[busy:");
-      });
-
-      it("the indicator's redraw composes the key from its state and sends it through updateKeyImage", async () => {
-        await appear("ctx-1", "next-incident");
-        const { surface } = busy.surfaces.get("ctx-1")!;
-        const updateKeyImage = vi.mocked(action["updateKeyImage"]);
-
-        updateKeyImage.mockClear();
-        busy.looks.set("ctx-1", { kind: "working", tick: 10 });
-        surface.redraw({ kind: "working", tick: 10 });
-
-        expect(updateKeyImage).toHaveBeenCalledExactlyOnceWith("ctx-1", expect.any(String));
-        expect(decoded(updateKeyImage.mock.calls[0][1])).toContain("[busy:working:2]");
-        expect(decoded(updateKeyImage.mock.calls[0][1])).toContain("NEXT");
-
-        const regenerate = vi.mocked(action["setRegenerateCallback"]).mock.calls.at(-1)![1] as () => string;
-
-        busy.looks.set("ctx-1", { kind: "waiting" });
-        expect(decoded(regenerate())).toContain("[busy:waiting]");
-
-        busy.looks.delete("ctx-1");
-        surface.redraw({ kind: "rest" });
-
-        expect(updateKeyImage).toHaveBeenCalledTimes(2);
-        expect(decoded(updateKeyImage.mock.calls[1][1])).not.toContain("[busy:");
-      });
-
-      it("a redraw of a Play / Pause key keeps its playing state and records the look for the telemetry draw", async () => {
-        vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({
-          ReplayPlaySpeed: 1,
-          ReplayPlaySlowMotion: false,
-        } as TelemetryData);
-        await appear("ctx-1", "play-pause");
-        const { surface } = busy.surfaces.get("ctx-1")!;
-        const updateKeyImage = vi.mocked(action["updateKeyImage"]);
-
-        updateKeyImage.mockClear();
-        busy.looks.set("ctx-1", { kind: "waiting" });
-        surface.redraw({ kind: "waiting" });
-
-        expect(updateKeyImage).toHaveBeenCalledTimes(1);
-        expect(decoded(updateKeyImage.mock.calls[0][1])).toContain("pause-icon");
-        expect(decoded(updateKeyImage.mock.calls[0][1])).toContain("[busy:waiting]");
-        expect(action["lastState"].get("ctx-1")).toMatch(/:waiting$/);
-
-        // The telemetry draw that follows a press sees the look already drawn.
-        await action["updateDisplayFromTelemetry"]("ctx-1", action["activeContexts"].get("ctx-1")!);
-        expect(updateKeyImage).toHaveBeenCalledTimes(1);
-      });
-
-      it("a frame's redraws of every working key, and their regenerates, read telemetry at most once (#1467)", async () => {
-        vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({
-          ReplayPlaySpeed: 1,
-          ReplayPlaySlowMotion: false,
-        } as TelemetryData);
-        await appear("ctx-1", "next-lap");
-        await appear("ctx-2", "next-incident");
-        await appear("ctx-3", "play-pause");
-        // What the indicator's interval does on each frame: every key showing working redrawn in one pass.
-        const frame = (tick: number): void => {
-          for (const token of ["ctx-1", "ctx-2", "ctx-3"]) {
-            busy.looks.set(token, { kind: "working", tick });
-            busy.surfaces.get(token)!.surface.redraw({ kind: "working", tick });
-            // deck-core runs a regenerate callback as it is registered: the mocked base does not, so the frame does.
-            (vi.mocked(action["setRegenerateCallback"]).mock.calls.at(-1)![1] as () => string)();
-          }
-        };
-        const reads = vi.mocked(action["sdkController"].getCurrentTelemetry);
-
-        // Settle what the appear draws left for the next microtask.
-        await Promise.resolve();
-        reads.mockClear();
-        frame(10);
-
-        expect(reads.mock.calls.length).toBeLessThanOrEqual(1);
-        expect(decodeURIComponent(vi.mocked(action["updateKeyImage"]).mock.calls.at(-1)![1])).toContain("pause-icon");
-
-        // The next frame reads afresh: a paused replay may deliver no tick.
-        await Promise.resolve();
-        reads.mockClear();
-        frame(11);
-
-        expect(reads).toHaveBeenCalledTimes(1);
-      });
-
-      it("a redraw for a key that has gone draws nothing", async () => {
-        await appear("ctx-1", "next-lap");
-        const { surface } = busy.surfaces.get("ctx-1")!;
-
-        await action.onWillDisappear(fakeEvent("ctx-1", { mode: "next-lap" }) as any);
-        vi.mocked(action["updateKeyImage"]).mockClear();
-        surface.redraw({ kind: "waiting" });
-
-        expect(action["updateKeyImage"]).not.toHaveBeenCalled();
-      });
-    });
-
     // A Jump to Fastest Lap press ignored behind one in flight: the engine's
     // press says `ignored` (`fastest-lap-press.test.ts`, #1467), and the key
     // reports it ("an ignored Jump to Fastest Lap press is reported to the
     // busy indicator", above).
-
-    describe("generateReplayControlSvg with a busy mark", () => {
-      const MARKS = [{ kind: "working", step: 5 }, { kind: "waiting" }, { kind: "not-done" }] as const;
-      const markText = (mark: (typeof MARKS)[number]): string =>
-        "step" in mark ? `${mark.kind}:${mark.step}` : mark.kind;
-
-      it.each(MARKS)("a key drawn by assembleIcon takes the mark: %o", (mark) => {
-        const uri = decoded(generateReplayControlSvg({ mode: "next-lap" }, false, 0, false, false, false, mark));
-
-        expect(uri).toContain(`[busy:${markText(mark)}]`);
-        expect(vi.mocked(assembleIcon).mock.calls.at(-1)![0].busy).toEqual(mark);
-      });
-
-      it.each(MARKS)("a playing Play / Pause key takes the mark: %o", (mark) => {
-        const uri = decoded(generateReplayControlSvg({ mode: "play-pause" }, true, 1, false, false, false, mark));
-
-        expect(uri).toContain("pause-icon");
-        expect(uri).toContain(`[busy:${markText(mark)}]`);
-      });
-
-      it("passes no mark at rest, so the icon is unchanged", () => {
-        const plain = generateReplayControlSvg({ mode: "next-lap" });
-
-        expect(generateReplayControlSvg({ mode: "next-lap" }, false, 0, false, false, false, undefined)).toBe(plain);
-        expect(vi.mocked(assembleIcon).mock.calls.at(-1)![0].busy).toBeUndefined();
-      });
-
-      it("a busy unavailable key keeps its own colours and is not dimmed", () => {
-        vi.mocked(resolveIconColors).mockReturnValueOnce({ graphic1Color: "#2ecc71", textColor: "#ffffff" });
-
-        generateReplayControlSvg({ mode: "jump-to-race-start" }, false, 0, false, false, true, { kind: "waiting" });
-
-        const args = vi.mocked(assembleIcon).mock.calls.at(-1)![0];
-
-        expect(args.busy).toEqual({ kind: "waiting" });
-        expect(args.dimmed).toBeUndefined();
-        expect(args.colors).toEqual({ graphic1Color: "#2ecc71", textColor: "#ffffff" });
-      });
-
-      it("passes bindingMissing beside the mark, for assembleIcon to set aside", () => {
-        generateReplayControlSvg({ mode: "next-car" }, false, 0, false, true, false, { kind: "not-done" });
-
-        const args = vi.mocked(assembleIcon).mock.calls.at(-1)![0];
-
-        expect(args.bindingMissing).toBe(true);
-        expect(args.busy).toEqual({ kind: "not-done" });
-      });
-
-      it("Speed Display draws its artwork and no mark, even handed one: it sends no replay command", () => {
-        const uri = decoded(
-          generateReplayControlSvg({ mode: "speed-display" }, false, 4, false, false, false, { kind: "waiting" }),
-        );
-
-        expect(uri).toContain("speed-display ");
-        expect(busyMarkSvg).not.toHaveBeenCalled();
-      });
-
-      describe("Set Speed, assembled by hand", () => {
-        const mode = "set-speed";
-        const settings = { mode: "set-speed", speed: "4" } as const;
-
-        function titleWith(showGraphics: boolean): void {
-          vi.mocked(resolveTitleSettings).mockReturnValueOnce({
-            showTitle: true,
-            showGraphics,
-            titleText: "TITLE",
-            bold: true,
-            fontSize: 18,
-            position: "bottom",
-            customPosition: 0,
-          } as any);
-        }
-
-        it.each([true, false])("draws the mark in place of the artwork with showGraphics %s", (showGraphics) => {
-          titleWith(showGraphics);
-
-          const uri = decoded(generateReplayControlSvg(settings, false, 4, false, false, false, { kind: "waiting" }));
-
-          expect(uri).toContain("<busy-mark waiting #ffffff/>");
-          expect(uri).not.toContain(`${mode} `);
-          expect(vi.mocked(busyMarkSvg)).toHaveBeenCalledExactlyOnceWith(
-            { kind: "waiting" },
-            { x: 8, y: 8, width: 128, height: 128 },
-            "#ffffff",
-          );
-        });
-
-        it.each(MARKS)("draws each mark: %o", (mark) => {
-          const uri = decoded(generateReplayControlSvg(settings, false, 4, false, false, false, mark));
-
-          expect(uri).toContain(`<busy-mark ${markText(mark)} #ffffff/>`);
-        });
-
-        it("colours the mark graphic1Color, then textColor", () => {
-          vi.mocked(resolveIconColors).mockReturnValueOnce({ graphic1Color: "#123456", textColor: "#abcdef" });
-          generateReplayControlSvg(settings, false, 4, false, false, false, { kind: "waiting" });
-          expect(vi.mocked(busyMarkSvg).mock.calls.at(-1)![2]).toBe("#123456");
-
-          vi.mocked(resolveIconColors).mockReturnValueOnce({ textColor: "#abcdef" });
-          generateReplayControlSvg(settings, false, 4, false, false, false, { kind: "waiting" });
-          expect(vi.mocked(busyMarkSvg).mock.calls.at(-1)![2]).toBe("#abcdef");
-        });
-
-        it("draws its artwork and no mark at rest", () => {
-          const uri = decoded(generateReplayControlSvg(settings, false, 4, false));
-
-          expect(uri).toContain(`${mode} `);
-          expect(busyMarkSvg).not.toHaveBeenCalled();
-        });
-      });
-    });
   });
 
   describe("one speed model (#1467)", () => {
@@ -4811,14 +3697,6 @@ describe("ReplayControl", () => {
       await action.onKeyDown(keyEvent(contextId, { mode, stepRate: 1 }) as never);
       // Released, so Fast Forward's long-press repeat does not outlive the press.
       await action.onKeyUp(keyEvent(contextId, { mode, stepRate: 1 }) as never);
-    }
-
-    /** Every image the action pushed to `contextId` since the last clear. */
-    function imagesOf(contextId: string): string[] {
-      return vi
-        .mocked(action["updateKeyImage"])
-        .mock.calls.filter(([id]) => id === contextId)
-        .map(([, uri]) => decodeURIComponent(String(uri)));
     }
 
     /** A marker's position jump far across the tape, through the gate as a marker sends it. */
@@ -4865,25 +3743,19 @@ describe("ReplayControl", () => {
       await appear("ctx-pp", "play-pause");
       await appear("ctx-ff", "fast-forward");
       markerJump();
-      vi.mocked(action["updateKeyImage"]).mockClear();
 
       await pressKey("ctx-ff", "fast-forward");
 
-      // Held behind the jump: the Play/Pause key reads the waiting 2x, so it offers Pause.
+      // Held behind the jump: the keys show the waiting 2x.
       expect(sim.calls).toEqual(["setPlayPosition 0 160000"]);
-      expect(shownSpeed(action)).toEqual({ speed: 2, slowMotion: false });
-      expect(imagesOf("ctx-pp").at(-1)).toContain("pause-icon");
+      expect(currentReplaySpeed()).toEqual({ speed: 2, slowMotion: false });
 
       // The jump ends off its target: the gate drops the press, and nothing is sent.
       await vi.advanceTimersByTimeAsync(replayTargetGiveUpMs(158_000) + 500);
-      vi.mocked(action["updateKeyImage"]).mockClear();
-      action["updateAllTelemetryDisplays"]();
 
       expect(sim.calls).toEqual(["setPlayPosition 0 160000"]);
       expect(sentSpeeds).toEqual([]);
-      expect(shownSpeed(action)).toEqual({ speed: 0, slowMotion: false });
-      expect(imagesOf("ctx-pp").at(-1)).toContain("play-pause");
-      expect(imagesOf("ctx-pp").some((image) => image.includes("pause-icon"))).toBe(false);
+      expect(currentReplaySpeed()).toEqual({ speed: 0, slowMotion: false });
     });
 
     it("a key's speed press sent at once updates the shown speed but not the dial's resume speed", async () => {
@@ -4894,7 +3766,7 @@ describe("ReplayControl", () => {
       await pressKey("ctx-ff", "fast-forward");
 
       expect(sim.calls).toEqual(["setPlaySpeed 2 false"]);
-      expect(shownSpeed(action)).toEqual({ speed: 2, slowMotion: false });
+      expect(currentReplaySpeed()).toEqual({ speed: 2, slowMotion: false });
       expect(rememberedSpeed()).toEqual({ speed: 1, slowMotion: false });
     });
 
@@ -4908,44 +3780,8 @@ describe("ReplayControl", () => {
       await vi.advanceTimersByTimeAsync(2_000);
 
       expect(sim.calls).toEqual(["setPlayPosition 0 160000", "setPlaySpeed 2 false"]);
-      expect(shownSpeed(action)).toEqual({ speed: 2, slowMotion: false });
+      expect(currentReplaySpeed()).toEqual({ speed: 2, slowMotion: false });
       expect(rememberedSpeed()).toEqual({ speed: 2, slowMotion: false });
-    });
-
-    describe("redraws the keys when the engine sends a speed with no tick", () => {
-      it("a slot dispatch", async () => {
-        setUp({ speed: { speed: 1, slowMotion: false }, searches: { nextSession: (f) => f + 60_000 } });
-        await appear("ctx-speed", "speed-display");
-        pressReplayCommand({ kind: "search", search: "nextSession" }, { by: "test" });
-        await vi.advanceTimersByTimeAsync(120);
-        // A pause behind a search on its way waits for the landing, and shows nothing until it is sent.
-        expect(pressReplayCommand({ kind: "pause" }, { by: "test" })).toEqual({ kind: "held" });
-        action["updateAllTelemetryDisplays"]();
-        expect(imagesOf("ctx-speed").at(-1)).toContain("1x");
-        vi.mocked(action["updateKeyImage"]).mockClear();
-
-        await vi.advanceTimersByTimeAsync(1_500);
-
-        expect(sim.calls).toEqual(["nextSession", "pause"]);
-        expect(imagesOf("ctx-speed").at(-1)).toContain("PAUSED");
-      });
-
-      it("a search's pause", async () => {
-        setUp({ speed: { speed: 4, slowMotion: false }, searches: { nextLap: (f) => f + 3_000 } });
-        await appear("ctx-speed", "speed-display");
-        action["updateAllTelemetryDisplays"]();
-        expect(imagesOf("ctx-speed").at(-1)).toContain("4x");
-        vi.mocked(action["updateKeyImage"]).mockClear();
-
-        // The dial's paced search pauses a replay playing faster than 1x for its search.
-        queueReplaySearch({ target: "lap", ticks: 1, origin: "dial-a", owner: "replay-control-dial lap" });
-        await vi.advanceTimersByTimeAsync(0);
-
-        expect(sim.calls[0]).toBe("setPlaySpeed 0");
-        expect(imagesOf("ctx-speed").at(-1)).toContain("PAUSED");
-
-        await vi.advanceTimersByTimeAsync(10_000);
-      });
     });
   });
 });

@@ -134,6 +134,13 @@ export interface CameraSwitchOptions {
    */
   readonly stillValid: () => boolean;
   /**
+   * Called as the switch goes out, with how that ends (rejecting for a send
+   * that fails, which the waiter also logs): what tells a caller who has to
+   * answer at once whether it went out or waits. Never called for a switch
+   * that was dropped or replaced.
+   */
+  readonly onSent?: (sending: Promise<unknown>) => void;
+  /**
    * Whether the switch is an automation's rather than a user's, and so gives
    * way to the user's (#1656): false by default. A yielding switch never
    * replaces a waiting switch that does not yield (it is dropped instead),
@@ -481,8 +488,12 @@ async function send(request: CameraSwitchRequest): Promise<void> {
     lastUserSend = { at: now(), name: options.name, angleOnly: options.interruptsWalks === false };
   }
 
+  // Runs the send before anything else can, as a plain call would.
+  const sending = (async () => request.send())();
+
   try {
-    await request.send();
+    options.onSent?.(sending);
+    await sending;
   } catch (error) {
     loggerOf(options).warn(
       `${options.label}: the ${options.name} switch failed: ${error instanceof Error ? error.message : String(error)}`,

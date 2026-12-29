@@ -167,11 +167,14 @@ export { _resetSimState, getSimState, initializeSimState, onSimStateChange } fro
 export { withSimState, type WithSimState } from "./sim-state-wrapper.js";
 export {
   _resetSimCommander,
+  type BindingGuard,
   createRoutedCommander,
   getSimCommander,
   initializeSimCommander,
   type IntentSender,
   type IntentSenders,
+  type GuardedPress,
+  type RoutedCommanderExtras,
   isAnyBindingMissing,
   type ModeNeeds,
   type StartedHold,

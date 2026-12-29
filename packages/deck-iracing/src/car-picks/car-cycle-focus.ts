@@ -25,8 +25,7 @@
  *
  * Kept apart from `car-cycle-bindings.ts`, which stays dependency-free.
  */
-import { getCommands } from "@iracedeck/deck-iracing";
-
+import { getCommands } from "../sdk-singleton.js";
 import { CAR_CYCLE_BINDING_KEY_LIST } from "./car-cycle-bindings.js";
 
 /**

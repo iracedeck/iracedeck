@@ -21,7 +21,7 @@ import {
  * camera policy" in this package's `CLAUDE.md`): a switch sent beside it
  * lands in the middle of a position jump, and a lap walk it should interrupt
  * never hears of it. This scans every production source of `iracing-actions`
- * for each camera send — a method call on `getCommands().camera`, a tap of
+ * and `deck-iracing` for each camera send — a method call on `getCommands().camera`, a tap of
  * iRacing's camera key bindings, and any use of the camera surface the scan
  * cannot follow — and fails on one that does not run only inside a callback
  * handed to the waiter (#1502). What counts as a send and as "inside" is in
@@ -37,6 +37,10 @@ import {
 
 const ENGINE_ROOT = import.meta.dirname;
 const ACTIONS_ROOT = join(import.meta.dirname, "..", "..", "iracing-actions", "src");
+/** iRacing's side of the deck, whose commander sends the camera intents and which holds the car picks (#2141). */
+const DECK_IRACING_ROOT = join(import.meta.dirname, "..", "..", "deck-iracing", "src");
+/** How `iracing-actions` imports the car picks. */
+const CAR_PICKS_IMPORT = '"@iracedeck/deck-iracing/car-picks"';
 const CAMERA_COMMAND = join(import.meta.dirname, "..", "..", "iracing-sdk", "src", "commands", "CameraCommand.ts");
 /** The config `iracing-actions` compiles with: the scan reads the sources against its lib. */
 const ACTIONS_TSCONFIG = join(import.meta.dirname, "..", "..", "iracing-actions", "tsconfig.json");
@@ -54,7 +58,7 @@ const STATE_METHODS: Readonly<Record<string, string>> = {
   focusModeInEffect:
     "Reads the director focus the SDK recorded from the plugin's last switch (#1656; Auto Group reads it at its send): sends nothing.",
   noteCarKeyTapped:
-    "Clears that record when a Next / Previous Car key is tapped (#1656, shared/car-cycle-focus.ts): sends nothing; the tap beside it is the switch.",
+    "Clears that record when a Next / Previous Car key is tapped (#1656, deck-iracing's car-picks/car-cycle-focus.ts): sends nothing; the tap beside it is the switch.",
 };
 
 /**
@@ -65,7 +69,7 @@ const KEY_SENDERS = ["tapBinding", "holdBinding"];
 
 /**
  * The names iRacing's camera key bindings are reached by: Next / Previous Car
- * (`shared/car-cycle-bindings.ts`) and Next / Previous Sub Camera
+ * (`car-picks/car-cycle-bindings.ts` in `deck-iracing`) and Next / Previous Sub Camera
  * (`camera-controls/sub-camera-bindings.ts`). Each must be exported by one of
  * the scanned files, so a rename cannot leave the keystroke scan blind.
  */
@@ -106,7 +110,7 @@ const ENGINE_CAMERA_USERS: Readonly<Record<string, string>> = {
  * Sub Camera included, where the note is a no-op: the rule is the key, not
  * which key it happens to be.
  */
-const TAP_NOTE = { name: "noteCameraKeyTap", file: "shared/car-cycle-focus.ts" } as const;
+const TAP_NOTE = { name: "noteCameraKeyTap", file: "deck-iracing/car-picks/car-cycle-focus.ts" } as const;
 
 /** The scan of the sends alone, without the tap note: what the planted send controls run. */
 const SEND_OPTIONS: CameraScanOptions = {
@@ -132,6 +136,28 @@ function outsideOf(files: Record<string, string>): string[] {
   return scanPlanted(files)
     .filter((send) => !send.inWaiter)
     .map((send) => `${send.file}:${send.line} ${send.detail}`);
+}
+
+/**
+ * The production sources of both packages as one tree, those of `deck-iracing`
+ * under `deck-iracing/`, so the scan follows a car pick from the action or the
+ * commander that asks the waiter to the send itself.
+ */
+function readScannedSources(): Map<string, string> {
+  const scanned = new Map<string, string>();
+
+  for (const [file, source] of readProductionSources(ACTIONS_ROOT)) {
+    const toRoot = "../".repeat(file.split("/").length - 1) || "./";
+
+    scanned.set(file, source.replaceAll(CAR_PICKS_IMPORT, `"${toRoot}deck-iracing/car-picks/index.js"`));
+  }
+
+  for (const [file, source] of readProductionSources(DECK_IRACING_ROOT)) {
+    // The accessors themselves: what the scan takes `getCommands()` by, so not scanned for a use of it.
+    if (file !== "sdk-singleton.ts") scanned.set(`deck-iracing/${file}`, source);
+  }
+
+  return scanned;
 }
 
 /** The names a source exports by declaration (`export const`, `export function`). */
@@ -173,7 +199,7 @@ const FULL_SCAN_TIMEOUT_MS = 60_000;
 const OPTS = `{ by: "x", label: "X", name: "x", asked: "x", surface: "the key", stillValid: () => true }`;
 
 describe("camera switches go through the camera-switch waiter (#1502)", () => {
-  const sources = readProductionSources(ACTIONS_ROOT);
+  const sources = readScannedSources();
   const scan = scanCameraSends(sources, OPTIONS);
   const cameraMethods = publicMethodsOf(readFileSync(CAMERA_COMMAND, "utf8"), "CameraCommand");
   const switchMethods = cameraMethods.filter((method) => STATE_METHODS[method] === undefined);
@@ -210,13 +236,11 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           "actions/replay-control/replay-control.ts",
           "actions/replay-control/replay-control-camera-car-modes.ts",
           "actions/replay-control/replay-control-track-order-mode.ts",
-          "shared/car-picks.ts",
+          "deck-iracing/car-picks/car-picks.ts",
         ]),
       );
       expect(scan.waiterCalls).toBeGreaterThanOrEqual(5);
-      expect(scan.wrappers).toEqual(
-        expect.arrayContaining(["requestCarStep(2)", "requestKeyCameraSwitch(3)", "requestSwitch(2)"]),
-      );
+      expect(scan.wrappers).toEqual(expect.arrayContaining(["requestCarStep(2)", "requestSwitch(2)"]));
       expect(scan.stateCalls).toBeGreaterThanOrEqual(3);
     });
 
@@ -227,16 +251,15 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
 
       // 17 and 14 since 2026-11-28 (#1806): each car pick both actions made is one shared send.
       // 16 and 13 since 2026-12-25 (#1989): the Car Selector's focus press is the shared send too.
-      expect(inside.length).toBeGreaterThanOrEqual(16);
+      // 15 since 2026-12-29 (#2141): Replay Control's keys tap theirs in `deck-iracing/camera-senders.ts`, below.
+      expect(inside.length).toBeGreaterThanOrEqual(15);
       expect(commands.length).toBeGreaterThanOrEqual(13);
-      // 3 since 2026-11-28: Replay Control's Next and Previous Car keys share one tap, `tapCarCycleBinding`.
-      expect(keystrokes.length).toBeGreaterThanOrEqual(3);
-      expect(keystrokes.map(sendKey)).toContain("actions/replay-control/replay-control.ts:tapCarCycleBinding");
+      expect(keystrokes.length).toBeGreaterThanOrEqual(2);
       expect(new Set(commands.map((send) => send.file))).toEqual(
         new Set([
           "actions/camera-controls/auto-group.ts",
           "actions/camera-controls/camera-controls.ts",
-          "shared/car-picks.ts",
+          "deck-iracing/car-picks/car-picks.ts",
         ]),
       );
       // Every car pick's send is a named send in `shared/car-picks.ts` (#1806),
@@ -245,10 +268,10 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       // Position switch, reached through the dial io's `switchToCarNumber`.
       expect(commands.map(sendKey)).toEqual(
         expect.arrayContaining([
-          "shared/car-picks.ts:sendCarNumber",
-          "shared/car-picks.ts:sendFocusOn",
-          "shared/car-picks.ts:sendSwitchByPosition",
-          "shared/car-picks.ts:sendSwitchByCarNumber",
+          "deck-iracing/car-picks/car-picks.ts:sendCarNumber",
+          "deck-iracing/car-picks/car-picks.ts:sendFocusOn",
+          "deck-iracing/car-picks/car-picks.ts:sendSwitchByPosition",
+          "deck-iracing/car-picks/car-picks.ts:sendSwitchByCarNumber",
         ]),
       );
       // Camera Controls' Cycle Sub-Camera and Track Order taps, their key reaching `tapBinding` as a parameter.
@@ -260,11 +283,10 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
     it("names where each real keystroke's key became a camera key, starting at a camera key binding (#1846)", () => {
       const keystrokes = scan.sends.filter((send) => send.kind === "keystroke");
 
-      expect(keystrokes.length).toBeGreaterThanOrEqual(3);
+      expect(keystrokes.length).toBeGreaterThanOrEqual(2);
       // The known sites by name, so a site the scanner stopped seeing cannot hide behind a new one.
       expect(keystrokes.map(sendKey)).toEqual(
         expect.arrayContaining([
-          "actions/replay-control/replay-control.ts:tapCarCycleBinding",
           "actions/camera-controls/camera-controls.ts:tapCycleBinding",
           "actions/replay-control/replay-control-track-order-mode.ts:tapCar",
         ]),
@@ -1430,18 +1452,19 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       expect(unnoted(scan.keyTaps)).toEqual([]);
     });
 
-    it("finds the real taps: Camera Controls' cycle, Replay Control's car keys and its dial io's plumbing", () => {
-      // 3 taps on 2026-11-28: Replay Control's two keys share `tapCarCycleBinding`,
-      // and the dial's Track Order send reaches the action's sender through the
-      // io's `tapBinding`, whose own tap is the one judged.
+    it("finds the real taps: Camera Controls' cycle and Replay Control's dial io's plumbing", () => {
+      // The dial's Track Order send reaches the action's sender through the
+      // io's `tapBinding`, whose own tap is the one judged. A camera key an
+      // intent names (Replay Control's two car keys, #2141) is tapped by the
+      // commander, which no scan follows: `deck-iracing`'s own tests hold its
+      // guard in `camera-senders.ts` to the waiter and to the note.
       expect(scan.keyTaps.map((tap) => `${tap.file}:${tap.context}`)).toEqual(
         expect.arrayContaining([
           "actions/camera-controls/camera-controls.ts:tapCycleBinding",
-          "actions/replay-control/replay-control.ts:tapCarCycleBinding",
           "actions/replay-control/replay-control.ts:tapBinding",
         ]),
       );
-      expect(scan.keyTaps.length).toBeGreaterThanOrEqual(3);
+      expect(scan.keyTaps.length).toBeGreaterThanOrEqual(2);
     });
 
     describe("positive controls on the real sources: each note removed or made conditional fails, naming its site", () => {
@@ -1506,12 +1529,6 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           "actions/replay-control/replay-control.ts",
           "noteCameraKeyTap(settingKey);",
           "tapBinding",
-        ],
-        [
-          "Replay Control's Next / Previous Car keys",
-          "actions/replay-control/replay-control.ts",
-          "noteCameraKeyTap(carKey);",
-          "tapCarCycleBinding",
         ],
       ] as const;
 

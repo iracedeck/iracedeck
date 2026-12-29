@@ -109,6 +109,7 @@ import {
   NOOP_HOLD_PREVIEW,
   svgToDataUri,
 } from "@iracedeck/deck-core";
+import { CAR_CYCLE_BINDING_KEY_LIST, computeCarNumberTarget } from "@iracedeck/deck-iracing/car-picks";
 import {
   getAllCarNumbers,
   getCameraGroupsFromSessionInfo,
@@ -119,8 +120,6 @@ import {
 import type { ILogger } from "@iracedeck/logger";
 import { z } from "zod";
 
-import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
-import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";

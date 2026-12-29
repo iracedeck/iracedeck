@@ -14,6 +14,52 @@ export const SIM_INTENTS = [
   "tractionControl.slot3.decrease",
   "tractionControl.slot4.increase",
   "tractionControl.slot4.decrease",
+  "replay.playPause",
+  "replay.playBackward",
+  "replay.stop",
+  "replay.fastForward",
+  "replay.rewind",
+  "replay.slowMotion",
+  "replay.slowMotionRewind",
+  "replay.frameForward",
+  "replay.frameBackward",
+  "replay.speedUp",
+  "replay.speedDown",
+  "replay.setSpeed",
+  "replay.nextSession",
+  "replay.previousSession",
+  "replay.nextLap",
+  "replay.previousLap",
+  "replay.nextIncident",
+  "replay.previousIncident",
+  "replay.jumpToBeginning",
+  "replay.jumpToLive",
+  "replay.jumpToViewedCarsFastestLap",
+  "replay.jumpToMyFastestLap",
+  "replay.jumpToRaceStart",
+  "camera.myCar",
+  "camera.nextCar",
+  "camera.previousCar",
+  "camera.nextCarNumber",
+  "camera.previousCarNumber",
+  "camera.leader",
+  "camera.incident",
+  "camera.mostExciting",
+  "camera.position",
+  "camera.carNumber",
 ] as const;
 
 export type SimIntent = (typeof SIM_INTENTS)[number];
+
+/** The value each intent that has one goes with. Every other intent takes none. */
+export interface IntentValues {
+  /** How fast the replay plays: 1 as it was driven, 0.25 a quarter of it, negative backwards, 0 paused. */
+  readonly "replay.setSpeed": number;
+  /** The race position of the car to watch, 1 the leader. */
+  readonly "camera.position": number;
+  /** The number on the car to watch, as it is written: `07` is not `7`. */
+  readonly "camera.carNumber": string;
+}
+
+/** An intent that says everything by its name. */
+export type PlainIntent = Exclude<SimIntent, keyof IntentValues>;

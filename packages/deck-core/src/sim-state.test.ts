@@ -1,4 +1,4 @@
-import { carState, createFakeStateSource } from "@iracedeck/sim-contract/testing";
+import { createFakeStateSource, simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { _resetSimState, getSimState, initializeSimState, onSimStateChange } from "./sim-state.js";
@@ -7,7 +7,7 @@ afterEach(() => _resetSimState());
 
 describe("the installed sim state", () => {
   it("is null before a source is installed, and the source's own object after", () => {
-    const state = Object.freeze({ car: carState() });
+    const state = simState();
 
     expect(getSimState()).toBeNull();
 
@@ -30,7 +30,7 @@ describe("the installed sim state", () => {
 
     onSimStateChange(ended)();
     initializeSimState(source);
-    source.set({ car: carState() });
+    source.set(simState());
 
     expect(early).toHaveBeenCalledTimes(1);
     expect(ended).not.toHaveBeenCalled();

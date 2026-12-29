@@ -10,9 +10,17 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
+    "./car-picks": {
+      "import": "./dist/car-picks/index.js",
+      "types": "./dist/car-picks/index.d.ts"
+    },
     "./intent-routes": {
       "import": "./dist/intent-routes.js",
       "types": "./dist/intent-routes.d.ts"
+    },
+    "./sdk-singleton": {
+      "import": "./dist/sdk-singleton.js",
+      "types": "./dist/sdk-singleton.d.ts"
     },
     "./testing": {
       "import": "./dist/testing.js",
@@ -31,6 +39,7 @@
     "@iracedeck/deck-core": "workspace:*",
     "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
+    "@iracedeck/replay-engine": "workspace:*",
     "@iracedeck/replay-store": "workspace:*",
     "@iracedeck/settings": "workspace:*",
     "@iracedeck/sim-contract": "workspace:*"

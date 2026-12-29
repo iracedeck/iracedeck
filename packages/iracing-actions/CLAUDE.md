@@ -126,7 +126,7 @@ The replay engine is `@iracedeck/replay-engine` (#1467; `packages/replay-engine/
 Every action's camera switch goes through `requestCameraSwitch` (the engine's *One camera policy*): Replay Control's key and dial, Camera Controls' keypad and dial (at their shared dispatch, `requestSwitch`) and Race Admin's Car Selector focus press. What a caller here does:
 
 - **Pass a `stillValid`** that drops a switch whose context has left the screen or whose sim has gone (no telemetry). A replay left while it waited does not drop it, since iRacing takes a camera switch live too (#1840).
-- **Build the target inside `send`**, from the camera when the switch goes out; for a car pick, by calling the named send in `shared/car-picks.ts` there.
+- **Build the target inside `send`**, from the camera when the switch goes out; for a car pick, by calling the named send in `deck-iracing/src/car-picks/car-picks.ts` there.
 - **Pass `interruptsWalks: false`** for a switch that changes only the camera's angle (Cycle Camera, Cycle Driving Cam, Change Camera, Cycle Sub-Camera).
 - **Call `noteCameraKeyTap(key)`** right before a camera key tap, on every path to it.
 - **Send Set Camera State at once**, outside the waiter: it sets flags on the camera, not a target.

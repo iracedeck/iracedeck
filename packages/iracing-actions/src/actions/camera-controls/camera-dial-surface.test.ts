@@ -1,10 +1,9 @@
 import { applyBindingWarning } from "@iracedeck/deck-core";
+import { CAR_CYCLE_BINDING_KEY_LIST, computeCarNumberTarget } from "@iracedeck/deck-iracing/car-picks";
 import { getAllCarNumbers } from "@iracedeck/iracing-sdk";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
-import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { resolveDialBoxColors } from "../../shared/dial-box.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";

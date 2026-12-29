@@ -47,13 +47,22 @@ const SAME_SPEED_EPSILON = 1e-6;
  * A replay speed as one signed number: 8x is 8, -1/4x (`{ -4, true }`) is
  * -0.25, paused is 0, whatever the slow-motion flag says.
  */
-function speedValue(s: ReplaySpeed): number {
+export function speedMultiplier(s: ReplaySpeed): number {
   if (s.speed === 0) return 0;
 
   return s.slowMotion ? Math.sign(s.speed) / Math.abs(s.speed) : s.speed;
 }
 
+/** The replay speed of a signed number ({@link speedMultiplier}), a fraction as the nearest divisor iRacing takes. */
+export function speedFromMultiplier(multiplier: number): ReplaySpeed {
+  const size = Math.abs(multiplier);
+
+  return size > 0 && size < 1
+    ? { speed: Math.sign(multiplier) * Math.round(1 / size), slowMotion: true }
+    : { speed: multiplier, slowMotion: false };
+}
+
 /** Whether two replay speeds are the same speed, whatever shape each was written in. */
 export function isSameSpeed(a: ReplaySpeed, b: ReplaySpeed): boolean {
-  return Math.abs(speedValue(a) - speedValue(b)) < SAME_SPEED_EPSILON;
+  return Math.abs(speedMultiplier(a) - speedMultiplier(b)) < SAME_SPEED_EPSILON;
 }

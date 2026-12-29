@@ -13,6 +13,7 @@
  */
 import { _resetKeyboard, type IKeyboardService, initializeKeyboard, type KeyCombination } from "@iracedeck/deck-core";
 import { getCommands, getController } from "@iracedeck/deck-iracing";
+import { CAR_CYCLE_BINDING_KEY_LIST } from "@iracedeck/deck-iracing/car-picks";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { configureReplayEngine, type ReplaySpeed } from "@iracedeck/replay-engine";
@@ -22,7 +23,6 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
 import { type DeckSlot, LiveDeck, type SimMemory } from "../../shared/live-deck.test-support.js";
 import { _resetReplayBusyIndicator } from "../../shared/replay-busy-indicator.js";
 import { ReplayControl } from "./replay-control.js";
@@ -130,7 +130,7 @@ class ReplayMemory implements SimMemory {
   }
 
   getSessionInfo(): unknown {
-    return this.session;
+    return this.connected ? this.session : null;
   }
 }
 
@@ -144,6 +144,8 @@ class ReplayDeck {
   readonly memory = new ReplayMemory();
   readonly deck: LiveDeck;
   private heard: Heard = { sent: [], drawn: {} };
+  /** The image on each key, so that sending the same one again is not taken for a change. */
+  private readonly shown = new Map<string, string>();
 
   constructor() {
     const action = new ReplayControl();
@@ -156,10 +158,12 @@ class ReplayDeck {
       bound: CAR_CYCLE_BINDING_KEY_LIST,
       onInstalled: (bundle) => this.install(bundle),
       onDraw: (id, image) => {
-        const runs = (this.heard.drawn[id] ??= []);
-        const image12 = hash(image);
+        const next = hash(image);
 
-        if (runs.at(-1) !== image12) runs.push(image12);
+        if (this.shown.get(id) === next) return;
+
+        this.shown.set(id, next);
+        (this.heard.drawn[id] ??= []).push(next);
       },
     });
   }

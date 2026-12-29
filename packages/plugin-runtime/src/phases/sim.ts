@@ -17,9 +17,11 @@ import {
   unitSystemOf,
 } from "@iracedeck/deck-iracing";
 import { createIracingSimRuntime, createIracingTranslatorOptions } from "@iracedeck/race-engineer-wiring";
+import { createReplayStateGroup } from "@iracedeck/replay-engine";
 import { resolveSettingsStorePath } from "@iracedeck/settings";
 import {
   createIracingStateSource,
+  getLatestTelemetry,
   getLiveRacePositions,
   getSessionDescriptor,
   getSessionKind,
@@ -82,7 +84,9 @@ export function initSim(core: Core, trackData: TrackData): Sim {
   // state every button and callout reads, and the commander every button sends
   // through. The state is built right after the translator, so that it hears of
   // a tick before any reader does.
-  const state = createIracingStateSource(core.adapter.createLogger("SimState"));
+  const state = createIracingStateSource(core.adapter.createLogger("SimState"), {
+    replay: createReplayStateGroup({ latestTelemetry: getLatestTelemetry, onTick: onTranslatorTick }),
+  });
 
   initializeSimState(state);
   initializeSimCommander(createIracingCommander(core.adapter.createLogger("SimCommander")));

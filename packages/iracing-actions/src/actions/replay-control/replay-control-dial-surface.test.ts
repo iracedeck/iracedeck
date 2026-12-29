@@ -9,7 +9,6 @@ import {
 import {
   getReplayGateRecord,
   getReplayGateView,
-  lastListedSessionNum,
   onReplaySpeedChanged,
   pressReplayCommand,
   type RecordStepSource,
@@ -26,6 +25,7 @@ import {
   currentReplayCursorOwner,
   FASTEST_LAP_WALK_OWNER,
   isReplayMoveUnderWay,
+  lastListedSessionNum,
   noteReplaySpeedSent,
   noteTelemetrySpeed,
   RACE_START_WALK_OWNER,
@@ -115,7 +115,9 @@ const mocks = vi.hoisted(() => ({
 // The dial surface reads the replay commands through deck-iracing; this suite
 // mocks deck-core without a ConnectionStateAwareAction, so the real barrel (whose
 // SimIRacingAction extends it) cannot load.
-vi.mock("@iracedeck/deck-iracing", () => ({
+// The SDK accessors in their own module, where the action and the shared car picks both read them.
+vi.mock("@iracedeck/deck-iracing", async () => import("@iracedeck/deck-iracing/sdk-singleton"));
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", () => ({
   getCommands: () => ({
     replay: {
       setPlaySpeed: mocks.setPlaySpeed,
@@ -143,8 +145,11 @@ configureEngine();
 vi.mock("@iracedeck/deck-core", async () => {
   // The REAL hold preview, release classifier and 10/s throttle: their timing is under test.
   const real = await import("@iracedeck/deck-core/testing");
+  const { REPLAY_PROGRESS } = await import("@iracedeck/deck-iracing/testing");
 
   return {
+    // The busy look reads how far a command has come from the commander; this is iRacing's half of it.
+    getSimCommander: () => REPLAY_PROGRESS,
     createHoldPreview: real.createHoldPreview,
     NOOP_HOLD_PREVIEW: real.NOOP_HOLD_PREVIEW,
     classifyDialRelease: real.classifyDialRelease,
@@ -257,7 +262,6 @@ const host = {
   switchToCarNumber: vi.fn((_carNumberRaw: number) => true),
   /** The canonical live race order the Position mode reads (#1448). */
   racePositions: vi.fn((): number[] | null => null),
-  refreshKeys: vi.fn(() => undefined),
   /** The debounced replay state: in a replay, at the frame a fresh read shows, seen just now. */
   replayState: vi.fn((nowMs: number) => ({
     inReplay: env.inReplay,
@@ -295,7 +299,6 @@ function makeSurface(): ReplayControlDialSurface {
     canJumpToMyCar: host.canJumpToMyCar,
     switchToCarNumber: host.switchToCarNumber,
     racePositions: host.racePositions,
-    refreshKeys: host.refreshKeys,
     replayState: host.replayState as never,
     sessionInfo: host.sessionInfo,
     recordSource: host.recordSource,
@@ -532,7 +535,6 @@ describe("ReplayControlDialSurface", () => {
       expect(sentSpeeds).toEqual([speed(2)]);
       expect(rememberedSpeed()).toEqual(speed(2));
       // The keys redraw from the action's own subscription, not through the host.
-      expect(host.refreshKeys).not.toHaveBeenCalled();
     });
 
     it("a send iRacing did not take leaves no pending speed and tells nobody", async () => {
@@ -880,7 +882,7 @@ describe("ReplayControlDialSurface", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
-    it("sends nothing at the lapse: it redraws the dial and the keys", async () => {
+    it("sends nothing at the lapse: it redraws the dial", async () => {
       const { surface, ctx, d } = await onScreen(PAUSED);
       surface.rotate(ctx as never, d, 1, false);
       await settle();
@@ -890,25 +892,9 @@ describe("ReplayControlDialSurface", () => {
 
       expectNothingSent();
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
-      expect(host.refreshKeys).toHaveBeenCalledTimes(1);
     });
 
-    it("redraws the keys when the ignored speed lapses, so a Play/Pause key reads the replay as paused", async () => {
-      const { surface, ctx, d } = await onScreen(PAUSED);
-
-      surface.rotate(ctx as never, d, 1, false);
-      // The send is the shown speed at once, for the keys too (#1467).
-      expect(sentSpeeds).toEqual([speed(4, true)]);
-      expect(surface["io"].liveSpeed()).toEqual(speed(4, true));
-
-      // No tick follows: the replay never left 0x.
-      await vi.advanceTimersByTimeAsync(PAST_THE_LAPSE);
-
-      expect(host.refreshKeys).toHaveBeenCalledTimes(1);
-      expect(surface["io"].liveSpeed()).toEqual(PAUSED);
-    });
-
-    it("reads the same speed back when the send took, so nothing changes for the keys", async () => {
+    it("reads the same speed back when the send took, so nothing changes", async () => {
       const { surface, ctx, d } = await onScreen(PAUSED);
       surface.rotate(ctx as never, d, 1, false);
       nowPlaying(speed(4, true));
@@ -969,7 +955,7 @@ describe("ReplayControlDialSurface", () => {
       expect(shownValue(lastBox(back))).toBe("PAUSED");
     });
 
-    it("with no dial on screen at the lapse it draws nothing, and still redraws the keys", async () => {
+    it("with no dial on screen at the lapse it draws and sends nothing", async () => {
       const { surface, ctx, d } = await onScreen(PAUSED);
       surface.rotate(ctx as never, d, 1, false);
       await settle();
@@ -979,7 +965,6 @@ describe("ReplayControlDialSurface", () => {
       await vi.advanceTimersByTimeAsync(PAST_THE_LAPSE);
 
       expect(ctx.setDialCanvas).not.toHaveBeenCalled();
-      expect(host.refreshKeys).toHaveBeenCalledTimes(1);
       expectNothingSent();
       expect(vi.getTimerCount()).toBe(0);
     });
@@ -3021,7 +3006,6 @@ describe("ReplayControlDialSurface", () => {
         jumpToRaceStart: host.jumpToRaceStart,
         jumpToMyCar: host.jumpToMyCar,
         switchToCarNumber: host.switchToCarNumber,
-        refreshKeys: host.refreshKeys,
         tapBinding: host.tapBinding,
       }),
     });

@@ -30,7 +30,7 @@ import {
   svgToDataUri,
 } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
-import type { ModeCommands, SimIntent, SimState } from "@iracedeck/sim-contract";
+import type { ModeCommands, PlainIntent, SimState } from "@iracedeck/sim-contract";
 import z from "zod";
 
 import { type ToggleState, toggleStateOf } from "../../icons/status-bar.js";
@@ -253,7 +253,7 @@ export interface SetupTractionDialHost {
   /** The sim now: a long press's preview comes from a timer. */
   getState(): SimState | null;
   /** Asks the sim for something on the dial's behalf. */
-  send(intent: SimIntent, contextId: string): Promise<unknown>;
+  send(intent: PlainIntent, contextId: string): Promise<unknown>;
   /** Puts a long press's preview on the dial's screen, or takes it off. */
   setPreview(contextId: string, preview: DialPendingPreview | null): void;
 }

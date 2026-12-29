@@ -10,6 +10,15 @@ import * as deckCore from "@iracedeck/deck-core";
 import { arrivalEventFields, ContextEventOrder } from "@iracedeck/deck-core/testing";
 import { getCommands } from "@iracedeck/deck-iracing";
 import {
+  CAR_CYCLE_BINDING_KEYS,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "@iracedeck/deck-iracing/car-picks";
+import {
   getAllCarNumbers,
   getCameraGroupsFromSessionInfo,
   getCarNumberFromSessionInfo,
@@ -38,19 +47,10 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vite
 import z from "zod";
 
 import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../../icons/status-bar.js";
-import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
-import {
-  pressFocusSelectCar,
-  sendCarNumber,
-  sendCarNumberStep,
-  sendFocusOn,
-  sendMyCar,
-  sendSwitchByCarNumber,
-  sendSwitchByPosition,
-} from "../../shared/car-picks.js";
 import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { pressFocusSelectCar } from "../../shared/focus-select-car.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
@@ -221,8 +221,8 @@ vi.mock("../../shared/profile-entries.js", async (importOriginal) => ({
 
 // The shared car picks (#1806), each a spy over the real function: the action
 // must reach the camera through them, and the sends still run for real.
-vi.mock("../../shared/car-picks.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+vi.mock("@iracedeck/deck-iracing/car-picks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@iracedeck/deck-iracing/car-picks")>();
 
   return {
     ...actual,
@@ -232,8 +232,13 @@ vi.mock("../../shared/car-picks.js", async (importOriginal) => {
     sendMyCar: vi.fn(actual.sendMyCar),
     sendSwitchByCarNumber: vi.fn(actual.sendSwitchByCarNumber),
     sendSwitchByPosition: vi.fn(actual.sendSwitchByPosition),
-    pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar),
   };
+});
+
+vi.mock("../../shared/focus-select-car.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/focus-select-car.js")>();
+
+  return { ...actual, pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar) };
 });
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
@@ -287,7 +292,8 @@ const { mockGetGlobalSettings, mockCamera, autoGroupSdk, realSettingsParse } = v
   },
 }));
 
-vi.mock("@iracedeck/deck-iracing", async (importOriginal) => {
+// The SDK accessors in their own module, where the action and the shared car picks both read them.
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/deck-iracing")>();
 
   return {
@@ -6115,7 +6121,7 @@ describe("Auto Group on Car Change key (#1656)", () => {
 
 // Camera Controls' car picks are the shared ones Replay Control makes too
 // (#1806, spec decision 2): every key mode and dial input that picks a car
-// reaches the camera through `shared/car-picks.ts`, with the stored settings
+// reaches the camera through `deck-iracing/src/car-picks/car-picks.ts`, with the stored settings
 // read as they always were. The legacy Camera Cycle UUID builds this same
 // class, which the registration test holds (`plugin-runtime`'s
 // `actions.test.ts`), so these run once, on the one implementation.

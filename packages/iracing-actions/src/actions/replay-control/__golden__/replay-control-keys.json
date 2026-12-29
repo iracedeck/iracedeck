@@ -367,8 +367,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -377,8 +375,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -387,8 +383,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -397,8 +391,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -407,8 +399,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -417,8 +407,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -427,8 +415,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -437,8 +423,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -459,8 +443,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -469,8 +451,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -485,8 +465,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -495,8 +473,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -705,8 +681,6 @@
         "setPlaySpeed 5 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "a37ab8c05d04"
       }
     },
@@ -715,8 +689,6 @@
         "setPlaySpeed 7 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "8d958e242484"
       }
     },
@@ -725,8 +697,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -735,8 +705,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -745,8 +713,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -755,8 +721,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -765,8 +729,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -775,8 +737,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -797,8 +757,6 @@
         "setPlaySpeed 5 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "a37ab8c05d04"
       }
     },
@@ -807,8 +765,6 @@
         "setPlaySpeed 3 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "288c59cf6231"
       }
     },
@@ -817,8 +773,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -827,8 +781,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -837,8 +789,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -1059,8 +1009,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -1069,8 +1017,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -1079,8 +1025,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -1089,8 +1033,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -1099,8 +1041,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -1109,8 +1049,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -1135,8 +1073,6 @@
         "setPlaySpeed 15 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "cbe7001e0dac"
       }
     },
@@ -1145,8 +1081,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1161,8 +1095,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -1371,8 +1303,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -1381,8 +1311,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -1391,8 +1319,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -1401,8 +1327,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -1411,8 +1335,6 @@
         "setPlaySpeed 3 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "86129932526c"
       }
     },
@@ -1421,8 +1343,6 @@
         "setPlaySpeed 16 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "4c992b83b897"
       }
     },
@@ -1431,8 +1351,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -1441,8 +1359,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -1463,8 +1379,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1473,8 +1387,6 @@
         "setPlaySpeed 3 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "86129932526c"
       }
     },
@@ -1483,8 +1395,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1493,8 +1403,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -1503,8 +1411,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -1514,8 +1420,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1525,8 +1429,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1536,8 +1438,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1547,8 +1447,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1558,8 +1456,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1569,8 +1465,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1731,8 +1625,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -1741,8 +1633,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -1751,8 +1641,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -1761,8 +1649,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -1783,8 +1669,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -1793,8 +1677,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -1815,8 +1697,6 @@
         "setPlaySpeed 15 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0b8756d17245"
       }
     },
@@ -1829,8 +1709,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1839,8 +1717,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -1849,8 +1725,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -1860,8 +1734,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1871,8 +1743,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1882,8 +1752,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1893,8 +1761,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1904,8 +1770,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -1915,8 +1779,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2077,8 +1939,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -2087,8 +1947,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -2097,8 +1955,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -2107,8 +1963,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -2129,8 +1983,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -2139,8 +1991,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -2161,8 +2011,6 @@
         "setPlaySpeed 16 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "4c992b83b897"
       }
     },
@@ -2175,8 +2023,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2185,8 +2031,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -2195,8 +2039,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -2206,8 +2048,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2217,8 +2057,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2228,8 +2066,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2239,8 +2075,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2250,8 +2084,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2261,8 +2093,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2423,8 +2253,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -2433,8 +2261,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -2443,8 +2269,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -2453,8 +2277,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -2463,8 +2285,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -2473,8 +2293,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -2483,8 +2301,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -2493,8 +2309,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -2515,8 +2329,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -2525,8 +2337,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -2535,8 +2345,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2545,8 +2353,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -2555,8 +2361,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -2765,8 +2569,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -2775,8 +2577,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -2797,8 +2597,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -2807,8 +2605,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -2817,8 +2613,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -2827,8 +2621,6 @@
         "setPlaySpeed -2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3"
       }
     },
@@ -2853,8 +2645,6 @@
         "setPlaySpeed -15 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6c518b751cd1"
       }
     },
@@ -2863,8 +2653,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -2873,8 +2661,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -2883,8 +2669,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -3093,8 +2877,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -3103,8 +2885,6 @@
         "setPlaySpeed 2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616"
       }
     },
@@ -3113,8 +2893,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -3123,8 +2901,6 @@
         "setPlaySpeed -2 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05"
       }
     },
@@ -3133,8 +2909,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -3143,8 +2917,6 @@
         "setPlaySpeed 2 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea"
       }
     },
@@ -3153,8 +2925,6 @@
         "setPlaySpeed -5 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "cd06ba51cc56"
       }
     },
@@ -3163,8 +2933,6 @@
         "setPlaySpeed -16 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "b8cc23412379"
       }
     },
@@ -3185,8 +2953,6 @@
         "setPlaySpeed -3 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "ded0948a4eca"
       }
     },
@@ -3195,8 +2961,6 @@
         "setPlaySpeed -5 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "cd06ba51cc56"
       }
     },
@@ -3205,8 +2969,6 @@
         "setPlaySpeed 1 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "d33a0ff19604"
       }
     },
@@ -3215,8 +2977,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -3225,8 +2985,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -3236,8 +2994,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-session\"}": "79556d3a63fa b37309deeb08 8670b77112a5 d8288e72f344 0b68d95da65a 6500559066b9 36328d3b3555 f6f447b106e5",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "e2b80d6540be"
       }
     },
@@ -3247,8 +3003,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-session\"}": "29c62151edc4 493d4c79f32c 130cf060ab13 ffe5aace0a81 82308caa1d7e 2c65252811a1 451414206fa1 e641cec23ea6 745b9710fdb9",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "e2b80d6540be"
       }
     },
@@ -3258,8 +3012,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-lap\"}": "27d2d4965ddb d4add91fe9b6 185a06979057 5712cc895815",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "e2b80d6540be"
       }
     },
@@ -3269,8 +3021,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-lap\"}": "fa96890481d3 fa107db34f56 e21c57acd534 144860df7333",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "e2b80d6540be"
       }
     },
@@ -3280,8 +3030,6 @@
       ],
       "drawn": {
         "{\"mode\":\"next-incident\"}": "8629e1165708 8c2ba84595a5 0763bad3bdea c1239f66321c",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "e2b80d6540be"
       }
     },
@@ -3291,8 +3039,6 @@
       ],
       "drawn": {
         "{\"mode\":\"prev-incident\"}": "571920c31232 dcdd65ad64a1 caf46b3fbf45 41a885de3ee8",
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "e2b80d6540be"
       }
     },
@@ -3859,8 +3605,6 @@
         "setPlaySpeed 8 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616 288c59cf6231 d44ef29a9e91 a37ab8c05d04 a6b5dabd9a32 8d958e242484 bcbcd7e3bd36"
       }
     },
@@ -3875,8 +3619,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616 a37ab8c05d04 bcbcd7e3bd36 eb96a2e02acb 2f3754191a7b f648101c2ef7"
       }
     },
@@ -3891,8 +3633,6 @@
         "setPlaySpeed -8 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05 4012594c6c8a d032a6a1138d 56dc17f71901 a2fa6a715749 708b1075a031 0afb9219aa96"
       }
     },
@@ -3907,8 +3647,6 @@
         "setPlaySpeed -16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "6f3bc820eb05 56dc17f71901 0afb9219aa96 2f558d652b7f 5c6f71634015 321c3af1b273"
       }
     },
@@ -3923,8 +3661,6 @@
         "setPlaySpeed 8 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea 86129932526c 1a122fce081b b06651933bc7 9a3d6d5291c7 cc4e2cc9b85c a86cae82ff7b"
       }
     },
@@ -3939,8 +3675,6 @@
         "setPlaySpeed 16 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea 4c992b83b897"
       }
     },
@@ -3955,8 +3689,6 @@
         "setPlaySpeed -8 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3 ded0948a4eca b3b873acc2c8 cd06ba51cc56 942a4f24696f 9d09038210f1 2ff470689383"
       }
     },
@@ -3971,8 +3703,6 @@
         "setPlaySpeed -16 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "93d4fdc57cf3 b8cc23412379"
       }
     },
@@ -4011,8 +3741,6 @@
         "setPlaySpeed 8 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "0382fb00e616 288c59cf6231 d44ef29a9e91 a37ab8c05d04 a6b5dabd9a32 8d958e242484 bcbcd7e3bd36"
       }
     },
@@ -4027,8 +3755,6 @@
         "setPlaySpeed 8 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "630e35e946ea 86129932526c 1a122fce081b b06651933bc7 9a3d6d5291c7 cc4e2cc9b85c a86cae82ff7b"
       }
     },
@@ -4043,8 +3769,6 @@
         "setPlaySpeed 16 false"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "f648101c2ef7"
       }
     },
@@ -4053,8 +3777,6 @@
         "setPlaySpeed 4 true"
       ],
       "drawn": {
-        "{\"mode\":\"play-pause\"}": "9e241dcd69e4",
-        "{\"mode\":\"play-backward\"}": "2e8b58e6d7dd",
         "{\"mode\":\"speed-display\"}": "1a122fce081b"
       }
     },
@@ -4965,7 +4687,7 @@
     "{\"mode\":\"jump-to-my-car\"}": "42d0dace9456",
     "{\"mode\":\"jump-to-fastest-lap\"}": "ad0fa25b64ec",
     "{\"mode\":\"jump-to-fastest-lap\",\"fastestLapTarget\":\"always-my-car\"}": "ad0fa25b64ec",
-    "{\"mode\":\"jump-to-race-start\"}": "0a42f2289b08",
+    "{\"mode\":\"jump-to-race-start\"}": "1cb574bd86aa",
     "{\"mode\":\"next-car\"}": "61d0925a86ca",
     "{\"mode\":\"prev-car\"}": "24e6fed757e1",
     "{\"mode\":\"next-car-number\"}": "bfd126ef32eb",

@@ -6,11 +6,11 @@
  * root key is parsed exactly as in production — only the `CommonSettings`
  * base fields are absent.
  */
+import { FOCUS_ON_TARGETS } from "@iracedeck/deck-iracing/car-picks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import z from "zod";
 
 import { carPickFields } from "../../shared/car-pick-settings.js";
-import { FOCUS_ON_TARGETS } from "../../shared/car-picks.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { SWITCH_TARGET_KINDS } from "../../shared/switch-target-value.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";

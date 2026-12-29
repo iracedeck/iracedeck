@@ -35,11 +35,14 @@ import { _resetSDK, createIracingCommander, initializeSDK } from "@iracedeck/dec
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
+import { createReplayStateGroup } from "@iracedeck/replay-engine";
 import { _resetGlobalSettings, initGlobalSettings } from "@iracedeck/settings";
 import {
   _resetSimEventsIracing,
   createIracingStateSource,
+  getLatestTelemetry,
   initializeSimEventsIracing,
+  onTranslatorTick,
 } from "@iracedeck/sim-events-iracing";
 import { raceSessionInfo, raceTicks } from "@iracedeck/sim-events-iracing/testing";
 
@@ -167,7 +170,11 @@ export class LiveDeck {
 
     readsFrom(sdk, this.options.memory ?? this.tape);
     initializeSimEventsIracing(getEventBus(), controller, this.logger);
-    initializeSimState(createIracingStateSource(this.logger));
+    initializeSimState(
+      createIracingStateSource(this.logger, {
+        replay: createReplayStateGroup({ latestTelemetry: getLatestTelemetry, onTick: onTranslatorTick }),
+      }),
+    );
     initializeSimCommander(createIracingCommander(this.logger));
     this.options.onInstalled?.(bundle);
     await this.options.advance(0);

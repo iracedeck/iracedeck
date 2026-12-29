@@ -1,11 +1,13 @@
 /**
  * Replay Control's Jump to Race Start mode (issue #1354): what the key and
- * the dial do around a press — the key's title and unavailable look, the
- * busy indicator, the dial's gesture and its hold preview. The press itself
+ * the dial do around a press — the busy indicator, the dial's gesture and its
+ * hold preview. The key's unavailable look is `replay-control-key.test.ts`'s.
+ * The press itself
  * — its guards, the three ways it finds the frame and the search it borrows —
  * is the replay engine's since #1467, and so are its tests
  * (`race-start-press.test.ts` in `@iracedeck/replay-engine`).
  */
+import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { getCarNumberRawFromSessionInfo, type ReplayPosMode, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { pressJumpToRaceStart } from "@iracedeck/replay-engine";
 import {
@@ -21,16 +23,10 @@ import type { GreenLookup, GreenQuery, LapStartLookup, LapStartQuery, LapStartRe
 import { getGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { actionUnderTest, pressSettled, sendThrough } from "../../shared/commanding-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck, replayControlScopeOn } from "../../shared/replay-engine-deck.test-support.js";
-import { generateReplayControlSvg, ReplayControl } from "./replay-control.js";
-
-const { mockAssembleIcon } = vi.hoisted(() => ({
-  mockAssembleIcon: vi.fn(
-    (args: { graphicSvg: string; title?: { titleText: string }; dimmed?: boolean }) =>
-      `data:image/svg+xml,${args.dimmed ? "dimmed:" : ""}${args.title?.titleText ?? ""}`,
-  ),
-}));
+import { ReplayControl } from "./replay-control.js";
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/iracing-sdk")>()),
@@ -61,8 +57,10 @@ vi.mock("./replay-control-dial-surface.js", () => ({
   },
 }));
 
-vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
+// The SDK accessors in their own module, where iRacing's commander reads them.
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getController: () => actionUnderTest().sdkController,
   getCommands: vi.fn(),
 }));
 
@@ -87,26 +85,15 @@ vi.mock("../../shared/replay-busy-indicator.js", () => ({
   setReplayBusyIndicatorLogger: vi.fn(),
 }));
 
-vi.mock("@iracedeck/icon-composer", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/icon-composer")>()),
-  hexToGrayscale: vi.fn((hex: string) => `grey(${hex})`),
-}));
-
 vi.mock("@iracedeck/deck-core", async () => ({
-  BUSY_MARK_FRAMES: 8,
   // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
   CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
-  busyMarkSvg: vi.fn(() => "<busy-mark/>"),
-  CommonSettings: {
-    extend: (_fields: unknown) => ({
-      parse: (data: Record<string, unknown>) => ({ ...data }),
-      safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-    }),
-  },
+  CommonSettings: (await import("@iracedeck/deck-core/testing")).CommonSettings,
+  createRoutedCommander: (await import("@iracedeck/deck-core/testing")).createRoutedCommander,
   // The base's settings half is the REAL per-context record (#1761): Focus
   // Select Car's profile list is written through it (#1806).
   ConnectionStateAwareAction: class MockConnectionStateAwareAction
-    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    extends (await import("../../shared/commanding-action.test-support.js")).CommandingActionBase
   {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
@@ -129,30 +116,8 @@ vi.mock("@iracedeck/deck-core", async () => ({
     setRegenerateCallback = vi.fn();
     updateKeyImage = vi.fn();
     isBindingMissing = vi.fn(() => false);
-    tapBinding = vi.fn().mockResolvedValue(undefined);
+    tapBinding = vi.fn().mockResolvedValue(true);
   },
-  applyGraphicTransform: vi.fn((content: string) => content),
-  assembleIcon: mockAssembleIcon,
-  computeGraphicArea: vi.fn(() => ({ x: 8, y: 8, width: 128, height: 128 })),
-  extractGraphicContent: vi.fn((svg: string) => svg),
-  generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
-  generateTitleText: vi.fn(() => ""),
-  getGlobalBorderSettings: vi.fn(() => ({})),
-  getGlobalGraphicSettings: vi.fn(() => ({})),
-  getGlobalTitleSettings: vi.fn(() => ({})),
-  ICON_BASE_TEMPLATE: "<svg>{{graphicContent}}{{titleContent}}</svg>",
-  LogLevel: { Info: 2 },
-  parseSvgViewBox: vi.fn(() => undefined),
-  renderIconTemplate: vi.fn((template: string) => template),
-  resolveBorderSettings: vi.fn(() => ({ enabled: true, borderWidth: 7, borderColor: "#00aaff" })),
-  resolveGraphicSettings: vi.fn(() => ({ scale: 1 })),
-  resolveIconColors: vi.fn(() => ({ backgroundColor: "#101010", textColor: "#ffffff", graphic1Color: "#2ecc71" })),
-  resolveTitleSettings: vi.fn((_svg: unknown, _global: unknown, _overrides: unknown, defaultTitle?: string) => ({
-    showTitle: true,
-    showGraphics: true,
-    titleText: defaultTitle ?? "",
-  })),
-  svgToDataUri: vi.fn((svg: string) => `data:image/svg+xml,${svg}`),
 }));
 
 vi.mock("@iracedeck/replay-store", () => ({
@@ -188,9 +153,9 @@ vi.mock("@iracedeck/replay-engine", async (importOriginal) => {
 });
 
 configureEngine();
+sendThrough(createIracingCommander);
 
 type KeyEvent = Parameters<ReplayControl["onKeyDown"]>[0];
-type AppearEvent = Parameters<ReplayControl["onWillAppear"]>[0];
 
 const GREEN = { mode: "jump-to-race-start" };
 
@@ -251,10 +216,7 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
 
   async function press(contextId = "ctx-green", settings: Record<string, unknown> = GREEN): Promise<void> {
     await action.onKeyDown(fakeEvent(contextId, settings) as unknown as KeyEvent);
-  }
-
-  async function appear(contextId = "ctx-green", settings: Record<string, unknown> = GREEN): Promise<void> {
-    await action.onWillAppear(fakeEvent(contextId, settings) as unknown as AppearEvent);
+    await pressSettled();
   }
 
   const greenAt = (frame: number, matchedBy: "pair" | "sessionNum" = "pair", sessionUniqueId = 3): void => {
@@ -334,10 +296,11 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
       expect(busy.reportIgnored).toHaveBeenCalledExactlyOnceWith("ctx-1");
     });
 
-    it("an ignored press of the dial's gesture is reported under the dial's token", () => {
+    it("an ignored press of the dial's gesture is reported under the dial's token", async () => {
       vi.mocked(pressJumpToRaceStart).mockReturnValueOnce({ kind: "ignored" });
 
       dialHost.current?.jumpToRaceStart("dial-1");
+      await pressSettled();
 
       expect(pressJumpToRaceStart).toHaveBeenCalledExactlyOnceWith({ origin: "dial-1" });
       expect(busy.reportIgnored).toHaveBeenCalledExactlyOnceWith("dial-1");
@@ -384,151 +347,6 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
 
       fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: 5_000 });
       expect(host().canJumpToRaceStart()).toBe(true);
-    });
-  });
-
-  describe("the key", () => {
-    const lastIcon = () => mockAssembleIcon.mock.calls.at(-1)?.[0] as Record<string, unknown>;
-
-    it("has its own title and artwork", () => {
-      const uri = generateReplayControlSvg({ mode: "jump-to-race-start" });
-
-      expect(uri).toContain("RACE\nSTART");
-      expect(String(lastIcon().graphicSvg)).toContain("<svg");
-      expect(lastIcon().dimmed).toBeUndefined();
-      expect(lastIcon().colors).toEqual({ backgroundColor: "#101010", textColor: "#ffffff", graphic1Color: "#2ecc71" });
-    });
-
-    it("draws the unavailable look greyed and faded, background kept", () => {
-      generateReplayControlSvg({ mode: "jump-to-race-start" }, false, undefined, undefined, false, true);
-
-      expect(lastIcon().dimmed).toBe(true);
-      expect(lastIcon().colors).toEqual({
-        backgroundColor: "#101010",
-        textColor: "grey(#ffffff)",
-        graphic1Color: "grey(#2ecc71)",
-      });
-      expect(lastIcon().border).toEqual({ enabled: true, borderWidth: 7, borderColor: "grey(#00aaff)" });
-    });
-
-    it("appears unavailable in a replay with no race session, and plain in one with a race", async () => {
-      fakeReplay(action, { sessionTypes: ["Practice"], layout: [WEEKEND[0]], cursor: 5_000 });
-      await appear("ctx-practice");
-
-      expect(lastIcon().dimmed).toBe(true);
-
-      fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: 5_000 });
-      await appear("ctx-weekend");
-
-      expect(lastIcon().dimmed).toBeUndefined();
-    });
-
-    it("stays plain with no session info at all: grey whenever the sim is closed would read as broken", async () => {
-      await appear();
-
-      expect(lastIcon().dimmed).toBeUndefined();
-    });
-
-    it("stays plain from the car and with no green record: only a missing race session greys it", async () => {
-      const replay = fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: IN_RACE });
-
-      replay.state.inReplay = false;
-      await appear();
-
-      expect(lastIcon().dimmed).toBeUndefined();
-      expect(mockStore.greens.findGreen).not.toHaveBeenCalled();
-    });
-
-    it("never greys another mode", async () => {
-      fakeReplay(action, { sessionTypes: ["Practice"], layout: [WEEKEND[0]], cursor: 5_000 });
-      await appear("ctx-lap", { mode: "next-lap" });
-
-      expect(lastIcon().dimmed).toBeUndefined();
-    });
-
-    it("redraws on the tick the session list gains or loses its race, and not otherwise", async () => {
-      fakeReplay(action, { sessionTypes: ["Practice"], layout: [WEEKEND[0]], cursor: 5_000 });
-      await appear();
-
-      const tick = vi.mocked(action["sdkController"].subscribe).mock.calls[0][1] as (
-        telemetry: TelemetryData | null,
-      ) => void;
-      const telemetry = () => action["sdkController"].getCurrentTelemetry();
-
-      tick(telemetry());
-      tick(telemetry());
-
-      expect(action["updateKeyImage"]).not.toHaveBeenCalled();
-
-      // A replay of a race weekend is opened: new session info, with a race.
-      fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: 5_000 });
-      tick(telemetry());
-
-      expect(action["updateKeyImage"]).toHaveBeenCalledExactlyOnceWith("ctx-green", expect.any(String));
-      expect(lastIcon().dimmed).toBeUndefined();
-
-      tick(telemetry());
-
-      expect(action["updateKeyImage"]).toHaveBeenCalledTimes(1);
-
-      // New session info that still lists a race changes nothing on the key.
-      fakeReplay(action, { sessionTypes: ["Race"], layout: [WEEKEND[0]], cursor: 5_000 });
-      tick(telemetry());
-
-      expect(action["updateKeyImage"]).toHaveBeenCalledTimes(1);
-
-      // Back to a practice-only replay.
-      fakeReplay(action, { sessionTypes: ["Practice"], layout: [WEEKEND[0]], cursor: 5_000 });
-      tick(telemetry());
-
-      expect(action["updateKeyImage"]).toHaveBeenCalledTimes(2);
-      expect(lastIcon().dimmed).toBe(true);
-    });
-
-    it("a busy key is drawn busy, in its own colours, even where it would be unavailable (#1437)", () => {
-      generateReplayControlSvg({ mode: "jump-to-race-start" }, false, undefined, undefined, false, true, {
-        kind: "not-done",
-      });
-
-      expect(lastIcon().busy).toEqual({ kind: "not-done" });
-      expect(lastIcon().dimmed).toBeUndefined();
-      expect(lastIcon().colors).toEqual({ backgroundColor: "#101010", textColor: "#ffffff", graphic1Color: "#2ecc71" });
-      expect(lastIcon().border).toEqual({ enabled: true, borderWidth: 7, borderColor: "#00aaff" });
-    });
-
-    it("the availability redraw draws the busy look of the moment (#1437)", async () => {
-      fakeReplay(action, { sessionTypes: ["Practice"], layout: [WEEKEND[0]], cursor: 5_000 });
-      await appear();
-
-      const tick = vi.mocked(action["sdkController"].subscribe).mock.calls[0][1] as (
-        telemetry: TelemetryData | null,
-      ) => void;
-
-      busy.looks.set("ctx-green", { kind: "working", tick: 9 });
-      fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: 5_000 });
-      tick(action["sdkController"].getCurrentTelemetry());
-
-      expect(action["updateKeyImage"]).toHaveBeenCalledExactlyOnceWith("ctx-green", expect.any(String));
-      expect(lastIcon().busy).toEqual({ kind: "working", step: 1 });
-
-      const regenerate = vi.mocked(action["setRegenerateCallback"]).mock.calls.at(-1)?.[1] as () => string;
-
-      busy.looks.delete("ctx-green");
-      regenerate();
-
-      expect(lastIcon().busy).toBeUndefined();
-    });
-
-    it("regenerates with the look of the moment", async () => {
-      fakeReplay(action, { sessionTypes: ["Practice"], layout: [WEEKEND[0]], cursor: 5_000 });
-      await appear();
-
-      const regenerate = vi.mocked(action["setRegenerateCallback"]).mock.calls.at(-1)?.[1] as () => string;
-
-      fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: 5_000 });
-      regenerate();
-
-      expect(lastIcon().dimmed).toBeUndefined();
     });
   });
 });

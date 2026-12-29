@@ -4,14 +4,16 @@
  * routes, and the check behind the missing-binding warning.
  */
 import type { ILogger } from "@iracedeck/logger";
-import type {
-  IntentRoute,
-  ModeCommands,
-  SendOptions,
-  SendOutcome,
-  SimCommander,
-  SimIntent,
-  SimRouteTable,
+import {
+  type IntentRoute,
+  type ModeCommands,
+  NO_PROGRESS,
+  type SendOptions,
+  type SendOptionsFor,
+  type SendOutcome,
+  type SimCommander,
+  type SimIntent,
+  type SimRouteTable,
 } from "@iracedeck/sim-contract";
 
 import { getBindingDispatcher } from "./binding-dispatcher.js";
@@ -53,7 +55,9 @@ export interface StartedHold {
  * Sends one intent that the sim's own code carries out. Asked for a hold, one
  * that starts it answers with how to end it, and any other says what came of it.
  */
-export type IntentSender = (options: SendOptions) => Promise<SendOutcome | StartedHold> | SendOutcome | StartedHold;
+export type IntentSender<Intent extends SimIntent = SimIntent> = (
+  options: SendOptionsFor<Intent>,
+) => Promise<SendOutcome | StartedHold> | SendOutcome | StartedHold;
 
 /** The intents of a table that its own code sends: all but those a binding carries out and those it can't. */
 type SentByCode<Table extends SimRouteTable> = {
@@ -61,7 +65,36 @@ type SentByCode<Table extends SimRouteTable> = {
 }[SimIntent];
 
 /** One sender for every `api` and `chat` intent of the table, checked by the compiler. */
-export type IntentSenders<Table extends SimRouteTable> = Readonly<Record<SentByCode<Table>, IntentSender>>;
+export type IntentSenders<Table extends SimRouteTable> = {
+  readonly [Intent in SentByCode<Table>]: IntentSender<Intent>;
+};
+
+/** The press of a binding, for a {@link BindingGuard}. */
+export interface GuardedPress {
+  /** Whether it is bound now, which may have changed while it waited. */
+  readonly isBound: () => boolean;
+  /** Presses it. */
+  readonly press: () => Promise<SendOutcome>;
+}
+
+/**
+ * Decides when a binding is pressed, for one that must not go out in the
+ * middle of something the sim's own code has under way. Not asked for a
+ * binding the user has not set.
+ */
+export type BindingGuard = (options: SendOptions, guarded: GuardedPress) => Promise<SendOutcome> | SendOutcome;
+
+/** The intents of a table that a binding carries out. */
+type SentByBinding<Table extends SimRouteTable> = {
+  [Intent in SimIntent]: Table[Intent] extends { readonly method: "binding" } ? Intent : never;
+}[SimIntent];
+
+/** What a sim adds to its routes and senders. */
+export interface RoutedCommanderExtras<Table extends SimRouteTable> {
+  readonly guards?: Readonly<Partial<Record<SentByBinding<Table>, BindingGuard>>>;
+  /** How far a command has come, for a sim with commands that take a while. Without it nothing ever takes any. */
+  readonly progress?: Pick<SimCommander, "progressOf" | "onProgress">;
+}
 
 /**
  * The commander over a table of routes. A binding is tapped or held through
@@ -72,9 +105,12 @@ export function createRoutedCommander<Table extends SimRouteTable>(
   routes: Table,
   senders: IntentSenders<Table>,
   logger: ILogger,
+  { guards, progress }: RoutedCommanderExtras<Table> = {},
 ): SimCommander {
-  const senderOf = (intent: SimIntent): IntentSender | undefined =>
-    (senders as Partial<Record<SimIntent, IntentSender>>)[intent];
+  const senderOf = (intent: SimIntent): IntentSender<never> | undefined =>
+    (senders as Partial<Record<SimIntent, IntentSender<never>>>)[intent];
+  const guardOf = (intent: SimIntent): BindingGuard | undefined =>
+    (guards as Partial<Record<SimIntent, BindingGuard>> | undefined)?.[intent];
 
   const sendBinding = async (binding: string, options: SendOptions): Promise<SendOutcome> => {
     const { origin, press = "tap", steps = 1, isStillWanted = () => true } = options;
@@ -96,6 +132,13 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     }
 
     return sent > 0 ? "sent" : "not-sent";
+  };
+
+  const sendGuarded = (guard: BindingGuard | undefined, binding: string, options: SendOptions) => {
+    const isBound = (): boolean => getBindingDispatcher().isConfigured(binding);
+    const press = (): Promise<SendOutcome> => sendBinding(binding, options);
+
+    return guard && isBound() ? guard(options, { isBound, press }) : press();
   };
 
   /** What each key or dial holds through a sender. */
@@ -134,10 +177,11 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     }
   };
 
-  const sendByCode = async (sender: IntentSender, options: SendOptions): Promise<SendOutcome> => {
+  const sendByCode = async (sender: IntentSender<never>, options: SendOptions): Promise<SendOutcome> => {
     const { contextId } = options.origin;
     const send = async (): Promise<SendOutcome> => {
-      const answer = await sender(options);
+      // The table's own type has paired the sender with its intent's options.
+      const answer = await sender(options as never);
 
       if (typeof answer === "string") return answer;
 
@@ -158,7 +202,7 @@ export function createRoutedCommander<Table extends SimRouteTable>(
       const route: IntentRoute = routes[intent];
 
       try {
-        if (route.method === "binding") return await sendBinding(route.binding, options);
+        if (route.method === "binding") return await sendGuarded(guardOf(intent), route.binding, options);
 
         const sender = senderOf(intent);
 
@@ -175,6 +219,8 @@ export function createRoutedCommander<Table extends SimRouteTable>(
         inTurn(contextId, () => endHold(contextId)),
       ]);
     },
+    progressOf: (contextId) => progress?.progressOf(contextId) ?? NO_PROGRESS,
+    onProgress: (listener) => progress?.onProgress(listener) ?? (() => {}),
   };
 }
 

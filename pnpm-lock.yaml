@@ -614,6 +614,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
+      '@iracedeck/replay-engine':
+        specifier: workspace:*
+        version: link:../replay-engine
       '@iracedeck/replay-store':
         specifier: workspace:*
         version: link:../replay-store
@@ -1292,6 +1295,9 @@ importers:
       '@iracedeck/replay-store':
         specifier: workspace:*
         version: link:../replay-store
+      '@iracedeck/sim-contract':
+        specifier: workspace:*
+        version: link:../sim-contract
     devDependencies:
       '@tsconfig/node22':
         specifier: 22.0.7

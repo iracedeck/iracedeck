@@ -191,6 +191,47 @@ describe("requestCameraSwitch", () => {
     });
   });
 
+  describe("onSent, which the caller answers from (#2141)", () => {
+    it("is called in the call itself for a switch that goes out at once, with what its send answers", async () => {
+      const onSent = vi.fn<(sending: Promise<unknown>) => void>();
+
+      void requestCameraSwitch(() => "sent", options({ jumps: quiet(), onSent }));
+
+      expect(onSent).toHaveBeenCalledTimes(1);
+      await expect(onSent.mock.calls[0][0]).resolves.toBe("sent");
+    });
+
+    it("waits for a jump with the switch, and is never called for one that was replaced", async () => {
+      const jump = jumpUnderWay();
+      const [replaced, kept] = [vi.fn(), vi.fn()];
+
+      const first = requestCameraSwitch(vi.fn(), options({ jumps: jump.jumps, onSent: replaced }));
+      const second = requestCameraSwitch(vi.fn(), options({ jumps: jump.jumps, onSent: kept }));
+
+      expect(kept).not.toHaveBeenCalled();
+      jump.land();
+      await Promise.all([first, second]);
+
+      expect(kept).toHaveBeenCalledTimes(1);
+      expect(replaced).not.toHaveBeenCalled();
+    });
+
+    it("hands over a send that fails, which the waiter logs and never throws", async () => {
+      let sending: Promise<unknown> | undefined;
+      const failure = new Error("no such car");
+
+      await requestCameraSwitch(
+        () => {
+          throw failure;
+        },
+        options({ jumps: quiet(), onSent: (sent) => (sending = sent) }),
+      );
+
+      await expect(sending).rejects.toBe(failure);
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("sends at once while no jump is under way", async () => {
     const send = vi.fn();
     const jumps = quiet();
