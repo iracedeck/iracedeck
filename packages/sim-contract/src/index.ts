@@ -50,6 +50,7 @@ export type {
   TrackWetnessLevel,
 } from "./state.js";
 export { STATE_FIELDS, type StateField, type StateFieldPath } from "./state-fields.js";
+export { type FieldUnits, stateValueText, unitsOfField } from "./state-text.js";
 export {
   createSimStateSource,
   NO_REPLAY,

@@ -1,11 +1,12 @@
 # @iracedeck/sim-contract
 
-What the deck and a sim agree on (#714): a button says what the driver wants and shows what the sim reports, and knows neither how it is sent nor where it was read. Design and the order the rest moves in: `docs/superpowers/specs/2026-12-28-issue-714-neutral-deck-contract.md`. No IO, and one runtime dependency, `@iracedeck/app-constants`, for the words both sides share (`RaceFlag`, `UnitSystem`).
+What the deck and a sim agree on (#714): a button says what the driver wants and shows what the sim reports, and knows neither how it is sent nor where it was read. Design and the order the rest moves in: `docs/superpowers/specs/2026-12-28-issue-714-neutral-deck-contract.md`. No IO, and one runtime dependency, `@iracedeck/app-constants`, for the words both sides share (`RaceFlag`, `UnitSystem`) and the text of a value.
 
 What is here:
 
 - **The state** (`state.ts`): `SimState`, in groups: `race`, `session`, `display`, `fuel`, `pit`, `car` and `replay`. A whole state of `null` is "no sim". The variable that holds it is called `ird` everywhere.
 - **What each single value is** (`state-fields.ts`): `STATE_FIELDS`, its kind, unit, decimals and one line of description.
+- **How a value reads** (`state-text.ts`): `stateValueText`, what a template shows for it, by its kind and in the driver's units (#2147), and `unitsOfField`, for whoever documents that.
 - **Where the state comes from** (`state-source.ts`): the `SimStateSource` every reader holds and `createSimStateSource`, the one implementation. A group is captured when the state is asked for, read when someone reads it, kept until the next change and frozen with every list and object in it, so a group nobody reads costs nothing. A state answers for its own moment however late it is read, and one asked for inside an event's handler is the tick under way's.
 - **What a driver can ask for** (`intents.ts`): `SIM_INTENTS`, one closed list of names, and `IntentValues`, the value each intent that has one goes with, such as a playback speed. `send` asks for a value exactly there. `SteppedIntent` names the ones that can take several steps at once, and `ReplayIntent` the ones that are carried out even when their key has left the screen; `SendOptionsFor` lets a caller pass `steps` and `isStillWanted` only where every sim acts on them.
 - **How a sim carries it out** (`commander.ts`): `SimRouteTable`, an answer (`api`, `binding`, `chat` or `none`) for every intent, and `SimCommander`, whose `send` says what came of it and never rejects. A command that takes a while, such as a jump, also has a **progress** per key or dial (`progressOf`, `onProgress`): one waiting, one under way, one given up or turned away. A sim whose `send` answers `waiting` also shows it there. The busy mark draws from that, never from `send`'s answer, which is there before the jump has landed.
@@ -16,10 +17,11 @@ The two ends are elsewhere. `deck-core` holds the installed source and commander
 
 ## Rules
 
-- **A field says its unit, its meaning and when it is not available.** Units are fixed: m/s, metres, litres, °C, seconds, shares as 0 to 1, and bearings in degrees clockwise from north; a setting without a unit is the number the car shows. Not available is `null`, never 0 or a sentinel.
+- **A field says its unit, its meaning and when it is not available.** Units are fixed: m/s, metres, litres, °C, seconds, rpm, shares as 0 to 1, and bearings in degrees clockwise from north; a setting without a unit is the number the car shows. Not available is `null`, never 0 or a sentinel.
 - **A field holds the final answer.** Which of the sim's sources counts in which phase is decided where the field is filled, never by a reader.
 - **A place in the order has two names** (decision 9). `race.positionOverall` / `positionClass` is the live order, for everything that compares the driver with another car. `race.standingOverall` / `standingClass` is what to show the driver: the grid before their first lap, the live order until their finish, then the result. A callout that reads the standing would compare a grid slot with a live rank.
-- **One field at a time, when a reader needs it.** No field without a reader, and never a sim's telemetry list under new names.
+- **Every single value is a template name** (#2147): `{{ird.<group>.<field>}}` shows it by itself, with nothing to register, and the website lists it. So a name is public once it has shipped: never rename or remove one, and never change what it means.
+- **One field at a time, when a reader needs it.** No field without a reader, a template that needs one included, and never a sim's telemetry list under new names.
 - **No iRacing name**, enum or bit field, in a field or an intent. An intent names what the driver wants, never how it is done. The lint rule over `SIM_NEUTRAL_PACKAGES` refuses an iRacing package.
 - **No two field paths differ only in case** (`state-fields.test.ts`).
 

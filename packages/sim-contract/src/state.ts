@@ -5,16 +5,29 @@
  *   phase is decided where the field is filled, never by a reader.
  * - `null` is "not available", now or on this car. Never 0 or a sentinel. A
  *   whole state of `null` is "no sim".
- * - Units are fixed: m/s, metres, litres, °C, seconds, degrees, and shares as
- *   0 to 1. A bearing is clockwise from north. A setting without a unit is the
+ * - Units are fixed: m/s, metres, litres, °C, seconds, rpm, degrees, and shares
+ *   as 0 to 1. A bearing is clockwise from north. A setting without a unit is the
  *   number the car shows.
  * - A field is added when a reader needs it, with its entry in
  *   `STATE_FIELDS`. A group is added with its first field.
  */
 import type { RaceFlag, UnitSystem } from "@iracedeck/app-constants";
 
-/** The driver's own car. */
+/**
+ * The driver's own car. What moves with it (its speed, gear, engine, heading)
+ * is `null` while the driver isn't out in it, a replay on screen included.
+ */
 export interface CarState {
+  /** m/s. */
+  readonly speed: number | null;
+  /** -1 in reverse, 0 in neutral, then the gear's number. */
+  readonly gear: number | null;
+  /** Revolutions a minute. */
+  readonly engineSpeed: number | null;
+  /** °C. */
+  readonly waterTemperature: number | null;
+  /** °C. */
+  readonly oilTemperature: number | null;
   /** Whether traction control is on, or `null` when the car has none or doesn't say. */
   readonly tractionControlOn: boolean | null;
   /** Traction control 1 as the car shows it, or `null` when the car has none. */
@@ -25,7 +38,7 @@ export interface CarState {
   readonly tractionControl3: number | null;
   /** Traction control 4 as the car shows it, or `null` when the car has none. */
   readonly tractionControl4: number | null;
-  /** The bearing the car's nose points, 0 to 360, or `null` while the driver isn't out in it. */
+  /** The bearing the car's nose points, 0 to 360. */
   readonly heading: number | null;
 }
 
@@ -89,6 +102,12 @@ export type TrackWetnessLevel =
 export interface SessionState {
   /** The lap the driver is on, or `null` when the sim has no count for them. */
   readonly lap: number | null;
+  /** Seconds the lap under way has taken, or `null` while the driver isn't out in the car. */
+  readonly currentLapTime: number | null;
+  /** Seconds the driver's last lap took, or `null` before there is one with a time. */
+  readonly lastLapTime: number | null;
+  /** The driver's best in the session, or `null` before there is one. */
+  readonly bestLapTime: number | null;
   /** How many laps the session is, or `null` when no lap count ends it. */
   readonly lapsTotal: number | null;
   /**

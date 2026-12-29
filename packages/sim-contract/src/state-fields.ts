@@ -51,13 +51,23 @@ export type StateField =
       readonly description: string;
     }
   | {
+      /** A gear: -1 reverse, 0 neutral, then 1 and up. */
+      readonly kind: "gear";
+      readonly description: string;
+    }
+  | {
       /** One of a few words. */
       readonly kind: "choice";
       readonly description: string;
     }
   | {
-      /** A measured value in the unit its kind always has: s, °C, m/s, litres, 0 to 1, or degrees clockwise from north. */
-      readonly kind: "duration" | "temperature" | "speed" | "volume" | "share" | "bearing";
+      /**
+       * A measured value in the unit its kind always has: seconds for a clock
+       * and for a lap time, °C, m/s, rpm, litres, 0 to 1, or degrees clockwise
+       * from north.
+       */
+      readonly kind:
+        "duration" | "lap-time" | "temperature" | "speed" | "engine-speed" | "volume" | "share" | "bearing";
       readonly description: string;
     }
   | {
@@ -94,6 +104,9 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "race.isMultiClass": { kind: "flag", description: "Whether more than one class is entered" },
   "race.ratingChange": { kind: "change", description: "What your rating would change if the session ended now" },
   "session.lap": { kind: "count", description: "The lap you are on" },
+  "session.currentLapTime": { kind: "lap-time", description: "How long the lap you are on has taken so far" },
+  "session.lastLapTime": { kind: "lap-time", description: "Your last lap time" },
+  "session.bestLapTime": { kind: "lap-time", description: "Your best lap time in the session" },
   "session.lapsTotal": { kind: "count", description: "Laps in the session" },
   "session.lapsRemaining": {
     kind: "count",
@@ -111,6 +124,11 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "display.unitSystem": { kind: "choice", description: "The units you have the sim show, metric or imperial" },
   "fuel.level": { kind: "volume", description: "Fuel in the tank" },
   "fuel.levelShare": { kind: "share", description: "How full the tank is" },
+  "car.speed": { kind: "speed", description: "How fast your car goes" },
+  "car.gear": { kind: "gear", description: "The gear your car is in" },
+  "car.engineSpeed": { kind: "engine-speed", description: "How fast the engine turns" },
+  "car.waterTemperature": { kind: "temperature", description: "Engine water temperature" },
+  "car.oilTemperature": { kind: "temperature", description: "Engine oil temperature" },
   "car.heading": { kind: "bearing", description: "Where your car's nose points" },
   "car.tractionControlOn": { kind: "flag", description: "Whether traction control is on" },
   "car.tractionControl1": tractionControl(1),

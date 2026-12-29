@@ -30,8 +30,17 @@ import {
  */
 export function readCarState(telemetry: TelemetryData | null, isInReplay: boolean): CarState {
   const tractionControl1 = numberOrNull(telemetry?.dcTractionControl);
+  // Outside the car iRacing leaves 0 or an old value in these, and a replay on
+  // screen is no moment of the driver's own. The replay state is the debounced
+  // one: iRacing drops its flag for a moment in a seek.
+  const out = telemetry?.IsOnTrack === true && !isInReplay ? telemetry : null;
 
   return {
+    speed: numberOrNull(out?.Speed),
+    gear: numberOrNull(out?.Gear),
+    engineSpeed: numberOrNull(out?.RPM),
+    waterTemperature: numberOrNull(out?.WaterTemp),
+    oilTemperature: numberOrNull(out?.OilTemp),
     tractionControlOn: tractionControl1 === null ? null : tractionControl1 > 0,
     tractionControl1,
     tractionControl2: numberOrNull(telemetry?.dcTractionControl2),
@@ -39,9 +48,8 @@ export function readCarState(telemetry: TelemetryData | null, isInReplay: boolea
     tractionControl4: numberOrNull(telemetry?.dcTractionControl4),
     // `YawNorth`, never `Yaw`, which turns the other way and starts from the
     // track: it would swap a crosswind's sides and leave head and tail winds
-    // right (#947). It reads 0 while the driver isn't out in the car. The replay
-    // state is the debounced one: iRacing drops its flag for a moment in a seek.
-    heading: telemetry?.IsOnTrack === true && !isInReplay ? bearingOrNull(telemetry?.YawNorth) : null,
+    // right (#947).
+    heading: bearingOrNull(out?.YawNorth),
   };
 }
 
