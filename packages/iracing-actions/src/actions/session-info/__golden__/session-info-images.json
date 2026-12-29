@@ -262,24 +262,21 @@
     "{\"mode\":\"position\",\"positionType\":\"class\",\"positionShowTotal\":true}": [
       "appeared cf9f5c7a POSITION | P-/-",
       "481 3c5837ab POSITION | P1/30",
-      "493 b35ff587 POSITION | P7/30",
-      "530 e075a471 POSITION | P2/30",
+      "529 e075a471 POSITION | P2/30",
       "gone 2d19d9c2 POSITION | P-/-",
       "561 e075a471 POSITION | P2/30"
     ],
     "{\"mode\":\"position\",\"positionType\":\"overall\"}": [
       "appeared 49ec8e93 POSITION | P-",
       "481 22772376 POSITION | P1",
-      "493 53aa323a POSITION | P7",
-      "530 2c7ac9aa POSITION | P2",
+      "529 2c7ac9aa POSITION | P2",
       "gone 11742531 POSITION | P-",
       "561 2c7ac9aa POSITION | P2"
     ],
     "{\"mode\":\"position\",\"positionType\":\"overall\",\"positionShowTotal\":true}": [
       "appeared cf9f5c7a POSITION | P-/-",
       "481 3c5837ab POSITION | P1/30",
-      "493 b35ff587 POSITION | P7/30",
-      "530 e075a471 POSITION | P2/30",
+      "529 e075a471 POSITION | P2/30",
       "gone 2d19d9c2 POSITION | P-/-",
       "561 e075a471 POSITION | P2/30"
     ],
@@ -1158,8 +1155,7 @@
     ],
     "{\"mode\":\"time-remaining\"}": [
       "appeared 52c2e529 TIME LEFT | --:--",
-      "481 e37a3358 TIME LEFT | 12:02",
-      "482 bb72e1e5 TIME LEFT | 11:55",
+      "481 528c1abd LAPS LEFT | 12",
       "483 d401f2a4 TIME LEFT | 11:48",
       "484 802ef219 TIME LEFT | 11:41",
       "485 823dd11c TIME LEFT | 11:34",
@@ -1269,9 +1265,7 @@
   },
   "replay": {
     "{\"mode\":\"incidents\"}": [
-      "appeared f105707d INCIDENTS | --",
-      "495 cf066476 INCIDENTS | 0x",
-      "497 d5379661 INCIDENTS | 1x"
+      "appeared f105707d INCIDENTS | --"
     ],
     "{\"mode\":\"time-remaining\"}": [
       "appeared 52c2e529 TIME LEFT | --:--",

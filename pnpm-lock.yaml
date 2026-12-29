@@ -797,6 +797,9 @@ importers:
       '@iracedeck/template-engine':
         specifier: workspace:*
         version: link:../template-engine
+      '@iracedeck/track-data':
+        specifier: workspace:*
+        version: link:../track-data
       '@iracedeck/usage-data':
         specifier: workspace:*
         version: link:../usage-data

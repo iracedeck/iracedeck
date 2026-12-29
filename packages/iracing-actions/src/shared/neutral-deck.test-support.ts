@@ -72,7 +72,12 @@ export class NeutralDeck {
 
   /** One update of the sim, in which the car reports `values` and nothing else; `null` is the sim gone. */
   car(values: Partial<CarState> | null): void {
-    this.source.set(values && simState({ car: values }));
+    this.state(values && { car: values });
+  }
+
+  /** The same for any of the groups. */
+  state(values: NonNullable<Parameters<typeof simState>[0]> | null): void {
+    this.source.set(values && simState(values));
   }
 
   /** Changes plugin-wide settings. */

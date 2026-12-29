@@ -1,8 +1,7 @@
-import { celsiusToFahrenheit } from "@iracedeck/app-constants";
-import { fuelToDisplayUnits } from "@iracedeck/deck-iracing";
+import { celsiusToFahrenheit, fuelToUnitSystem, type UnitSystem } from "@iracedeck/app-constants";
 import type { TelemetryReadoutKind, TelemetryReadoutRequest } from "@iracedeck/event-bus";
-import { DisplayUnits, type TelemetryData } from "@iracedeck/iracing-sdk";
-import type { FuelStats } from "@iracedeck/sim-events-iracing";
+import type { SimState } from "@iracedeck/sim-contract";
+import { averageFuelUse } from "@iracedeck/track-data";
 
 import type { SessionInfoSettings } from "./session-info-settings.js";
 
@@ -39,70 +38,83 @@ const _allKinds: [Exclude<TelemetryReadoutKind, Spoken> | Exclude<Spoken, Teleme
   : never = true;
 void _allKinds;
 
-/** The telemetry fields a readout reads. */
-export type ReadoutTelemetry = Pick<TelemetryData, "DisplayUnits" | "TrackTempCrew" | "AirTemp">;
-
 /**
  * The figure a speaking Session Info item shows on its key AND speaks on a
  * press (issue #466). One source for both surfaces, so the key and the voice
- * read the same field with the same missing-reading rule and the same unit
+ * read the same value with the same missing-reading rule and the same unit
  * conversion; only the precision is each surface's own (the key rounds for
  * its face, the audio layer for speech). The result is the
- * `telemetryReadout.requested` payload, converted into the driver's display
- * unit at read time.
+ * `telemetryReadout.requested` payload, in the driver's units.
  *
  * A fuel item with no valid lap yet has a `null` value: the key shows `--`
  * and the engineer says there is no reading. A temperature the sim does not
  * report is `null` outright: the key shows `--` and nothing is published,
  * never "zero degrees".
- *
- * `DisplayUnits` unset counts as metric — the translator's convention. It is
- * normalized before `fuelToDisplayUnits`, which on its own reads `undefined`
- * as imperial.
  */
 export function resolveReadoutFigure(
   kind: TelemetryReadoutKind,
   fuelLapWindow: number,
-  telemetry: ReadoutTelemetry,
-  getStats: (windowLaps: number) => FuelStats,
+  { display: { unitSystem }, fuel, session }: Pick<SimState, "display" | "fuel" | "session">,
 ): TelemetryReadoutRequest | null {
-  const metric = telemetry.DisplayUnits !== DisplayUnits.English;
-
   switch (kind) {
     case "fuel-last-lap":
+      return fuelFigure(kind, fuel.usedPerLap.at(-1) ?? null, null, unitSystem);
     case "fuel-average": {
-      const stats = getStats(fuelLapWindow);
-      const liters = kind === "fuel-last-lap" ? stats.lastLap : stats.avg;
-      const unit = metric ? "liters" : "gallons";
+      const { average, laps } = averageFuelUse(fuel.usedPerLap, fuelLapWindow);
 
-      if (liters === null) return { kind, value: null, unit, laps: null };
-
-      return {
-        kind,
-        value: fuelToDisplayUnits(liters, metric ? DisplayUnits.Metric : DisplayUnits.English),
-        unit,
-        // The laps actually averaged — fewer than the window early in a stint.
-        laps: kind === "fuel-average" ? stats.samples : null,
-      };
+      // The laps actually averaged — fewer than the window early in a stint.
+      return fuelFigure(kind, average, laps, unitSystem);
     }
     case "track-temp":
-      return temperatureFigure(kind, telemetry.TrackTempCrew, metric);
+      return temperatureFigure(kind, session.trackTemperature, unitSystem);
     case "air-temp":
-      return temperatureFigure(kind, telemetry.AirTemp, metric);
+      return temperatureFigure(kind, session.airTemperature, unitSystem);
   }
+}
+
+function fuelFigure(
+  kind: "fuel-last-lap" | "fuel-average",
+  liters: number | null,
+  laps: number | null,
+  unitSystem: UnitSystem,
+): TelemetryReadoutRequest {
+  const unit = unitSystem === "metric" ? "liters" : "gallons";
+
+  if (liters === null) return { kind, value: null, unit, laps: null };
+
+  return { kind, value: fuelToUnitSystem(liters, unitSystem), unit, laps };
 }
 
 function temperatureFigure(
   kind: "track-temp" | "air-temp",
-  celsius: number | undefined,
-  metric: boolean,
+  celsius: number | null,
+  unitSystem: UnitSystem,
 ): TelemetryReadoutRequest | null {
-  if (typeof celsius !== "number" || !Number.isFinite(celsius)) return null;
+  if (celsius === null) return null;
 
-  return {
-    kind,
-    value: metric ? celsius : celsiusToFahrenheit(celsius),
-    unit: metric ? "celsius" : "fahrenheit",
-    laps: null,
-  };
+  return unitSystem === "metric"
+    ? { kind, value: celsius, unit: "celsius", laps: null }
+    : { kind, value: celsiusToFahrenheit(celsius), unit: "fahrenheit", laps: null };
+}
+
+/**
+ * Formats a speaking item's figure for its key (issue #466) — the same figure
+ * a press speaks, from `resolveReadoutFigure`. The precision is the key's own:
+ * fuel consumption to two decimals, since a tenth of a liter (let alone a
+ * tenth of a gallon) is too coarse for stint planning, and temperatures to a
+ * whole degree. No figure, or no value yet, shows `--` — never a zero.
+ */
+export function formatReadoutFigure(figure: TelemetryReadoutRequest | null): string {
+  if (figure === null || figure.value === null) return "--";
+
+  switch (figure.unit) {
+    case "liters":
+      return `${figure.value.toFixed(2)} L`;
+    case "gallons":
+      return `${figure.value.toFixed(2)} gal`;
+    case "celsius":
+      return `${Math.round(figure.value)}°C`;
+    case "fahrenheit":
+      return `${Math.round(figure.value)}°F`;
+  }
 }

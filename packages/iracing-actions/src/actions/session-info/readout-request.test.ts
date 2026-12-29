@@ -1,28 +1,24 @@
-import type { FuelStats } from "@iracedeck/sim-events-iracing";
-import { describe, expect, it, vi } from "vitest";
+import type { TelemetryReadoutKind } from "@iracedeck/event-bus";
+import type { FuelState, SessionState } from "@iracedeck/sim-contract";
+import { simState } from "@iracedeck/sim-contract/testing";
+import { describe, expect, it } from "vitest";
 
-import { type ReadoutItem, readoutKindFor, resolveReadoutFigure } from "./readout-request.js";
-
-// The real fuel conversion, the one deck-iracing helper this module uses. A plain
-// factory, because the real barrel's SimIRacingAction extends a deck-core class this
-// suite does not load. celsiusToFahrenheit comes from @iracedeck/app-constants, unmocked.
-vi.mock("@iracedeck/deck-iracing", async () => {
-  const units = await import("@iracedeck/deck-iracing/testing");
-
-  return { fuelToDisplayUnits: units.fuelToDisplayUnits };
-});
-
-const METRIC = 1;
-const ENGLISH = 0;
+import { formatReadoutFigure, type ReadoutItem, readoutKindFor, resolveReadoutFigure } from "./readout-request.js";
 
 const LAST_LAP: ReadoutItem = { mode: "fuel", fuelSubMode: "lastLap" };
 const AVERAGE: ReadoutItem = { mode: "fuel", fuelSubMode: "avgN" };
 const TRACK_TEMP: ReadoutItem = { mode: "track-temp", fuelSubMode: "now" };
 const AIR_TEMP: ReadoutItem = { mode: "air-temp", fuelSubMode: "now" };
 
-function stats(partial: Partial<FuelStats>): (window: number) => FuelStats {
-  return vi.fn(() => ({ lastLap: null, avg: null, avgLapTime: null, samples: 0, ...partial }));
+interface Reading {
+  fuel?: Partial<FuelState>;
+  session?: Partial<SessionState>;
+  unitSystem?: "metric" | "imperial";
+  window?: number;
 }
+
+const figure = (kind: TelemetryReadoutKind, { fuel, session, unitSystem = "metric", window = 5 }: Reading) =>
+  resolveReadoutFigure(kind, window, simState({ fuel, session, display: { unitSystem } }));
 
 describe("readoutKindFor (issue #466)", () => {
   it("maps each speaking Session Info item to its readout kind", () => {
@@ -50,8 +46,8 @@ describe("readoutKindFor (issue #466)", () => {
 });
 
 describe("resolveReadoutFigure — fuel (issue #466)", () => {
-  it("last lap in liters on metric", () => {
-    expect(resolveReadoutFigure("fuel-last-lap", 5, { DisplayUnits: METRIC }, stats({ lastLap: 2.44 }))).toEqual({
+  it("is the latest lap that counts, in liters", () => {
+    expect(figure("fuel-last-lap", { fuel: { usedPerLap: [2.6, 2.44] } })).toEqual({
       kind: "fuel-last-lap",
       value: 2.44,
       unit: "liters",
@@ -59,65 +55,59 @@ describe("resolveReadoutFigure — fuel (issue #466)", () => {
     });
   });
 
-  it("last lap in US gallons on imperial", () => {
-    const r = resolveReadoutFigure("fuel-last-lap", 5, { DisplayUnits: ENGLISH }, stats({ lastLap: 3.78541 }));
+  it("is in US gallons for a driver on imperial units", () => {
+    const gallons = figure("fuel-last-lap", { fuel: { usedPerLap: [3.78541] }, unitSystem: "imperial" });
 
-    expect(r?.unit).toBe("gallons");
-    expect(r?.value).toBeCloseTo(1, 4);
+    expect(gallons?.unit).toBe("gallons");
+    expect(gallons?.value).toBeCloseTo(1, 4);
   });
 
-  it("an unset DisplayUnits counts as metric — never gallons in a liters tail", () => {
-    expect(resolveReadoutFigure("fuel-last-lap", 5, {}, stats({ lastLap: 2.44 }))).toMatchObject({
-      value: 2.44,
-      unit: "liters",
-    });
+  it("averages the key's window and says how many laps that was, not the window", () => {
+    const fuel = { usedPerLap: [9, 2, 3, 4] };
+
+    expect(figure("fuel-average", { fuel, window: 3 })).toMatchObject({ value: 3, laps: 3 });
+    expect(figure("fuel-average", { fuel: { usedPerLap: [2, 3] }, window: 7 })).toMatchObject({ value: 2.5, laps: 2 });
   });
 
-  it("the average asks for the key's window and reports the laps actually averaged, not the window", () => {
-    const getStats = stats({ avg: 2.51, samples: 3 });
-    const r = resolveReadoutFigure("fuel-average", 7, { DisplayUnits: METRIC }, getStats);
-
-    expect(getStats).toHaveBeenCalledWith(7);
-    expect(r).toEqual({ kind: "fuel-average", value: 2.51, unit: "liters", laps: 3 });
-  });
-
-  it("no valid lap yet: publishes the kind with a null value so the engineer can say so", () => {
-    expect(resolveReadoutFigure("fuel-average", 5, { DisplayUnits: ENGLISH }, stats({}))).toEqual({
+  it("has a null value with no lap to go by, so the engineer can say so", () => {
+    expect(figure("fuel-average", { unitSystem: "imperial" })).toEqual({
       kind: "fuel-average",
       value: null,
       unit: "gallons",
       laps: null,
     });
+    expect(figure("fuel-last-lap", {})).toMatchObject({ value: null, unit: "liters" });
   });
 });
 
 describe("resolveReadoutFigure — temperatures (issue #466)", () => {
-  it("track temperature from TrackTempCrew in Celsius on metric", () => {
-    expect(resolveReadoutFigure("track-temp", 5, { DisplayUnits: METRIC, TrackTempCrew: 41.3 }, stats({}))).toEqual({
-      kind: "track-temp",
-      value: 41.3,
-      unit: "celsius",
-      laps: null,
-    });
+  it("is the track's in Celsius, and the air's in Fahrenheit for a driver on imperial units", () => {
+    const session = { trackTemperature: 41.3, airTemperature: 23 };
+
+    expect(figure("track-temp", { session })).toEqual({ kind: "track-temp", value: 41.3, unit: "celsius", laps: null });
+
+    const air = figure("air-temp", { session, unitSystem: "imperial" });
+
+    expect(air?.unit).toBe("fahrenheit");
+    expect(air?.value).toBeCloseTo(73.4, 10);
   });
 
-  it("air temperature from AirTemp in Fahrenheit on imperial", () => {
-    const r = resolveReadoutFigure("air-temp", 5, { DisplayUnits: ENGLISH, AirTemp: 23 }, stats({}));
+  it("is nothing at all with no reading, never zero degrees", () => {
+    expect(figure("track-temp", {})).toBeNull();
+    expect(figure("air-temp", {})).toBeNull();
+  });
+});
 
-    expect(r?.unit).toBe("fahrenheit");
-    expect(r?.value).toBeCloseTo(73.4, 10);
+describe("formatReadoutFigure", () => {
+  it("has two decimals for fuel and whole degrees for a temperature", () => {
+    expect(formatReadoutFigure(figure("fuel-last-lap", { fuel: { usedPerLap: [2.444] } }))).toBe("2.44 L");
+    expect(formatReadoutFigure({ kind: "fuel-average", value: 0.5, unit: "gallons", laps: 2 })).toBe("0.50 gal");
+    expect(formatReadoutFigure(figure("track-temp", { session: { trackTemperature: 41.5 } }))).toBe("42°C");
+    expect(formatReadoutFigure({ kind: "air-temp", value: 73.4, unit: "fahrenheit", laps: null })).toBe("73°F");
   });
 
-  it("a missing temperature reading publishes nothing — never 'zero degrees'", () => {
-    expect(resolveReadoutFigure("track-temp", 5, { DisplayUnits: METRIC }, stats({}))).toBeNull();
-    expect(resolveReadoutFigure("air-temp", 5, { DisplayUnits: METRIC, AirTemp: Number.NaN }, stats({}))).toBeNull();
-  });
-
-  it("never reads fuel history for a temperature", () => {
-    const getStats = stats({});
-
-    resolveReadoutFigure("air-temp", 5, { AirTemp: 20 }, getStats);
-
-    expect(getStats).not.toHaveBeenCalled();
+  it("is -- with no figure or no value yet, never a zero", () => {
+    expect(formatReadoutFigure(null)).toBe("--");
+    expect(formatReadoutFigure(figure("fuel-average", {}))).toBe("--");
   });
 });
