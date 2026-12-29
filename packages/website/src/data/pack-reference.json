@@ -36003,9 +36003,13 @@
           "texts": [
             "Mind the track limits.",
             "Try to stay between the white lines.",
-            "Watch the kerbs out there."
+            "Watch out for track limits.",
+            "[sarcastic] Track limits, anyone?",
+            "[sarcastic] Are you aware what the white lines mean?",
+            "Keep it within the track limits.",
+            "Track limits. Keep it tidy."
           ],
-          "takes": 3,
+          "takes": 7,
           "usedBy": [
             "pit-crew.incident-off-track"
           ],
