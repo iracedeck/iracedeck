@@ -79,9 +79,9 @@
 
 | Action | Shortcut(s) | Available via SDK | iRacing Setting |
 |--------|-------------|-------------------|-----------------|
-| Adjust Horizon (VanishY) | Shift+[ / Shift+] | No | Shift Horizon Up / Shift Horizon Down |
-| Adjust Driver Height | Ctrl+[ / Ctrl+] | No | Increase Driver Height / Decrease Driver Height |
-| Adjust Driver FOV | [ / ] | No | Increase Driver Field of View / Decrease Driver Field of View |
+| Adjust Horizon (VanishY) | Shift+] / Shift+[ | No | Shift Horizon Up / Shift Horizon Down |
+| Adjust Driver Height | Ctrl+] / Ctrl+[ | No | Increase Driver Height / Decrease Driver Height |
+| Adjust Driver FOV | ] / [ | No | Increase Driver Field of View / Decrease Driver Field of View |
 | Recenter VR View | ; | No | Recenter VR View |
 
 ### Interface
