@@ -30,6 +30,7 @@
     "@iracedeck/event-bus": "workspace:*",
     "@iracedeck/iracing-actions": "workspace:*",
     "@iracedeck/iracing-native": "workspace:*",
+    "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/race-engineer-wiring": "workspace:*",
     "@iracedeck/rasterizer": "workspace:*",
