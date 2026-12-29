@@ -87,6 +87,7 @@ export {
   applyRadarVolume,
   armFeatureGateSync,
   BINDING_SETTING_KEYS,
+  CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS,
   isAudioPreviewKind,
   isRaceEngineerEnabled,
   isRadarEnabled,

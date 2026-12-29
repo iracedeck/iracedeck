@@ -79,9 +79,9 @@
 
 | Action | Shortcut(s) | Available via SDK | iRacing Setting |
 |--------|-------------|-------------------|-----------------|
-| Adjust Horizon (VanishY) | Shift+[ / Shift+] | No | Shift Horizon Up / Shift Horizon Down |
-| Adjust Driver Height | Ctrl+[ / Ctrl+] | No | Increase Driver Height / Decrease Driver Height |
-| Adjust Driver FOV | [ / ] | No | Increase Driver Field of View / Decrease Driver Field of View |
+| Adjust Horizon (VanishY) | Shift+] / Shift+[ | No | Shift Horizon Up / Shift Horizon Down |
+| Adjust Driver Height | Ctrl+] / Ctrl+[ | No | Increase Driver Height / Decrease Driver Height |
+| Adjust Driver FOV | ] / [ | No | Increase Driver Field of View / Decrease Driver Field of View |
 | Recenter VR View | ; | No | Recenter VR View |
 
 ### Interface
@@ -97,7 +97,7 @@
 | Toggle Virtual Mirror | Alt+M | No | Toggle Virtual Mirror |
 | Toggle UI Edit | Alt+K | No | Toggle UI Edit |
 | Toggle Driving Line | Ctrl+Alt+L | No | Driving Line |
-| Adjust UI Size | Ctrl+PageDown / Ctrl+PageUp | No | Scale UI Up / Scale UI Down |
+| Adjust UI Size | Ctrl+PageUp / Ctrl+PageDown | No | Scale UI Up / Scale UI Down |
 | Cycle UI Visibility Mode | Space | No | Cycle UI Visibility Mode |
 | Toggle Minimal Drive UI | - | No | Toggle Minimal Drive UI |
 | Pause Sim | Shift+P | No | Pause Sim |
@@ -119,7 +119,7 @@
 | Radio Adjustments Black Box | F10 | No | Radio Adjustments Black Box |
 | Weather Black Box | F11 | No | Weather Black Box |
 | Cycle Selected Control | - | No | Select Next Control / Select Previous Control |
-| Adjust Selected Control | LEFT / RIGHT | No | Increment Selected Control / Decrement Selected Control |
+| Adjust Selected Control | RIGHT / LEFT | No | Increment Selected Control / Decrement Selected Control |
 | Toggle Selected Control | - | No | Toggle Selected Control |
 | Toggle Black Box Size | - | No | Toggle Black Box Size |
 
@@ -164,7 +164,7 @@
 
 | Action | Shortcut(s) | Available via SDK | iRacing Setting |
 |--------|-------------|-------------------|-----------------|
-| Adjust Master Volume | Shift+Alt+NUMPAD - / Shift+Alt+NUMPAD + | No | Master Volume Louder / Master Volume Quieter |
+| Adjust Master Volume | Shift+Alt+NUMPAD + / Shift+Alt+NUMPAD - | No | Master Volume Louder / Master Volume Quieter |
 | Auto Compute FFB Force | Ctrl+A | No | Auto Compute FFB Force |
 | Adjust FFB Force | - | No | Increase FFB Force / Decrease FFB Force |
 | Set FFB Max Force | - | Yes | - |
@@ -179,7 +179,7 @@
 |--------|-------------|-------------------|-----------------|
 | Push-to-Talk | - | No | Push-to-Talk |
 | Cycle Channel | - | No | Next Channel / Previous Channel |
-| Adjust Voice Chat Volume | Shift+Ctrl+Alt+NUMPAD - / Shift+Ctrl+Alt+NUMPAD + | No | Voice Chat Louder / Voice Chat Quieter |
+| Adjust Voice Chat Volume | Shift+Ctrl+Alt+NUMPAD + / Shift+Ctrl+Alt+NUMPAD - | No | Voice Chat Louder / Voice Chat Quieter |
 | Mute Voice Chat | Shift+Ctrl+Alt+M | No | Mute Voice Chat |
 | Mute a Driver | Shift+Ctrl+Alt+D | No | Mute a Driver |
 
@@ -226,10 +226,10 @@
 | Rewind | Shift+NUMPAD 4 | Yes | Rewind |
 | Set Playback Speed | - | Yes | - |
 | Slow Motion | NUMPAD 8 | Yes | Slow Motion |
-| Adjust Frame | NUMPAD 4 / NUMPAD 6 | Yes | Next Frame / Previous Frame |
-| Jump to Session | Ctrl+NUMPAD 4 / Ctrl+NUMPAD 6 | Yes | Next Session / Previous Session |
-| Jump to Lap | Shift+NUMPAD 1 / Shift+NUMPAD 3 | Yes | Next Lap / Previous Lap |
-| Jump to Incident | Ctrl+NUMPAD 1 / Ctrl+NUMPAD 3 | Yes | Next Incident / Previous Incident |
+| Adjust Frame | NUMPAD 6 / NUMPAD 4 | Yes | Next Frame / Previous Frame |
+| Jump to Session | Ctrl+NUMPAD 6 / Ctrl+NUMPAD 4 | Yes | Next Session / Previous Session |
+| Jump to Lap | Shift+NUMPAD 3 / Shift+NUMPAD 1 | Yes | Next Lap / Previous Lap |
+| Jump to Incident | Ctrl+NUMPAD 3 / Ctrl+NUMPAD 1 | Yes | Next Incident / Previous Incident |
 | Jump to Start of Recording | NUMPAD 7 | Yes | Start of Recording |
 | Jump to End of Recording | NUMPAD 1 | Yes | End of Recording |
 | Set Play Position | - | Yes | - |
@@ -278,7 +278,7 @@
 |--------|-------------|-------------------|-----------------|
 | ABS Toggle | - | No | ABS Toggle |
 | Adjust ABS | - | No | ABS Set |
-| Adjust Brake Bias | - / = | No | Brake Bias Set |
+| Adjust Brake Bias | = / - | No | Brake Bias Set |
 | Adjust Brake Bias Fine | - | No | Brake Bias Fine Set |
 | Adjust Peak Brake Bias | - | No | Peak Brake Bias Set |
 | Adjust Brake Misc | - | No | Brake Misc. Set |
@@ -400,8 +400,8 @@
 | Action | Shortcut(s) | Available via SDK | iRacing Setting |
 |--------|-------------|-------------------|-----------------|
 | Adjust Latitude | D / A | No | Increase Latitude / Decrease Latitude |
-| Adjust Longitude | S / W | No | Increase Longitude / Decrease Longitude |
-| Adjust Altitude | Alt+S / Alt+W | No | Inc. Altitude / Dec. Altitude |
+| Adjust Longitude | W / S | No | Increase Longitude / Decrease Longitude |
+| Adjust Altitude | Alt+W / Alt+S | No | Inc. Altitude / Dec. Altitude |
 | Adjust Yaw | Ctrl+D / Ctrl+A | No | Inc. Yaw / Dec. Yaw |
 | Adjust Pitch | Ctrl+W / Ctrl+S | No | Inc. Pitch / Dec. Pitch |
 
@@ -410,7 +410,7 @@
 | Action | Shortcut(s) | Available via SDK | iRacing Setting |
 |--------|-------------|-------------------|-----------------|
 | Adjust FOV Zoom | [ / ] | No | FOV Zoom In / FOV Zoom Out |
-| Adjust Key Step Factor | - / = | No | Inc. Key Step Factor / Dec. Key Step Factor |
+| Adjust Key Step Factor | = / - | No | Inc. Key Step Factor / Dec. Key Step Factor |
 | Toggle Key Acceleration | Ctrl+P | No | Toggle Key Acceleration |
 | Toggle Key 10x | Alt+P | No | Toggle Key 10x |
 
@@ -418,7 +418,7 @@
 
 | Action | Shortcut(s) | Available via SDK | iRacing Setting |
 |--------|-------------|-------------------|-----------------|
-| Adjust Mic Gain | Alt+Down / Alt+Up | No | Increase Gain / Decrease Gain |
+| Adjust Mic Gain | Alt+Up / Alt+Down | No | Increase Gain / Decrease Gain |
 | Auto Set Mic Gain | Ctrl+Alt+Down | No | Auto Set Mic Gain |
 | Toggle Parabolic Mic | Ctrl+O | No | Toggle Parabolic Mic |
 
@@ -431,10 +431,10 @@
 | Acquire Start | Ctrl+Q | No | Acquire Start |
 | Acquire End | Shift+Q | No | Acquire End |
 | Toggle Temporary Edits | Ctrl+L | No | Toggle Temporary Edits |
-| Adjust VanishX | Alt+X / Ctrl+X | No | Inc. VanishX / Dec. VanishX |
-| Adjust VanishY | Alt+Y / Ctrl+Y | No | Inc. VanishY / Dec. VanishY |
-| Adjust Blimp Radius | Ctrl+H / Ctrl+G | No | Inc. Blimp Radius / Dec. Blimp Radius |
-| Adjust Blimp Velocity | Alt+H / Alt+G | No | Inc. Blimp Velocity / Dec. Blimp Velocity |
+| Adjust VanishX | Ctrl+X / Alt+X | No | Inc. VanishX / Dec. VanishX |
+| Adjust VanishY | Ctrl+Y / Alt+Y | No | Inc. VanishY / Dec. VanishY |
+| Adjust Blimp Radius | Ctrl+G / Ctrl+H | No | Inc. Blimp Radius / Dec. Blimp Radius |
+| Adjust Blimp Velocity | Alt+G / Alt+H | No | Inc. Blimp Velocity / Dec. Blimp Velocity |
 | Toggle Dampening | Ctrl+N | No | Toggle Dampening |
 | Toggle Zoom | Ctrl+M | No | Toggle Zoom |
 | Toggle Beyond Fence | Ctrl+B | No | Toggle Beyond Fence |
@@ -450,9 +450,9 @@
 
 | Action | Shortcut(s) | Available via SDK | iRacing Setting |
 |--------|-------------|-------------------|-----------------|
-| Adjust F-number | Alt+U / Alt+I | No | Inc. F-number / Dec. F-number |
+| Adjust F-number | Alt+I / Alt+U | No | Inc. F-number / Dec. F-number |
 | Toggle Manual Focus | Ctrl+F | No | Toggle Manual Focus |
-| Adjust Focus Depth | Ctrl+U / Ctrl+I | No | Increase Focus Depth / Decrease Focus Depth |
+| Adjust Focus Depth | Ctrl+I / Ctrl+U | No | Increase Focus Depth / Decrease Focus Depth |
 
 ### Camera Management
 

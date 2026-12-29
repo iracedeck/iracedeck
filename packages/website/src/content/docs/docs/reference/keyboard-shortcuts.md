@@ -31,9 +31,9 @@ Actions marked "Available via SDK" use SDK commands directly and don't require k
 
 | Action | Default Shortcut | Available via SDK | iRacing Setting |
 |--------|-----------------|-------------------|-----------------|
-| Adjust Horizon (VanishY) | Shift+[ / Shift+] | No | Shift Horizon Up / Down |
-| Adjust Driver Height | Ctrl+[ / Ctrl+] | No | Increase / Decrease Driver Height |
-| Adjust Driver FOV | [ / ] | No | Increase / Decrease Driver FOV |
+| Adjust Horizon (VanishY) | Shift+] / Shift+[ | No | Shift Horizon Up / Down |
+| Adjust Driver Height | Ctrl+] / Ctrl+[ | No | Increase / Decrease Driver Height |
+| Adjust Driver FOV | ] / [ | No | Increase / Decrease Driver FOV |
 | Recenter VR View | ; | No | Recenter VR View |
 
 ### Interface
@@ -50,7 +50,7 @@ Actions marked "Available via SDK" use SDK commands directly and don't require k
 | Toggle UI Edit | Alt+K | No | Toggle UI Edit |
 | Toggle Driving Line | Ctrl+Alt+L | No | Driving Line |
 | Toggle Minimal Drive UI | - | No | Toggle Minimal Drive UI |
-| Adjust UI Size | Ctrl+PageDown / Ctrl+PageUp | No | Scale UI Up / Down |
+| Adjust UI Size | Ctrl+PageUp / Ctrl+PageDown | No | Scale UI Up / Down |
 | Pause Sim | Shift+P | No | Pause Sim |
 
 ### Black Box
@@ -109,7 +109,7 @@ Actions marked "Available via SDK" use SDK commands directly and don't require k
 
 | Action | Default Shortcut | Available via SDK | iRacing Setting |
 |--------|-----------------|-------------------|-----------------|
-| Adjust Master Volume | Shift+Alt+NUMPAD - / + | No | Master Volume Louder / Quieter |
+| Adjust Master Volume | Shift+Alt+NUMPAD + / - | No | Master Volume Louder / Quieter |
 | Adjust FFB Force | - | No | Increase / Decrease FFB Force |
 | Set FFB Max Force | - | Yes | - |
 
@@ -121,7 +121,7 @@ Actions marked "Available via SDK" use SDK commands directly and don't require k
 |--------|-----------------|-------------------|-----------------|
 | Push-to-Talk | - | No | Push-to-Talk |
 | Cycle Channel | - | No | Next Channel / Previous Channel |
-| Adjust Voice Chat Volume | Shift+Ctrl+Alt+NUMPAD - / + | No | Voice Chat Louder / Quieter |
+| Adjust Voice Chat Volume | Shift+Ctrl+Alt+NUMPAD + / - | No | Voice Chat Louder / Quieter |
 | Mute Voice Chat | Shift+Ctrl+Alt+M | No | Mute Voice Chat |
 | Mute a Driver | Shift+Ctrl+Alt+D | No | Mute a Driver |
 
@@ -185,7 +185,7 @@ Next / Previous Car is available through the SDK as a switch to a given car, but
 |--------|-----------------|-------------------|-----------------|
 | ABS Toggle | - | No | ABS Toggle |
 | Adjust ABS | - | No | ABS Set |
-| Adjust Brake Bias | - / = | No | Brake Bias Set |
+| Adjust Brake Bias | = / - | No | Brake Bias Set |
 | Adjust Brake Bias Fine | - | No | Brake Bias Fine Set |
 | Adjust Peak Brake Bias | - | No | Peak Brake Bias Set |
 | Adjust Engine Braking | - | No | Engine Braking Set |
