@@ -573,7 +573,8 @@ function isStoredDefault(stored: unknown, defaultText: string): boolean {
  * absent from the file, unlike a schema field, and on an `abandoned` store it
  * may still sit in the host's copy, which a later upgrade's re-ask merges in
  * (#1047). So such a store is left alone, unmarked, until it holds every
- * binding; opening the action's panel stores them all.
+ * binding. Opening Key Bindings in the settings window stores them all; an
+ * action's panel cannot write to an abandoned store.
  *
  * @param pairs - The pairs, each with the wrong defaults it had
  * @param pluginVersion - The running plugin version (`getPluginVersion()`)
