@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pressReplayCommand } from "./replay-command-gate.js";
 import { fakeReplay, type FakeReplay } from "./replay-command-gate.test-support.js";
 import { resetEngine } from "./replay-engine-reset.test-support.js";
-import { pressReplaySpeed } from "./replay-key-presses.js";
+import { pressReplayKey, pressReplaySpeed } from "./replay-key-presses.js";
 import { REPLAY_SPEED_HOLD_MS } from "./replay-speed-state.js";
 import { createReplayStateGroup } from "./replay-state-group.js";
 
@@ -57,7 +57,9 @@ afterEach(() => {
 });
 
 describe("the replay group's reading", () => {
-  it("knows nothing before the first tick", () => {
+  it("knows nothing before there is telemetry", () => {
+    vi.spyOn(sim, "telemetry").mockReturnValue(null as never);
+
     expect(group().signal?.moment()).toEqual({ speed: null, hasRace: null });
   });
 
@@ -77,6 +79,15 @@ describe("the replay group's reading", () => {
     tick();
 
     expect(group().signal?.moment()).toMatchObject({ hasRace });
+  });
+
+  it("has a speed set from iRacing's own bar that no tick has told of", () => {
+    const { signal } = group();
+
+    tick();
+    sim.replay.pause();
+
+    expect(signal?.moment()).toMatchObject({ speed: 0 });
   });
 
   it("is the same object until a value in it changes", () => {
@@ -166,6 +177,19 @@ describe("the replay group's change signal", () => {
 
     expect(sim.calls).not.toContain("setPlaySpeed 8 false");
     expect(told.at(-1)).toBe(8);
+  });
+
+  it("never goes back to the last tick's speed for a frame step, which sends no speed", async () => {
+    const { told } = listen();
+
+    // Telemetry is behind the press, and shows it before the next one, with no tick between.
+    const lagging = vi.spyOn(sim, "telemetry").mockReturnValue(sim.telemetry());
+
+    pressReplaySpeed(0, by);
+    lagging.mockRestore();
+    await pressReplayKey("frame-forward", { origin: "key-2" });
+
+    expect(told).toEqual([0]);
   });
 
   it("tells nothing once ended, not even of a speed that lapses then", () => {
