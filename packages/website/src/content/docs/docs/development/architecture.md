@@ -185,7 +185,7 @@ flowchart TB
 
   key --> action
   action -->|"tractionControl.slot1.increase"| cmd
-  cmd -->|"sent, waiting,<br/>ignored or not-sent"| action
+  cmd -->|"sent, waiting<br/>or not-sent"| action
   cmd --> table
   table --> api
   table --> bind
@@ -203,7 +203,7 @@ flowchart TB
 
 `SimCommander` is the interface in `sim-contract`. iRacing's is `createIracingCommander` in `deck-iracing`, built by `deck-core`'s `createRoutedCommander` over the table `IRACING_ROUTES`. A binding goes through `deck-core`'s binding dispatcher, so it can be a keyboard key or a SimHub role, as the user has set it. Each `api` or `chat` route needs a sender function, which the compiler asks for.
 
-The answer is one of four words, and sending never throws. `waiting` means the command goes out once something under way has finished, `ignored` means the sim's side chose not to send it, and `not-sent` means it could not go out.
+The answer is one of three words, and sending never throws. `waiting` means the command goes out once something under way has finished. `not-sent` means that nothing went out and nothing will, for example because no key is bound, there is no sim, or the sim's side turned the press away.
 
 A command that takes a while, such as a replay jump, also reports its progress for each key: waiting, under way or failed. The busy mark on a key is drawn from that, because the jump goes on long after the answer has come.
 
@@ -460,7 +460,7 @@ flowchart TB
 
 - **Recording.** The replay recorder in `sim-events-iracing` runs beside the translator with a state of its own. It publishes `replay.*` events, and `plugin-runtime` hands each to `replay-store`. A subscriber in `deck-iracing` opens and closes the file as the session changes.
 - **Storing.** `replay-store` knows nothing about iRacing. The folder is per deck host, because each plugin process writes the whole file back.
-- **Driving the replay.** iRacing has one replay, and a command sent during a jump ends that jump in the wrong place. So every replay command goes through one gate in `replay-engine`, which also holds the replay's speed and the jumps under way. Replay Control's keys reach it through the neutral contract; the other replay controls call it directly. It imports no deck package and no settings; `plugin-runtime` hands it what it needs.
+- **Driving the replay.** iRacing has one replay, and a command sent during a jump ends that jump in the wrong place. So every replay command goes through one gate in `replay-engine`, which also holds the replay's speed and the jumps under way. An action that has moved reaches it through the neutral contract, the others directly. It imports no deck package and no settings; `plugin-runtime` hands it what it needs.
 
 ## The track data
 
@@ -697,7 +697,7 @@ What the shape tells you:
 | `scenario-harness` | `audio-assets`, `audio-native`, `audio-scenarios`, `audio-service`, `callout-script`, `deck-core`, `event-bus`, `iracing-sdk`, `race-engineer-wiring`, `race-model`, `settings`, `sim-contract`, `sim-events-iracing`, `voice-packs` |
 | `website` | nothing |
 
-`pi-components` runs in the browser. Its bundle takes in `app-constants`, `fetch-utils` and `callout-settings`, and its build refuses any other package of ours, so that no Node code can slip in. `usage-endpoint` is deployed on its own and is in no plugin.
+`pi-components` runs in the browser. Its bundle takes in `app-constants` and `fetch-utils`, and its build refuses any other package of ours, so that no Node code can slip in. The list of callouts comes from `callout-settings` while the templates are built. `usage-endpoint` is deployed on its own and is in no plugin.
 
 Lint rules hold these boundaries. A package on the sim-neutral list in `eslint.config.js` may import only others on that list, a plugin shell may import no sim package, and `scripts/cross-package-reach.test.mjs` finds the paths that lint can't see. The website is on the list as well: it draws its icon samples with the actions' own code, so a dial's drawing lives in a `*-dial-render.ts` file that imports no sim package.
 
@@ -710,13 +710,13 @@ Each seam asks more of whoever fills it than the right types.
 - **`SimConnection`:** a subscriber that throws must not stop the others, nor throw back at the caller. The error boundary in `logger` does this. Each sim also chooses how long it must be gone before keys show the disconnected look; for iRacing that is five seconds.
 - **`IDeckPlatformAdapter`:** send every event of a key through `ContextEventOrder`, and say whether messages to and from the Property Inspector are routed. An adapter must run `deck-core`'s shared contract tests, and a repository test fails one that doesn't.
 
-Saving a key's settings is a contract on the inside. Actions write them only through `BaseAction`'s functions, which never undo a change the user has just made, and `scripts/settings-write-funnel.test.mjs` fails a direct write. The writers that have not moved yet are on a pending list in that test, which may only get shorter. The details are in [`packages/deck-core/CLAUDE.md`](https://github.com/iracedeck/iracedeck/blob/master/packages/deck-core/CLAUDE.md).
+Saving a key's settings is a contract on the inside. Actions write them only through `BaseAction`'s functions, which never undo a change the user has just made, and `scripts/settings-write-funnel.test.mjs` fails any other write. The details are in [`packages/deck-core/CLAUDE.md`](https://github.com/iracedeck/iracedeck/blob/master/packages/deck-core/CLAUDE.md).
 
 These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-29: 26 action files read iRacing's SDK controller. Of these, 25 are classes built on `SimIRacingAction`, and one is Race Admin's command helper. 10 files call `getCommands()`. The base class makes the reads easy to find.
+Counted on 2026-12-29: 27 action files read iRacing's SDK controller. Of these, 25 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
 
 ### The Race Engineer reads iRacing's shapes
 
