@@ -81,6 +81,7 @@ const offer = (overrides: Partial<ClassNeighborOffered> = {}): ClassNeighborOffe
   lapsCompleted: 5,
   driver: rating(),
   driverFirstName: "Zebulon",
+  approachId: 3,
   gapSeconds: 2.4,
   trend: "closing",
   ...overrides,
@@ -253,12 +254,17 @@ describe("the briefing lines", () => {
     it("leaves out ratings another line has given, and records its own for the others", () => {
       const other = { event: "closingCar.entered", timestamp: 0, telemetry: null, data: {} } as never;
 
-      recordSaid(other, 7, { license: { licenseClass: "b", safetyRatingHundredths: 320 }, irating: 1500 }, Date.now());
+      recordSaid(
+        other,
+        7,
+        { license: { licenseClass: "b", safetyRatingHundredths: 320, approachId: 3 }, irating: 1500 },
+        Date.now(),
+      );
 
       expect(say(offer())).toEqual(["driver-rating/car-ahead", ...GAP, "briefing/ahead-closing"]);
       expect(say(offer({ side: "behind", carIdx: 8 }))).toEqual(expect.arrayContaining(RATINGS));
       expect(lastSaid(8, "irating")?.value).toBe(1500);
-      expect(lastSaid(8, "license")?.value).toEqual({ licenseClass: "b", safetyRatingHundredths: 320 });
+      expect(lastSaid(8, "license")?.value).toEqual({ licenseClass: "b", safetyRatingHundredths: 320, approachId: 3 });
       expect(lastSaid(8, "gap")?.value).toBeCloseTo(2.4);
     });
 

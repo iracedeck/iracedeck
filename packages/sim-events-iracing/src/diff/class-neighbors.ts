@@ -40,6 +40,8 @@ export type ClassNeighborsContext = {
   /** Each driver's ratings (`resolveDriverRatings`). */
   ratings: ReadonlyMap<number, DriverRating>;
   readFirstName: (carIdx: number) => string | null;
+  /** The approach the car is in on the road (`stepRoadCars`); null = it is not followed. */
+  readApproachId: (carIdx: number) => number | null;
 };
 
 export function diffClassNeighbors(
@@ -48,7 +50,7 @@ export function diffClassNeighbors(
   context: ClassNeighborsContext,
   emit: EmitFn<(typeof CLASS_NEIGHBORS_EVENTS)[number]>,
 ): void {
-  const { progressTick, playerCarIdx, neighbors, trackLengthMeters, readGap, ratings, readFirstName } = context;
+  const { progressTick, playerCarIdx, neighbors, trackLengthMeters, readGap, ratings } = context;
   const playerProgress = progressTick?.progress[playerCarIdx] ?? null;
 
   if (progressTick === null || neighbors === null || playerProgress === null) {
@@ -73,7 +75,8 @@ export function diffClassNeighbors(
         ...moment,
         ...readGap(moment.side),
         driver: ratings.get(moment.carIdx) ?? null,
-        driverFirstName: readFirstName(moment.carIdx),
+        driverFirstName: context.readFirstName(moment.carIdx),
+        approachId: context.readApproachId(moment.carIdx),
       },
     });
   }

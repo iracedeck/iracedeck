@@ -10,7 +10,7 @@ issue #1117, which took over #944. Spec: `docs/superpowers/specs/2026-09-04-issu
 
 **The memory is per car, not the last car per side.** Two cars trading a place would otherwise each be a different car than the last, and be briefed at every swap.
 
-**A memory shared between families decides the words, not the moment.** Ratings are told once per car, asked of the record of what was said (#2110). The closing-car call may have told them first; the line then holds only the gap and the trend, which is still worth saying.
+**A memory shared between families decides the words, not the moment.** Ratings are told once per car, asked of the record of what was said (#2110). The closing-car call may have told them first; the line then holds only the gap and the trend, which is still worth saying. The other way round the closing-car readout, which has nothing but the ratings, is not said at all while the car is still in the approach they were told in; its warning is, since no other line warns.
 
 **Every clause is optional, so the gate refuses the empty line.** A script whose parts are all optional would say "Car ahead" and stop. `speakGate.admit` sees which vars resolved and refuses when neither the gap nor a rating did.
 

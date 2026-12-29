@@ -338,7 +338,7 @@ export function registerBriefingVocabulary(
 
 /** Records what the line is about to tell (issue #2110), which its script decides. False when that is nothing. */
 function recordTold(ctx: ScenarioContext, offer: ClassNeighborOffered, deps: BriefingDeps): boolean {
-  const { carIdx, driver } = offer;
+  const { carIdx, approachId, driver } = offer;
   const gap = ctx.vars[GAP_SECOND_VAR] ? gapToTell(offer, ctx.now, deps) : null;
   const told: Told = {
     // The record holds the two as one, so a voice that says only one of them has told what it tells.
@@ -356,7 +356,7 @@ function recordTold(ctx: ScenarioContext, offer: ClassNeighborOffered, deps: Bri
     {
       license:
         driver && told.license
-          ? { licenseClass: driver.licenseClass, safetyRatingHundredths: driver.safetyRatingHundredths }
+          ? { licenseClass: driver.licenseClass, safetyRatingHundredths: driver.safetyRatingHundredths, approachId }
           : undefined,
       irating: told.irating ? (driver?.irating ?? undefined) : undefined,
       gap: gap ? toSeconds(gap) : undefined,

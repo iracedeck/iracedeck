@@ -38,7 +38,7 @@ const driver = (overrides: Partial<DriverRating> = {}): DriverRating => ({
   ...overrides,
 });
 
-const LICENSE = { licenseClass: "b", safetyRatingHundredths: 310 } as const;
+const LICENSE = { licenseClass: "b", safetyRatingHundredths: 310, approachId: 3 } as const;
 
 let bus: IEventBus;
 

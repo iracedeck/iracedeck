@@ -4816,6 +4816,7 @@ function handleLiveSteps(
         readGap: (side) => readNeighborGap(self.state, side),
         ratings: resolveDriverRatings(sessionInfo),
         readFirstName: (carIdx) => getDriverFirstNameFromSessionInfo(sessionInfo, carIdx),
+        readApproachId: (carIdx) => self.state.roadCars.cars[carIdx]?.approachId ?? null,
       },
       emit,
     );

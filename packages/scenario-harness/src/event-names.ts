@@ -158,6 +158,7 @@ export const EVENT_TEMPLATES = [
       lapsCompleted: 5,
       driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
       driverFirstName: null,
+      approachId: null,
       gapSeconds: 2.4,
       trend: "closing",
     } satisfies SimEventMap["classNeighbor.offered"]["data"],
