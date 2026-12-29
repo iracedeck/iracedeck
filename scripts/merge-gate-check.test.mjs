@@ -195,6 +195,11 @@ describe("checkHead", () => {
     }
   });
 
+  it("keeps a base branch's name as it is, which merge-pr compares", async () => {
+    const { posts } = await judge({ pr: { baseRefName: "release/🚀" } });
+    expect(posts[0][1].description).toBe("Has the review its merge needs: #7 into release/🚀");
+  });
+
   it("names the PRs whose head it took as reviewed, and passes no more of them than it can name", async () => {
     const { posts } = await judge({ sharing: { 8: {} } });
     expect(posts[0][1].description).toBe("Has the review its merge needs: #7 into master, #8 into master");

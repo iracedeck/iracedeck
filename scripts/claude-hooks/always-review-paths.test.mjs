@@ -30,6 +30,9 @@ describe("isAlwaysReviewPath", () => {
   });
 });
 
+it("keeps a file on the list whatever its name holds", () =>
+  expect(isAlwaysReviewPath("scripts/claude-hooks/a\nb.mjs")).toBe(true));
+
 describe("the list", () => {
   const root = path.join(import.meta.dirname, "../..");
 

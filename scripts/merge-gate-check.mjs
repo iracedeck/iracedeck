@@ -87,7 +87,8 @@ const oneLine = (text) => String(text).replace(/[\p{Cc}\p{Cs}]/gu, (c) => JSON.s
 
 const status = (state, text) => {
   // An emoji in a file's name must not cost the verdict: a cut could halve one, which GitHub would refuse.
-  const description = oneLine(text).replace(/[\u{10000}-\u{10ffff}]/gu, "?");
+  const whole = oneLine(text);
+  const description = whole.length > DESCRIPTION_MAX ? whole.replace(/[\u{10000}-\u{10ffff}]/gu, "?") : whole;
   return {
     context: MERGE_GATE_CHECK,
     state,

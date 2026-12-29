@@ -30,7 +30,8 @@ export const ALWAYS_REVIEW_PATHS = Object.freeze([
   "packages/shared-file-store/src/**",
 ]);
 
-const MATCHERS = ALWAYS_REVIEW_PATHS.map(globToRegExp);
+// With `s`, so a line break in a file name does not take it off the list.
+const MATCHERS = ALWAYS_REVIEW_PATHS.map((glob) => new RegExp(globToRegExp(glob).source, "s"));
 /** A test changes nothing that runs, so it does not put a PR on the list. */
 const TEST_FILE = /\.(?:test|test-support)\.[^./]+$/;
 
