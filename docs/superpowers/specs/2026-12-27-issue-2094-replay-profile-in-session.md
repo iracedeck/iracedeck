@@ -10,6 +10,15 @@ Where this section and the text below differ, this one holds.
 
 1. **Two profiles are remembered, one for each reason,** and never one for both: the profile from before the replay, which decision 6 returns to, and the one from before the first automatic switch, which decision 9 returns to when iRacing closes. Closing during a replay uses the second and forgets the first.
 
+## Amended 2026-12-29, for the camera tool (#2197)
+
+Where this section and the text above or below differ, this one holds. What the driver sees does not change.
+
+1. **One question, not one per reason.** `HostSim` gets `getScreen()`, which answers `"replay"`, a later screen, or `null`, instead of `isReviewingReplay()`. The answer for a replay is worked out exactly as decision 1 says. The camera tool (#2197) becomes the second answer without a new method.
+2. **A closed list in `app-constants`,** beside the session kinds, holds each screen's setting key, label, wait and priority. The replay's wait is the 1 s of decision 2.
+3. **One rule for coming back.** The reactor keeps the screens it has switched for in order, each with the profile the deck had before it. Leaving the top one returns the deck to that profile, or to the new session's when the session kind changed meanwhile (decision 6). If a lower one ends first, the deck stays, and the one above takes over the profile the lower one remembered. A deck the driver moved by hand stays (decision 7). The profile from before the first automatic switch is still kept apart, for iRacing closing.
+4. **Tested** with two screens from the start, the second a made-up one: ended in either order, a session change under both, and iRacing closing under both.
+
 ## Problem
 
 The automatic profile switch (#1111) treats only a saved replay as a replay. A driver who opens the replay during a practice, a qualifying or a race stays on that session's profile. #1111 decided that on purpose (its Decision 2): a quick look at an incident would swap the deck twice in a few seconds. Drivers who review a lot want the swap, so it becomes a choice, off by default. That decision stands for everyone who doesn't make it.
