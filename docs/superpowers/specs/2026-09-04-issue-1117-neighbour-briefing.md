@@ -18,15 +18,15 @@ Where this section and the text below differ, this one holds.
 8. **Settings** go in the `settings` package and the callout registry, not in `deck-core`. "Car ahead" also covers the introduction after a pass.
 9. **Both lines ask again before they come back after a cut** (`readmit`), since the car may no longer be the neighbor.
 10. **The closing car call does not repeat the ratings the briefing has given** (Niklas, 2026-12-29). At 4 s (#2164) that call would often follow the briefing within half a minute with the same license, safety rating and iRating. While the car is still in the approach the briefing told them in, so not more than 30 s away since, the readout is not said. The warning about a driver below 1.95 still is, since the briefing never warns. So `classNeighbor.offered` carries the car's approach, and the shared record keeps it with the license.
-11. **The line starts with who and which way, then the gap** (Niklas, 2026-12-29). This replaces the wording under *What ships*. A name and a car each have sentences of their own, since "car" belongs with a number or with nobody, never with a name. The voice's script branches on whether the name is recorded and on the trend.
+11. **The line starts with who and which way, then the gap** (Niklas, 2026-12-29). This replaces the wording under *What ships*. A name and a car each have sentences of their own, since "car" belongs with a number or with nobody, never with a name. The name comes first, where its recording sounds right. The voice's script branches on whether the name is recorded and on the trend.
 
     | | With a name | Without | Terse, with a name | Terse, without |
     | --- | --- | --- | --- | --- |
-    | Ahead, closing | We're catching Chris. The gap is… | We're catching the car ahead. The gap is… | Catching Chris. Two point four seconds. | Two point four ahead. Closing. |
+    | Ahead, closing | Chris is ahead, and we're catching. The gap is… | We're catching the car ahead. The gap is… | Chris ahead, two point four seconds. Closing. | Two point four ahead. Closing. |
     | Ahead, opening | Chris is pulling away. The gap is… | The car ahead is pulling away. The gap is… | Chris is pulling away. Two point four seconds. | Two point four ahead. Pulling away. |
     | Ahead, steady or unknown | Chris is ahead of us. The gap is… | Car ahead, the gap is… | Chris ahead, two point four seconds. | Two point four ahead. |
     | Behind, closing | Chris is catching us. The gap is… | Car behind is catching us. The gap is… | Chris is catching us. One point four seconds. | One point four behind. Closing. |
-    | Behind, opening | We're pulling away from Chris. The gap is… | We're pulling away from the car behind. The gap is… | Pulling away from Chris. One point four seconds. | One point four behind. Dropping back. |
+    | Behind, opening | Chris is behind, and we're pulling away. The gap is… | We're pulling away from the car behind. The gap is… | Chris behind, one point four seconds. Dropping back. | One point four behind. Dropping back. |
     | Behind, steady or unknown | Chris is behind us. The gap is… | Car behind, the gap is… | Chris behind, one point four seconds. | One point four behind. |
 
     The ratings follow the first time. Where the gap is left out, so is the trend: "Chris is ahead of us." or "Car ahead,".
