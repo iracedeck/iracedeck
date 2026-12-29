@@ -29,3 +29,4 @@ Worst first:
 - `as any` in a test, which is the repository's declared exception.
 - A choice that a spec, a rule or a comment outside the change says is deliberate.
 - A problem the change neither introduced nor touched.
+- A finding about behaviour that is theoretical by the table in `.claude/skills/review-process/SKILL.md` (*Which findings are fixed*), unless one of the exceptions below that table covers it. Name the steps by which a user gets there; where the table calls them theoretical, leave the finding out. Wrong text and a weak test are always reported.
