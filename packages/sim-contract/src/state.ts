@@ -31,7 +31,7 @@ export interface CarState {
 
 /** The gap to one car. */
 export interface GapToCar {
-  /** Seconds between the two, or `null` while there is nothing to work it out from yet. */
+  /** Seconds between the two, or `null` while there is nothing to work it out from yet, and a lap or more apart. */
   readonly seconds: number | null;
   /** Whole laps between the two, 0 on the same lap. */
   readonly laps: number;
@@ -53,6 +53,9 @@ export interface RaceState {
    * Where the driver stands among all cars, for showing: the starting grid
    * until their first lap of a race, their live place until they finish, the
    * official result from then on, and the official standings outside a race.
+   * `null` when that source has no place for them: a driver the live order
+   * doesn't rank has none, never the official one instead. `race-model`'s
+   * `driverStanding` makes the choice for every sim.
    */
   readonly standingOverall: number | null;
   /** The same in the driver's class. */
@@ -65,7 +68,8 @@ export interface RaceState {
   readonly isMultiClass: boolean | null;
   /**
    * The gap to the car ahead: in a race the next one in the driver's class,
-   * otherwise the next one on the road. `null` with no such car.
+   * otherwise the next one on the road. `null` with no such car, and in a
+   * race before the green flag.
    */
   readonly gapAhead: GapToCar | null;
   /** The gap to the car behind, chosen the same way. */
@@ -83,20 +87,28 @@ export type TrackWetnessLevel =
 
 /** The session the driver is in. */
 export interface SessionState {
-  /** The lap the driver is on. */
+  /** The lap the driver is on, or `null` when the sim has no count for them. */
   readonly lap: number | null;
   /** How many laps the session is, or `null` when no lap count ends it. */
   readonly lapsTotal: number | null;
-  /** Laps left, the one under way included, or `null` when no lap count ends the session. */
+  /**
+   * Laps left, the one under way included, or `null` when no lap count ends
+   * the session. In a race they are the laps to the leader's finish, the same
+   * for every driver; outside one they are the driver's own.
+   */
   readonly lapsRemaining: number | null;
   /** Seconds left, 0 once the clock has run out, or `null` when no clock ends the session. */
   readonly timeRemaining: number | null;
-  /** Which of the two ends the session first, or `null` when nothing does. */
+  /**
+   * Which of the two ends the session first, or `null` when neither does. With
+   * both, it is the laps until the leader's pace is there to tell the clock by.
+   */
   readonly endsOn: "laps" | "time" | null;
   /** The flag shown to the driver, the most important one when there are several, or `null` with none out. */
   readonly flag: RaceFlag | null;
   /** The driver's own incident count, or `null` while a replay is on screen. */
   readonly incidentCount: number | null;
+  /** `null` until the sim reports it, as with all the weather below. */
   readonly trackWetness: TrackWetnessLevel | null;
   /** °C. */
   readonly trackTemperature: number | null;
@@ -116,9 +128,9 @@ export interface DisplayState {
 
 /** The fuel on board and what a lap takes. */
 export interface FuelState {
-  /** Litres in the tank. */
+  /** Litres in the tank, or `null` when the car doesn't say. */
   readonly level: number | null;
-  /** How full the tank is, 0 to 1. */
+  /** How full the tank is, 0 to 1, or `null` when the car doesn't say. */
   readonly levelShare: number | null;
   /**
    * Litres used on each of the latest laps that count, oldest first: laps with
