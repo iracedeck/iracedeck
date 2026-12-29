@@ -66,7 +66,7 @@ CodeRabbit is the reviewer. **Do not wait for a human code review** — the main
 
 Poll the PR, dispose of every finding by *Which findings are fixed* in the `review-process` skill, and answer every thread: cite the fix commit where you applied it, the reasoning where you did not. CodeRabbit reviews a PR only when asked, the first time too, because every review spends one allowance all PRs share (`review-process` skill): ask `@coderabbitai review` when the PR opens, then once per round, after pushing its fixes together; a pure rebase needs no ask. A clean incremental review only updates its summary comment. A summary that says CodeRabbit was **rate limited** means it was not reviewed: wait for the limit to reset, then ask again. Stop polling once the review is done. A `no-coderabbit` PR (prose only, same section) gets no PR review at all.
 
-How likely a finding is decides, not the label CodeRabbit gives it: "it's only a nitpick" is not a reason to skip one, and it is not a reason to apply one that is wrong either.
+The table in *Which findings are fixed* (`review-process` skill) decides, not the label CodeRabbit gives a finding: "it's only a nitpick" is not a reason to skip one, and it is not a reason to apply one that is wrong either.
 
 **Rejecting a finding is a normal outcome.** A review can be confidently wrong, right in general and wrong for this project, or right about something that will not happen. Reject it in the thread with the reasoning stated, once the judge has upheld the rejection — the same standard the `review-process` skill sets for the local reviewer. What is not acceptable is silently ignoring one.
 

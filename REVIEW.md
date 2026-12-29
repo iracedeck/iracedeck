@@ -29,4 +29,4 @@ Worst first:
 - `as any` in a test, which is the repository's declared exception.
 - A choice that a spec, a rule or a comment outside the change says is deliberate.
 - A problem the change neither introduced nor touched.
-- A theoretical case: one that takes several coincidences at once, an exact value only chance produces (not one a user picks, such as zero), a changed PC clock, or a caller that does not exist. Name the steps by which a user gets there, in ordinary use or through one ordinary thing at an awkward moment; if there are none, leave it out. Still report one in a security check, the merge gate or a command guard, a release or publish path, or one that could lose a user's settings.
+- A finding about behaviour that is theoretical by the table in `.claude/skills/review-process/SKILL.md` (*Which findings are fixed*), unless one of the exceptions below that table covers it. Name the steps by which a user gets there; where the table calls them theoretical, leave the finding out. Wrong text and a weak test are always reported.

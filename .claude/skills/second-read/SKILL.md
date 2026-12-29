@@ -11,7 +11,7 @@ It finds a different class from the other two, and it misses most of what they f
 
 ## When it runs
 
-After the `/code-review` findings that hold are applied, before manual testing, when the branch's diff changes any of:
+After the `/code-review` findings to fix are fixed, before manual testing, when the branch's diff changes any of:
 
 - **a gate or guard** — `scripts/claude-hooks/**`, the guard tests under `scripts/` and the `scripts/lib/` modules they read, the settings window's request guard and server, lint rules that enforce a boundary;
 - **a build, release or publish path** — `.github/workflows/**`, the build, release and publish scripts under `scripts/`, `turbo.json`, `packages/plugin-build/**`, a new package or a changed workspace dependency edge;
