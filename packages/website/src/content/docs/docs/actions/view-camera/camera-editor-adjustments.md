@@ -39,7 +39,7 @@ Move the camera along the longitude axis.
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `S` (increase) and `W` (decrease)
+- **Default binding:** `W` (increase) and `S` (decrease)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
@@ -57,7 +57,7 @@ Move the camera along the altitude axis.
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `Alt+S` (increase) and `Alt+W` (decrease)
+- **Default binding:** `Alt+W` (increase) and `Alt+S` (decrease)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
@@ -129,7 +129,7 @@ Adjust the camera editor key step size.
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `-` (increase) and `=` (decrease)
+- **Default binding:** `=` (increase) and `-` (decrease)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
@@ -147,7 +147,7 @@ Shift the vanishing point along the X axis.
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `Alt+X` (increase/right) and `Ctrl+X` (decrease/left)
+- **Default binding:** `Ctrl+X` (increase/right) and `Alt+X` (decrease/left)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
@@ -165,7 +165,7 @@ Shift the vanishing point along the Y axis.
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `Alt+Y` (increase/up) and `Ctrl+Y` (decrease/down)
+- **Default binding:** `Ctrl+Y` (increase/up) and `Alt+Y` (decrease/down)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
@@ -183,7 +183,7 @@ Adjust the blimp camera orbit radius.
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `Ctrl+H` (increase) and `Ctrl+G` (decrease)
+- **Default binding:** `Ctrl+G` (increase) and `Ctrl+H` (decrease)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
@@ -201,7 +201,7 @@ Adjust the blimp camera orbit velocity.
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `Alt+H` (increase) and `Alt+G` (decrease)
+- **Default binding:** `Alt+G` (increase) and `Alt+H` (decrease)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
@@ -254,7 +254,7 @@ Adjust the camera aperture (depth of field strength).
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `Alt+U` (increase) and `Alt+I` (decrease)
+- **Default binding:** `Alt+I` (increase) and `Alt+U` (decrease)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
@@ -272,7 +272,7 @@ Adjust the focus depth.
 
 - **Method:** Key binding
 - **Dial:** No rotation support
-- **Default binding:** `Ctrl+U` (increase) and `Ctrl+I` (decrease)
+- **Default binding:** `Ctrl+I` (increase) and `Ctrl+U` (decrease)
 - **Telemetry-aware icon:** No
 
 #### Setting: Direction
