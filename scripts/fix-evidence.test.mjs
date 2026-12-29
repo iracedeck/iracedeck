@@ -25,6 +25,9 @@ describe("readRun", () => {
   it("gives the findings of a run that finished and read every file", () => {
     expect(readRun(out(complete({ findings: 2 })), ["a.ts"])).toEqual({ findings: 2 });
   });
+  it("counts the findings it could not verify", () => {
+    expect(readRun(out(complete({ unverifiedFindings: 2 })), ["a.ts"])).toEqual({ findings: 2 });
+  });
   it.each([
     ["failed", { ok: false, out: out(complete()).out }],
     ["printed no JSON last", { ok: true, out: "done" }],

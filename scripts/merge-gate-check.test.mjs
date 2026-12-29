@@ -57,10 +57,11 @@ async function judge({ pr = {}, files = CODE, gate = {}, sharing = {}, shown = [
     readPr: async (n) => (pr ? { ...view, ...sharing[n] } : undefined),
     wait: async () => void waits++,
     post: (...args) => posts.push(args),
-    gate: { prChangedFiles: () => files, baseChangedSince: () => false, prComments: () => [], ...gate },
+    gate: { prChangedFiles: () => files, baseChangedSince: () => false, prComments: () => NO_COMMENTS, ...gate },
   }).catch((e) => e);
   return { posts, said, waits };
 }
+const NO_COMMENTS = { totalCount: 0, pageInfo: { hasNextPage: false }, nodes: [] };
 const outcome = async (over) => {
   const { posts } = await judge(over);
   expect(posts).toHaveLength(1);
@@ -108,6 +109,15 @@ describe("checkHead", () => {
     expect(await outcome({ pr, gate: { ...gate }, files: { ...CODE, files: ["scripts/merge-pr.mjs"] } })).toBe(
       "pending",
     );
+  });
+
+  // #2213: every clean review's approval says nothing, so one lost read must not pass for a missing review.
+  it("tries again where the summary comment came without its edit history", async () => {
+    const body = "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->";
+    const prComments = () => ({ totalCount: 1, pageInfo: { hasNextPage: false }, nodes: [{ body }] });
+    const { posts, waits } = await judge({ pr: { reviews: [{ ...APPROVAL, body: "" }] }, gate: { prComments } });
+    expect(waits).toBe(2);
+    expect(posts[0][1].state).toBe("error");
   });
 
   it("passes a PR nobody can approve by its files, never by its label or title", async () => {

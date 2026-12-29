@@ -19,6 +19,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { isReleaseBranch } from "./claude-hooks/branch-merge.mjs";
+import { commentsRead } from "./claude-hooks/coderabbit-summary.mjs";
 import { gh, MAIN_BRANCH } from "./claude-hooks/lib.mjs";
 import {
   baseChangedSince,
@@ -123,7 +124,7 @@ async function judge(number, head, deps) {
         localReview: noting(localReview, (r) => r !== undefined),
         prChangedFiles: noting(prChangedFiles, (r) => r?.ok),
         baseChangedSince: noting(baseChangedSince, (r) => r !== undefined),
-        prComments: noting(prComments, (r) => r !== undefined),
+        prComments: noting(prComments, commentsRead),
       };
       const why = reviewVerdict(pr, gate, deps.cwd);
       if (why && failed.length) throw new Error(failed.join("; "));

@@ -46,7 +46,9 @@ export function readRun({ ok, out }, files) {
     return { reason: `it ended with ${last?.outcome ?? last?.type ?? "no result"}` };
   const read = new Set(last.reviewedFiles ?? []);
   const missed = files.filter((f) => !read.has(f));
-  return missed.length ? { reason: `it did not read ${missed.join(", ")}` } : { findings: last.findings };
+  if (missed.length) return { reason: `it did not read ${missed.join(", ")}` };
+  // Findings it could not verify are counted apart, and are findings to dispose of all the same.
+  return { findings: last.findings + (last.unverifiedFindings ?? 0) };
 }
 
 /** Runs the review and records it; returns the exit code: 0 for no findings, 1 for some, 2 for no result. `deps` holds every read and write. */

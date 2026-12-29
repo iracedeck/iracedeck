@@ -625,6 +625,9 @@ describe("readCoverage", () => {
     expect(of(marker(good))).toEqual([OTHER]);
     expect(of(`${marker(good)}\n${marker(good).split("\n")[1]}`)).toEqual([]);
     expect(of(marker("{no json}"))).toEqual([]);
+    expect(
+      of(marker(JSON.stringify({ kind: "reviewed", coveredCommitId: OTHER, sourceCommitId: REVIEWED_1383 }))),
+    ).toEqual([]);
     expect(of(marker(good.replace("reviewed", "skipped")))).toEqual([]);
     expect(of(marker(good.replaceAll(OTHER, OTHER.slice(0, 9))))).toEqual([]);
   });

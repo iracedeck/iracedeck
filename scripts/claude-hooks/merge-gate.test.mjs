@@ -1072,7 +1072,7 @@ describe("gh pr merge", () => {
 
       it("goes by the Merge gate check on the head where the comments cannot be read whole", () => {
         const asked = [];
-        const { c } = arrange({ pr: byCommand, read: () => undefined });
+        const { c } = arrange({ pr: byCommand, read: () => undefined, replay: { ...clean, followUp: 1 } });
         passes(merge, { ...c, gateCheckPassed: (...args) => (asked.push(args), true) });
         expect(asked).toEqual([["iracedeck/iracedeck", head, MASTER]]);
         deny(merge, { ...c, gateCheckPassed: () => false });
@@ -1119,6 +1119,21 @@ describe("gh pr merge", () => {
       it("is not enough at an older head, whatever the evidence", () => {
         const pr = () => prWith({ ...FOUND, commit: { oid: reviewed } }, { ...APPROVE, commit: { oid: S } });
         expect(deny(merge, smallFix({ pr }))).toMatch(/a follow-up push, not a rebase/);
+      });
+
+      it("does not stop a pure rebase, which needs no evidence", () => {
+        passes(merge, smallFix({ replay: clean, fixSize: () => undefined, localReview: () => null }));
+      });
+
+      it("shows no more once it is dismissed", () => {
+        const pr = () =>
+          prWith({ ...APPROVE, state: "DISMISSED" }, { ...APPROVE, submittedAt: "2026-12-29T22:00:00Z" });
+        expect(deny(merge, arrange({ pr, read: covering(reviewed) }).c)).toMatch(/files one unread — ask/);
+      });
+
+      it("sends to the Merge gate check, not to another review, where the proof could not be read", () => {
+        const { c } = arrange({ pr: () => prWith(APPROVE), read: () => undefined });
+        expect(deny(merge, c)).toMatch(/— see what the `Merge gate` check on the head says once it has run/);
       });
 
       it("leaves a rebase that conflicted to the maintainer", () => {
