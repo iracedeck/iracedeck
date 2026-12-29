@@ -127,7 +127,7 @@ This table is the one place that says how far the move has come. The design and 
 
 `SimState` is split into groups, such as `car` and `replay`. The sim interprets each value once, where the field is filled: the unit is fixed, and `null` means "not available". A button and a callout that read the same field can therefore never disagree.
 
-An action does not decide when to draw. It declares a view (`SimKeyView` for a key, `SimDialView` for a dial) with two functions. `view(ird, settings)` returns the few plain values the image depends on, and `draw` makes the image from them. One check in `deck-core`, `SimViews`, runs for every key and dial:
+An action that has moved does not decide when to draw. It declares a view (`SimKeyView` for a key, `SimDialView` for a dial) with two functions. `view(ird, settings)` returns the few plain values the image depends on, and `draw` makes the image from them. One check in `deck-core`, `SimViews`, runs for every key and dial that has a view:
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 280}}}%%
@@ -211,7 +211,7 @@ The two halves are installed once, at startup, by `plugin-runtime`'s `initSim`. 
 
 ## Adding a sim or a device
 
-A **second sim** brings its own packages and leaves the shared ones as they are:
+A **second sim** brings its own packages and leaves the sim-neutral ones as they are. `plugin-runtime`, which picks the sim, has to change, and so does every action that has not moved ([What has moved](#what-has-moved)). It brings:
 
 | Piece | Implements | iRacing's own |
 | --- | --- | --- |
