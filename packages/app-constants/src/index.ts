@@ -186,3 +186,6 @@ export {
 
 // How fast a replay plays: its text and the stored setting (issue #714)
 export { formatPlaybackSpeed, parsePlaybackSpeed } from "./playback-speed.js";
+
+// The Your Name entries that are nobody's first name (issue #2181)
+export { GENERIC_DRIVER_NAMES, isGenericDriverName } from "./generic-driver-names.js";
