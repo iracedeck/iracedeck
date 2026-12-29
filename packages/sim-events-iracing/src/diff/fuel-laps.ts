@@ -5,8 +5,8 @@
  * validity gating — and publishes each valid lap as `fuel.lapRecorded` for the
  * store that keeps them (issue #1081). The history starts from the laps stored
  * for this car and track, put in by `fuel-history.ts`. Consumers read it
- * through the translator's `getFuelStats()` accessor (Session Info fuel sub-modes; the
- * Race Engineer fuel readout in #466 consumes the same accessor). The tracker
+ * through the translator's `takeFuelLaps()`, which fills the neutral state's
+ * `fuel.usedPerLap` (#2142). The tracker
  * lives on the translator instance so it survives the replay guard's state
  * wipes and the per-session reset — see `FuelLapTracker`.
  *
@@ -135,7 +135,7 @@ export type FuelStats = {
 
 /**
  * One completed lap's fuel consumption record (issue #465). Produced by
- * `diffFuelLaps` and consumed via `computeFuelStats` / `getFuelStats()`.
+ * `diffFuelLaps` and consumed via `computeFuelStats` and `takeFuelLaps()`.
  */
 export type FuelLap = {
   lapNumber: number;
