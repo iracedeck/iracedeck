@@ -76,6 +76,7 @@
  * single-sender rule.
  */
 import type { ILogger } from "@iracedeck/logger";
+import { AsyncResource } from "node:async_hooks";
 
 import { now, pollUntil } from "./engine-clock.js";
 import { isLapPressInFlight, isLapPressWindingDown, onLapPressStarted } from "./lap-press.js";
@@ -557,8 +558,11 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
     outcome = await waitUntilQuiet(jumpsOf(starter), yieldsOf(starter), () => waitGeneration === generation);
   } catch (error) {
     // A wait that failed sends nothing, and leaves no switch waiting: the
-    // next one asked for is one of its own.
-    if (waitGeneration === generation) setWaiting(null, true);
+    // next one asked for is one of its own, by a listener told of this too.
+    if (waitGeneration === generation) {
+      waiter = null;
+      setWaiting(null, true);
+    }
 
     loggerOf(starter).warn(
       `${starter.label}: ${droppedOf(starter)}, the wait for the jump under way failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -632,7 +636,9 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
  * failed send.
  */
 export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSwitchOptions): Promise<void> {
-  const request = requestOf(sendSwitch, options);
+  // One that waits goes out in the wait of whichever press began it, so it
+  // keeps its own press's context: that holds the key's window focus setting.
+  const request = requestOf(AsyncResource.bind(sendSwitch), options);
   const answered = answeredBy(request);
 
   if (answered !== null) {
@@ -690,6 +696,23 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
 }
 
 /**
+ * Ends the wait under way with the switch in it, which it returns. The wait
+ * goes first, so that a listener told of the switch can ask for one of its own.
+ */
+function endWait(): CameraSwitchRequest | null {
+  const dropped = waiting;
+
+  if (waiter !== null) {
+    waiter = null;
+    waitGeneration++;
+  }
+
+  setWaiting(null);
+
+  return dropped;
+}
+
+/**
  * A switch that does not yield replaces a waiting yielding one (#1656): the
  * yielding switch is dropped and its wait ends, as a lap press ends one, so
  * the new switch waits by its own holds, ceiling and jump reads rather than
@@ -697,14 +720,7 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
  * under way.
  */
 function endYieldingWait(by: CameraSwitchOptions): void {
-  const dropped = waiting;
-
-  setWaiting(null);
-
-  if (waiter !== null) {
-    waiter = null;
-    waitGeneration++;
-  }
+  const dropped = endWait();
 
   if (dropped === null) return;
 
@@ -735,14 +751,7 @@ onLapPressStarted((label) => {
     return;
   }
 
-  const dropped = waiting;
-
-  setWaiting(null);
-
-  if (waiter !== null) {
-    waiter = null;
-    waitGeneration++;
-  }
+  const dropped = endWait();
 
   if (dropped === null) return;
 

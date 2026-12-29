@@ -6,6 +6,7 @@
  */
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import {
@@ -300,6 +301,48 @@ describe("requestCameraSwitch", () => {
       jump.land();
       await request;
       expect(heard().slice(4)).toEqual([began("gone"), ended("gone")]);
+    });
+
+    it.each(["a wait that failed", "a lap press"])("lets a listener ask again when %s ends it", async (ender) => {
+      const again = vi.fn();
+      const fails = async (): Promise<ReplaySettledOutcome> => {
+        throw new Error("no reading");
+      };
+      const jumps = ender === "a lap press" ? jumpUnderWay().jumps : { isUnderWay: () => true, waitToSettle: fails };
+
+      subscribeCameraSwitchWaits(({ origin, isWaiting }) => {
+        if (origin === "key" && !isWaiting)
+          void requestCameraSwitch(again, options({ jumps: quiet(), origin: "again" }));
+      });
+
+      const request = requestCameraSwitch(vi.fn(), options({ jumps, origin: "key" }));
+
+      if (ender === "a lap press") {
+        void holdLapPressSlot(
+          "press",
+          { owner: FASTEST_LAP_WALK_OWNER, noun: "walk", label: "Jump to fastest lap" },
+          async () => {},
+        );
+      } else {
+        await request;
+      }
+
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(isCameraSwitchWaiting()).toBe(false);
+    });
+
+    it("goes out as part of the press that asked for it, not of the one whose wait it took over", async () => {
+      const pressed = new AsyncLocalStorage<string>();
+      const jump = jumpUnderWay();
+      const send = vi.fn(() => pressed.getStore());
+
+      const first = pressed.run("first", () => requestCameraSwitch(vi.fn(), options({ jumps: jump.jumps })));
+
+      void pressed.run("second", () => requestCameraSwitch(send, options({ jumps: jump.jumps })));
+      jump.land();
+      await first;
+
+      expect(send).toHaveReturnedWith("second");
     });
 
     it("outlives a listener that throws, and stops telling one that has left", async () => {
