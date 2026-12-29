@@ -87006,6 +87006,22 @@
       "textPreview": "[sarcastic] Are you aware what the white lines mean?",
       "generatedAt": "2026-12-29T09:52:01.627Z",
       "requestId": "cNj5A8aFe0XwtPX5GDEh"
+    },
+    "voice/default/incidents/off-track-06.mp3": {
+      "hash": "03bf40318fba7dda",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Keep it within the track limits.",
+      "generatedAt": "2026-12-29T10:01:38.631Z",
+      "requestId": "Huuw2LRnpDw3xTSz3fhh"
+    },
+    "voice/default/incidents/off-track-07.mp3": {
+      "hash": "0a2d2438c26ad5ac",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Track limits. Keep it tidy.",
+      "generatedAt": "2026-12-29T10:01:39.622Z",
+      "requestId": "PYDc15lZBrBouELxOauF"
     }
   }
 }

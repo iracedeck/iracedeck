@@ -1786,6 +1786,14 @@
         "text": "[sarcastic] Are you aware what the white lines mean?"
       },
       {
+        "name": "off-track-06",
+        "text": "Keep it within the track limits."
+      },
+      {
+        "name": "off-track-07",
+        "text": "Track limits. Keep it tidy."
+      },
+      {
         "name": "out-of-control-01",
         "text": "Easy on the car."
       },
