@@ -354,6 +354,33 @@ describe("a key drawn from a view", () => {
       expect(resolve).toHaveBeenCalledOnce();
     });
 
+    it("is blank while its value can't be read, comes back with it, and stops no other key", async () => {
+      const failing = device("a");
+      const other = device("b");
+      const action = textAction();
+      const setRace = async (race: () => SimState["race"], speed: number) => {
+        source.set({
+          ...simState({ car: { speed } }),
+          get race() {
+            return race();
+          },
+        });
+        await vi.advanceTimersByTimeAsync(200);
+      };
+      const at = (positionClass: number) => () => simState({ race: { positionClass } }).race;
+
+      await setRace(at(3), 10);
+      await appear(action, failing, { body: "P{{ird.race.positionClass}}" });
+      await appear(action, other, { body: "{{= ird.car.speed }}" });
+      await setRace(() => {
+        throw new Error("no order");
+      }, 20);
+      await setRace(at(4), 30);
+
+      expect(failing.images).toEqual(["|P3", "|P", "|P4"]);
+      expect(other.images).toEqual(["|10", "|20", "|30"]);
+    });
+
     it("says when the sim has gone and come back, with no variable in it", async () => {
       const key = device("a");
 
