@@ -37,7 +37,7 @@ export const NO_REVIEW_PATHS = Object.freeze([
  * a slash matches zero or more directories, a trailing `/**` one or more path
  * segments below, `*` anything but a `/`, every other character itself.
  */
-function globToRegExp(glob) {
+export function globToRegExp(glob) {
   let out = "";
   for (let i = 0; i < glob.length;) {
     if (glob.startsWith("**/", i)) {

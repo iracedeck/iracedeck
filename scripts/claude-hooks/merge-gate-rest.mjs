@@ -8,7 +8,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
-import { reviewDecision } from "./merge-gate.mjs";
+import { LOCAL_REVIEW, MERGE_GATE_CHECK, reviewDecision } from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -121,6 +121,33 @@ export function baseMovedSince(read, repo, number, since) {
   const ref = encodeURIComponent(`refs/heads/${base}`);
   const pushes = read(`repos/${repo}/activity?ref=${ref}&activity_type=force_push&per_page=1`);
   return Array.isArray(pushes) ? pushes.some((p) => after(p?.timestamp)) : undefined;
+}
+
+/** The newest commit status named `context` on `head`, `null` where there is none and `undefined` where it could not be read. */
+function newestStatus(read, repo, head, context) {
+  // GitHub lists them newest first.
+  const statuses = allPages(read, `repos/${repo}/commits/${head}/statuses`);
+  return statuses && (statuses.find((s) => s?.context === context) ?? null);
+}
+
+/**
+ * What the newest `CodeRabbit CLI` status on `head` says (#2213), as
+ * `scripts/fix-evidence.mjs` wrote it: its description, `null` where there is
+ * none or its run did not finish, `undefined` where it could not be read.
+ */
+export function localReview(read, repo, head) {
+  const status = newestStatus(read, repo, head, LOCAL_REVIEW);
+  return status && (status.state === "success" ? String(status.description ?? "") : null);
+}
+
+/**
+ * Whether the `Merge gate` check on `head` stands at success, posted by GitHub
+ * Actions (#2213). `merge-gate-check.mjs` judged it with the comment history
+ * that REST does not give.
+ */
+export function gateCheckPassed(read, repo, head) {
+  const newest = newestStatus(read, repo, head, MERGE_GATE_CHECK);
+  return newest?.state === "success" && newest.creator?.login === "github-actions[bot]";
 }
 
 /** A reader of API paths with gh, for the functions above. */

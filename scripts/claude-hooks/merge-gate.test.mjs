@@ -85,7 +85,7 @@ describe("gh pr merge", () => {
       { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" },
       { __typename: "StatusContext", context: "CodeRabbit", state: "SUCCESS" },
     ],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
   });
   it("passes a green, approved-at-head squash merge", () =>
     passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: green })));
@@ -252,6 +252,7 @@ describe("gh pr merge", () => {
       {
         author: { login: "coderabbitai" },
         state: "APPROVED",
+        body: "Reviewed.",
         commit: { oid: "0000000000000000000000000000000000000000" },
       },
     ];
@@ -480,6 +481,7 @@ describe("gh pr merge", () => {
         {
           author: { login: "coderabbitai" },
           state: "APPROVED",
+          body: "Reviewed.",
           commit: { oid: reviewedOid },
           submittedAt: "2026-10-03T10:00:00Z",
         },
@@ -635,12 +637,14 @@ describe("gh pr merge", () => {
         {
           author: { login: "coderabbitai" },
           state: "APPROVED",
+          body: "Reviewed.",
           commit: { oid: olderOid },
           submittedAt: "2026-10-03T09:00:00Z",
         },
         {
           author: { login: "coderabbitai" },
           state: "APPROVED",
+          body: "Reviewed.",
           commit: { oid: reviewedOid },
           submittedAt: "2026-10-03T10:00:00Z",
         },
@@ -656,12 +660,14 @@ describe("gh pr merge", () => {
         {
           author: { login: "coderabbitai" },
           state: "APPROVED",
+          body: "Reviewed.",
           commit: { oid: reviewedOid },
           submittedAt: "2026-10-03T10:00:00Z",
         },
         {
           author: { login: "coderabbitai" },
           state: "APPROVED",
+          body: "Reviewed.",
           commit: { oid: olderOid },
           submittedAt: "2026-10-03T09:00:00Z",
         },
@@ -712,7 +718,9 @@ describe("gh pr merge", () => {
 
     it("accepts the bot's [bot]-suffixed login", () => {
       const pr = green();
-      pr.reviews = [{ author: { login: "coderabbitai[bot]" }, state: "APPROVED", commit: { oid: head } }];
+      pr.reviews = [
+        { author: { login: "coderabbitai[bot]" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } },
+      ];
       passes(pinned, ctx({ prView: () => pr }));
     });
 
@@ -788,6 +796,7 @@ describe("gh pr merge", () => {
         {
           author: { login: "coderabbitai" },
           state: "APPROVED",
+          body: "Reviewed.",
           commit: { oid: approved1290 },
           submittedAt: "2026-09-30T18:38:58Z",
         },
@@ -941,6 +950,7 @@ describe("gh pr merge", () => {
         p.reviews.push({
           author: { login: "coderabbitai" },
           state: "APPROVED",
+          body: "Reviewed.",
           commit: { oid: head1290 },
         });
         return p;
@@ -984,6 +994,7 @@ describe("gh pr merge", () => {
           {
             author: { login: "coderabbitai" },
             state: "APPROVED",
+            body: "Reviewed.",
             commit: { oid: reviewed1383 },
             submittedAt: "2026-10-10T10:49:15Z",
           },
@@ -998,6 +1009,121 @@ describe("gh pr merge", () => {
       expect(why).toMatch(/`rate limited` block/);
       expect(why).toMatch(/follow-up push/);
       expect(calls.replay[0].reviewed).toBe(reviewed1383);
+    });
+
+    // #2213: `@coderabbitai approve` files an approval with no body at a head nobody read, as PR 2207 did.
+    describe("an approval that says nothing", () => {
+      const reviewed = "2".repeat(40);
+      const S = "3".repeat(40);
+      const review = (over) => ({
+        author: { login: "coderabbitai" },
+        commit: { oid: head },
+        submittedAt: "2026-12-29T20:00:00Z",
+        ...over,
+      });
+      const APPROVE = review({ state: "APPROVED", body: "", submittedAt: "2026-12-29T21:00:00Z" });
+      const FOUND = review({ state: "CHANGES_REQUESTED", body: "**Actionable comments posted: 1**" });
+      /** The summary comment naming `commit` as the one CodeRabbit covered. */
+      const covering = (commit) => () => comments(fixture(1290).split(head1290).join(commit));
+      const prWith = (...reviews) => ({ ...green(), baseRefOid: base, reviews });
+      const byCommand = () => prWith({ ...FOUND, commit: { oid: reviewed } }, APPROVE);
+      const small = { ok: true, lines: 100, binary: [], conflicted: [] };
+      /** A small fix with every condition met; `over` breaks one. */
+      const smallFix = (over = {}) => {
+        const { read = covering(reviewed), replay = { ok: true, followUp: 1 }, pr = byCommand, ...facts } = over;
+        const { c } = arrange({ pr, read, replay });
+        return {
+          ...c,
+          prChangedFiles: () => ({ ok: true, files: ["packages/logger/src/index.ts"], commits: [], blobs: {} }),
+          fixSize: () => small,
+          localReview: () => "0 findings since 222222222",
+          ...facts,
+        };
+      };
+      const merge = `gh pr merge 7 --squash --match-head-commit ${head}`;
+
+      it("counts at the head once the summary comment covers it, now or in an earlier version", () => {
+        passes(merge, arrange({ pr: () => prWith(APPROVE), read: covering(head) }).c);
+        const later = () => {
+          const now = covering(reviewed)();
+          const { nodes } = now.nodes[0].userContentEdits;
+          nodes.push({ ...nodes[0], editedAt: "2026-10-03T11:00:00Z", diff: covering(head)().nodes[0].body });
+          now.nodes[0].userContentEdits.totalCount = 2;
+          return now;
+        };
+        passes(merge, arrange({ pr: () => prWith(APPROVE), read: later }).c);
+      });
+
+      it("is refused where CodeRabbit read no commit, or its summary cannot be trusted", () => {
+        const { c } = arrange({ pr: () => prWith(APPROVE), read: covering(reviewed) });
+        expect(deny(merge, c)).toMatch(
+          /does not show that CodeRabbit read it .*`@coderabbitai approve` files one unread/,
+        );
+        expect(deny(merge, arrange({ pr: () => prWith(APPROVE), read: () => undefined }).c)).toMatch(
+          /gh could not read the PR's comments/,
+        );
+        const edited = () => {
+          const doctored = covering(head)();
+          doctored.nodes[0].userContentEdits.nodes[0].editor = { login: "niklam", __typename: "User" };
+          return doctored;
+        };
+        expect(deny(merge, arrange({ pr: () => prWith(APPROVE), read: edited }).c)).toMatch(/an edit by User niklam/);
+      });
+
+      it("goes by the Merge gate check on the head where the comments cannot be read whole", () => {
+        const asked = [];
+        const { c } = arrange({ pr: byCommand, read: () => undefined });
+        passes(merge, { ...c, gateCheckPassed: (...args) => (asked.push(args), true) });
+        expect(asked).toEqual([["iracedeck/iracedeck", head, MASTER]]);
+        deny(merge, { ...c, gateCheckPassed: () => false });
+      });
+
+      it("is never the reviewed commit a rebase is measured from", () => {
+        const replays = [];
+        const pr = () =>
+          prWith({ ...FOUND, state: "APPROVED", commit: { oid: reviewed } }, { ...APPROVE, commit: { oid: S } });
+        const c = arrange({ pr, read: covering(reviewed), replay: (r) => (replays.push(r.reviewed), clean) }).c;
+        passes(merge, c);
+        expect(replays).toEqual([reviewed]);
+      });
+
+      it("is enough for a small fix the CodeRabbit CLI found nothing in", () => {
+        const sizes = [];
+        passes(merge, smallFix({ fixSize: (r) => (sizes.push(r), small) }));
+        expect(sizes).toEqual([{ reviewed, head, base, dir: MASTER }]);
+        // Rebased as well as fixed.
+        passes(merge, smallFix({ replay: { ...clean, differing: ["packages/logger/src/index.ts"] } }));
+        // A test on the list's paths runs nothing.
+        const files = ["packages/persisted-file/src/x.test.ts"];
+        passes(merge, smallFix({ prChangedFiles: () => ({ ok: true, files, commits: [], blobs: {} }) }));
+      });
+
+      it.each([
+        ["over 100 lines", { fixSize: () => ({ ...small, lines: 101 }) }, /the fix is 101 lines, more than 100/],
+        ["a binary file", { fixSize: () => ({ ...small, binary: ["a.mp3"] }) }, /changes a binary file \(a\.mp3\)/],
+        ["a conflict", { fixSize: () => ({ ...small, conflicted: ["a.ts"] }) }, /conflicts with the base in a\.ts/],
+        ["an unread size", { fixSize: () => ({ ok: false, reason: "no git" }) }, /size of the fix .*no git/],
+        [
+          "a file on the always-reviewed list",
+          { prChangedFiles: () => ({ ok: true, files: ["scripts/claude-hooks/lib.mjs"], commits: [], blobs: {} }) },
+          /changes scripts\/claude-hooks\/lib\.mjs, which CodeRabbit reviews again/,
+        ],
+        ["unread files", { prChangedFiles: () => ({ ok: false, reason: "no git" }) }, /files the PR changes .*no git/],
+        ["no local review", { localReview: () => null }, /run `node scripts\/fix-evidence\.mjs 7`/],
+        ["an unread local review", { localReview: () => undefined }, /status on the head could not be read/],
+        ["local findings", { localReview: () => "3 findings since 222222222" }, /CLI reported 3 findings/],
+        ["ten local findings", { localReview: () => "10 findings" }, /CLI reported 10 findings/],
+        ["a base moved under the PR", { baseChangedSince: () => true }, /retargeted or force-pushed/],
+      ])("is not enough with %s", (_, over, why) => expect(deny(merge, smallFix(over))).toMatch(why));
+
+      it("is not enough at an older head, whatever the evidence", () => {
+        const pr = () => prWith({ ...FOUND, commit: { oid: reviewed } }, { ...APPROVE, commit: { oid: S } });
+        expect(deny(merge, smallFix({ pr }))).toMatch(/a follow-up push, not a rebase/);
+      });
+
+      it("leaves a rebase that conflicted to the maintainer", () => {
+        expect(asks(merge, smallFix({ replay: { ...clean, conflicted: ["a.ts"] } }))).toMatch(/conflicted in a\.ts/);
+      });
     });
 
     describe("as the replay's start", () => {
@@ -1598,7 +1724,9 @@ describe("gh pr merge", () => {
         ...green(),
         baseRefOid: base,
         baseRefName: "master",
-        reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: "2".repeat(40) } }],
+        reviews: [
+          { author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: "2".repeat(40) } },
+        ],
       };
       expect(asks(pinned, arrange(code, stale).c)).toContain("packages/deck-core/src/x.ts, off the prose list");
       // The ask never needs the rules read; the qualifying path does.
@@ -1842,6 +1970,7 @@ describe("gh pr merge", () => {
       {
         author: { login: "coderabbitai" },
         state: "APPROVED",
+        body: "Reviewed.",
         commit: { oid: "2".repeat(40) },
         submittedAt: "2026-10-03T10:00:00Z",
       },
@@ -2014,7 +2143,7 @@ describe("a merge with a >| redirection (#1821)", () => {
             { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" },
             { __typename: "StatusContext", context: "CodeRabbit", state: "SUCCESS" },
           ],
-          reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+          reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
         }
       : undefined;
   const pin = `--squash --match-head-commit ${head}`;
