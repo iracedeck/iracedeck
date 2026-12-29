@@ -373,6 +373,11 @@ export const REPLAY_CONTROL_UUID = "com.iracedeck.sd.core.replay-control" as con
 export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   protected override readonly keyView: SimKeyView = {
     readSettings: (stored) => this.parseSettings(stored),
+    // A command outlives the key it was pressed on, so a key coming back shows how far its own has come.
+    startingLocal: (contextId, { mode }) =>
+      SHOWS_NO_PROGRESS_MODES.has(mode)
+        ? undefined
+        : replayBusyKeyMark(getReplayBusyLook(contextId, DRAWS_WORKING_MODES.has(mode))),
     needs: keyNeeds,
     view: showKey,
     draw: drawKey,
@@ -537,7 +542,7 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     }
 
     endPrevious?.();
-    // An unregistered key shows no mark: one whose press still stands gets it now.
+    // The first image has the mark already (`startingLocal`): this is for a change since, which nobody told the key of.
     this.setViewLocal(id, replayBusyKeyMark(getReplayBusyLook(id)));
   }
 

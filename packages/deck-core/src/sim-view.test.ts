@@ -359,6 +359,20 @@ describe("a key drawn from a view", () => {
     for (const image of key.images) expect(shownOf(image)).not.toHaveProperty("local");
   });
 
+  it("starts from what its view says goes on already, in the first image and in the first for new settings", async () => {
+    const key = device("a");
+    const startingLocal = vi.fn((contextId: string, { slot }: Settings) => `${contextId} ${slot}`);
+    const action = new ViewAction({ key: { ...keyView, startingLocal } });
+
+    await appear(action, key, { slot: 1 });
+    expect(shownOf(key.images[0])).toMatchObject({ local: "a 1" });
+
+    action.setLocal("a", "flash");
+    key.images.length = 0;
+    await receive(action, key, { slot: 2 });
+    expect(shownOf(key.images[0])).toMatchObject({ local: "a 2" });
+  });
+
   it("offers the current state to code that runs later", async () => {
     const action = new ViewAction();
 

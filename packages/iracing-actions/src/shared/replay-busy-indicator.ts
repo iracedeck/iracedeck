@@ -96,16 +96,14 @@ function unref(handle: ReturnType<typeof setTimeout>): void {
 }
 
 /** The look of `token` from the state as it stands. Pure: it changes nothing. */
-function computeLook(token: string): ReplayBusyLook {
-  const registration = surfaces.get(token);
-
-  if (registration === undefined) return REST;
+function computeLook(token: string, drawsWorking = surfaces.get(token)?.surface.drawsWorking): ReplayBusyLook {
+  if (drawsWorking === undefined) return REST;
 
   const { isWaiting, underWaySince } = getSimCommander().progressOf(token);
 
   if (isWaiting) return WAITING;
 
-  if (underWaySince !== null && registration.surface.drawsWorking) {
+  if (underWaySince !== null && drawsWorking) {
     const run = workingRuns.get(token);
     const ceilingHit = run !== undefined && run.since === underWaySince && run.ceilingHit;
 
@@ -117,9 +115,12 @@ function computeLook(token: string): ReplayBusyLook {
   return REST;
 }
 
-/** What `token`'s surface shows now. An unregistered token shows rest. */
-export function getReplayBusyLook(token: string): ReplayBusyLook {
-  return computeLook(token);
+/**
+ * What `token`'s surface shows now. An unregistered token shows rest, unless `drawsWorking` says what
+ * it is about to register as (see {@link ReplayBusySurface}): its first image comes before that.
+ */
+export function getReplayBusyLook(token: string, drawsWorking?: boolean): ReplayBusyLook {
+  return computeLook(token, drawsWorking);
 }
 
 /** Keeps the token's working run in step with its progress, and its first showing. */

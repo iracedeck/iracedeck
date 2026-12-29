@@ -68,6 +68,12 @@ export interface SimView<Settings, Shown, Local, Look> {
   /** The context's stored settings, parsed. Called again only when they change. */
   readSettings(stored: unknown): Settings;
   /**
+   * What is remembered from the first image on, for a key that has just
+   * appeared or has new settings: something that goes on without the key, such
+   * as a press still being worked on. Left out, nothing is.
+   */
+  startingLocal?(contextId: string, settings: Settings): Local | undefined;
+  /**
    * What the mode needs of the sim, for the missing-binding warning; `null` for
    * nothing. A mode whose need depends on the car puts what decides it in
    * `Shown` and reads it here.
@@ -193,7 +199,8 @@ export class SimViews {
   /**
    * Draws the context with new settings, and forgets what the action remembered
    * under the old ones, so that a preview or a flash they started isn't drawn
-   * once more. `null` when the context is not open or can't be drawn.
+   * once more; the view may say what it starts with instead. `null` when the
+   * context is not open or can't be drawn.
    */
   receiveSettings(contextId: string, stored: unknown): string | null {
     const view = this.views.get(contextId);
@@ -267,7 +274,10 @@ export class SimViews {
     view.isSettling = true;
 
     try {
-      view.settings = view.surface.view.readSettings(stored);
+      const definition = view.surface.view;
+
+      view.settings = definition.readSettings(stored);
+      view.local = definition.startingLocal?.(view.contextId, view.settings);
       view.failed.delete("settings");
 
       const state = getSimState();

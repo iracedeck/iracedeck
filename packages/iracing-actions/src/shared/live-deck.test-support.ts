@@ -179,17 +179,33 @@ export class LiveDeck {
     this.options.onInstalled?.(bundle);
     await this.options.advance(0);
 
-    for (const slot of this.options.slots) {
-      const context = this.contextOf(slot);
+    for (const slot of this.options.slots) await this.appear(slot.id);
+  }
 
-      this.contexts.set(slot.id, context);
-      await slot.action.onWillAppear({
-        action: context,
-        payload: { settings: { ...slot.settings, addedWithVersion: "9.9.9" }, controller: "Keypad" },
-        isSuperseded: () => false,
-        hasAppearanceEnded: () => false,
-      } as unknown as IDeckWillAppearEvent<Record<string, unknown>>);
-    }
+  /** The key or dial comes on the screen. */
+  async appear(id: string): Promise<void> {
+    const slot = this.slotOf(id);
+    const context = this.contextOf(slot);
+
+    this.contexts.set(id, context);
+    await slot.action.onWillAppear({
+      action: context,
+      payload: { settings: { ...slot.settings, addedWithVersion: "9.9.9" }, controller: "Keypad" },
+      isSuperseded: () => false,
+      hasAppearanceEnded: () => false,
+    } as unknown as IDeckWillAppearEvent<Record<string, unknown>>);
+  }
+
+  /** The key or dial leaves the screen, as on a change of page. */
+  async disappear(id: string): Promise<void> {
+    const slot = this.slotOf(id);
+
+    await slot.action.onWillDisappear({
+      action: this.contexts.get(id)!,
+      payload: { settings: slot.settings },
+      isSuperseded: () => false,
+      hasAppearanceEnded: () => false,
+    } as unknown as IDeckWillDisappearEvent<Record<string, unknown>>);
   }
 
   /**
@@ -263,14 +279,7 @@ export class LiveDeck {
 
   /** @throws Error when something failed behind the images, which would otherwise pass for a change in them */
   async stop(): Promise<void> {
-    for (const slot of this.options.slots) {
-      await slot.action.onWillDisappear({
-        action: this.contexts.get(slot.id)!,
-        payload: { settings: slot.settings },
-        isSuperseded: () => false,
-        hasAppearanceEnded: () => false,
-      } as unknown as IDeckWillDisappearEvent<Record<string, unknown>>);
-    }
+    for (const slot of this.options.slots) await this.disappear(slot.id);
 
     _resetSimCommander();
     _resetSimState();
