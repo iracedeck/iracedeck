@@ -506,6 +506,13 @@ export const BRIEFING_CLIP_SOURCES: readonly VarDraw[] = [
     "car-ahead-pulling-away",
     "car-behind-catching",
     "pulling-away-from-car-behind",
+    // The terse voice's own: the figure comes first there.
+    "number-ahead",
+    "number-behind",
+    "ahead-closing",
+    "ahead-opening",
+    "behind-closing",
+    "behind-opening",
   ]),
 ];
 

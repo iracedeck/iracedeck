@@ -44,15 +44,6 @@ import { _resetSaidAboutCars, lastSaid, recordSaid } from "./said-about-car.js";
 
 const VOICE = "luca";
 const TERSE_VOICE = "terse";
-/** The pools only the terse script speaks. */
-const TERSE_BASES = [
-  "number-ahead",
-  "number-behind",
-  "ahead-closing",
-  "ahead-opening",
-  "behind-closing",
-  "behind-opening",
-];
 
 const voiceClips = (voice: string): string[] => [
   ...[...BRIEFING_CLIP_SOURCES, ...BRIEFING_DRAWS].map(
@@ -67,7 +58,6 @@ const manifest: AudioAssetsManifest = {
   clips: [
     ...voiceClips(VOICE),
     ...voiceClips(TERSE_VOICE),
-    ...TERSE_BASES.map((base) => `voice/${TERSE_VOICE}/briefing/${base}-01.mp3`),
     ...Array.from({ length: 10 }, (_, i) => `voice/${TERSE_VOICE}/lap-time-thousandths/${i}00.mp3`),
     "sfx/IRD-tick-open.mp3",
     "sfx/IRD-tick-close.mp3",
