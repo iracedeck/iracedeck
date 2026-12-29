@@ -116,7 +116,7 @@ This table is the one place that says how far the move has come. The design and 
 
 | Reader | Moved |
 | --- | --- |
-| Actions | Setup Traction, key and dial |
+| Actions | Setup Traction, key and dial. Replay Control's keys; its dial has not moved |
 | Race Engineer callouts | None yet. They get events from the bus and read the rest from the translator |
 
 ## The neutral contract
@@ -125,7 +125,7 @@ This table is the one place that says how far the move has come. The design and 
 
 ### How a value reaches a key
 
-`SimState` is split into groups, such as `car`. The sim interprets each value once, where the field is filled: the unit is fixed, and `null` means "not available". A button and a callout that read the same field can therefore never disagree.
+`SimState` is split into groups, such as `car` and `replay`. The sim interprets each value once, where the field is filled: the unit is fixed, and `null` means "not available". A button and a callout that read the same field can therefore never disagree.
 
 An action does not decide when to draw. It declares a view (`SimKeyView` for a key, `SimDialView` for a dial) with two functions. `view(ird, settings)` returns the few plain values the image depends on, and `draw` makes the image from them. One check in `deck-core`, `SimViews`, runs for every key and dial:
 
@@ -158,7 +158,7 @@ flowchart TB
   classDef core fill:#2468ad,color:#fff,stroke:#194a7c;
 ```
 
-1. After each tick the translator signals a change. iRacing's state source (`createIracingStateSource`) then hands out a new state and does no work yet.
+1. After each tick the translator signals a change. The `replay` group also signals its own, because a paused replay may send no tick. iRacing's state source (`createIracingStateSource`) then hands out a new state and does no work yet.
 2. A group is worked out the first time something reads it, then kept and frozen until the next change. A group that no visible key reads costs nothing.
 3. While the view runs, `SimViews` notes which values it reads. If none of them has changed after a tick, nothing runs for that key.
 4. If one has, the view runs again, at most ten times a second, and the last change always gets its turn. A key that shows whole km/h is redrawn only when that number changes, not on every change of the speed.
@@ -168,7 +168,7 @@ New settings and a key that has just appeared always draw. With no sim, the whol
 
 ### How a press reaches the sim
 
-An action sends an **intent**, a name from the closed list `SIM_INTENTS`, such as `tractionControl.slot1.increase`. The sim's **route table** says how that intent is carried out. The table must answer for every intent, so a new one does not compile until each sim has said how it does it, or that it can't.
+An action sends an **intent**, a name from the closed list `SIM_INTENTS`, such as `tractionControl.slot1.increase`. A few carry a value, such as a playback speed. The sim's **route table** says how that intent is carried out. The table must answer for every intent, so a new one does not compile until each sim has said how it does it, or that it can't.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 280}}}%%
@@ -205,6 +205,8 @@ flowchart TB
 
 The answer is one of four words, and sending never throws. `waiting` means the command goes out once something under way has finished, `ignored` means the sim's side chose not to send it, and `not-sent` means it could not go out.
 
+A command that takes a while, such as a replay jump, also reports its progress for each key: waiting, under way or failed. The busy mark on a key is drawn from that, because the jump goes on long after the answer has come.
+
 The two halves are installed once, at startup, by `plugin-runtime`'s `initSim`. How to add a field or an intent, and how to move an action, is in [`packages/sim-contract/CLAUDE.md`](https://github.com/iracedeck/iracedeck/blob/master/packages/sim-contract/CLAUDE.md).
 
 ## Adding a sim or a device
@@ -214,7 +216,7 @@ A **second sim** brings its own packages and leaves the shared ones as they are:
 | Piece | Implements | iRacing's own |
 | --- | --- | --- |
 | A translator | Publishes the event catalog of `event-bus` | `sim-events-iracing` |
-| A state source | A provider for every `SimState` group, given to `createSimStateSource` | `state-groups.ts` and `state-source.ts` in `sim-events-iracing` |
+| A state source | A provider for every `SimState` group, given to `createSimStateSource` | `state-groups.ts` and `state-source.ts` in `sim-events-iracing`, and `replay-state-group.ts` in `replay-engine` |
 | A commander | A `SimRouteTable`, and a sender for each command of its own | `intent-routes.ts` and `iracing-commander.ts` in `deck-iracing` |
 | A connection | `SimConnection` | `SimIRacingConnection` in `deck-iracing` |
 
@@ -458,7 +460,7 @@ flowchart TB
 
 - **Recording.** The replay recorder in `sim-events-iracing` runs beside the translator with a state of its own. It publishes `replay.*` events, and `plugin-runtime` hands each to `replay-store`. A subscriber in `deck-iracing` opens and closes the file as the session changes.
 - **Storing.** `replay-store` knows nothing about iRacing. The folder is per deck host, because each plugin process writes the whole file back.
-- **Driving the replay.** iRacing has one replay, and a command sent during a jump ends that jump in the wrong place. So every replay command goes through one gate in `replay-engine`, which also holds the replay's speed and the jumps under way. It imports no deck package and no settings; `plugin-runtime` hands it what it needs.
+- **Driving the replay.** iRacing has one replay, and a command sent during a jump ends that jump in the wrong place. So every replay command goes through one gate in `replay-engine`, which also holds the replay's speed and the jumps under way. Replay Control's keys reach it through the neutral contract; the other replay controls call it directly. It imports no deck package and no settings; `plugin-runtime` hands it what it needs.
 
 ## The track data
 
@@ -648,12 +650,12 @@ What the shape tells you:
 | `deck-adapter-mirabox` | `app-constants`, `deck-core` |
 | `deck-adapter-ulanzi` | `app-constants`, `deck-core` |
 | **Actions and the deck layer** | |
-| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `sim-events-iracing`, `usage-data` |
+| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `sim-events-iracing`, `usage-data` |
 | `deck-core` | `app-constants`, `icon-composer`, `settings`, `sim-contract` |
 | **iRacing** | |
-| `deck-iracing` | `app-constants`, `deck-core`, `iracing-sdk`, `replay-store`, `settings`, `sim-contract` |
+| `deck-iracing` | `app-constants`, `deck-core`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract` |
 | `sim-events-iracing` | `event-bus`, `iracing-sdk`, `race-model`, `sim-contract`, `track-data` |
-| `replay-engine` | `app-constants`, `iracing-sdk`, `replay-store` |
+| `replay-engine` | `app-constants`, `iracing-sdk`, `replay-store`, `sim-contract` |
 | `iracing-sdk` | `iracing-native`, `race-model` |
 | `iracing-native` | nothing |
 | **Seams** | |
@@ -714,7 +716,7 @@ These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-28: 26 action files read iRacing's SDK controller. Of these, 25 are classes built on `SimIRacingAction`, and one is Race Admin's command helper. 12 files call `getCommands()`. The base class makes the reads easy to find.
+Counted on 2026-12-29: 26 action files read iRacing's SDK controller. Of these, 25 are classes built on `SimIRacingAction`, and one is Race Admin's command helper. 10 files call `getCommands()`. The base class makes the reads easy to find.
 
 ### The Race Engineer reads iRacing's shapes
 
