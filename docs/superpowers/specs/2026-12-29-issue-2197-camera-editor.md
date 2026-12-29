@@ -22,22 +22,8 @@ Niklas approved the proposal on 2026-12-29, with the merge, the names and the pr
 | Position, angles, zoom, focus and step size are not in telemetry, and no broadcast message takes one | The header: 14 messages, none with a camera value |
 | iRacing's names for the camera controls, their keys, and that it has eight we lack | Niklas's `binding-reference.csv` |
 | Looking up lowers iRacing's pitch value. Moving right and looking right lower latitude and yaw | Niklas in the sim for pitch; the CSV for all three |
-| A `.cam` file is a small binary file (below) | One file from Niklas, `car.cam` for the Formula 4 |
 
 **Assumed until tested:** that Mouse Navigation in the camera tool is the flag called mouse aim mode, and that the keys the CSV shows for the new controls are iRacing's defaults and not Niklas's own.
-
-### The camera file
-
-Little-endian. `MACC`, a version (15), the length of the rest, then one record of 184 bytes per camera. The Formula 4 file has nine: Nose, Gearbox, Roll Bar, LF Susp, LR Susp, Gyro, RF Susp, RR Susp and Cockpit.
-
-| Offset in the record | Value | How sure |
-| --- | --- | --- |
-| 0 | `Cam` and the camera's name | certain |
-| 52, 56, 60 | Position in meters: forward, left, up | the nose is at 2.80 forward, the gearbox at -2.35, the suspension cameras at 0.93 and 0.95 left and right |
-| 64, 68, 72 | Yaw, pitch and roll in radians, pitch positive downward | the gearbox camera has a yaw of 3.14, so it looks back; roll is 0 in all nine, so its place is a guess |
-| 76 | Field of view in radians | 75 degrees on the nose, 70 to 95 on the others |
-| 152 | F-number | 32, 16 and 8 |
-| 172, 176 | Infrared minimum and maximum | 70 and 150 in all nine; a guess |
 
 ## Work Items
 
@@ -47,12 +33,11 @@ Little-endian. `MACC`, a version (15), the length of the rest, then one record o
 | 2 | The merged action, the names, Camera Editor Controls retired; makes the feature visible | complete slice | `Features` |
 | 3 | The eight missing controls | complete slice | its own |
 | 4 | New graphics for every mode | complete slice | its own |
-| 5 | Reset Position and Reset Angle | complete slice | its own |
-| 6 | The Camera Tool profile and its switch | complete slice | its own |
+| 5 | The Camera Tool profile and its switch | complete slice | its own |
 
-#2192 and #2097 merge before 2, since 2 renames the directions the first corrects and moves the code the second changes. 1 merges before 2. 3, 4 and 5 follow 2 and can run side by side. 5 also waits for `@iracedeck/windows-native` from #2194. 6 needs 2, 3 and 4, and #2094 as amended with this spec. No flag: 2 is useful alone, and so is every step after it.
+#2192 and #2097 merge before 2, since 2 renames the directions the first corrects and moves the code the second changes. 1 merges before 2. 3 and 4 follow 2 and can run side by side. 5 needs 2, 3 and 4, and #2094 as amended with this spec. No flag: 2 is useful alone, and so is every step after it.
 
-**The interface between them** is the mode list of decision 2. 3 and 5 add rows, 4 changes only the artwork the rows name, and 6 uses the state reader from 1.
+**The interface between them** is the mode list of decision 2. 3 adds rows, 4 changes only the artwork the rows name, and 5 uses the state reader from 1.
 
 ## Decision 1: Camera Editor Adjustments becomes Camera Editor
 
@@ -117,21 +102,7 @@ Niklas checks each name against what the sim does as part of Work Item 2's hand 
 
 The rough sketch in the proposal shows the direction, not the final artwork. Every icon is approved on a review page before it is committed.
 
-## Decision 5: resetting a camera's position or angle
-
-iRacing has no command and no key for it, and since the current values are unknown, stepping back to zero is impossible. The one way that changes a single camera and leaves the user's files alone is iRacing's own Copy Camera and Paste Camera:
-
-1. Send Copy Camera.
-2. Read the record from the Windows clipboard, set position (or yaw, pitch and roll) to 0, and put it back.
-3. Send Paste Camera, and restore what the clipboard held before.
-
-Reading, writing and restoring the clipboard go in `windows-native`, behind `deck-core`'s clipboard service, since they are not about a sim. Reading and changing the camera record are pure functions in `iracing-sdk`. The action only runs the steps, and holds one lock from the first to the last, shared with Race Admin's paste and the chat, which use the clipboard too.
-
-This is built only if the sim test finds the camera on the clipboard in a form we can read. A record that doesn't look exactly as expected is never pasted: the key shows that it failed, and the camera stays as it was. **If the camera isn't on the clipboard, Work Item 5 is dropped.**
-
-**Rejected: writing a camera file and loading it.** The format is readable, so it can be done, but loading replaces every camera of the car or the track. Edits that weren't saved would be lost, and saving them first would overwrite the user's own file.
-
-## Decision 6: the Camera Tool profile
+## Decision 5: the Camera Tool profile
 
 **iRaceDeck Camera Tool**, for the classic Stream Deck, XL, + and + XL. Mirabox and Ulanzi have no profiles.
 
@@ -146,14 +117,14 @@ The profiles are laid out in the Stream Deck app and exported, one per model, so
 
 ## Sim boundary
 
-**iRacing-only, and staying so:** the mode list, the bindings, the camera states and the clipboard record. #714 leaves the camera editor in iRacing's actions, because no other sim is known to have such a tool. The camera state is read in one place, in `iracing-sdk`.
+**iRacing-only, and staying so:** the mode list, the bindings and the camera states. #714 leaves the camera editor in iRacing's actions, because no other sim is known to have such a tool. The camera state is read in one place, in `iracing-sdk`.
 
-**Neutral:** the profile switching and the clipboard. The reactor, the setting and the card see one more value, `"camera-editor"`, from `HostSim.getScreen()`, which #2094 adds. A sim without a camera tool never answers it, and needs no code for that. How iRacing answers lives in `sim-events-iracing`, beside `getSessionKind()`.
+**Neutral:** the profile switching. The reactor, the setting and the card see one more value, `"camera-editor"`, from `HostSim.getScreen()`, which #2094 adds. A sim without a camera tool never answers it, and needs no code for that. How iRacing answers lives in `sim-events-iracing`, beside `getSessionKind()`.
 
 ## What else changes with Work Item 2
 
 - `scripts/lib/sim-use-list.mjs`, for the renamed files.
-- The developer Architecture page: its dated counts, and the `HostSim` row with Work Item 6.
+- The developer Architecture page: its dated counts, and the `HostSim` row with Work Item 5.
 - `SCHEMAS` in `deprecations.test.ts`, and the usage catalog.
 - The camera switch guard in `packages/replay-engine`, which has to know the new `CameraCommand` method (with Work Item 1).
 - The website's action pages, `README.md` and the action counts.
@@ -163,7 +134,8 @@ The profiles are laid out in the Stream Deck app and exported, one per model, so
 - Holding a key to keep the camera moving (#2097), the swapped defaults (#2192) and matching iRacing's keys (#2194, which gets entries for the new controls with Work Item 3).
 - An orbit camera on a dial. iRacing has no such command.
 - Showing or setting any other camera value.
-- Reading or writing `.cam` files.
+- Setting a camera's position or angle to 0. iRacing has no command or key for it, and Niklas dropped the way through Copy Camera and Paste Camera on 2026-12-29. Those two modes stay as they are.
+- Reading or writing `.cam` files. Loading one replaces every camera of the car or the track.
 - Removing Camera Editor Controls for good.
 
 ## Testing
@@ -172,14 +144,12 @@ The profiles are laid out in the Stream Deck app and exported, one per model, so
 
 - *Before 1:* for each of the six, send the command and see the camera tool and `CamCameraState` follow, with the tool open and closed. Check that the other flags don't change. Repeat it in a paused replay, from our key and from iRacing's own bar.
 - *Before 3:* the default keys of the eight new controls on a fresh control profile, and what Near Plane Bias, Sensor Type and Show Camera do.
-- *Before 5:* press Copy Camera and list the clipboard's formats. If there is a record, compare it with the file's.
 
 **Unit tests**
 
 - The mode list: every stored id of both old actions has a row, no id or binding key changed, and every label, title and direction word is present.
 - Every deprecation entry of Camera Editor Controls names an existing mode with its exact label.
 - States: each flag on and off, in the car, no telemetry; two presses inside one telemetry update; a sent bit that never shows up; a UI hidden toggle between two others; Set Camera State between two toggles; a lost connection; a changed state on a clock that stands still.
-- Reset: a good record, a wrong length, an unknown version, an empty clipboard, and the old clipboard content restored after each.
 - The reactor, on a fake clock: the tool opened from a session and from a replay; closed after the replay ended; a session change while it is open; a manual switch; a left-out deck; iRacing closing.
 
 **By hand**
