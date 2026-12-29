@@ -4,7 +4,7 @@
  * group here changes with the translator's tick, after its own handling, so a
  * read on the change sees that tick.
  */
-import { isLiveOnTrack, type TelemetryData } from "@iracedeck/iracing-sdk";
+import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { CarState, FuelState, PitState, StateGroupProviders, StateSignal } from "@iracedeck/sim-contract";
 
 import type { FuelLap } from "./diff/fuel-laps.js";
@@ -17,6 +17,7 @@ import {
   getLastStopTireTemps,
   getLatestTelemetry,
   getStateMoment,
+  isInReplay,
   onTranslatorTick,
   takeFuelLaps,
   takeRaceReadings,
@@ -27,7 +28,7 @@ import {
  * control the car lacks. iRacing has no switch of its own to read for traction
  * control: the first control at 0 is off.
  */
-export function readCarState(telemetry: TelemetryData | null): CarState {
+export function readCarState(telemetry: TelemetryData | null, isInReplay: boolean): CarState {
   const tractionControl1 = numberOrNull(telemetry?.dcTractionControl);
 
   return {
@@ -38,8 +39,9 @@ export function readCarState(telemetry: TelemetryData | null): CarState {
     tractionControl4: numberOrNull(telemetry?.dcTractionControl4),
     // `YawNorth`, never `Yaw`, which turns the other way and starts from the
     // track: it would swap a crosswind's sides and leave head and tail winds
-    // right (#947). It reads 0 while the driver isn't out in the car.
-    heading: isLiveOnTrack(telemetry) ? bearingOrNull(telemetry?.YawNorth) : null,
+    // right (#947). It reads 0 while the driver isn't out in the car. The replay
+    // state is the debounced one: iRacing drops its flag for a moment in a seek.
+    heading: telemetry?.IsOnTrack === true && !isInReplay ? bearingOrNull(telemetry?.YawNorth) : null,
   };
 }
 
@@ -116,7 +118,9 @@ export const TRANSLATOR_STATE_GROUPS: Omit<StateGroupProviders, "replay"> = {
     capture: () => {
       const telemetry = getLatestTelemetry();
 
-      return () => readCarState(telemetry);
+      const inReplay = isInReplay();
+
+      return () => readCarState(telemetry, inReplay);
     },
   },
 };

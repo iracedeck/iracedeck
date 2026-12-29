@@ -23,7 +23,7 @@ describe("readCarState", () => {
       dcTractionControl4: 12,
     } as TelemetryData;
 
-    expect(readCarState(telemetry)).toEqual({
+    expect(readCarState(telemetry, false)).toEqual({
       tractionControlOn: false,
       tractionControl1: 0,
       tractionControl2: 1.5,
@@ -34,21 +34,21 @@ describe("readCarState", () => {
   });
 
   it("has traction control on while the first control is above 0", () => {
-    expect(readCarState({ dcTractionControl: 1 } as TelemetryData).tractionControlOn).toBe(true);
+    expect(readCarState({ dcTractionControl: 1 } as TelemetryData, false).tractionControlOn).toBe(true);
   });
 
   it("is null for a control the car lacks, a reading that is no number, and no telemetry", () => {
-    expect(readCarState({} as TelemetryData)).toEqual(NONE);
-    expect(readCarState({ dcTractionControl: Number.NaN } as TelemetryData)).toEqual(NONE);
-    expect(readCarState(null)).toEqual(NONE);
+    expect(readCarState({} as TelemetryData, false)).toEqual(NONE);
+    expect(readCarState({ dcTractionControl: Number.NaN } as TelemetryData, false)).toEqual(NONE);
+    expect(readCarState(null, false)).toEqual(NONE);
   });
 
   it("has a heading, clockwise from north, only while the driver is out in the car", () => {
     const out = { YawNorth: Math.PI / 2, IsOnTrack: true } as TelemetryData;
 
-    expect(readCarState(out).heading).toBeCloseTo(90, 6);
-    expect(readCarState({ ...out, IsOnTrack: false }).heading).toBeNull();
-    expect(readCarState({ ...out, IsReplayPlaying: true }).heading).toBeNull();
+    expect(readCarState(out, false).heading).toBeCloseTo(90, 6);
+    expect(readCarState({ ...out, IsOnTrack: false }, false).heading).toBeNull();
+    expect(readCarState(out, true).heading).toBeNull();
   });
 });
 

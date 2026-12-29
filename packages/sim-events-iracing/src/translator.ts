@@ -1971,8 +1971,13 @@ export function takeRaceReadings(): RaceReadings | null {
     order: readCanonicalOrder(instance, telemetry, sessionInfo),
     raceFinish: instance.state.raceFinish,
     gaps: getLiveGaps() ?? getTrackGaps(),
-    isInReplay: instance.controller.getReplayState().inReplay,
+    isInReplay: isInReplay(),
   };
+}
+
+/** Whether a replay is on screen, the controller's debounced answer. */
+export function isInReplay(): boolean {
+  return instance?.controller.getReplayState().inReplay ?? false;
 }
 
 /**
