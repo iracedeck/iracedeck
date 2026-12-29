@@ -1883,12 +1883,12 @@
       ]
     },
     "pit-crew.race-end": {
-      "comment": "The final result as the driver crosses the line after the checkered: the driver's name, then one line per result — we won, second place, the podium in third, or the race-is-over line with the position number for fourth or worse. The greeting is optional because names are a union across voices and the result reads whole without it; the position number is part of the last line and stays required. Deferred behind a same-lap best-lap readout rather than cutting it — the race is over either way.",
+      "comment": "The final result as the driver crosses the line after the checkered: the driver's name, then one line per result — we won, second place, the podium in third, or the race-is-over line with the position number for fourth or worse. The name is optional because names are a union across voices and the result reads whole without it; the position number is part of the last line and stays required. Deferred behind a same-lap best-lap readout rather than cutting it — the race is over either way.",
       "test": "Harness → Scenario Shortcuts → Race → Race over — P1 (we won!), or Race over — P2 (second place), Race over — P3 (podium) and Race over — P9 (mid-pack) for the other branches, Race over — multi-class P15 / class P1 for a class win. In-sim: take the checkered flag in a race and cross the line.",
       "sequence": [
         {
           "optional": [
-            "{{raceEnd.greeting}}"
+            "{{driver.name}}"
           ]
         },
         {
@@ -1996,12 +1996,13 @@
       ]
     },
     "pit-crew.overtake-lost": {
-      "comment": "The reaction to a lost place: \"Come on, <name>.\" in the driver's chosen name, then \"Don't give up positions like that.\" The opener is a complete sentence of its own and is optional — a voice without a clip for the chosen name skips it and the line still plays. A lost podium place always reacts; any other loss about one time in three.",
+      "comment": "The reaction to a lost place: \"Come on...\", the driver's chosen name, then \"try to defend more.\" The opener and the name are one optional clause — a voice without a clip for the chosen name skips both and the line still plays. A lost podium place always reacts; any other loss about one time in three.",
       "test": "Harness → Overtakes → Lost — now P5. In-sim: get passed in a race.",
       "sequence": [
         {
           "optional": [
-            "{{overtake.lost.comeOn}}"
+            "pool:position-overtake/come-on",
+            "{{driver.name}}"
           ]
         },
         "pool:position-overtake/dont-give-up-positions"
@@ -2047,12 +2048,13 @@
       ]
     },
     "pit-crew.race-start": {
-      "comment": "The grid brief a few seconds into a race session: the driver's name, the starting position (from pole, or qualifying put us to P N), the track and air temperatures, the track wetness, and a setup nudge when the loaded setup looks like a qualifying one. Every clause is optional because each is a whole clause the brief reads true without — a name, a position number or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else; the position branch is a case inside its clause so a pack can rephrase pole and composed apart. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned.",
+      "comment": "The grid brief a few seconds into a race session: \"Time to race.\", the driver's name, the starting position (from pole, or qualifying put us to P N), the track and air temperatures, the track wetness, and a setup nudge when the loaded setup looks like a qualifying one. The opener is said either way. Every clause after it is optional because each is a whole clause the brief reads true without — a name, a position number or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else; the position branch is a case inside its clause so a pack can rephrase pole and composed apart. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned.",
       "test": "Harness → Scenario Shortcuts → Race Start → Race start — P5, with the race session preset (Race start — P1 (pole), Race start — P65 (out of range) and Race start — no position for the other position branches; the setup nudge has no harness route — In-sim: load a setup whose name matches the qualifying pattern under Setup Warning Patterns). In-sim: sit through the transition into a race session; the brief comes a few seconds in, once iRacing reports the track conditions, and at most ten seconds in.",
       "sequence": [
+        "pool:race-start/time-to-race",
         {
           "optional": [
-            "{{raceStart.greeting}}"
+            "{{driver.name}}"
           ]
         },
         {
@@ -2195,12 +2197,13 @@
       ]
     },
     "pit-crew.session-start": {
-      "comment": "The brief a few seconds into a practice or qualifying session (a race takes the race-start brief instead): the driver's name, which session it is, the pit speed limit with its unit, the track and air temperatures, the track wetness, and — in qualifying only — a setup nudge when the loaded setup looks like a race one. The greeting, the pit-speed limit, both temperatures and the nudge are optional because each is a whole clause the brief reads true without: a name, a limit or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned. The session line is required — a brief that names no session is not a brief.",
+      "comment": "The brief a few seconds into a practice or qualifying session (a race takes the race-start brief instead): \"Ok,\" and the driver's name, which session it is, the pit speed limit with its unit, the track and air temperatures, the track wetness, and — in qualifying only — a setup nudge when the loaded setup looks like a race one. The greeting, the pit-speed limit, both temperatures and the nudge are optional because each is a whole clause the brief reads true without: a name (which takes \"Ok,\" with it), a limit or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned. The session line is required — a brief that names no session is not a brief.",
       "test": "Harness → Session Start → Fire Session Start, with Session type set to practice or qualifying (race is silent here — it is the race-start callout's); Fire as Fresh Connect covers the mid-session connect; set Track wetness to Unknown (or empty a temperature) to hear the brief go ahead without it after its ten-second wait. The setup nudge has no harness route — In-sim: in qualifying, load a setup whose name matches the race pattern under Setup Warning Patterns. In-sim: join a practice or qualifying session; the brief comes a few seconds after the session begins, once iRacing reports the track conditions and at most ten seconds in, in the garage or on track.",
       "sequence": [
         {
           "optional": [
-            "{{sessionStart.greeting}}"
+            "pool:session-start/ok",
+            "{{driver.name}}"
           ]
         },
         "{{sessionStart.sessionLine}}",

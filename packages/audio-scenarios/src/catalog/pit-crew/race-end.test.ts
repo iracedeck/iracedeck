@@ -3,7 +3,7 @@
  *
  * Drives the contract through the real scenario engine with the bundled
  * voice's REAL `callouts.json` narrowed to this family's entry — handed to
- * every test voice — so the greeting's optional clause, the `raceEnd.result`
+ * every test voice — so the name's optional clause, the `raceEnd.result`
  * case and the per-voice clip availability (issue #835) all run the
  * production compile + expansion path.
  */
@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios } from "../../interpreter.js";
+import { registerDriverNameVocabulary } from "./driver-name-ref.js";
 import { familyReferences } from "./family-references.test-util.js";
 import {
   buildRaceEndContract,
@@ -89,7 +90,7 @@ function flush(audio: FakeAudio, iterations = 30): void {
 
 const VOICE = "luca";
 
-// A voice with only the "driver" greeting — exercises the optional greeting
+// A voice with only the "driver" name — exercises the optional name
 // skip (issue #835).
 const BARE_VOICE = "bare";
 // A voice with no position-number clips — a required clip is missing for the
@@ -105,13 +106,13 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-tick-open.mp3",
     "sfx/IRD-tick-close.mp3",
     "sfx/IRD-ambient-pit.mp3",
-    ...GREETING_NAMES.map((n) => `voice/${VOICE}/race-end-greeting/${n}.mp3`),
+    ...GREETING_NAMES.map((n) => `voice/${VOICE}/names/${n}.mp3`),
     ...RACE_END_CLIPS.map((c) => `voice/${VOICE}/race-end/${c}.mp3`),
     ...Array.from({ length: 64 }, (_, i) => `voice/${VOICE}/position-number/${i + 1}.mp3`),
-    `voice/${BARE_VOICE}/race-end-greeting/driver.mp3`,
+    `voice/${BARE_VOICE}/names/driver.mp3`,
     ...RACE_END_CLIPS.map((c) => `voice/${BARE_VOICE}/race-end/${c}.mp3`),
     ...Array.from({ length: 64 }, (_, i) => `voice/${BARE_VOICE}/position-number/${i + 1}.mp3`),
-    ...GREETING_NAMES.map((n) => `voice/${PARTIAL_VOICE}/race-end-greeting/${n}.mp3`),
+    ...GREETING_NAMES.map((n) => `voice/${PARTIAL_VOICE}/names/${n}.mp3`),
     ...RACE_END_CLIPS.map((c) => `voice/${PARTIAL_VOICE}/race-end/${c}.mp3`),
   ],
   ambientLoop: "sfx/IRD-ambient-pit.mp3",
@@ -178,6 +179,7 @@ beforeEach(() => {
   engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => activeVoice);
 
   // The production order (`registerPitCrew`): vocabulary, contract, scripts.
+  registerDriverNameVocabulary(engine, () => currentSnapshot?.driverName ?? null);
   registerRaceEndVocabulary(engine, () => currentSnapshot);
   engine.defineContract(buildRaceEndContract(() => currentSnapshot));
   engine.setScripts(new Map([VOICE, BARE_VOICE, PARTIAL_VOICE].map((v) => [v, RACE_END_SCRIPT])));
@@ -189,10 +191,10 @@ afterEach(() => {
 });
 
 describe("race-end scenario — result branches", () => {
-  it("plays greeting + we-won for P1", () => {
+  it("plays the name + we-won for P1", () => {
     fire(snap({ position: 1 }));
 
-    expect(hasClip("/race-end-greeting/niklas.mp3")).toBe(true);
+    expect(hasClip("/names/niklas.mp3")).toBe(true);
     expect(hasClip("/race-end/we-won-01.mp3")).toBe(true);
   });
 
@@ -220,11 +222,11 @@ describe("race-end scenario — result branches", () => {
 });
 
 describe("per-voice clip availability (issue #835)", () => {
-  it("skips the greeting for a voice lacking the picked name clip, playing the result", () => {
+  it("skips the name for a voice lacking the picked name clip, playing the result", () => {
     activeVoice = BARE_VOICE;
     fire(snap({ position: 1, driverName: "niklas" }));
 
-    expect(voicePaths().some((p) => p.includes("race-end-greeting"))).toBe(false);
+    expect(voicePaths().some((p) => p.includes("/names/"))).toBe(false);
     expect(hasClip("/race-end/we-won-01.mp3")).toBe(true);
   });
 
@@ -232,7 +234,7 @@ describe("per-voice clip availability (issue #835)", () => {
     activeVoice = BARE_VOICE;
     fire(snap({ position: 1, driverName: "driver" }));
 
-    expect(hasClip("/race-end-greeting/driver.mp3")).toBe(true);
+    expect(hasClip("/names/driver.mp3")).toBe(true);
   });
 
   it("skips the WHOLE callout for a voice missing a required clip (position numbers) — never a fragment", () => {
@@ -244,11 +246,11 @@ describe("per-voice clip availability (issue #835)", () => {
 });
 
 describe("race-end scripted delivery (issue #1065)", () => {
-  it("reads the greeting then the result, in the script's order, inside the engine's radio frame", () => {
+  it("reads the name then the result, in the script's order, inside the engine's radio frame", () => {
     fire(snap({ position: 7 }));
 
     expect(voicePaths()).toEqual([
-      `voice/${VOICE}/race-end-greeting/niklas.mp3`,
+      `voice/${VOICE}/names/niklas.mp3`,
       `voice/${VOICE}/race-end/race-over-result-is-01.mp3`,
       `voice/${VOICE}/position-number/7.mp3`,
     ]);
@@ -366,9 +368,9 @@ describe("the bundled script's race-end entry (issue #1065)", () => {
     }
   });
 
-  it("keeps the greeting optional (a whole clause) and the result a case over the declared keys, the number required", () => {
+  it("keeps the name optional (a whole clause) and the result a case over the declared keys, the number required", () => {
     expect(SCRIPT.scenarios["pit-crew.race-end"].sequence).toEqual([
-      { optional: ["{{raceEnd.greeting}}"] },
+      { optional: ["{{driver.name}}"] },
       {
         case: "raceEnd.result",
         of: {
@@ -386,7 +388,7 @@ describe("the bundled script's race-end entry (issue #1065)", () => {
     const vocabulary = engine.vocabulary();
 
     expect(refs.vars).toEqual([
-      "raceEnd.greeting",
+      "driver.name",
       "raceEnd.podiumThird",
       "raceEnd.position",
       "raceEnd.raceOverResultIs",
@@ -414,7 +416,7 @@ describe("the bundled script's race-end entry (issue #1065)", () => {
     expect(RACE_END_CLIP_SOURCES).toEqual([]);
 
     for (const clip of [
-      "race-end-greeting/driver.mp3",
+      "names/driver.mp3",
       "race-end/we-won-01.mp3",
       "race-end/second-place-01.mp3",
       "race-end/podium-third-01.mp3",

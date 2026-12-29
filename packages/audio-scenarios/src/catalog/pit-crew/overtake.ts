@@ -13,9 +13,8 @@
  *        CLASS position and reads "…leading our class…" (issue #599); leader is
  *        the EFFECTIVE leader (class P1 in multi-class, overall P1 otherwise),
  *        not the overall-only `isLeader` payload flag.
- *      - lost: "Come on, <name>. Don't give up positions like that." (the
- *        "Come on, <name>." part is a per-name full clip from the
- *        `position-overtake-come-on` group; #591)
+ *      - lost: "Come on... <name>, don't give up positions like that." (the
+ *        opener and the name are clips of their own, one optional clause; #2178)
  *
  *   2. **Position readout** (position-readout.ts) — a separate `WEIGHT.CHATTER`
  *      + `queueable: true` contract that defers behind the reaction and then says
@@ -30,8 +29,8 @@
  * six nested closure `if`s it replaces were a lookup over a closed set —
  * which podium place, in class or overall — and a case with a declared key
  * set is what lets a pack phrase each independently or collapse the class
- * variants onto the overall lines. The lost reaction is the optional
- * `overtake.lost.comeOn` clause (a complete sentence on its own) followed by
+ * variants onto the overall lines. The lost reaction is the optional clause of
+ * `pool:position-overtake/come-on` and `driver.name`, followed by
  * `pool:position-overtake/dont-give-up-positions`. The vocabulary is
  * registered by {@link registerOvertakeVocabulary}.
  *
@@ -61,7 +60,7 @@ import type { SimEventOf } from "@iracedeck/event-bus";
 import { type ScenarioContext, type ScenarioContract, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import type { UnderCautionResolver } from "./caution.js";
-import { driverNameRef } from "./driver-name-ref.js";
+import { driverNameRef, type DriverNameResolver } from "./driver-name-ref.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
 import {
   buildPositionReadoutSpeakGate,
@@ -72,14 +71,6 @@ import {
   POSITION_READOUT_PIT_ROAD_CLAUSE,
   shouldReactToOvertake,
 } from "./position-readout.js";
-
-/**
- * Resolver for the active driver name. Plugins wire this to
- * `resolveActiveDriverName(driverNames, "driver")` — returns the user-picked
- * name when valid, the pre-recorded `"driver"` fallback otherwise, or `null`
- * only when no driver-name clips exist at all.
- */
-export type OvertakeDriverNameResolver = () => string | null;
 
 const COME_ON_GROUP: DriverNameGroup = "position-overtake-come-on";
 
@@ -216,7 +207,7 @@ export function resolveOvertakePittedCarsCount(ctx: ScenarioContext): OvertakePi
  */
 export function registerOvertakeVocabulary(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCase" | "recordedBases">,
-  getDriverName: OvertakeDriverNameResolver,
+  getDriverName: DriverNameResolver,
 ): void {
   engine.defineCase(
     "overtake.gainedReaction",
@@ -232,7 +223,7 @@ export function registerOvertakeVocabulary(
 
       return name ? driverNameRef(engine, COME_ON_GROUP, name) : null;
     },
-    'The "Come on, <name>." opener of the lost-position line, a full clip per driver name from the position-overtake-come-on group (position-overtake-come-on/driver is the generic fallback). A complete sentence on its own, so the bundled script makes it optional: a voice without the chosen name\'s clip skips it and the line still plays.',
+    'The "Come on, <name>." opener of the lost-position line, a full clip per driver name from the position-overtake-come-on group (position-overtake-come-on/driver is the generic fallback). A complete sentence on its own, so the bundled script makes it optional: a voice without the chosen name\'s clip skips it and the line still plays. The older way, one whole greeting per name: a new script says driver.name instead.',
   );
 
   engine.defineCase(
@@ -442,9 +433,8 @@ export const SCENARIO_ID_TO_OVERTAKE_ID: Record<(typeof OVERTAKE_SCENARIO_IDS)[n
  * "We're currently" lead-in, which the pitted-cars line (#943) addresses
  * directly because its wording always says it. The completeness tests read it: the bundled voice must ship at least
  * one clip for each, and the bundled script must reference exactly this set.
- * The per-name "Come on" opener is not a source: it is the
- * `overtake.lost.comeOn` var, drawn from `position-overtake-come-on` by the
- * chosen driver name.
+ * The driver's name is not a source: it is the `driver.name` var, drawn from
+ * `names`.
  */
 export const OVERTAKE_CLIP_SOURCES: readonly { group: "position-overtake" | "position-intro-worse"; base: string }[] = [
   { group: "position-overtake", base: "nice-pass" },
@@ -454,6 +444,7 @@ export const OVERTAKE_CLIP_SOURCES: readonly { group: "position-overtake" | "pos
   { group: "position-overtake", base: "nice-pass-p2-class" },
   { group: "position-overtake", base: "nice-pass-p3" },
   { group: "position-overtake", base: "nice-pass-p3-class" },
+  { group: "position-overtake", base: "come-on" },
   { group: "position-overtake", base: "dont-give-up-positions" },
   { group: "position-overtake", base: "passed-pitted-car" },
   { group: "position-overtake", base: "passed-pitted-cars" },

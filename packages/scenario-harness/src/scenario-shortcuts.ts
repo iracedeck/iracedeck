@@ -6786,19 +6786,19 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "p1",
     "Race start — P1 (pole)",
     1,
-    'Pole start. Engineer says "Time to race, <Name>. Starting from pole. Well done. <conditions>."',
+    'Pole start. Engineer says "Time to race. <Name>, we\'re starting from pole, well done. <conditions>."',
   ),
   raceStart(
     "p5",
     "Race start — P5",
     5,
-    'Composed position clause. Engineer says "Time to race, <Name>. Qualifying put us to P 5. <conditions>."',
+    'Composed position clause. Engineer says "Time to race. <Name>, qualifying put us to P 5. <conditions>."',
   ),
   raceStart(
     "p30",
     "Race start — P30",
     30,
-    'Mid-pack composed clause. Engineer says "Time to race, <Name>. Qualifying put us to P 30. <conditions>."',
+    'Mid-pack composed clause. Engineer says "Time to race. <Name>, qualifying put us to P 30. <conditions>."',
   ),
   raceStart(
     "p65",
@@ -6816,7 +6816,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "conditions-unknown",
     "Race start — conditions unknown",
     5,
-    'iRacing has not reported the track wetness or the temperatures (issue #1284). The brief waits for them and, after 10 s, speaks without them: "Time to race, <Name>. Qualifying put us to P 5. Track conditions are still unknown."',
+    'iRacing has not reported the track wetness or the temperatures (issue #1284). The brief waits for them and, after 10 s, speaks without them: "Time to race. <Name>, qualifying put us to P 5. Track conditions are still unknown."',
     0,
     { trackTemp: null, airTemp: null, wetness: null },
   ),
@@ -6887,7 +6887,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Overtakes",
     label: "Lost — now P5",
     description:
-      "Player was passed and dropped from P4 to P5. Engineer says \"Come on, <name>. Don't give up positions like that. We're now in pee five.\"",
+      "Player was passed and dropped from P4 to P5. Engineer says \"Come on... <name>, don't give up positions like that. We're now in pee five.\"",
     event: "overtake.lost",
     data: {
       carIdx: 0,
