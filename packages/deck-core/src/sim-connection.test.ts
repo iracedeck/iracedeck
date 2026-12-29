@@ -683,11 +683,14 @@ describe("template refresh (#1736)", () => {
     before.change();
     expect(listener).toHaveBeenCalledTimes(1);
 
+    // Coming and going are changes too: its variables gain or lose their values.
     const remove = registerTemplateNamespace("during", during.namespace);
-    during.change();
     expect(listener).toHaveBeenCalledTimes(2);
+    during.change();
+    expect(listener).toHaveBeenCalledTimes(3);
 
     remove();
+    expect(listener).toHaveBeenCalledTimes(4);
     expect(during.listeners.size).toBe(0);
 
     unsubscribeTemplateRefresh("a");

@@ -406,7 +406,7 @@ onTemplateNamespacesChange((name, namespace) => {
 /**
  * Calls `onRefresh` whenever a value a template can read may have changed: on
  * every sim tick and connection change, and when a namespace the deck layer
- * owns says so, sim or no sim. Never at registration; the caller draws what it
+ * owns says so, comes or goes, sim or no sim. Never at registration; the caller draws what it
  * shows itself. It may come every frame, so a listener schedules its work
  * through an `IconUpdateThrottle` and resolves nothing here (#1339).
  *
@@ -432,6 +432,9 @@ export function subscribeTemplateRefresh(id: string, onRefresh: () => void): voi
     unfollowNamespace(name);
 
     if (namespace) followNamespace(name, namespace);
+
+    // Its variables have just gained their values, or lost them.
+    refreshTemplates();
   });
 
   try {

@@ -42,6 +42,9 @@ export type TemplateNamespacesListener = (name: string, namespace: DeckTemplateN
 let simNamespaces: ReadonlySet<string> = new Set();
 
 const deckNamespaces = new Map<string, DeckTemplateNamespace>();
+
+/** Which registration holds each name: one object may be registered more than once over time. */
+const registrations = new Map<string, symbol>();
 const listeners = new Set<TemplateNamespacesListener>();
 
 function assertName(name: string): void {
@@ -85,18 +88,15 @@ export function registerTemplateNamespace(name: string, namespace: DeckTemplateN
     throw new Error(`Template namespace "${name}" clashes with "${claimed}", which the sim answers`);
   }
 
+  const registration = Symbol(name);
+
+  registrations.set(name, registration);
   deckNamespaces.set(name, namespace);
   notify(name, namespace);
 
-  let removed = false;
-
   return () => {
-    // Only this registration: the name may have been registered again since, with the same object too.
-    if (removed || deckNamespaces.get(name) !== namespace) return;
-
-    removed = true;
-    deckNamespaces.delete(name);
-    notify(name, undefined);
+    // Only this registration: the name may have been registered again since.
+    if (registrations.get(name) === registration) remove(name);
   };
 }
 
@@ -145,6 +145,12 @@ export function onTemplateNamespacesChange(listener: TemplateNamespacesListener)
   };
 }
 
+function remove(name: string): void {
+  registrations.delete(name);
+  deckNamespaces.delete(name);
+  notify(name, undefined);
+}
+
 function notify(name: string, namespace: DeckTemplateNamespace | undefined): void {
   for (const listener of [...listeners]) listener(name, namespace);
 }
@@ -157,7 +163,6 @@ export function releaseSimTemplateNamespaces(): void {
 /** @internal For tests: forgets every registered namespace, telling the listeners. */
 export function _resetTemplateNamespaces(): void {
   for (const name of [...deckNamespaces.keys()]) {
-    deckNamespaces.delete(name);
-    notify(name, undefined);
+    remove(name);
   }
 }

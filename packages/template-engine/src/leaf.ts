@@ -65,9 +65,9 @@ function leafAt(root: object, path: string, { skipKey, formatLeaf }: WalkOptions
   }
 }
 
-/** A namespace answered by walking `root` on each lookup, with no flattened copy of it; a null root answers nothing. */
+/** A namespace answered by walking `root` on each lookup, with no flattened copy of it; a null or array root answers nothing. */
 export function walkingNamespace(root: object | null, options: WalkOptions = {}): TemplateContext {
-  if (!root) return EMPTY_TEMPLATE_CONTEXT;
+  if (!root || Array.isArray(root)) return EMPTY_TEMPLATE_CONTEXT;
 
   return {
     display: (path) => leafAt(root, path, options)?.display,

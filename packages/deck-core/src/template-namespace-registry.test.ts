@@ -46,6 +46,14 @@ describe("registerTemplateNamespace", () => {
     remove();
 
     expect(deckTemplateNamespaces().get("simhub")).toBe(NAMESPACE);
+
+    _resetTemplateNamespaces();
+    const removeLater = registerTemplateNamespace("simhub", NAMESPACE);
+    _resetTemplateNamespaces();
+    registerTemplateNamespace("simhub", NAMESPACE);
+    removeLater();
+
+    expect(deckTemplateNamespaces().get("simhub")).toBe(NAMESPACE);
   });
 
   it.each(["", "a.b", "1a", "a b"])("refuses %j, which no template can reach", (name) => {

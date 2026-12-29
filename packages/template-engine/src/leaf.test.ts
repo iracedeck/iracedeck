@@ -56,6 +56,11 @@ describe("walkingNamespace", () => {
     expect(walkingNamespace(null).raw("Speed")).toEqual({ found: false });
   });
 
+  it("has nothing over an array, as a path through one does", () => {
+    expect(walkingNamespace([{ Speed: 1 }]).display("0.Speed")).toBeUndefined();
+    expect(walkingNamespace([{ Speed: 1 }]).raw("0.Speed")).toEqual({ found: false });
+  });
+
   it("hands its own leaf rule the leaf's key", () => {
     const formatLeaf = vi.fn((key: string, value: unknown) => ({
       display: `${key}=${String(value)}`,
