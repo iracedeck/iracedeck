@@ -362,6 +362,8 @@ What follows from it:
 
 Rejected: ratings once per driver and session, whatever the distance. It was this amendment's first version, on master for an hour. Niklas replaced it with the two numbers: a car that has been gone for a good while may be introduced again. The part about #1117 went with it: the closing car call keeps its own rule and doesn't ask the shared record (#2110).
 
+**With #1117, from 2026-12-29:** the readout is not said about a driver whose ratings the briefing has told in the same approach; the warning still is. Decision 10 in `2026-09-04-issue-1117-neighbour-briefing.md` has the rule (Niklas).
+
 **Sim boundary:** two constants in the iRacing translator, where the measurement already is. No new logic.
 
 **Testing:** the unit tests of the trigger and of the approach at the new distances, and by hand in a race: a car first called at about 4 s, silent when it drops 10 to 20 s back and returns, and called again after a pit stop.

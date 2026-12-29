@@ -10,13 +10,14 @@ Where this section and the text below differ, this one holds.
 
 1. **This issue takes over #944** (Niklas, 2026-12-28). A pass is one way to get a new car ahead, so there is one briefing with one trigger for a new neighbor, and decision 5's yield between two features is gone. From #944 it takes two rules. After a pass the gap is said only when it is above the gap alert threshold. A car that is in the pits, off track or crawling is not introduced.
 2. **Ratings are said once per car, not every few laps.** This changes what was settled on 2026-09-04 (Niklas, 2026-12-28). The first briefing about a car gives its license, safety rating and iRating. Later ones about the same car give only the gap and its trend, and are spoken even though that is all they hold. A new driver in the car counts as new.
-3. **What was said is asked of the shared record (#2110).** If the closing car call has just given that car's ratings, the briefing leaves them out, and the other way round the record shows this one's. The closing car call keeps its own rule.
+3. **What was said is asked of the shared record (#2110).** If the closing car call has just given that car's ratings, the briefing leaves them out, and the other way round the record shows this one's. The closing car call keeps its own rule, except as decision 10 says.
 4. **The neighbors are those of the player's class,** the cars being raced for position. A car of another class is #2064's.
 5. **The gap and trend come from `race-model`** (#2108, Work Item 1), and so does "a new neighbor has settled". The cadence stays in the catalog.
 6. **The rating clips exist now.** #1199 shipped them as whole phrases, with groups for the safety rating and the iRating. #2110 makes them a readout any family can use. New clips are only the opening that names the side and the way into the gap; their texts are shown to Niklas first.
 7. **The rating is read by the reader #1199 shipped.** Decision 3's own parsing is dropped.
 8. **Settings** go in the `settings` package and the callout registry, not in `deck-core`. "Car ahead" also covers the introduction after a pass.
 9. **Both lines ask again before they come back after a cut** (`readmit`), since the car may no longer be the neighbor.
+10. **The closing car call does not repeat the ratings the briefing has given** (Niklas, 2026-12-29). At 4 s (#2164) that call would often follow the briefing within half a minute with the same license, safety rating and iRating. While the car is still in the approach the briefing told them in, so not more than 30 s away since, the readout is not said. The warning about a driver below 1.95 still is, since the briefing never warns. So `classNeighbor.offered` carries the car's approach, and the shared record keeps it with the license.
 
 ## Sim boundary
 
