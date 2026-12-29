@@ -51,7 +51,7 @@ Setup Traction (`packages/iracing-actions/src/actions/setup-traction/`) is the e
    - `draw(shown, settings, look)` makes the image from these and the plugin-wide settings.
    - `onState`, optional, runs on every update that changes a value it read, for something that shows only for a moment.
 4. **Send with `sendIntent(intent, { origin: { contextId } })`**, `isRepeat` for a held key.
-5. **Take the state from the event's `ird`** (`WithSimState`), or from `simState()` in a timer or after an `await`. What the action remembers for a key, such as a preview, goes through `setViewLocal`; new settings clear it.
+5. **Take the state from the event's `ird`** (`WithSimState`), or from `simState()` in a timer or after an `await`. What the action remembers for a key, such as a preview, goes through `setViewLocal`; new settings clear it. Something that goes on without the key, such as a press still being worked on, is also the view's `startingLocal`, so the first image shows it. That image is drawn inside `super.onWillAppear`, before anything the action does after it.
 6. **Delete what the base class does now**: the telemetry subscription, `setKeyImage` and `setRegenerateCallback`, the dial's `setDialImage`, the throttle, the last value drawn and `isBindingMissing`. Stored settings and binding keys don't change.
 7. **Move its files from `EXISTING` to `LEFT`** in `scripts/lib/sim-use-list.mjs`.
 

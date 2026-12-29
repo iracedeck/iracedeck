@@ -110,6 +110,8 @@ class ReplayMemory implements SimMemory {
   sim!: FakeReplay;
   camCarIdx = 0;
   connected = true;
+  /** The `SessionTick` the sim's clock stands at, or null while it runs. */
+  stoppedAt: number | null = null;
   session = raceSessionInfo();
 
   isConnected(): boolean {
@@ -119,8 +121,11 @@ class ReplayMemory implements SimMemory {
   getTelemetry(): TelemetryData | null {
     if (!this.connected) return null;
 
+    const telemetry = this.sim.telemetry();
+
     return {
-      ...this.sim.telemetry(),
+      ...telemetry,
+      SessionTick: this.stoppedAt ?? telemetry.SessionTick,
       CamCarIdx: this.camCarIdx,
       CamGroupNumber: 9,
       CamCameraNumber: 2,
@@ -361,6 +366,43 @@ describe("Replay Control's keys in a replay", () => {
     }
 
     check(`nothing found from ${name}`, lines);
+  });
+
+  it("a key that comes back while its press is worked on has the busy mark in its first image", async () => {
+    const live = await startAt(SPEEDS["1x"]);
+    const search = idOf({ mode: "next-lap" });
+    const waiting = idOf({ mode: "play-pause" });
+    const atRest = live.deck.outputs.get(search)!.image;
+
+    await live.deck.keyDown(search);
+    await live.deck.keyUp(search);
+    await live.deck.keyDown(waiting);
+    await live.deck.keyUp(waiting);
+
+    for (const id of [search, waiting]) {
+      const marked = live.deck.outputs.get(id)!.image;
+
+      await live.deck.disappear(id);
+      await live.deck.appear(id);
+      expect(live.deck.outputs.get(id)).toEqual({ image: marked, draws: 1 });
+    }
+
+    expect(live.deck.outputs.get(search)!.image).not.toBe(atRest);
+    await live.settle();
+    expect(live.deck.outputs.get(search)!.image).toBe(atRest);
+  });
+
+  it("a pause from iRacing's own bar reaches the keys, though the clock stops with it", async () => {
+    const live = await startAt(SPEEDS["1x"]);
+    const playPause = idOf({ mode: "play-pause" });
+    const playing = live.deck.outputs.get(playPause)!.image;
+
+    // The bar is not the plugin's: the replay is told straight, and the clock stands from the same moment.
+    live.memory.stoppedAt = live.memory.sim.telemetry().SessionTick ?? 0;
+    live.memory.sim.replay.setPlaySpeed(0, false);
+    await live.settle();
+
+    expect(live.deck.outputs.get(playPause)!.image).not.toBe(playing);
   });
 
   it("what each key shows with no press", async () => {

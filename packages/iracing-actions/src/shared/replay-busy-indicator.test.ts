@@ -102,6 +102,16 @@ describe("replay busy indicator", () => {
     vi.useRealTimers();
   });
 
+  it("says what a surface about to register will show, by whether it draws working", () => {
+    setProgress("k1", { underWay: Date.now() });
+    expect(getReplayBusyLook("k1", true)).toEqual({ kind: "working", tick: 0 });
+    expect(getReplayBusyLook("k1", false)).toEqual({ kind: "rest" });
+
+    setProgress("k1", { waiting: true });
+    expect(getReplayBusyLook("k1", false)).toEqual({ kind: "waiting" });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("draws nothing and holds no timer while no fact stands", () => {
     const key = surface("k1");
 

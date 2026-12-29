@@ -922,7 +922,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     return getSimState();
   }
 
-  /** What this action remembers for the context, as its view gets it; `undefined` until something is, and again after new settings. */
+  /** What this action remembers for the context, as its view gets it; `undefined` until something is, and again after new settings, unless the view has a `startingLocal`. */
   protected getViewLocal(contextId: string): unknown {
     return this.simViews.local(contextId);
   }
