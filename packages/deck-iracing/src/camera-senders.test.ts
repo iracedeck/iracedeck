@@ -78,6 +78,27 @@ describe("the camera senders", () => {
     expect(camera.switchNum).toHaveBeenLastCalledWith(2007, 9, 2);
   });
 
+  it("answer not-sent for a pick iRacing did not take", async () => {
+    camera.switchNum.mockReturnValueOnce(false);
+    expect(await senders["camera.myCar"]({ origin })).toBe("not-sent");
+
+    camera.focusOnLeader.mockReturnValueOnce(false);
+    expect(await senders["camera.leader"]({ origin })).toBe("not-sent");
+  });
+
+  it("report a pick that finds no car once its wait is over", async () => {
+    waiter.isHeld = true;
+    expect(senders["camera.myCar"]({ origin })).toBe("waiting");
+
+    sim.session = null;
+
+    const { send, options } = waiter.asked[0];
+
+    options.onSent?.(Promise.resolve(send()));
+    await vi.waitFor(() => expect(reportFailedPress).toHaveBeenCalledExactlyOnceWith("key-1"));
+    expect(camera.switchNum).not.toHaveBeenCalled();
+  });
+
   it("answer waiting behind a jump, and ask then whether it is still wanted", () => {
     waiter.isHeld = true;
 
@@ -121,13 +142,14 @@ describe("the camera senders", () => {
 
 describe("iRacing's own next and previous car keys", () => {
   // Nothing else holds such a tap to the waiter: the camera policy's scan reads calls, and this one is the commander's.
-  it("are guarded for every intent that taps one", () => {
+  it("are guarded, as is every camera command a binding carries out", () => {
+    const isCameraKey = (key: string): boolean => CAR_CYCLE_BINDING_KEY_LIST.some((carKey) => carKey === key);
     const tapping = Object.entries(IRACING_ROUTES).flatMap(([intent, route]) =>
-      route.method === "binding" && CAR_CYCLE_BINDING_KEY_LIST.some((key) => key === route.binding) ? [intent] : [],
+      route.method === "binding" && (intent.startsWith("camera.") || isCameraKey(route.binding)) ? [intent] : [],
     );
 
-    expect(tapping.sort()).toEqual(["camera.nextCar", "camera.previousCar"]);
-    expect(Object.keys(guards)).toEqual(expect.arrayContaining(tapping));
+    expect(tapping).toEqual(expect.arrayContaining(["camera.nextCar", "camera.previousCar"]));
+    expect(Object.keys(guards).sort()).toEqual(tapping.sort());
   });
 
   it("are tapped by the waiter, the director focus ended just before", async () => {

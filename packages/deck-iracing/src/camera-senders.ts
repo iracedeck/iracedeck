@@ -51,7 +51,7 @@ export function createCameraSenders(logger: ILogger) {
   const requestSwitch = (
     name: string,
     { origin: { contextId }, isStillWanted = () => true }: SendOptions,
-    send: () => unknown,
+    send: () => boolean | Promise<SendOutcome>,
   ): Sent => {
     let outcome: Sent = "waiting";
     let hasAnswered = false;
@@ -67,7 +67,7 @@ export function createCameraSenders(logger: ILogger) {
       stillValid: () => isStillWanted() && reads.telemetry() !== null,
       onSent: (sending) => {
         const sent = sending.then(
-          (result) => (result === "not-sent" ? "not-sent" : "sent"),
+          (result) => (result === false || result === "not-sent" ? "not-sent" : "sent"),
           () => "not-sent" as const,
         );
 

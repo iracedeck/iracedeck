@@ -116,15 +116,16 @@ export function canAskFocusOn(reads: CarPickReads): boolean {
 /**
  * A focus one-shot's switch (Focus on Leader, Incident or Most Exciting):
  * iRacing's director picks the car, at the angle on screen when it goes out.
- * Without telemetry it warns and sends nothing.
+ * Without telemetry it warns and sends nothing. Like every send here, it
+ * returns what the SDK returned, `false` when nothing was sent.
  */
-export function sendFocusOn(target: FocusOnTarget, reads: CarPickReads): void {
+export function sendFocusOn(target: FocusOnTarget, reads: CarPickReads): boolean {
   const telemetry = reads.telemetry();
 
   if (!telemetry) {
     reads.logger.warn("No telemetry available for camera focus");
 
-    return;
+    return false;
   }
 
   const { groupNum, cameraNum } = angleOf(telemetry);
@@ -136,21 +137,21 @@ export function sendFocusOn(target: FocusOnTarget, reads: CarPickReads): void {
       reads.logger.info("Focus on leader executed");
       reads.logger.debug(`Result: ${success}`);
 
-      return;
+      return success;
     }
     case "focus-on-incident": {
       const success = camera.focusOnIncident(groupNum, cameraNum);
       reads.logger.info("Focus on incident executed");
       reads.logger.debug(`Result: ${success}`);
 
-      return;
+      return success;
     }
     case "focus-on-most-exciting": {
       const success = camera.focusOnMostExciting(groupNum, cameraNum);
       reads.logger.info("Focus on most exciting executed");
       reads.logger.debug(`Result: ${success}`);
 
-      return;
+      return success;
     }
   }
 }
@@ -200,18 +201,20 @@ export function canAskMyCar(reads: CarPickReads): boolean {
  * and Jump to My Car, keys and dials. With no player's car it warns and sends
  * nothing.
  */
-export function sendMyCar(reads: CarPickReads): void {
+export function sendMyCar(reads: CarPickReads): boolean {
   const myCar = resolveMyCar(reads.sessionInfo());
 
   if ("miss" in myCar) {
     reads.logger.warn(myCar.miss);
 
-    return;
+    return false;
   }
 
   const success = sendCarNumber(myCar.carNumberRaw);
   reads.logger.info("Focus on my car executed");
   reads.logger.debug(`Result: ${success}, carNumberRaw: ${myCar.carNumberRaw}`);
+
+  return success;
 }
 
 /**
@@ -282,18 +285,20 @@ export function canStepCarNumber(reads: CarPickReads): boolean {
  * the car beside the one on camera then, group and camera kept. With no such
  * car it warns and sends nothing.
  */
-export function sendCarNumberStep(direction: CarWalkDirection, reads: CarPickReads): void {
+export function sendCarNumberStep(direction: CarWalkDirection, reads: CarPickReads): boolean {
   const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), direction);
 
   if ("miss" in target) {
     reads.logger.warn(target.miss);
 
-    return;
+    return false;
   }
 
   const success = sendCarNumber(target.carNumberRaw);
   reads.logger.info("Car number step executed");
   reads.logger.debug(`Result: ${success}, direction: ${direction}, carNumberRaw: ${target.carNumberRaw}`);
+
+  return success;
 }
 
 /**
@@ -378,15 +383,15 @@ export function canSwitchByPosition(position: number, reads: CarPickReads): bool
  * {@link sendFocusOn} does. A position {@link canSwitchByPosition} refuses is
  * refused here too, so no caller can send one the broadcast would wrap.
  */
-export function sendSwitchByPosition(position: number, reads: CarPickReads): void {
-  if (!canSwitchByPosition(position, reads)) return;
+export function sendSwitchByPosition(position: number, reads: CarPickReads): boolean {
+  if (!canSwitchByPosition(position, reads)) return false;
 
   const telemetry = reads.telemetry();
 
   if (!telemetry) {
     reads.logger.warn("No telemetry available for switch by position");
 
-    return;
+    return false;
   }
 
   const carNumberRaw = carNumberRawInPosition(position, telemetry, reads.sessionInfo());
@@ -395,6 +400,8 @@ export function sendSwitchByPosition(position: number, reads: CarPickReads): voi
   );
   reads.logger.info("Switch by position executed");
   reads.logger.debug(`Result: ${success}, position: ${position}`);
+
+  return success;
 }
 
 /**
@@ -422,13 +429,13 @@ export function resolveSwitchCarNumberRaw(sessionInfo: unknown, carNumber: strin
  * Without telemetry then it warns and sends nothing, as {@link sendFocusOn}
  * does.
  */
-export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, reads: CarPickReads): void {
+export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, reads: CarPickReads): boolean {
   const telemetry = reads.telemetry();
 
   if (!telemetry) {
     reads.logger.warn("No telemetry available for switch by car number");
 
-    return;
+    return false;
   }
 
   const success = sendCar(carNumberRaw, angleOf(telemetry), (groupNum, cameraNum) =>
@@ -436,4 +443,6 @@ export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, r
   );
   reads.logger.info("Switch by car number executed");
   reads.logger.debug(`Result: ${success}, carNumber: ${carNumber}, carNumberRaw: ${carNumberRaw}`);
+
+  return success;
 }
