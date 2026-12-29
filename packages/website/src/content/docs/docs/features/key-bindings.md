@@ -40,7 +40,7 @@ SimHub Control Mapper lets you map physical controller inputs (buttons, switches
    - **Software**: Install [vJoy](https://sourceforge.net/projects/vjoystick/) (free) — it creates a virtual joystick that SimHub can use
    - **Hardware**: Connect an **Arduino Pro Micro** or **Arduino Leonardo** — these appear as native USB game controllers and work out of the box with SimHub
 4. Configure your roles in the Control Mapper settings — see the [Control Mapper wiki](https://github.com/SHWotever/SimHub/wiki/Control-Mapper-plugin) for detailed setup instructions
-5. In iRaceDeck, switch any key binding to SimHub mode and select the role from the autocomplete dropdown
+5. In iRaceDeck, switch any key binding to SimHub mode and pick the role: type to narrow the list, then click a role or use the arrow keys and Enter. A role that isn't listed can be typed in full
 
 ### SimHub connection settings
 

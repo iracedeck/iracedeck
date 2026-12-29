@@ -7,6 +7,7 @@
  * or reads a clock, a file or a setting.
  */
 export { type CarRunner, runCarDirectly } from "./car-runner.js";
+export { type CarWalkDirection, walkCars, wrapIndex } from "./car-walk.js";
 export {
   type ClassNeighborMoment,
   type ClassNeighborReading,

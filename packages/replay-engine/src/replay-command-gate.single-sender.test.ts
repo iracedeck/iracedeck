@@ -9,7 +9,7 @@ import * as testing from "./testing.js";
  * The replay command gate is the one module that sends a replay command
  * (#1430): a send outside it skips the gate's rules for a jump or a search
  * under way. This scans every production source of the engine and of
- * `iracing-actions` for each way to reach the replay commands:
+ * `iracing-actions` and `deck-iracing` for each way to reach the replay commands:
  * `getCommands().replay`, a destructuring of `replay` out of `getCommands()`,
  * and `.replay` read off a binding of `getCommands()`. Inside the engine the
  * commands are also the injected env's `replay()` (#1467), which only the gate
@@ -21,6 +21,7 @@ import * as testing from "./testing.js";
 
 const ENGINE_ROOT = import.meta.dirname;
 const ACTIONS_ROOT = join(import.meta.dirname, "..", "..", "iracing-actions", "src");
+const DECK_IRACING_ROOT = join(import.meta.dirname, "..", "..", "deck-iracing", "src");
 const GATE_FILE = join(ENGINE_ROOT, "replay-command-gate.ts");
 
 /** `getCommands()` followed, after any whitespace, by `.replay` (so a `const replay = getCommands().replay` too). */
@@ -157,10 +158,11 @@ describe("the replay command gate is the single sender (#1430)", () => {
   it("finds the production sources to scan", () => {
     expect(productionSources(ACTIONS_ROOT).length).toBeGreaterThan(100);
     expect(productionSources(ENGINE_ROOT).length).toBeGreaterThan(15);
+    expect(productionSources(DECK_IRACING_ROOT).length).toBeGreaterThan(10);
   });
 
   it("no production source reaches the replay commands outside the gate", () => {
-    const files = [...productionSources(ENGINE_ROOT), ...productionSources(ACTIONS_ROOT)];
+    const files = [ENGINE_ROOT, ACTIONS_ROOT, DECK_IRACING_ROOT].flatMap(productionSources);
 
     expect(offendersOf(files, sendsReplayOutsideGate)).toEqual([]);
   });

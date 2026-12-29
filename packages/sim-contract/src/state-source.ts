@@ -50,6 +50,12 @@ export interface StateGroupProvider<Group extends SimStateGroup> {
 
 export type StateGroupProviders = { readonly [Group in SimStateGroup]: StateGroupProvider<Group> };
 
+/** The `replay` group of a program that shows and controls none. */
+export const NO_REPLAY: StateGroupProvider<"replay"> = {
+  signal: { onChange: () => () => {}, moment: () => null },
+  capture: () => () => ({ speed: null, hasRace: null }),
+};
+
 export interface SimStateSourceOptions {
   /** Whether there is a sim to read. While `false` the state is `null` and no group is read. */
   readonly isPresent: () => boolean;

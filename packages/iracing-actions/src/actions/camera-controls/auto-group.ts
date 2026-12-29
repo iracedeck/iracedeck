@@ -101,6 +101,7 @@
  *   is given ages, and the replay state is asked for as of now.
  */
 import { getCommands, getController } from "@iracedeck/deck-iracing";
+import { type CarPickGroup, setCarPickGroupSource } from "@iracedeck/deck-iracing/car-picks";
 import {
   CameraFocusMode,
   type CameraGroup,
@@ -113,7 +114,6 @@ import {
 import type { ILogger } from "@iracedeck/logger";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 
-import { type CarPickGroup, setCarPickGroupSource } from "../../shared/car-pick-group.js";
 import { autoGroupCandidates, type AutoGroupPick, pickAutoGroup } from "./auto-group-pick.js";
 import { normalizeSessionGroups } from "./camera-groups.js";
 

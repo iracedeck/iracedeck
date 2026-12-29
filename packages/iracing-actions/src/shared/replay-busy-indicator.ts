@@ -3,26 +3,20 @@
  * worked on — working (a stepped spinner), waiting (a still mark) or not done (a red cross for one
  * second).
  *
- * It reads only the command gate's state seam (#1430): the per-token view and the notices. It
- * decides nothing about the replay and sends nothing; "landed" has one definition, the gate's.
- * The one input that never reaches the gate is a press the action ignored itself, which the action
- * reports here directly ({@link reportReplayPressIgnored}).
+ * It reads only what the sim's commander says of a key's or dial's commands (#714): how far they
+ * have come, and that one failed. It decides nothing about the replay and sends nothing; when a
+ * jump has landed is the sim's to say.
  *
  * Everything timed lives here: one interval for the whole plugin, alive only while a registered
  * surface is showing working, and a one-shot timer per token for the second of not done. Every
- * tick reads the gate's view again, so a notice that never arrives costs one frame, not a spinner
+ * tick reads the progress again, so a notice that never arrives costs one frame, not a spinner
  * that never ends. A spinner that has been showing for five minutes stops with a warning.
  *
  * Spec: docs/superpowers/specs/2026-10-13-issue-1437-replay-key-busy-look.md.
  */
+import { getSimCommander } from "@iracedeck/deck-core";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
-import {
-  getReplayGateView,
-  type ReplayGateEndReason,
-  type ReplayGateFactEnd,
-  type ReplayGateNotice,
-  subscribeReplayGate,
-} from "@iracedeck/replay-engine";
+import type { ProgressChange } from "@iracedeck/sim-contract";
 
 /** How often a spinning surface steps (ms): eight frames a second, eight frames to a turn. */
 export const REPLAY_BUSY_FRAME_MS = 125;
@@ -30,8 +24,8 @@ export const REPLAY_BUSY_FRAME_MS = 125;
 /**
  * @internal Exported for testing
  *
- * The longest one run of a token shows working (ms). Reaching it means the gate reported a fact
- * that never ended, or a search on a recording far longer than designed for.
+ * The longest one run of a token shows working (ms). Reaching it means a command was reported
+ * under way that never ended, or a search on a recording far longer than designed for.
  */
 export const REPLAY_BUSY_MAX_SHOW_MS = 300_000;
 
@@ -53,7 +47,7 @@ export type ReplayBusyLook =
   | { readonly kind: "not-done" };
 
 export interface ReplayBusySurface {
-  /** The surface's origin token: the context id of the key or dial, as passed to the gate. */
+  /** The surface's origin token: the context id of the key or dial, as its presses are sent under. */
   readonly token: string;
   /**
    * Whether the surface's own command is a jump or a search. False for a speed key or Frame
@@ -102,18 +96,16 @@ function unref(handle: ReturnType<typeof setTimeout>): void {
 }
 
 /** The look of `token` from the state as it stands. Pure: it changes nothing. */
-function computeLook(token: string): ReplayBusyLook {
-  const registration = surfaces.get(token);
+function computeLook(token: string, drawsWorking = surfaces.get(token)?.surface.drawsWorking): ReplayBusyLook {
+  if (drawsWorking === undefined) return REST;
 
-  if (registration === undefined) return REST;
+  const { isWaiting, underWaySince } = getSimCommander().progressOf(token);
 
-  const view = getReplayGateView(token);
+  if (isWaiting) return WAITING;
 
-  if (view.waiting !== null) return WAITING;
-
-  if (view.underWay !== null && registration.surface.drawsWorking) {
+  if (underWaySince !== null && drawsWorking) {
     const run = workingRuns.get(token);
-    const ceilingHit = run !== undefined && run.since === view.underWay.since && run.ceilingHit;
+    const ceilingHit = run !== undefined && run.since === underWaySince && run.ceilingHit;
 
     if (!ceilingHit) return { kind: "working", tick };
   }
@@ -123,26 +115,29 @@ function computeLook(token: string): ReplayBusyLook {
   return REST;
 }
 
-/** What `token`'s surface shows now. An unregistered token shows rest. */
-export function getReplayBusyLook(token: string): ReplayBusyLook {
-  return computeLook(token);
+/**
+ * What `token`'s surface shows now. An unregistered token shows rest, unless `drawsWorking` says what
+ * it is about to register as (see {@link ReplayBusySurface}): its first image comes before that.
+ */
+export function getReplayBusyLook(token: string, drawsWorking?: boolean): ReplayBusyLook {
+  return computeLook(token, drawsWorking);
 }
 
-/** Keeps the token's working run in step with the gate's view, and its first showing. */
+/** Keeps the token's working run in step with its progress, and its first showing. */
 function trackRun(token: string, look: ReplayBusyLook): void {
-  const underWay = getReplayGateView(token).underWay;
+  const since = getSimCommander().progressOf(token).underWaySince;
   const run = workingRuns.get(token);
 
-  if (underWay === null) {
+  if (since === null) {
     workingRuns.delete(token);
 
     return;
   }
 
-  if (run !== undefined && run.since !== underWay.since) workingRuns.delete(token);
+  if (run !== undefined && run.since !== since) workingRuns.delete(token);
 
   if (look.kind === "working" && !workingRuns.has(token)) {
-    workingRuns.set(token, { since: underWay.since, shownAt: Date.now(), ceilingHit: false });
+    workingRuns.set(token, { since, shownAt: Date.now(), ceilingHit: false });
   }
 }
 
@@ -233,7 +228,7 @@ function syncInterval(): void {
   }
 }
 
-/** One frame: every token showing working reads the gate's view again and steps, or stops. */
+/** One frame: every token showing working reads the progress again and steps, or stops. */
 function step(): void {
   tick++;
 
@@ -255,7 +250,7 @@ function step(): void {
     if (look.kind === "working" && run !== undefined && now - run.shownAt >= REPLAY_BUSY_MAX_SHOW_MS) {
       run.ceilingHit = true;
       log.warn(
-        `Replay busy look for ${token} has shown working for ${Math.round((now - run.shownAt) / 1000)} s; stopping it while the gate still reports it under way`,
+        `Replay busy look for ${token} has shown working for ${Math.round((now - run.shownAt) / 1000)} s; stopping it while the sim still reports it under way`,
       );
       look = computeLook(token);
       reason = "ceiling";
@@ -273,36 +268,17 @@ function step(): void {
   syncInterval();
 }
 
-/**
- * Gave-up reasons that draw rest rather than not done: leaving the replay or losing the sim says the
- * press stopped mattering, not that it failed (Jump to Live ends its own search by leaving the replay).
- */
-const GAVE_UP_WITHOUT_NOT_DONE: ReadonlySet<ReplayGateEndReason> = new Set(["replay-left", "disconnected"]);
-
-/** Whether a fact's end shows not done: a give-up, other than by the replay being left or the sim lost. */
-function endShowsNotDone(end: ReplayGateFactEnd): boolean {
-  return end.class === "gave-up" && !GAVE_UP_WITHOUT_NOT_DONE.has(end.reason);
-}
-
-function onNotice(notice: ReplayGateNotice): void {
-  const token = notice.origin;
-
+function onProgress({ contextId: token, progress, hasFailed }: ProgressChange): void {
   if (!surfaces.has(token)) {
-    // The fact is the gate's and outlives the key: keep its run for the ceiling until it ends.
-    const run = workingRuns.get(token);
-
-    if (run !== undefined && (notice.view.underWay === null || notice.view.underWay.since !== run.since)) {
-      workingRuns.delete(token);
-    }
+    // The command is the sim's and outlives the key: keep its run for the ceiling until it ends.
+    if (workingRuns.get(token)?.since !== progress.underWaySince) workingRuns.delete(token);
 
     return;
   }
 
-  if (notice.ended.some(endShowsNotDone)) startNotDone(token);
+  if (hasFailed) startNotDone(token);
 
-  const reasons = notice.ended.map((end) => end.reason);
-
-  update(token, reasons.length > 0 ? reasons.join(", ") : "notice");
+  update(token, hasFailed ? "failed" : "progress");
 }
 
 /**
@@ -313,7 +289,7 @@ function onNotice(notice: ReplayGateNotice): void {
  * @returns The unregister, which removes only this registration, never a newer one for the token.
  */
 export function registerReplayBusySurface(surface: ReplayBusySurface): () => void {
-  if (unsubscribe === null) unsubscribe = subscribeReplayGate(onNotice);
+  if (unsubscribe === null) unsubscribe = getSimCommander().onProgress(onProgress);
 
   const registration: Registration = { surface };
   const token = surface.token;
@@ -346,22 +322,7 @@ export function registerReplayBusySurface(surface: ReplayBusySurface): () => voi
   };
 }
 
-/**
- * A press the action ignored itself, because a fastest-lap or green-flag press is in flight. Shows
- * not done for one second, unless the token is already showing working or waiting.
- */
-export function reportReplayPressIgnored(token: string): void {
-  if (!surfaces.has(token)) return;
-
-  const look = computeLook(token);
-
-  if (look.kind === "working" || look.kind === "waiting") return;
-
-  startNotDone(token);
-  update(token, "ignored");
-}
-
-/** @internal Reset for tests: timers, registrations, state and the gate subscription. */
+/** @internal Reset for tests: timers, registrations, state and the progress subscription. */
 export function _resetReplayBusyIndicator(): void {
   if (interval !== null) clearInterval(interval);
 

@@ -1,7 +1,7 @@
 import { dataUriToSvg, type KeyLook } from "@iracedeck/deck-core";
 import { silentLogger } from "@iracedeck/logger";
 import type { CarState } from "@iracedeck/sim-contract";
-import { carState } from "@iracedeck/sim-contract/testing";
+import { simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
@@ -51,13 +51,13 @@ function fakeEvent(id: string, settings: Record<string, unknown> = {}) {
 }
 
 describe("what a key shows", () => {
-  const ird = { car: carState({ tractionControlOn: true, tractionControl1: 3, tractionControl2: 0 }) };
+  const ird = simState({ car: { tractionControlOn: true, tractionControl1: 3, tractionControl2: 0 } });
   const shown = (settings: Record<string, unknown>) => showKey(ird, parse(settings));
 
   it("is on, off or neither for the TC Toggle, from slot 1", () => {
     expect(shown({ setting: "tc-toggle" })).toEqual({ toggle: "on" });
-    expect(tcToggleState({ car: carState({ tractionControlOn: false, tractionControl1: 0 }) })).toBe("off");
-    expect(tcToggleState({ car: carState({ tractionControl2: 3 }) })).toBe("na");
+    expect(tcToggleState(simState({ car: { tractionControlOn: false, tractionControl1: 0 } }))).toBe("off");
+    expect(tcToggleState(simState({ car: { tractionControl2: 3 } }))).toBe("na");
     expect(tcToggleState(null)).toBe("na");
   });
 
@@ -70,7 +70,7 @@ describe("what a key shows", () => {
 
   it("is the same for two levels that are shown the same, so the key is not drawn again", () => {
     for (const mode of [{ setting: "view-tc-slot-1" }, { setting: "tc-slot-1", keyStyle: "split" }]) {
-      const at = (level: number) => showKey({ car: carState({ tractionControl1: level }) }, parse(mode));
+      const at = (level: number) => showKey(simState({ car: { tractionControl1: level } }), parse(mode));
 
       expect(at(4.3)).toEqual(at(4));
       expect(at(5)).not.toEqual(at(4));
@@ -98,7 +98,7 @@ describe("drawKey", () => {
   const draw = (settings: Record<string, unknown>, car: Partial<CarState> = {}, its: KeyLook = look): string => {
     const parsed = parse(settings);
 
-    return dataUriToSvg(drawKey(showKey({ car: carState(car) }, parsed), parsed, its));
+    return dataUriToSvg(drawKey(showKey(simState({ car: car }), parsed), parsed, its));
   };
 
   it("titles each slot's icon and draws its two directions apart", () => {

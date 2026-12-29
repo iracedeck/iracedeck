@@ -1,5 +1,6 @@
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
+import { NO_REPLAY } from "@iracedeck/sim-contract";
 import { goneSourceProblems, stateProblems } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,7 +26,7 @@ afterEach(() => {
 
 describe("createIracingStateSource", () => {
   it("passes the contract every sim must: whole, frozen groups, and null once the sim is gone", () => {
-    const source = createIracingStateSource(silentLogger);
+    const source = createIracingStateSource(silentLogger, { replay: NO_REPLAY });
 
     expect(goneSourceProblems(source)).toEqual([]);
 
@@ -37,7 +38,7 @@ describe("createIracingStateSource", () => {
   });
 
   it("tells its listeners of a tick once the state answers for it", () => {
-    const source = createIracingStateSource(silentLogger);
+    const source = createIracingStateSource(silentLogger, { replay: NO_REPLAY });
     const seen: (number | null | undefined)[] = [];
 
     source.subscribe(() => {
@@ -53,7 +54,7 @@ describe("createIracingStateSource", () => {
   });
 
   it("answers for the tick under way when an event's handler reads it", () => {
-    const source = createIracingStateSource(silentLogger);
+    const source = createIracingStateSource(silentLogger, { replay: NO_REPLAY });
     const stale: string[] = [];
     let events = 0;
     let level = 0;
@@ -75,7 +76,7 @@ describe("createIracingStateSource", () => {
 
   it("reports a listener's throw", () => {
     const logger = { ...silentLogger, error: vi.fn() };
-    const source = createIracingStateSource(logger);
+    const source = createIracingStateSource(logger, { replay: NO_REPLAY });
 
     source.subscribe(() => {
       throw new Error("broken");

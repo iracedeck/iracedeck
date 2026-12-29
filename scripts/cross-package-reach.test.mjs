@@ -177,14 +177,15 @@ const ALLOWED = {
       "yields to; icons does not depend on icon-composer, and making it would add a build edge for one test (#1813)",
   },
   "packages/replay-engine/src/camera-switch-waiter.single-policy.test.ts": {
-    reaches: ["iracing-actions", "iracing-sdk"],
+    reaches: ["deck-iracing", "iracing-actions", "iracing-sdk"],
     reason:
-      "scans iracing-actions' sources and iracing-sdk's CameraCommand for camera switches, so the engine's waiter " +
+      "scans iracing-actions' and deck-iracing's sources and iracing-sdk's CameraCommand for camera switches, so the engine's waiter " +
       "stays the one policy for them",
   },
   "packages/replay-engine/src/replay-command-gate.single-sender.test.ts": {
-    reaches: ["iracing-actions"],
-    reason: "scans iracing-actions' sources so the engine's command gate stays the one sender of replay commands",
+    reaches: ["deck-iracing", "iracing-actions"],
+    reason:
+      "scans iracing-actions' and deck-iracing's sources so the engine's command gate stays the one sender of replay commands",
   },
   "packages/voice-packs/src/voice-pack-no-window.test.ts": {
     reaches: ["app-constants", "callout-script", "fetch-utils"],

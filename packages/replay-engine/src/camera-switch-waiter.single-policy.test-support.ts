@@ -191,7 +191,7 @@ export interface CameraScanOptions {
   /**
    * The call every camera key tap must make first, with the same key
    * (`noteCameraKeyTap`, #1656): its name and the scanned file that exports
-   * it as a function (`shared/car-cycle-focus.ts`), or none to check nothing.
+   * it as a function (`deck-iracing's car-picks/car-cycle-focus.ts`), or none to check nothing.
    * A call counts as the note only when it resolves to that export. See
    * {@link CameraScan.keyTaps} for the rule.
    */
@@ -2452,10 +2452,27 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       return /\.[cm]?[jt]s$/.test(joined) ? joined.replace(/\.[cm]?js$/, ".ts") : `${joined}.ts`;
     };
+    /** Whether a scanned file passes the note on under its own name, as a package's barrel does (`export { … } from`). */
+    const passesNoteOn = (file: string): boolean =>
+      files
+        .filter(({ name }) => name === file)
+        .flatMap((source) => [...source.file.statements])
+        .some(
+          (statement) =>
+            ts.isExportDeclaration(statement) &&
+            statement.moduleSpecifier !== undefined &&
+            ts.isStringLiteral(statement.moduleSpecifier) &&
+            importedFile(file, statement.moduleSpecifier.text) === noteFile &&
+            statement.exportClause !== undefined &&
+            ts.isNamedExports(statement.exportClause) &&
+            statement.exportClause.elements.some(
+              (name) => name.name.text === tapNote && name.propertyName === undefined,
+            ),
+        );
     /**
      * Whether `call` is the note: a bare call whose callee resolves, by symbol,
      * to the exported note, under its own name or an alias of a named import
-     * of it from its own file, or called in that file itself. A member of the
+     * of it from its own file or from a barrel that passes it on, or called in that file itself. A member of the
      * same name (`audit.noteCameraKeyTap(key)`), a local function of the name,
      * or an import of the name from another module is not the note.
      */
@@ -2476,7 +2493,9 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       if (importedNameOf.get(symbol) !== tapNote || from === undefined) return false;
 
-      return importedFile(fileNameOf(call), from) === noteFile;
+      const file = importedFile(fileNameOf(call), from);
+
+      return file === noteFile || (file !== undefined && passesNoteOn(file));
     };
     /** Every call written with the note's name, whether or not it is the note. */
     const namedNotes = calls.filter((call) => calleeName(call) === tapNote && call.arguments.length > 0);

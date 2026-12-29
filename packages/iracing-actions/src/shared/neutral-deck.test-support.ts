@@ -28,7 +28,7 @@ import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { silentLogger } from "@iracedeck/logger";
 import { _resetGlobalSettings, initGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import type { CarState } from "@iracedeck/sim-contract";
-import { carState, createFakeStateSource } from "@iracedeck/sim-contract/testing";
+import { createFakeStateSource, simState } from "@iracedeck/sim-contract/testing";
 import { type Mock, vi } from "vitest";
 
 export interface NeutralDeckOptions {
@@ -72,7 +72,7 @@ export class NeutralDeck {
 
   /** One update of the sim, in which the car reports `values` and nothing else; `null` is the sim gone. */
   car(values: Partial<CarState> | null): void {
-    this.source.set(values && Object.freeze({ car: carState(values) }));
+    this.source.set(values && simState({ car: values }));
   }
 
   /** Changes plugin-wide settings. */

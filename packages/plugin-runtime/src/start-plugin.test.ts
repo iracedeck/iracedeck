@@ -109,6 +109,7 @@ function expectedOrder(withExtension: boolean): string[] {
     // 3 initSim
     "createIracingTranslatorOptions", // the six settings-backed options, built by the wiring (#1378)
     "initializeSimEventsIracing",
+    "createReplayStateGroup", // the state source's replay group (#2141)
     "createIracingStateSource", // the neutral contract (#714), right after the translator
     "initializeSimState",
     "createIracingCommander",

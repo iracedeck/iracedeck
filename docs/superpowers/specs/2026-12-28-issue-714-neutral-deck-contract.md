@@ -49,11 +49,15 @@ It does not wait for a second sim. #714 did, so as not to guess at a sim we don'
 
 10. **An intent is a name**, such as `tractionControl.slot1.increase` or `replay.playPause`, in one closed list. A few carry a value, such as a playback speed. The name says what the driver wants, never how.
 11. **A sim answers for every intent.** Its route table is a `Record` over the whole list, so adding an intent fails the build until each sim has said `api`, `binding`, `chat` or `none`. iRacing's is in two parts in `deck-iracing`. One is plain data (method and binding keys) that the generator can load. The other holds the functions that send. `deck-iracing` gains a dependency on `replay-engine`, so replay intents go through the engine's gate and never round it. The engine is configured after `initSim`, so the table reaches it at each use.
-12. **`send(intent, options)` is asynchronous and says what happened**: `sent`, `waiting`, `ignored` or `not-sent`. The replay gate and the lap presses need the difference, and the busy mark is drawn from it. `options` holds:
+12. **`send(intent, options)` is asynchronous and says what happened**: `sent`, `waiting` or `not-sent`. A press turned away is `not-sent`, since no button treats it differently. `options` holds:
     - a tap, or a hold that is released by a second call for the same key;
-    - a number of steps, which the API may send as one command and a binding as that many taps;
+    - a number of steps, which the API may send as one command and a binding as that many taps. Only an intent that every sim can step takes one;
     - where the press came from: the key or dial, and whether it is a new press or a repeat;
-    - a check that the command is still wanted, for one that has to wait.
+    - a check that the command is still wanted, for one that has to wait. A replay command takes none: once asked for, it is carried out even if its key has left the screen.
+
+    **How far a command has come is told per key, apart from the answer**: whether one waits, when the one under way began, and whether one failed (`progressOf`, `onProgress`). The busy mark is drawn from it, because a jump goes on long after `send` has answered.
+
+    **A hold always ends.** It ends when the key or dial is let go, when it leaves the screen and when the sim goes away, whichever comes first. `BaseAction` sees to all three, so no action has to remember it. Look Left and Right, push-to-talk and the starter are such holds.
 
     The caps on taps and the repeat timer stay in the actions.
 13. **An action declares, per mode, one of two things**, in a module that imports no icon:

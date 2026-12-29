@@ -7,7 +7,7 @@
  *
  * - **The same targets as Camera Controls'**, shared rather than copied: Car #
  *   is the car-number step the Car # keys of both actions take
- *   (`carNumberStepTarget`, `shared/car-picks.ts`, #1806) — every car the
+ *   (`carNumberStepTarget`, `deck-iracing/src/car-picks/car-picks.ts`, #1806) — every car the
  *   session has had by car number, no pace car (#1281), a camera on no car
  *   entering the field at an end, nothing with no telemetry — and
  *   Position walks the race order (`computeRacePositionTarget` over the
@@ -72,11 +72,11 @@
  * (`labelClearsSideMarks`, 9.8 px against 10.2), so the spec's fallback
  * applies; the Mode options keep the full names.
  */
+import { carNumberStepTarget } from "@iracedeck/deck-iracing/car-picks";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { type CarWalkDirection, walkCars } from "@iracedeck/race-model";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 
-import { type CarCycleDirection, computeCarNumberTarget } from "../../shared/car-cycling.js";
-import { carNumberStepTarget } from "../../shared/car-picks.js";
 import type { DialNeighbours } from "../../shared/dial-box.js";
 import {
   carNumberRawAtPosition,
@@ -96,7 +96,7 @@ const NO_POSITION = "P--";
  * The walk's direction for a turn: clockwise (`ticks > 0`) is `previous`, the
  * lower number on the box (#884, #973), as on Camera Controls' dial.
  */
-export function carStepDirection(ticks: number): CarCycleDirection {
+export function carStepDirection(ticks: number): CarWalkDirection {
   return ticks > 0 ? "previous" : "next";
 }
 
@@ -216,8 +216,8 @@ export const carNumberMode: ReplayDialMode<ReplayDialStepIo> = {
  */
 export function carNumberNeighbours(camCarIdx: number | undefined, sessionInfo: unknown): DialNeighbours | null {
   const cars = allCarNumbersOf(sessionInfo);
-  const next = computeCarNumberTarget(camCarIdx, cars, "next");
-  const previous = computeCarNumberTarget(camCarIdx, cars, "previous");
+  const next = walkCars(camCarIdx, cars, "next");
+  const previous = walkCars(camCarIdx, cars, "previous");
 
   if (next === null || previous === null) return null;
 
@@ -254,7 +254,7 @@ type PositionStep = { readonly carNumberRaw: number; readonly position: number }
 function positionStep(
   io: ReplayDialStepIo,
   telemetry: TelemetryData | null,
-  direction: CarCycleDirection,
+  direction: CarWalkDirection,
   steps: number,
 ): PositionStep {
   if (!carArraysTrusted(io, telemetry)) return "untrusted";

@@ -38,12 +38,23 @@ export {
   reverseRememberedSpeed,
 } from "./replay-speed-state.js";
 export { shownReplaySpeed } from "./replay-speed-view.js";
-export { isRaceStartUnavailable, lastListedSessionNum } from "./green-flag-target.js";
-export { type CameraSwitchOptions, requestCameraSwitch } from "./camera-switch-waiter.js";
-export { runJumpToFrame } from "./lap-press.js";
-export { LAP_START_APPROACH_FRAMES } from "./lap-walk.js";
+export {
+  type CameraSwitchOptions,
+  type CameraSwitchWaitNotice,
+  isCameraSwitchWaitingFor,
+  requestCameraSwitch,
+  subscribeCameraSwitchWaits,
+} from "./camera-switch-waiter.js";
 export { type LapPressResult, pressJumpToFastestLap } from "./fastest-lap-press.js";
 export { canJumpToRaceStart, pressJumpToRaceStart } from "./race-start-press.js";
+export {
+  pressReplayKey,
+  pressReplaySpeed,
+  recordStepSource,
+  type ReplayKeyCommand,
+  type ReplayKeyPress,
+} from "./replay-key-presses.js";
+export { createReplayStateGroup, type ReplayStateReads } from "./replay-state-group.js";
 export { formatLapOfLaps, sessionLapCount } from "./replay-lap-count.js";
 export { formatPlayCaption, formatSpeedDisplay, parseSpeedSetting } from "./replay-speed-format.js";
 export {
@@ -82,11 +93,6 @@ export {
   type ReplaySearchTarget,
   type ReplaySearchTurn,
 } from "./replay-search-queue.js";
-export {
-  type IncidentObserverHost,
-  type IncidentSearchPress,
-  observeIncidentSearch,
-} from "./replay-incident-observer.js";
 export {
   awaitReplayWalkStart,
   recordedIndexAt,

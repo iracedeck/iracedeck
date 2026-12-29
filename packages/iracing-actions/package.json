@@ -32,6 +32,7 @@
     "@iracedeck/icons": "workspace:*",
     "@iracedeck/iracing-sdk": "workspace:*",
     "@iracedeck/logger": "workspace:*",
+    "@iracedeck/race-model": "workspace:*",
     "@iracedeck/replay-engine": "workspace:*",
     "@iracedeck/replay-store": "workspace:*",
     "@iracedeck/settings": "workspace:*",
