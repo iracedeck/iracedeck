@@ -93,13 +93,20 @@ export function createReplayStateGroup({ latestTelemetry, onTick }: ReplayStateR
           listener();
         };
 
+        const checkOnceLapsed = (): void => {
+          clearTimeout(lapse);
+          lapse = setTimeout(check, HOLD_LAPSED_MS);
+          lapse.unref();
+        };
+
+        // For a speed sent just before.
+        checkOnceLapsed();
+
         const ends = [
           onTick(check),
           subscribeReplayGate(check),
           onReplaySpeedChanged(() => {
-            clearTimeout(lapse);
-            lapse = setTimeout(check, HOLD_LAPSED_MS);
-            lapse.unref();
+            checkOnceLapsed();
             check();
           }),
           () => clearTimeout(lapse),

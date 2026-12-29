@@ -169,6 +169,17 @@ describe("the replay group's change signal", () => {
     expect(told).toEqual([16, 1]);
   });
 
+  it("takes back a speed sent and ignored just before it was listened to", () => {
+    tick();
+    vi.mocked(sim.replay.setPlaySpeed).mockReturnValue(true);
+    pressReplaySpeed(16, by);
+
+    const { told } = listen();
+
+    vi.advanceTimersByTime(REPLAY_SPEED_HOLD_MS + 20);
+    expect(told).toEqual([1]);
+  });
+
   it("tells of a speed that waits for a jump, before it has gone out", () => {
     const { told } = listen();
 
