@@ -583,6 +583,9 @@ importers:
       '@iracedeck/sim-contract':
         specifier: workspace:*
         version: link:../sim-contract
+      '@iracedeck/template-engine':
+        specifier: workspace:*
+        version: link:../template-engine
       zod:
         specifier: 4.6.7
         version: 4.6.7

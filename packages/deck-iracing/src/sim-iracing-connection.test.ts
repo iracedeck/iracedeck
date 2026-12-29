@@ -1,4 +1,4 @@
-import type { SDKController } from "@iracedeck/iracing-sdk";
+import { IRACING_TEMPLATE_NAMESPACES, type SDKController } from "@iracedeck/iracing-sdk";
 import { templateContextFromMaps } from "@iracedeck/template-engine";
 import { describe, expect, it, vi } from "vitest";
 
@@ -123,66 +123,18 @@ describe("SimIRacingConnection", () => {
     expect(connection.activeFlags()).toEqual([]);
   });
 
-  describe("resolveTitleTemplate", () => {
-    it("resolves {{variable}} placeholders against the current template context", () => {
-      const controller = fakeController({
-        getCurrentTemplateContext: vi.fn(() => templateContextFromMaps({ "track_ahead.car_number": "34" })),
-      });
+  it("answers every namespace iRacing's context has", () => {
+    expect(new SimIRacingConnection(fakeController()).templateNamespaces).toBe(IRACING_TEMPLATE_NAMESPACES);
+  });
 
-      expect(new SimIRacingConnection(controller).resolveTitleTemplate("CAR {{track_ahead.car_number}}")).toBe(
-        "CAR 34",
-      );
-    });
+  it("hands over the controller's per-tick template context", () => {
+    const context = templateContextFromMaps({ "track_ahead.car_number": "34" });
+    const controller = fakeController({ getCurrentTemplateContext: vi.fn(() => context) });
 
-    it("resolves {{= expression }} placeholders against the raw context", () => {
-      const controller = fakeController({
-        getCurrentTemplateContext: vi.fn(() => templateContextFromMaps({}, { "self.position": 4 })),
-      });
+    expect(new SimIRacingConnection(controller).templateContext()).toBe(context);
+  });
 
-      expect(new SimIRacingConnection(controller).resolveTitleTemplate("P{{= self.position + 1 }}")).toBe("P5");
-    });
-
-    it("renders variables empty when there is no template context", () => {
-      const controller = fakeController({ getCurrentTemplateContext: vi.fn(() => null) });
-
-      expect(new SimIRacingConnection(controller).resolveTitleTemplate("v={{telemetry.Speed}}")).toBe("v=");
-    });
-
-    it("keeps expression parse errors visible when there is no template context", () => {
-      const controller = fakeController({ getCurrentTemplateContext: vi.fn(() => null) });
-
-      expect(new SimIRacingConnection(controller).resolveTitleTemplate("{{= self.position + }}")).toBe(
-        "{{= self.position + }}",
-      );
-    });
-
-    it("renders variables empty when reading the context throws", () => {
-      const controller = fakeController({
-        getCurrentTemplateContext: vi.fn(() => {
-          throw new Error("boom");
-        }),
-      });
-
-      expect(new SimIRacingConnection(controller).resolveTitleTemplate("v={{telemetry.Speed}}")).toBe("v=");
-    });
-
-    it("falls back to the empty context when a lazily built namespace throws (#1339)", () => {
-      // The live context builds a namespace on its first lookup, inside
-      // resolveTemplate; a builder that throws there must not escape.
-      const controller = fakeController({
-        getCurrentTemplateContext: vi.fn(() => ({
-          display: () => {
-            throw new Error("malformed driver entry");
-          },
-          raw: () => {
-            throw new Error("malformed driver entry");
-          },
-        })),
-      });
-      const connection = new SimIRacingConnection(controller);
-
-      expect(connection.resolveTitleTemplate("CAR {{track_ahead.car_number}}")).toBe("CAR ");
-      expect(connection.resolveTitleTemplate("{{= self.position + }}")).toBe("{{= self.position + }}");
-    });
+  it("has no template context when the controller has none", () => {
+    expect(new SimIRacingConnection(fakeController()).templateContext()).toBeNull();
   });
 });

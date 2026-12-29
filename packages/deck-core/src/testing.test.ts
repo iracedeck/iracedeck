@@ -16,7 +16,8 @@ import * as testing from "./testing.js";
  * carry at all: `ContextSettings` (#1761, off the barrel since #1794, so no
  * action builds a second record), `stampSeed` (#1794, the stamp rule only
  * `BaseAction` writes) and `EffectiveSettingsChannel` (#1864, composed into
- * `BaseAction`, so no production code builds a second one). This file
+ * `BaseAction`, so no production code builds a second one), and the fake sim
+ * connection (#1736). This file
  * holds the two surfaces apart; that no production source imports the entry
  * is the root guard's, `scripts/testing-entries-test-only.test.mjs`, which
  * holds every package's `./testing` entry to it (#1375).
@@ -40,7 +41,12 @@ const REAL_IMPLEMENTATIONS = [
 ] as const;
 
 /** The real implementations only the testing entry carries: the barrel must not (#1794). */
-const TESTING_ONLY_IMPLEMENTATIONS = ["ContextSettings", "EffectiveSettingsChannel", "stampSeed"] as const;
+const TESTING_ONLY_IMPLEMENTATIONS = [
+  "ContextSettings",
+  "createFakeSimConnection",
+  "EffectiveSettingsChannel",
+  "stampSeed",
+] as const;
 
 describe("deck-core's testing entry (#1597)", () => {
   it("carries the suite and its harness types, and the barrel carries none of them", () => {

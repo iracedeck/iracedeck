@@ -1,6 +1,7 @@
 /**
  * The deck layer's whole view of a simulator (#1351): whether it is connected,
- * a per-tick signal, the flags the overlay draws and title-template resolution.
+ * a per-tick signal, the flags the overlay draws and the template variables it
+ * answers.
  * Everything sim-specific (telemetry, session info, commands) lives in the
  * sim's own deck package — `@iracedeck/deck-iracing` for iRacing — which
  * initialises this singleton. Spec:
@@ -12,8 +13,22 @@
  * subscribes and then follows the connection-change calls, so a connection
  * need not call a new subscriber back for it. Spec:
  * docs/superpowers/specs/2026-11-02-issue-1599-disconnected-key-look.md
+ *
+ * And one signal for whatever shows a resolved template (#1736),
+ * {@link subscribeTemplateRefresh}: the sim's ticks and the changes of the
+ * template namespaces the deck layer owns, which do not need a sim. Spec:
+ * docs/superpowers/specs/2026-11-21-issue-1736-sim-neutral-template-engine.md
  */
 import { createErrorBoundary, type ErrorBoundary, type ILogger, silentLogger } from "@iracedeck/logger";
+import type { TemplateContext } from "@iracedeck/template-engine";
+
+import {
+  claimSimTemplateNamespaces,
+  type DeckTemplateNamespace,
+  deckTemplateNamespaces,
+  onTemplateNamespacesChange,
+  releaseSimTemplateNamespaces,
+} from "./template-namespace-registry.js";
 
 /** One active flag as the key overlay draws it. */
 export interface OverlayFlag {
@@ -49,19 +64,33 @@ export interface SimConnection {
    * out, the sim is disconnected, or no tick has been seen yet.
    */
   activeFlags(): readonly OverlayFlag[];
-  /** Resolves a user-entered title template; a disconnected sim renders variables empty and leaves parse errors verbatim. */
-  resolveTitleTemplate(text: string): string;
+  /**
+   * The first path segments this sim's template context answers (iRacing:
+   * `self`, `track_ahead`, … `sessionInfo`). Fixed for the connection's life:
+   * {@link initializeSimConnection} reads it once and refuses a name no template
+   * can reach, one listed twice, or one the deck layer has registered.
+   */
+  readonly templateNamespaces: readonly string[];
+  /**
+   * The sim's template context as of its latest tick, or null when it has
+   * nothing to answer (disconnected, no telemetry yet). It answers full paths.
+   * It must be lazy, building nothing until a path is read (#1339), and cheap to
+   * ask for several times a tick. The deck layer reads a throw as null.
+   */
+  templateContext(): TemplateContext | null;
 }
 
 let current: SimConnection | null = null;
+
+/** The logger {@link initializeSimConnection} was given; silent before that. */
+let connectionLogger: ILogger = silentLogger;
 
 /** Subscriptions made before a sim connection exists, replayed onto it at initialisation (insertion order). */
 const pendingSubscriptions = new Map<string, (isConnected: boolean) => void>();
 
 /**
- * Served before a sim is initialised: never connected, no flags, and — with no
- * sim connection yet, and so no template engine — title text returned as the
- * user typed it. A subscription made on it is queued, not lost:
+ * Served before a sim is initialised: never connected, no flags and no template
+ * variables. A subscription made on it is queued, not lost:
  * {@link initializeSimConnection} replays every queued one onto the real
  * connection. Once a connection is set, every method delegates to it, so a
  * reference obtained before initialisation and kept keeps working.
@@ -83,7 +112,10 @@ const PENDING_SIM_CONNECTION: SimConnection = Object.freeze({
     }
   },
   activeFlags: () => current?.activeFlags() ?? [],
-  resolveTitleTemplate: (text: string) => (current ? current.resolveTitleTemplate(text) : text),
+  get templateNamespaces() {
+    return current?.templateNamespaces ?? [];
+  },
+  templateContext: () => (current ? current.templateContext() : null),
 });
 
 /**
@@ -109,7 +141,11 @@ export interface SimConnectionOptions {
    * {@link DEFAULT_SIM_ABSENT_DELAY_MS}.
    */
   absentDelayMs?: number;
-  /** Where the presence signal logs its changes and any listener's throw. Defaults to a silent logger. */
+  /**
+   * Where the presence signal logs its changes, and where a throw from one of its
+   * listeners, a template-refresh listener or a template namespace is reported.
+   * Defaults to a silent logger.
+   */
   logger?: ILogger;
 }
 
@@ -118,7 +154,8 @@ export interface SimConnectionOptions {
  * before it existed onto it, in the order they were made.
  *
  * @throws Error on a second call; RangeError when `absentDelayMs` is negative, above 2147483647
- *   or not finite (checked before anything is installed)
+ *   or not finite; Error on a template namespace it cannot answer (see
+ *   {@link SimConnection.templateNamespaces}). All are checked before anything is installed
  */
 export function initializeSimConnection(connection: SimConnection, options: SimConnectionOptions = {}): void {
   if (current) {
@@ -133,8 +170,12 @@ export function initializeSimConnection(connection: SimConnection, options: SimC
     );
   }
 
+  claimSimTemplateNamespaces(connection.templateNamespaces);
+
   presenceAbsentDelayMs = absentDelayMs;
-  presenceLogger = logger;
+  connectionLogger = logger;
+  // Made again on its next use, with this logger: a namespace of the deck's own may have used it already.
+  currentTemplateBoundary = null;
   current = connection;
 
   const queued = [...pendingSubscriptions];
@@ -189,7 +230,6 @@ const PRESENCE_SUBSCRIPTION_ID = "__sim_presence__";
 const PRESENCE_LISTENER_PREFIX = "simPresence:";
 
 let presenceAbsentDelayMs = DEFAULT_SIM_ABSENT_DELAY_MS;
-let presenceLogger: ILogger = silentLogger;
 let presenceBoundary: ErrorBoundary | null = null;
 let presenceSubscribed = false;
 let presenceAbsent = false;
@@ -244,7 +284,7 @@ function ensurePresenceSubscription(): void {
     // subscribe that threw has still registered the subscription (only its
     // first notification failed), so it stays subscribed and is still seeded;
     // the throw is reported rather than escaping into the caller's appear.
-    presenceLogger.warn(
+    connectionLogger.warn(
       `Sim presence subscription threw while registering: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
@@ -271,7 +311,7 @@ function seedPresence(connection: SimConnection): void {
   try {
     isConnected = connection.isConnected();
   } catch (err) {
-    presenceLogger.warn(
+    connectionLogger.warn(
       `Sim presence not seeded: isConnected() threw: ${err instanceof Error ? err.message : String(err)}`,
     );
 
@@ -317,7 +357,7 @@ function setPresence(absent: boolean): void {
   if (presenceAbsent === absent) return;
 
   presenceAbsent = absent;
-  presenceLogger.info(`Sim ${absent ? "absent" : "present"}`);
+  connectionLogger.info(`Sim ${absent ? "absent" : "present"}`);
 
   // A snapshot, so a listener that adds or removes one does not change this dispatch.
   const snapshot = [...presenceListeners];
@@ -328,16 +368,140 @@ function setPresence(absent: boolean): void {
 function getPresenceBoundary(): ErrorBoundary {
   presenceBoundary ??= createErrorBoundary({
     name: "sim-presence",
-    logger: presenceLogger,
+    logger: connectionLogger,
     isRegistered: (id) => presenceListeners.has(id),
   });
 
   return presenceBoundary;
 }
 
+// ---------------------------------------------------------------------------
+// Template refresh (#1736)
+// ---------------------------------------------------------------------------
+
+/** The id of the refresh signal's one subscription on the connection. */
+const REFRESH_SUBSCRIPTION_ID = "__template_refresh__";
+
+/** Listener ids, for the error boundary's reports. */
+const REFRESH_LISTENER_PREFIX = "templateRefresh:";
+
+const refreshListeners = new Map<string, () => void>();
+
+/** What ends each deck namespace's `onChange`, by name; empty while nothing listens. */
+const refreshRemovers = new Map<string, () => void>();
+let stopFollowingNamespaces: (() => void) | null = null;
+
+let currentTemplateBoundary: ErrorBoundary | null = null;
+
 /**
- * @internal For tests: forgets the connection, every queued subscription, and
- * the presence signal (its timer, listeners, subscription, delay and value).
+ * Calls `onRefresh` whenever a value a template can read may have changed: on
+ * every sim tick and connection change, and when a namespace the deck layer
+ * owns says so, sim or no sim. Never at registration; the caller draws what it
+ * shows itself. It may come every frame, so a listener schedules its work
+ * through an `IconUpdateThrottle` and resolves nothing here (#1339).
+ *
+ * However many listen, the sim connection sees one subscription, made with the
+ * first and dropped with the last, and queued before a connection exists. A
+ * listener's throw is reported and stops neither the others nor the tick.
+ */
+export function subscribeTemplateRefresh(id: string, onRefresh: () => void): void {
+  const isFirst = refreshListeners.size === 0;
+
+  if (!isFirst) {
+    refreshListeners.set(id, onRefresh);
+
+    return;
+  }
+
+  for (const [name, namespace] of deckTemplateNamespaces()) followNamespace(name, namespace);
+
+  stopFollowingNamespaces = onTemplateNamespacesChange((name, namespace) => {
+    unfollowNamespace(name);
+
+    if (namespace) followNamespace(name, namespace);
+  });
+
+  try {
+    getSimConnection().subscribe(REFRESH_SUBSCRIPTION_ID, refreshTemplates);
+  } catch (err) {
+    // As for the presence signal: the contract forbids it, and the subscription is registered either way.
+    connectionLogger.warn(
+      `Template refresh subscription threw while registering: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  // Added last: a connection may call a new subscriber back as it registers it.
+  refreshListeners.set(id, onRefresh);
+}
+
+/** Ends {@link subscribeTemplateRefresh} for `id`. */
+export function unsubscribeTemplateRefresh(id: string): void {
+  if (!refreshListeners.delete(id)) return;
+
+  currentTemplateBoundary?.forget(REFRESH_LISTENER_PREFIX + id);
+
+  if (refreshListeners.size > 0) return;
+
+  stopTemplateRefresh();
+  getSimConnection().unsubscribe(REFRESH_SUBSCRIPTION_ID);
+}
+
+function stopTemplateRefresh(): void {
+  stopFollowingNamespaces?.();
+  stopFollowingNamespaces = null;
+
+  for (const name of [...refreshRemovers.keys()]) unfollowNamespace(name);
+}
+
+function followNamespace(name: string, namespace: DeckTemplateNamespace): void {
+  const { onChange } = namespace;
+
+  if (!onChange) return;
+
+  templateBoundary().call(`templateNamespace:${name}`, () => {
+    refreshRemovers.set(name, onChange(refreshTemplates));
+  });
+}
+
+function unfollowNamespace(name: string): void {
+  const remove = refreshRemovers.get(name);
+
+  if (!remove) return;
+
+  refreshRemovers.delete(name);
+  templateBoundary().call(`templateNamespace:${name}`, remove);
+}
+
+function refreshTemplates(): void {
+  // A snapshot, so a listener that adds one does not have it called in this
+  // dispatch; one removed by an earlier listener is not called either.
+  const snapshot = [...refreshListeners].map(([id, onRefresh]) => [REFRESH_LISTENER_PREFIX + id, onRefresh] as const);
+
+  templateBoundary().callEach(snapshot, (onRefresh, id) => {
+    if (refreshListeners.get(id.slice(REFRESH_LISTENER_PREFIX.length)) === onRefresh) onRefresh();
+  });
+}
+
+/**
+ * @internal The boundary around the deck layer's template work: each refresh
+ * listener, and each namespace `template-context.ts` reads.
+ */
+export function templateBoundary(): ErrorBoundary {
+  currentTemplateBoundary ??= createErrorBoundary({
+    name: "templates",
+    logger: connectionLogger,
+    isRegistered: (id) =>
+      !id.startsWith(REFRESH_LISTENER_PREFIX) || refreshListeners.has(id.slice(REFRESH_LISTENER_PREFIX.length)),
+  });
+
+  return currentTemplateBoundary;
+}
+
+/**
+ * @internal For tests: forgets the connection and the template namespaces it
+ * claimed, every queued subscription, the presence signal (its timer, listeners,
+ * subscription, delay and value) and the template refresh (its listeners and
+ * what it follows). A namespace the deck layer registered stays.
  */
 export function _resetSimConnection(): void {
   current = null;
@@ -347,6 +511,10 @@ export function _resetSimConnection(): void {
   presenceSubscribed = false;
   presenceAbsent = false;
   presenceAbsentDelayMs = DEFAULT_SIM_ABSENT_DELAY_MS;
-  presenceLogger = silentLogger;
+  connectionLogger = silentLogger;
   presenceBoundary = null;
+  refreshListeners.clear();
+  stopTemplateRefresh();
+  currentTemplateBoundary = null;
+  releaseSimTemplateNamespaces();
 }

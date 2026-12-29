@@ -295,14 +295,13 @@ describe("a key drawn from a view", () => {
 
   it("fills in a templated title, and draws it again when only that changes", async () => {
     const key = device("a");
-    const title = { titleOverrides: { titleText: "{{lap}}" } };
-    let lap = 1;
+    const title = { titleOverrides: { titleText: "Lap {{self.lap}}" } };
 
-    connection.state.resolve = () => `Lap ${lap}`;
+    connection.setVariables({ "self.lap": 1 });
     await appear(new ViewAction(), key, title);
     await vi.advanceTimersByTimeAsync(200);
     connection.tick();
-    lap = 2;
+    connection.setVariables({ "self.lap": 2 });
     await vi.advanceTimersByTimeAsync(200);
     connection.tick();
 

@@ -44,6 +44,9 @@
  *   (#2141), for an action test that mocks the barrel while what its presses
  *   send through a sim's own commander is what it tests. All are on the main
  *   barrel too.
+ * - `createFakeSimConnection` (#1736), the scriptable `SimConnection` for a test
+ *   that runs over the real deck-core. Here only: a member added to the
+ *   interface is then one edit, not one per test.
  *
  * Nothing here imports `vitest`, so deck-core's published code takes no test
  * dependency; the main barrel (`index.ts`) carries what production imports and
@@ -72,6 +75,11 @@ export {
 } from "./context-settings.js";
 export { classifyDialRelease, createHoldPreview, NOOP_HOLD_PREVIEW } from "./dial-gesture.js";
 export { EffectiveSettingsChannel, type EffectiveSettingsReader } from "./effective-settings-channel.js";
+export {
+  createFakeSimConnection,
+  type FakeSimConnection,
+  type FakeSimConnectionOptions,
+} from "./fake-sim-connection.test-support.js";
 export { IconUpdateThrottle } from "./icon-update-throttle.js";
 export { migrateLegacyActionToMode } from "./migrate-legacy-action.js";
 export { migrationUpdate } from "./migration-update.js";
