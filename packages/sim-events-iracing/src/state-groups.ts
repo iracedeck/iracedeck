@@ -4,17 +4,11 @@
  * group here changes with the translator's tick, after its own handling, so a
  * read on the change sees that tick.
  */
-import { isLiveOnTrack, type TelemetryData, unitSystemOf } from "@iracedeck/iracing-sdk";
-import type {
-  CarState,
-  DisplayState,
-  FuelState,
-  PitState,
-  StateGroupProviders,
-  StateSignal,
-} from "@iracedeck/sim-contract";
+import { isLiveOnTrack, type TelemetryData } from "@iracedeck/iracing-sdk";
+import type { CarState, FuelState, PitState, StateGroupProviders, StateSignal } from "@iracedeck/sim-contract";
 
 import type { FuelLap } from "./diff/fuel-laps.js";
+import { readDisplayState } from "./display-state.js";
 import { numberOrNull } from "./number-or-null.js";
 import { readRaceState } from "./race-state.js";
 import { bearingOrNull, readSessionState } from "./session-state.js";
@@ -46,13 +40,6 @@ export function readCarState(telemetry: TelemetryData | null): CarState {
     // right (#947). It reads 0 while the driver isn't out in the car.
     heading: isLiveOnTrack(telemetry) ? bearingOrNull(telemetry?.YawNorth) : null,
   };
-}
-
-/** Metric while iRacing hasn't said, as the engineer's briefs take it. */
-export function readDisplayState(telemetry: TelemetryData | null): DisplayState {
-  const units = telemetry?.DisplayUnits;
-
-  return { unitSystem: units === undefined ? "metric" : unitSystemOf(units) };
 }
 
 export function readFuelState(telemetry: TelemetryData | null, laps: readonly FuelLap[]): FuelState {

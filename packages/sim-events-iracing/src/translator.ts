@@ -221,6 +221,7 @@ import {
   TRAFFIC_DEFAULT_PIT_EXIT_MERGE_WARN_SECONDS,
 } from "./diff/traffic-settings.js";
 import type { EmitFn, PendingEvent } from "./diff/types.js";
+import { readDisplayState } from "./display-state.js";
 import {
   isClockExpiryConfirmed,
   LAP_LINE_GUARD_PCT,
@@ -233,6 +234,7 @@ import {
   staysWithinLapAtChequered,
   UNKNOWN_LEADER_FINISH,
 } from "./leader-finish.js";
+import { numberOrNull } from "./number-or-null.js";
 import { readRaceMoment } from "./race-moment.js";
 import { calculateCanonicalRacePositions, type CanonicalOrderSource } from "./race-order.js";
 import { type ReplayRecorder, startReplayRecorder } from "./replay-recorder.js";
@@ -1589,9 +1591,9 @@ export function getReadbackSnapshot(): PitReadbackSnapshot | null {
  * Shared by both start-brief snapshots so the two can never disagree.
  */
 function toDisplayTemp(celsius: number | undefined, metric: boolean): number | null {
-  if (typeof celsius !== "number" || !Number.isFinite(celsius)) return null;
+  const known = numberOrNull(celsius);
 
-  return Math.round(metric ? celsius : celsius * 1.8 + 32);
+  return known === null ? null : Math.round(metric ? known : known * 1.8 + 32);
 }
 
 /**
@@ -1602,7 +1604,7 @@ function toDisplayTemp(celsius: number | undefined, metric: boolean): number | n
  * yet (wetness `Unknown`, a non-finite temperature), so the scenario can speak
  * what is known instead of skipping the whole callout.
  *
- * Units are resolved here from iRacing's `DisplayUnits` so the engineer
+ * Units are resolved here ({@link readDisplayState}) so the engineer
  * matches the sim: pit speed and temperatures are converted into the user's
  * display unit and rounded to integers. Pit speed is rounded exactly (never
  * stepped) — the scenario decides whether it can speak the value.
@@ -1618,9 +1620,8 @@ export function getSessionStartConditions(): SessionStartConditions | null {
 
   if (!sessionInfo) return null;
 
-  // iRacing `DisplayUnits`: 0 = English (imperial), 1 = Metric. Undefined
-  // (telemetry field absent) defaults to metric.
-  const metric = telemetry.DisplayUnits !== 0;
+  // The neutral state's own reading, so a key and a brief can't disagree (#2142).
+  const metric = readDisplayState(telemetry).unitSystem === "metric";
   const pitSpeedLimitMps = resolvePitSpeedLimit(instance, sessionInfo, telemetry);
   const wetness = resolveReportedTrackWetness(telemetry.TrackWetness);
 
@@ -1669,9 +1670,8 @@ export function getRaceStartConditions(): RaceStartConditions | null {
 
   if (!sessionInfo) return null;
 
-  // iRacing `DisplayUnits`: 0 = English (imperial), 1 = Metric. Undefined
-  // (telemetry field absent) defaults to metric.
-  const metric = telemetry.DisplayUnits !== 0;
+  // The neutral state's own reading, so a key and a brief can't disagree (#2142).
+  const metric = readDisplayState(telemetry).unitSystem === "metric";
   const wetness = resolveReportedTrackWetness(telemetry.TrackWetness);
   const playerCarPosition = resolveStartingGridPosition(sessionInfo);
 
