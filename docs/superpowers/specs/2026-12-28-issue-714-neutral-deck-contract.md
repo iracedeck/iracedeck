@@ -57,6 +57,8 @@ It does not wait for a second sim. #714 did, so as not to guess at a sim we don'
 
     **How far a command has come is told per key, apart from the answer**: whether one waits, when the one under way began, and whether one failed (`progressOf`, `onProgress`). The busy mark is drawn from it, because a jump goes on long after `send` has answered.
 
+    **A hold always ends.** It ends when the key or dial is let go, when it leaves the screen and when the sim goes away, whichever comes first. `BaseAction` sees to all three, so no action has to remember it. Look Left and Right, push-to-talk and the starter are such holds.
+
     The caps on taps and the repeat timer stay in the actions.
 13. **An action declares, per mode, one of two things**, in a module that imports no icon:
     - its intents and how they combine: one, all, any of them, or chosen by another setting;
