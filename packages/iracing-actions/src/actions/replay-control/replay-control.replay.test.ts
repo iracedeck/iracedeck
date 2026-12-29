@@ -380,7 +380,8 @@ describe("Replay Control's keys in a replay", () => {
     check("shown with no race in the replay", images());
 
     live.memory.connected = false;
-    await live.settle();
+    // Until the controller has noticed, and the sim has been gone long enough to count as absent.
+    await vi.advanceTimersByTimeAsync(12_000);
     check("shown with no sim", images());
   });
 

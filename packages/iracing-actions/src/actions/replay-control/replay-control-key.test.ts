@@ -71,11 +71,11 @@ describe("what a key needs", () => {
 
 describe("how a key is drawn", () => {
   it("every mode has artwork and a title of its own", () => {
-    const images = MODES.map((mode) => drawKey(REST, settingsOf({ mode }), PLAIN));
+    const images = MODES.map((mode) => svgOf({ mode }, showKey(stateAt(4), settingsOf({ mode }), undefined)));
 
     expect(new Set(images).size).toBe(MODES.length);
 
-    for (const image of images) expect(decodeURIComponent(image)).not.toContain("{{");
+    for (const image of images) expect(image).not.toContain("{{");
   });
 
   it("a play key of a moving replay offers the pause", () => {
