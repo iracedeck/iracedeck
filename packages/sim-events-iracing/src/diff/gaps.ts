@@ -632,10 +632,13 @@ export function readNeighborGap(
   side: Side,
 ): { gapSeconds: number | null; trend: GapTrendDirection | null } {
   const live = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
+  const rate = readLapRate(lapRateChain(state, side));
 
   return {
     gapSeconds: live?.lapDelta === 0 ? live.gapSeconds : null,
-    trend: classifyGapTrend(readLapRate(lapRateChain(state, side)), GAP_CLOSING_MIN_RATE_S_PER_LAP),
+    // The closing call includes its bar, which the classifier counts as steady.
+    trend:
+      rate === -GAP_CLOSING_MIN_RATE_S_PER_LAP ? "closing" : classifyGapTrend(rate, GAP_CLOSING_MIN_RATE_S_PER_LAP),
   };
 }
 

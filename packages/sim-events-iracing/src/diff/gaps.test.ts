@@ -21,6 +21,7 @@ import {
   diffGaps as diffGapsStep,
   GAP_DEFAULT_ALERT_THRESHOLD_S,
   GAP_DEFAULT_MIN_CHANGE_S,
+  readNeighborGap,
   sanitizeGapAlertThresholdSeconds,
   sanitizeGapMinChangeSeconds,
 } from "./gaps.js";
@@ -2085,5 +2086,22 @@ describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
     expect(diffGaps(state, telemetry, true, ...args, emit)).toBeNull();
     expect(state.gapLiveAhead).toBeNull();
     expect(state.gapLiveBehind).toBeNull();
+  });
+});
+
+describe("readNeighborGap (issue #1117)", () => {
+  // The closing call goes off at 0.2 s a lap, that rate included.
+  it.each([
+    [-0.21, "closing"],
+    [-0.2, "closing"],
+    [-0.19, "steady"],
+    [0.2, "steady"],
+    [0.21, "opening"],
+  ])("at %d s a lap says %s, as the closing call would", (rate, trend) => {
+    const state = createInitialState();
+    // Zero but for one change, so that the mean is the rate to the last digit.
+    state.gapLapRateWindowAhead = [rate * 8, 0, 0, 0, 0, 0, 0, 0];
+
+    expect(readNeighborGap(state, "ahead").trend).toBe(trend);
   });
 });
