@@ -5,28 +5,12 @@
  * iRacing internally uses metric units (liters, kPa, etc.) - these utilities convert for display only.
  *
  * The conversions themselves are sim-neutral and live in
- * `@iracedeck/app-constants`, keyed by a {@link UnitSystem} (#1662); what is iRacing's is
- * the `DisplayUnits` encoding, which {@link unitSystemOf} maps onto it. The
+ * `@iracedeck/app-constants`, keyed by a `UnitSystem` (#1662); what is iRacing's is
+ * the `DisplayUnits` encoding, which `iracing-sdk`'s `unitSystemOf` maps onto it. The
  * functions below keep their DisplayUnits signatures as thin wrappers.
  */
-import {
-  formatFuelIn,
-  fuelFromUnitSystem,
-  fuelToUnitSystem,
-  fuelUnitSuffixFor,
-  type UnitSystem,
-} from "@iracedeck/app-constants";
-import { DisplayUnits } from "@iracedeck/iracing-sdk";
-
-/**
- * Maps iRacing's DisplayUnits value onto the sim-neutral unit system: Metric is
- * metric, anything else — English, or a value not yet known — is imperial.
- * @param displayUnits - The iRacing DisplayUnits value (0=English, 1=Metric)
- * @returns `"metric"` for Metric, otherwise `"imperial"`
- */
-export function unitSystemOf(displayUnits: DisplayUnits | number | undefined): UnitSystem {
-  return displayUnits === DisplayUnits.Metric ? "metric" : "imperial";
-}
+import { formatFuelIn, fuelFromUnitSystem, fuelToUnitSystem, fuelUnitSuffixFor } from "@iracedeck/app-constants";
+import { type DisplayUnits, unitSystemOf } from "@iracedeck/iracing-sdk";
 
 /**
  * Gets the fuel unit suffix based on display units setting

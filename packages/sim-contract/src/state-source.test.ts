@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createSimStateSource, NO_REPLAY, type StateSignal } from "./state-source.js";
 import type { CarState } from "./state.js";
+import { carState, displayState, fuelState, pitState, raceState, sessionState } from "./testing.js";
 
 function fakeSim() {
   const listeners = new Set<() => void>();
@@ -14,13 +15,7 @@ function fakeSim() {
       return () => listeners.delete(listener);
     },
   };
-  const readCar = vi.fn((tractionControl1: number | null): CarState => ({
-    tractionControlOn: null,
-    tractionControl1,
-    tractionControl2: null,
-    tractionControl3: null,
-    tractionControl4: null,
-  }));
+  const readCar = vi.fn((tractionControl1: number | null): CarState => ({ ...carState({ tractionControl1 }) }));
   const capture = () => {
     const { tractionControl } = sim;
 
@@ -29,6 +24,11 @@ function fakeSim() {
   const source = createSimStateSource({
     isPresent: () => sim.present,
     groups: {
+      race: { signal, capture: () => raceState },
+      session: { signal, capture: () => sessionState },
+      display: { signal, capture: () => displayState },
+      fuel: { signal, capture: () => fuelState },
+      pit: { signal, capture: () => pitState },
       car: { signal, capture },
       replay: NO_REPLAY,
     },

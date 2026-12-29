@@ -3,16 +3,15 @@
  * calculation methods, the color bands, the display units, the default titles
  * and the graphic. The action only reads the reading and calls in here.
  *
- * The figures are a PIT-STOP READING, never live temperatures: iRacing
- * refreshes the twelve carcass values only as the car comes in, and after a
+ * The figures are a PIT-STOP READING, never live temperatures: they
+ * are taken only as the car comes in, and after a
  * tire change they still describe the set that came off. Which values are a
- * real reading is the translator's call (`getLastStopTireTemps()` in
- * `@iracedeck/sim-events-iracing`); this module only shows what it is handed.
+ * real reading is the sim side's call (`pit.lastStopTireTemperatures`); this
+ * module only shows what it is handed.
  */
-import { celsiusToFahrenheit } from "@iracedeck/app-constants";
+import { celsiusToFahrenheit, type UnitSystem } from "@iracedeck/app-constants";
 import type { TireCorner } from "@iracedeck/event-bus";
-import { DisplayUnits } from "@iracedeck/iracing-sdk";
-import type { LastStopTireTemps, TireCornerTemps } from "@iracedeck/sim-events-iracing";
+import type { PitState, TireTreadTemperatures } from "@iracedeck/sim-contract";
 
 import type { SessionInfoSettings } from "./session-info-settings.js";
 
@@ -31,8 +30,19 @@ export type TireTempSettings = Pick<
   | "tireTempCriticalAboveF"
 >;
 
-/** A tread zone, named from the car's centerline as the translator names it. */
-export type TireTempZone = keyof TireCornerTemps;
+/** The temperatures of all four tires as they came in. */
+type TireTempsReading = NonNullable<PitState["lastStopTireTemperatures"]>;
+
+/** Each corner's name in the state. */
+const TIRES: Readonly<Record<TireCorner, keyof TireTempsReading>> = {
+  lf: "leftFront",
+  rf: "rightFront",
+  lr: "leftRear",
+  rr: "rightRear",
+};
+
+/** A tread zone, named from the car's centerline. */
+export type TireTempZone = keyof TireTreadTemperatures;
 
 /**
  * Where a figure sits against the driver's window. Each band describes the
@@ -89,7 +99,7 @@ export function tireTempThresholds(settings: TireTempSettings): TireTempThreshol
  * are symmetric in every method, so it never matters which side of the car
  * the tire is on.
  */
-export function summarizeTireTemp(temps: TireCornerTemps, method: SessionInfoSettings["tireTempMethod"]): number {
+export function summarizeTireTemp(temps: TireTreadTemperatures, method: SessionInfoSettings["tireTempMethod"]): number {
   const { inside, middle, outside } = temps;
 
   switch (method) {
@@ -125,15 +135,14 @@ export function tireTempBand(celsius: number, thresholds: TireTempThresholds): T
 }
 
 /**
- * A °C figure as the key shows it: whole degrees in the driver's display
+ * A °C figure as the key shows it: whole degrees in the driver's
  * units, rounded once and only after the conversion, with a degree sign and no
- * unit letter. `DisplayUnits` unset counts as metric, the rule Track and Air
- * Temperature follow. A value that is not a number shows the placeholder.
+ * unit letter. A value that is not a number shows the placeholder.
  */
-export function formatTireTemp(celsius: number, displayUnits: number | undefined): string {
+export function formatTireTemp(celsius: number, unitSystem: UnitSystem): string {
   if (!Number.isFinite(celsius)) return TIRE_TEMP_PLACEHOLDER;
 
-  const shown = displayUnits === DisplayUnits.English ? celsiusToFahrenheit(celsius) : celsius;
+  const shown = unitSystem === "imperial" ? celsiusToFahrenheit(celsius) : celsius;
 
   return `${Math.round(shown)}°`;
 }
@@ -176,8 +185,7 @@ export type TireTempZoneFigure = TireTempFigure & { zone: TireTempZone };
 
 /**
  * Everything the graphic draws, resolved once from the reading, the settings
- * and the display units, so the renderer holds no unit or band logic and the
- * state key and the image can never disagree.
+ * and the display units, so the renderer holds no unit or band logic.
  */
 export type TireTempsDisplay =
   | { view: "all"; corners: Record<TireCorner, TireTempFigure> }
@@ -192,29 +200,28 @@ export type TireTempsDisplay =
 const GRID_CORNERS: readonly TireCorner[] = ["lf", "rf", "lr", "rr"];
 
 /**
- * Resolves what the key shows. `reading` is `getLastStopTireTemps()`'s result
- * — `null` before the first reading, which shows the placeholder in every
+ * Resolves what the key shows. `reading` is `null` before the first reading, which shows the placeholder in every
  * slot of either view. The calculation method only applies to the all-four
  * view; a single corner colors each zone on its own raw value.
  */
 export function resolveTireTempsDisplay(
   settings: TireTempSettings,
-  reading: LastStopTireTemps | null,
-  displayUnits: number | undefined,
+  reading: TireTempsReading | null,
+  unitSystem: UnitSystem,
 ): TireTempsDisplay {
   const thresholds = tireTempThresholds(settings);
   const figure = (celsius: number | undefined): TireTempFigure => {
     if (celsius === undefined || !Number.isFinite(celsius)) return { text: TIRE_TEMP_PLACEHOLDER, band: null };
 
     return {
-      text: formatTireTemp(celsius, displayUnits),
+      text: formatTireTemp(celsius, unitSystem),
       band: settings.tireTempColors ? tireTempBand(celsius, thresholds) : null,
     };
   };
 
   if (settings.tireTempCorner === "all") {
     const summary = (corner: TireCorner): TireTempFigure => {
-      const temps = reading?.corners[corner];
+      const temps = reading?.[TIRES[corner]];
 
       return figure(temps ? summarizeTireTemp(temps, settings.tireTempMethod) : undefined);
     };
@@ -223,24 +230,11 @@ export function resolveTireTempsDisplay(
   }
 
   const corner = settings.tireTempCorner;
-  const temps = reading?.corners[corner];
+  const temps = reading?.[TIRES[corner]];
   const zone = (name: TireTempZone): TireTempZoneFigure => ({ zone: name, ...figure(temps?.[name]) });
   const [left, center, right] = tireTempZoneOrder(corner);
 
   return { view: "corner", corner, zones: [zone(left), zone(center), zone(right)] };
-}
-
-/**
- * A string that changes exactly when the picture does: every figure's text
- * and band. Built from the resolved values, never from the reading object —
- * the translator hands out a new one on every tick of a stop.
- */
-export function tireTempsStateKey(display: TireTempsDisplay): string {
-  const part = (figure: TireTempFigure): string => `${figure.text}:${figure.band ?? "-"}`;
-
-  if (display.view === "all") return `all|${GRID_CORNERS.map((corner) => part(display.corners[corner])).join("|")}`;
-
-  return `${display.corner}|${display.zones.map((zone) => `${zone.zone}=${part(zone)}`).join("|")}`;
 }
 
 /** The rectangle the graphic draws into, in the units of the SVG it lands in. */

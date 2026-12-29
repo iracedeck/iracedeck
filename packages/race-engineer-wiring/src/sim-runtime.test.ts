@@ -21,7 +21,6 @@ const IMPLEMENTED_BY: { readonly [K in Query]: keyof typeof translator } = {
   getLatestTelemetry: "getLatestTelemetry",
   getLiveCarPosition: "getLiveCarPosition",
   getLiveGaps: "getLiveGaps",
-  getLivePosition: "getLivePosition",
   getNearestCarGapMeters: "getNearestCarGapMeters",
   getOvertakeTelemetryGate: "getOvertakeTelemetryGate",
   getPaceLineup: "getPaceLineup",
@@ -60,7 +59,7 @@ describe("createIracingSimRuntime", () => {
       expect(sim[name as Query], name).toBe(translator[implementedBy]);
     }
 
-    expect(Object.keys(sim)).toHaveLength(34);
+    expect(Object.keys(sim)).toHaveLength(33);
   });
 
   it("pins each iRacing getter to the declared signature of the member it implements (type test)", () => {
@@ -75,7 +74,6 @@ describe("createIracingSimRuntime", () => {
     expectTypeOf(translator.getLatestTelemetry).toEqualTypeOf<SimRuntime["getLatestTelemetry"]>();
     expectTypeOf(translator.getLiveCarPosition).toEqualTypeOf<SimRuntime["getLiveCarPosition"]>();
     expectTypeOf(translator.getLiveGaps).toEqualTypeOf<SimRuntime["getLiveGaps"]>();
-    expectTypeOf(translator.getLivePosition).toEqualTypeOf<SimRuntime["getLivePosition"]>();
     expectTypeOf(translator.getNearestCarGapMeters).toEqualTypeOf<SimRuntime["getNearestCarGapMeters"]>();
     expectTypeOf(translator.getOvertakeTelemetryGate).toEqualTypeOf<SimRuntime["getOvertakeTelemetryGate"]>();
     expectTypeOf(translator.getPaceLineup).toEqualTypeOf<SimRuntime["getPaceLineup"]>();

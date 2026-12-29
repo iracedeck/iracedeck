@@ -1068,8 +1068,10 @@ export type PitCrewDeps = {
   // "driver")`: the user-picked name when valid, `"driver"` otherwise. Default
   // `() => null` speaks `names/driver` too.
   getDriverName?: DriverNameResolver;
-  // Live position resolver (issue #574 follow-up). Plugins wire this to
-  // `getLivePosition()` from `@iracedeck/sim-events-iracing`. Read at
+  // Live position resolver (issue #574 follow-up). The wiring answers it from
+  // the neutral state's live place, `race.positionOverall` / `positionClass`
+  // (#2142); the Position key shows it too while the driver races, and the grid
+  // slot or the result otherwise (`race.standingOverall`). Read at
   // speak-time inside the "We're currently P[n]" var resolvers (overtake
   // readout, race position-change, race-status) so the spoken position is
   // accurate to the moment it's said, not frozen at the triggering event.

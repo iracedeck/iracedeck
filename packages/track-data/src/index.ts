@@ -37,6 +37,7 @@ export {
   isNewerFuelSection,
   normalizeFuelSection,
 } from "./fuel-history.js";
+export { averageFuelUse, type FuelUse } from "./fuel-use.js";
 export {
   createFuelHistorySeed,
   FUEL_LAPS_UNAVAILABLE,

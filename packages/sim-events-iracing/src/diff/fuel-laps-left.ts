@@ -10,8 +10,8 @@
  *
  * and emits `fuel.lapsLeft.crossed { count, lapsLeft }` when `count` is a NEW
  * descending crossing for the stint. `count === 0` is the "box this lap for
- * fuel" call. The estimator is the same `getFuelStats()` source Session
- * Info's Laps to Empty display uses (issue #748), over the same default
+ * fuel" call. The estimator averages the same laps as Session
+ * Info's Laps to Empty display (issue #748), over the same default
  * 5-lap window, so the spoken number tracks the displayed one (minus the
  * user margin, when one is set).
  *

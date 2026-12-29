@@ -5,7 +5,7 @@
  * and the internal metric units (liters, degrees Celsius). Every sim reports
  * its user's choice in its own encoding; mapping that encoding to a
  * {@link UnitSystem} belongs to the sim's package (iRacing's `DisplayUnits` is
- * mapped by `unitSystemOf` in `@iracedeck/deck-iracing`), so a renderer that
+ * mapped by `unitSystemOf` in `@iracedeck/iracing-sdk`), so a renderer that
  * draws fuel amounts can take a `UnitSystem` without importing a sim.
  *
  * Constants, a type and pure functions over them, which is what this package

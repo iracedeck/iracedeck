@@ -14,8 +14,8 @@ import {
   createIracingCommander,
   onIRacingTerminated,
   resolveCameraCatalogPath,
-  unitSystemOf,
 } from "@iracedeck/deck-iracing";
+import { unitSystemOf } from "@iracedeck/iracing-sdk";
 import { createIracingSimRuntime, createIracingTranslatorOptions } from "@iracedeck/race-engineer-wiring";
 import { createReplayStateGroup } from "@iracedeck/replay-engine";
 import { resolveSettingsStorePath } from "@iracedeck/settings";
@@ -140,7 +140,7 @@ export function initSim(core: Core, trackData: TrackData): Sim {
  * a session change is the bus's `session.changed` (so the translator's identity
  * rule decides a boundary, #1509), and an incident and a pit stop are the bus's
  * `incident.occurred` / `incident.unannounced` and `pitStop.completed` (#1883); the sim's exit is the app monitor's; the
- * connection is the controller's; and the unit system is `deck-iracing`'s
+ * connection is the controller's; and the unit system is `iracing-sdk`'s
  * `unitSystemOf` over the controller's current telemetry
  * (`getCurrentTelemetry()`, spec §5.4), null before there is any (or while it
  * carries no `DisplayUnits`), so a day sealed before the sim has said reports

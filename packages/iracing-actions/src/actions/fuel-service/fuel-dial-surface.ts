@@ -33,9 +33,8 @@ import {
   isAutofuelEnabled,
   isFuelFillOn,
   isPitstopActive,
-  unitSystemOf,
 } from "@iracedeck/deck-iracing";
-import type { SessionInfo, TelemetryData } from "@iracedeck/iracing-sdk";
+import { type SessionInfo, type TelemetryData, unitSystemOf } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 
 import { borderColorForState } from "../../icons/status-bar.js";

@@ -4,8 +4,8 @@
  * The diff maintains a `FuelLapTracker` — a rolling, validity-flagged history
  * of per-lap fuel consumption — and publishes each valid lap (issue #1081). The tracker lives on
  * the translator INSTANCE (not `TranslatorState`) so replay/garage visits and
- * session changes don't destroy it; `computeFuelStats` is the pure accessor
- * the Session Info fuel sub-modes consume via `getFuelStats()`.
+ * session changes don't destroy it; `computeFuelStats` is what the
+ * fuel countdown averages them with.
  *
  * Pins:
  *   - first tick seeds silently; the first (partial) segment after seeding is

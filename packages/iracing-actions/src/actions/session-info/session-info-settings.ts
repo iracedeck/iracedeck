@@ -4,7 +4,7 @@
  * each other (the `audio-controls-settings.ts` pattern).
  */
 import { CommonSettings } from "@iracedeck/deck-core";
-import { FUEL_LAP_HISTORY_CAP } from "@iracedeck/sim-events-iracing";
+import { FUEL_HISTORY_CAP } from "@iracedeck/track-data";
 import z from "zod";
 
 /**
@@ -51,8 +51,8 @@ export const SessionInfoSettings = CommonSettings.extend({
     .default(false),
   fuelFormat: z.enum(["amount", "percentage"]).default("amount"),
   // Fuel consumption sub-modes (issue #465): "now" is the pre-existing tank
-  // level display; "lastLap" / "avgN" read the translator's validated fuel lap
-  // history via getFuelStats(). fuelLapWindow rounds + clamps instead of
+  // level display; "lastLap" / "avgN" read the laps that count
+  // from `ird.fuel.usedPerLap`. fuelLapWindow rounds + clamps instead of
   // validating hard — a hand-typed decimal (the PI number box doesn't
   // step-round) or an out-of-range persisted value must not fail the whole
   // settings parse, which would silently reset the action to its defaults.
@@ -61,7 +61,7 @@ export const SessionInfoSettings = CommonSettings.extend({
     (val) => (val === "" || val === null || val === undefined ? undefined : val),
     z.coerce
       .number()
-      .transform((val) => Math.min(FUEL_LAP_HISTORY_CAP, Math.max(1, Math.round(val))))
+      .transform((val) => Math.min(FUEL_HISTORY_CAP, Math.max(1, Math.round(val))))
       .catch(5),
   ),
   blankWhenNoFlag: z

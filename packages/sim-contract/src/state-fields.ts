@@ -15,6 +15,12 @@ type SingleValuePath<T> = {
   }[keyof T[Group] & string];
 }[keyof T & string];
 
+/** The path of every field that is a list or an object, or `null` in place of one. */
+export type StructuredFieldPath = Exclude<
+  { [Group in keyof SimState & string]: `${Group}.${keyof SimState[Group] & string}` }[keyof SimState & string],
+  StateFieldPath
+>;
+
 /** The path of every single value of the state. */
 export type StateFieldPath = SingleValuePath<SimState>;
 
@@ -35,6 +41,26 @@ export type StateField =
       readonly description: string;
     }
   | {
+      /** A whole number of something: laps, cars, a place in the order. */
+      readonly kind: "count";
+      readonly description: string;
+    }
+  | {
+      /** A whole number that says which way it goes too: a gain or a loss. */
+      readonly kind: "change";
+      readonly description: string;
+    }
+  | {
+      /** One of a few words. */
+      readonly kind: "choice";
+      readonly description: string;
+    }
+  | {
+      /** A measured value in the unit its kind always has: s, °C, m/s, litres, 0 to 1, or degrees clockwise from north. */
+      readonly kind: "duration" | "temperature" | "speed" | "volume" | "share" | "bearing";
+      readonly description: string;
+    }
+  | {
       /** How fast a replay plays, 1 as it was driven. */
       readonly kind: "playback-speed";
       readonly description: string;
@@ -44,7 +70,48 @@ function tractionControl(slot: number): StateField {
   return { kind: "setting", unit: null, decimals: 1, description: `Traction control ${slot}, as the car shows it` };
 }
 
+/** Every field with more than one value in it, for the checks: none is a value a key or a text can show as it is. */
+export const STRUCTURED_FIELDS: Readonly<Record<StructuredFieldPath, true>> = {
+  "race.gapAhead": true,
+  "race.gapBehind": true,
+  "fuel.usedPerLap": true,
+  "pit.lastStopTireTemperatures": true,
+};
+
 export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
+  "race.positionOverall": { kind: "count", description: "Live position among all cars" },
+  "race.positionClass": { kind: "count", description: "Live position in your class" },
+  "race.standingOverall": {
+    kind: "count",
+    description: "Where you stand among all cars: the grid before the start, live in the race, the result after it",
+  },
+  "race.standingClass": {
+    kind: "count",
+    description: "Where you stand in your class: the grid before the start, live in the race, the result after it",
+  },
+  "race.carsOverall": { kind: "count", description: "Cars entered" },
+  "race.carsClass": { kind: "count", description: "Cars entered in your class" },
+  "race.isMultiClass": { kind: "flag", description: "Whether more than one class is entered" },
+  "race.ratingChange": { kind: "change", description: "What your rating would change if the session ended now" },
+  "session.lap": { kind: "count", description: "The lap you are on" },
+  "session.lapsTotal": { kind: "count", description: "Laps in the session" },
+  "session.lapsRemaining": {
+    kind: "count",
+    description: "Laps left, the one under way included; in a race, until the leader finishes",
+  },
+  "session.timeRemaining": { kind: "duration", description: "Time left in the session" },
+  "session.endsOn": { kind: "choice", description: "What ends the session first, laps or time" },
+  "session.flag": { kind: "choice", description: "The most important flag shown to you" },
+  "session.incidentCount": { kind: "count", description: "Your own incidents" },
+  "session.trackWetness": { kind: "choice", description: "How wet the track is" },
+  "session.trackTemperature": { kind: "temperature", description: "Track temperature" },
+  "session.airTemperature": { kind: "temperature", description: "Air temperature" },
+  "session.windSpeed": { kind: "speed", description: "Wind speed" },
+  "session.windBearing": { kind: "bearing", description: "Where the wind blows from" },
+  "display.unitSystem": { kind: "choice", description: "The units you have the sim show, metric or imperial" },
+  "fuel.level": { kind: "volume", description: "Fuel in the tank" },
+  "fuel.levelShare": { kind: "share", description: "How full the tank is" },
+  "car.heading": { kind: "bearing", description: "Where your car's nose points" },
   "car.tractionControlOn": { kind: "flag", description: "Whether traction control is on" },
   "car.tractionControl1": tractionControl(1),
   "car.tractionControl2": tractionControl(2),

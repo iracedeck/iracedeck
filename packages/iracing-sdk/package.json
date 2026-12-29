@@ -20,6 +20,7 @@
     "dist"
   ],
   "dependencies": {
+    "@iracedeck/app-constants": "workspace:*",
     "@iracedeck/iracing-native": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/race-model": "workspace:*",

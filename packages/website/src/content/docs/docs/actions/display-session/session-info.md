@@ -15,7 +15,7 @@ Select the mode from the **Mode** dropdown in the Property Inspector.
 
 ### Incidents
 
-Show the live incident count. The icon flashes red when a new incident is received so you notice it even if you weren't looking.
+Show the live incident count. The icon flashes red when a new incident is received so you notice it even if you weren't looking. While you watch a replay the key shows `--`, because iRacing doesn't report your count then.
 
 #### Details
 
@@ -35,7 +35,7 @@ Whether pressing the key has the Race Engineer read the value out. Defaults to *
 
 ### Time / Laps Remaining
 
-Show how much of the session is left, in whichever form actually ends it. In a timed session that's the clock, counting down under the title `TIME LEFT`. In a session counted in laps it's the number of laps to go, under `LAPS LEFT` — in a race that's the count the checkered flag follows, so it steps down as the leader crosses the line and reads the same for you as for anyone else in the field, lapped cars included. A race can carry a lap limit and a time limit at once; the key then shows whichever of the two will end it first, and switches over if that changes as the race runs. A session with neither limit — an open practice, say — shows `UNLIM`.
+Show how much of the session is left, in whichever form actually ends it. In a timed session that's the clock, counting down under the title `TIME LEFT`. In a session counted in laps it's the number of laps to go, under `LAPS LEFT` — in a race that's the count the checkered flag follows, so it steps down as the leader crosses the line and reads the same for you as for anyone else in the field, lapped cars included. A race can carry a lap limit and a time limit at once; the key then shows whichever of the two will end it first, and switches over if that changes as the race runs. Until the leader has finished their first racing lap there's no pace to compare the two by, so it shows the laps. After that the Race Engineer's calls for the laps and the time to go pick the limit the same way. A session with neither limit — an open practice, say — shows `UNLIM`.
 
 #### Details
 
@@ -75,7 +75,7 @@ Whether pressing the key has the Race Engineer read the value out. Defaults to *
 
 ### Position
 
-Display your current race position — either within your own car class (the default) or overall across the whole field. Optionally shows the field size (e.g., `P3/24`) by enabling the **Show Total** setting. Through the grid, formation, and parade lap — and the run down to the green — it shows your qualifying grid position, then switches to the live running order once you cross the start/finish line to begin racing. Once you take the checkered flag it shows your official finishing position and holds it for the rest of the session, through the cool-down lap and the drive into the pits.
+Display your current race position — either within your own car class (the default) or overall across the whole field. Optionally shows the field size (e.g., `P3/24`) by enabling the **Show Total** setting. Through the grid, formation, and parade lap — and the run down to the green — it shows your qualifying grid position, then switches to the live running order once you cross the start/finish line to begin racing. While you race it is the same live position the Race Engineer calls out, in the pits too: drive into the pit lane and the key drops as cars pass you, without waiting for the next lap. Outside a race it shows iRacing's own standings. The key shows no number (`P-`) when you have no position, for example before you have set a time in qualifying. Once you take the checkered flag it shows your official finishing position and holds it for the rest of the session, through the cool-down lap and the drive into the pits.
 
 #### Details
 
