@@ -58,7 +58,8 @@ function injectStyle(): void {
       padding: 0 4px; flex-shrink: 0; line-height: ${SDPI_THEME.height};
     }
     ird-autocomplete .ird-ac-arrow {
-      color: ${SDPI_THEME.text}; font-size: 10px; padding: 0 6px; flex-shrink: 0; pointer-events: none;
+      color: ${SDPI_THEME.text}; font-size: 10px; padding: 0 6px; flex-shrink: 0; cursor: default;
+      line-height: ${SDPI_THEME.height};
     }
     ird-autocomplete .ird-ac-panel {
       position: fixed; z-index: 1001; box-sizing: border-box; overflow-y: auto;
@@ -329,6 +330,21 @@ class AutocompleteInput extends HTMLElement {
       event.preventDefault();
       event.stopPropagation();
       this.clear();
+    });
+
+    // Like a dropdown's own arrow: opens the list, and closes it again.
+    this.arrow!.addEventListener("mousedown", (event) => event.preventDefault());
+    this.arrow!.addEventListener("click", () => {
+      if (this.isShowing()) {
+        this.cancel();
+
+        return;
+      }
+
+      input.focus();
+
+      // Focusing opens the list; a field that already had the focus is not told.
+      if (!this.isShowing()) this.startBrowsing();
     });
 
     // Keeps the focus in the field, on the scrollbar and the headings too.

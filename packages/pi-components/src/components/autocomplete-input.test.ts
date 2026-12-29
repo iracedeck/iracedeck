@@ -149,6 +149,18 @@ describe("ird-autocomplete, pick only", () => {
     expect(highlighted()).toBe("Marcus");
   });
 
+  it("opens and closes from the arrow, whether or not the field has the focus", () => {
+    const arrow = field.querySelector<HTMLElement>(".ird-ac-arrow")!;
+    arrow.click();
+    expect(isOpen()).toBe(true);
+    expect(document.activeElement).toBe(input());
+    arrow.click();
+    expect(isOpen()).toBe(false);
+    arrow.click();
+    expect(isOpen()).toBe(true);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
   it("picks a clicked row", () => {
     input().focus();
     row("Adam").click();
