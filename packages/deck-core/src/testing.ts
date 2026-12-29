@@ -40,6 +40,10 @@
  * - The REAL `migrateLegacyActionToMode` and `migrationUpdate` (#1928), for an
  *   action test that mocks the barrel while the settings migration an action
  *   writes is what it tests. Both are on the main barrel for production too.
+ * - The REAL `createRoutedCommander` and the binding dispatcher's accessors
+ *   (#2141), for an action test that mocks the barrel while what its presses
+ *   send through a sim's own commander is what it tests. All are on the main
+ *   barrel too.
  *
  * Nothing here imports `vitest`, so deck-core's published code takes no test
  * dependency; the main barrel (`index.ts`) carries what production imports and
@@ -56,6 +60,7 @@ export {
   type ContextEventOrderPayload,
   type ContextEventOrderScenario,
 } from "./context-event-order-scenarios.js";
+export { _resetBindingDispatcher, getBindingDispatcher, initializeBindingDispatcher } from "./binding-dispatcher.js";
 export { CommonSettings } from "./common-settings.js";
 export { arrivalEventFields, ContextEventOrder } from "./context-event-order.js";
 export {
@@ -70,4 +75,5 @@ export { EffectiveSettingsChannel, type EffectiveSettingsReader } from "./effect
 export { IconUpdateThrottle } from "./icon-update-throttle.js";
 export { migrateLegacyActionToMode } from "./migrate-legacy-action.js";
 export { migrationUpdate } from "./migration-update.js";
+export { createRoutedCommander } from "./sim-commander.js";
 export { type StampExtraFault, stampSeed } from "./stamp-seed.js";

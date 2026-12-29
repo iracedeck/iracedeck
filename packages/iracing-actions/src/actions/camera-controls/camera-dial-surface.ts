@@ -109,6 +109,7 @@ import {
   NOOP_HOLD_PREVIEW,
   svgToDataUri,
 } from "@iracedeck/deck-core";
+import { CAR_CYCLE_BINDING_KEY_LIST } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import {
   getAllCarNumbers,
   getCameraGroupsFromSessionInfo,
@@ -117,10 +118,9 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import { walkCars } from "@iracedeck/race-model";
 import { z } from "zod";
 
-import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
-import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
@@ -1092,7 +1092,7 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       // number), so the detent lands on the car the side badge showed. Every
       // car the session has had is a target, departed ones included (#1281).
       const cars = getAllCarNumbers(this.host.getSessionInfo(), true, true);
-      const target = computeCarNumberTarget(camCarIdx, cars, direction, detents);
+      const target = walkCars(camCarIdx, cars, direction, detents);
 
       if (target) this.host.focusCarNumber(target.carNumberRaw, contextId);
 
@@ -1217,8 +1217,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       center,
       ...orientSides(
         clockwise,
-        computeCarNumberTarget(camCarIdx, cars, "previous")?.carNumber ?? null,
-        computeCarNumberTarget(camCarIdx, cars, "next")?.carNumber ?? null,
+        walkCars(camCarIdx, cars, "previous")?.carNumber ?? null,
+        walkCars(camCarIdx, cars, "next")?.carNumber ?? null,
       ),
     };
   }

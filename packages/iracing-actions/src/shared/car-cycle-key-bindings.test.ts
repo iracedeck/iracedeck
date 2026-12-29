@@ -1,12 +1,11 @@
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-
+/** iRacing's Next / Previous Car keys as both key-binding tables list them (#1277); the keys are `deck-iracing`'s. */
 import {
   CAR_CYCLE_BINDING_DEFAULTS,
   CAR_CYCLE_BINDING_KEY_LIST,
   CAR_CYCLE_BINDING_KEYS,
-  carCycleBindingKey,
-} from "./car-cycle-bindings.js";
+} from "@iracedeck/deck-iracing/car-cycle-bindings";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
 
 const KEY_BINDINGS_PATH = new URL("../actions/data/key-bindings.json", import.meta.url);
 
@@ -23,19 +22,7 @@ function carCycleRows(section: string): BindingRow[] {
   return (keyBindings()[section] ?? []).filter((row) => keys.has(row.setting));
 }
 
-describe("car-cycle-bindings (#1277)", () => {
-  it("keeps the persisted global setting keys", () => {
-    // Stored user settings: renaming either would silently drop a user's binding.
-    expect(CAR_CYCLE_BINDING_KEYS.next).toBe("replayControlNextCar");
-    expect(CAR_CYCLE_BINDING_KEYS.previous).toBe("replayControlPrevCar");
-    expect(CAR_CYCLE_BINDING_KEY_LIST).toEqual(["replayControlNextCar", "replayControlPrevCar"]);
-  });
-
-  it("maps next to Next Car and previous to Previous Car", () => {
-    expect(carCycleBindingKey("next")).toBe("replayControlNextCar");
-    expect(carCycleBindingKey("previous")).toBe("replayControlPrevCar");
-  });
-
+describe("the car-cycle keys in key-bindings.json (#1277)", () => {
   it("lists both keys under replayControl AND cameraControls in key-bindings.json", () => {
     // Both PIs render their own section; a key missing from one of them could
     // not be configured from that action's PI.

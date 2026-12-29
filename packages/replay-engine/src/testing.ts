@@ -9,6 +9,8 @@
  * source outside the engine imports (#1661), and names this entry as where it
  * goes when another package's tests need it.
  */
+export { currentReplaySpeed } from "./replay-speed-view.js";
+export { lastListedSessionNum } from "./green-flag-target.js";
 export { _configureReplayEngine } from "./replay-engine-env.js";
 export {
   _resetReplayCursor,

@@ -183,3 +183,6 @@ export {
   type VoicePackOfferVerdict,
   type VoicePackStatus,
 } from "./voice-pack-status.js";
+
+// How fast a replay plays: its text and the stored setting (issue #714)
+export { formatPlaybackSpeed, parsePlaybackSpeed } from "./playback-speed.js";

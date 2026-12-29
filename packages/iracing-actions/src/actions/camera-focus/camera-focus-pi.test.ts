@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { CAMERA_CATALOG_KEY, type CameraCatalogView, STANDARD_CAMERA_GROUP_OPTIONS } from "@iracedeck/app-constants";
 import { CAMERA_GROUP_NAME_MAX_LENGTH as RECORDED_NAME_MAX_LENGTH } from "@iracedeck/deck-iracing";
+import { MAX_SWITCH_POSITION } from "@iracedeck/deck-iracing/car-picks";
 import { partialsDir, piTemplatePlugin } from "@iracedeck/pi-components/build";
 import {
   CAMERA_GROUP_HELPERS,
@@ -12,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_SWITCH_POSITION } from "../../shared/car-picks.js";
 import { AUTO_GROUP_DEFAULT_GROUPS } from "../camera-controls/auto-group-pick.js";
 import { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode, storedDialMode } from "../camera-controls/camera-dial-default.js";
 import { DIAL_MODES } from "../camera-controls/camera-dial-surface.js";

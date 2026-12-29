@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SimRouteTable } from "./commander.js";
 import { SIM_INTENTS } from "./intents.js";
 import type { SimState } from "./state.js";
-import { goneSourceProblems, routeTableProblems, stateProblems } from "./testing.js";
+import { goneSourceProblems, replayState, routeTableProblems, simState, stateProblems } from "./testing.js";
 
 const table = Object.fromEntries(
   SIM_INTENTS.map((intent) => [intent, { method: "binding", binding: `key:${intent}` }]),
@@ -15,6 +15,7 @@ const car = {
   tractionControl3: null,
   tractionControl4: null,
 };
+const replay = replayState();
 const freeze = (state: unknown): SimState => Object.freeze(state) as SimState;
 
 describe("routeTableProblems", () => {
@@ -36,13 +37,13 @@ describe("routeTableProblems", () => {
 
 describe("stateProblems", () => {
   it("finds none in a whole, frozen state", () => {
-    expect(stateProblems(freeze({ car: Object.freeze(car) }))).toEqual([]);
+    expect(stateProblems(freeze({ car: Object.freeze(car), replay }))).toEqual([]);
   });
 
   it("names what is not frozen, missing, unknown or no value", () => {
     const { tractionControl4: _, ...rest } = { ...car, tractionControl2: Number.NaN, dcAbs: 1 };
 
-    expect(stateProblems({ car: rest } as unknown as SimState)).toEqual([
+    expect(stateProblems({ car: rest, replay } as unknown as SimState)).toEqual([
       "the state is not frozen",
       '"car" is not frozen',
       '"car.tractionControl2" is NaN, not a value or null',
@@ -54,11 +55,21 @@ describe("stateProblems", () => {
   it("looks into a list and an object, which the catalog has no entry for", () => {
     const wheels = [Object.freeze({ wear: 1 }), { wear: Number.NaN }];
 
-    expect(stateProblems(freeze({ car: Object.freeze({ ...car, wheels }) }))).toEqual([
+    expect(stateProblems(freeze({ car: Object.freeze({ ...car, wheels }), replay }))).toEqual([
       '"car.wheels" is not frozen',
       '"car.wheels.1" is not frozen',
       '"car.wheels.1.wear" is NaN, not a value or null',
     ]);
+  });
+});
+
+describe("simState", () => {
+  it("is whole and frozen, with only what a test names set", () => {
+    const state = simState({ replay: { speed: 0 } });
+
+    expect(stateProblems(state)).toEqual([]);
+    expect(state.replay).toEqual({ speed: 0, hasRace: null });
+    expect(state.car.tractionControl1).toBeNull();
   });
 });
 
@@ -67,7 +78,7 @@ describe("goneSourceProblems", () => {
 
   it("wants null, not the last state and not a throw", () => {
     expect(goneSourceProblems(source(() => null))).toEqual([]);
-    expect(goneSourceProblems(source(() => freeze({ car })))).toHaveLength(1);
+    expect(goneSourceProblems(source(() => freeze({ car, replay })))).toHaveLength(1);
     expect(
       goneSourceProblems(
         source(() => {

@@ -36,7 +36,7 @@ import tcSlot3IncreaseIconSvg from "@iracedeck/icons/setup-traction/tc-slot-3-in
 import tcSlot4DecreaseIconSvg from "@iracedeck/icons/setup-traction/tc-slot-4-decrease.svg";
 import tcSlot4IncreaseIconSvg from "@iracedeck/icons/setup-traction/tc-slot-4-increase.svg";
 import { getGlobalColors } from "@iracedeck/settings";
-import type { ModeCommands, SimIntent, SimState } from "@iracedeck/sim-contract";
+import type { ModeCommands, PlainIntent, SimState } from "@iracedeck/sim-contract";
 import z from "zod";
 
 import tcToggleTemplate from "../../../icons/setup-traction-tc-toggle.svg";
@@ -425,7 +425,7 @@ export class SetupTraction extends ConnectionStateAwareAction<SetupTractionSetti
   }
 
   /** Asks the sim for one press's worth of `intent`. */
-  private async send(intent: SimIntent, contextId: string): Promise<void> {
+  private async send(intent: PlainIntent, contextId: string): Promise<void> {
     await this.sendIntent(intent, { origin: { contextId } });
   }
 }

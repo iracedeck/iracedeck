@@ -2,7 +2,7 @@
  * How a sim carries out what the driver asks for (#714): its table of routes,
  * and the interface a button sends through.
  */
-import type { SimIntent } from "./intents.js";
+import type { IntentValues, PlainIntent, ReplayIntent, SimIntent, SteppedIntent } from "./intents.js";
 
 /**
  * How a sim carries out one intent:
@@ -26,10 +26,10 @@ export type SimRouteTable = Readonly<Record<SimIntent, IntentRoute>>;
  *
  * - `sent`: it went out.
  * - `waiting`: it goes out once something under way has finished.
- * - `ignored`: the sim's side chose not to send it, because of what is under way.
- * - `not-sent`: it could not go out: nothing bound, no sim, a refused send, or no longer wanted.
+ * - `not-sent`: nothing went out and nothing will: nothing bound, no sim, a refused send, no longer
+ *   wanted, or nothing to do beside what is under way.
  */
-export type SendOutcome = "sent" | "waiting" | "ignored" | "not-sent";
+export type SendOutcome = "sent" | "waiting" | "not-sent";
 
 /** Where a command came from. */
 export interface CommandOrigin {
@@ -39,6 +39,7 @@ export interface CommandOrigin {
   readonly isRepeat?: boolean;
 }
 
+/** Everything a sender may be handed. What a caller may pass for an intent is {@link SendOptionsFor}. */
 export interface SendOptions {
   readonly origin: CommandOrigin;
   /** `hold` keeps it down until {@link SimCommander.release} is called for the same key. `tap` by default. */
@@ -49,11 +50,49 @@ export interface SendOptions {
   readonly isStillWanted?: () => boolean;
 }
 
+/**
+ * {@link SendOptions} as `Intent` takes them, so that a caller can only ask
+ * for what every sim then does: its value, where it has one; `steps` only for
+ * a {@link SteppedIntent}; and no `isStillWanted` for a {@link ReplayIntent},
+ * which once asked for is carried out whether or not its key is still shown.
+ */
+export type SendOptionsFor<Intent extends SimIntent> = SendOptions &
+  ([Intent] extends [PlainIntent] ? unknown : { readonly value: IntentValues[Intent & keyof IntentValues] }) &
+  ([Intent] extends [SteppedIntent] ? unknown : { readonly steps?: undefined }) &
+  ([Extract<Intent, ReplayIntent>] extends [never] ? unknown : { readonly isStillWanted?: undefined });
+
+/** How far the commands of one key or dial have come. */
+export interface CommandProgress {
+  /** Whether one waits for something under way to finish. */
+  readonly isWaiting: boolean;
+  /**
+   * When the one the sim is carrying out now began, in ms, or `null` with
+   * none: a jump on its way, not a command that is done once it is sent.
+   * Another number is another command.
+   */
+  readonly underWaySince: number | null;
+}
+
+/** What a key or dial with nothing going on has. */
+export const NO_PROGRESS: CommandProgress = Object.freeze({ isWaiting: false, underWaySince: null });
+
+/** One change in how far the commands of a key or dial have come. */
+export interface ProgressChange {
+  readonly contextId: string;
+  readonly progress: CommandProgress;
+  /** Whether one was given up or turned away in this change, so that what the driver asked for did not happen. */
+  readonly hasFailed: boolean;
+}
+
 export interface SimCommander {
   /** How this sim carries the intent out. */
   routeOf(intent: SimIntent): IntentRoute;
   /** Never rejects: a failure is `not-sent`. */
-  send(intent: SimIntent, options: SendOptions): Promise<SendOutcome>;
+  send<Intent extends SimIntent>(intent: Intent, options: SendOptionsFor<Intent>): Promise<SendOutcome>;
   /** Ends whatever that key or dial holds. Nothing held is no error. */
   release(contextId: string): Promise<void>;
+  /** How far the commands of that key or dial have come: what follows a `send` that takes a while. */
+  progressOf(contextId: string): CommandProgress;
+  /** Calls `listener` after every change of it, for any key or dial. Returns what ends it. */
+  onProgress(listener: (change: ProgressChange) => void): () => void;
 }

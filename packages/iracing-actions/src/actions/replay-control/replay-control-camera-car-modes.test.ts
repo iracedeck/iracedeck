@@ -1,3 +1,4 @@
+import { carNumberStepTarget } from "@iracedeck/deck-iracing/car-picks";
 import { REPLAY_LIVE_EDGE_MAX_FRAMES, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ReplaySettledOutcome, requestCameraSwitch } from "@iracedeck/replay-engine";
 import {
@@ -8,7 +9,6 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { carNumberStepTarget } from "../../shared/car-picks.js";
 import {
   carNumberMode,
   carNumberNeighbours,
@@ -29,8 +29,8 @@ vi.mock("@iracedeck/replay-engine", async (importOriginal) => {
 });
 
 // The shared car-number step (#1806), real, with its calls recorded: Car # takes the keys' step.
-vi.mock("../../shared/car-picks.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+vi.mock("@iracedeck/deck-iracing/car-picks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@iracedeck/deck-iracing/car-picks")>();
 
   return { ...actual, carNumberStepTarget: vi.fn(actual.carNumberStepTarget) };
 });

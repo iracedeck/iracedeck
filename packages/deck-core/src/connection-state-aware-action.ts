@@ -15,7 +15,7 @@
  * per tick. Spec: docs/superpowers/specs/2026-11-02-issue-1599-disconnected-key-look.md
  */
 import { getGlobalSettings } from "@iracedeck/settings";
-import type { SendOptions, SendOutcome, SimIntent } from "@iracedeck/sim-contract";
+import type { SendOptionsFor, SendOutcome, SimIntent } from "@iracedeck/sim-contract";
 
 import { BaseAction } from "./base-action.js";
 import { getBindingDispatcher } from "./binding-dispatcher.js";
@@ -164,7 +164,10 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
    * Asks the sim for one thing (#714). How it is sent, a binding or a command
    * of the sim's own, is the sim's business. Never rejects.
    */
-  protected sendIntent(intent: SimIntent, options: SendOptions): Promise<SendOutcome> {
+  protected sendIntent<Intent extends SimIntent>(
+    intent: Intent,
+    options: SendOptionsFor<Intent>,
+  ): Promise<SendOutcome> {
     return getSimCommander().send(intent, options);
   }
 

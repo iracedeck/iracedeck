@@ -2261,6 +2261,54 @@ describe("SDKController pause state (#1759)", () => {
       expect(seen).toEqual([]);
     });
 
+    describe("a replay speed changed on a repeated tick (#2141)", () => {
+      const playing = (sessionTick: number, ReplayPlaySpeed: number, ReplayPlaySlowMotion = false): TelemetryData =>
+        tick(sessionTick, { IsReplayPlaying: true, ReplayPlaySpeed, ReplayPlaySlowMotion });
+
+      it("delivers a pause from iRacing's own bar once, though the clock stopped with it", () => {
+        const speeds: Array<number | undefined> = [];
+
+        connectLive();
+        poll(playing(4, 1));
+        controller.subscribe("speeds", (telemetry) => speeds.push(telemetry?.ReplayPlaySpeed));
+        speeds.length = 0;
+
+        poll(playing(4, 0), 10);
+
+        expect(speeds).toEqual([0]);
+      });
+
+      it("delivers slow motion turned on at the same raw speed", () => {
+        connectLive();
+        poll(playing(4, 1));
+        seen.length = 0;
+
+        poll(playing(4, 1, true), 10);
+
+        expect(seen).toEqual(["sub:4"]);
+      });
+
+      it("delivers it when a read off the poll saw the new speed first", () => {
+        connectLive();
+        poll(playing(4, 1));
+        seen.length = 0;
+
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(playing(4, 0));
+        controller.getCurrentTelemetry();
+        poll(playing(4, 0), 10);
+
+        expect(seen).toEqual(["sub:4"]);
+      });
+
+      it("control: in the live view a repeated tick stays deduped whatever its speed", () => {
+        connectLive();
+
+        poll({ ...live(3), ReplayPlaySpeed: 4 }, 10);
+
+        expect(seen).toEqual([]);
+      });
+    });
+
     describe("a read made off the poll in the garage (#1759 review)", () => {
       it("tells no pause when it took the first garage read and the clock then stands still: the next poll steps the view with it", () => {
         connectLive();

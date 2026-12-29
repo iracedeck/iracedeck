@@ -66,7 +66,6 @@ export { isRaceEngineerEnabled, isRadarEnabled, stopRaceEngineerPlayback } from 
 // The press sound player (#269): the `play` delegate `plugin-runtime`'s
 // registerActions hands deck-core's initPressSounds.
 export { PRESS_SOUND_CLIPS, playPressSound } from "./audio/press-sounds.js";
-export { CAR_CYCLE_BINDING_DEFAULTS } from "./shared/car-cycle-bindings.js";
 // The bundled-profile reader, for the Stream Deck plugin's automatic
 // session-kind profile switcher (#1111); the actions share the same one.
 export { availableProfilesForDevice } from "./shared/profile-entries.js";

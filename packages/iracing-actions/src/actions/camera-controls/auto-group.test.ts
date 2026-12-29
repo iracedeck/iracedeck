@@ -1,3 +1,15 @@
+import { createIracingCommander } from "@iracedeck/deck-iracing";
+import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
+import {
+  type CarPickReads,
+  noteCameraKeyTap,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "@iracedeck/deck-iracing/car-picks";
 import {
   CameraCommand,
   CameraFocusMode,
@@ -10,22 +22,12 @@ import {
 import type { ILogger } from "@iracedeck/logger";
 import type { CameraSwitchOptions } from "@iracedeck/replay-engine";
 import { resetEngine } from "@iracedeck/replay-engine/testing";
+import type { SendOptionsFor, SimIntent } from "@iracedeck/sim-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
-import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
-import {
-  type CarPickReads,
-  sendCarNumber,
-  sendCarNumberStep,
-  sendFocusOn,
-  sendMyCar,
-  sendSwitchByCarNumber,
-  sendSwitchByPosition,
-} from "../../shared/car-picks.js";
 import { focusOnFromDial } from "../replay-control/replay-control-camera-gestures.js";
+import { REPLAY_CONTROL_COMMANDS } from "../replay-control/replay-control-commands.js";
 import type { ReplayDialStepIo } from "../replay-control/replay-control-dial-mode.js";
-import { ReplayControl } from "../replay-control/replay-control.js";
 import type { AutoGroupPick } from "./auto-group-pick.js";
 import {
   _resetAutoGroup,
@@ -116,8 +118,9 @@ const { engine, fake, switchNum, switchPos, director } = vi.hoisted(() => {
   };
 });
 
-vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
+// The SDK accessors in their own module, where the action and the shared car picks both read them.
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   getController: () => fake.controller,
   getCommands: () => ({
     camera: fake.realCamera ?? {
@@ -1297,24 +1300,16 @@ describe("auto group under iRacing's director focus (#1656)", () => {
         ["focus-on-most-exciting", FocusAtExiting],
       ] as const;
 
-      /**
-       * A press of a Replay Control key, as the deck delivers it, reading the
-       * stand-in controller: `SimIRacingAction` reaches the SDK singleton by
-       * deck-iracing's own relative import, which this file's mock of the
-       * barrel cannot replace, so the instance's controller is set directly.
-       */
-      async function pressReplayControlKey(settings: Record<string, unknown>): Promise<void> {
-        const action = new ReplayControl();
-
-        Object.defineProperty(action, "sdkController", { value: fake.controller });
-        await action.onKeyDown({
-          action: { id: "rc-key", setTitle: vi.fn(), setImage: vi.fn() },
-          payload: { settings },
-        } as never);
+      /** What a Replay Control key's press asks of the sim, as the action sends it. */
+      function askAsKey<Intent extends SimIntent>(intent: Intent, value?: string): Promise<unknown> {
+        return createIracingCommander(logger).send(intent, {
+          origin: { contextId: "rc-key" },
+          value,
+        } as unknown as SendOptionsFor<Intent>);
       }
 
       it.each(FOCUS_MODES)("a Replay Control %s key press keeps the director", async (mode, focus) => {
-        await pressReplayControlKey({ mode });
+        await askAsKey(REPLAY_CONTROL_COMMANDS[mode].intent);
 
         // Through the engine's camera-switch waiter, as every camera key goes.
         expect(engine.requestCameraSwitch).toHaveBeenCalledOnce();
@@ -1370,7 +1365,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
 
       it("a Replay Control Switch by Car Number key in between ends it: the group switch keeps the car", async () => {
         camera.focusOnLeader(G.Nose, 0);
-        await pressReplayControlKey({ mode: "switch-by-car-number", carNumber: "106" });
+        await askAsKey("camera.carNumber", "106");
 
         expect(camera.focusModeInEffect()).toBeNull();
 

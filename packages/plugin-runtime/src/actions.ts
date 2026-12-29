@@ -87,7 +87,6 @@ export {
   applyRadarVolume,
   armFeatureGateSync,
   BINDING_SETTING_KEYS,
-  CAR_CYCLE_BINDING_DEFAULTS,
   isAudioPreviewKind,
   isRaceEngineerEnabled,
   isRadarEnabled,
@@ -100,6 +99,7 @@ export {
   stopRaceEngineerPlayback,
   syncFeatureGates,
 } from "@iracedeck/iracing-actions";
+export { CAR_CYCLE_BINDING_DEFAULTS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 
 /**
  * Every action all three plugins register, in registration order (#1349).

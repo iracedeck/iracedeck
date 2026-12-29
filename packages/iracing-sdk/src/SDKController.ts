@@ -122,6 +122,11 @@ export interface SDKControllerOptions {
   now?: () => number;
 }
 
+/** The replay speed a read shows, in a form two reads can be compared by. */
+function replaySpeedKey({ ReplayPlaySpeed, ReplayPlaySlowMotion }: TelemetryData): string {
+  return `${ReplayPlaySpeed} ${ReplayPlaySlowMotion}`;
+}
+
 export class SDKController implements SimContextBoundarySource, SimPauseSource {
   private readonly sdk: IRacingSDK;
   private readonly logger: ILogger;
@@ -168,11 +173,20 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * and skip notifying subscribers when the tick hasn't advanced, so each
    * real iRacing frame produces exactly one downstream notification, save a
    * read that crosses a replay boundary on a repeated tick, delivered once
-   * more so the subscribers see the view change (#1759). Reset
+   * more so the subscribers see the view change (#1759), and one that shows
+   * another replay speed on a repeated tick, delivered for the same reason
+   * (`lastToldSpeed`). Reset
    * to `-1` on disconnect / stop so the next connection's first frame
    * always notifies.
    */
   private lastSessionTick = -1;
+  /**
+   * The replay speed the last delivered read carried, as {@link replaySpeedKey}
+   * tells speeds apart (#2141). A replay paused from iRacing's own bar holds
+   * the clock still, so the read that shows the pause can repeat the tick
+   * delivered before it, and nothing after it would tell the subscribers.
+   */
+  private lastToldSpeed: string | null = null;
   /**
    * The one debounced replay state (#1324): whether a replay is on screen and
    * the frame it shows, held through the ~300 ms `IsReplayPlaying` blip after
@@ -433,6 +447,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     this.lastTemplateContext = null;
     this.templateContextDirty = true;
     this.lastSessionTick = -1;
+    this.lastToldSpeed = null;
     this.replayState.reset();
     this.lastSessionNum = null;
     this.lastInReplay = false;
@@ -496,6 +511,8 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
       const telemetry = this.sdk.getTelemetry();
 
       this.pendingOffPollRead = null;
+
+      if (connected && telemetry) this.lastToldSpeed = replaySpeedKey(telemetry);
 
       if (connected) held = telemetry ? this.stepFreshRead(telemetry, nowMs).held : this.stepPause(null, nowMs).held;
 
@@ -826,10 +843,19 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     // have been told "running", and an engine's resume (the radar's loop,
     // the spotter's timers) restarts from what the frozen sim showed unless
     // the translator, in this same synchronous run, publishes the leave and
-    // its teardown. Repeated ticks within one view stay deduped.
+    // its teardown.
+    //
+    // So does a read in a replay that shows another speed than the last one
+    // delivered (#2141): a pause from iRacing's own bar stops the clock, and
+    // the buttons would show the replay playing until it moved again. Any
+    // other repeated tick within one view stays deduped.
     const tick = telemetry.SessionTick;
+    const speed = replaySpeedKey(telemetry);
+    const changedSpeed = this.lastInReplay && speed !== this.lastToldSpeed;
 
-    if (tick !== undefined && tick === this.lastSessionTick && !crossedView) {
+    this.lastToldSpeed = speed;
+
+    if (tick !== undefined && tick === this.lastSessionTick && !crossedView && !changedSpeed) {
       if (!tookOffPoll) return steppedHeld;
 
       // Fan out before combining, as on the null poll's re-delivery.
