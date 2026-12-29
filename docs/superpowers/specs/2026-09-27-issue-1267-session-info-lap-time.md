@@ -61,30 +61,23 @@ The time is `last` or `best` from #1264's lap-time reader for the resolved car. 
 
 The display keeps thousandths, like iRacing's timing screens and the template variables, and since #1688 the voice reads the same thousandths. It sizes through the mode's existing text sizing and font-size setting. Legibility at the default size is judged in the manual test; if it fails, the fallback for the key is hundredths, not a new layout; the voice stays at the thousandth.
 
-### 3. The #466 event gains two kinds and a target
+### 3. The readout request gains one kind
+
+#2210 makes `TelemetryReadoutRequest` a union on `kind`, so this adds a member and leaves the others alone:
 
 ```typescript
-"telemetryReadout.requested": SimEvent<
-  "telemetryReadout.requested",
-  {
-    kind: "fuel-last-lap" | "fuel-average" | "track-temp" | "air-temp" | "last-lap" | "best-lap";
-    value: number | null;
-    unit: "liters" | "gallons" | "celsius" | "fahrenheit" | "seconds";
-    laps: number | null;
-    target: "self" | "car-ahead" | "car-behind" | "class-leader" | null;
+| {
+    kind: "last-lap" | "best-lap";
+    /** Unrounded; `null` with no lap time to give. */
+    seconds: number | null;
+    target: "self" | "car-ahead" | "car-behind" | "class-leader";
     targetFound: boolean;
   }
->;
 ```
 
-The shipped payload is the named `TelemetryReadoutRequest` in `packages/event-bus/src/event-catalog.ts`; this adds `last-lap` / `best-lap` to `TelemetryReadoutKind`, `seconds` to `TelemetryReadoutUnit`, and `target` / `targetFound` to the type.
-
-- For #466's four kinds, `target` is `null` and `targetFound` is `true`.
-- For a lap kind, `targetFound: false` is the "no car" case of decision 1, and `value` is then `null`.
+- `targetFound: false` is the "no car" case of decision 1, and `seconds` is then `null`. Below, a `null` value is `seconds: null`.
 - A role, not a car index, crosses the bus. That keeps the payload sim-agnostic and lets the contracts pick the intro from `kind` × `target`.
-- The value is captured at press time, and with no telemetry nothing is published (#466 decisions 1 and 2).
-
-This is an additive change to #466's catalog entry, which has shipped. The event-bus catalog is a published contract, so it is reviewed at that level.
+- The value is captured at press time, and with no sim nothing is published (#466 decisions 1 and 2).
 
 ### 4. Three contracts, and the lap-time pools reused
 
