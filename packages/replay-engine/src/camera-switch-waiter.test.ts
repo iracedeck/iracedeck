@@ -257,7 +257,10 @@ describe("requestCameraSwitch", () => {
       await requestCameraSwitch(vi.fn(), options({ jumps: quiet(), origin: "key" }));
       expect(heard()).toEqual([]);
 
-      const send = vi.fn(() => expect(isCameraSwitchWaitingFor("key")).toBe(false));
+      let isWaitingAtSend: boolean | null = null;
+      const send = vi.fn(() => {
+        isWaitingAtSend = isCameraSwitchWaitingFor("key");
+      });
       const request = requestCameraSwitch(send, options({ jumps: jump.jumps, origin: "key" }));
 
       expect(isCameraSwitchWaitingFor("key")).toBe(true);
@@ -266,6 +269,7 @@ describe("requestCameraSwitch", () => {
       await request;
 
       expect(send).toHaveBeenCalledTimes(1);
+      expect(isWaitingAtSend).toBe(false);
       expect(heard()).toEqual([began("key"), ended("key")]);
     });
 
