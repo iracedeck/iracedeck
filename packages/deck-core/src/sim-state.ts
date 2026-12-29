@@ -30,13 +30,21 @@ interface Subscription {
 export function initializeSimState(installed: SimStateSource): void {
   if (source) throw new Error("Sim state already initialized. initializeSimState() should only be called once.");
 
-  removeNamespace = registerTemplateNamespace(IRD_NAMESPACE, {
-    context: irdTemplateContext(getSimState),
-    onChange: onSimStateChange,
-    fedBySim: true,
-    anyCase: true,
-  });
+  // Set first: registering refreshes the texts on screen, and they read it.
   source = installed;
+
+  try {
+    removeNamespace = registerTemplateNamespace(IRD_NAMESPACE, {
+      context: irdTemplateContext(getSimState),
+      onChange: onSimStateChange,
+      fedBySim: true,
+      anyCase: true,
+    });
+  } catch (error) {
+    source = null;
+
+    throw error;
+  }
 
   for (const subscription of pending) subscription.end = installed.subscribe(subscription.listener);
 

@@ -1,7 +1,9 @@
 import { createFakeStateSource, simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { subscribeTemplateRefresh, unsubscribeTemplateRefresh } from "./sim-connection.js";
 import { _resetSimState, getSimState, initializeSimState, onSimStateChange } from "./sim-state.js";
+import { _resetTemplateNamespaces, registerTemplateNamespace } from "./template-namespace-registry.js";
 
 afterEach(() => _resetSimState());
 
@@ -55,5 +57,28 @@ describe("the installed sim state", () => {
     source.set(null);
 
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("is there for the text on screen that its installing refreshes", () => {
+    const state = simState();
+    const seen: unknown[] = [];
+
+    subscribeTemplateRefresh("title", () => seen.push(getSimState()));
+    initializeSimState(createFakeStateSource(state));
+    unsubscribeTemplateRefresh("title");
+
+    expect(seen).toEqual([state]);
+  });
+
+  it("is not installed when its template names are taken, so it can be again", () => {
+    registerTemplateNamespace("ird", { context: { display: () => undefined, raw: () => ({ found: false }) } });
+
+    expect(() => initializeSimState(createFakeStateSource(simState()))).toThrow("ird");
+    expect(getSimState()).toBeNull();
+
+    _resetTemplateNamespaces();
+    initializeSimState(createFakeStateSource(simState()));
+
+    expect(getSimState()).not.toBeNull();
   });
 });
