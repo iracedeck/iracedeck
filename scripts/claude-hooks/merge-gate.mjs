@@ -114,6 +114,8 @@ export const MERGE_GATE_JOB = "Judge the review";
 export const MERGE_GATE_SIGNAL = "Signal the merge gate";
 /** The commit status `scripts/fix-evidence.mjs` records a run of the CodeRabbit CLI in (#2213). */
 export const LOCAL_REVIEW = "CodeRabbit CLI";
+/** The commit status it records the fix judge's answer in (#2213). */
+export const FIX_JUDGE = "Fix judge";
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
 /** What this gate never waits for: it judges the same itself, and a job that failed once stays red beside a later pass. */
@@ -641,8 +643,9 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
 /**
  * Why the fix after the reviewed commit needs a CodeRabbit review of its own,
  * or `null` where an approval by command is enough (#2213): the PR changes no
- * file on the always-reviewed list, the fix is small, and the CodeRabbit CLI
- * found nothing at this head. A read that fails is a no. That the review's
+ * file on the always-reviewed list, the fix is small, the CodeRabbit CLI found
+ * nothing at this head and, unless the fix is all text, the fix judge called it
+ * simple. A read that fails is a no. That the review's
  * findings were fixed or declined through the judge is the author's duty.
  */
 function needsReviewAgain(pr, reviewed, ctx, dir) {
@@ -656,11 +659,17 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
   if (fix.conflicted.length) return `the reviewed change conflicts with the base in ${names(fix.conflicted)}`;
   if (fix.binary.length) return `the fix changes a binary file (${names(fix.binary)})`;
   if (fix.lines > SMALL_FIX_LINES) return `the fix is ${fix.lines} lines, more than ${SMALL_FIX_LINES}`;
-  const found = ctx.localReview?.(repoOfUrl(pr.url), head, dir);
-  if (found === undefined) return `the \`${LOCAL_REVIEW}\` status on the head could not be read`;
-  if (found === null)
-    return `the head has no \`${LOCAL_REVIEW}\` status: run \`node scripts/fix-evidence.mjs ${pr.number}\`, then ask \`@coderabbitai approve\` again`;
-  return /^0 findings\b/.test(found) ? null : `the CodeRabbit CLI reported ${found}`;
+  /** Why the newest `context` status does not show `wanted`, or `null`. */
+  const lacks = (context, wanted, how) => {
+    const said = ctx.fixEvidence?.(repoOfUrl(pr.url), head, context, dir);
+    if (said === undefined) return `the \`${context}\` status on the head could not be read`;
+    if (said === null) return `the head has no \`${context}\` status: ${how}, then ask \`@coderabbitai approve\` again`;
+    return wanted.test(said) ? null : `the \`${context}\` status on the head says "${said}"`;
+  };
+  const found = lacks(LOCAL_REVIEW, /^0 findings\b/, `run \`node scripts/fix-evidence.mjs ${pr.number}\``);
+  // Text runs nothing, so there is no behaviour for the judge to weigh.
+  if (found || fix.files.every((f) => /\.mdx?$/.test(f))) return found;
+  return lacks(FIX_JUDGE, /^simple\b/, "let the fix judge of the `review-process` skill read the fix");
 }
 
 /**

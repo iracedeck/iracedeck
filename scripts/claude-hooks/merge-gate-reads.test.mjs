@@ -152,7 +152,13 @@ describe("replayRebase", { timeout: 20_000 }, () => {
         { name: "merged", branch: "merged", parents: [heads.fixed, m1], files: { ...REBASED_FILES, ...FIXED } },
       ]);
       for (const head of [heads.fixed, heads.rebased, merged])
-        expect(size(reviewed, head, m1)).toEqual({ ok: true, lines: 1, binary: [], conflicted: [] });
+        expect(size(reviewed, head, m1)).toEqual({
+          ok: true,
+          files: [expect.any(String)],
+          lines: 1,
+          binary: [],
+          conflicted: [],
+        });
     });
 
     it("counts added and removed lines over every file, and nothing for commits that cancel out", () => {

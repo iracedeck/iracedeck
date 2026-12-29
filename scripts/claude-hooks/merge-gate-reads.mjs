@@ -155,8 +155,8 @@ function startReplay({ reviewed, head, base, dir }) {
 }
 
 /**
- * How much of `head` CodeRabbit has not read (#2213): `{ ok: true, lines,
- * binary, conflicted }`, or `{ ok: false, reason }`. The reviewed change is
+ * How much of `head` CodeRabbit has not read (#2213): `{ ok: true, files,
+ * lines, binary, conflicted }`, or `{ ok: false, reason }`. The reviewed change is
  * re-applied onto the head's base, as {@link replayRebase} does, and the fix is
  * what the head has beyond that tree, so neither a rebase nor a merge of the
  * base counts and commits that cancel out count for nothing. `lines` adds up
@@ -186,14 +186,16 @@ export function fixSize({ reviewed, head, base, dir }) {
   );
   if (!diff.ok) return fail("git could not compare the replayed tree with the head's");
   let lines = 0;
+  const files = [];
   const binary = [];
   for (const entry of diff.out.split("\0").filter(Boolean)) {
     const [, added, removed, file] = /^(\d+|-)\t(\d+|-)\t([^]+)$/.exec(entry) ?? [];
     if (file === undefined) return fail("git's count of the fix's lines could not be read");
+    files.push(file);
     if (added === "-" || removed === "-") binary.push(file);
     else lines += Number(added) + Number(removed);
   }
-  return { ok: true, lines, binary, conflicted };
+  return { ok: true, files, lines, binary, conflicted };
 }
 
 /**

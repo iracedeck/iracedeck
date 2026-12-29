@@ -8,7 +8,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
-import { LOCAL_REVIEW, MERGE_GATE_CHECK, reviewDecision } from "./merge-gate.mjs";
+import { MERGE_GATE_CHECK, reviewDecision } from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -131,12 +131,12 @@ function newestStatus(read, repo, head, context) {
 }
 
 /**
- * What the newest `CodeRabbit CLI` status on `head` says (#2213), as
+ * What the newest status named `context` on `head` says (#2213), as
  * `scripts/fix-evidence.mjs` wrote it: its description, `null` where there is
  * none or its run did not finish, `undefined` where it could not be read.
  */
-export function localReview(read, repo, head) {
-  const status = newestStatus(read, repo, head, LOCAL_REVIEW);
+export function fixEvidence(read, repo, head, context) {
+  const status = newestStatus(read, repo, head, context);
   return status && (status.state === "success" ? String(status.description ?? "") : null);
 }
 
