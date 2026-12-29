@@ -504,8 +504,8 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   };
 }
 
-/** A closing-car shortcut (#2064): heard in a race only, on track at racing speed. */
-function closingCar(shortcut: BusEventShortcut): BusEventShortcut {
+/** A closing-car (#2064) or briefing (#1117) shortcut: heard in a race only, on track at racing speed. */
+function raceOnlyAtRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   return atRacingSpeed({
     ...shortcut,
     description: `${shortcut.description} Apply the "race", "race-oval" or "race-multi-class" session preset first, with the mock SDK CONNECTED.`,
@@ -5631,12 +5631,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // `classNeighbor.offered` directly (issue #1117): when a neighbor has settled
   // is `race-model`'s, tested there. The server raises `lapsCompleted` on each
   // publish, so every press is due.
-  atRacingSpeed({
+  raceOnlyAtRacingSpeed({
     id: "briefing-ahead",
     category: "Briefing",
     label: "Car ahead, closing",
     description:
-      '"Car ahead, the gap is two point four seconds. We\'re catching them. B license, safety rating three point two. iRating one point five K." Press again after thirty seconds: only the gap and the trend, since the ratings are said once. Inside thirty seconds a second press is silent, because the gap was just told.',
+      '"We\'re catching the car ahead. The gap is two point four seconds. B license, safety rating three point two. iRating one point five K." Press again after thirty seconds: only the gap and the trend, since the ratings are said once. Inside thirty seconds a second press is silent, because the gap was just told.',
     event: "classNeighbor.offered",
     data: {
       side: "ahead",
@@ -5645,16 +5645,17 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       lapsCompleted: 5,
       driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
       driverFirstName: null,
+      approachId: null,
       gapSeconds: 2.4,
       trend: "closing",
     },
   }),
-  atRacingSpeed({
+  raceOnlyAtRacingSpeed({
     id: "briefing-behind",
     category: "Briefing",
     label: "Car behind, pulling away",
     description:
-      '"Car behind, the gap is one point one seconds. We\'re pulling away. A license, safety rating four point nine. iRating four point four K." Press again after thirty seconds for the gap and the trend alone.',
+      '"We\'re pulling away from the car behind. The gap is one point one seconds. A license, safety rating four point nine. iRating four point four K." Press again after thirty seconds for the gap and the trend alone.',
     event: "classNeighbor.offered",
     data: {
       side: "behind",
@@ -5663,11 +5664,31 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       lapsCompleted: 5,
       driver: { licenseClass: "a", safetyRatingHundredths: 490, irating: 4400 },
       driverFirstName: null,
+      approachId: null,
       gapSeconds: 1.1,
       trend: "opening",
     },
   }),
-  atRacingSpeed({
+  raceOnlyAtRacingSpeed({
+    id: "briefing-behind-named",
+    category: "Briefing",
+    label: "Chris behind, closing",
+    description:
+      '"Chris is catching us. The gap is one point four seconds. C license, safety rating two point nine. iRating two point one K." A driver whose first name the voice has recorded. Silent for thirty seconds after another briefing on the car behind.',
+    event: "classNeighbor.offered",
+    data: {
+      side: "behind",
+      carIdx: 17,
+      reason: "lap",
+      lapsCompleted: 5,
+      driver: { licenseClass: "c", safetyRatingHundredths: 290, irating: 2100 },
+      driverFirstName: "Chris",
+      approachId: null,
+      gapSeconds: 1.4,
+      trend: "closing",
+    },
+  }),
+  raceOnlyAtRacingSpeed({
     id: "briefing-new-close",
     category: "Briefing",
     label: "New car ahead, close",
@@ -5681,6 +5702,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       lapsCompleted: 5,
       driver: { licenseClass: "d", safetyRatingHundredths: 240, irating: 900 },
       driverFirstName: null,
+      approachId: null,
       gapSeconds: 0.6,
       trend: null,
     },
@@ -5689,7 +5711,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // translator's, tested there. The server stamps a fresh `approachId` on each
   // publish, so every press is a new approach. The first two are the
   // issue's own examples, one per line; the others are about another class (#2064).
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-readout",
     category: "Closing Car",
     label: "B license, 3.10, behind",
@@ -5707,7 +5729,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-careful",
     category: "Closing Car",
     label: "A license, 1.60, behind",
@@ -5725,7 +5747,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-slower-class",
     category: "Closing Car",
     label: "Slower class ahead, being caught",
@@ -5743,7 +5765,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-faster-class",
     category: "Closing Car",
     label: "Faster class ahead, being caught",
@@ -5760,7 +5782,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-slower-class-unrated",
     category: "Closing Car",
     label: "Slower class ahead, no rating",
@@ -5777,7 +5799,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-faster-class-unrated",
     category: "Closing Car",
     label: "Faster class ahead, no rating",
@@ -5795,7 +5817,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     },
   }),
   // Silent by class: on track at racing speed, so nothing else is what refuses it.
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-other-class-behind",
     category: "Closing Car",
     label: "Another class, behind: silent",
@@ -6764,19 +6786,19 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "p1",
     "Race start — P1 (pole)",
     1,
-    'Pole start. Engineer says "Time to race, <Name>. Starting from pole. Well done. <conditions>."',
+    'Pole start. Engineer says "Time to race. <Name>, we\'re starting from pole, well done. <conditions>."',
   ),
   raceStart(
     "p5",
     "Race start — P5",
     5,
-    'Composed position clause. Engineer says "Time to race, <Name>. Qualifying put us to P 5. <conditions>."',
+    'Composed position clause. Engineer says "Time to race. <Name>, qualifying put us to P 5. <conditions>."',
   ),
   raceStart(
     "p30",
     "Race start — P30",
     30,
-    'Mid-pack composed clause. Engineer says "Time to race, <Name>. Qualifying put us to P 30. <conditions>."',
+    'Mid-pack composed clause. Engineer says "Time to race. <Name>, qualifying put us to P 30. <conditions>."',
   ),
   raceStart(
     "p65",
@@ -6794,7 +6816,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "conditions-unknown",
     "Race start — conditions unknown",
     5,
-    'iRacing has not reported the track wetness or the temperatures (issue #1284). The brief waits for them and, after 10 s, speaks without them: "Time to race, <Name>. Qualifying put us to P 5. Track conditions are still unknown."',
+    'iRacing has not reported the track wetness or the temperatures (issue #1284). The brief waits for them and, after 10 s, speaks without them: "Time to race. <Name>, qualifying put us to P 5. Track conditions are still unknown."',
     0,
     { trackTemp: null, airTemp: null, wetness: null },
   ),
@@ -6865,7 +6887,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Overtakes",
     label: "Lost — now P5",
     description:
-      "Player was passed and dropped from P4 to P5. Engineer says \"Come on, <name>. Don't give up positions like that. We're now in pee five.\"",
+      "Player was passed and dropped from P4 to P5. Engineer says \"Come on... <name>, don't give up positions like that. We're now in pee five.\"",
     event: "overtake.lost",
     data: {
       carIdx: 0,

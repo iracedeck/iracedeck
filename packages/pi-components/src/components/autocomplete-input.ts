@@ -53,6 +53,7 @@ function injectStyle(): void {
       border: none; outline: none; box-sizing: border-box; flex: 1; min-width: 0;
       text-overflow: ellipsis;
     }
+    ird-autocomplete .ird-ac-input:focus { box-shadow: inset 0 0 1px #969696; }
     ird-autocomplete .ird-ac-clear {
       background: none; border: none; color: #888; cursor: pointer; font-size: 14px;
       padding: 0 4px; flex-shrink: 0; line-height: ${SDPI_THEME.height};

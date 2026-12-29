@@ -69,6 +69,7 @@ describe("ird-name-select", () => {
     publishNames(["adam", "boss", "driver", "niklas"]);
     input().focus();
 
+    expect(Object.keys(listed())).toEqual(["Generic callouts", "Names"]);
     expect(listed()).toEqual({ "Generic callouts": ["Boss", "Driver"], Names: ["Adam", "Niklas"] });
   });
 

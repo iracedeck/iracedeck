@@ -1883,12 +1883,12 @@
       ]
     },
     "pit-crew.race-end": {
-      "comment": "The final result as the driver crosses the line after the checkered: the driver's name, then one line per result — we won, second place, the podium in third, or the race-is-over line with the position number for fourth or worse. The greeting is optional because names are a union across voices and the result reads whole without it; the position number is part of the last line and stays required. Deferred behind a same-lap best-lap readout rather than cutting it — the race is over either way.",
+      "comment": "The final result as the driver crosses the line after the checkered: the driver's name, then one line per result — we won, second place, the podium in third, or the race-is-over line with the position number for fourth or worse. The name is optional because names are a union across voices and the result reads whole without it; the position number is part of the last line and stays required. Deferred behind a same-lap best-lap readout rather than cutting it — the race is over either way.",
       "test": "Harness → Scenario Shortcuts → Race → Race over — P1 (we won!), or Race over — P2 (second place), Race over — P3 (podium) and Race over — P9 (mid-pack) for the other branches, Race over — multi-class P15 / class P1 for a class win. In-sim: take the checkered flag in a race and cross the line.",
       "sequence": [
         {
           "optional": [
-            "{{raceEnd.greeting}}"
+            "{{driver.name}}"
           ]
         },
         {
@@ -1996,12 +1996,13 @@
       ]
     },
     "pit-crew.overtake-lost": {
-      "comment": "The reaction to a lost place: \"Come on, <name>.\" in the driver's chosen name, then \"Don't give up positions like that.\" The opener is a complete sentence of its own and is optional — a voice without a clip for the chosen name skips it and the line still plays. A lost podium place always reacts; any other loss about one time in three.",
+      "comment": "The reaction to a lost place: \"Come on...\", the driver's chosen name, then \"try to defend more.\" The opener and the name are one optional clause — a voice without a clip for the chosen name skips both and the line still plays. A lost podium place always reacts; any other loss about one time in three.",
       "test": "Harness → Overtakes → Lost — now P5. In-sim: get passed in a race.",
       "sequence": [
         {
           "optional": [
-            "{{overtake.lost.comeOn}}"
+            "pool:position-overtake/come-on",
+            "{{driver.name}}"
           ]
         },
         "pool:position-overtake/dont-give-up-positions"
@@ -2047,12 +2048,13 @@
       ]
     },
     "pit-crew.race-start": {
-      "comment": "The grid brief a few seconds into a race session: the driver's name, the starting position (from pole, or qualifying put us to P N), the track and air temperatures, the track wetness, and a setup nudge when the loaded setup looks like a qualifying one. Every clause is optional because each is a whole clause the brief reads true without — a name, a position number or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else; the position branch is a case inside its clause so a pack can rephrase pole and composed apart. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned.",
+      "comment": "The grid brief a few seconds into a race session: \"Time to race.\", the driver's name, the starting position (from pole, or qualifying put us to P N), the track and air temperatures, the track wetness, and a setup nudge when the loaded setup looks like a qualifying one. The opener is said either way. Every clause after it is optional because each is a whole clause the brief reads true without — a name, a position number or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else; the position branch is a case inside its clause so a pack can rephrase pole and composed apart. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned.",
       "test": "Harness → Scenario Shortcuts → Race Start → Race start — P5, with the race session preset (Race start — P1 (pole), Race start — P65 (out of range) and Race start — no position for the other position branches; the setup nudge has no harness route — In-sim: load a setup whose name matches the qualifying pattern under Setup Warning Patterns). In-sim: sit through the transition into a race session; the brief comes a few seconds in, once iRacing reports the track conditions, and at most ten seconds in.",
       "sequence": [
+        "pool:race-start/time-to-race",
         {
           "optional": [
-            "{{raceStart.greeting}}"
+            "{{driver.name}}"
           ]
         },
         {
@@ -2195,12 +2197,13 @@
       ]
     },
     "pit-crew.session-start": {
-      "comment": "The brief a few seconds into a practice or qualifying session (a race takes the race-start brief instead): the driver's name, which session it is, the pit speed limit with its unit, the track and air temperatures, the track wetness, and — in qualifying only — a setup nudge when the loaded setup looks like a race one. The greeting, the pit-speed limit, both temperatures and the nudge are optional because each is a whole clause the brief reads true without: a name, a limit or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned. The session line is required — a brief that names no session is not a brief.",
+      "comment": "The brief a few seconds into a practice or qualifying session (a race takes the race-start brief instead): \"Ok,\" and the driver's name, which session it is, the pit speed limit with its unit, the track and air temperatures, the track wetness, and — in qualifying only — a setup nudge when the loaded setup looks like a race one. The greeting, the pit-speed limit, both temperatures and the nudge are optional because each is a whole clause the brief reads true without: a name (which takes \"Ok,\" with it), a limit or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned. The session line is required — a brief that names no session is not a brief.",
       "test": "Harness → Session Start → Fire Session Start, with Session type set to practice or qualifying (race is silent here — it is the race-start callout's); Fire as Fresh Connect covers the mid-session connect; set Track wetness to Unknown (or empty a temperature) to hear the brief go ahead without it after its ten-second wait. The setup nudge has no harness route — In-sim: in qualifying, load a setup whose name matches the race pattern under Setup Warning Patterns. In-sim: join a practice or qualifying session; the brief comes a few seconds after the session begins, once iRacing reports the track conditions and at most ten seconds in, in the garage or on track.",
       "sequence": [
         {
           "optional": [
-            "{{sessionStart.greeting}}"
+            "pool:session-start/ok",
+            "{{driver.name}}"
           ]
         },
         "{{sessionStart.sessionLine}}",
@@ -2268,23 +2271,115 @@
       ]
     },
     "pit-crew.briefing-ahead": {
-      "comment": "In a race, a briefing on the car one place ahead of you in your class, when it has just taken that place and then every few laps (three by default): which car, the driver's first name where the voice records it, the gap, which way it is moving, and the first time the license, the safety rating and the iRating, \"Car ahead, gap two point four seconds. Closing. B license, safety rating three point two. iRating one point five K.\". The gap is left out for a new car already within the gap alert threshold, and the trend while the gap is steady. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "comment": "In a race, a briefing on the car one place ahead of you in your class, when it has just taken that place and then every few laps (three by default): who it is and which way the gap moves, the gap, and the first time the license, the safety rating and the iRating, \"Chris ahead, two point four seconds. Closing. B license, safety rating three point two. iRating one point five K.\". The driver is called by first name where the voice records it and names are switched on, else it is the car. The gap and its direction are left out for a new car already within the gap alert threshold. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
       "test": "Harness → Briefing → Car ahead, closing; press it again after thirty seconds for the later, shorter line, and New car ahead, close for the line without a gap. In-sim: in a race, hold your place for a few laps with a car in your class ahead.",
       "sequence": [
-        "pool:driver-rating/car-ahead",
-        "@briefing-body"
+        {
+          "if": "briefing.hasName",
+          "then": [
+            "{{briefing.name}}",
+            {
+              "if": "briefing.isOpening",
+              "then": [
+                "pool:briefing/is-pulling-away"
+              ],
+              "else": [
+                "pool:briefing/is-ahead"
+              ]
+            },
+            "@briefing-gap",
+            {
+              "if": "briefing.isClosing",
+              "then": [
+                "pool:briefing/ahead-closing"
+              ]
+            }
+          ],
+          "else": [
+            {
+              "if": "briefing.hasGap",
+              "then": [
+                "{{briefing.gapSecond}}",
+                "{{briefing.gapTenths}}",
+                "pool:briefing/number-ahead",
+                {
+                  "if": "briefing.isClosing",
+                  "then": [
+                    "pool:briefing/ahead-closing"
+                  ]
+                },
+                {
+                  "if": "briefing.isOpening",
+                  "then": [
+                    "pool:briefing/ahead-opening"
+                  ]
+                }
+              ],
+              "else": [
+                "pool:driver-rating/car-ahead"
+              ]
+            }
+          ]
+        },
+        "@briefing-ratings"
       ]
     },
     "pit-crew.briefing-behind": {
-      "comment": "In a race, a briefing on the car one place behind you in your class, when it has just taken that place and then every few laps (three by default): which car, the driver's first name where the voice records it, the gap, which way it is moving, and the first time the license, the safety rating and the iRating. The gap is left out for a new car already within the gap alert threshold, and the trend while the gap is steady. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "comment": "In a race, a briefing on the car one place behind you in your class, when it has just taken that place and then every few laps (three by default): who it is and which way the gap moves, the gap, and the first time the license, the safety rating and the iRating, \"One point four behind. Closing. B license, safety rating three point two. iRating one point five K.\". The driver is called by first name where the voice records it and names are switched on, else it is the car. The gap and its direction are left out for a new car already within the gap alert threshold. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
       "test": "Harness → Briefing → Car behind, pulling away; press it again after thirty seconds for the later, shorter line. In-sim: in a race, hold your place for a few laps with a car in your class behind.",
       "sequence": [
-        "pool:driver-rating/car-behind",
-        "@briefing-body"
+        {
+          "if": "briefing.hasName",
+          "then": [
+            "{{briefing.name}}",
+            {
+              "if": "briefing.isClosing",
+              "then": [
+                "pool:briefing/is-catching"
+              ],
+              "else": [
+                "pool:briefing/is-behind"
+              ]
+            },
+            "@briefing-gap",
+            {
+              "if": "briefing.isOpening",
+              "then": [
+                "pool:briefing/behind-opening"
+              ]
+            }
+          ],
+          "else": [
+            {
+              "if": "briefing.hasGap",
+              "then": [
+                "{{briefing.gapSecond}}",
+                "{{briefing.gapTenths}}",
+                "pool:briefing/number-behind",
+                {
+                  "if": "briefing.isClosing",
+                  "then": [
+                    "pool:briefing/behind-closing"
+                  ]
+                },
+                {
+                  "if": "briefing.isOpening",
+                  "then": [
+                    "pool:briefing/behind-opening"
+                  ]
+                }
+              ],
+              "else": [
+                "pool:driver-rating/car-behind"
+              ]
+            }
+          ]
+        },
+        "@briefing-ratings"
       ]
     },
     "pit-crew.closing-car-readout": {
-      "comment": "In a race, the car directly ahead of or behind you on the road has come within four seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about thirty seconds away. A car of another class only counts ahead of you, while you are catching it. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
+      "comment": "In a race, the car directly ahead of or behind you on the road has come within four seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about thirty seconds away. A car of another class only counts ahead of you, while you are catching it. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
       "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within four seconds and stay there.",
       "sequence": [
         "@closing-car-identity",
@@ -2708,26 +2803,20 @@
         }
       ]
     },
-    "briefing-body": {
-      "comment": "What both briefing lines tell about the car, every part in an optional clause of its own, because any of them may have nothing to say. The gap is one clause, since its three vars resolve together or not at all. A line whose every clause is empty is not spoken.",
+    "briefing-gap": {
+      "comment": "The bare gap, after a driver's name. One optional clause, since the vars resolve together or not at all.",
       "sequence": [
         {
           "optional": [
-            "{{briefing.name}}"
-          ]
-        },
-        {
-          "optional": [
-            "{{briefing.gapIntro}}",
             "{{briefing.gapSecond}}",
             "{{briefing.gapDecimal}}"
           ]
-        },
-        {
-          "optional": [
-            "{{briefing.trend}}"
-          ]
-        },
+        }
+      ]
+    },
+    "briefing-ratings": {
+      "comment": "What both briefing lines end with, the first time a driver is briefed, every part in an optional clause of its own, because any of them may have nothing to say.",
+      "sequence": [
         {
           "optional": [
             "{{briefing.license}}"

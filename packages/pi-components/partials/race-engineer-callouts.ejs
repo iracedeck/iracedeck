@@ -68,7 +68,11 @@ var HEADING_EXTRAS = {
 		'<sdpi-item label="Briefing every (laps)">' +
 			'<ird-range-input setting="raceEngineerBriefingLaps" min="1" max="20" step="1" default="3" global showlabels></ird-range-input>' +
 		'</sdpi-item>' +
-		'<div class="ird-supporting-text">How many laps pass before the engineer tells you about the same car again. A car that has just taken the place ahead of or behind you is told about once it has stayed there for a few seconds.</div>',
+		'<div class="ird-supporting-text">How many laps pass before the engineer tells you about the same car again. A car that has just taken the place ahead of or behind you is told about once it has stayed there for a few seconds.</div>' +
+		'<sdpi-item label="Use driver names">' +
+			'<sdpi-checkbox setting="raceEngineerBriefingUseNames" label="Call drivers by first name" global default="true"></sdpi-checkbox>' +
+		'</sdpi-item>' +
+		'<div class="ird-supporting-text">On: &quot;Chris is catching us.&quot; when the voice has the name recorded. Off, or for any other name: &quot;Car behind is catching us.&quot;</div>',
 	'spotter':
 		'<sdpi-item label="Reminder interval (s)">' +
 			'<ird-range-input setting="spotterStillThereSeconds" min="1" max="10" step="1" default="3" global showlabels></ird-range-input>' +

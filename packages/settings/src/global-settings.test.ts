@@ -609,6 +609,14 @@ describe("briefing settings (issue #1117)", () => {
     expect(read(0)).toBe(3);
     expect(read(21)).toBe(3);
   });
+
+  it("uses driver names by default, and reads the checkbox as a boolean or a string", () => {
+    const readNames = (value: unknown): unknown =>
+      GlobalSettingsSchema.parse({ raceEngineerBriefingUseNames: value }).raceEngineerBriefingUseNames;
+
+    expect([undefined, true, "true", 7].map(readNames)).toEqual([true, true, true, true]);
+    expect([false, "false"].map(readNames)).toEqual([false, false]);
+  });
 });
 
 describe("faster class approaching settings (issue #1119)", () => {

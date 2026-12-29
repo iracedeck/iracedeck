@@ -25,8 +25,8 @@ import type { DriverRating, IEventBus, SimEventName, SimEventOf } from "@iracede
 
 /** The facts there are, each with what is kept of the words said. */
 export type CarFacts = {
-  /** The license together with the safety rating, which no line says apart. */
-  license: Pick<DriverRating, "licenseClass" | "safetyRatingHundredths">;
+  /** The license together with the safety rating, which no line says apart, and the approach they were said in. */
+  license: Pick<DriverRating, "licenseClass" | "safetyRatingHundredths"> & { approachId: number | null };
   irating: number;
   /** The gap to the player in seconds, as spoken. */
   gap: number;

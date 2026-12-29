@@ -145,6 +145,11 @@ function presetFor(id: string): string {
   return requiresOf(id)?.includes("multi-class-roster") ? "race-multi-class" : "race";
 }
 
+/** A closing-car (#2064) or briefing (#1117) shortcut, whose line is heard in a race only. */
+function isRaceOnly(id: string): boolean {
+  return id.startsWith("closing-car-") || id.startsWith("briefing-");
+}
+
 describe("checkShortcutPreconditions", () => {
   it("refuses a caution shortcut when no session info is applied", () => {
     // The failure this exists to replace: the sequence runs, the flag lines
@@ -233,7 +238,7 @@ describe("checkShortcutPreconditions", () => {
     // telemetry, which a disconnected translator never receives: the line
     // would be refused by its own gate while the button looked as if it ran.
     // A session preset does not help, so this holds with one applied.
-    expect(GATED_SHORTCUT_IDS).toHaveLength(24);
+    expect(GATED_SHORTCUT_IDS).toHaveLength(25);
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), {
@@ -251,22 +256,22 @@ describe("checkShortcutPreconditions", () => {
     }
   });
 
-  it("permits an overtake or gap shortcut once the mock SDK is connected, with no session preset but for the two retirement ones (#1874)", () => {
+  it("permits an overtake or gap shortcut once the mock SDK is connected, with no session preset but for the retirement and race-only ones (#1874)", () => {
     const retirement = ["overtake-gained-retirement", "overtake-gained-class-retirement"];
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(null));
 
-      expect(refusal === null, `"${id}": ${refusal}`).toBe(!retirement.includes(id) && !id.startsWith("closing-car-"));
+      expect(refusal === null, `"${id}": ${refusal}`).toBe(!retirement.includes(id) && !isRaceOnly(id));
     }
   });
 
-  it("refuses a closing-car shortcut outside a race, where its line is silent (#2064)", () => {
-    const closing = GATED_SHORTCUT_IDS.filter((id) => id.startsWith("closing-car-"));
+  it("refuses a closing-car or briefing shortcut outside a race, where its line is silent (#2064, #1117)", () => {
+    const raceOnly = GATED_SHORTCUT_IDS.filter(isRaceOnly);
 
-    expect(closing).toHaveLength(7);
+    expect(raceOnly).toHaveLength(11);
 
-    for (const id of closing) {
+    for (const id of raceOnly) {
       for (const preset of ["practice", "qualifying"]) {
         const refusal = checkShortcutPreconditions(requiresOf(id), connectedWith(readSessionPreset(preset)));
 

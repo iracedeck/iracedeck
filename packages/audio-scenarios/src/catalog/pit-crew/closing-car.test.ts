@@ -34,7 +34,7 @@ import {
 } from "./closing-car.js";
 import { FASTER_CLASS_CONTRACTS } from "./faster-class.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
-import { _resetSaidAboutCars, lastSaid } from "./said-about-car.js";
+import { _resetSaidAboutCars, lastSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
 
 const VOICE = "luca";
 
@@ -668,8 +668,42 @@ describe("the closing-car lines", () => {
     });
   });
 
+  describe("a driver whose ratings the briefing has told (issue #1117)", () => {
+    const BRIEFING = { event: "classNeighbor.offered", timestamp: 0, telemetry: null, data: {} } as never;
+    const brief = (safetyRatingHundredths = 310, approachId: number | null = 3): void =>
+      recordSaid(BRIEFING, 7, { license: { licenseClass: "b", safetyRatingHundredths, approachId } }, Date.now());
+
+    it("is not read out in the same approach, and is in the next", () => {
+      brief();
+      expect(say(offer())).toEqual([]);
+      expect(say(offer({ carIdx: 8, approachId: 5 }))).not.toEqual([]);
+      expect(say(offer({ approachId: 4 }))).not.toEqual([]);
+    });
+
+    it("is not read out when the briefing came while the line waited", () => {
+      fire("test.blocker");
+      publish(offer());
+      brief();
+      expect(heard()).toEqual(["test/blocker"]);
+    });
+
+    it("is still warned about below 1.95", () => {
+      brief(194);
+      expect(say(offer({ driver: rating({ safetyRatingHundredths: 194 }) }))).toContain("closing-car/careful");
+    });
+
+    it("is read out when the briefing went unheard, or its car was not followed", () => {
+      brief();
+      takeBackSaid(BRIEFING);
+      expect(say(offer())).not.toEqual([]);
+
+      brief(310, null);
+      expect(say(offer({ approachId: 4 }))).not.toEqual([]);
+    });
+  });
+
   describe("the shared record of what was said (issue #2110)", () => {
-    const LICENSE = { licenseClass: "b", safetyRatingHundredths: 310 };
+    const LICENSE = { licenseClass: "b", safetyRatingHundredths: 310, approachId: 3 };
 
     it("gets the ratings as the line takes the radio, not while it waits", () => {
       fire("test.blocker");

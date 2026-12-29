@@ -161,12 +161,20 @@ export const PLUGIN_PLAYED_CLIPS = Object.freeze([
   },
 ]);
 
+/** How many aliases the `names` row spells out. */
+const SHOWN_ALIASES = 3;
+
+/** Where the whole alias list is, as the reference names it. */
+const DRIVER_NAME_ALIASES_FILE = "packages/callout-script/src/driver-name-aliases.ts";
+
 /**
  * The `names` row's `playedBy` for an alias map (alias → canonical), saying
  * the three things an author must know (spec #1580, decision 1): the names a
  * pack ships plus every alias whose canonical it ships are the names its
- * users can be called by; which aliases there are; and that a voice which
- * records an alias spelling itself plays its own clips for it.
+ * users can be called by; what an alias is, by the first few and their count
+ * (there are far too many to list, #2178), with where the whole list is; and
+ * that a voice which records an alias spelling itself plays its own clips for
+ * it.
  *
  * @param {Readonly<Record<string, string>>} aliases - alias slug → canonical slug
  * @returns {string}
@@ -182,11 +190,14 @@ function namesPlayedBy(aliases) {
     return `${opening} The names a pack ships are the names its users can be called by; the group is optional.`;
   }
 
-  const list = pairs.length === 1 ? pairs[0] : `${pairs.slice(0, -1).join(", ")} and ${pairs[pairs.length - 1]}`;
+  const shown = pairs.slice(0, SHOWN_ALIASES);
+  const list = shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
+  const more =
+    pairs.length > shown.length ? ` (${pairs.length} spellings in all, listed in ${DRIVER_NAME_ALIASES_FILE})` : "";
 
   return (
     `${opening} The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: ` +
-    `${list}. A voice that records an alias spelling itself plays its own clips for it. The group is optional.`
+    `${list}${more}. A voice that records an alias spelling itself plays its own clips for it. The group is optional.`
   );
 }
 

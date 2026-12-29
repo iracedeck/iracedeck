@@ -56,6 +56,7 @@ describe("classNeighbor.offered through handleTick (issue #1117)", () => {
         lapsCompleted: 5,
         driver: { licenseClass: "b", safetyRatingHundredths: 321, irating: 1523 },
         driverFirstName: "Marco",
+        approachId: expect.any(Number),
         gapSeconds: expect.closeTo(3, 1),
         trend: null,
       },

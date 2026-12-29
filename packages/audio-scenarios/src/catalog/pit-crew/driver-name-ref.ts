@@ -1,6 +1,7 @@
 /**
  * The pool a driver-name var returns (issue #1580): the spelling the user
- * picked, resolved to the clip set the ACTIVE voice speaks it with.
+ * picked, resolved to the clip set the ACTIVE voice speaks it with; and the
+ * `driver.name` var the scripts say it by (#2178).
  *
  * A spelling is not always a slug the voice records: `geoff` is spoken as
  * `jeff` (`@iracedeck/callout-script`'s `DRIVER_NAME_ALIASES`), and a voice
@@ -20,6 +21,14 @@ import { type DriverNameGroup, resolveDriverNameSlug } from "@iracedeck/callout-
 import { poolRef } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 
+/**
+ * Resolver for the active driver name. The plugin wires it to
+ * `resolveActiveDriverName(driverNames, "driver")`: the user-picked name when
+ * valid, `"driver"` otherwise, or `null` only when no driver-name clips exist
+ * at all.
+ */
+export type DriverNameResolver = () => string | null;
+
 /** The group whose clips decide whether a voice records a name. */
 const NAMES_GROUP: DriverNameGroup = "names";
 
@@ -35,4 +44,20 @@ export function driverNameRef(
   spelling: string,
 ): string {
   return poolRef(group, resolveDriverNameSlug(spelling, engine.recordedBases(NAMES_GROUP)) ?? spelling);
+}
+
+/**
+ * Registers `driver.name` (#2178). Every line that calls the driver by name
+ * says it through this one var, so it belongs to no callout family. Runs
+ * before the contracts are defined.
+ */
+export function registerDriverNameVocabulary(
+  engine: Pick<IScenarioEngine, "defineVar" | "recordedBases">,
+  getDriverName: DriverNameResolver,
+): void {
+  engine.defineVar(
+    "driver.name",
+    () => driverNameRef(engine, NAMES_GROUP, getDriverName() || "driver"),
+    'The name the driver picked under Your Name, one clip per name from the names group (names/adam), or names/driver when none is picked. Record a name as it sounds at the start of a sentence ("Adam,") and put it first, or right after a short opener. A name the voice lacks resolves to nothing, so keep it optional, together with any opener that needs it.',
+  );
 }

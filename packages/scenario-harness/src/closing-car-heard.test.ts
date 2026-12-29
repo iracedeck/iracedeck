@@ -77,16 +77,19 @@ describe("how often a closing car is introduced (issue #2164)", () => {
     };
   }
 
-  it("is once at four seconds, not again within thirty, and again after thirty", () => {
+  it("is once while the car stays within thirty seconds, and again at four seconds after that", () => {
     boot("race", { ticking: false });
 
     const introductionsUntil = drive();
 
-    expect(introductionsUntil(4.5, 20)).toBe(0);
-    expect(introductionsUntil(3.5, 20)).toBe(1);
+    // The car is also the next one in class, so the briefing (#1117) tells its
+    // ratings first, and the closing car call leaves them out.
+    expect(introductionsUntil(4.5, 20)).toBe(1);
+    expect(introductionsUntil(3.5, 20)).toBe(0);
     expect(introductionsUntil(28, 10)).toBe(0);
     expect(introductionsUntil(1.5, 40)).toBe(0);
     expect(introductionsUntil(33, 10)).toBe(0);
+    expect(introductionsUntil(4.5, 20)).toBe(0);
     expect(introductionsUntil(3.5, 20)).toBe(1);
   });
 });

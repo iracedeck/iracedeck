@@ -23,6 +23,7 @@ describe("diffClassNeighbors", () => {
           readGap: () => ({ gapSeconds: 2, trend: null }),
           ratings: new Map(),
           readFirstName,
+          readApproachId: () => null,
         },
         emit,
       );

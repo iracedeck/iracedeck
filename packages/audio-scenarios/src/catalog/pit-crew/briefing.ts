@@ -20,6 +20,11 @@
  * since closer than that they can see it. A line left with nothing but "Car
  * ahead" is not spoken.
  *
+ * **Who it is about.** A driver whose first name the voice records is spoken of
+ * as a person, "Chris is catching us" (`briefing.hasName`), unless the driver
+ * has switched names off. "Car" goes with nobody, never with a name, and the
+ * name comes first, where its recording sounds right (Niklas, 2026-12-29).
+ *
  * **It is background talk.** Queueable, cuts nothing, and lighter than the other
  * background lines ({@link BRIEFING_WEIGHT}), since a line can take ten seconds
  * and a call that can't wait has to get past it. No `family`: that would let a gap call throw a briefing away, and
@@ -30,6 +35,7 @@
  * neighbor on that side and racing itself.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
+import { resolveOtherDriverNameSlug } from "@iracedeck/callout-script";
 import { BRIEFING_CALLOUTS, type CalloutIdOf } from "@iracedeck/callout-settings";
 import type { ClassNeighborOffered, DriverRating, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
 import type { RacingClassNeighbor, RacingClassNeighbors } from "@iracedeck/race-model";
@@ -94,6 +100,8 @@ export type BriefingDeps = CleanRacingDeps & {
   getSessionClass: () => SessionClass | null;
   /** How many laps pass between two briefings on the same car. */
   getBriefingLaps: () => number;
+  /** Whether a driver is spoken of by name where the voice records it. */
+  getBriefingUsesNames: () => boolean;
   /** The gap (s) under which a car that just became the neighbor needs no number. */
   getGapAlertThresholdSeconds: () => number;
 };
@@ -229,25 +237,28 @@ function hasNews(offer: ClassNeighborOffered, now: number, deps: BriefingDeps): 
   return isRatingToTell(offer, "license") || isRatingToTell(offer, "irating") || gapToTell(offer, now, deps) !== null;
 }
 
+/** Letters that are letters of their own rather than an accented one, so they have to be spelled out. */
+const LETTER_FOLDS: Readonly<Record<string, string>> = { ø: "o", ł: "l", đ: "d", ß: "ss", æ: "ae" };
+
 /** A first name as the name clips are filed: lower case, no accents. Null when it can't be one. */
 export function firstNameSlug(firstName: string | null): string | null {
-  const slug = (firstName ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const slug = (firstName ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[øłđßæ]/g, (letter) => LETTER_FOLDS[letter]);
 
   return /^[a-z]+$/.test(slug) ? slug : null;
 }
 
-const GAP_INTRO_VAR = "briefing.gapIntro";
 const GAP_SECOND_VAR = "briefing.gapSecond";
 const LICENSE_VAR = "briefing.license";
 const SAFETY_RATING_VAR = "briefing.safetyRating";
 const IRATING_VAR = "briefing.irating";
 
-const TREND_DRAWS = drawsOf(BRIEFING_GROUP, ["ahead-closing", "ahead-opening", "behind-closing", "behind-opening"]);
-const GAP_INTRO_DRAWS = drawsOf(BRIEFING_GROUP, ["gap-is"]);
-
 /** Registers what the briefing scripts may name. Runs before the contracts are defined. */
 export function registerBriefingVocabulary(
-  engine: Pick<IScenarioEngine, "defineVar" | "recordedBases">,
+  engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "recordedBases">,
   deps: BriefingDeps,
 ): void {
   const gapOf = (ctx: ScenarioContext): SpeakableGap | null => {
@@ -262,21 +273,48 @@ export function registerBriefingVocabulary(
     return offer !== null && isRatingToTell(offer, fact) ? offer.driver : null;
   };
 
+  /** The clips of the driver's first name; null when the voice records none, or when names are switched off. */
+  const nameRef = (ctx: ScenarioContext): string | null => {
+    const slug = deps.getBriefingUsesNames() ? firstNameSlug(offerOf(ctx)?.driverFirstName ?? null) : null;
+    const recorded = slug && resolveOtherDriverNameSlug(slug, engine.recordedBases("names"));
+
+    return recorded ? driverNameRef(engine, "names", recorded) : null;
+  };
+  /** Whether the line tells a gap that moves this way. */
+  const isGapMoving = (ctx: ScenarioContext, trend: RacingClassNeighbor["trend"]): boolean => {
+    const offer = offerOf(ctx);
+
+    return offer !== null && gapOf(ctx) !== null && trendNow(offer, deps) === trend;
+  };
+
   engine.defineVar(
     "briefing.name",
-    (ctx) => {
-      const slug = firstNameSlug(offerOf(ctx)?.driverFirstName ?? null);
-
-      return slug && driverNameRef(engine, "names", slug);
-    },
-    "The first name of the car's driver, drawn from the names group (names/adam). Few drivers have a name the voice records, so keep it in an optional clause of its own.",
+    nameRef,
+    "The first name of the car's driver, drawn from the names group (names/adam): the clips of the name itself, else of a name it sounds the same as, else of a close one. Many drivers have a name the voice does not record, and there is nothing to say for them, so ask briefing.hasName first.",
   );
 
-  engine.defineVar(
-    GAP_INTRO_VAR,
-    (ctx) => gapOf(ctx) && poolRef(BRIEFING_GROUP, "gap-is"),
-    'The way into the gap, briefing/gap-is ("the gap is"). Nothing when the line tells no gap: it can\'t be read, it is a minute or a lap and more, another line has just told it, or the car has only now become your neighbor and is within the gap alert threshold. briefing.gapSecond and briefing.gapDecimal resolve on exactly the same test, so the three are spoken together or not at all.',
-    { draws: GAP_INTRO_DRAWS },
+  engine.defineCond(
+    "briefing.hasName",
+    (ctx) => nameRef(ctx) !== null,
+    'The voice records the first name of the car\'s driver and the driver has not switched names off, so briefing.name resolves. Branch on it to say who the line is about: the name ("Chris is catching us.") or, in the other branch, the car ("Car behind is catching us.").',
+  );
+
+  engine.defineCond(
+    "briefing.hasGap",
+    (ctx) => gapOf(ctx) !== null,
+    "The line tells a gap, so briefing.gapSecond, briefing.gapDecimal and briefing.gapTenths all resolve. Not so when the gap can't be read, is a minute or a lap and more, was just told by another line, or is to a car that has only now become your neighbor and is within the gap alert threshold.",
+  );
+
+  engine.defineCond(
+    "briefing.isClosing",
+    (ctx) => isGapMoving(ctx, "closing"),
+    "The gap shrinks from lap to lap: you are catching the car ahead, or the car behind is catching you. Never while briefing.hasGap doesn't hold, nor before there are two laps to compare.",
+  );
+
+  engine.defineCond(
+    "briefing.isOpening",
+    (ctx) => isGapMoving(ctx, "opening"),
+    "The gap grows from lap to lap: the car ahead is pulling away, or you are pulling away from the car behind. Never while briefing.hasGap doesn't hold, nor before there are two laps to compare.",
   );
 
   engine.defineVar(
@@ -286,7 +324,7 @@ export function registerBriefingVocabulary(
 
       return gap && poolRef("lap-time-second", String(gap.seconds));
     },
-    'The whole seconds of the live gap, 0–59, drawn from the lap-time-second group (lap-time-second/2 is "two"). Nothing when briefing.gapIntro has nothing.',
+    'The whole seconds of the live gap, 0–59, drawn from the lap-time-second group (lap-time-second/2 is "two"). Nothing unless briefing.hasGap holds. The briefing counts as having told the gap when this is in the line.',
   );
 
   engine.defineVar(
@@ -296,22 +334,17 @@ export function registerBriefingVocabulary(
 
       return gap && poolRef("lap-time-decimal", String(gap.tenths));
     },
-    'The tenths of the live gap, 0–9, drawn from the lap-time-decimal group (lap-time-decimal/4 is "point four seconds."). Nothing when briefing.gapIntro has nothing.',
+    'The tenths of the live gap, 0–9, with the unit, drawn from the lap-time-decimal group (lap-time-decimal/4 is "point four seconds."). Nothing unless briefing.hasGap holds.',
   );
 
   engine.defineVar(
-    "briefing.trend",
+    "briefing.gapTenths",
     (ctx) => {
-      const offer = offerOf(ctx);
+      const gap = gapOf(ctx);
 
-      if (offer === null || gapOf(ctx) === null) return null;
-
-      const trend = trendNow(offer, deps);
-
-      return trend === null || trend === "steady" ? null : poolRef(BRIEFING_GROUP, `${offer.side}-${trend}`);
+      return gap && poolRef("lap-time-thousandths", `${gap.tenths}00`);
     },
-    "Which way the gap moves from lap to lap, as a sentence after the gap, drawn from the briefing group by side: briefing/ahead-closing (we are catching them), briefing/ahead-opening, briefing/behind-closing (they are catching us) or briefing/behind-opening. Nothing while the gap is steady, before there are two laps to compare, or when briefing.gapIntro has nothing, so keep it in an optional clause.",
-    { draws: TREND_DRAWS },
+    'The tenths of the live gap without the unit, for a line that goes on after the figure ("one point four behind."), drawn from the lap-time-thousandths group (lap-time-thousandths/400 is "point four"). Nothing unless briefing.hasGap holds.',
   );
 
   engine.defineVar(
@@ -338,7 +371,7 @@ export function registerBriefingVocabulary(
 
 /** Records what the line is about to tell (issue #2110), which its script decides. False when that is nothing. */
 function recordTold(ctx: ScenarioContext, offer: ClassNeighborOffered, deps: BriefingDeps): boolean {
-  const { carIdx, driver } = offer;
+  const { carIdx, approachId, driver } = offer;
   const gap = ctx.vars[GAP_SECOND_VAR] ? gapToTell(offer, ctx.now, deps) : null;
   const told: Told = {
     // The record holds the two as one, so a voice that says only one of them has told what it tells.
@@ -356,7 +389,7 @@ function recordTold(ctx: ScenarioContext, offer: ClassNeighborOffered, deps: Bri
     {
       license:
         driver && told.license
-          ? { licenseClass: driver.licenseClass, safetyRatingHundredths: driver.safetyRatingHundredths }
+          ? { licenseClass: driver.licenseClass, safetyRatingHundredths: driver.safetyRatingHundredths, approachId }
           : undefined,
       irating: told.irating ? (driver?.irating ?? undefined) : undefined,
       gap: gap ? toSeconds(gap) : undefined,
@@ -464,14 +497,31 @@ export const SCENARIO_ID_TO_BRIEFING_ID: Record<(typeof BRIEFING_SCENARIO_IDS)[n
   "pit-crew.briefing-behind": "behind",
 };
 
-/** The pools the bundled script addresses by name; the rest are {@link BRIEFING_DRAWS} and the shared figures. */
-export const BRIEFING_CLIP_SOURCES: readonly VarDraw[] = drawsOf("driver-rating", ["car-ahead", "car-behind"]);
+/** The pools the bundled scripts address by name; the rest are {@link BRIEFING_DRAWS} and the shared figures. */
+export const BRIEFING_CLIP_SOURCES: readonly VarDraw[] = [
+  ...drawsOf("driver-rating", ["car-ahead", "car-behind"]),
+  ...drawsOf(BRIEFING_GROUP, [
+    "is-ahead-catching",
+    "is-pulling-away",
+    "is-ahead",
+    "is-catching",
+    "is-behind-pulling-away",
+    "is-behind",
+    "gap-is",
+    "the-gap-is",
+    "catching-car-ahead",
+    "car-ahead-pulling-away",
+    "car-behind-catching",
+    "pulling-away-from-car-behind",
+    // The terse voice's own: the figure comes first there.
+    "number-ahead",
+    "number-behind",
+    "ahead-closing",
+    "ahead-opening",
+    "behind-closing",
+    "behind-opening",
+  ]),
+];
 
 /** Every pool the family's own vars declare. */
-export const BRIEFING_DRAWS: readonly VarDraw[] = [
-  ...GAP_INTRO_DRAWS,
-  ...TREND_DRAWS,
-  ...LICENSE_DRAWS,
-  ...SAFETY_RATING_DRAWS,
-  ...IRATING_DRAWS,
-];
+export const BRIEFING_DRAWS: readonly VarDraw[] = [...LICENSE_DRAWS, ...SAFETY_RATING_DRAWS, ...IRATING_DRAWS];

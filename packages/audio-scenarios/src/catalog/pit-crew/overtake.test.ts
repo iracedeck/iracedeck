@@ -129,8 +129,9 @@ const OVERTAKE_CLIPS = [
   `voice/${VOICE}/position-overtake/passed-pitted-car-01.mp3`,
   `voice/${VOICE}/position-overtake/passed-pitted-cars-01.mp3`,
   `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
-  `voice/${VOICE}/position-overtake-come-on/niklas.mp3`,
-  `voice/${VOICE}/position-overtake-come-on/driver.mp3`,
+  `voice/${VOICE}/position-overtake/come-on-01.mp3`,
+  `voice/${VOICE}/names/niklas.mp3`,
+  `voice/${VOICE}/names/driver.mp3`,
   ...Array.from({ length: 64 }, (_, i) => `voice/${VOICE}/position-number/${i + 1}.mp3`),
 ];
 
@@ -256,7 +257,7 @@ beforeEach(() => {
     logger: mockLogger as never,
     getRaceFinishedFired: () => raceFinished,
     isCalloutEnabled: familyGate(OVERTAKE_CALLOUTS, (id) => overtakeEnabled[id]),
-    getOvertakeDriverName: () => currentDriverName,
+    getDriverName: () => currentDriverName,
     getLivePosition: () => currentLive,
     getOvertakeGate: () => currentGate,
     getLatestTelemetry: () => currentTelemetry as TelemetryData | null,
@@ -391,39 +392,36 @@ describe("overtake reaction (immediate)", () => {
     expect(played).not.toContain(`voice/${VOICE}/position-overtake/nice-pass-leader-01.mp3`);
   });
 
-  it("lost plays the per-name come-on clip + dont-give-up (no number)", () => {
+  it("lost plays come-on, the name and dont-give-up, in that order (no number)", () => {
     fireLost({});
 
-    const played = voicePaths();
-    expect(played).toContain(`voice/${VOICE}/position-overtake-come-on/niklas.mp3`);
-    expect(played).toContain(`voice/${VOICE}/position-overtake/dont-give-up-positions-01.mp3`);
-    // The generic "Come on," take #591 dropped from the line is gone from the
-    // voice too (#1065), so only the per-name clip can open it.
-    expect(played.filter((path) => path.includes("come-on"))).toEqual([
-      `voice/${VOICE}/position-overtake-come-on/niklas.mp3`,
+    expect(voicePaths().slice(0, 3)).toEqual([
+      `voice/${VOICE}/position-overtake/come-on-01.mp3`,
+      `voice/${VOICE}/names/niklas.mp3`,
+      `voice/${VOICE}/position-overtake/dont-give-up-positions-01.mp3`,
     ]);
   });
 
-  it("lost falls back to the 'driver' come-on clip", () => {
+  it("lost falls back to the 'driver' name", () => {
     currentDriverName = "driver";
     fireLost({});
 
-    expect(voicePaths()).toContain(`voice/${VOICE}/position-overtake-come-on/driver.mp3`);
+    expect(voicePaths()).toContain(`voice/${VOICE}/names/driver.mp3`);
   });
 
   it("lost skips the come-on clause when the voice lacks the name clip, still playing dont-give-up (issue #835)", () => {
     currentDriverName = "ghost";
     fireLost({});
 
-    expect(voicePaths().some((p) => p.includes("position-overtake-come-on"))).toBe(false);
+    expect(voicePaths().some((p) => p.includes("/names/") || p.includes("/come-on"))).toBe(false);
     expect(voicePaths()).toContain(`voice/${VOICE}/position-overtake/dont-give-up-positions-01.mp3`);
   });
 
-  it("lost skips the come-on clause when no name resolver is wired, still playing dont-give-up (issue #835)", () => {
+  it("lost says 'driver' when there is no picked name at all (#2178)", () => {
     currentDriverName = null;
     fireLost({});
 
-    expect(voicePaths().some((p) => p.includes("position-overtake-come-on"))).toBe(false);
+    expect(voicePaths()).toContain(`voice/${VOICE}/names/driver.mp3`);
     expect(voicePaths()).toContain(`voice/${VOICE}/position-overtake/dont-give-up-positions-01.mp3`);
   });
 
@@ -554,7 +552,7 @@ describe("reaction gate (random ~1/3, podium-exempt) (#603)", () => {
     currentLive = { position: 5, classPosition: 5, isMultiClass: false };
     fireLost({ position: 5, previousPosition: 4 });
     const played = voicePaths();
-    expect(played).not.toContain(`voice/${VOICE}/position-overtake-come-on/niklas.mp3`);
+    expect(played).not.toContain(`voice/${VOICE}/names/niklas.mp3`);
     expect(played).toContain(`voice/${VOICE}/position-intro-worse/currently-01.mp3`);
   });
 
@@ -813,7 +811,7 @@ describe("the bundled script's overtake reaction entries (issue #1065)", () => {
       },
     ]);
     expect(SCRIPT.scenarios["pit-crew.overtake-lost"].sequence).toEqual([
-      { optional: ["{{overtake.lost.comeOn}}"] },
+      { optional: ["pool:position-overtake/come-on", "{{driver.name}}"] },
       "pool:position-overtake/dont-give-up-positions",
     ]);
   });
@@ -822,7 +820,7 @@ describe("the bundled script's overtake reaction entries (issue #1065)", () => {
     const refs = familyReferences(REACTION_SCRIPT);
     const vocabulary = engine.vocabulary();
 
-    expect(refs.vars).toEqual(["overtake.lost.comeOn"]);
+    expect(refs.vars).toEqual(["driver.name"]);
     expect(refs.conds).toEqual([]);
     expect(refs.includes).toEqual([]);
     expect(refs.frames).toEqual([]);
@@ -838,6 +836,7 @@ describe("the bundled script's overtake reaction entries (issue #1065)", () => {
   it("addresses exactly the published clip sources — the slashed form throughout — and every one has a clip in the bundled voice", () => {
     const sources = [
       "position-intro-worse/currently",
+      "position-overtake/come-on",
       "position-overtake/dont-give-up-positions",
       "position-overtake/nice-pass",
       "position-overtake/nice-pass-leader",

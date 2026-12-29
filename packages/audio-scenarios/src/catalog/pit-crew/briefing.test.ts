@@ -3,6 +3,7 @@
  * tells, and the bundled script heard through the real engine.
  */
 import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" with { type: "json" };
+import terseScript from "@iracedeck/audio-assets/voice/shawn/callouts.json" with { type: "json" };
 import { AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import type { CalloutScript } from "@iracedeck/callout-script";
@@ -10,10 +11,12 @@ import {
   _resetEventBus,
   type ClassNeighborOffered,
   type DriverRating,
+  type GapSide,
   type IEventBus,
   initializeEventBus,
 } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
+import type { GapTrendDirection } from "@iracedeck/race-model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WEIGHT } from "../../dsl.js";
@@ -40,15 +43,23 @@ import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
 import { _resetSaidAboutCars, lastSaid, recordSaid } from "./said-about-car.js";
 
 const VOICE = "luca";
+const TERSE_VOICE = "terse";
+
+const voiceClips = (voice: string): string[] => [
+  ...[...BRIEFING_CLIP_SOURCES, ...BRIEFING_DRAWS].map(
+    ({ group, base }) => `voice/${voice}/${group}/${base}${group === "irating" ? "" : "-01"}.mp3`,
+  ),
+  ...Array.from({ length: 60 }, (_, i) => `voice/${voice}/lap-time-second/${i}.mp3`),
+  ...Array.from({ length: 10 }, (_, i) => `voice/${voice}/lap-time-decimal/${i}.mp3`),
+  `voice/${voice}/names/andre.mp3`,
+  `voice/${voice}/names/tommy.mp3`,
+];
 
 const manifest: AudioAssetsManifest = {
   clips: [
-    ...[...BRIEFING_CLIP_SOURCES, ...BRIEFING_DRAWS].map(
-      ({ group, base }) => `voice/${VOICE}/${group}/${base}${group === "irating" ? "" : "-01"}.mp3`,
-    ),
-    ...Array.from({ length: 60 }, (_, i) => `voice/${VOICE}/lap-time-second/${i}.mp3`),
-    ...Array.from({ length: 10 }, (_, i) => `voice/${VOICE}/lap-time-decimal/${i}.mp3`),
-    `voice/${VOICE}/names/andre.mp3`,
+    ...voiceClips(VOICE),
+    ...voiceClips(TERSE_VOICE),
+    ...Array.from({ length: 10 }, (_, i) => `voice/${TERSE_VOICE}/lap-time-thousandths/${i}00.mp3`),
     "sfx/IRD-tick-open.mp3",
     "sfx/IRD-tick-close.mp3",
     "sfx/IRD-ambient-pit.mp3",
@@ -60,12 +71,14 @@ const manifest: AudioAssetsManifest = {
   ticks: { open: "sfx/IRD-tick-open.mp3", close: "sfx/IRD-tick-close.mp3" },
 };
 
-const BUNDLED = defaultScript as CalloutScript;
-const SCRIPT: CalloutScript = {
-  ...BUNDLED,
-  scenarios: Object.fromEntries(BRIEFING_SCENARIO_IDS.map((id) => [id, BUNDLED.scenarios[id]])),
-  fragments: { "briefing-body": BUNDLED.fragments!["briefing-body"] },
-};
+/** The two briefing entries of a bundled script, with the fragments they include. */
+function briefingScript(bundled: CalloutScript): CalloutScript {
+  return {
+    ...bundled,
+    scenarios: Object.fromEntries(BRIEFING_SCENARIO_IDS.map((id) => [id, bundled.scenarios[id]])),
+    fragments: Object.fromEntries(Object.entries(bundled.fragments ?? {}).filter(([id]) => id.startsWith("briefing-"))),
+  };
+}
 
 const rating = (overrides: Partial<DriverRating> = {}): DriverRating => ({
   licenseClass: "b",
@@ -81,12 +94,17 @@ const offer = (overrides: Partial<ClassNeighborOffered> = {}): ClassNeighborOffe
   lapsCompleted: 5,
   driver: rating(),
   driverFirstName: "Zebulon",
+  approachId: 3,
   gapSeconds: 2.4,
   trend: "closing",
   ...overrides,
 });
 
-const GAP = ["briefing/gap-is", "lap-time-second/2", "lap-time-decimal/4"];
+const FIGURE = ["lap-time-second/2", "lap-time-decimal/4"];
+/** The gap after a sentence that says which way it moves, and after a bare "Car ahead,". */
+const GAP = ["briefing/the-gap-is", ...FIGURE];
+const GAP_ALONE = ["briefing/gap-is", ...FIGURE];
+const CATCHING = "briefing/catching-car-ahead";
 const RATINGS = ["driver-rating/license-b", "safety-rating/32", "irating/15"];
 
 describe("resolveBriefingLaps", () => {
@@ -108,6 +126,11 @@ describe("firstNameSlug", () => {
   it.each([
     ["André", "andre"],
     ["ADAM", "adam"],
+    ["Jørgen", "jorgen"],
+    ["Łukasz", "lukasz"],
+    ["ĐORĐE", "dorde"],
+    ["Weiß", "weiss"],
+    ["Bjærke", "bjaerke"],
     ["Jean-Luc", null],
     ["", null],
     [null, null],
@@ -126,6 +149,8 @@ describe("the briefing lines", () => {
   let isRaceFinished: boolean;
   let isRace: boolean;
   let laps: number;
+  let usesNames: boolean;
+  let voice: string;
   let fire: (id: string) => void;
   let dropClip: (name: string) => void;
 
@@ -141,7 +166,7 @@ describe("the briefing lines", () => {
 
     audio._played.length = 0;
 
-    return said.map((path) => path.replace(`voice/${VOICE}/`, "").replace(/(-01)?\.mp3$/, ""));
+    return said.map((path) => path.replace(`voice/${voice}/`, "").replace(/(-01)?\.mp3$/, ""));
   }
 
   function publish(data: ClassNeighborOffered): void {
@@ -165,10 +190,12 @@ describe("the briefing lines", () => {
     isRaceFinished = false;
     isRace = true;
     laps = 3;
+    usesNames = true;
+    voice = VOICE;
     audio = createFakeAudio();
     bus = initializeEventBus(silentLogger);
 
-    const engine = initializeAudioScenarios(bus, audio, manifest, silentLogger, () => VOICE);
+    const engine = initializeAudioScenarios(bus, audio, manifest, silentLogger, () => voice);
     const deps: BriefingDeps = {
       getRacingClassNeighbors: () => racing,
       getLiveGaps: () => gaps,
@@ -177,6 +204,7 @@ describe("the briefing lines", () => {
       getUnderFullCourseCaution: () => isUnderCaution,
       getOvertakeGate: () => gate,
       getBriefingLaps: () => laps,
+      getBriefingUsesNames: () => usesNames,
       getGapAlertThresholdSeconds: () => 1,
     };
 
@@ -203,7 +231,12 @@ describe("the briefing lines", () => {
       interrupt: true,
       sequence: [{ clip: "test/spotter.mp3" }],
     } as never);
-    engine.setScripts(new Map([[VOICE, SCRIPT]]));
+    engine.setScripts(
+      new Map([
+        [VOICE, briefingScript(defaultScript as CalloutScript)],
+        [TERSE_VOICE, briefingScript(terseScript as CalloutScript)],
+      ]),
+    );
     fire = (id) => engine.fire(id);
     dropClip = (name) =>
       engine.setManifest({ ...manifest, clips: manifest.clips.filter((clip) => !clip.includes(name)) });
@@ -219,25 +252,24 @@ describe("the briefing lines", () => {
 
   describe("what a line tells", () => {
     it("gives the gap, the trend and the ratings the first time, and only the gap and trend later", () => {
-      expect(say(offer())).toEqual(["driver-rating/car-ahead", ...GAP, "briefing/ahead-closing", ...RATINGS]);
+      expect(say(offer())).toEqual([CATCHING, ...GAP, ...RATINGS]);
 
       wait(60_000);
 
-      expect(say(offer({ lapsCompleted: 8 }))).toEqual(["driver-rating/car-ahead", ...GAP, "briefing/ahead-closing"]);
+      expect(say(offer({ lapsCompleted: 8 }))).toEqual([CATCHING, ...GAP]);
     });
 
     it("speaks a later line that holds nothing but the gap", () => {
       say(offer());
       wait(60_000);
 
-      expect(say(offer({ lapsCompleted: 8, trend: "steady" }))).toEqual(["driver-rating/car-ahead", ...GAP]);
+      expect(say(offer({ lapsCompleted: 8, trend: "steady" }))).toEqual(["driver-rating/car-ahead", ...GAP_ALONE]);
     });
 
     it("words the car behind and its trend for that side", () => {
       expect(say(offer({ side: "behind", trend: "opening" })).filter((c) => !RATINGS.includes(c))).toEqual([
-        "driver-rating/car-behind",
+        "briefing/pulling-away-from-car-behind",
         ...GAP,
-        "briefing/behind-opening",
       ]);
     });
 
@@ -253,23 +285,119 @@ describe("the briefing lines", () => {
     it("leaves out ratings another line has given, and records its own for the others", () => {
       const other = { event: "closingCar.entered", timestamp: 0, telemetry: null, data: {} } as never;
 
-      recordSaid(other, 7, { license: { licenseClass: "b", safetyRatingHundredths: 320 }, irating: 1500 }, Date.now());
+      recordSaid(
+        other,
+        7,
+        { license: { licenseClass: "b", safetyRatingHundredths: 320, approachId: 3 }, irating: 1500 },
+        Date.now(),
+      );
 
-      expect(say(offer())).toEqual(["driver-rating/car-ahead", ...GAP, "briefing/ahead-closing"]);
+      expect(say(offer())).toEqual([CATCHING, ...GAP]);
       expect(say(offer({ side: "behind", carIdx: 8 }))).toEqual(expect.arrayContaining(RATINGS));
       expect(lastSaid(8, "irating")?.value).toBe(1500);
-      expect(lastSaid(8, "license")?.value).toEqual({ licenseClass: "b", safetyRatingHundredths: 320 });
+      expect(lastSaid(8, "license")?.value).toEqual({ licenseClass: "b", safetyRatingHundredths: 320, approachId: 3 });
       expect(lastSaid(8, "gap")?.value).toBeCloseTo(2.4);
     });
 
     it("says only the gap of a car with no ratings, and nothing at all of one with no gap either", () => {
-      expect(say(offer({ driver: null, trend: null }))).toEqual(["driver-rating/car-ahead", ...GAP]);
+      expect(say(offer({ driver: null, trend: null }))).toEqual(["driver-rating/car-ahead", ...GAP_ALONE]);
       expect(say(offer({ side: "behind", carIdx: 8, driver: null, gapSeconds: null }))).toEqual([]);
       expect(readBriefingDebugState().behind).toBeNull();
     });
 
-    it("names the driver where the voice records the name", () => {
-      expect(say(offer({ driverFirstName: "André" }))[1]).toBe("names/andre");
+    // The lines as Niklas approved them (2026-12-29): with a name, and without.
+    it.each<[GapSide, GapTrendDirection | null, string[], string[]]>([
+      ["ahead", "closing", ["names/andre", "briefing/is-ahead-catching", ...GAP], [CATCHING, ...GAP]],
+      [
+        "ahead",
+        "opening",
+        ["names/andre", "briefing/is-pulling-away", ...GAP],
+        ["briefing/car-ahead-pulling-away", ...GAP],
+      ],
+      [
+        "ahead",
+        "steady",
+        ["names/andre", "briefing/is-ahead", ...GAP],
+        ["driver-rating/car-ahead", ...GAP_ALONE],
+      ],
+      [
+        "behind",
+        "closing",
+        ["names/andre", "briefing/is-catching", ...GAP],
+        ["briefing/car-behind-catching", ...GAP],
+      ],
+      [
+        "behind",
+        "opening",
+        ["names/andre", "briefing/is-behind-pulling-away", ...GAP],
+        ["briefing/pulling-away-from-car-behind", ...GAP],
+      ],
+      ["behind", null, ["names/andre", "briefing/is-behind", ...GAP], ["driver-rating/car-behind", ...GAP_ALONE]],
+    ])("words the car %s, %s", (side, trend, named, generic) => {
+      expect(say(offer({ side, trend, driver: null, driverFirstName: "André" }))).toEqual(named);
+      wait(60_000);
+      expect(say(offer({ side, trend, driver: null, carIdx: 9 }))).toEqual(generic);
+    });
+
+    it.each<[GapSide, GapTrendDirection | null, string[], string[]]>([
+      [
+        "ahead",
+        "closing",
+        ["names/andre", "briefing/is-ahead", ...FIGURE, "briefing/ahead-closing"],
+        ["briefing/number-ahead", "briefing/ahead-closing"],
+      ],
+      [
+        "ahead",
+        "opening",
+        ["names/andre", "briefing/is-pulling-away", ...FIGURE],
+        ["briefing/number-ahead", "briefing/ahead-opening"],
+      ],
+      ["ahead", null, ["names/andre", "briefing/is-ahead", ...FIGURE], ["briefing/number-ahead"]],
+      [
+        "behind",
+        "closing",
+        ["names/andre", "briefing/is-catching", ...FIGURE],
+        ["briefing/number-behind", "briefing/behind-closing"],
+      ],
+      [
+        "behind",
+        "opening",
+        ["names/andre", "briefing/is-behind", ...FIGURE, "briefing/behind-opening"],
+        ["briefing/number-behind", "briefing/behind-opening"],
+      ],
+      ["behind", "steady", ["names/andre", "briefing/is-behind", ...FIGURE], ["briefing/number-behind"]],
+    ])("words the car %s, %s, in the terse voice", (side, trend, named, generic) => {
+      voice = TERSE_VOICE;
+
+      expect(say(offer({ side, trend, driver: null, driverFirstName: "André" }))).toEqual(named);
+      wait(60_000);
+      expect(say(offer({ side, trend, driver: null, carIdx: 9 }))).toEqual([
+        "lap-time-second/2",
+        "lap-time-thousandths/400",
+        ...generic,
+      ]);
+    });
+
+    it("tells a new car close by without the gap or its direction, in both voices", () => {
+      const close = { reason: "new", gapSeconds: 0.9 } as const;
+
+      expect(say(offer({ ...close, driverFirstName: "André" }))).toEqual([
+        "names/andre",
+        "briefing/is-ahead",
+        ...RATINGS,
+      ]);
+      voice = TERSE_VOICE;
+      expect(say(offer({ ...close, side: "behind", carIdx: 8 }))).toEqual(["driver-rating/car-behind", ...RATINGS]);
+    });
+
+    it("calls a driver by a close name the voice records (#2178)", () => {
+      expect(say(offer({ driverFirstName: "Tomi" }))[0]).toBe("names/tommy");
+    });
+
+    it("speaks of the car when names are switched off", () => {
+      usesNames = false;
+
+      expect(say(offer({ driverFirstName: "André" }))[0]).toBe(CATCHING);
     });
 
     it("leaves the gap to a new car out within the gap alert threshold, and gives it above", () => {
@@ -280,7 +408,9 @@ describe("the briefing lines", () => {
     });
 
     it("gives the gap within the threshold on a lap", () => {
-      expect(say(offer({ gapSeconds: 0.9 }))).toEqual(expect.arrayContaining(["briefing/gap-is", "lap-time-second/0"]));
+      expect(say(offer({ gapSeconds: 0.9 }))).toEqual(
+        expect.arrayContaining(["briefing/the-gap-is", "lap-time-second/0"]),
+      );
     });
 
     it("reads the gap as the line is spoken", () => {
@@ -364,8 +494,8 @@ describe("the briefing lines", () => {
     });
 
     it("keeps the two sides apart", () => {
-      expect(say(offer())[0]).toBe("driver-rating/car-ahead");
-      expect(say(offer({ side: "behind", carIdx: 8 }))[0]).toBe("driver-rating/car-behind");
+      expect(say(offer())[0]).toBe(CATCHING);
+      expect(say(offer({ side: "behind", carIdx: 8 }))[0]).toBe("briefing/car-behind-catching");
     });
 
     it("starts over in a new race, whose lap count is lower", () => {
@@ -399,7 +529,7 @@ describe("the briefing lines", () => {
     it("waits for the radio, and is dropped once the car is no longer the neighbor or not racing", () => {
       fire("test.blocker");
       publish(offer());
-      expect(heard()).toEqual(expect.arrayContaining(["test/blocker", "driver-rating/car-ahead"]));
+      expect(heard()).toEqual(expect.arrayContaining(["test/blocker", CATCHING]));
 
       fire("test.blocker");
       publish(offer({ side: "behind", carIdx: 8 }));
@@ -425,8 +555,8 @@ describe("the briefing lines", () => {
 
       const said = heard();
 
-      expect(said).toContain("briefing/ahead-opening");
-      expect(said).not.toContain("briefing/ahead-closing");
+      expect(said).toContain("briefing/car-ahead-pulling-away");
+      expect(said).not.toContain(CATCHING);
     });
 
     it("lets the other background lines go first", () => {
@@ -436,7 +566,7 @@ describe("the briefing lines", () => {
 
       const said = heard();
 
-      expect(said.slice(0, 3)).toEqual(["test/blocker", "test/lap-time", "driver-rating/car-ahead"]);
+      expect(said.slice(0, 3)).toEqual(["test/blocker", "test/lap-time", CATCHING]);
       expect(BRIEFING_WEIGHT).toBeLessThan(WEIGHT.CHATTER);
     });
 
@@ -445,7 +575,7 @@ describe("the briefing lines", () => {
       publish(offer());
       wait(BRIEFING_MAX_QUEUE_WAIT_MS + 1000);
 
-      expect(heard()).not.toContain("driver-rating/car-ahead");
+      expect(heard()).toEqual(["test/blocker"]);
     });
 
     it("tells the same again after a cut, its own record notwithstanding", () => {
@@ -456,9 +586,8 @@ describe("the briefing lines", () => {
       expect(heard()).toEqual(
         expect.arrayContaining([
           "test/spotter",
-          "driver-rating/car-ahead",
+          CATCHING,
           ...GAP,
-          "briefing/ahead-closing",
           ...RATINGS,
         ]),
       );

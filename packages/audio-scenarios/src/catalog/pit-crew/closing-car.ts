@@ -12,8 +12,12 @@
  * place or a caution came out: the gate's `release` forgets the introduction.
  * Only a car that was no longer the nearest on
  * either side by then stays introduced. The remembered number is
- * never reused, so nothing is cleared. The ratings said go into the shared
- * record as well (`said-about-car.ts`), for the families that would repeat them.
+ * never reused, so nothing is cleared.
+ *
+ * **The ratings are not repeated** (Niklas, 2026-12-29). Those said go into the
+ * shared record (`said-about-car.ts`), for the families that would repeat them,
+ * and a driver whose ratings another line, the briefing, has told in this very
+ * approach gets no readout. The warning is still said: no other line warns.
  *
  * **The class of a car you are catching** (#2064): "Slower car ahead" or
  * "Faster car ahead" in place of "Car ahead". It is a part of the introduction,
@@ -66,7 +70,7 @@ import {
 } from "./driver-rating-readout.js";
 import { cleanRacingAllows, type CleanRacingDeps } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
-import { type CarFacts, keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
+import { type CarFacts, keepSaid, lastSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
 
 /** Below this many hundredths the driver is warned about. Niklas's value (2026-12-27). */
 const WARNING_RATING = 195;
@@ -198,7 +202,7 @@ function recordLine(ctx: ScenarioContext, line: ClosingCarLine, offer: ClosingCa
     ctx.event,
     carIdx,
     {
-      license: isLicenseSaid ? { licenseClass, safetyRatingHundredths } : undefined,
+      license: isLicenseSaid ? { licenseClass, safetyRatingHundredths, approachId: offer.approachId } : undefined,
       irating: ctx.vars[IRATING_VAR] ? (irating ?? undefined) : undefined,
       class: classAhead ?? undefined,
     },
@@ -298,7 +302,9 @@ function lineDue(
   // the radio in between: the offer is still that line's.
   if (introducedBy === offer) return introduction;
 
-  const isIntroduced = introducedBy?.approachId === approachId;
+  const isIntroduced =
+    introducedBy?.approachId === approachId ||
+    (introduction === "readout" && lastSaid(carIdx, "license")?.value.approachId === approachId);
 
   // One the voice leaves out is as good as switched off, so the class is still said.
   const willIntroduce =

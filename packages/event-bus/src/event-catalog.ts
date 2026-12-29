@@ -1031,6 +1031,8 @@ export type DriverRating = {
 export type ClassNeighborOffered = {
   side: GapSide;
   carIdx: number;
+  /** The car's approach on the road, as `closingCar.entered` numbers it; null when it is not followed. */
+  approachId: number | null;
   /** `"new"` until the player has completed a lap with the car there. */
   reason: "new" | "lap";
   /** The laps the player has completed in the race; a lap counts a few seconds after its end. */
