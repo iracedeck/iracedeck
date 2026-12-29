@@ -86,33 +86,112 @@ function gapToCar(neighbor: GapNeighbor | null | undefined): GapToCar | null {
   return neighbor ? { seconds: neighbor.gapSeconds, laps: neighbor.lapDelta, trend: neighbor.trend } : null;
 }
 
-/** The estimated gain or loss of iRating, in whole points. Read on every tick: the estimate keeps its last answer (#1345). */
-function ratingChange(
-  { telemetry, sessionInfo, order: liveOrder }: RaceReadings,
-  drivers: Driver[],
-  playerCarIdx: unknown,
-): number | null {
+/**
+ * What the session info says about the field. Every tick asks for it, and
+ * iRacing sends a new session info, as a new object, whenever it changes.
+ */
+interface Field {
+  readonly drivers: Driver[];
+  readonly playerCarIdx: number | undefined;
+  readonly cars: Places;
+  readonly isMultiClass: boolean | null;
+  readonly grid: Places | null;
+}
+
+const fields = new WeakMap<object, Field>();
+
+function fieldOf(sessionInfo: Record<string, unknown> | null): Field {
+  const known = sessionInfo && fields.get(sessionInfo);
+
+  if (known) return known;
+
+  const driverInfo = sessionInfo?.DriverInfo as { Drivers?: Driver[]; DriverCarIdx?: number } | undefined;
+  const drivers = Array.isArray(driverInfo?.Drivers) ? driverInfo.Drivers : [];
+  const playerCarIdx = driverInfo?.DriverCarIdx;
+  const field = {
+    drivers,
+    playerCarIdx,
+    cars: carCounts(drivers, playerCarIdx),
+    isMultiClass: resolveIsMultiClass(sessionInfo),
+    grid: gridPlaces(sessionInfo),
+  };
+
+  if (sessionInfo) fields.set(sessionInfo, field);
+
+  return field;
+}
+
+/** What the rating estimate is worked out from. */
+interface RatingInput {
+  readonly sessionInfo: Record<string, unknown>;
+  readonly sessionType: string | undefined;
+  readonly liveOrder: readonly number[];
+  readonly officialPositions: number[] | undefined;
+  readonly carIdxClass: number[] | undefined;
+}
+
+let lastRating: { readonly input: RatingInput; readonly change: number | null } | null = null;
+
+function isSameList(a: readonly number[] | undefined, b: readonly number[] | undefined): boolean {
+  return a === b || (a?.length === b?.length && a !== undefined && a.every((value, index) => value === b?.[index]));
+}
+
+/**
+ * The estimated gain or loss of iRating, in whole points. A reader of any value
+ * in the group has this read on every tick, so it is worked out again only when
+ * a place or the field has changed (#1345).
+ */
+function ratingChange({ telemetry, sessionInfo, order: liveOrder }: RaceReadings): number | null {
+  if (!sessionInfo) return null;
+
+  const input: RatingInput = {
+    sessionInfo,
+    sessionType: resolveSessionType(sessionInfo, telemetry),
+    liveOrder,
+    officialPositions: telemetry.CarIdxPosition as number[] | undefined,
+    carIdxClass: telemetry.CarIdxClass as number[] | undefined,
+  };
+  const last = lastRating?.input;
+
+  if (
+    !lastRating ||
+    last?.sessionInfo !== input.sessionInfo ||
+    last.sessionType !== input.sessionType ||
+    !isSameList(last.liveOrder, input.liveOrder) ||
+    !isSameList(last.officialPositions, input.officialPositions) ||
+    !isSameList(last.carIdxClass, input.carIdxClass)
+  ) {
+    lastRating = { input, change: estimateRatingChange(input) };
+  }
+
+  return lastRating.change;
+}
+
+function estimateRatingChange({
+  sessionInfo,
+  sessionType,
+  liveOrder,
+  officialPositions,
+  carIdxClass,
+}: RatingInput): number | null {
+  const { drivers, playerCarIdx } = fieldOf(sessionInfo);
+
   if (typeof playerCarIdx !== "number") return null;
 
   // As if the session ended now (#872): the live order in a race under way, the
   // official standings in qualifying and before the start, the grid before
   // those are filled. A practice has none.
   const order = resolveIRatingEstimateOrder({
-    sessionType: resolveSessionType(sessionInfo, telemetry),
+    sessionType,
     liveOrder,
-    officialPositions: telemetry.CarIdxPosition as number[] | undefined,
+    officialPositions,
     qualifyResults: extractQualifyResults(sessionInfo),
     playerCarIdx,
   });
 
   if (!order) return null;
 
-  const { changes } = estimateIRatingChanges({
-    drivers,
-    order,
-    carIdxClass: telemetry.CarIdxClass as number[] | undefined,
-  });
-  const change = changes[playerCarIdx];
+  const change = estimateIRatingChanges({ drivers, order, carIdxClass }).changes[playerCarIdx];
 
   // `+ 0` makes the -0 of a small loss a plain 0.
   return change == null ? null : Math.round(change) + 0;
@@ -122,8 +201,7 @@ export function readRaceState(readings: RaceReadings | null): RaceState {
   if (!readings) return NONE;
 
   const { telemetry, sessionInfo, order, gaps } = readings;
-  const driverInfo = sessionInfo?.DriverInfo as { Drivers?: Driver[]; DriverCarIdx?: number } | undefined;
-  const drivers = Array.isArray(driverInfo?.Drivers) ? driverInfo.Drivers : [];
+  const { cars, grid, isMultiClass } = fieldOf(sessionInfo);
   const position = playerPositionInOrder(order, telemetry, sessionInfo);
   const live: Places = {
     overall: placeOrNull(position?.position),
@@ -132,12 +210,11 @@ export function readRaceState(readings: RaceReadings | null): RaceState {
   const stands = driverStanding({
     isRace: resolveSessionType(sessionInfo, telemetry) === "Race",
     hasBegunRacing: hasBegunRacing(telemetry),
-    grid: gridPlaces(sessionInfo),
+    grid,
     live,
     official: officialPlaces(telemetry),
     result: resultPlaces(readings),
   });
-  const cars = carCounts(drivers, driverInfo?.DriverCarIdx);
 
   return {
     positionOverall: live.overall,
@@ -146,9 +223,9 @@ export function readRaceState(readings: RaceReadings | null): RaceState {
     standingClass: stands.class,
     carsOverall: cars.overall,
     carsClass: cars.class,
-    isMultiClass: resolveIsMultiClass(sessionInfo),
+    isMultiClass,
     gapAhead: gapToCar(gaps?.ahead),
     gapBehind: gapToCar(gaps?.behind),
-    ratingChange: ratingChange(readings, drivers, driverInfo?.DriverCarIdx),
+    ratingChange: ratingChange(readings),
   };
 }
