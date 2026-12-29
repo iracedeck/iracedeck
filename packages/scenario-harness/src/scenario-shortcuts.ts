@@ -504,8 +504,8 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   };
 }
 
-/** A closing-car shortcut (#2064): heard in a race only, on track at racing speed. */
-function closingCar(shortcut: BusEventShortcut): BusEventShortcut {
+/** A closing-car (#2064) or briefing (#1117) shortcut: heard in a race only, on track at racing speed. */
+function raceOnlyAtRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   return atRacingSpeed({
     ...shortcut,
     description: `${shortcut.description} Apply the "race", "race-oval" or "race-multi-class" session preset first, with the mock SDK CONNECTED.`,
@@ -5628,11 +5628,90 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       firstCallId: null,
     },
   },
+  // `classNeighbor.offered` directly (issue #1117): when a neighbor has settled
+  // is `race-model`'s, tested there. The server raises `lapsCompleted` on each
+  // publish, so every press is due.
+  raceOnlyAtRacingSpeed({
+    id: "briefing-ahead",
+    category: "Briefing",
+    label: "Car ahead, closing",
+    description:
+      '"We\'re catching the car ahead. The gap is two point four seconds. B license, safety rating three point two. iRating one point five K." Press again after thirty seconds: only the gap and the trend, since the ratings are said once. Inside thirty seconds a second press is silent, because the gap was just told.',
+    event: "classNeighbor.offered",
+    data: {
+      side: "ahead",
+      carIdx: 14,
+      reason: "lap",
+      lapsCompleted: 5,
+      driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
+      driverFirstName: null,
+      approachId: null,
+      gapSeconds: 2.4,
+      trend: "closing",
+    },
+  }),
+  raceOnlyAtRacingSpeed({
+    id: "briefing-behind",
+    category: "Briefing",
+    label: "Car behind, pulling away",
+    description:
+      '"We\'re pulling away from the car behind. The gap is one point one seconds. A license, safety rating four point nine. iRating four point four K." Press again after thirty seconds for the gap and the trend alone.',
+    event: "classNeighbor.offered",
+    data: {
+      side: "behind",
+      carIdx: 15,
+      reason: "lap",
+      lapsCompleted: 5,
+      driver: { licenseClass: "a", safetyRatingHundredths: 490, irating: 4400 },
+      driverFirstName: null,
+      approachId: null,
+      gapSeconds: 1.1,
+      trend: "opening",
+    },
+  }),
+  raceOnlyAtRacingSpeed({
+    id: "briefing-behind-named",
+    category: "Briefing",
+    label: "Chris behind, closing",
+    description:
+      '"Chris is catching us. The gap is one point four seconds. C license, safety rating two point nine. iRating two point one K." A driver whose first name the voice has recorded. Silent for thirty seconds after another briefing on the car behind.',
+    event: "classNeighbor.offered",
+    data: {
+      side: "behind",
+      carIdx: 17,
+      reason: "lap",
+      lapsCompleted: 5,
+      driver: { licenseClass: "c", safetyRatingHundredths: 290, irating: 2100 },
+      driverFirstName: "Chris",
+      approachId: null,
+      gapSeconds: 1.4,
+      trend: "closing",
+    },
+  }),
+  raceOnlyAtRacingSpeed({
+    id: "briefing-new-close",
+    category: "Briefing",
+    label: "New car ahead, close",
+    description:
+      '"Car ahead, D license, safety rating two point four. iRating nine hundred." A car that has just become your neighbor and is within the gap alert threshold: no gap. Silent for thirty seconds after another briefing on the car ahead, and a second press is silent, since nothing is left to tell.',
+    event: "classNeighbor.offered",
+    data: {
+      side: "ahead",
+      carIdx: 16,
+      reason: "new",
+      lapsCompleted: 5,
+      driver: { licenseClass: "d", safetyRatingHundredths: 240, irating: 900 },
+      driverFirstName: null,
+      approachId: null,
+      gapSeconds: 0.6,
+      trend: null,
+    },
+  }),
   // `closingCar.entered` directly (issue #1199): when a car is offered is the
   // translator's, tested there. The server stamps a fresh `approachId` on each
   // publish, so every press is a new approach. The first two are the
   // issue's own examples, one per line; the others are about another class (#2064).
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-readout",
     category: "Closing Car",
     label: "B license, 3.10, behind",
@@ -5650,7 +5729,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-careful",
     category: "Closing Car",
     label: "A license, 1.60, behind",
@@ -5668,7 +5747,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-slower-class",
     category: "Closing Car",
     label: "Slower class ahead, being caught",
@@ -5686,7 +5765,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-faster-class",
     category: "Closing Car",
     label: "Faster class ahead, being caught",
@@ -5703,7 +5782,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-slower-class-unrated",
     category: "Closing Car",
     label: "Slower class ahead, no rating",
@@ -5720,7 +5799,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.8,
     },
   }),
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-faster-class-unrated",
     category: "Closing Car",
     label: "Faster class ahead, no rating",
@@ -5738,7 +5817,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     },
   }),
   // Silent by class: on track at racing speed, so nothing else is what refuses it.
-  closingCar({
+  raceOnlyAtRacingSpeed({
     id: "closing-car-other-class-behind",
     category: "Closing Car",
     label: "Another class, behind: silent",

@@ -55,6 +55,7 @@ describe("harnessRaceEngineerOverrides", () => {
     expect(Object.keys(harnessRaceEngineerOverrides()).sort()).toEqual([
       "getQualifyingInvalidationSnapshot",
       "getRaceStartSnapshot",
+      "getRacingClassNeighbors",
       "getRoadNeighbors",
       "getSectorComparison",
       "getSessionStartSnapshot",

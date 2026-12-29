@@ -218,6 +218,17 @@ export function getCarNumberFromSessionInfo(sessionInfo: unknown, carIdx: number
 }
 
 /**
+ * The first name of the driver in a car now, as the session spells it, or null
+ * when the driver list doesn't name them (issue #1117).
+ */
+export function getDriverFirstNameFromSessionInfo(sessionInfo: unknown, carIdx: number): string | null {
+  // The YAML hands a name made of digits out as a number.
+  const name = String(findDriver(sessionInfo, carIdx)?.UserName ?? "").trim();
+
+  return name.split(/\s+/)[0] || null;
+}
+
+/**
  * Get the raw car number for a given car index from session info.
  *
  * Returns the CarNumberRaw value used by iRacing's camera API

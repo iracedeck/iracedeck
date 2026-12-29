@@ -28,6 +28,7 @@ const IMPLEMENTED_BY: { readonly [K in Query]: keyof typeof translator } = {
   getQualifyingInvalidationSnapshot: "getQualifyingInvalidationSnapshot",
   getRaceStartConditions: "getRaceStartConditions",
   getReadbackSnapshot: "getReadbackSnapshot",
+  getRacingClassNeighbors: "getRacingClassNeighbors",
   getRoadCars: "getRoadCars",
   getRollingStartFormation: "getRollingStartFormation",
   getSectorComparison: "getSectorComparison",
@@ -58,7 +59,7 @@ describe("createIracingSimRuntime", () => {
       expect(sim[name as Query], name).toBe(translator[implementedBy]);
     }
 
-    expect(Object.keys(sim)).toHaveLength(32);
+    expect(Object.keys(sim)).toHaveLength(33);
   });
 
   it("pins each iRacing getter to the declared signature of the member it implements (type test)", () => {
@@ -82,6 +83,7 @@ describe("createIracingSimRuntime", () => {
     >();
     expectTypeOf(translator.getRaceStartConditions).toEqualTypeOf<SimRuntime["getRaceStartConditions"]>();
     expectTypeOf(translator.getReadbackSnapshot).toEqualTypeOf<SimRuntime["getReadbackSnapshot"]>();
+    expectTypeOf(translator.getRacingClassNeighbors).toEqualTypeOf<SimRuntime["getRacingClassNeighbors"]>();
     expectTypeOf(translator.getRoadCars).toEqualTypeOf<SimRuntime["getRoadCars"]>();
     expectTypeOf(translator.getRollingStartFormation).toEqualTypeOf<SimRuntime["getRollingStartFormation"]>();
     expectTypeOf(translator.getSectorComparison).toEqualTypeOf<SimRuntime["getSectorComparison"]>();

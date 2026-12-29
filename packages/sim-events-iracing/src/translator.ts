@@ -45,6 +45,7 @@ import {
   extractQualifyResults,
   extractSectorStarts,
   getCarNumberFromSessionInfo,
+  getDriverFirstNameFromSessionInfo,
   IRSDK_UNLIMITED_LAPS,
   isPlayerInPitStall,
   isPostRace,
@@ -66,6 +67,8 @@ import {
 } from "@iracedeck/iracing-sdk";
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
 import {
+  isRacingSpreadOut,
+  type RacingClassNeighbors,
   readPairGap,
   resetOpponentPitForReplay,
   resetRoadCarsForReplay,
@@ -100,6 +103,7 @@ import {
 } from "./diff/car-progress.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-gap.js";
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
+import { diffClassNeighbors } from "./diff/class-neighbors.js";
 import { diffClosingCar } from "./diff/closing-car.js";
 import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corner-name.js";
 import { diffDamage } from "./diff/damage.js";
@@ -123,7 +127,13 @@ import {
   type FuelLapTracker,
   type FuelStats,
 } from "./diff/fuel-laps.js";
-import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S, GAP_DEFAULT_MIN_CHANGE_S, isStartOrRestartLap } from "./diff/gaps.js";
+import {
+  diffGaps,
+  GAP_DEFAULT_ALERT_THRESHOLD_S,
+  GAP_DEFAULT_MIN_CHANGE_S,
+  isStartOrRestartLap,
+  readNeighborGap,
+} from "./diff/gaps.js";
 import { diffIncidentAhead } from "./diff/incident-ahead.js";
 import {
   COLLISION_CAR_VALUE_PAVEMENT,
@@ -282,7 +292,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 90 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 91 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -2123,6 +2133,35 @@ function liveProgressFor(self: TranslatorInstance, telemetry: TelemetryData): Pr
  */
 export function getRoadCars(): RoadCars | null {
   return instance && instance.latestTelemetry ? instance.state.roadCars.live : null;
+}
+
+export type { RacingClassNeighbors };
+
+/**
+ * The cars one place ahead and behind in class that are racing now (issue
+ * #1117): not in the pits, off the track or crawling. `null` when the player is
+ * not racing: no race, a caution, the lap after a start, off the track.
+ */
+export function getRacingClassNeighbors(): RacingClassNeighbors | null {
+  if (!instance?.latestTelemetry) return null;
+
+  const { state } = instance;
+  const { racing } = state.classNeighbors;
+
+  if (racing === null) return null;
+
+  const neighbor = (side: "ahead" | "behind") => {
+    const carIdx = racing[side];
+
+    if (carIdx === null) return null;
+
+    // On a tick the neighbors were not read, the gap may be another car's already.
+    const gap = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
+
+    return { carIdx, trend: gap?.carIdx === carIdx ? readNeighborGap(state, side).trend : null };
+  };
+
+  return { ahead: neighbor("ahead"), behind: neighbor("behind") };
 }
 
 /**
@@ -4637,11 +4676,12 @@ function handleLiveSteps(
     seedPitZoneMemory(self.pitZone, pitLaneTrack, self.loadPitZone, now, self.logger),
   );
 
-  // This tick's car progress, `null` on a tick the order steps did not run.
+  // This tick's car progress and class neighbours, `null` on a tick the order steps did not run.
   let carProgressTick: CarProgressTick | null = null;
+  let classNeighbors: StandingsNeighbors | null = null;
 
   if (order.ok) {
-    carProgressTick = handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
+    ({ carProgressTick, classNeighbors } = handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
       canonicalPositions: order.value.positions,
       orderSource: order.value.source,
       isRaceSession,
@@ -4656,7 +4696,7 @@ function handleLiveSteps(
       stallVisit: stallVisit.ok ? stallVisit.value : null,
       approachUnconfirmed,
       firstRacingLapDone,
-    });
+    }));
   }
 
   // Track-order gaps outside a race (issue #1515): the cars physically ahead
@@ -4757,6 +4797,29 @@ function handleLiveSteps(
       tookChequered: hasPlayerFinished(self.state, telemetry),
       startOrRestartLap: playerProgress === null ? null : isStartOrRestartLap(self.state, telemetry, playerProgress),
     });
+  });
+
+  // The cars one place ahead and behind in class, for the briefing (issue
+  // #1117): after `diffGaps`, whose neighbours, gaps and lap rate it reads. On
+  // a tick without an order there is nobody to read, so it waits for the next.
+  steps.live("diffClassNeighbors", pending, () => {
+    if (moment === null || !order.ok) return;
+
+    diffClassNeighbors(
+      self.state.classNeighbors,
+      telemetry,
+      {
+        progressTick: isRacingSpreadOut(moment) ? carProgressTick : null,
+        playerCarIdx,
+        neighbors: classNeighbors,
+        trackLengthMeters,
+        readGap: (side) => readNeighborGap(self.state, side),
+        ratings: resolveDriverRatings(sessionInfo),
+        readFirstName: (carIdx) => getDriverFirstNameFromSessionInfo(sessionInfo, carIdx),
+        readApproachId: (carIdx) => self.state.roadCars.cars[carIdx]?.approachId ?? null,
+      },
+      emit,
+    );
   });
 
   // A faster class coming up behind (issue #1119): judged on the step above,
@@ -5040,7 +5103,7 @@ type OrderStepValues = {
  * their call order: called only on a tick whose order resolved, so each is
  * handed the canonical order and never a substitute.
  *
- * @returns this tick's car progress (`stepCarProgress`), for the later steps that measure on it
+ * @returns this tick's car progress (`stepCarProgress`) and class neighbours (`diffGaps`), for the later steps that read them
  */
 function handleOrderSteps(
   self: TranslatorInstance,
@@ -5050,7 +5113,7 @@ function handleOrderSteps(
   pending: PendingEvent[],
   emit: (ev: PendingEvent) => void,
   values: OrderStepValues,
-): CarProgressTick | null {
+): { carProgressTick: CarProgressTick | null; classNeighbors: StandingsNeighbors | null } {
   const steps = self.steps;
   const {
     canonicalPositions,
@@ -5463,7 +5526,7 @@ function handleOrderSteps(
     ),
   );
 
-  return carProgressTick;
+  return { carProgressTick, classNeighbors };
 }
 
 /**

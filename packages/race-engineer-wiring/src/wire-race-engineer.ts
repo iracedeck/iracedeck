@@ -1,4 +1,9 @@
-import { forgetSaidAboutCars, type PitCrewDeps, registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";
+import {
+  forgetBriefings,
+  forgetSaidAboutCars,
+  type PitCrewDeps,
+  registerPitCrew,
+} from "@iracedeck/audio-scenarios/pit-crew";
 import type { IEventBus } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 
@@ -53,8 +58,11 @@ export function wireRaceEngineer(bus: IEventBus, deps: RaceEngineerWiringDeps): 
   const pitCrewDeps: PitCrewDeps = { ...buildPitCrewDeps(deps, caches), ...definedOverrides(deps.overrides) };
 
   registerPitCrew(bus, pitCrewDeps);
-  // No bus event tells of a new connection, so the record is told by name (#2110).
-  onNewConnection(deps.sim, forgetSaidAboutCars);
+  // No bus event tells of a new connection, so the memories of cars are told by name (#2110, #1117).
+  onNewConnection(deps.sim, () => {
+    forgetSaidAboutCars();
+    forgetBriefings();
+  });
 
   return pitCrewDeps;
 }
