@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readRun, recordReview } from "./fix-evidence.mjs";
+import { fixEvidence, readRun } from "./fix-evidence.mjs";
 
 const HEAD = "a".repeat(40);
 const READ = "b".repeat(40);
@@ -53,7 +53,7 @@ async function record({ pr = {}, git = {}, result = out(complete()), argv = ["7"
     diff: "a.ts\0",
     ...git,
   };
-  const code = await recordReview(argv, {
+  const code = await fixEvidence(argv, {
     log: () => {},
     readPr: async () => ({
       number: 7,
@@ -70,9 +70,9 @@ async function record({ pr = {}, git = {}, result = out(complete()), argv = ["7"
   });
   return { code, posts, ranges };
 }
-const status = (description) => [HEAD, { context: "CodeRabbit CLI", state: "success", description }];
+const status = (description, context = "CodeRabbit CLI") => [HEAD, { context, state: "success", description }];
 
-describe("recordReview", () => {
+describe("fixEvidence", () => {
   it("records a clean run on the head, read from the last commit CodeRabbit's reviews speak of", async () => {
     // An approval that says nothing may be of a commit nobody read.
     const reviews = [
@@ -110,9 +110,24 @@ describe("recordReview", () => {
     ["a dirty tree", { git: { status: " M a.ts\0" } }],
     ["a closed PR", { pr: { state: "MERGED" } }],
     ["no PR number", { argv: [] }],
+    ["an answer the judge cannot give", { argv: ["judge", "7", "maybe", "one text"] }],
+    ["no reason", { argv: ["judge", "7", "simple", " "] }],
+    ["an unquoted reason", { argv: ["judge", "7", "simple", "one", "text"] }],
+    ["an answer about another commit", { argv: ["judge", "7", "simple", "one text"], git: { "rev-parse": READ } }],
     ["an unfetched base", { pr: { reviews: [] }, git: { fetch: undefined } }],
   ])("runs nothing with %s", async (_, over) => {
     expect(await record(over)).toEqual({ code: 2, posts: [], ranges: [] });
+  });
+
+  it("records what the fix judge said without running the CLI, cut to what GitHub takes", async () => {
+    expect(await record({ argv: ["judge", "7", "simple", "one text"] })).toEqual({
+      code: 0,
+      posts: [status("simple: one text", "Fix judge")],
+      ranges: [],
+    });
+    const { code, posts } = await record({ argv: ["judge", "7", "not-simple", "x".repeat(200)] });
+    expect(code).toBe(1);
+    expect(posts[0][1].description).toBe(`not-simple: ${"x".repeat(128)}`);
   });
 
   it("records nothing for a run that does not count, and fails where GitHub refuses the status", async () => {

@@ -1,11 +1,14 @@
 /**
- * `node scripts/fix-evidence.mjs <pr>`: runs the CodeRabbit CLI on the fix a
- * pull request got after its last review and records the result as the commit
- * status `CodeRabbit CLI` on its head (#2213). Where it finds nothing, the merge
- * gate takes `@coderabbitai approve` for a small fix (`needsReviewAgain` in
- * `claude-hooks/merge-gate.mjs`), so the approval is asked for after it.
+ * Records, as commit statuses on a pull request's head, what lets a small fix
+ * merge on `@coderabbitai approve` (#2213, `needsReviewAgain` in
+ * `claude-hooks/merge-gate.mjs`), so the approval is asked for after both:
  *
- * It reads from the last commit CodeRabbit's reviews say something about, which
+ * - `node scripts/fix-evidence.mjs <pr>` runs the CodeRabbit CLI on the fix the
+ *   pull request got after its last review, as `CodeRabbit CLI`.
+ * - `node scripts/fix-evidence.mjs judge <pr> simple|not-simple "<reason>"`
+ *   records what the fix judge of the `review-process` skill said, as `Fix judge`.
+ *
+ * The CLI reads from the last commit CodeRabbit's reviews say something about, which
  * is never newer than the one the gate measures the fix from, or the whole
  * branch where that commit is gone from it or the base was merged in since.
  * `--fresh` matters: without it the CLI reads only what changed since its last
@@ -23,10 +26,14 @@ import { fileURLToPath } from "node:url";
 
 import { gh, git, run } from "./claude-hooks/lib.mjs";
 import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { coderabbitReviews, LOCAL_REVIEW } from "./claude-hooks/merge-gate.mjs";
+import { coderabbitReviews, FIX_JUDGE, LOCAL_REVIEW } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
-const USAGE = "Usage: node scripts/fix-evidence.mjs <pr number>";
+const USAGE =
+  'Usage: node scripts/fix-evidence.mjs <pr number>\n       node scripts/fix-evidence.mjs judge <pr number> simple|not-simple "<reason>"';
+const NUMBER = /^[1-9]\d{0,8}$/;
+/** GitHub refuses a longer status description. */
+const MAX_DESCRIPTION = 140;
 /** The CLI takes up to 15 minutes. */
 const TIMEOUT_MS = 20 * 60_000;
 
@@ -51,14 +58,24 @@ export function readRun({ ok, out }, files) {
   return { findings: last.findings + (last.unverifiedFindings ?? 0) };
 }
 
-/** Runs the review and records it; returns the exit code: 0 for no findings, 1 for some, 2 for no result. `deps` holds every read and write. */
-export async function recordReview(argv, deps) {
-  const { log } = deps;
-  const stop = (why) => (log(why), 2);
-  if (argv.length !== 1 || !/^[1-9]\d{0,8}$/.test(argv[0])) return stop(USAGE);
-  const pr = await deps.readPr(Number(argv[0]));
-  if (pr?.state !== "OPEN") return stop(`PR #${argv[0]} could not be read, or is not open.`);
+/** Runs the command line and returns the exit code: 0 for no findings or `simple`, 1 for the opposite, 2 for no result. `deps` holds every read and write. */
+export async function fixEvidence(argv, deps) {
+  const judging = argv[0] === "judge";
+  const [number, answer, reason, ...rest] = judging ? argv.slice(1) : argv;
+  const judged = /^(?:not-)?simple$/.test(answer ?? "") && reason?.trim() && !rest.length;
+  const stop = (why) => (deps.log(why), 2);
+  if (!NUMBER.test(number ?? "") || (judging ? !judged : argv.length !== 1)) return stop(USAGE);
+  const pr = await deps.readPr(Number(number));
+  if (pr?.state !== "OPEN") return stop(`PR #${number} could not be read, or is not open.`);
   const head = pr.headRefOid;
+  /** Posts `description` as the head's `context` status and returns `code`. */
+  const record = (context, description, code) => {
+    const posted = deps.post(head, { context, state: "success", description: description.slice(0, MAX_DESCRIPTION) });
+    if (!posted.ok)
+      return stop(`The result, ${description}, could not be recorded: ${(posted.err || posted.out).trim()}`);
+    deps.log(`Recorded on ${head}: ${description}.`);
+    return code;
+  };
   const lines = (args) => {
     const r = deps.git(args);
     if (!r.ok) throw new Error(`git ${args[0]} failed: ${r.err.trim()}`);
@@ -67,6 +84,7 @@ export async function recordReview(argv, deps) {
   if (deps.git(["rev-parse", "HEAD"]).out.trim() !== head)
     return stop(`This tree is not at the head of PR #${pr.number}, ${head}: push or check it out first.`);
   if (lines(["status", "--porcelain", "-z"]).length) return stop("This tree has uncommitted changes.");
+  if (judging) return record(FIX_JUDGE, `${answer}: ${reason.trim()}`, answer === "simple" ? 0 : 1);
   const said = coderabbitReviews(pr.reviews).filter((r) => (r.body ?? "").trim());
   const reviewed = said.reduce((a, b) => ((b.submittedAt ?? "") >= (a?.submittedAt ?? "") ? b : a), undefined)?.commit
     .oid;
@@ -80,16 +98,11 @@ export async function recordReview(argv, deps) {
     return stop(`${base} could not be fetched.`);
   const range = reaches ? `${reviewed}..${head}` : `${base}...${head}`;
   const files = lines(["diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", range]);
-  log(`Reviewing ${range}, ${files.length} file(s). This takes up to 15 minutes.`);
+  deps.log(`Reviewing ${range}, ${files.length} file(s). This takes up to 15 minutes.`);
   const result = readRun(deps.review(reaches ? ["--base-commit", reviewed] : ["--base", base]), files);
   if (result.reason) return stop(`Nothing recorded: the review does not count, because ${result.reason}.`);
   const from = reaches ? `since ${reviewed.slice(0, 9)}` : "in the whole branch";
-  const description = `${result.findings} findings ${from}`;
-  const posted = deps.post(head, { context: LOCAL_REVIEW, state: "success", description });
-  if (!posted.ok)
-    return stop(`The result, ${description}, could not be recorded: ${(posted.err || posted.out).trim()}`);
-  log(`Recorded on ${head}: ${description}.`);
-  return result.findings ? 1 : 0;
+  return record(LOCAL_REVIEW, `${result.findings} findings ${from}`, result.findings ? 1 : 0);
 }
 
 function realDeps() {
@@ -111,4 +124,4 @@ function realDeps() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exitCode = await recordReview(process.argv.slice(2), realDeps());
+  process.exitCode = await fixEvidence(process.argv.slice(2), realDeps());

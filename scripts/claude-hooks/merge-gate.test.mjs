@@ -1027,7 +1027,15 @@ describe("gh pr merge", () => {
       const covering = (commit) => () => comments(fixture(1290).split(head1290).join(commit));
       const prWith = (...reviews) => ({ ...green(), baseRefOid: base, reviews });
       const byCommand = () => prWith({ ...FOUND, commit: { oid: reviewed } }, APPROVE);
-      const small = { ok: true, lines: 100, binary: [], conflicted: [] };
+      const small = {
+        ok: true,
+        files: ["packages/logger/src/index.ts", "README.md"],
+        lines: 100,
+        binary: [],
+        conflicted: [],
+      };
+      const says = (over) => (_repo, _head, context) =>
+        ({ "CodeRabbit CLI": "0 findings since 222222222", "Fix judge": "simple: one text", ...over })[context];
       /** A small fix with every condition met; `over` breaks one. */
       const smallFix = (over = {}) => {
         const { read = covering(reviewed), replay = { ok: true, followUp: 1 }, pr = byCommand, ...facts } = over;
@@ -1036,7 +1044,7 @@ describe("gh pr merge", () => {
           ...c,
           prChangedFiles: () => ({ ok: true, files: ["packages/logger/src/index.ts"], commits: [], blobs: {} }),
           fixSize: () => small,
-          localReview: () => "0 findings since 222222222",
+          fixEvidence: says(),
           ...facts,
         };
       };
@@ -1091,6 +1099,9 @@ describe("gh pr merge", () => {
         const sizes = [];
         passes(merge, smallFix({ fixSize: (r) => (sizes.push(r), small) }));
         expect(sizes).toEqual([{ reviewed, head, base, dir: MASTER }]);
+        // Text needs no judge.
+        const text = { ...small, files: ["changelog.d/7.md", "packages/website/src/content/docs/x.mdx"] };
+        passes(merge, smallFix({ fixSize: () => text, fixEvidence: says({ "Fix judge": null }) }));
         // Rebased as well as fixed.
         passes(merge, smallFix({ replay: { ...clean, differing: ["packages/logger/src/index.ts"] } }));
         // A test on the list's paths runs nothing.
@@ -1109,10 +1120,33 @@ describe("gh pr merge", () => {
           /changes scripts\/claude-hooks\/lib\.mjs, which CodeRabbit reviews again/,
         ],
         ["unread files", { prChangedFiles: () => ({ ok: false, reason: "no git" }) }, /files the PR changes .*no git/],
-        ["no local review", { localReview: () => null }, /run `node scripts\/fix-evidence\.mjs 7`/],
-        ["an unread local review", { localReview: () => undefined }, /status on the head could not be read/],
-        ["local findings", { localReview: () => "3 findings since 222222222" }, /CLI reported 3 findings/],
-        ["ten local findings", { localReview: () => "10 findings" }, /CLI reported 10 findings/],
+        [
+          "no local review",
+          { fixEvidence: says({ "CodeRabbit CLI": null }) },
+          /run `node scripts\/fix-evidence\.mjs 7`/,
+        ],
+        [
+          "an unread local review",
+          { fixEvidence: () => undefined },
+          /`CodeRabbit CLI` status on the head could not be read/,
+        ],
+        [
+          "local findings",
+          { fixEvidence: says({ "CodeRabbit CLI": "3 findings since 222222222" }) },
+          /says "3 findings/,
+        ],
+        ["ten local findings", { fixEvidence: says({ "CodeRabbit CLI": "10 findings" }) }, /says "10 findings/],
+        ["no judge", { fixEvidence: says({ "Fix judge": null }) }, /no `Fix judge` status: let the fix judge/],
+        [
+          "an unread judge",
+          { fixEvidence: says({ "Fix judge": undefined }) },
+          /`Fix judge` status .*could not be read/,
+        ],
+        [
+          "a fix that is not simple",
+          { fixEvidence: says({ "Fix judge": "not-simple: timing" }) },
+          /says "not-simple: t/,
+        ],
         ["a base moved under the PR", { baseChangedSince: () => true }, /retargeted or force-pushed/],
       ])("is not enough with %s", (_, over, why) => expect(deny(merge, smallFix(over))).toMatch(why));
 
@@ -1122,7 +1156,7 @@ describe("gh pr merge", () => {
       });
 
       it("does not stop a pure rebase, which needs no evidence", () => {
-        passes(merge, smallFix({ replay: clean, fixSize: () => undefined, localReview: () => null }));
+        passes(merge, smallFix({ replay: clean, fixSize: () => undefined, fixEvidence: () => null }));
       });
 
       it("shows no more once it is dismissed", () => {

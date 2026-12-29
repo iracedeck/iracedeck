@@ -28,7 +28,7 @@ import {
   replayRebase,
   requiredStatusChecks,
 } from "./claude-hooks/merge-gate-reads.mjs";
-import { baseMovedSince, gateCheckPassed, ghReader, localReview, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, fixEvidence, gateCheckPassed, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { mergeGateVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 import { BASH } from "./claude-hooks/shell-lexer.mjs";
@@ -128,7 +128,7 @@ function realDeps() {
       testRuns: pullRequestTestRuns,
       baseChangedSince: (number, since) => baseMovedSince(read, HOME_REPO, number, since),
       fixSize,
-      localReview: (repo, head) => localReview(read, repo, head),
+      fixEvidence: (repo, head, context) => fixEvidence(read, repo, head, context),
       gateCheckPassed: (repo, head) => gateCheckPassed(read, repo, head),
     },
   };

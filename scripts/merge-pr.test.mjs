@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { baseMovedSince, gateCheckPassed, localReview, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, fixEvidence, gateCheckPassed, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { testRunName } from "./claude-hooks/merge-gate.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
@@ -112,7 +112,7 @@ describe("merge-pr", () => {
 
   it("reads the newest local review, and none from a run that did not pass or an unreadable list", () => {
     const cli = (description, state = "success") => ({ context: "CodeRabbit CLI", state, description });
-    const of = (page) => localReview(() => page, REPO, HEAD);
+    const of = (page) => fixEvidence(() => page, REPO, HEAD, "CodeRabbit CLI");
     expect(of([{ context: "x" }, cli("0 findings"), cli("3 findings")])).toBe("0 findings");
     expect(of([cli("0 findings", "failure")])).toBeNull();
     expect(of([])).toBeNull();
