@@ -5636,7 +5636,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Briefing",
     label: "Car ahead, closing",
     description:
-      '"Car ahead, the gap is two point four seconds. We\'re catching them. B license, safety rating three point two. iRating one point five K." Press again after thirty seconds: only the gap and the trend, since the ratings are said once. Inside thirty seconds a second press is silent, because the gap was just told.',
+      '"We\'re catching the car ahead. The gap is two point four seconds. B license, safety rating three point two. iRating one point five K." Press again after thirty seconds: only the gap and the trend, since the ratings are said once. Inside thirty seconds a second press is silent, because the gap was just told.',
     event: "classNeighbor.offered",
     data: {
       side: "ahead",
@@ -5655,7 +5655,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Briefing",
     label: "Car behind, pulling away",
     description:
-      '"Car behind, the gap is one point one seconds. We\'re pulling away. A license, safety rating four point nine. iRating four point four K." Press again after thirty seconds for the gap and the trend alone.',
+      '"We\'re pulling away from the car behind. The gap is one point one seconds. A license, safety rating four point nine. iRating four point four K." Press again after thirty seconds for the gap and the trend alone.',
     event: "classNeighbor.offered",
     data: {
       side: "behind",
@@ -5667,6 +5667,25 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       approachId: null,
       gapSeconds: 1.1,
       trend: "opening",
+    },
+  }),
+  atRacingSpeed({
+    id: "briefing-behind-named",
+    category: "Briefing",
+    label: "Chris behind, closing",
+    description:
+      '"Chris is catching us. The gap is one point four seconds. C license, safety rating two point nine. iRating two point one K." A driver whose first name the voice has recorded. Silent for thirty seconds after another briefing on the car behind.',
+    event: "classNeighbor.offered",
+    data: {
+      side: "behind",
+      carIdx: 17,
+      reason: "lap",
+      lapsCompleted: 5,
+      driver: { licenseClass: "c", safetyRatingHundredths: 290, irating: 2100 },
+      driverFirstName: "Chris",
+      approachId: null,
+      gapSeconds: 1.4,
+      trend: "closing",
     },
   }),
   atRacingSpeed({

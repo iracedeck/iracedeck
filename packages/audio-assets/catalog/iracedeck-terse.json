@@ -9,8 +9,8 @@
       "label": "Shawn (Short callouts)"
     }
   ],
-  "bytes": 30210266,
-  "sha256": "eaef32a1622e406b40877cfe58b3691f35b75d172b5866edf63781120123b34d",
+  "bytes": 30239705,
+  "sha256": "2eaa8c87552efd586b07fbafea2837f18297c3172ce741dd4774c1a67e810b2d",
   "url": "https://github.com/iracedeck/iracedeck/releases/download/voices-iracedeck-terse-2.1.0/iracedeck-terse-2.1.0.zip",
   "minPluginVersion": "3.13.0"
 }

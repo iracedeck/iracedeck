@@ -15,3 +15,5 @@ issue #1117, which took over #944. Spec: `docs/superpowers/specs/2026-09-04-issu
 **Every clause is optional, so the gate refuses the empty line.** A script whose parts are all optional would say "Car ahead" and stop. `speakGate.admit` sees which vars resolved and refuses when neither the gap nor a rating did.
 
 **A line that comes back after a cut must read its own record as unsaid.** The gate has recorded the ratings by then, so asking the record again would leave them out. What the line tells is kept by its event, and the replay reads that.
+
+**Who the line is about is a condition, not an optional clause.** "Car ahead, Chris, the gap is…" was the name dropped into a line written without one. A name and a car need sentences of their own, so the script branches on `briefing.hasName`, and on `briefing.isClosing` and `briefing.isOpening` inside each branch. Every voice then words the twelve lines as it likes, the terse one with the figure first.

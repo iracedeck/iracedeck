@@ -501,11 +501,9 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
         .map((v) => v.name)
         .sort(),
     ).toEqual([
-      "briefing.gapIntro",
       "briefing.irating",
       "briefing.license",
       "briefing.safetyRating",
-      "briefing.trend",
       "closingCar.irating",
       "closingCar.license",
       "closingCar.safetyRating",

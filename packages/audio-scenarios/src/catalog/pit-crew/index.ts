@@ -1139,6 +1139,10 @@ export type PitCrewDeps = {
   // Plugins wire this to `resolveBriefingLaps(raceEngineerBriefingLaps)`; read
   // live, so a slider change applies to the next offer. Default 3.
   getBriefingLaps?: () => number;
+  // Whether a briefing calls a driver by name where the voice records it
+  // (issue #1117): the `raceEngineerBriefingUseNames` setting, read live.
+  // Default true.
+  getBriefingUsesNames?: () => boolean;
   // The gap (s) under which a car that just became the neighbor needs no
   // number (issue #1117): the driver's `gapAlertThresholdSeconds`. Default 1.
   getGapAlertThresholdSeconds?: () => number;
@@ -1336,6 +1340,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getGapCooldownMs: () => GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   getLiveGaps: () => null,
   getBriefingLaps: () => BRIEFING_DEFAULT_LAPS,
+  getBriefingUsesNames: () => true,
   getGapAlertThresholdSeconds: () => 1,
   getRoadNeighbors: () => undefined,
   getRacingClassNeighbors: () => undefined,
@@ -1903,6 +1908,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getUnderFullCourseCaution: d.getUnderFullCourseCaution,
     getOvertakeGate: d.getOvertakeGate,
     getBriefingLaps: d.getBriefingLaps,
+    getBriefingUsesNames: d.getBriefingUsesNames,
     getGapAlertThresholdSeconds: d.getGapAlertThresholdSeconds,
   };
 
