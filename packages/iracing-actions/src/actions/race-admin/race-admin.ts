@@ -31,6 +31,7 @@ import {
   resolveTitleSettings,
 } from "@iracedeck/deck-core";
 import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
+import { sendCarNumber } from "@iracedeck/deck-iracing/car-picks";
 import advanceSessionIconSvg from "@iracedeck/icons/race-admin/advance-session.svg";
 import blackFlagIconSvg from "@iracedeck/icons/race-admin/black-flag.svg";
 import clearAllIconSvg from "@iracedeck/icons/race-admin/clear-all.svg";
@@ -69,7 +70,6 @@ import { requestCameraSwitch } from "@iracedeck/replay-engine";
 import { getGlobalColors, getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import z from "zod";
 
-import { sendCarNumber } from "../../shared/car-picks.js";
 import { confirmSelectIntent, getSelectIntent } from "../../shared/car-select-intent.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";

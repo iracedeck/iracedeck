@@ -2,6 +2,7 @@
 import { stripTakeSuffix, TAKE_SUFFIX } from "@iracedeck/callout-script";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { AutocompleteInput } from "./autocomplete-input.js";
 // Import the module to trigger custom element registration
 import { NAME_TAKE_SUFFIX } from "./name-select.js";
 
@@ -46,20 +47,79 @@ describe("ird-name-select", () => {
   const publishNames = (names: string[]): void => void mock.callbacks.get("_driverNames")?.(JSON.stringify(names));
   const publishChoice = (value: string): void => void mock.callbacks.get("driverName")?.(value);
   const save = (): ReturnType<typeof vi.fn> => mock.saves.get("driverName")!;
-  const selected = (): string => (el.querySelector("select") as HTMLSelectElement).value;
-  const options = (): { value: string; text: string }[] =>
-    Array.from((el.querySelector("select") as HTMLSelectElement).options).map((o) => ({
-      value: o.value,
-      text: o.textContent ?? "",
-    }));
+  const field = (): AutocompleteInput => el.querySelector("ird-autocomplete") as AutocompleteInput;
+  const input = (): HTMLInputElement => el.querySelector("input") as HTMLInputElement;
+  const selected = (): string => field().value;
+  const type = (text: string): void => {
+    input().focus();
+    input().value = text;
+    input().dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const press = (key: string): void => void input().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  /** The open list, heading to rows. */
+  const listed = (): Record<string, string[]> =>
+    Object.fromEntries(
+      Array.from(el.querySelectorAll('[role="group"]')).map((group) => [
+        group.querySelector(".ird-ac-heading")!.textContent,
+        Array.from(group.querySelectorAll('[role="option"]')).map((row) => row.textContent ?? ""),
+      ]),
+    );
 
-  it("renders one capitalised option per listed name, keeping the key as the value", () => {
+  it("lists the generic names first, then the others, each capitalised", () => {
+    publishNames(["adam", "boss", "driver", "niklas"]);
+    input().focus();
+
+    expect(Object.keys(listed())).toEqual(["Generic callouts", "Names"]);
+    expect(listed()).toEqual({ "Generic callouts": ["Boss", "Driver"], Names: ["Adam", "Niklas"] });
+  });
+
+  it("leaves out the heading of a group with no names", () => {
+    publishNames(["adam", "niklas"]);
+    input().focus();
+
+    expect(listed()).toEqual({ Names: ["Adam", "Niklas"] });
+  });
+
+  it("shows the current name, and saves the key of a name picked by keyboard", () => {
+    publishChoice("driver");
+    publishNames(["driver", "marcus", "niklas"]);
+    expect(input().value).toBe("Driver");
+
+    const changed = vi.fn();
+    el.addEventListener("change", changed);
+    type("nik");
+    expect(save()).not.toHaveBeenCalled();
+    press("Enter");
+
+    expect(input().value).toBe("Niklas");
+    expect(save()).toHaveBeenCalledExactlyOnceWith("niklas");
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it("says so when no name matches, and saves nothing on Enter or on leaving", () => {
+    publishChoice("niklas");
     publishNames(["driver", "niklas"]);
+    type("xyz");
 
-    expect(options()).toEqual([
-      { value: "driver", text: "Driver" },
-      { value: "niklas", text: "Niklas" },
-    ]);
+    expect(el.querySelector(".ird-ac-message")!.textContent).toBe('No name matches "xyz"');
+
+    press("Enter");
+    // Leaving an edited field fires its own change event, which must not read as a pick.
+    input().dispatchEvent(new Event("change", { bubbles: true }));
+    input().blur();
+
+    expect(input().value).toBe("Niklas");
+    expect(save()).not.toHaveBeenCalled();
+  });
+
+  it("does not overwrite a choice that left the list when the field is only opened and closed", () => {
+    publishChoice("oivindl");
+    publishNames(["driver", "niklas"]);
+    input().focus();
+    press("Enter");
+    input().blur();
+
+    expect(save()).not.toHaveBeenCalled();
   });
 
   it("selects the saved name when it is in the list", () => {
@@ -114,9 +174,8 @@ describe("ird-name-select", () => {
       publishChoice("adam-01");
       publishNames(["adam", "driver", "niklas"]);
 
-      const select = el.querySelector("select") as HTMLSelectElement;
-      select.value = "niklas";
-      select.dispatchEvent(new Event("change"));
+      type("niklas");
+      press("Enter");
 
       expect(save()).toHaveBeenCalledExactlyOnceWith("niklas");
     });

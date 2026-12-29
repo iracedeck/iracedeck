@@ -194,8 +194,9 @@ const mockSetClipboardText = vi.fn(() => true);
 const mockSendKeyCombination = vi.fn<(combination: KeyCombination) => Promise<boolean>>(async () => true);
 const mockCameraSwitchNum = vi.fn(() => true);
 
-vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
+// The SDK accessors in their own module, where the action and the shared car picks both read them.
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   getCommands: vi.fn(() => ({
     chat: { sendMessage: mockSendMessage, beginChat: mockBeginChat },
     camera: { switchNum: mockCameraSwitchNum },

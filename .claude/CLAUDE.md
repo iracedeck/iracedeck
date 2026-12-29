@@ -88,6 +88,6 @@ Website
 
 - **Instructions.** When a change alters a convention, pattern, API or workflow described in a `CLAUDE.md`, a rule or a skill, update that file.
 - **`README.md`** — project structure, action count, features, development workflow.
-- **The developer Architecture page** (`packages/website/src/content/docs/docs/development/architecture.md`), its Mermaid diagrams and prose — when a change alters packages or their boundaries, the two abstraction seams (`event-bus`, `IDeckPlatformAdapter`), runtime data or control flow, the internal dependency graph, or adds or removes a sim translator or device adapter.
+- **The developer Architecture page** (`packages/website/src/content/docs/docs/development/architecture.md`), its Mermaid diagrams and prose — when a change alters packages or their boundaries, the four abstraction seams (`event-bus`, `sim-contract`, `SimConnection`, `IDeckPlatformAdapter`), runtime data or control flow, the internal dependency graph, or adds or removes a sim translator or device adapter. An action that moves onto `sim-contract` changes its *What has moved* table, the dated counts under the leaks and, when a package's dependencies change, the import table.
 
 Development works on Windows and macOS; both native addons are mocked off Windows (`cross-platform-development` skill).

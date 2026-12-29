@@ -14,20 +14,19 @@
  * cleared while the switch waits behind a jump.
  *
  * Every tap of the two bindings passes one of the three callers: Camera
- * Controls' `tapCycleBinding` (Cycle by Track Order, keypad and dial), Replay
- * Control's `tapCarCycleBinding` (its Next / Previous Car keys) and its dial
- * io's `tapBinding` (the Track Order turn). They pass the key they are about
+ * Controls' `tapCycleBinding` (Cycle by Track Order, keypad and dial), the
+ * commander's guard in `camera-senders.ts` (Replay Control's Next / Previous
+ * Car keys) and Replay Control's dial io's `tapBinding` (the Track Order turn). They pass the key they are about
  * to tap, whatever it is, so a Sub Camera tap, which keeps the car, ends
  * nothing. A new tap cannot skip it: `replay-engine`'s
  * `camera-switch-waiter.single-policy.test.ts` fails on any camera key tap
  * that this function, with the same key, does not precede on every path
- * through its body.
+ * through its body, but the commander's, which `camera-senders.test.ts` holds.
  *
  * Kept apart from `car-cycle-bindings.ts`, which stays dependency-free.
  */
-import { getCommands } from "@iracedeck/deck-iracing";
-
-import { CAR_CYCLE_BINDING_KEY_LIST } from "./car-cycle-bindings.js";
+import { CAR_CYCLE_BINDING_KEY_LIST } from "../car-cycle-bindings.js";
+import { getCommands } from "../sdk-singleton.js";
 
 /**
  * Call right before tapping the key binding `settingKey`: when it is iRacing's

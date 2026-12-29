@@ -1,4 +1,4 @@
-import { carState, createFakeStateSource } from "@iracedeck/sim-contract/testing";
+import { createFakeStateSource, simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { withSimState } from "./sim-state-wrapper.js";
@@ -39,7 +39,7 @@ describe("withSimState", () => {
     };
     const wrapped = withSimState(handler as unknown as IDeckActionHandler);
     const event = Object.freeze({ action: { id: "key" }, payload: { settings: {} }, isSuperseded: () => true });
-    const state = Object.freeze({ car: carState({ tractionControl1: 3 }) });
+    const state = simState({ car: { tractionControl1: 3 } });
 
     initializeSimState(source);
 

@@ -7,7 +7,7 @@ import type { SimRouteTable } from "./commander.js";
 import { SIM_INTENTS } from "./intents.js";
 import { STATE_FIELDS } from "./state-fields.js";
 import type { SimStateSource } from "./state-source.js";
-import type { CarState, SimState } from "./state.js";
+import type { CarState, ReplayState, SimState, SimStateGroup } from "./state.js";
 
 /** What a sim's route table gets wrong: an intent with no answer, or a binding the settings don't know. */
 export function routeTableProblems(table: SimRouteTable, isKnownBinding: (key: string) => boolean): string[] {
@@ -98,6 +98,19 @@ export function carState(values: Partial<CarState> = {}): CarState {
     tractionControl4: null,
     ...values,
   });
+}
+
+/** A replay the sim says nothing about but what `values` names. */
+export function replayState(values: Partial<ReplayState> = {}): ReplayState {
+  return Object.freeze({ speed: null, hasRace: null, ...values });
+}
+
+/** A frozen state the sim says nothing in but what `groups` names, each with only the fields a test is about. */
+export function simState({
+  car,
+  replay,
+}: { readonly [Group in SimStateGroup]?: Partial<SimState[Group]> } = {}): SimState {
+  return Object.freeze({ car: carState(car), replay: replayState(replay) });
 }
 
 /** A source that holds what the test gives it. */

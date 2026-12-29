@@ -25,6 +25,18 @@ export interface CarState {
   readonly tractionControl4: number | null;
 }
 
+/** The replay on screen. */
+export interface ReplayState {
+  /**
+   * How fast it plays: 1 as it was driven, 0.25 a quarter of it, negative
+   * backwards, 0 paused. A speed just asked for counts at once, before the sim
+   * reports it. `null` when the sim doesn't say.
+   */
+  readonly speed: number | null;
+  /** Whether it has a race whose start can be jumped to, or `null` when the sim doesn't say. */
+  readonly hasRace: boolean | null;
+}
+
 /**
  * Everything a sim says, in groups. One object is one moment: a change is a new
  * object, never a changed one. An object read in the middle of an update is
@@ -32,6 +44,7 @@ export interface CarState {
  */
 export interface SimState {
   readonly car: CarState;
+  readonly replay: ReplayState;
 }
 
 /** The name of a {@link SimState} group. */

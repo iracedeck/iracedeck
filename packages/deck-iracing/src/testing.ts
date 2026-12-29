@@ -8,6 +8,13 @@
  * figures. Re-exported by relative path, so a mock of the barrel never reaches
  * it. The sim-neutral conversions (`celsiusToFahrenheit` and the rest) need no
  * entry here: they come from `@iracedeck/app-constants`, which no test mocks.
+ *
+ * And `COMMAND_PROGRESS` (#2141), iRacing's half of how far a command has come,
+ * for a dial suite that mocks deck-core's commander accessor.
+ *
+ * A test that replaces the SDK accessors mocks `@iracedeck/deck-iracing/sdk-singleton`
+ * instead of the barrel: this package's own modules read them there too.
  * Nothing here imports `vitest`.
  */
+export { COMMAND_PROGRESS, reportFailedPress } from "./command-progress.js";
 export { fuelToDisplayUnits } from "./unit-conversion.js";

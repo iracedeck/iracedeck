@@ -21,6 +21,8 @@ import {
   type BaseAction,
   type IDeckActionContext,
   type IDeckDidReceiveSettingsEvent,
+  type IDeckKeyDownEvent,
+  type IDeckKeyUpEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
   initializeBindingDispatcher,
@@ -33,11 +35,14 @@ import { _resetSDK, createIracingCommander, initializeSDK } from "@iracedeck/dec
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
+import { createReplayStateGroup } from "@iracedeck/replay-engine";
 import { _resetGlobalSettings, initGlobalSettings } from "@iracedeck/settings";
 import {
   _resetSimEventsIracing,
   createIracingStateSource,
+  getLatestTelemetry,
   initializeSimEventsIracing,
+  onTranslatorTick,
 } from "@iracedeck/sim-events-iracing";
 import { raceSessionInfo, raceTicks } from "@iracedeck/sim-events-iracing/testing";
 
@@ -75,17 +80,21 @@ const BOUND = [
 /** Longer than any key holds a drawing back. */
 const SETTLE_MS = 250;
 
+/** What the SDK reads of iRacing's shared memory. */
+export interface SimMemory {
+  isConnected(): boolean;
+  /** The newest tick, or `null` with none since the last read. */
+  getTelemetry(): TelemetryData | null;
+  getSessionInfo(): unknown;
+}
+
 /** iRacing's shared memory, one tape tick at a time, a tick readable once as the real one is. */
-class TapeSdk {
+class TapeSdk implements SimMemory {
   connected = true;
   tick: TelemetryData | null = null;
   private readonly session = raceSessionInfo();
 
   isConnected(): boolean {
-    return this.connected;
-  }
-
-  connect(): boolean {
     return this.connected;
   }
 
@@ -102,14 +111,14 @@ class TapeSdk {
   }
 }
 
-/** Points the SDK's reads of the shared memory at `tape`. */
-function readsFrom(sdk: SDKBundle["sdk"], tape: TapeSdk): void {
+/** Points the SDK's reads of the shared memory at `memory`. */
+function readsFrom(sdk: SDKBundle["sdk"], memory: SimMemory): void {
   Object.assign(sdk, {
-    isConnected: () => tape.isConnected(),
-    connect: () => tape.connect(),
+    isConnected: () => memory.isConnected(),
+    connect: () => memory.isConnected(),
     disconnect: () => {},
-    getTelemetry: () => tape.getTelemetry(),
-    getSessionInfo: () => tape.getSessionInfo(),
+    getTelemetry: () => memory.getTelemetry(),
+    getSessionInfo: () => memory.getSessionInfo(),
   });
 }
 
@@ -117,6 +126,14 @@ export interface LiveDeckOptions {
   readonly slots: readonly DeckSlot[];
   /** Moves the fake clock on, running the timers it passes: `vi.advanceTimersByTimeAsync`. */
   readonly advance: (ms: number) => Promise<unknown>;
+  /** The sim to read instead of the recorded race; {@link LiveDeck.play} and `setConnected` are then not for use. */
+  readonly memory?: SimMemory;
+  /** Bindings that have a key, beside `setup-traction`'s. */
+  readonly bound?: readonly string[];
+  /** Called once the SDK, the state and the commander are there, before any key appears. */
+  readonly onInstalled?: (bundle: SDKBundle) => void;
+  /** Called with every image a key or dial is sent. */
+  readonly onDraw?: (id: string, image: string) => void;
 }
 
 export class LiveDeck {
@@ -136,7 +153,8 @@ export class LiveDeck {
   constructor(private readonly options: LiveDeckOptions) {}
 
   async start(): Promise<void> {
-    const stored = { ...Object.fromEntries(BOUND.map((key) => [key, BINDING])), showDisconnectedState: true };
+    const bound = [...BOUND, ...(this.options.bound ?? [])];
+    const stored = { ...Object.fromEntries(bound.map((key) => [key, BINDING])), showDisconnectedState: true };
 
     initPluginConfig({ version: "9.9.9", platform: "stream-deck" });
     initializeBindingDispatcher();
@@ -147,25 +165,47 @@ export class LiveDeck {
     );
     initializeEventBus();
 
-    const { sdk, controller } = initializeSDK(this.logger);
+    const bundle = initializeSDK(this.logger);
+    const { sdk, controller } = bundle;
 
-    readsFrom(sdk, this.tape);
+    readsFrom(sdk, this.options.memory ?? this.tape);
     initializeSimEventsIracing(getEventBus(), controller, this.logger);
-    initializeSimState(createIracingStateSource(this.logger));
+    initializeSimState(
+      createIracingStateSource(this.logger, {
+        replay: createReplayStateGroup({ latestTelemetry: getLatestTelemetry, onTick: onTranslatorTick }),
+      }),
+    );
     initializeSimCommander(createIracingCommander(this.logger));
+    this.options.onInstalled?.(bundle);
     await this.options.advance(0);
 
-    for (const slot of this.options.slots) {
-      const context = this.contextOf(slot);
+    for (const slot of this.options.slots) await this.appear(slot.id);
+  }
 
-      this.contexts.set(slot.id, context);
-      await slot.action.onWillAppear({
-        action: context,
-        payload: { settings: { ...slot.settings, addedWithVersion: "9.9.9" }, controller: "Keypad" },
-        isSuperseded: () => false,
-        hasAppearanceEnded: () => false,
-      } as unknown as IDeckWillAppearEvent<Record<string, unknown>>);
-    }
+  /** The key or dial comes on the screen. */
+  async appear(id: string): Promise<void> {
+    const slot = this.slotOf(id);
+    const context = this.contextOf(slot);
+
+    this.contexts.set(id, context);
+    await slot.action.onWillAppear({
+      action: context,
+      payload: { settings: { ...slot.settings, addedWithVersion: "9.9.9" }, controller: "Keypad" },
+      isSuperseded: () => false,
+      hasAppearanceEnded: () => false,
+    } as unknown as IDeckWillAppearEvent<Record<string, unknown>>);
+  }
+
+  /** The key or dial leaves the screen, as on a change of page. */
+  async disappear(id: string): Promise<void> {
+    const slot = this.slotOf(id);
+
+    await slot.action.onWillDisappear({
+      action: this.contexts.get(id)!,
+      payload: { settings: slot.settings },
+      isSuperseded: () => false,
+      hasAppearanceEnded: () => false,
+    } as unknown as IDeckWillDisappearEvent<Record<string, unknown>>);
   }
 
   /**
@@ -212,6 +252,24 @@ export class LiveDeck {
     await this.options.advance(0);
   }
 
+  async keyDown(id: string): Promise<void> {
+    const slot = this.slotOf(id);
+
+    await slot.action.onKeyDown({
+      action: this.contexts.get(id)!,
+      payload: { settings: slot.settings, controller: "Keypad" },
+    } as unknown as IDeckKeyDownEvent<Record<string, unknown>>);
+  }
+
+  async keyUp(id: string): Promise<void> {
+    const slot = this.slotOf(id);
+
+    await slot.action.onKeyUp({
+      action: this.contexts.get(id)!,
+      payload: { settings: slot.settings, controller: "Keypad" },
+    } as unknown as IDeckKeyUpEvent<Record<string, unknown>>);
+  }
+
   /** The sim goes away or comes back; the clock moves on for the controller to see it. */
   async setConnected(connected: boolean): Promise<void> {
     this.tape.connected = connected;
@@ -221,14 +279,7 @@ export class LiveDeck {
 
   /** @throws Error when something failed behind the images, which would otherwise pass for a change in them */
   async stop(): Promise<void> {
-    for (const slot of this.options.slots) {
-      await slot.action.onWillDisappear({
-        action: this.contexts.get(slot.id)!,
-        payload: { settings: slot.settings },
-        isSuperseded: () => false,
-        hasAppearanceEnded: () => false,
-      } as unknown as IDeckWillDisappearEvent<Record<string, unknown>>);
-    }
+    for (const slot of this.options.slots) await this.disappear(slot.id);
 
     _resetSimCommander();
     _resetSimState();
@@ -242,12 +293,21 @@ export class LiveDeck {
     if (this.errors.length > 0) throw new Error(`Errors while the deck ran: ${this.errors.join("; ")}`);
   }
 
+  private slotOf(id: string): DeckSlot {
+    const slot = this.options.slots.find((candidate) => candidate.id === id);
+
+    if (!slot) throw new Error(`No key "${id}" on the deck`);
+
+    return slot;
+  }
+
   private contextOf(slot: DeckSlot): IDeckActionContext {
     const output: SlotOutput = { image: "", draws: 0 };
     const isDial = slot.surface === "dial";
     const draw = async (image: string): Promise<void> => {
       output.image = image;
       output.draws += 1;
+      this.options.onDraw?.(slot.id, image);
     };
 
     this.outputs.set(slot.id, output);

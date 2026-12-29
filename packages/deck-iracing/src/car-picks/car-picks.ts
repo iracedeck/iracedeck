@@ -27,8 +27,6 @@
  * While Auto Group is on, a send that names a car takes the next
  * camera group along instead ({@link carPickGroup}, #1989).
  */
-import { CAR_SELECTOR_PROFILE, requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
-import { getCommands } from "@iracedeck/deck-iracing";
 import {
   getAllCarNumbers,
   getCarNumberFromSessionInfo,
@@ -39,12 +37,11 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import { type CarWalkDirection, walkCars } from "@iracedeck/race-model";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
-import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
+import { getCommands } from "../sdk-singleton.js";
 import { carPickGroup } from "./car-pick-group.js";
-import { dropPendingSelectIntent, setSelectIntent } from "./car-select-intent.js";
-import { availableProfilesForDevice, isSelectorGridProfile } from "./profile-entries.js";
 
 /**
  * The highest race position Switch by Position sends (#1840). iRacing's camera
@@ -55,12 +52,6 @@ import { availableProfilesForDevice, isSelectorGridProfile } from "./profile-ent
  * The press refuses a position above this ({@link canSwitchByPosition}); the
  * settings schema (`PositionField`) has no maximum, since a stored value read
  * as P1 would be a stored choice silently rewritten.
- *
- * It lives here, beside the send it caps, and not in `car-pick-settings.ts`:
- * that module reads `CAR_SELECTOR_PROFILE` at load time for a schema
- * default, so importing it from here would make every test that mocks
- * `@iracedeck/deck-core` without that name fail to load anything that
- * reaches the car picks.
  */
 export const MAX_SWITCH_POSITION = 32_767;
 
@@ -125,15 +116,16 @@ export function canAskFocusOn(reads: CarPickReads): boolean {
 /**
  * A focus one-shot's switch (Focus on Leader, Incident or Most Exciting):
  * iRacing's director picks the car, at the angle on screen when it goes out.
- * Without telemetry it warns and sends nothing.
+ * Without telemetry it warns and sends nothing. Like every send here, it
+ * returns what the SDK returned, `false` when nothing was sent.
  */
-export function sendFocusOn(target: FocusOnTarget, reads: CarPickReads): void {
+export function sendFocusOn(target: FocusOnTarget, reads: CarPickReads): boolean {
   const telemetry = reads.telemetry();
 
   if (!telemetry) {
     reads.logger.warn("No telemetry available for camera focus");
 
-    return;
+    return false;
   }
 
   const { groupNum, cameraNum } = angleOf(telemetry);
@@ -145,21 +137,21 @@ export function sendFocusOn(target: FocusOnTarget, reads: CarPickReads): void {
       reads.logger.info("Focus on leader executed");
       reads.logger.debug(`Result: ${success}`);
 
-      return;
+      return success;
     }
     case "focus-on-incident": {
       const success = camera.focusOnIncident(groupNum, cameraNum);
       reads.logger.info("Focus on incident executed");
       reads.logger.debug(`Result: ${success}`);
 
-      return;
+      return success;
     }
     case "focus-on-most-exciting": {
       const success = camera.focusOnMostExciting(groupNum, cameraNum);
       reads.logger.info("Focus on most exciting executed");
       reads.logger.debug(`Result: ${success}`);
 
-      return;
+      return success;
     }
   }
 }
@@ -209,18 +201,20 @@ export function canAskMyCar(reads: CarPickReads): boolean {
  * and Jump to My Car, keys and dials. With no player's car it warns and sends
  * nothing.
  */
-export function sendMyCar(reads: CarPickReads): void {
+export function sendMyCar(reads: CarPickReads): boolean {
   const myCar = resolveMyCar(reads.sessionInfo());
 
   if ("miss" in myCar) {
     reads.logger.warn(myCar.miss);
 
-    return;
+    return false;
   }
 
   const success = sendCarNumber(myCar.carNumberRaw);
   reads.logger.info("Focus on my car executed");
   reads.logger.debug(`Result: ${success}, carNumberRaw: ${myCar.carNumberRaw}`);
+
+  return success;
 }
 
 /**
@@ -239,7 +233,7 @@ function stepFromCarIdx(telemetry: TelemetryData): number | undefined {
  * The car beside the camera's car by ascending car number (Cycle by Car #,
  * Car # Next / Previous, keys): every car the session has had, departed ones
  * included (#1281), through the walk the dials share
- * (`computeCarNumberTarget`). Without telemetry the camera's car is unknown,
+ * (`walkCars`). Without telemetry the camera's car is unknown,
  * so it is a miss; with a camera on no car it enters the field at an end. A
  * session with no car, or only the camera's, is a miss — there is no fallback
  * to iRacing's own car cycle, which takes a car index for a race position.
@@ -251,15 +245,15 @@ function stepFromCarIdx(telemetry: TelemetryData): number | undefined {
 export function carNumberStepTarget(
   telemetry: TelemetryData | null,
   sessionInfo: unknown,
-  direction: CarCycleDirection,
+  direction: CarWalkDirection,
   steps = 1,
 ): CarPickTarget | CarPickMiss {
   if (!telemetry) return { miss: "No telemetry available for the car number step" };
 
   const cars = getAllCarNumbers(sessionInfo, true, true);
-  const target = computeCarNumberTarget(stepFromCarIdx(telemetry), cars, direction, steps);
+  const target = walkCars(stepFromCarIdx(telemetry), cars, direction, steps);
 
-  if (target !== null) return target;
+  if (target !== null) return { carNumberRaw: target.carNumberRaw, carNumber: target.carNumber };
 
   if (cars.length === 0) return { miss: "No cars in the session to step through" };
 
@@ -291,18 +285,20 @@ export function canStepCarNumber(reads: CarPickReads): boolean {
  * the car beside the one on camera then, group and camera kept. With no such
  * car it warns and sends nothing.
  */
-export function sendCarNumberStep(direction: CarCycleDirection, reads: CarPickReads): void {
+export function sendCarNumberStep(direction: CarWalkDirection, reads: CarPickReads): boolean {
   const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), direction);
 
   if ("miss" in target) {
     reads.logger.warn(target.miss);
 
-    return;
+    return false;
   }
 
   const success = sendCarNumber(target.carNumberRaw);
   reads.logger.info("Car number step executed");
   reads.logger.debug(`Result: ${success}, direction: ${direction}, carNumberRaw: ${target.carNumberRaw}`);
+
+  return success;
 }
 
 /**
@@ -387,15 +383,15 @@ export function canSwitchByPosition(position: number, reads: CarPickReads): bool
  * {@link sendFocusOn} does. A position {@link canSwitchByPosition} refuses is
  * refused here too, so no caller can send one the broadcast would wrap.
  */
-export function sendSwitchByPosition(position: number, reads: CarPickReads): void {
-  if (!canSwitchByPosition(position, reads)) return;
+export function sendSwitchByPosition(position: number, reads: CarPickReads): boolean {
+  if (!canSwitchByPosition(position, reads)) return false;
 
   const telemetry = reads.telemetry();
 
   if (!telemetry) {
     reads.logger.warn("No telemetry available for switch by position");
 
-    return;
+    return false;
   }
 
   const carNumberRaw = carNumberRawInPosition(position, telemetry, reads.sessionInfo());
@@ -404,6 +400,8 @@ export function sendSwitchByPosition(position: number, reads: CarPickReads): voi
   );
   reads.logger.info("Switch by position executed");
   reads.logger.debug(`Result: ${success}, position: ${position}`);
+
+  return success;
 }
 
 /**
@@ -431,13 +429,13 @@ export function resolveSwitchCarNumberRaw(sessionInfo: unknown, carNumber: strin
  * Without telemetry then it warns and sends nothing, as {@link sendFocusOn}
  * does.
  */
-export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, reads: CarPickReads): void {
+export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, reads: CarPickReads): boolean {
   const telemetry = reads.telemetry();
 
   if (!telemetry) {
     reads.logger.warn("No telemetry available for switch by car number");
 
-    return;
+    return false;
   }
 
   const success = sendCar(carNumberRaw, angleOf(telemetry), (groupNum, cameraNum) =>
@@ -445,81 +443,6 @@ export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, r
   );
   reads.logger.info("Switch by car number executed");
   reads.logger.debug(`Result: ${success}, carNumber: ${carNumber}, carNumberRaw: ${carNumberRaw}`);
-}
 
-/** The device a Focus Select Car press came from: whose focus intent to arm, and whose profiles to open. */
-export interface FocusSelectCarDevice {
-  readonly deviceId?: string;
-  readonly deviceType?: number;
-}
-
-/**
- * A Focus Select Car press (#790), from Camera Controls' and Replay Control's
- * keys alike (#1806): arm the device's focus intent and open the Car Selector
- * profile, where each car press focuses the camera on that car and the grid
- * stays up; its Back key returns to the profile the press came from. The
- * profile is the key's stored `focusSelectorProfile`, resolved for this
- * device, or the bundled Car Selector when that is blank, has no variant on
- * this device, or is not a selector grid ({@link isSelectorGridProfile},
- * #1840): before #1840 the dropdown offered every bundled profile, and one
- * with no select-car key would arm an intent nothing could use. The stored
- * value is only read, never rewritten, so it stays until the user picks. The intent
- * is set only once a profile resolves for the device, so a device without
- * bundled profiles never carries a dangling one. It switches profiles rather
- * than the camera, so it is no send: it needs no camera-switch waiter.
- *
- * The intent is armed before the switch is asked for, so the grid's first
- * press finds it. A switch that is not sent (no device id, no switcher) or
- * fails to send drops the intent again — only this press's arming, and only
- * while it is still pending, since another press may have re-armed the device
- * or the grid may have confirmed it while the send was awaited (#1840). A sent
- * switch leaves it pending until a select-car key appears or its window ends.
- *
- * @param device - The pressed key's device
- * @param focusSelectorProfile - The key's stored profile name, possibly blank
- * @param logger - The calling action's logger
- */
-export async function pressFocusSelectCar(
-  device: FocusSelectCarDevice,
-  focusSelectorProfile: string,
-  logger: ILogger,
-): Promise<void> {
-  const stored = focusSelectorProfile.trim() || CAR_SELECTOR_PROFILE;
-  const available = availableProfilesForDevice(device.deviceType);
-  const own = resolveProfileNameForDevice(stored, device.deviceType, available);
-  const ownGrid = own !== undefined && isSelectorGridProfile(own) ? own : undefined;
-
-  if (own !== undefined && ownGrid === undefined) {
-    logger.info(`Focus car selector: "${stored}" is not a selector grid; opening the Car Selector`);
-  }
-
-  const profile = ownGrid ?? resolveProfileNameForDevice(CAR_SELECTOR_PROFILE, device.deviceType, available);
-
-  if (!profile) {
-    logger.warn(`No car-selector profile available for device ${device.deviceId ?? "(unknown)"}; ignoring press`);
-
-    return;
-  }
-
-  const armed = setSelectIntent(device.deviceId, { action: "focus-camera" }, logger);
-  logger.debug(`Switching device ${device.deviceId ?? "(unknown)"} to profile "${profile}"`);
-
-  let sent: boolean;
-
-  try {
-    // Page 0: named switches always open a profile on its first page (#754).
-    sent = await requestProfileSwitch(device.deviceId, profile, 0);
-  } catch (error) {
-    dropPendingSelectIntent(device.deviceId, armed);
-    throw error;
-  }
-
-  if (!sent) {
-    dropPendingSelectIntent(device.deviceId, armed);
-    logger.warn(`Focus car selector not opened: no profile switch for device ${device.deviceId ?? "(unknown)"}`);
-
-    return;
-  }
-
-  logger.info("Focus car selector opened");
+  return success;
 }

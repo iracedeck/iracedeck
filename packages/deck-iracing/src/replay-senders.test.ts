@@ -1,0 +1,112 @@
+import {
+  pressJumpToFastestLap,
+  pressJumpToRaceStart,
+  pressReplayKey,
+  pressReplaySpeed,
+} from "@iracedeck/replay-engine";
+import { SIM_INTENTS } from "@iracedeck/sim-contract";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { reportFailedPress } from "./command-progress.js";
+import { outcomeOf, REPLAY_SENDERS } from "./replay-senders.js";
+
+vi.mock("@iracedeck/replay-engine", () => ({
+  pressReplayKey: vi.fn(async () => ({ kind: "sent", ok: true })),
+  pressReplaySpeed: vi.fn(() => ({ kind: "held" })),
+  pressJumpToFastestLap: vi.fn(() => ({ kind: "started" })),
+  pressJumpToRaceStart: vi.fn(() => ({ kind: "ignored" })),
+}));
+
+vi.mock("./command-progress.js", () => ({ reportFailedPress: vi.fn() }));
+
+const origin = { contextId: "key-1", isRepeat: true };
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("REPLAY_SENDERS", () => {
+  it("has a sender for every replay intent", () => {
+    expect(Object.keys(REPLAY_SENDERS)).toEqual(SIM_INTENTS.filter((intent) => intent.startsWith("replay.")));
+  });
+
+  it("hands the engine who pressed, whether it repeats and how far", async () => {
+    expect(await REPLAY_SENDERS["replay.fastForward"]({ origin, steps: 3 })).toBe("sent");
+    expect(pressReplayKey).toHaveBeenCalledWith("fast-forward", { origin: "key-1", repeat: true, steps: 3 });
+  });
+
+  it("asks for a command of its own per intent", async () => {
+    const keys = Object.entries(REPLAY_SENDERS).filter(([intent]) => !/setSpeed|FastestLap|RaceStart/.test(intent));
+
+    for (const [, send] of keys) await send({ origin, value: 1 });
+
+    const commands = vi.mocked(pressReplayKey).mock.calls.map(([command]) => command);
+
+    expect(commands).toEqual([
+      "play-pause",
+      "play-backward",
+      "stop",
+      "fast-forward",
+      "rewind",
+      "slow-motion",
+      "slow-motion-rewind",
+      "frame-forward",
+      "frame-backward",
+      "speed-increase",
+      "speed-decrease",
+      "next-session",
+      "prev-session",
+      "next-lap",
+      "prev-lap",
+      "next-incident",
+      "prev-incident",
+      "jump-to-beginning",
+      "jump-to-live",
+    ]);
+  });
+
+  it("sends a speed by its value, and each lap jump by its own press", () => {
+    expect(REPLAY_SENDERS["replay.setSpeed"]({ origin, value: -0.25 })).toBe("waiting");
+    expect(pressReplaySpeed).toHaveBeenCalledWith(-0.25, expect.objectContaining({ origin: "key-1" }));
+
+    vi.mocked(pressReplaySpeed).mockClear();
+    expect(REPLAY_SENDERS["replay.setSpeed"]({ origin, value: Number.NaN })).toBe("not-sent");
+    expect(pressReplaySpeed).not.toHaveBeenCalled();
+
+    expect(REPLAY_SENDERS["replay.jumpToViewedCarsFastestLap"]({ origin })).toBe("sent");
+    expect(REPLAY_SENDERS["replay.jumpToMyFastestLap"]({ origin })).toBe("sent");
+    expect(vi.mocked(pressJumpToFastestLap).mock.calls).toEqual([
+      [{ origin: "key-1", target: "viewed-car" }],
+      [{ origin: "key-1", target: "always-my-car" }],
+    ]);
+
+    vi.mocked(pressJumpToRaceStart).mockReturnValueOnce({ kind: "started" });
+    expect(REPLAY_SENDERS["replay.jumpToRaceStart"]({ origin })).toBe("sent");
+    expect(pressJumpToRaceStart).toHaveBeenCalledWith({ origin: "key-1" });
+    expect(reportFailedPress).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "replay.jumpToViewedCarsFastestLap",
+    "replay.jumpToMyFastestLap",
+    "replay.jumpToRaceStart",
+  ] as const)("says a %s turned away behind another came to nothing", (intent) => {
+    vi.mocked(pressJumpToFastestLap).mockReturnValueOnce({ kind: "ignored" });
+    expect(REPLAY_SENDERS[intent]({ origin })).toBe("not-sent");
+    expect(reportFailedPress).toHaveBeenCalledExactlyOnceWith("key-1");
+  });
+});
+
+describe("outcomeOf", () => {
+  it.each([
+    [{ kind: "sent", ok: true }, "sent"],
+    [{ kind: "sent", ok: false }, "not-sent"],
+    [{ kind: "started" }, "sent"],
+    [{ kind: "held" }, "waiting"],
+    [{ kind: "taking-over", ok: true }, "waiting"],
+    [{ kind: "taking-over", ok: false }, "not-sent"],
+    [{ kind: "ignored" }, "not-sent"],
+    [{ kind: "not-sent", reason: "no frame" }, "not-sent"],
+    [{ kind: "refused", reason: "no lap" }, "not-sent"],
+  ] as const)("%o is %s", (result, outcome) => {
+    expect(outcomeOf(result)).toBe(outcome);
+  });
+});

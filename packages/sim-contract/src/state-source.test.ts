@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createSimStateSource, type StateSignal } from "./state-source.js";
+import { createSimStateSource, NO_REPLAY, type StateSignal } from "./state-source.js";
 import type { CarState } from "./state.js";
 
 function fakeSim() {
@@ -28,7 +28,10 @@ function fakeSim() {
   };
   const source = createSimStateSource({
     isPresent: () => sim.present,
-    groups: { car: { signal, capture } },
+    groups: {
+      car: { signal, capture },
+      replay: NO_REPLAY,
+    },
     runListener: (listener) => {
       try {
         listener();

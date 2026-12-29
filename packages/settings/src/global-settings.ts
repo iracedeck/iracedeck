@@ -470,6 +470,21 @@ export const GlobalSettingsSchema = z
      */
     gapCalloutMinChangeSeconds: z.coerce.number().min(0).max(10).default(1.5).catch(1.5),
     /**
+     * How many laps pass between two briefings on the same car (issue #1117).
+     * 1–20, default 3. Read live by the briefing contracts.
+     */
+    raceEngineerBriefingLaps: z.coerce.number().min(1).max(20).default(3).catch(3),
+    /**
+     * When true, a briefing calls the driver by first name where the voice
+     * records it, "Chris is catching us"; when false it always speaks of the
+     * car (issue #1117). Default true. Read live by the briefing scripts' vars.
+     */
+    raceEngineerBriefingUseNames: z
+      .union([z.boolean(), z.string()])
+      .transform((val) => val === true || val === "true")
+      .default(true)
+      .catch(true),
+    /**
      * The pit-exit traffic window (issue #1113, spec decisions 4 and 5). The
      * defaults and ranges are the translator's `TRAFFIC_*` constants in
      * `@iracedeck/sim-events-iracing` (`diff/traffic-settings.ts`), and the

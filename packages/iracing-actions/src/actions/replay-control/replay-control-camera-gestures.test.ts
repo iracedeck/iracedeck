@@ -1,3 +1,4 @@
+import { canAskFocusOn, sendFocusOn } from "@iracedeck/deck-iracing/car-picks";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ReplaySettledOutcome, requestCameraSwitch } from "@iracedeck/replay-engine";
 import {
@@ -8,7 +9,6 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { canAskFocusOn, sendFocusOn } from "../../shared/car-picks.js";
 import { focusOnFromDial, jumpToMyCarFromDial } from "./replay-control-camera-gestures.js";
 import { fakeStepIo } from "./replay-dial-step-io.test-support.js";
 
@@ -28,11 +28,12 @@ const camera = vi.hoisted(() => ({
   focusOnMostExciting: vi.fn((_group: number, _cam: number) => true),
 }));
 
-vi.mock("@iracedeck/deck-iracing", () => ({ getCommands: vi.fn(() => ({ camera })) }));
+// The SDK accessors in their own module, where the action and the shared car picks both read them.
+vi.mock("@iracedeck/deck-iracing/sdk-singleton", () => ({ getCommands: vi.fn(() => ({ camera })) }));
 
 // The shared car picks (#1806), real, with the Focus send and its press-time check recorded.
-vi.mock("../../shared/car-picks.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+vi.mock("@iracedeck/deck-iracing/car-picks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@iracedeck/deck-iracing/car-picks")>();
 
   return {
     ...actual,

@@ -76,6 +76,7 @@
  * single-sender rule.
  */
 import type { ILogger } from "@iracedeck/logger";
+import { AsyncResource } from "node:async_hooks";
 
 import { now, pollUntil } from "./engine-clock.js";
 import { isLapPressInFlight, isLapPressWindingDown, onLapPressStarted } from "./lap-press.js";
@@ -108,6 +109,8 @@ export interface CameraSwitchJumps {
 export interface CameraSwitchOptions {
   /** The name the lap walks are interrupted under. */
   readonly by: string;
+  /** The opaque token of what asked for it, for {@link subscribeCameraSwitchWaits}; none for one nobody follows. */
+  readonly origin?: string;
   /**
    * Whether the switch changes the camera's car, and so interrupts a lap walk
    * (#1428 / #1435): true by default. A switch of the camera's angle only
@@ -133,6 +136,13 @@ export interface CameraSwitchOptions {
    * asked for a replay too.
    */
   readonly stillValid: () => boolean;
+  /**
+   * Called as the switch goes out, with how that ends (rejecting for a send
+   * that fails, which the waiter also logs): what tells a caller who has to
+   * answer at once whether it went out or waits. Never called for a switch
+   * that was dropped or replaced.
+   */
+  readonly onSent?: (sending: Promise<unknown>) => void;
   /**
    * Whether the switch is an automation's rather than a user's, and so gives
    * way to the user's (#1656): false by default. A yielding switch never
@@ -216,6 +226,52 @@ export const YIELDING_SWITCH_MAX_WAIT_MS = SEARCH_QUEUE_MAX * REPLAY_JUMP_MAX_WA
 
 /** The one camera switch waiting behind a jump, for the whole plugin: the newest one asked for. */
 let waiting: CameraSwitchRequest | null = null;
+
+/** A switch of `origin`'s that began or stopped waiting. */
+export interface CameraSwitchWaitNotice {
+  readonly origin: string;
+  readonly isWaiting: boolean;
+  /** Whether it was given up: what it waited for never ended. Not one replaced, or no longer valid. */
+  readonly hasGivenUp: boolean;
+}
+
+const waitListeners = new Set<(notice: CameraSwitchWaitNotice) => void>();
+
+/** Calls `listener` whenever a switch that names its origin begins or stops waiting. Returns what ends it. */
+export function subscribeCameraSwitchWaits(listener: (notice: CameraSwitchWaitNotice) => void): () => void {
+  waitListeners.add(listener);
+
+  return () => waitListeners.delete(listener);
+}
+
+/** Whether the one switch that waits is `origin`'s. */
+export function isCameraSwitchWaitingFor(origin: string): boolean {
+  return waiting?.options.origin === origin;
+}
+
+function tellWait(notice: CameraSwitchWaitNotice): void {
+  for (const listener of waitListeners) {
+    try {
+      listener(notice);
+    } catch (error) {
+      engineLogger("CameraSwitch").debug(`Camera switch listener failed: ${String(error)}`);
+    }
+  }
+}
+
+/** Puts `next` in the one waiting place, or empties it, and tells whose wait that ends and begins. */
+function setWaiting(next: CameraSwitchRequest | null, hasGivenUp = false): void {
+  const before = waiting?.options.origin;
+  const after = next?.options.origin;
+
+  waiting = next;
+
+  if (before === after) return;
+
+  if (before !== undefined) tellWait({ origin: before, isWaiting: false, hasGivenUp });
+
+  if (after !== undefined) tellWait({ origin: after, isWaiting: true, hasGivenUp: false });
+}
 
 /** The wait that switch sits behind, or null when none waits. */
 let waiter: Promise<void> | null = null;
@@ -481,8 +537,12 @@ async function send(request: CameraSwitchRequest): Promise<void> {
     lastUserSend = { at: now(), name: options.name, angleOnly: options.interruptsWalks === false };
   }
 
+  // Runs the send before anything else can, as a plain call would.
+  const sending = (async () => request.send())();
+
   try {
-    await request.send();
+    options.onSent?.(sending);
+    await sending;
   } catch (error) {
     loggerOf(options).warn(
       `${options.label}: the ${options.name} switch failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -498,8 +558,11 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
     outcome = await waitUntilQuiet(jumpsOf(starter), yieldsOf(starter), () => waitGeneration === generation);
   } catch (error) {
     // A wait that failed sends nothing, and leaves no switch waiting: the
-    // next one asked for is one of its own.
-    if (waitGeneration === generation) waiting = null;
+    // next one asked for is one of its own, by a listener told of this too.
+    if (waitGeneration === generation) {
+      waiter = null;
+      setWaiting(null, true);
+    }
 
     loggerOf(starter).warn(
       `${starter.label}: ${droppedOf(starter)}, the wait for the jump under way failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -517,7 +580,7 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
 
   const turn = waiting;
 
-  waiting = null;
+  setWaiting(null, outcome !== "settled");
 
   if (turn === null) return;
 
@@ -573,7 +636,9 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
  * failed send.
  */
 export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSwitchOptions): Promise<void> {
-  const request = requestOf(sendSwitch, options);
+  // One that waits goes out in the wait of whichever press began it, so it
+  // keeps its own press's context: that holds the key's window focus setting.
+  const request = requestOf(AsyncResource.bind(sendSwitch), options);
   const answered = answeredBy(request);
 
   if (answered !== null) {
@@ -597,7 +662,7 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
   if (waiter !== null) {
     const replaced = waiting?.options.name;
 
-    waiting = request;
+    setWaiting(request);
     loggerOf(options).debug(
       `${options.label}: ${options.asked}; the switch waiting for a jump now goes to the ${options.name}` +
         (replaced === undefined ? "" : ` (was ${replaced})`),
@@ -608,7 +673,7 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
 
   if (!isUnderWay(options)) return send(request);
 
-  waiting = request;
+  setWaiting(request);
   loggerOf(options).debug(
     `${options.label}: ${options.asked}; a jump is under way, the ${options.name} switch waits for it`,
   );
@@ -631,6 +696,23 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
 }
 
 /**
+ * Ends the wait under way with the switch in it, which it returns. The wait
+ * goes first, so that a listener told of the switch can ask for one of its own.
+ */
+function endWait(): CameraSwitchRequest | null {
+  const dropped = waiting;
+
+  if (waiter !== null) {
+    waiter = null;
+    waitGeneration++;
+  }
+
+  setWaiting(null);
+
+  return dropped;
+}
+
+/**
  * A switch that does not yield replaces a waiting yielding one (#1656): the
  * yielding switch is dropped and its wait ends, as a lap press ends one, so
  * the new switch waits by its own holds, ceiling and jump reads rather than
@@ -638,14 +720,7 @@ export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSw
  * under way.
  */
 function endYieldingWait(by: CameraSwitchOptions): void {
-  const dropped = waiting;
-
-  waiting = null;
-
-  if (waiter !== null) {
-    waiter = null;
-    waitGeneration++;
-  }
+  const dropped = endWait();
 
   if (dropped === null) return;
 
@@ -676,14 +751,7 @@ onLapPressStarted((label) => {
     return;
   }
 
-  const dropped = waiting;
-
-  waiting = null;
-
-  if (waiter !== null) {
-    waiter = null;
-    waitGeneration++;
-  }
+  const dropped = endWait();
 
   if (dropped === null) return;
 
@@ -703,6 +771,7 @@ export function isCameraSwitchWaiting(): boolean {
  */
 export function _resetCameraSwitchWaiter(): void {
   waiting = null;
+  waitListeners.clear();
   waiter = null;
   waitGeneration++;
   replayDeparted = false;

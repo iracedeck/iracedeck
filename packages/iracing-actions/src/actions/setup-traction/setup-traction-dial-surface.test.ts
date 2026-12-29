@@ -1,7 +1,7 @@
 import { dataUriToSvg } from "@iracedeck/deck-core";
 import { silentLogger } from "@iracedeck/logger";
-import type { SimState } from "@iracedeck/sim-contract";
-import { carState } from "@iracedeck/sim-contract/testing";
+import type { CarState, SimState } from "@iracedeck/sim-contract";
+import { simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
@@ -17,7 +17,7 @@ import { SetupTraction } from "./setup-traction.js";
 
 let deck: NeutralDeck;
 
-const carWith = (values: Parameters<typeof carState>[0]): SimState => ({ car: carState(values) });
+const carWith = (values: Partial<CarState>): SimState => simState({ car: values });
 
 const STRIP = { id: "sd-plus-strip", width: 200, height: 100 } as const;
 const KNOB = { id: "stream-dock-knob", width: 176, height: 112 } as const;

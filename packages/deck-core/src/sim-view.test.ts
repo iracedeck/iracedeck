@@ -4,7 +4,7 @@
  */
 import type { ILogger } from "@iracedeck/logger";
 import { type CarState, one, SIM_INTENTS, type SimRouteTable, type SimState } from "@iracedeck/sim-contract";
-import { carState, createFakeStateSource, type FakeStateSource } from "@iracedeck/sim-contract/testing";
+import { createFakeStateSource, type FakeStateSource, simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BaseAction } from "./base-action.js";
@@ -94,7 +94,7 @@ class ViewAction extends BaseAction<Raw> {
 let source: FakeStateSource;
 let connection: FakeSimConnection;
 
-const carNow = (values: Partial<CarState>): SimState => Object.freeze({ car: carState(values) });
+const carNow = (values: Partial<CarState>): SimState => simState({ car: values });
 /** One update of the sim, 16 ms after the last. */
 const update = async (values: Partial<CarState> | null): Promise<void> => {
   await vi.advanceTimersByTimeAsync(16);
@@ -357,6 +357,20 @@ describe("a key drawn from a view", () => {
     expect(key.images.length).toBeGreaterThan(0);
 
     for (const image of key.images) expect(shownOf(image)).not.toHaveProperty("local");
+  });
+
+  it("starts from what its view says goes on already, in the first image and in the first for new settings", async () => {
+    const key = device("a");
+    const startingLocal = vi.fn((contextId: string, { slot }: Settings) => `${contextId} ${slot}`);
+    const action = new ViewAction({ key: { ...keyView, startingLocal } });
+
+    await appear(action, key, { slot: 1 });
+    expect(shownOf(key.images[0])).toMatchObject({ local: "a 1" });
+
+    action.setLocal("a", "flash");
+    key.images.length = 0;
+    await receive(action, key, { slot: 2 });
+    expect(shownOf(key.images[0])).toMatchObject({ local: "a 2" });
   });
 
   it("offers the current state to code that runs later", async () => {

@@ -1,11 +1,11 @@
 import { CAR_SELECTOR_PROFILE } from "@iracedeck/deck-core";
+import { MAX_SWITCH_POSITION } from "@iracedeck/deck-iracing/car-picks";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import z from "zod";
 
 import { CarNumberField, carPickFields, normalizeCarNumber, PositionField } from "./car-pick-settings.js";
-import { MAX_SWITCH_POSITION } from "./car-picks.js";
 
 /**
  * Camera Controls' `normalizeCarNumber` before #1806, copied from the merge

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
+import { MAX_SWITCH_POSITION } from "@iracedeck/deck-iracing/car-picks";
 import { partialsDir, piTemplatePlugin } from "@iracedeck/pi-components/build";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_SWITCH_POSITION } from "../../shared/car-picks.js";
 import {
   REPLAY_DIAL_GESTURES,
   REPLAY_DIAL_MODES,
