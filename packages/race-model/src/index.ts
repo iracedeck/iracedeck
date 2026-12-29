@@ -61,6 +61,7 @@ export {
   resolveClassNeighbors,
   type StandingsNeighbors,
 } from "./gap-utils.js";
+export { driverStanding, type DriverStandingInput, type Places } from "./driver-standing.js";
 export { lapPosition } from "./lap-position.js";
 export {
   createLapRateChain,
