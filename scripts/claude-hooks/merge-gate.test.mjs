@@ -1082,7 +1082,7 @@ describe("gh pr merge", () => {
         const asked = [];
         const { c } = arrange({ pr: byCommand, read: () => undefined, replay: { ...clean, followUp: 1 } });
         passes(merge, { ...c, gateCheckPassed: (...args) => (asked.push(args), true) });
-        expect(asked).toEqual([["iracedeck/iracedeck", head, MASTER]]);
+        expect(asked).toEqual([["iracedeck/iracedeck", byCommand(), MASTER]]);
         deny(merge, { ...c, gateCheckPassed: () => false });
       });
 

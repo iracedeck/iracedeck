@@ -35,7 +35,9 @@ async function judge({ pr = {}, files = CODE, gate = {}, sharing = {}, shown = [
   const base = { ref: "master" };
   const listed = Object.keys(sharing).map((n) => ({ number: Number(n), head: { sha: HEAD }, base }));
   const read = (at) =>
-    at.includes("/pulls?") ? [{ number: 6, head: { sha: OLD }, base }, ...listed] : { statuses: shown };
+    at.includes("/pulls?")
+      ? [{ number: 6, head: { sha: OLD }, base }, ...listed]
+      : { statuses: typeof shown === "function" ? shown() : shown };
   let waits = 0;
   const view = {
     number: 7,
@@ -191,6 +193,18 @@ describe("checkHead", () => {
       expect(await outcome({ pr, sharing: { 8: left } })).toBe("pending");
       expect(await outcome({ sharing: { 8: pr } })).toBe("success");
     }
+  });
+
+  it("judges again when evidence against a fix comes in meanwhile, and names the PRs it passes", async () => {
+    const found = { context: "Fix judge", state: "success", description: "not-simple: x", updated_at: "2026-12-29" };
+    let reads = 0;
+    const { posts, said } = await judge({ sharing: { 8: {} }, shown: () => (reads++ ? [found] : []) });
+    expect(reads).toBe(3);
+    expect(posts).toHaveLength(1);
+    expect(posts[0][1].description).toBe("Has the review its merge needs: #7 into master, #8 into master");
+    expect(said).toMatch(/has the review/);
+    const changing = await judge({ shown: () => [{ ...found, updated_at: String(reads++) }] });
+    expect(changing.posts).toEqual([[HEAD, expect.objectContaining({ state: "error" })]]);
   });
 
   describe("on a PR between master and a release branch (#2113)", () => {

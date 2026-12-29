@@ -8,7 +8,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
-import { MERGE_GATE_CHECK, reviewDecision, speaksAgainst } from "./merge-gate.mjs";
+import { MERGE_GATE_CHECK, passedText, reviewDecision, speaksAgainst } from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -141,15 +141,19 @@ export function fixEvidence(read, repo, head, context) {
 }
 
 /**
- * Whether the `Merge gate` check on `head` stands at success, posted by GitHub
- * Actions (#2213). `merge-gate-check.mjs` judged it with the comment history
+ * Whether the `Merge gate` check on `pr`'s head stands at success for that PR
+ * into its base, posted by GitHub Actions (#2213). `merge-gate-check.mjs` judged it with the comment history
  * that REST does not give. Evidence recorded after it that speaks against the
  * fix is news to it, so it no longer counts until the check has judged again.
  */
-export function gateCheckPassed(read, repo, head) {
-  const statuses = allPages(read, `repos/${repo}/commits/${head}/statuses`) ?? [];
+export function gateCheckPassed(read, repo, pr) {
+  const statuses = allPages(read, `repos/${repo}/commits/${pr.headRefOid}/statuses`) ?? [];
   const at = statuses.findIndex((s) => s?.context === MERGE_GATE_CHECK);
-  const passed = statuses[at]?.state === "success" && statuses[at].creator?.login === "github-actions[bot]";
+  const { state, creator, description } = statuses[at] ?? {};
+  // `passedText`'s start and its list of PRs.
+  const [start, own] = passedText([pr]).split(/(?<=: )/);
+  const listed = description?.startsWith(start) ? description.slice(start.length).split(", ") : [];
+  const passed = state === "success" && creator?.login === "github-actions[bot]" && listed.includes(own);
   return passed && !statuses.slice(0, at).some(speaksAgainst);
 }
 
