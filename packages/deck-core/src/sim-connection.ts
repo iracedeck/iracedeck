@@ -28,6 +28,7 @@ import {
   deckTemplateNamespaces,
   onTemplateNamespacesChange,
   releaseSimTemplateNamespaces,
+  simTemplateNamespaces,
 } from "./template-namespace-registry.js";
 
 /** One active flag as the key overlay draws it. */
@@ -385,6 +386,9 @@ const REFRESH_SUBSCRIPTION_ID = "__template_refresh__";
 /** Listener ids, for the error boundary's reports. */
 const REFRESH_LISTENER_PREFIX = "templateRefresh:";
 
+/** @internal Error-boundary ids of the namespaces, their lookups and their `onChange` alike. */
+export const TEMPLATE_NAMESPACE_ID_PREFIX = "templateNamespace:";
+
 const refreshListeners = new Map<string, () => void>();
 
 /** What ends each deck namespace's `onChange`, by name; empty while nothing listens. */
@@ -392,6 +396,12 @@ const refreshRemovers = new Map<string, () => void>();
 let stopFollowingNamespaces: (() => void) | null = null;
 
 let currentTemplateBoundary: ErrorBoundary | null = null;
+
+// What a namespace has thrown goes with it, so one registered again under the
+// name has its first throw reported in full.
+onTemplateNamespacesChange((name, namespace) => {
+  if (!namespace) currentTemplateBoundary?.forget(TEMPLATE_NAMESPACE_ID_PREFIX + name);
+});
 
 /**
  * Calls `onRefresh` whenever a value a template can read may have changed: on
@@ -407,13 +417,16 @@ let currentTemplateBoundary: ErrorBoundary | null = null;
 export function subscribeTemplateRefresh(id: string, onRefresh: () => void): void {
   const isFirst = refreshListeners.size === 0;
 
+  // Every time, so a namespace whose `onChange` failed is tried again.
+  for (const [name, namespace] of deckTemplateNamespaces()) followNamespace(name, namespace);
+
   if (!isFirst) {
+    // A new listener under a used id starts with a clean record.
+    currentTemplateBoundary?.forget(REFRESH_LISTENER_PREFIX + id);
     refreshListeners.set(id, onRefresh);
 
     return;
   }
-
-  for (const [name, namespace] of deckTemplateNamespaces()) followNamespace(name, namespace);
 
   stopFollowingNamespaces = onTemplateNamespacesChange((name, namespace) => {
     unfollowNamespace(name);
@@ -454,12 +467,13 @@ function stopTemplateRefresh(): void {
 }
 
 function followNamespace(name: string, namespace: DeckTemplateNamespace): void {
-  const { onChange } = namespace;
+  if (!namespace.onChange || refreshRemovers.has(name)) return;
 
-  if (!onChange) return;
+  templateBoundary().call(TEMPLATE_NAMESPACE_ID_PREFIX + name, () => {
+    // Called on the namespace, which may be a class instance.
+    const remove = namespace.onChange?.(refreshTemplates);
 
-  templateBoundary().call(`templateNamespace:${name}`, () => {
-    refreshRemovers.set(name, onChange(refreshTemplates));
+    if (remove) refreshRemovers.set(name, remove);
   });
 }
 
@@ -469,7 +483,7 @@ function unfollowNamespace(name: string): void {
   if (!remove) return;
 
   refreshRemovers.delete(name);
-  templateBoundary().call(`templateNamespace:${name}`, remove);
+  templateBoundary().call(TEMPLATE_NAMESPACE_ID_PREFIX + name, remove);
 }
 
 function refreshTemplates(): void {
@@ -482,6 +496,19 @@ function refreshTemplates(): void {
   });
 }
 
+/** Whether a boundary id's listener or namespace is still there; the sim's context as a whole always is. */
+function isTemplateIdRegistered(id: string): boolean {
+  if (id.startsWith(REFRESH_LISTENER_PREFIX)) return refreshListeners.has(id.slice(REFRESH_LISTENER_PREFIX.length));
+
+  if (id.startsWith(TEMPLATE_NAMESPACE_ID_PREFIX)) {
+    const name = id.slice(TEMPLATE_NAMESPACE_ID_PREFIX.length);
+
+    return deckTemplateNamespaces().has(name) || simTemplateNamespaces().has(name);
+  }
+
+  return true;
+}
+
 /**
  * @internal The boundary around the deck layer's template work: each refresh
  * listener, and each namespace `template-context.ts` reads.
@@ -490,8 +517,7 @@ export function templateBoundary(): ErrorBoundary {
   currentTemplateBoundary ??= createErrorBoundary({
     name: "templates",
     logger: connectionLogger,
-    isRegistered: (id) =>
-      !id.startsWith(REFRESH_LISTENER_PREFIX) || refreshListeners.has(id.slice(REFRESH_LISTENER_PREFIX.length)),
+    isRegistered: isTemplateIdRegistered,
   });
 
   return currentTemplateBoundary;

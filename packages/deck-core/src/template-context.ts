@@ -14,15 +14,14 @@ import {
   type TemplateContext,
 } from "@iracedeck/template-engine";
 
-import { getSimConnection, templateBoundary } from "./sim-connection.js";
+import { getSimConnection, TEMPLATE_NAMESPACE_ID_PREFIX, templateBoundary } from "./sim-connection.js";
 import {
   type DeckTemplateNamespace,
   deckTemplateNamespaces,
   simTemplateNamespaces,
 } from "./template-namespace-registry.js";
 
-/** Error-boundary ids: the namespace whose value was asked for, and the sim's context as a whole. */
-const NAMESPACE_ID_PREFIX = "templateNamespace:";
+/** The error-boundary id of the sim's context as a whole. */
 const SIM_CONTEXT_ID = "simTemplateContext";
 
 /** `read()`, or `absent` when it throws, reported under `id`. */
@@ -50,7 +49,7 @@ function readSimContext(): TemplateContext | null {
 }
 
 function simNamespaceId(path: string): string {
-  return NAMESPACE_ID_PREFIX + path.slice(0, path.indexOf("."));
+  return TEMPLATE_NAMESPACE_ID_PREFIX + path.slice(0, path.indexOf("."));
 }
 
 /** The deck's own namespaces as one context over full paths. */
@@ -69,7 +68,7 @@ function deckContext(
 
     onRead?.(namespace);
 
-    return isolated(namespace.context, () => NAMESPACE_ID_PREFIX + name);
+    return isolated(namespace.context, () => TEMPLATE_NAMESPACE_ID_PREFIX + name);
   });
 }
 

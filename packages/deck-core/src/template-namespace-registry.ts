@@ -88,10 +88,13 @@ export function registerTemplateNamespace(name: string, namespace: DeckTemplateN
   deckNamespaces.set(name, namespace);
   notify(name, namespace);
 
-  return () => {
-    // Only this registration: the name may have been registered again since.
-    if (deckNamespaces.get(name) !== namespace) return;
+  let removed = false;
 
+  return () => {
+    // Only this registration: the name may have been registered again since, with the same object too.
+    if (removed || deckNamespaces.get(name) !== namespace) return;
+
+    removed = true;
     deckNamespaces.delete(name);
     notify(name, undefined);
   };

@@ -39,6 +39,15 @@ describe("registerTemplateNamespace", () => {
     expect(deckTemplateNamespaces().get("simhub")).toBe(later);
   });
 
+  it("a remover called again leaves the same namespace, registered again, alone", () => {
+    const remove = registerTemplateNamespace("simhub", NAMESPACE);
+    remove();
+    registerTemplateNamespace("simhub", NAMESPACE);
+    remove();
+
+    expect(deckTemplateNamespaces().get("simhub")).toBe(NAMESPACE);
+  });
+
   it.each(["", "a.b", "1a", "a b"])("refuses %j, which no template can reach", (name) => {
     expect(() => registerTemplateNamespace(name, NAMESPACE)).toThrow(/cannot be a template namespace/);
   });

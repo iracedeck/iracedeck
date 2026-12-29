@@ -734,6 +734,65 @@ describe("template refresh (#1736)", () => {
     expect(added).toHaveBeenCalledOnce();
   });
 
+  it("follows a namespace that is a class instance, and tries one again whose onChange failed", () => {
+    class Changing {
+      readonly context = EMPTY_TEMPLATE_CONTEXT;
+      private readonly listeners = new Set<() => void>();
+      attempts = 0;
+
+      onChange(listener: () => void): () => void {
+        this.attempts++;
+
+        if (this.attempts === 1) throw new Error("not yet");
+
+        this.listeners.add(listener);
+
+        return () => this.listeners.delete(listener);
+      }
+
+      change(): void {
+        for (const listener of this.listeners) listener();
+      }
+    }
+    const namespace = new Changing();
+    const listener = vi.fn();
+    registerTemplateNamespace("probe", namespace);
+
+    subscribeTemplateRefresh("a", listener);
+    subscribeTemplateRefresh("b", vi.fn());
+    subscribeTemplateRefresh("c", vi.fn());
+    namespace.change();
+
+    expect(namespace.attempts).toBe(2);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it("reports in full the first throw of a listener or a namespace that took a used name", () => {
+    const error = vi.fn();
+    const logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error } as never;
+    const fake = createFakeSimConnection();
+    initializeSimConnection(fake.connection, { logger });
+    const boom = (): never => {
+      throw new Error("boom");
+    };
+    subscribeTemplateRefresh("other", vi.fn());
+
+    for (let round = 1; round <= 2; round++) {
+      subscribeTemplateRefresh("a", () => boom());
+      fake.tick();
+      expect(error).toHaveBeenCalledTimes(round);
+    }
+
+    error.mockClear();
+    unsubscribeTemplateRefresh("a");
+
+    for (let round = 1; round <= 2; round++) {
+      const remove = registerTemplateNamespace("probe", { context: EMPTY_TEMPLATE_CONTEXT, onChange: boom });
+      expect(error).toHaveBeenCalledTimes(round);
+      remove();
+    }
+  });
+
   it("survives a namespace whose onChange throws, and a connection that throws as it subscribes", () => {
     const fake = createFakeSimConnection();
     const warn = vi.fn();
