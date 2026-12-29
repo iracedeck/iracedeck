@@ -1,4 +1,4 @@
-import { type KeyCombination, migrationUpdate, requestProfileSwitch } from "@iracedeck/deck-core";
+import { getTemplateContext, type KeyCombination, migrationUpdate, requestProfileSwitch } from "@iracedeck/deck-core";
 import { getCommands } from "@iracedeck/deck-iracing";
 import {
   buildTemplateContext,
@@ -217,6 +217,7 @@ const { mockGetGlobalSettings } = vi.hoisted(() => ({
 vi.mock("@iracedeck/deck-core", async () => ({
   // The REAL migration gate (#1794), which the action's migration writes through.
   migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
+  getTemplateContext: vi.fn(() => ({ display: () => "combined", raw: () => ({ found: false }) })),
   IconUpdateThrottle: class {
     schedule(_id: string, render: () => unknown): void {
       try {
@@ -578,8 +579,13 @@ describe("RaceAdmin", () => {
       vi.mocked(resolveTemplate).mockReturnValueOnce("Driver 42 warned");
       const settings = { ...baseSettings, message: "{{self.name}} warned" };
       const result = buildAdminCommand("yellow", settings, null, mockSdkController as never);
-      expect(buildTemplateContext).toHaveBeenCalled();
-      expect(resolveTemplate).toHaveBeenCalled();
+      // The sim's part is built at the press, and deck-core's namespaces join it (#1736).
+      expect(buildTemplateContext).toHaveBeenCalledWith(mockSdkController);
+      expect(getTemplateContext).toHaveBeenCalledWith(vi.mocked(buildTemplateContext).mock.results.at(-1)?.value);
+      expect(resolveTemplate).toHaveBeenCalledWith(
+        "{{self.name}} warned",
+        vi.mocked(getTemplateContext).mock.results.at(-1)?.value,
+      );
       expect(result).toBe("!yellow Driver 42 warned");
     });
   });

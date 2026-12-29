@@ -1,5 +1,6 @@
 import {
   CommonSettings,
+  ConnectionStateAwareAction,
   escapeXml,
   generateBorderParts,
   generateTitleText,
@@ -11,14 +12,15 @@ import {
   type IDeckWillDisappearEvent,
   renderIconTemplate,
   resolveBorderSettings,
+  resolveDisplayTemplate,
   resolveIconColors,
   resolveTitleSettings,
   resolveTitleTemplate,
+  subscribeTemplateRefresh,
   svgToDataUri,
+  unsubscribeTemplateRefresh,
 } from "@iracedeck/deck-core";
-import { SimIRacingAction } from "@iracedeck/deck-iracing";
 import { getGlobalColors } from "@iracedeck/settings";
-import { resolveTemplate } from "@iracedeck/template-engine";
 import z from "zod";
 
 import telemetryDisplayTemplate from "../../../icons/telemetry-display.svg";
@@ -106,7 +108,10 @@ export function generateTelemetryDisplaySvg(title: string, value: string, settin
  * Telemetry Display Action
  * Displays live telemetry values on the Stream Deck key using mustache templates.
  *
- * A telemetry tick does no work of its own: it schedules a refresh through the
+ * The values come from deck-core's combined template context, whichever source
+ * answers them, so the action itself knows no sim (#1736).
+ *
+ * A template refresh does no work of its own: it schedules a refresh through the
  * per-key throttle, and the refresh resolves the template, compares the result
  * with the last rendered state and pushes an image only when it changed. Asking
  * for the template context per tick rebuilt the shared context every frame for
@@ -115,7 +120,7 @@ export function generateTelemetryDisplaySvg(title: string, value: string, settin
  */
 export const TELEMETRY_DISPLAY_UUID = "com.iracedeck.sd.core.telemetry-display" as const;
 
-export class TelemetryDisplay extends SimIRacingAction<TelemetryDisplaySettings> {
+export class TelemetryDisplay extends ConnectionStateAwareAction<TelemetryDisplaySettings> {
   private activeContexts = new Map<string, TelemetryDisplaySettings>();
   private lastState = new Map<string, string>();
   /**
@@ -136,11 +141,11 @@ export class TelemetryDisplay extends SimIRacingAction<TelemetryDisplaySettings>
 
     const contextId = ev.action.id;
 
-    this.sdkController.subscribe(contextId, () => {
+    subscribeTemplateRefresh(contextId, () => {
       // Schedule the whole refresh, template resolution included (#1339): the
       // tick itself never asks for a template context.
       if (this.activeContexts.has(contextId)) {
-        this.imageThrottle.schedule(contextId, () => this.refreshFromTelemetry(contextId));
+        this.imageThrottle.schedule(contextId, () => this.refreshDisplay(contextId));
       }
     });
   }
@@ -154,7 +159,7 @@ export class TelemetryDisplay extends SimIRacingAction<TelemetryDisplaySettings>
     this.lastState.delete(ev.action.id);
 
     await super.onWillDisappear(ev);
-    this.sdkController.unsubscribe(ev.action.id);
+    unsubscribeTemplateRefresh(ev.action.id);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<TelemetryDisplaySettings>): Promise<void> {
@@ -189,16 +194,13 @@ export class TelemetryDisplay extends SimIRacingAction<TelemetryDisplaySettings>
   }
 
   private resolveDisplay(settings: TelemetryDisplaySettings): { title: string; value: string } {
-    const context = this.sdkController.getCurrentTemplateContext();
     // The title setting is user-entered text, so it resolves {{…}} templates
-    // too (issue #899) — including against the empty context when disconnected.
+    // too (issue #899); with no sim its variables are empty.
     const title = resolveTitleTemplate(settings.title);
+    const { text, hasSource } = resolveDisplayTemplate(settings.template);
 
-    if (!context) return { title, value: "---" };
-
-    const value = resolveTemplate(settings.template, context);
-
-    return { title, value: value || "---" };
+    // Without a source the literal text left over (`Speed: `) says nothing.
+    return { title, value: hasSource ? text || "---" : "---" };
   }
 
   private buildStateKey(title: string, value: string, settings: TelemetryDisplaySettings): string {
@@ -210,12 +212,12 @@ export class TelemetryDisplay extends SimIRacingAction<TelemetryDisplaySettings>
   }
 
   /**
-   * Throttled refresh for a telemetry tick. Re-reads the key's settings at
+   * Throttled refresh for a template refresh signal. Re-reads the key's settings at
    * flush time, so a trailing flush uses the latest settings and a key that has
    * since disappeared renders nothing; resolves the template once, and pushes
    * an image only when the resolved state differs from the last one rendered.
    */
-  private async refreshFromTelemetry(contextId: string): Promise<void> {
+  private async refreshDisplay(contextId: string): Promise<void> {
     const settings = this.activeContexts.get(contextId);
 
     if (!settings) return;

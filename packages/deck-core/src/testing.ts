@@ -44,6 +44,10 @@
  *   (#2141), for an action test that mocks the barrel while what its presses
  *   send through a sim's own commander is what it tests. All are on the main
  *   barrel too.
+ * - The REAL template context, refresh signal, namespace registry and
+ *   sim-connection accessors (#1736), for an action test that mocks the barrel
+ *   while what its templates resolve to is what it tests. All are on the main
+ *   barrel too.
  * - `createFakeSimConnection` (#1736), the scriptable `SimConnection` for a test
  *   that runs over the real deck-core. Here only: a member added to the
  *   interface is then one edit, not one per test.
@@ -84,4 +88,12 @@ export { IconUpdateThrottle } from "./icon-update-throttle.js";
 export { migrateLegacyActionToMode } from "./migrate-legacy-action.js";
 export { migrationUpdate } from "./migration-update.js";
 export { createRoutedCommander } from "./sim-commander.js";
+export {
+  _resetSimConnection,
+  initializeSimConnection,
+  subscribeTemplateRefresh,
+  unsubscribeTemplateRefresh,
+} from "./sim-connection.js";
 export { type StampExtraFault, stampSeed } from "./stamp-seed.js";
+export { getTemplateContext } from "./template-context.js";
+export { _resetTemplateNamespaces, registerTemplateNamespace } from "./template-namespace-registry.js";

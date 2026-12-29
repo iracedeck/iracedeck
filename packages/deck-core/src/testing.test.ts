@@ -38,6 +38,13 @@ const REAL_IMPLEMENTATIONS = [
   "createHoldPreview",
   "migrateLegacyActionToMode",
   "migrationUpdate",
+  "initializeSimConnection",
+  "_resetSimConnection",
+  "getTemplateContext",
+  "subscribeTemplateRefresh",
+  "unsubscribeTemplateRefresh",
+  "registerTemplateNamespace",
+  "_resetTemplateNamespaces",
 ] as const;
 
 /** The real implementations only the testing entry carries: the barrel must not (#1794). */

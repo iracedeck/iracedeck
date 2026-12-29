@@ -1,3 +1,11 @@
+/**
+ * Runs over the REAL deck-core and a scripted sim connection (#1736): what a
+ * key shows depends on deck-core's combined template context, its refresh
+ * signal and its throttle, so a double of any of them would test itself.
+ */
+import { _resetSimConnection, initializeSimConnection } from "@iracedeck/deck-core";
+import { createFakeSimConnection, type FakeSimConnection } from "@iracedeck/deck-core/testing";
+import { dataUriToSvg } from "@iracedeck/icon-composer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,106 +15,61 @@ import {
   TelemetryDisplaySettings,
 } from "./telemetry-display.js";
 
-vi.mock("../../../icons/telemetry-display.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">{{backgroundColor}} {{titleContent}} {{valueContent}}</svg>',
+vi.mock("@iracedeck/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/settings")>()),
+  getGlobalSettings: () => ({}),
+  getGlobalColors: () => ({}),
+  onGlobalSettingsChange: vi.fn(() => () => {}),
 }));
 
-const { templateState } = vi.hoisted(() => ({
-  /** The value `{{telemetry.Speed}}` resolves to; the throttle tests change it between ticks. */
-  templateState: { speed: "156.79" },
-}));
+function keyAction(id: string) {
+  return {
+    id,
+    isDial: () => false,
+    isKey: () => true,
+    dialCanvas: () => null,
+    setTitle: vi.fn().mockResolvedValue(undefined),
+    setImage: vi.fn().mockResolvedValue(undefined),
+    setSettings: vi.fn().mockResolvedValue(undefined),
+  };
+}
 
-vi.mock("@iracedeck/template-engine", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/template-engine")>()),
-  resolveTemplate: vi.fn((template: string) => template.replace("{{telemetry.Speed}}", templateState.speed)),
-}));
+type KeyAction = ReturnType<typeof keyAction>;
 
-vi.mock("@iracedeck/deck-core", async () => ({
-  // The REAL throttle: the refresh tests drive its
-  // leading/trailing window with fake timers.
-  IconUpdateThrottle: (await import("@iracedeck/deck-core/testing")).IconUpdateThrottle,
-  CommonSettings: {
-    extend: (_fields: unknown) => {
-      // Return a mock Zod-like schema
-      const schema = {
-        parse: (data: Record<string, unknown>) => ({ ...data }),
-        safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-      };
+/** Every image sent to the key, decoded, in order. */
+function images(key: KeyAction): string[] {
+  return key.setImage.mock.calls.map(([uri]) => dataUriToSvg(uri as string));
+}
 
-      return schema;
-    },
-    parse: (data: Record<string, unknown>) => ({ ...data }),
-    safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-  },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
-    logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    sdkController = {
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-      getCurrentTelemetry: vi.fn(() => null),
-      getCurrentTemplateContext: vi.fn(() => null),
-    };
-    setKeyImage = vi.fn();
-    setRegenerateCallback = vi.fn();
-    updateKeyImage = vi.fn();
-    // Prototype methods (not instance fields) so subclass overrides win and
-    // super.onWillAppear(...) still resolves.
-    async onWillAppear(): Promise<void> {}
-    async onDidReceiveSettings(): Promise<void> {}
-    async onWillDisappear(): Promise<void> {}
-  },
-  escapeXml: vi.fn((str: string) => str),
-  resolveTitleTemplate: vi.fn((text: string) => text.replace("{{self.car_number}}", "34")),
-  generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
-  getGlobalBorderSettings: vi.fn(() => ({})),
-  getGlobalGraphicSettings: vi.fn(() => ({})),
-  LogLevel: { Info: 2 },
-  generateTitleText: vi.fn(({ text, fill }: { text: string; fill: string }) => {
-    if (!text) return "";
+/** The value on the key's latest image: the icon draws it after the title, so it is the last text. */
+function shownValue(key: KeyAction): string | undefined {
+  return [...(images(key).at(-1) ?? "").matchAll(/<text [^>]*>([^<]*)<\/text>/g)].at(-1)?.[1];
+}
 
-    return `<text fill="${fill}">${text}</text>`;
-  }),
-  getGlobalTitleSettings: vi.fn(() => ({})),
-  resolveBorderSettings: vi.fn((_svg: unknown, _global: unknown, _overrides?: unknown, _stateColor?: string) => ({
-    enabled: false,
-    borderWidth: 7,
-    borderColor: "#00aaff",
-    glowEnabled: true,
-    glowWidth: 18,
-  })),
-  resolveGraphicSettings: vi.fn(() => ({ scale: 1 })),
-  resolveTitleSettings: vi.fn((_svg: unknown, _global: unknown, _overrides: unknown, defaultTitle?: string) => ({
-    showTitle: true,
-    showGraphics: true,
-    titleText: defaultTitle ?? "",
-    bold: true,
-    fontSize: 18,
-    position: "bottom" as const,
-    customPosition: 0,
-  })),
-  resolveIconColors: vi.fn((_svg: string, _global: unknown, overrides: Record<string, string> | undefined) => ({
-    backgroundColor: overrides?.backgroundColor || "#2a3444",
-    textColor: overrides?.textColor || "#ffffff",
-  })),
-  renderIconTemplate: vi.fn((template: string, data: Record<string, string>) => {
-    let result = template;
+async function appear(action: TelemetryDisplay, id: string, settings: Record<string, unknown>): Promise<KeyAction> {
+  const key = keyAction(id);
 
-    for (const [key, value] of Object.entries(data)) {
-      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, "g"), value);
-    }
+  await action.onWillAppear({ action: key, payload: { settings: { title: "SPEED", ...settings } } } as never);
 
-    return result;
-  }),
-  svgToDataUri: vi.fn((svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`),
-}));
-
-vi.mock("@iracedeck/settings", () => ({
-  getGlobalColors: vi.fn(() => ({})),
-}));
+  return key;
+}
 
 describe("TelemetryDisplay", () => {
+  let sim: FakeSimConnection;
+  let action: TelemetryDisplay;
+
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    _resetSimConnection();
+    sim = createFakeSimConnection();
+    initializeSimConnection(sim.connection);
+    action = new TelemetryDisplay();
+  });
+
+  afterEach(() => {
+    _resetSimConnection();
+    vi.useRealTimers();
   });
 
   describe("generateTelemetryDisplaySvg", () => {
@@ -139,8 +102,8 @@ describe("TelemetryDisplay", () => {
         }),
       );
 
-      expect(result).toContain(encodeURIComponent("#ff0000"));
-      expect(result).toContain(encodeURIComponent("#00ff00"));
+      expect(dataUriToSvg(result)).toContain("#ff0000");
+      expect(dataUriToSvg(result)).toContain("#00ff00");
     });
 
     it("should use text color for title", () => {
@@ -157,9 +120,8 @@ describe("TelemetryDisplay", () => {
         }),
       );
 
-      const decoded = decodeURIComponent(result);
       // titleColor should match textColor
-      expect(decoded).toContain("#ff0000");
+      expect(dataUriToSvg(result)).toContain("#ff0000");
     });
 
     it("should encode title and value", () => {
@@ -173,8 +135,8 @@ describe("TelemetryDisplay", () => {
         }),
       );
 
-      expect(result).toContain(encodeURIComponent("SPEED"));
-      expect(result).toContain(encodeURIComponent("150"));
+      expect(dataUriToSvg(result)).toContain("SPEED");
+      expect(dataUriToSvg(result)).toContain("150");
     });
   });
 
@@ -216,136 +178,139 @@ describe("TelemetryDisplay", () => {
 
   describe("title template resolution (#899)", () => {
     it("resolves {{…}} placeholders in the title setting when rendering", async () => {
-      const action = new TelemetryDisplay();
-      const ev = {
-        action: {
-          id: "ctx-td",
-          isKey: () => true,
-          setTitle: vi.fn().mockResolvedValue(undefined),
-        },
-        payload: { settings: { title: "CAR {{self.car_number}}", template: "", fontSize: 15 } },
-      } as never;
+      sim.setVariables({ "self.car_number": "34" });
+      const key = await appear(action, "key-1", { title: "CAR {{self.car_number}}", template: "x" });
 
-      await action.onWillAppear(ev);
-
-      const mocked = action as unknown as { setKeyImage: ReturnType<typeof vi.fn> };
-      const svgArg = mocked.setKeyImage.mock.calls[0][1] as string;
-      expect(decodeURIComponent(svgArg)).toContain("CAR 34");
+      expect(images(key).at(-1)).toContain("CAR 34");
     });
   });
 
-  describe("telemetry-driven refresh resolves inside the throttle (#1339)", () => {
-    /** Stands in for the controller's per-frame context; `resolveTemplate` is mocked and never reads it. */
-    const CONTEXT = {} as never;
+  describe("the value", () => {
+    it("shows the resolved template while the sim has a context", async () => {
+      sim.setVariables({ "telemetry.Speed": "100" });
+      const key = await appear(action, "key-1", { template: "Speed: {{telemetry.Speed}}" });
 
-    let action: TelemetryDisplay;
+      expect(shownValue(key)).toBe("Speed: 100");
+    });
 
-    /** One SDK frame: the controller notifies every subscriber once. */
-    function tick(): void {
-      for (const [, callback] of vi.mocked(action["sdkController"].subscribe).mock.calls) {
-        callback({} as never, false);
-      }
-    }
+    it("shows --- without a sim context, the template's literal text included", async () => {
+      const key = await appear(action, "key-1", { template: "Speed: {{telemetry.Speed}}" });
 
-    async function appear(id: string): Promise<void> {
-      await action.onWillAppear({
-        action: { id, isKey: () => true, setTitle: vi.fn().mockResolvedValue(undefined) },
-        payload: { settings: { title: "SPEED", template: "{{telemetry.Speed}}", fontSize: 15 } },
-      } as never);
-    }
+      expect(shownValue(key)).toBe("---");
+    });
 
-    /** Decoded image of every telemetry-driven push, in order. */
-    function pushedImages(): string[] {
-      return vi.mocked(action["updateKeyImage"]).mock.calls.map(([, uri]) => decodeURIComponent(uri as string));
-    }
+    it("shows --- when the template resolves to nothing", async () => {
+      sim.setVariables({ "telemetry.Speed": "100" });
+      const key = await appear(action, "key-1", { template: "{{telemetry.Unknown}}" });
 
-    function contextRequests(): number {
-      return vi.mocked(action["sdkController"].getCurrentTemplateContext).mock.calls.length;
+      expect(shownValue(key)).toBe("---");
+    });
+
+    it("falls back to --- once the sim's context goes", async () => {
+      sim.setVariables({ "telemetry.Speed": "100" });
+      const key = await appear(action, "key-1", { template: "Speed: {{telemetry.Speed}}" });
+
+      sim.state.context = null;
+      sim.tick();
+      await vi.advanceTimersByTimeAsync(200);
+
+      expect(shownValue(key)).toBe("---");
+    });
+  });
+
+  describe("a refresh resolves inside the throttle (#1339)", () => {
+    const SPEED = { template: "{{telemetry.Speed}}" };
+
+    let contextReads: ReturnType<typeof vi.spyOn>;
+
+    function setSpeed(speed: number): void {
+      sim.setVariables({ "telemetry.Speed": String(speed) });
     }
 
     beforeEach(() => {
-      vi.useFakeTimers();
-      vi.setSystemTime(1_000_000);
-      templateState.speed = "100";
-      action = new TelemetryDisplay();
-      vi.mocked(action["sdkController"].getCurrentTemplateContext).mockReturnValue(CONTEXT);
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-      templateState.speed = "156.79";
+      setSpeed(100);
+      contextReads = vi.spyOn(sim.connection, "templateContext");
     });
 
     it("asks for a context only on the leading and trailing edge of a burst", async () => {
-      await appear("key-1");
-      vi.mocked(action["sdkController"].getCurrentTemplateContext).mockClear();
+      const key = await appear(action, "key-1", SPEED);
+      contextReads.mockClear();
+      key.setImage.mockClear();
 
       for (let speed = 101; speed <= 110; speed++) {
-        templateState.speed = String(speed);
-        tick();
-        vi.advanceTimersByTime(5);
+        setSpeed(speed);
+        sim.tick();
+        await vi.advanceTimersByTimeAsync(5);
       }
 
       // Ten ticks inside one 100 ms window: only the leading edge has resolved.
-      expect(contextRequests()).toBe(1);
-      expect(pushedImages()).toHaveLength(1);
-      expect(pushedImages()[0]).toContain("101");
+      expect(contextReads).toHaveBeenCalledTimes(1);
+      expect(images(key)).toHaveLength(1);
+      expect(shownValue(key)).toBe("101");
 
       await vi.advanceTimersByTimeAsync(100);
 
       // One trailing flush, resolved from the latest state.
-      expect(contextRequests()).toBe(2);
-      expect(pushedImages()).toHaveLength(2);
-      expect(pushedImages()[1]).toContain("110");
+      expect(contextReads).toHaveBeenCalledTimes(2);
+      expect(images(key)).toHaveLength(2);
+      expect(shownValue(key)).toBe("110");
     });
 
     it("drops a pending flush and ignores later ticks once the key disappears", async () => {
-      await appear("key-1");
+      const key = await appear(action, "key-1", SPEED);
+      key.setImage.mockClear();
 
-      templateState.speed = "101";
-      tick(); // leading edge renders 101
-      templateState.speed = "102";
-      vi.advanceTimersByTime(10);
-      tick(); // inside the window: a trailing flush is pending
+      setSpeed(101);
+      sim.tick(); // leading edge renders 101
+      setSpeed(102);
+      await vi.advanceTimersByTimeAsync(10);
+      sim.tick(); // inside the window: a trailing flush is pending
+      expect(sim.subscribers.has("__template_refresh__")).toBe(true);
 
-      vi.mocked(action["sdkController"].getCurrentTemplateContext).mockClear();
-      await action.onWillDisappear({ action: { id: "key-1" }, payload: { settings: {} } } as never);
+      contextReads.mockClear();
+      await action.onWillDisappear({ action: key, payload: { settings: {} } } as never);
       await vi.advanceTimersByTimeAsync(500);
-      tick();
+      sim.tick();
       await vi.advanceTimersByTimeAsync(500);
 
-      expect(contextRequests()).toBe(0);
-      expect(pushedImages()).toHaveLength(1);
-      expect(pushedImages()[0]).toContain("101");
+      expect(contextReads).not.toHaveBeenCalled();
+      expect(images(key)).toHaveLength(1);
+      expect(shownValue(key)).toBe("101");
+      // The last reader has gone, and the sim subscription with it.
+      expect(sim.subscribers.has("__template_refresh__")).toBe(false);
     });
 
     it("pushes no image when the resolved value has not changed", async () => {
-      await appear("key-1");
+      const key = await appear(action, "key-1", SPEED);
+      contextReads.mockClear();
+      key.setImage.mockClear();
 
-      tick();
+      sim.tick();
       await vi.advanceTimersByTimeAsync(200);
-      tick();
+      sim.tick();
       await vi.advanceTimersByTimeAsync(200);
 
-      expect(contextRequests()).toBe(3); // appear + two refreshes
-      expect(action["updateKeyImage"]).not.toHaveBeenCalled();
+      expect(contextReads).toHaveBeenCalledTimes(2); // one per refresh
+      expect(key.setImage).not.toHaveBeenCalled();
     });
 
     it("pushes one image per change of the resolved value", async () => {
-      await appear("key-1");
+      const key = await appear(action, "key-1", SPEED);
+      key.setImage.mockClear();
 
-      templateState.speed = "120";
-      tick();
+      setSpeed(120);
+      sim.tick();
       await vi.advanceTimersByTimeAsync(200);
-      tick(); // same value again: no second push
+      sim.tick(); // same value again: no second push
       await vi.advanceTimersByTimeAsync(200);
-      templateState.speed = "130";
-      tick();
+      expect(shownValue(key)).toBe("120");
+
+      setSpeed(130);
+      sim.tick();
       await vi.advanceTimersByTimeAsync(200);
 
-      expect(pushedImages()).toHaveLength(2);
-      expect(pushedImages()[0]).toContain("120");
-      expect(pushedImages()[1]).toContain("130");
+      expect(images(key)).toHaveLength(2);
+      expect(shownValue(key)).toBe("130");
     });
   });
 });
