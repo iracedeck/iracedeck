@@ -52,7 +52,6 @@ const voiceClips = (voice: string): string[] => [
   ...Array.from({ length: 60 }, (_, i) => `voice/${voice}/lap-time-second/${i}.mp3`),
   ...Array.from({ length: 10 }, (_, i) => `voice/${voice}/lap-time-decimal/${i}.mp3`),
   `voice/${voice}/names/andre.mp3`,
-  `voice/${voice}/names/tommy.mp3`,
 ];
 
 const manifest: AudioAssetsManifest = {
@@ -126,11 +125,6 @@ describe("firstNameSlug", () => {
   it.each([
     ["André", "andre"],
     ["ADAM", "adam"],
-    ["Jørgen", "jorgen"],
-    ["Łukasz", "lukasz"],
-    ["ĐORĐE", "dorde"],
-    ["Weiß", "weiss"],
-    ["Bjærke", "bjaerke"],
     ["Jean-Luc", null],
     ["", null],
     [null, null],
@@ -388,10 +382,6 @@ describe("the briefing lines", () => {
       ]);
       voice = TERSE_VOICE;
       expect(say(offer({ ...close, side: "behind", carIdx: 8 }))).toEqual(["driver-rating/car-behind", ...RATINGS]);
-    });
-
-    it("calls a driver by a close name the voice records (#2178)", () => {
-      expect(say(offer({ driverFirstName: "Tomi" }))[0]).toBe("names/tommy");
     });
 
     it("speaks of the car when names are switched off", () => {

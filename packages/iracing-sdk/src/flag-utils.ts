@@ -1,3 +1,4 @@
+import { RACE_FLAG_LOOKS, type RaceFlag, type RaceFlagLook } from "@iracedeck/app-constants";
 import { Flags } from "@iracedeck/iracing-native";
 
 import { hasAnyFlag, hasFlag } from "./utils.js";
@@ -9,89 +10,39 @@ const BLACK_FLAGS = [Flags.Black, Flags.Disqualify] as const;
 export const YELLOW_FLAGS = [Flags.Yellow, Flags.YellowWaving, Flags.Caution, Flags.CautionWaving] as const;
 
 /**
- * Describes a resolved race flag with its visual properties.
- */
-export interface FlagInfo {
-  label: string;
-  color: string;
-  textColor: string;
-  /** Whether this flag should pulse continuously (black, meatball) */
-  pulse: boolean;
-}
-
-/**
  * Flag definitions in priority order (highest priority first).
  * When multiple flags are active, the first match wins for resolveActiveFlag.
  */
-export const FLAG_DEFINITIONS: ReadonlyArray<{
-  check: (flags: number) => boolean;
-  info: FlagInfo;
-}> = [
-  { check: (f) => hasFlag(f, Flags.Red), info: { label: "RED", color: "#e74c3c", textColor: "#ffffff", pulse: false } },
-  {
-    check: (f) => hasAnyFlag(f, BLACK_FLAGS),
-    info: { label: "BLACK", color: "#1a1a1a", textColor: "#ffffff", pulse: true },
-  },
-  {
-    check: (f) => hasFlag(f, Flags.Repair),
-    info: { label: "REPAIR", color: "#e67e22", textColor: "#ffffff", pulse: true },
-  },
-  {
-    check: (f) => hasAnyFlag(f, YELLOW_FLAGS),
-    info: { label: "YELLOW", color: "#f1c40f", textColor: "#1a1a1a", pulse: false },
-  },
-  {
-    check: (f) => hasFlag(f, Flags.Blue),
-    info: { label: "BLUE", color: "#3498db", textColor: "#ffffff", pulse: false },
-  },
-  {
-    check: (f) => hasFlag(f, Flags.White),
-    info: { label: "WHITE", color: "#e8e8e8", textColor: "#1a1a1a", pulse: false },
-  },
-  {
-    check: (f) => hasFlag(f, Flags.Checkered),
-    info: { label: "FINISH", color: "#1a1a1a", textColor: "#ffffff", pulse: false },
-  },
-  {
-    check: (f) => hasFlag(f, Flags.Green),
-    info: { label: "GREEN", color: "#2ecc71", textColor: "#ffffff", pulse: false },
-  },
+export const FLAG_DEFINITIONS: ReadonlyArray<{ flag: RaceFlag; check: (flags: number) => boolean }> = [
+  { flag: "red", check: (f) => hasFlag(f, Flags.Red) },
+  { flag: "black", check: (f) => hasAnyFlag(f, BLACK_FLAGS) },
+  { flag: "repair", check: (f) => hasFlag(f, Flags.Repair) },
+  { flag: "yellow", check: (f) => hasAnyFlag(f, YELLOW_FLAGS) },
+  { flag: "blue", check: (f) => hasFlag(f, Flags.Blue) },
+  { flag: "white", check: (f) => hasFlag(f, Flags.White) },
+  { flag: "checkered", check: (f) => hasFlag(f, Flags.Checkered) },
+  { flag: "green", check: (f) => hasFlag(f, Flags.Green) },
 ];
 
 /**
- * Resolves the highest-priority active flag from the session flags bitfield.
+ * The flags shown, in priority order. iRacing sets blue together with green at
+ * a race start, where it isn't a real blue: a faster car approaching never has
+ * green beside it. So blue is left out while green is there.
  */
-export function resolveActiveFlag(sessionFlags: number | undefined): FlagInfo | null {
-  if (sessionFlags === undefined) return null;
-
-  for (const def of FLAG_DEFINITIONS) {
-    if (def.check(sessionFlags)) return def.info;
-  }
-
-  return null;
-}
-
-/**
- * Resolves all active flags from the session flags bitfield, in priority order.
- * Blue is suppressed when green is also active — this combination occurs only
- * at race start (rolling/standing start), not mid-race where blue means a
- * faster car is approaching.
- */
-export function resolveAllActiveFlags(sessionFlags: number | undefined): FlagInfo[] {
+function shownFlags(sessionFlags: number | undefined): RaceFlag[] {
   if (sessionFlags === undefined) return [];
 
-  const result: FlagInfo[] = [];
+  const shown = FLAG_DEFINITIONS.filter((definition) => definition.check(sessionFlags)).map(({ flag }) => flag);
 
-  for (const def of FLAG_DEFINITIONS) {
-    if (def.check(sessionFlags)) result.push(def.info);
-  }
+  return shown.includes("green") ? shown.filter((flag) => flag !== "blue") : shown;
+}
 
-  // Suppress blue when green is active — green only appears at race start
-  // (rolling start moment), and iRacing sets both Green + Blue bits together.
-  // Mid-race blue (faster car approaching) never has green set.
-  if (result.some((f) => f.label === "GREEN") && result.some((f) => f.label === "BLUE")) {
-    return result.filter((f) => f.label !== "BLUE");
-  }
+/** The highest-priority flag shown in the session flags bitfield, or `null` when none is. */
+export function resolveActiveFlag(sessionFlags: number | undefined): RaceFlag | null {
+  return shownFlags(sessionFlags)[0] ?? null;
+}
 
-  return result;
+/** How every flag shown in the session flags bitfield looks, in priority order. */
+export function resolveAllActiveFlags(sessionFlags: number | undefined): RaceFlagLook[] {
+  return shownFlags(sessionFlags).map((flag) => RACE_FLAG_LOOKS[flag]);
 }

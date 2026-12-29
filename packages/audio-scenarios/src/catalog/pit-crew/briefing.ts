@@ -35,7 +35,7 @@
  * neighbor on that side and racing itself.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
-import { resolveOtherDriverNameSlug } from "@iracedeck/callout-script";
+import { resolveDriverNameSlug } from "@iracedeck/callout-script";
 import { BRIEFING_CALLOUTS, type CalloutIdOf } from "@iracedeck/callout-settings";
 import type { ClassNeighborOffered, DriverRating, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
 import type { RacingClassNeighbor, RacingClassNeighbors } from "@iracedeck/race-model";
@@ -237,16 +237,9 @@ function hasNews(offer: ClassNeighborOffered, now: number, deps: BriefingDeps): 
   return isRatingToTell(offer, "license") || isRatingToTell(offer, "irating") || gapToTell(offer, now, deps) !== null;
 }
 
-/** Letters that are letters of their own rather than an accented one, so they have to be spelled out. */
-const LETTER_FOLDS: Readonly<Record<string, string>> = { ø: "o", ł: "l", đ: "d", ß: "ss", æ: "ae" };
-
 /** A first name as the name clips are filed: lower case, no accents. Null when it can't be one. */
 export function firstNameSlug(firstName: string | null): string | null {
-  const slug = (firstName ?? "")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[øłđßæ]/g, (letter) => LETTER_FOLDS[letter]);
+  const slug = (firstName ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
   return /^[a-z]+$/.test(slug) ? slug : null;
 }
@@ -276,7 +269,7 @@ export function registerBriefingVocabulary(
   /** The clips of the driver's first name; null when the voice records none, or when names are switched off. */
   const nameRef = (ctx: ScenarioContext): string | null => {
     const slug = deps.getBriefingUsesNames() ? firstNameSlug(offerOf(ctx)?.driverFirstName ?? null) : null;
-    const recorded = slug && resolveOtherDriverNameSlug(slug, engine.recordedBases("names"));
+    const recorded = slug && resolveDriverNameSlug(slug, engine.recordedBases("names"));
 
     return recorded ? driverNameRef(engine, "names", recorded) : null;
   };
@@ -290,7 +283,7 @@ export function registerBriefingVocabulary(
   engine.defineVar(
     "briefing.name",
     nameRef,
-    "The first name of the car's driver, drawn from the names group (names/adam): the clips of the name itself, else of a name it sounds the same as, else of a close one. Many drivers have a name the voice does not record, and there is nothing to say for them, so ask briefing.hasName first.",
+    "The first name of the car's driver, drawn from the names group (names/adam). Few drivers have a name the voice records, and there is nothing to say for the others, so ask briefing.hasName first.",
   );
 
   engine.defineCond(

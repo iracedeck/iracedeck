@@ -16,10 +16,10 @@ import {
 const manifest: AudioAssetsManifest = {
   clips: [
     "voice/luca/welcome.mp3",
-    "voice/luca/names/nestor.mp3",
+    "voice/luca/names/niklas.mp3",
     "voice/luca/names/oivindl.mp3",
     "voice/titan/welcome.mp3",
-    "voice/titan/names/nestor.mp3",
+    "voice/titan/names/niklas.mp3",
     "voice/titan/pit/box-this-lap.mp3",
     "sfx/IRD-tick-open.mp3",
     "ambient/pit-loop.mp3",
@@ -94,7 +94,7 @@ describe("referenceVoice", () => {
 
 describe("selectableDriverNames — the recorded names", () => {
   it("returns the union of driver names across voices, sorted", () => {
-    expect(selectableDriverNames(manifest)).toEqual(["nestor", "oivindl"]);
+    expect(selectableDriverNames(manifest)).toEqual(["niklas", "oivindl"]);
   });
 
   it("strips the .mp3 extension from each name", () => {
@@ -114,29 +114,29 @@ describe("selectableDriverNames — the recorded names", () => {
   });
 
   describe("name takes (#1173)", () => {
-    // A pack may record a name as takes (`names/nestor-01.mp3`), which the
-    // engine reads as takes of the base `nestor`. The list offers the base the
+    // A pack may record a name as takes (`names/niklas-01.mp3`), which the
+    // engine reads as takes of the base `niklas`. The list offers the base the
     // greetings are played under, so a take lists as its base — otherwise the
-    // dropdown carries `nestor-01` beside `nestor`, and picking it names a base
+    // dropdown carries `niklas-01` beside `niklas`, and picking it names a base
     // the bare clips never join.
     const names = (...clips: string[]): string[] => selectableDriverNames({ ...manifest, clips });
 
     it("lists a bare clip as itself", () => {
-      expect(names("voice/luca/names/nestor.mp3")).toEqual(["nestor"]);
+      expect(names("voice/luca/names/niklas.mp3")).toEqual(["niklas"]);
     });
 
     it("lists a take as its base", () => {
-      expect(names("voice/luca/names/nestor-01.mp3")).toEqual(["nestor"]);
+      expect(names("voice/luca/names/niklas-01.mp3")).toEqual(["niklas"]);
     });
 
     it("folds a bare clip and its takes into one entry, across voices", () => {
       expect(
-        names("voice/default/names/nestor.mp3", "voice/snoop/names/nestor-01.mp3", "voice/snoop/names/nestor-02.mp3"),
-      ).toEqual(["nestor"]);
+        names("voice/default/names/niklas.mp3", "voice/snoop/names/niklas-01.mp3", "voice/snoop/names/niklas-02.mp3"),
+      ).toEqual(["niklas"]);
     });
 
     it("lists a name one pack carries only as a take under its base", () => {
-      expect(names("voice/default/names/nestor.mp3", "voice/snoop/names/adam-01.mp3")).toEqual(["adam", "nestor"]);
+      expect(names("voice/default/names/niklas.mp3", "voice/snoop/names/adam-01.mp3")).toEqual(["adam", "niklas"]);
     });
 
     it.each([
@@ -153,8 +153,8 @@ describe("selectableDriverNames — the recorded names", () => {
       // `poolMemberPattern`, not a restatement of it — so a fold that drifted
       // from the engine fails here rather than going quiet in-game.
       const clips = [
-        "voice/default/names/nestor.mp3",
-        "voice/snoop/names/nestor-01.mp3",
+        "voice/default/names/niklas.mp3",
+        "voice/snoop/names/niklas-01.mp3",
         "voice/snoop/names/adam-01.mp3",
         "voice/snoop/names/adam-12.mp3",
         "voice/luca/names/r2d2.mp3",
@@ -163,7 +163,7 @@ describe("selectableDriverNames — the recorded names", () => {
       ];
       const listed = names(...clips);
 
-      expect(listed).toEqual(["abc-1", "abc-123", "adam", "nestor", "r2d2"]);
+      expect(listed).toEqual(["abc-1", "abc-123", "adam", "niklas", "r2d2"]);
 
       for (const clip of clips) {
         const owners = listed.filter((name) => poolMemberPattern("names", name).test(clip));
@@ -179,11 +179,6 @@ describe("selectableDriverNames — the alias rows (#1580)", () => {
 
   it("lists an alias while some voice records its canonical", () => {
     expect(names("voice/luca/names/jeff.mp3", "voice/luca/names/adam.mp3")).toEqual(["adam", "geoff", "jeff"]);
-  });
-
-  it("never lists a close name, which is only for other drivers (#2178)", () => {
-    expect(names("voice/luca/names/vladimir.mp3")).not.toContain("volodymyr");
-    expect(names("voice/luca/names/vladimir.mp3")).toContain("vladimir");
   });
 
   it("lists an alias when only a take of its canonical is recorded", () => {
@@ -238,42 +233,42 @@ describe("driverNameClip (#1173)", () => {
     driverNameClip({ ...manifest, clips }, voice, name);
 
   it("prefers the bare clip when the voice has one", () => {
-    expect(clipFor(["voice/luca/names/nestor-01.mp3", "voice/luca/names/nestor.mp3"], "luca", "nestor")).toBe(
-      "voice/luca/names/nestor.mp3",
+    expect(clipFor(["voice/luca/names/niklas-01.mp3", "voice/luca/names/niklas.mp3"], "luca", "niklas")).toBe(
+      "voice/luca/names/niklas.mp3",
     );
   });
 
   it("falls back to the lowest take when the voice records the name only as takes", () => {
-    expect(clipFor(["voice/snoop/names/nestor-02.mp3", "voice/snoop/names/nestor-01.mp3"], "snoop", "nestor")).toBe(
-      "voice/snoop/names/nestor-01.mp3",
+    expect(clipFor(["voice/snoop/names/niklas-02.mp3", "voice/snoop/names/niklas-01.mp3"], "snoop", "niklas")).toBe(
+      "voice/snoop/names/niklas-01.mp3",
     );
   });
 
   it("reads only the given voice", () => {
-    expect(clipFor(["voice/luca/names/nestor.mp3"], "snoop", "nestor")).toBeNull();
+    expect(clipFor(["voice/luca/names/niklas.mp3"], "snoop", "niklas")).toBeNull();
   });
 
   it("returns null when the voice has no clip for the name", () => {
-    expect(clipFor(["voice/luca/names/adam.mp3"], "luca", "nestor")).toBeNull();
+    expect(clipFor(["voice/luca/names/adam.mp3"], "luca", "niklas")).toBeNull();
   });
 
   it.each([
-    ["a longer name sharing the prefix", "voice/luca/names/nestorson-01.mp3"],
-    ["a one-digit suffix", "voice/luca/names/nestor-1.mp3"],
-    ["a three-digit suffix", "voice/luca/names/nestor-123.mp3"],
-    ["a clip in a sub-folder", "voice/luca/names/sub/nestor-01.mp3"],
-    ["another group's take", "voice/luca/welcome/nestor-01.mp3"],
+    ["a longer name sharing the prefix", "voice/luca/names/niklasson-01.mp3"],
+    ["a one-digit suffix", "voice/luca/names/niklas-1.mp3"],
+    ["a three-digit suffix", "voice/luca/names/niklas-123.mp3"],
+    ["a clip in a sub-folder", "voice/luca/names/sub/niklas-01.mp3"],
+    ["another group's take", "voice/luca/welcome/niklas-01.mp3"],
   ])("does not take %s for the name", (_case, clip) => {
-    expect(clipFor([clip], "luca", "nestor")).toBeNull();
+    expect(clipFor([clip], "luca", "niklas")).toBeNull();
   });
 
   it("returns a clip the engine's own pool rule counts as the name", () => {
-    const clips = ["voice/snoop/names/nestor-01.mp3", "voice/snoop/names/nestor-02.mp3", "voice/luca/names/nestor.mp3"];
+    const clips = ["voice/snoop/names/niklas-01.mp3", "voice/snoop/names/niklas-02.mp3", "voice/luca/names/niklas.mp3"];
 
     for (const voice of ["snoop", "luca"]) {
-      const clip = clipFor(clips, voice, "nestor");
+      const clip = clipFor(clips, voice, "niklas");
 
-      expect(poolMemberPattern("names", "nestor").exec(clip ?? "")?.[1]).toBe(voice);
+      expect(poolMemberPattern("names", "niklas").exec(clip ?? "")?.[1]).toBe(voice);
     }
   });
 });

@@ -116,8 +116,8 @@ This table is the one place that says how far the move has come. The design and 
 
 | Reader | Moved |
 | --- | --- |
-| Actions | Setup Traction, key and dial. Replay Control's keys; its dial has not moved |
-| Race Engineer callouts | None yet. They get events from the bus and read the rest from the translator |
+| Actions | Setup Traction, key and dial. Replay Control's keys; its dial has not moved. Session Info |
+| Race Engineer callouts | The driver's own live place, the same value the Position key shows while racing. They get events from the bus and read the rest from the translator |
 
 ## The neutral contract
 
@@ -567,7 +567,7 @@ flowchart TB
 
 | Interface | Declared by | Read by |
 | --- | --- | --- |
-| `SimRuntime` | `race-engineer-wiring` | The Race Engineer: live positions, gaps, the caution and so on, 30 reads in all, plus the tick and the neutral state source |
+| `SimRuntime` | `race-engineer-wiring` | The Race Engineer: live positions, gaps, the caution and so on, 31 reads in all, plus the tick and the neutral state source |
 | `HostSim` | `plugin-runtime` | A plugin's own extension, such as Stream Deck's profile switch by session kind |
 | `UsageSim` | `usage-data` | The usage data client |
 
@@ -610,6 +610,7 @@ flowchart TB
   usage --> dc
   ir --> dc
   dc --> seams
+  seams --> leaf
   dc --> svc
   svc --> models
   svc --> reg
@@ -644,24 +645,24 @@ What the shape tells you:
 | `iracing-plugin-mirabox` | `deck-adapter-mirabox`, `plugin-runtime` |
 | `iracing-plugin-ulanzi` | `deck-adapter-ulanzi`, `plugin-runtime` |
 | **Startup and wiring** | |
-| `plugin-runtime` | `app-constants`, `app-updates`, `audio-assets`, `audio-native`, `audio-scenarios`, `audio-service`, `callout-script`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `iracing-actions`, `iracing-native`, `race-engineer-wiring`, `rasterizer`, `replay-engine`, `replay-store`, `settings`, `settings-window`, `sim-contract`, `sim-events-iracing`, `track-store`, `usage-data`, `usage-report`, `voice-packs` |
+| `plugin-runtime` | `app-constants`, `app-updates`, `audio-assets`, `audio-native`, `audio-scenarios`, `audio-service`, `callout-script`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `iracing-actions`, `iracing-native`, `iracing-sdk`, `race-engineer-wiring`, `rasterizer`, `replay-engine`, `replay-store`, `settings`, `settings-window`, `sim-contract`, `sim-events-iracing`, `track-store`, `usage-data`, `usage-report`, `voice-packs` |
 | `race-engineer-wiring` | `audio-scenarios`, `callout-settings`, `event-bus`, `race-model`, `settings`, `sim-contract`, `sim-events-iracing` |
 | **Device adapters** | |
 | `deck-adapter-elgato` | `app-constants`, `deck-core` |
 | `deck-adapter-mirabox` | `app-constants`, `deck-core` |
 | `deck-adapter-ulanzi` | `app-constants`, `deck-core` |
 | **Actions and the deck layer** | |
-| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `usage-data` |
+| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `track-data`, `usage-data` |
 | `deck-core` | `app-constants`, `icon-composer`, `settings`, `sim-contract`, `template-engine` |
 | **iRacing** | |
 | `deck-iracing` | `app-constants`, `deck-core`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `template-engine` |
 | `sim-events-iracing` | `event-bus`, `iracing-sdk`, `race-model`, `sim-contract`, `track-data` |
 | `replay-engine` | `app-constants`, `iracing-sdk`, `replay-store`, `sim-contract` |
-| `iracing-sdk` | `iracing-native`, `race-model`, `template-engine` |
+| `iracing-sdk` | `app-constants`, `iracing-native`, `race-model`, `template-engine` |
 | `iracing-native` | nothing |
 | **Seams** | |
 | `event-bus` | nothing |
-| `sim-contract` | nothing |
+| `sim-contract` | `app-constants` |
 | **Models** | |
 | `race-model` | nothing |
 | `track-data` | nothing |
@@ -718,7 +719,7 @@ These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-29: 26 action files read iRacing's SDK controller. Of these, 24 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
+Counted on 2026-12-29: 25 action files read iRacing's SDK controller. Of these, 23 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
 
 ### The Race Engineer reads iRacing's shapes
 

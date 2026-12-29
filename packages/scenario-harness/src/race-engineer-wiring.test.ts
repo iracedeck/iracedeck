@@ -158,11 +158,11 @@ describe("the harness's Race Engineer wiring", () => {
     };
     updateGlobalSettings({ driverName: "zeppelin" });
 
-    expect(passed.getDriverName?.()).not.toBe("zeppelin");
+    expect(passed.getOvertakeDriverName?.()).not.toBe("zeppelin");
 
     applyMergedManifest(voices, merged);
 
     expect(voices.driverNames).toContain("zeppelin");
-    expect(passed.getDriverName?.()).toBe("zeppelin");
+    expect(passed.getOvertakeDriverName?.()).toBe("zeppelin");
   });
 });

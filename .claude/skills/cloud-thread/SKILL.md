@@ -81,7 +81,7 @@ It refuses what the PC's gate refuses, and three things more:
 - **A head CodeRabbit reviewed without filing a review** (a clean incremental review only updates its summary comment) does not count, because the comment's edit history is GraphQL. Comment `@coderabbitai full review`.
 - **A merge state GitHub has not worked out** is refused; run it again.
 
-Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/actions/runs?head_sha=<full sha>"`.
+Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/actions/runs?head_sha=<full sha>"`. A merge that brings only specs starts none of them.
 
 ## What nothing here stops
 

@@ -65,7 +65,7 @@ import { driverNameRef } from "./driver-name-ref.js";
  * {@link SessionStartSnapshot}.
  */
 export type RaceFinishedSnapshot = SimEventOf<"race.finished">["data"] & {
-  /** The name the user picked, as a slug of the `names` group. */
+  /** Kebab-case identifier matching a `race-end-greeting/<name>` clip. */
   driverName: string;
 };
 
@@ -160,7 +160,7 @@ export function registerRaceEndVocabulary(
 
       return driverNameRef(engine, RACE_END_GREETING_GROUP, name);
     },
-    "The driver's name as a race-end greeting, one clip per name the voice recorded (the generic driver clip when no name is picked). Draws from the race-end-greeting clip group — a name the voice lacks resolves to nothing, so keep it optional. The older way, one whole greeting per name: a new script says driver.name instead.",
+    "The driver's name as a race-end greeting, one clip per name the voice recorded (the generic driver clip when no name is picked). Draws from the race-end-greeting clip group — a name the voice lacks resolves to nothing, so keep it optional.",
   );
 
   engine.defineVar(
@@ -263,8 +263,8 @@ export const SCENARIO_ID_TO_RACE_END_ID: Record<(typeof RACE_END_SCENARIO_IDS)[n
 };
 
 /**
- * The readout is composed entirely from `driver.name` and the `raceEnd.*`
- * vars, which draw from the `names`, `race-end` and `position-number` clip groups
+ * The readout is composed entirely from the `raceEnd.*` vars, which draw
+ * from the `race-end-greeting`, `race-end` and `position-number` clip groups
  * by value — so there is no fixed `(group, base)` list to publish: the
  * bundled script addresses no pool directly. Exported empty for parity with
  * the family-completeness checks the other pit-crew catalog files feed; the

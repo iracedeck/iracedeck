@@ -170,7 +170,6 @@ import {
   SCENARIO_ID_TO_CORNER_NAME_ID,
 } from "./corner-name.js";
 import { buildDamageContracts } from "./damage-alerts.js";
-import { type DriverNameResolver, registerDriverNameVocabulary } from "./driver-name-ref.js";
 import {
   FASTER_CLASS_CONTRACTS,
   registerFasterClassVocabulary,
@@ -224,6 +223,7 @@ import {
   buildOvertakeGainedContract,
   buildOvertakeLostContract,
   buildOvertakePittedCarsContract,
+  type OvertakeDriverNameResolver,
   registerOvertakeVocabulary,
   SCENARIO_ID_TO_OVERTAKE_ID,
 } from "./overtake.js";
@@ -350,7 +350,6 @@ export {
   readRaceEngineerState,
 } from "./debug-state.js";
 export { driverNameClipPath } from "./driver-name-clip.js";
-export type { DriverNameResolver } from "./driver-name-ref.js";
 export {
   getRadarVisualState,
   playRadarTest,
@@ -653,6 +652,7 @@ export {
   buildOvertakePittedCarsContract,
   OVERTAKE_CLIP_SOURCES,
   type OvertakeCalloutId,
+  type OvertakeDriverNameResolver,
   overtakeGainIsAnnounceable,
   overtakeLossIsAnnounceable,
 } from "./overtake.js";
@@ -1062,14 +1062,16 @@ export type PitCrewDeps = {
   // `where:` short-circuit — a safe stub for tests that don't supply a
   // resolver.
   getRaceStartSnapshot?: RaceStartSnapshotResolver;
-  // Driver-name resolver behind `driver.name`, the var every line that calls
-  // the driver by name speaks (#2178), and behind the older
-  // `overtake.lost.comeOn`. Plugins wire it to `resolveActiveDriverName(driverNames,
-  // "driver")`: the user-picked name when valid, `"driver"` otherwise. Default
-  // `() => null` speaks `names/driver` too.
-  getDriverName?: DriverNameResolver;
-  // Live position resolver (issue #574 follow-up). Plugins wire this to
-  // `getLivePosition()` from `@iracedeck/sim-events-iracing`. Read at
+  // Driver-name resolver for the loss-line "Come on, <name>" composition
+  // (issue #574). Plugins wire this to `resolveActiveDriverName(driverNames,
+  // "driver")` so the resolver returns the user-picked name when valid and
+  // falls back to the pre-recorded `"driver"` clip otherwise — the loss
+  // line stays a complete sentence even when the user's name isn't in the
+  // greeting pool. Default `() => null` skips the name step (rare; tests).
+  getOvertakeDriverName?: OvertakeDriverNameResolver;
+  // Live position resolver (issue #574 follow-up). The wiring answers it from
+  // the neutral state's live place, `race.positionOverall` / `positionClass`
+  // (#2142), which the Session Info key reads as well. Read at
   // speak-time inside the "We're currently P[n]" var resolvers (overtake
   // readout, race position-change, race-status) so the spoken position is
   // accurate to the moment it's said, not frozen at the triggering event.
@@ -1273,6 +1275,11 @@ export type PitCrewDeps = {
   // answer before its first tick or with no translator, which the check
   // reads as not in the pit lane, as it read missing telemetry before.
   getPlayerInPitLane?: () => boolean | null;
+  // Whether the session is over for the player (#2114): in a race from their
+  // own finish on, not the leader's, elsewhere once it is chequered. The
+  // incident ahead speak gate reads it. Default `() => false`, the
+  // translator's own answer with no translator.
+  getPlayerSessionOver?: () => boolean;
   // Whether the player's car is in its pit stall on the latest tick (#1742):
   // the translator's one reading of `PlayerCarInPitStall`, which the pit
   // limiter's missing-limiter speak gate asks in place of the raw telemetry
@@ -1327,7 +1334,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getRaceFinishedFired: () => false,
   getRaceFinishedSnapshot: () => null,
   getRaceStartSnapshot: () => null,
-  getDriverName: () => null,
+  getOvertakeDriverName: () => null,
   getLivePosition: () => null,
   getOvertakeGate: () => PERMISSIVE_OVERTAKE_GATE,
   getSetupWarningMismatch: () => false,
@@ -1358,6 +1365,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getDamageRepairNeeded: () => null,
   getPlayerFinalLapStarted: () => null,
   getPlayerInPitLane: () => null,
+  getPlayerSessionOver: () => false,
   getPlayerInPitStall: () => null,
   getOvalTrack: () => null,
   getSectorComparison: () => null,
@@ -2140,7 +2148,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   //   Qualifying + out-lap / post-pit lap → qualifying contract's `where:`
   //                                     returns false (no fire),
   //                                     incident contract fires with generic
-  //                                     "mind the kerbs" coaching.
+  //                                     track-limits coaching.
   //   Race / practice / unknown        → qualifying contract's `where:`
   //                                     returns false (sessionType mismatch),
   //                                     incident contract fires normally.
@@ -2195,10 +2203,6 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
       ),
     );
   }
-
-  // `driver.name` belongs to no family: the session-start, race-start, race-end
-  // and overtake scripts all say it (#2178).
-  registerDriverNameVocabulary(engine, d.getDriverName);
 
   // Session-start readout (issue #542; scripted since #1065). The
   // `sessionStart.*` vars and the `setupWarning.qualifyingMismatch` condition
@@ -2572,9 +2576,11 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // same per-direction opt-in via `SCENARIO_ID_TO_OVERTAKE_ID`, and all are
   // suppressed once the race is over (`getRaceFinishedFired`). The lines are
   // the voice script's: the gained reaction branches on the
-  // `overtake.gainedReaction` case, the lost reaction says `driver.name`, and
-  // the readouts speak the `positionReadout.*` vars.
-  registerOvertakeVocabulary(engine, d.getDriverName);
+  // `overtake.gainedReaction` case, the lost reaction opens with the
+  // `overtake.lost.comeOn` var (the driver-name resolver is composed in the
+  // plugin from `resolveActiveDriverName(driverNames, "driver")`), and the
+  // readouts speak the `positionReadout.*` vars.
+  registerOvertakeVocabulary(engine, d.getOvertakeDriverName);
   registerPositionReadoutVocabulary(engine, d.getLivePosition);
 
   for (const c of [

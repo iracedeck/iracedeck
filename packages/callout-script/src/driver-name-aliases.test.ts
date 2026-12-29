@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CLOSE_DRIVER_NAMES,
   DRIVER_NAME_ALIASES,
   DRIVER_NAME_GROUPS,
   resolveDriverNameSlug,
-  resolveOtherDriverNameSlug,
   validateDriverNameAliases,
 } from "./driver-name-aliases.js";
 
@@ -14,9 +12,8 @@ describe("DRIVER_NAME_ALIASES (#1580)", () => {
     expect(validateDriverNameAliases(DRIVER_NAME_ALIASES)).toEqual([]);
   });
 
-  it("holds the first three pairs and the ones #2178 added", () => {
-    expect(DRIVER_NAME_ALIASES).toMatchObject({ dominik: "dominic", geoff: "jeff", kris: "chris" });
-    expect(DRIVER_NAME_ALIASES).toMatchObject({ aron: "aaron", kristopher: "christopher" });
+  it("holds the three spoken pairs", () => {
+    expect(DRIVER_NAME_ALIASES).toEqual({ dominik: "dominic", geoff: "jeff", kris: "chris" });
   });
 
   it("is sorted by key", () => {
@@ -28,28 +25,6 @@ describe("DRIVER_NAME_ALIASES (#1580)", () => {
   it("is frozen, as is the group list", () => {
     expect(Object.isFrozen(DRIVER_NAME_ALIASES)).toBe(true);
     expect(Object.isFrozen(DRIVER_NAME_GROUPS)).toBe(true);
-  });
-});
-
-describe("CLOSE_DRIVER_NAMES (#2178)", () => {
-  it("passes every rule together with the aliases, so no chain crosses the two maps", () => {
-    expect(validateDriverNameAliases({ ...DRIVER_NAME_ALIASES, ...CLOSE_DRIVER_NAMES })).toEqual([]);
-  });
-
-  it("shares no spelling with the aliases", () => {
-    expect(Object.keys(CLOSE_DRIVER_NAMES).filter((name) => Object.hasOwn(DRIVER_NAME_ALIASES, name))).toEqual([]);
-  });
-
-  it("holds names that are close to another one, not the same", () => {
-    expect(CLOSE_DRIVER_NAMES).toMatchObject({ volodymyr: "vladimir", dima: "dmitri", tiago: "thiago" });
-    expect(CLOSE_DRIVER_NAMES).toMatchObject({ tomi: "tommy", tommi: "tommy", stephane: "stefan" });
-  });
-
-  it("is sorted by key and frozen", () => {
-    const keys = Object.keys(CLOSE_DRIVER_NAMES);
-
-    expect(keys).toEqual([...keys].sort());
-    expect(Object.isFrozen(CLOSE_DRIVER_NAMES)).toBe(true);
   });
 });
 
@@ -147,31 +122,5 @@ describe("resolveDriverNameSlug (#1580)", () => {
     expect(resolveDriverNameSlug("dominik", new Set(["dominic"]))).toBe("dominic");
     expect(resolveDriverNameSlug("kris", new Set(["chris"]))).toBe("chris");
     expect(resolveDriverNameSlug("geoff", new Set(["jeff"]))).toBe("jeff");
-  });
-});
-
-describe("resolveOtherDriverNameSlug (#2178)", () => {
-  const resolve = (spelling: string, recorded: string[]): string | null =>
-    resolveOtherDriverNameSlug(spelling, new Set(recorded), { geoff: "jeff" }, { tomi: "tommy" });
-
-  it("prefers the driver's own spelling, then the name it sounds the same as, then the close one", () => {
-    const one = { x: "same" };
-    const other = { x: "close" };
-
-    expect(resolveOtherDriverNameSlug("x", new Set(["x", "same", "close"]), one, other)).toBe("x");
-    expect(resolveOtherDriverNameSlug("x", new Set(["same", "close"]), one, other)).toBe("same");
-    expect(resolveOtherDriverNameSlug("x", new Set(["close"]), one, other)).toBe("close");
-  });
-
-  it("returns null when the voice records none of them, or the name is in neither map", () => {
-    expect(resolve("tomi", ["jeff"])).toBeNull();
-    expect(resolve("adam", ["jeff", "tommy"])).toBeNull();
-    expect(resolve("constructor", ["tommy"])).toBeNull();
-  });
-
-  it("reads the two maps by default, and resolveDriverNameSlug never the close one", () => {
-    expect(resolveOtherDriverNameSlug("tomi", new Set(["tommy"]))).toBe("tommy");
-    expect(resolveOtherDriverNameSlug("geoff", new Set(["jeff"]))).toBe("jeff");
-    expect(resolveDriverNameSlug("tomi", new Set(["tommy"]))).toBeNull();
   });
 });

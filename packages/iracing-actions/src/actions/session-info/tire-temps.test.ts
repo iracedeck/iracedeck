@@ -1,4 +1,5 @@
-import type { LastStopTireTemps, TireCornerTemps } from "@iracedeck/sim-events-iracing";
+import type { UnitSystem } from "@iracedeck/app-constants";
+import type { PitState, TireTreadTemperatures } from "@iracedeck/sim-contract";
 import { describe, expect, it, vi } from "vitest";
 
 import { SessionInfoSettings } from "./session-info-settings.js";
@@ -12,7 +13,6 @@ import {
   tireTempBand,
   type TireTempsCanvas,
   type TireTempsDisplay,
-  tireTempsStateKey,
   tireTempsTitle,
   tireTempThresholds,
   tireTempZoneOrder,
@@ -28,8 +28,8 @@ vi.mock("@iracedeck/deck-core", async () => {
   };
 });
 
-const METRIC = 1;
-const ENGLISH = 0;
+const METRIC = "metric";
+const ENGLISH = "imperial";
 
 const BLUE = "#3498db";
 const GREEN = "#2ecc71";
@@ -42,19 +42,17 @@ function settings(overrides: Record<string, unknown> = {}): SessionInfoSettings 
   return SessionInfoSettings.parse({ mode: "tire-temps", ...overrides });
 }
 
-function temps(outside: number, middle: number, inside: number): TireCornerTemps {
+function temps(outside: number, middle: number, inside: number): TireTreadTemperatures {
   return { outside, middle, inside };
 }
 
 /** A reading whose every value is distinct, so a swapped corner or zone shows. */
-function reading(): LastStopTireTemps {
+function reading(): NonNullable<PitState["lastStopTireTemperatures"]> {
   return {
-    corners: {
-      lf: temps(70, 80, 96),
-      rf: temps(91, 93, 97),
-      lr: temps(60, 62, 64),
-      rr: temps(101, 104, 110),
-    },
+    leftFront: temps(70, 80, 96),
+    rightFront: temps(91, 93, 97),
+    leftRear: temps(60, 62, 64),
+    rightRear: temps(101, 104, 110),
   };
 }
 
@@ -220,17 +218,13 @@ describe("formatTireTemp", () => {
     expect(formatTireTemp(84.5, METRIC)).toBe("85°");
   });
 
-  it("shows Fahrenheit on English display units", () => {
+  it("shows Fahrenheit on imperial units", () => {
     expect(formatTireTemp(100, ENGLISH)).toBe("212°");
   });
 
   it("rounds once, after the conversion", () => {
     // 84.4 °C is 183.92 °F. Rounding the Celsius first would show 183.
     expect(formatTireTemp(84.4, ENGLISH)).toBe("184°");
-  });
-
-  it("an unset DisplayUnits counts as metric", () => {
-    expect(formatTireTemp(84.4, undefined)).toBe("84°");
   });
 
   it("shows the placeholder for a value that is not a number, never a zero", () => {
@@ -401,56 +395,21 @@ describe("resolveTireTempsDisplay — one corner", () => {
   });
 });
 
-describe("tireTempsStateKey", () => {
-  it("is the same for two readings that are equal but not the same object", () => {
-    const a = tireTempsStateKey(resolveTireTempsDisplay(settings(), reading(), METRIC));
-    const b = tireTempsStateKey(resolveTireTempsDisplay(settings(), reading(), METRIC));
-
-    expect(a).toBe(b);
-  });
-
-  it("does not change while a moving value still shows the same figure in the same band", () => {
-    const at = (middle: number) =>
-      tireTempsStateKey(
-        resolveTireTempsDisplay(settings(), { corners: { ...reading().corners, lf: temps(80, middle, 80) } }, METRIC),
-      );
-
-    expect(at(80.1)).toBe(at(80.3));
-  });
-
-  it("changes when a figure does", () => {
-    const changed: LastStopTireTemps = { corners: { ...reading().corners, lr: temps(66, 66, 66) } };
-
-    expect(tireTempsStateKey(resolveTireTempsDisplay(settings(), changed, METRIC))).not.toBe(
-      tireTempsStateKey(resolveTireTempsDisplay(settings(), reading(), METRIC)),
+describe("when the key has something new to show", () => {
+  const front = (value: number) =>
+    resolveTireTempsDisplay(
+      settings({ tireTempMethod: "middle" }),
+      { ...reading(), leftFront: temps(value, value, value) },
+      METRIC,
     );
+
+  it("has nothing new while a moving value still shows the same figure in the same band", () => {
+    expect(front(80.1)).toEqual(front(80.3));
   });
 
-  it("changes when only the band does, the figure still reading the same", () => {
-    const at = (value: number) =>
-      tireTempsStateKey(
-        resolveTireTempsDisplay(
-          settings({ tireTempMethod: "middle" }),
-          { corners: { ...reading().corners, lf: temps(value, value, value) } },
-          METRIC,
-        ),
-      );
-
+  it("has when only the band changes, the figure still reading the same", () => {
     // Both show 90°, on either side of the 90 threshold.
-    expect(at(89.6)).not.toBe(at(90.4));
-  });
-
-  it("changes with the display units, the view and the first reading", () => {
-    const keys = [
-      tireTempsStateKey(resolveTireTempsDisplay(settings(), null, METRIC)),
-      tireTempsStateKey(resolveTireTempsDisplay(settings(), reading(), METRIC)),
-      tireTempsStateKey(resolveTireTempsDisplay(settings(), reading(), ENGLISH)),
-      tireTempsStateKey(resolveTireTempsDisplay(settings({ tireTempCorner: "lf" }), reading(), METRIC)),
-      tireTempsStateKey(resolveTireTempsDisplay(settings({ tireTempCorner: "rf" }), reading(), METRIC)),
-      tireTempsStateKey(resolveTireTempsDisplay(settings({ tireTempCorner: "lf" }), null, METRIC)),
-    ];
-
-    expect(new Set(keys).size).toBe(keys.length);
+    expect(front(89.6)).not.toEqual(front(90.4));
   });
 });
 
@@ -523,7 +482,7 @@ describe("generateTireTempsGraphic — all four", () => {
 
 describe("generateTireTempsGraphic — one corner", () => {
   /** Figures and letters apart, each left to right. */
-  function columns(tireTempCorner: string, units = METRIC) {
+  function columns(tireTempCorner: string, units: UnitSystem = METRIC) {
     const texts = render(resolveTireTempsDisplay(settings({ tireTempCorner }), reading(), units));
     const letters = texts.filter((text) => /^[OMI]$/.test(text.content));
     const figures = texts.filter((text) => !/^[OMI]$/.test(text.content));

@@ -28,7 +28,7 @@
  * `session.changed` once the conditions are known, and at most
  * {@link START_BRIEF_SETTLE_MAX_MS} ms after it — issue #1284):
  *   [radio open]
- *   "Ok," "<Name>,"                                {{driver.name}} — optional clause
+ *   "Ok, <Name>,"                                  {{sessionStart.greeting}} — optional
  *   <session line>                                 {{sessionStart.sessionLine}} — required
  *   "The pit speed limit is" <N> <speed-unit>      optional clause — see below
  *   "Track temperature is" <N degrees>             optional clause
@@ -39,7 +39,7 @@
  *   [radio close]
  *
  * Every optional clause is a whole clause (the #1064 spec's second rule): the
- * brief without the name, without the pit-speed limit, or without a
+ * brief without the greeting, without the pit-speed limit, or without a
  * temperature reading is shorter and still true, so a voice lacking a name
  * clip, a speed-number clip or a temperature clip skips that clause and
  * speaks the rest — and so does a condition iRacing has not reported by the
@@ -164,7 +164,7 @@ export function registerSessionStartVocabulary(
 
       return s ? driverNameRef(engine, SESSION_START_GREETING_GROUP, s.driverName) : null;
     },
-    'The session-start greeting with the driver\'s name — "ok, <name>" as one clip per name the voice recorded. Draws from the session-start-greeting clip group; a name the voice lacks resolves to nothing, so keep it optional. The older way, one whole greeting per name: a new script says driver.name instead.',
+    'The session-start greeting with the driver\'s name — "ok, <name>" as one clip per name the voice recorded. Draws from the session-start-greeting clip group; a name the voice lacks resolves to nothing, so keep it optional.',
   );
 
   engine.defineVar(
@@ -387,7 +387,7 @@ export const SESSION_START_SCENARIO_IDS: readonly string[] = ["pit-crew.session-
  * it addresses as `pool:<group>/<base>` rather than through a var: the four
  * clause intros and the conditions-still-unknown line (#1284) under
  * `session-start`, and the setup nudge under `setup-warning`. The
- * value-driven clips (the name, the session line, the numbers, the
+ * value-driven clips (the greeting, the session line, the numbers, the
  * units, the wetness) are the vars', whose descriptions
  * name their groups. The completeness tests read this list: the bundled
  * voice must ship at least one clip for each, and the bundled script must
@@ -396,7 +396,6 @@ export const SESSION_START_SCENARIO_IDS: readonly string[] = ["pit-crew.session-
  * pack's clip folder.
  */
 export const SESSION_START_CLIP_SOURCES: readonly { group: string; base: string }[] = [
-  { group: "session-start", base: "ok" },
   { group: "session-start", base: "pit-speed-intro" },
   { group: "session-start", base: "track-temp-intro" },
   { group: "session-start", base: "air-temp-intro" },

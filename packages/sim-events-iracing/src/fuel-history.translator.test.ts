@@ -1,7 +1,7 @@
 /**
  * The stored fuel laps through the real tick (issue #1081): the car and track
  * resolved from the session info, the store asked on the first live tick,
- * `getFuelStats` answering from what it gave, live laps displacing it, each
+ * `takeFuelLaps` answering from what it gave, live laps displacing it, each
  * valid lap published, and the stored laps back after a session change, a
  * restart, a car change and a disconnect.
  */
@@ -23,7 +23,11 @@ import {
 } from "@iracedeck/track-data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSimEventsIracing, getFuelStats, initializeSimEventsIracing } from "./translator.js";
+import { computeFuelStats } from "./diff/fuel-laps.js";
+import { _resetSimEventsIracing, initializeSimEventsIracing, takeFuelLaps } from "./translator.js";
+
+/** What the fuel laps come to over a window: what the countdown says, and the fuel keys show. */
+const fuelStats = (windowLaps: number) => computeFuelStats(takeFuelLaps(), windowLaps);
 
 const EMPTY = { lastLap: null, avg: null, avgLapTime: null, samples: 0 };
 const MX5 = { carId: 67, carPath: "mx5 mx52016" };
@@ -199,31 +203,31 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     const load = vi.fn<FuelLapsLoader>(() => [storedLap(1, 2), storedLap(2, 3)]);
     init(load);
 
-    expect(getFuelStats(5)).toEqual(EMPTY);
+    expect(fuelStats(5)).toEqual(EMPTY);
 
     controller.__tick(tick());
     controller.__tick(tick({ SessionTime: 101 }));
 
-    expect(getFuelStats(5)).toEqual({ lastLap: 3, avg: 2.5, avgLapTime: 80, samples: 2 });
+    expect(fuelStats(5)).toEqual({ lastLap: 3, avg: 2.5, avgLapTime: 80, samples: 2 });
     expect(load.mock.calls).toEqual([[TRACK, MX5]]);
   });
 
   it("starts empty without a loader, with nothing stored, and when the loader throws", () => {
     init();
     controller.__tick(tick());
-    expect(getFuelStats(5)).toEqual(EMPTY);
+    expect(fuelStats(5)).toEqual(EMPTY);
     _resetSimEventsIracing();
 
     init(() => null);
     controller.__tick(tick());
-    expect(getFuelStats(5)).toEqual(EMPTY);
+    expect(fuelStats(5)).toEqual(EMPTY);
     _resetSimEventsIracing();
 
     init(() => {
       throw new Error("disk");
     });
     controller.__tick(tick());
-    expect(getFuelStats(5)).toEqual(EMPTY);
+    expect(fuelStats(5)).toEqual(EMPTY);
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 
@@ -240,7 +244,7 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     controller.__tick(tick({ SessionTime: 106 }));
 
     expect(load).toHaveBeenCalledTimes(2);
-    expect(getFuelStats(5).samples).toBe(1);
+    expect(fuelStats(5).samples).toBe(1);
   });
 
   it("counts a lap once when it was driven before the stored laps could be read", () => {
@@ -254,7 +258,7 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     vi.advanceTimersByTime(LOAD_RETRY_MS);
     controller.__tick(tick({ Lap: 2, LapDistPct: 0.1, SessionTime: 1096, FuelLevel: 46 }));
 
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 4, avg: 3, samples: 2 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 4, avg: 3, samples: 2 });
   });
 
   it("asks for nothing while a replay plays or the player has no car of their own", () => {
@@ -292,8 +296,8 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
         lapTime: 90,
       },
     });
-    expect(getFuelStats(1).avg).toBe(4);
-    expect(getFuelStats(99)).toMatchObject({ lastLap: 4, avg: 2.1, samples: FUEL_HISTORY_CAP });
+    expect(fuelStats(1).avg).toBe(4);
+    expect(fuelStats(99)).toMatchObject({ lastLap: 4, avg: 2.1, samples: FUEL_HISTORY_CAP });
   });
 
   it("neither publishes nor counts a qualifying lap, and keeps the stored laps in use", () => {
@@ -302,7 +306,7 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     driveLap(1, 1000, 4, { SessionNum: 1 });
 
     expect(events).toEqual([]);
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
   });
 
   it("a long qualifying session does not push the stored laps out", () => {
@@ -310,7 +314,7 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
 
     for (let n = 1; n <= 3; n++) driveLap(n * 2, n * 1000, 4, { SessionNum: 1 });
 
-    expect(getFuelStats(99)).toMatchObject({ avg: 2, samples: FUEL_HISTORY_CAP });
+    expect(fuelStats(99)).toMatchObject({ avg: 2, samples: FUEL_HISTORY_CAP });
   });
 
   it("wipes the old session's laps before it puts the stored ones back", () => {
@@ -321,44 +325,44 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
 
     // The new session begins with the driver out of the car: the old figures hold.
     controller.__tick(tick({ SessionNum: 2, SessionTime: 5, IsOnTrack: false, Lap: 0 }));
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 4, samples: 1 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 4, samples: 1 });
 
     // On the grid they still hold; at the green the stored laps take over.
     controller.__tick(
       tick({ SessionNum: 2, SessionTime: 30, Lap: 0, LapDistPct: 0.98, SessionState: SessionState.ParadeLaps }),
     );
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 4, samples: 1 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 4, samples: 1 });
 
     controller.__tick(tick({ SessionNum: 2, SessionTime: 60, Lap: 1, LapDistPct: 0.01 }));
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
   });
 
   it("puts the stored laps back after the session restarts", () => {
     init(() => [storedLap(1, 2)]);
     driveLap(4, 1000, 4);
-    expect(getFuelStats(5).samples).toBe(2);
+    expect(fuelStats(5).samples).toBe(2);
 
     controller.__tick(tick({ Lap: 1, SessionTime: 10 }));
 
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
   });
 
   it("drops another car's laps at once and asks for the new car's", () => {
     const load = vi.fn<FuelLapsLoader>((_track, car) => (car.carId === GT3.carId ? [storedLap(1, 7)] : null));
     init(load);
     driveLap(1, 1000, 2);
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
 
     controller.sessionInfo = sessionInfo(GT3);
     controller.__tick(tick({ Lap: 2, LapDistPct: 0.5, SessionTime: 1200, FuelLevel: 100 }));
 
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 7, samples: 1 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 7, samples: 1 });
 
     // The lap the change fell in is not one of the new car's.
     controller.__tick(tick({ Lap: 2, LapDistPct: 0.9, SessionTime: 1290, FuelLevel: 98 }));
     controller.__tick(tick({ Lap: 3, LapDistPct: 0.05, SessionTime: 1291, FuelLevel: 97 }));
     expect(events).toHaveLength(1);
-    expect(getFuelStats(5).samples).toBe(1);
+    expect(fuelStats(5).samples).toBe(1);
   });
 
   it("does not publish a lap completed on the tick the car changes", () => {
@@ -370,7 +374,7 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     controller.__tick(tick({ Lap: 3, LapDistPct: 0.05, SessionTime: 1180, FuelLevel: 45 }));
 
     expect(events.map((ev) => ev.data.lap.lap)).toEqual([1]);
-    expect(getFuelStats(5)).toMatchObject({ lastLap: 7, samples: 1 });
+    expect(fuelStats(5)).toMatchObject({ lastLap: 7, samples: 1 });
   });
 
   it("publishes a lap with the track details of the tick it completes on", () => {
@@ -392,10 +396,10 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     controller.__tick(tick());
 
     controller.__disconnect();
-    expect(getFuelStats(5)).toEqual(EMPTY);
+    expect(fuelStats(5)).toEqual(EMPTY);
 
     controller.__tick(tick());
-    expect(getFuelStats(5).samples).toBe(1);
+    expect(fuelStats(5).samples).toBe(1);
     expect(load).toHaveBeenCalledTimes(2);
   });
 });

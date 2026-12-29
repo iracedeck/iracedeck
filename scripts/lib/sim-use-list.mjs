@@ -121,10 +121,6 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/replay-navigation/replay-navigation.ts",
   "packages/iracing-actions/src/actions/replay-speed/replay-speed.ts",
   "packages/iracing-actions/src/actions/replay-transport/replay-transport.ts",
-  "packages/iracing-actions/src/actions/session-info/readout-request.ts",
-  "packages/iracing-actions/src/actions/session-info/session-info-settings.ts",
-  "packages/iracing-actions/src/actions/session-info/session-info.ts",
-  "packages/iracing-actions/src/actions/session-info/tire-temps.ts",
   "packages/iracing-actions/src/actions/setup-aero/setup-aero-dial-surface.ts",
   "packages/iracing-actions/src/actions/setup-aero/setup-aero.ts",
   "packages/iracing-actions/src/actions/setup-brakes/setup-brakes-dial-surface.ts",
@@ -152,6 +148,10 @@ export const EXISTING = [
  * @type {string[]}
  */
 export const LEFT = [
+  "packages/iracing-actions/src/actions/session-info/readout-request.ts",
+  "packages/iracing-actions/src/actions/session-info/session-info-settings.ts",
+  "packages/iracing-actions/src/actions/session-info/session-info.ts",
+  "packages/iracing-actions/src/actions/session-info/tire-temps.ts",
   "packages/iracing-actions/src/actions/setup-traction/setup-traction-dial-surface.ts",
   "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts",
   "packages/iracing-actions/src/actions/telemetry-display/telemetry-display.ts",

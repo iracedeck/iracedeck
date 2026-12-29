@@ -120,7 +120,6 @@ const WETNESS_SUFFIXES = [
 ] as const;
 
 const SESSION_START_CLIPS = [
-  "ok-01",
   "session-practice",
   "session-qualifying",
   "session-race",
@@ -162,7 +161,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-tick-open.mp3",
     "sfx/IRD-tick-close.mp3",
     "sfx/IRD-ambient-pit.mp3",
-    ...GREETING_NAMES.map((n) => `voice/${VOICE}/names/${n}.mp3`),
+    ...GREETING_NAMES.map((n) => `voice/${VOICE}/session-start-greeting/${n}.mp3`),
     ...SESSION_START_CLIPS.map((c) => `voice/${VOICE}/session-start/${c}.mp3`),
     // The conditions-still-unknown line (issue #1284).
     `voice/${VOICE}/session-start/wetness-unknown-01.mp3`,
@@ -176,14 +175,14 @@ const manifest: AudioAssetsManifest = {
     `voice/${VOICE}/setup-warning/race-01.mp3`,
     // The spotter's "Car left", the call that cuts a brief (issue #1681).
     `voice/${VOICE}/spotter/car-left.mp3`,
-    `voice/${BARE_VOICE}/names/driver.mp3`,
+    `voice/${BARE_VOICE}/session-start-greeting/driver.mp3`,
     ...SESSION_START_CLIPS.map((c) => `voice/${BARE_VOICE}/session-start/${c}.mp3`),
     ...TEMP_CLIP_NAMES.map((n) => `voice/${BARE_VOICE}/numbers-degrees/${n}.mp3`),
-    ...GREETING_NAMES.map((n) => `voice/${PARTIAL_VOICE}/names/${n}.mp3`),
+    ...GREETING_NAMES.map((n) => `voice/${PARTIAL_VOICE}/session-start-greeting/${n}.mp3`),
     ...SESSION_START_CLIPS.filter((c) => !/^wetness-./.test(c)).map(
       (c) => `voice/${PARTIAL_VOICE}/session-start/${c}.mp3`,
     ),
-    ...GREETING_NAMES.map((n) => `voice/${NO_SESSION_LINE_VOICE}/names/${n}.mp3`),
+    ...GREETING_NAMES.map((n) => `voice/${NO_SESSION_LINE_VOICE}/session-start-greeting/${n}.mp3`),
     ...SESSION_START_CLIPS.filter((c) => !/^session-/.test(c)).map(
       (c) => `voice/${NO_SESSION_LINE_VOICE}/session-start/${c}.mp3`,
     ),
@@ -310,7 +309,6 @@ beforeEach(() => {
     getRaceEngineerMasterEnabled: () => masterEnabled,
     isCalloutEnabled: familyGate(SESSION_START_CALLOUTS, () => sessionStartEnabled),
     getSessionStartSnapshot: () => currentSnapshot,
-    getDriverName: () => currentSnapshot?.driverName ?? null,
     getSetupWarningMismatch: (kind) => setupWarningMismatch(kind),
     getSessionClass: () => classifySession("Race"),
     getLatestTelemetry,
@@ -377,11 +375,11 @@ describe("per-voice clip availability (issue #835)", () => {
     expect(hasClip("/session-start/session-qualifying.mp3")).toBe(true);
   });
 
-  it('skips "Ok," together with the name for a voice lacking the picked name clip, playing the rest', () => {
+  it("skips the greeting for a voice lacking the picked name clip, playing the rest", () => {
     activeVoice = BARE_VOICE;
     fire(snap({ driverName: "niklas" }));
 
-    expect(voicePaths().some((p) => p.includes("/names/") || p.includes("/session-start/ok"))).toBe(false);
+    expect(voicePaths().some((p) => p.includes("session-start-greeting"))).toBe(false);
     expect(hasClip("/session-start/session-qualifying.mp3")).toBe(true);
   });
 
@@ -389,7 +387,7 @@ describe("per-voice clip availability (issue #835)", () => {
     activeVoice = PARTIAL_VOICE;
     fire(snap());
 
-    expect(hasClip("/names/niklas.mp3")).toBe(true);
+    expect(hasClip("/session-start-greeting/niklas.mp3")).toBe(true);
     expect(hasClip("/session-start/session-qualifying.mp3")).toBe(true);
     expect(voicePaths().some((p) => p.includes("/session-start/wetness-"))).toBe(false);
   });
@@ -406,7 +404,7 @@ describe("session-start scenario", () => {
   it("plays the full readout on session.changed", () => {
     fire(snap());
 
-    expect(hasClip("/names/niklas.mp3")).toBe(true);
+    expect(hasClip("/session-start-greeting/niklas.mp3")).toBe(true);
     expect(hasClip("/session-start/session-qualifying.mp3")).toBe(true);
     expect(hasClip("/session-start/pit-speed-intro.mp3")).toBe(true);
     expect(hasClip("/session-start-speed-numbers/80.mp3")).toBe(true);
@@ -429,7 +427,7 @@ describe("session-start scenario", () => {
 
     // Once the delay elapses the readout begins.
     flush(audio);
-    expect(hasClip("/names/niklas.mp3")).toBe(true);
+    expect(hasClip("/session-start-greeting/niklas.mp3")).toBe(true);
   });
 
   // Regression: where: is implemented as `triggerDelay` rather than a leading
@@ -452,7 +450,7 @@ describe("session-start scenario", () => {
     // Complete the delay — where: should re-evaluate and now pass.
     flush(audio);
 
-    expect(hasClip("/names/niklas.mp3")).toBe(true);
+    expect(hasClip("/session-start-greeting/niklas.mp3")).toBe(true);
   });
 
   it("does not fire when the snapshot resolver returns null", () => {
@@ -645,8 +643,7 @@ describe("session-start scenario", () => {
       fire(snap());
 
       expect(voicePaths().map((p) => p.split(`voice/${VOICE}/`)[1])).toEqual([
-        "session-start/ok-01.mp3",
-        "names/niklas.mp3",
+        "session-start-greeting/niklas.mp3",
         "session-start/session-qualifying.mp3",
         "session-start/pit-speed-intro.mp3",
         "session-start-speed-numbers/80.mp3",
@@ -680,7 +677,7 @@ describe("settle wait for the conditions (issue #1284)", () => {
   // Scoped to this contract: registerPitCrew also registers race-start, whose
   // snapshot resolver is absent here and so writes its own line at 10 s.
   const PROCEEDING = 'Scenario "pit-crew.session-start" proceeding without';
-  const greetings = () => voicePaths().filter((p) => p.endsWith("/session-start/ok-01.mp3"));
+  const greetings = () => voicePaths().filter((p) => p.endsWith("/session-start-greeting/niklas.mp3"));
 
   it("speaks once, with the wetness clause, after a wetness that was unknown at +3 s arrives at +5 s", () => {
     publish(snap({ wetness: null }));
@@ -856,7 +853,7 @@ describe("settle wait for the conditions (issue #1284)", () => {
 
     expect(greetings()).toHaveLength(1);
     expect(played[0]).toMatch(/setup-warning[/]race-01[.]mp3$/);
-    expect(played.findIndex((p) => p.endsWith("/session-start/ok-01.mp3"))).toBeGreaterThan(0);
+    expect(played.findIndex((p) => p.endsWith("/session-start-greeting/niklas.mp3"))).toBeGreaterThan(0);
     expect(hasClip("/session-start/wetness-mostly-dry.mp3")).toBe(true);
   });
 
@@ -903,7 +900,7 @@ describe("a cut brief is dropped, never replayed (issue #1681)", () => {
   const HEAVIER_ID = "test.heavier-line";
   const HEAVIER_CLIP = "voice/{voice}/setup-warning/qualifying-01.mp3";
   const SPOTTER_CLIP = `voice/${VOICE}/spotter/car-left.mp3`;
-  const greetings = () => voicePaths().filter((p) => p.endsWith("/session-start/ok-01.mp3"));
+  const greetings = () => voicePaths().filter((p) => p.endsWith("/session-start-greeting/niklas.mp3"));
   const heard = (clip: string) => voicePaths().filter((p) => p === clip.replace("{voice}", VOICE));
 
   beforeEach(() => {
@@ -1121,7 +1118,7 @@ describe("the bundled script's session-start entry (issue #1065)", () => {
 
   it("keeps the five optional clauses whole, the session line required, and the wetness a branch on whether it is known (issue #1284)", () => {
     expect(SCRIPT.scenarios["pit-crew.session-start"].sequence).toEqual([
-      { optional: ["pool:session-start/ok", "{{driver.name}}"] },
+      { optional: ["{{sessionStart.greeting}}"] },
       "{{sessionStart.sessionLine}}",
       {
         optional: ["pool:session-start/pit-speed-intro", "{{sessionStart.speedNumber}}", "{{sessionStart.speedUnit}}"],
@@ -1142,8 +1139,8 @@ describe("the bundled script's session-start entry (issue #1065)", () => {
     const vocabulary = getScenarioEngine().vocabulary();
 
     expect(refs.vars).toEqual([
-      "driver.name",
       "sessionStart.airTempNumber",
+      "sessionStart.greeting",
       "sessionStart.sessionLine",
       "sessionStart.speedNumber",
       "sessionStart.speedUnit",
@@ -1164,7 +1161,6 @@ describe("the bundled script's session-start entry (issue #1065)", () => {
   it("addresses exactly the published clip sources — the slashed form throughout — and every one has a clip in the bundled voice", () => {
     const sources = [
       "session-start/air-temp-intro",
-      "session-start/ok",
       "session-start/pit-speed-intro",
       "session-start/track-temp-intro",
       "session-start/wetness-intro",
@@ -1242,7 +1238,7 @@ describe("a clip fire at connect holds the Voice bus against the brief (issue #1
     flush(audio);
 
     expect(voicePaths().slice(0, 2)).toEqual(RADIO_CHECK);
-    expect(hasClip("/names/niklas.mp3")).toBe(true);
+    expect(hasClip("/session-start-greeting/niklas.mp3")).toBe(true);
     expect(hasClip("/session-start/session-qualifying.mp3")).toBe(true);
     expect(hasClip("/session-start/wetness-mostly-dry.mp3")).toBe(true);
     // It was never dropped.
@@ -1271,8 +1267,7 @@ describe("a clip fire at connect holds the Voice bus against the brief (issue #1
     flush(audio);
 
     expect(audio._stopped).not.toContain(AudioChannel.Voice);
-    // The brief says the name too, so the check's own line is what must be missing.
-    expect(voicePaths()).not.toContain(RADIO_CHECK[1]);
+    expect(voicePaths().some((p) => RADIO_CHECK.includes(p))).toBe(false);
     expect(hasClip("/session-start/wetness-mostly-dry.mp3")).toBe(true);
   });
 });

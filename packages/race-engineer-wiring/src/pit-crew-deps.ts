@@ -1,5 +1,6 @@
 import {
   type LiveCarPositionQuery,
+  type LivePosition,
   type OvertakeGate,
   type PitCrewDeps,
   type RaceFinishedSnapshot,
@@ -16,6 +17,7 @@ import {
   isCalloutEnabled,
   resolveActiveDriverName,
 } from "@iracedeck/settings";
+import type { RaceState } from "@iracedeck/sim-contract";
 import { sanitizeGapAlertThresholdSeconds, TrackDirection } from "@iracedeck/sim-events-iracing";
 
 import type { RaceEngineerCaches } from "./caches.js";
@@ -32,6 +34,22 @@ const SPOTTER_TRACK_DIRECTION: Readonly<Record<TrackDirection, SpotterTrackDirec
   [TrackDirection.Left]: "left",
   [TrackDirection.Right]: "right",
 };
+
+/**
+ * The driver's place in the live order, in the catalog's own shape, or `null`
+ * when the order doesn't rank them. Never the standing (`standingOverall`): a
+ * callout compares this place with another car's live one.
+ */
+function livePositionOf(race: RaceState | null): LivePosition | null {
+  if (race === null || race.positionOverall === null) return null;
+
+  return {
+    position: race.positionOverall,
+    // 0 is the catalog's "not known".
+    classPosition: race.positionClass ?? 0,
+    isMultiClass: race.isMultiClass === true,
+  };
+}
 
 /**
  * Every `registerPitCrew` dependency (#1349).
@@ -149,8 +167,10 @@ export function buildPitCrewDeps(
       // rest of the brief is not about the name (#1284).
       return { ...conditions, driverName: driverName ?? "driver" };
     },
-    getDriverName: () => resolveActiveDriverName(voice.driverNames, "driver"),
-    getLivePosition: () => sim.getLivePosition(),
+    getOvertakeDriverName: () => resolveActiveDriverName(voice.driverNames, "driver"),
+    // The driver's live place from the neutral state (#2142), which the
+    // Position key reads as well.
+    getLivePosition: () => livePositionOf(sim.state.current()?.race ?? null),
     getOvertakeGate: getOvertakeGate,
     getSetupWarningMismatch: (kind) => evaluateSetupWarning(kind, getGlobalSettings(), sim.getDriverSetupName()),
     getSpotterTrackDirection: () => SPOTTER_TRACK_DIRECTION[sim.getTrackDirection()],
@@ -186,6 +206,9 @@ export function buildPitCrewDeps(
     // Whether the player is in the pit lane (#1926), the translator's one rule
     // for it, which every position line's pit-road check asks.
     getPlayerInPitLane: () => sim.isPlayerInPitLane(),
+    // Whether the session is over for the player (#2114), which the incident
+    // ahead call's speak gate asks.
+    getPlayerSessionOver: () => sim.isPlayerSessionOver(),
     // Whether the player is in its pit stall (#1742), which the pit limiter's
     // missing-limiter speak gate asks.
     getPlayerInPitStall: () => sim.isPlayerInPitStall(),

@@ -61,12 +61,10 @@ export {
   VOICE_CLIP_PATH,
 } from "./coverage.js";
 export {
-  CLOSE_DRIVER_NAMES,
   DRIVER_NAME_ALIASES,
   DRIVER_NAME_GROUPS,
   type DriverNameGroup,
   resolveDriverNameSlug,
-  resolveOtherDriverNameSlug,
   validateDriverNameAliases,
 } from "./driver-name-aliases.js";
 export { CALLOUT_SCRIPT_FILE, calloutScriptPath } from "./paths.js";

@@ -1,6 +1,7 @@
 import type { SectorComparisonInput, SpotterTrackDirection } from "@iracedeck/audio-scenarios/pit-crew";
 import { silentLogger } from "@iracedeck/logger";
 import { _resetGlobalSettings, evaluateSetupWarning, updateGlobalSettings } from "@iracedeck/settings";
+import type { RaceState, SimState } from "@iracedeck/sim-contract";
 import { TrackDirection } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
@@ -50,16 +51,46 @@ describe("buildPitCrewDeps", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("builds all 45 dependencies, so none falls back to DEFAULT_DEPS", () => {
+  it("builds all 46 dependencies, so none falls back to DEFAULT_DEPS", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(Object.keys(built)).toHaveLength(45);
+    expect(Object.keys(built)).toHaveLength(46);
 
     for (const [key, value] of Object.entries(built)) expect(value, key).toBeDefined();
   });
 
   it.each([true, false])("hands the catalog the trafficRejoin development flag as given: %s (#1113)", (flag) => {
     expect(buildPitCrewDeps(fakeDeps({ trafficRejoin: flag }), noCaches).getTrafficRejoinAvailable()).toBe(flag);
+  });
+
+  describe("the driver's live place, from the neutral state (#2142)", () => {
+    // The grid slot is there too, and is never the answer: a callout compares
+    // the place with another car's live one.
+    const race = (values: Partial<RaceState>) =>
+      ({ standingOverall: 30, standingClass: 20, isMultiClass: false, ...values }) as RaceState;
+    const placeIn = (current: () => Partial<SimState> | null) =>
+      buildPitCrewDeps(fakeDeps({ sim: fakeSim({ state: { current } }) }), noCaches).getLivePosition;
+
+    it("answers the live place in both projections, read live", () => {
+      let state = race({ positionOverall: 7, positionClass: 2, isMultiClass: true });
+      const getLivePosition = placeIn(() => ({ race: state }));
+
+      expect(getLivePosition()).toEqual({ position: 7, classPosition: 2, isMultiClass: true });
+
+      state = race({ positionOverall: 6, positionClass: 6 });
+      expect(getLivePosition()).toEqual({ position: 6, classPosition: 6, isMultiClass: false });
+    });
+
+    it("answers nothing for a car the order doesn't rank, and with no sim", () => {
+      expect(placeIn(() => ({ race: race({ positionOverall: null, positionClass: null }) }))()).toBeNull();
+      expect(placeIn(() => null)()).toBeNull();
+    });
+
+    it("says an unknown class place as the catalog does, and takes unknown classes as one class", () => {
+      const state = { race: race({ positionOverall: 7, positionClass: null, isMultiClass: null }) };
+
+      expect(placeIn(() => state)()).toEqual({ position: 7, classPosition: 0, isMultiClass: false });
+    });
   });
 
   it("hands the callouts the translator's rolling-start formation, read live (#1167)", () => {
@@ -224,6 +255,16 @@ describe("buildPitCrewDeps", () => {
 
     vi.mocked(sim.isPlayerInPitLane).mockReturnValue(null);
     expect(built.getPlayerInPitLane()).toBeNull();
+  });
+
+  it("routes whether the session is over for the player to its SimRuntime member, read live (#2114)", () => {
+    const sim = fakeSim({ isPlayerSessionOver: vi.fn(() => false) });
+    const built = buildPitCrewDeps(fakeDeps({ sim }), noCaches);
+
+    expect(built.getPlayerSessionOver()).toBe(false);
+
+    vi.mocked(sim.isPlayerSessionOver).mockReturnValue(true);
+    expect(built.getPlayerSessionOver(), "read on every call, not captured").toBe(true);
   });
 
   it("routes the oval-track read to its SimRuntime member, read live (#934)", () => {

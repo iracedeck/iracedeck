@@ -8,7 +8,6 @@ import {
   fuelToDisplayUnits,
   getFuelUnitSuffix,
   isMetricUnits,
-  unitSystemOf,
 } from "./unit-conversion.js";
 
 describe("fuelToDisplayUnits (callers' contract)", () => {
@@ -26,23 +25,6 @@ describe("fuelToDisplayUnits (callers' contract)", () => {
 });
 
 describe("unit-conversion", () => {
-  describe("unitSystemOf (#1662)", () => {
-    it("maps Metric to the metric unit system", () => {
-      expect(unitSystemOf(DisplayUnits.Metric)).toBe("metric");
-      expect(unitSystemOf(1)).toBe("metric");
-    });
-
-    it("maps English to the imperial unit system", () => {
-      expect(unitSystemOf(DisplayUnits.English)).toBe("imperial");
-      expect(unitSystemOf(0)).toBe("imperial");
-    });
-
-    it("maps an unknown or undefined value to imperial, as every DisplayUnits function treats it", () => {
-      expect(unitSystemOf(undefined)).toBe("imperial");
-      expect(unitSystemOf(7)).toBe("imperial");
-    });
-  });
-
   describe("getFuelUnitSuffix", () => {
     it('should return "L" for metric units', () => {
       expect(getFuelUnitSuffix(DisplayUnits.Metric)).toBe(FUEL_UNIT_METRIC);
