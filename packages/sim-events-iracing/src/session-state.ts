@@ -26,6 +26,9 @@ const WETNESS_LEVELS: Readonly<Record<Exclude<TrackWetness, TrackWetness.Unknown
 
 const NONE: SessionState = {
   lap: null,
+  currentLapTime: null,
+  lastLapTime: null,
+  bestLapTime: null,
   lapsTotal: null,
   lapsRemaining: null,
   timeRemaining: null,
@@ -44,6 +47,13 @@ function lapCountOrNull(value: unknown): number | null {
   const laps = numberOrNull(value);
 
   return laps !== null && laps >= 0 && laps < IRSDK_UNLIMITED_LAPS ? laps : null;
+}
+
+/** A lap time in seconds; iRacing says 0 or -1 where there is none. */
+function lapTimeOrNull(value: unknown): number | null {
+  const seconds = numberOrNull(value);
+
+  return seconds !== null && seconds > 0 ? seconds : null;
 }
 
 /** A compass bearing iRacing reports in radians, as degrees from 0 up to 360. */
@@ -99,6 +109,9 @@ export function readSessionState(readings: RaceReadings | null): SessionState {
 
   return {
     lap: lapCountOrNull(telemetry.Lap),
+    currentLapTime: telemetry.IsOnTrack === true && !isInReplay ? lapTimeOrNull(telemetry.LapCurrentLapTime) : null,
+    lastLapTime: lapTimeOrNull(telemetry.LapLastLapTime),
+    bestLapTime: lapTimeOrNull(telemetry.LapBestLapTime),
     lapsTotal: lapCountOrNull(telemetry.SessionLapsTotal),
     lapsRemaining,
     timeRemaining,

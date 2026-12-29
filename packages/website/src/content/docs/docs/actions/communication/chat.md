@@ -19,14 +19,14 @@ Select the mode from the **Mode** dropdown in the Property Inspector.
 
 ### Send Custom Message
 
-Send a user-defined chat message. Supports [template variables](/docs/features/template-variables/) — for example, `Going {{Speed}} mph` resolves the current speed at send time. Multiline input is supported in the Property Inspector for easier editing, but newlines collapse into spaces when the message is sent (iRacing chat is single-line).
+Send a user-defined chat message. Supports [template variables](/docs/features/template-variables/) — for example, `Going {{= round(ird.car.speed * 3.6, 0) }} km/h` sends your speed at that moment. Multiline input is supported in the Property Inspector for easier editing, but newlines collapse into spaces when the message is sent (iRacing chat is single-line).
 
 #### Details
 
 - **Method:** iRacing API
 - **Dial:** No rotation support
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** Yes — when the button text or message template references live variables (e.g., `{{Speed}}`), the button re-renders whenever those variables change, at most ten times a second
+- **Telemetry-aware icon:** Yes — when the button text or message template references live variables (e.g., `{{ird.car.speed}}`), the button re-renders whenever those variables change, at most ten times a second
 
 #### Setting: Message Text
 

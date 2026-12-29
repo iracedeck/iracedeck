@@ -116,7 +116,7 @@ This table is the one place that says how far the move has come. The design and 
 
 | Reader | Moved |
 | --- | --- |
-| Actions | Setup Traction, key and dial. Replay Control's keys; its dial has not moved. Session Info |
+| Actions | Setup Traction, key and dial. Replay Control's keys; its dial has not moved. Session Info. Telemetry Display, whose text can also use iRacing's own names. What Chat's keys show; its commands have not moved |
 | Race Engineer callouts | The driver's own live place, the same value the Position key shows while racing. They get events from the bus and read the rest from the translator |
 
 ## The neutral contract
@@ -630,7 +630,7 @@ What the shape tells you:
 
 - **`deck-core` imports no sim package.** `deck-iracing` sits above it and fills its interfaces. A second sim adds a package beside `deck-iracing` and leaves `deck-core` alone.
 - **`settings` sits below `deck-core`** and never imports it. It declares the little it needs from a deck host as `SettingsHost`, which `IDeckPlatformAdapter` extends.
-- **`template-engine` is one of the small packages at the bottom.** It fills in the `{{variables}}` a user types into a title, a Telemetry Display or a chat message, and it knows no sim. The sim hands `deck-core` its own variables through `SimConnection`, and `deck-core` combines them with any the deck layer adds, so every key reads the same ones.
+- **`template-engine` is one of the small packages at the bottom.** It fills in the `{{variables}}` a user types into a title, a Telemetry Display or a chat message, and it knows no sim. The sim hands `deck-core` its own variables through `SimConnection`, and `deck-core` combines them with any the deck layer adds, so every key reads the same ones. The neutral state is one of those: every single value in it is a variable under `ird`, such as `{{ird.car.speed}}`, and the [Template Variables](/docs/features/template-variables/) page lists them from the same catalog.
 - **`rasterizer` is imported only by `plugin-runtime`**, which hands its render function to `deck-core` at startup. A graphics library that fails to load can then never stop the plugin: the keys go out as SVG instead.
 - **The bottom packages are small on purpose.** They hold what several packages above must agree on without importing each other.
 

@@ -35,7 +35,7 @@ The Mustache template used to render the value. Defaults to `#{{self.car_number}
 
 Multi-line output is supported — newlines in the rendered output stack vertically on the button.
 
-Templates also support calculated values with the `{{= … }}` expression syntax — arithmetic, conditionals, and functions like `round()`. For example, `{{= round(telemetry.Speed * 3.6, 0) }}` shows your speed in km/h. See [Expressions](/docs/features/template-variables/#expressions) for the full syntax.
+Templates also support calculated values with the `{{= … }}` expression syntax — arithmetic, conditionals, and functions like `round()`. For example, `{{ird.car.speed}}` shows your speed in km/h or mph, as you have it in iRacing, and `{{= round(ird.car.speed * 3.6, 0) }}` shows it in km/h whatever units you use. See [Expressions](/docs/features/template-variables/#expressions) for the full syntax.
 
 #### Setting: Font Size
 

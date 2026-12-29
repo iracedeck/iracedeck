@@ -687,15 +687,15 @@ describe("SetupTraction dial surface", () => {
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       vi.advanceTimersByTime(500);
-      ctx.setDialCanvas.mockClear();
+      const sent = ctx.setDialCanvas.mock.calls.length;
 
       // Past the change-render throttle window, with a moved live value.
       vi.advanceTimersByTime(150);
       deck.car({ tractionControlOn: false, tractionControl1: 0 });
       await vi.advanceTimersByTimeAsync(150);
 
-      // The new level is drawn, and the drawing still carries the preview.
-      expect(ctx.setDialCanvas).toHaveBeenCalled();
+      // The preview covers the level, so the box comes out the same and isn't sent again.
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(sent);
       expect(lastBox(ctx)).toContain(">TC OFF<");
       expect(lastBox(ctx)).toContain("data-pending-bar");
     });
