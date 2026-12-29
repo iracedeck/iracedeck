@@ -1775,7 +1775,15 @@
       },
       {
         "name": "off-track-03",
-        "text": "Watch the kerbs out there."
+        "text": "Watch out for track limits."
+      },
+      {
+        "name": "off-track-04",
+        "text": "[sarcastic] Track limits, anyone?"
+      },
+      {
+        "name": "off-track-05",
+        "text": "[sarcastic] Are you aware what the white lines mean?"
       },
       {
         "name": "out-of-control-01",
