@@ -1,10 +1,12 @@
 /**
- * Global-settings migrations, in five shapes: the one-shot key renames of
+ * Global-settings migrations, in six shapes: the one-shot key renames of
  * issue #953, the idempotent qualification of the Race Engineer voice id of
  * #1144, the seed-if-absent binding defaults of #1277, the marker-free
  * deletion of the retired keys (#1599, `cleanupRetiredSettings`,
- * documented on the function), and the move of a changed default's exact old
- * value (#1679, `migrateFuelMarginDefault`).
+ * documented on the function), the move of a changed default's exact old
+ * value (#1679, `migrateFuelMarginDefault`), and the same for a pair of binding
+ * defaults that had each other's key (#2192, `migrateSwappedBindingDefaults`,
+ * documented on the function).
  *
  * **Renames.** When a persisted global-settings key is renamed (e.g. the Setup
  * Chassis spring binding keys, `setupChassisLeftSpring*` →
@@ -83,7 +85,12 @@
  * same call. Unlike the seed it runs on an abandoned store; like the seed it
  * waits on a store not read from the host yet. The function says why.
  */
-import { defaultBindingStoredValue, ENSURED_VOICE_PACK_ID } from "@iracedeck/app-constants";
+import {
+  defaultBindingStoredValue,
+  ENSURED_VOICE_PACK_ID,
+  keyForCode,
+  parseDefaultKeyBinding,
+} from "@iracedeck/app-constants";
 import { qualifyVoiceId, splitVoiceId } from "@iracedeck/callout-script";
 import type { ILogger } from "@iracedeck/logger";
 
@@ -92,6 +99,7 @@ import {
   getGlobalSettings,
   getSettingsStoreHostDerivation,
   isSettingsStoreReady,
+  KeyBindingValueSchema,
   runOnceSettingsStoreReady,
   type SettingsStoreHostDerivation,
   updateGlobalSettings,
@@ -359,12 +367,13 @@ const OLD_FUEL_MARGIN_DEFAULT_LAPS = 0.3;
 const NEW_FUEL_MARGIN_DEFAULT_LAPS = 0;
 
 /**
- * Whether {@link FUEL_MARGIN_DEFAULT_MIGRATED_KEY} records a run: `true`, or a
+ * Whether a done-marker ({@link FUEL_MARGIN_DEFAULT_MIGRATED_KEY},
+ * {@link SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY}) records a run: `true`, or a
  * non-blank version string other than `"false"` — the shape the migration
  * writes. Any other stored value (`false`, `""`, `0`, `null`) is a marker
  * nobody wrote as a record of a run, so the migration runs again.
  */
-function isFuelMarginMigrated(marker: unknown): boolean {
+function isMarkedMigrated(marker: unknown): boolean {
   if (marker === true) return true;
 
   return typeof marker === "string" && marker.trim() !== "" && marker.trim().toLowerCase() !== "false";
@@ -402,7 +411,7 @@ const FUEL_MARGIN_NOT_MIGRATED: Readonly<Record<"not-ready" | "not-read-yet" | "
  * value when its answer lands (`FORMER_SCHEMA_DEFAULTS` in `mergeMigration`):
  * the same premise that already lets any default-valued key in such a file
  * yield to the host. Done is the shape its writer leaves, `true` or a version
- * string ({@link isFuelMarginMigrated}); anything else under the key (a
+ * string ({@link isMarkedMigrated}); anything else under the key (a
  * hand-edited `false`, `""`, `0`) counts as not run, so it is run and the
  * marker rewritten, and the snapshot, which keeps only that shape, never shows
  * an install as unmarked while the migration treats it as done.
@@ -439,7 +448,7 @@ const FUEL_MARGIN_NOT_MIGRATED: Readonly<Record<"not-ready" | "not-read-yet" | "
  */
 export function migrateFuelMarginDefault(pluginVersion: string | undefined, logger?: ILogger): () => void {
   return runOnceSettingsStoreReady(() => {
-    if (isFuelMarginMigrated(getGlobalSettings()[FUEL_MARGIN_DEFAULT_MIGRATED_KEY])) return;
+    if (isMarkedMigrated(getGlobalSettings()[FUEL_MARGIN_DEFAULT_MIGRATED_KEY])) return;
 
     const derivation = getSettingsStoreHostDerivation();
 
@@ -482,5 +491,143 @@ export function migrateFuelMarginDefault(pluginVersion: string | undefined, logg
     logger?.debug(
       `Fuel margin default migration marked done; nothing to move (stored ${JSON.stringify(before)}, marked ${JSON.stringify(marker)})`,
     );
+  });
+}
+
+/** Two opposite bindings whose defaults had each other's key (#2192). */
+export interface SwappedBindingPair {
+  /** Global-settings key of the first binding, and the wrong default it used to have. */
+  first: { setting: string; oldDefault: string };
+  /** Global-settings key of the opposite binding, and the wrong default it used to have. */
+  second: { setting: string; oldDefault: string };
+}
+
+/**
+ * Passthrough marker recording that {@link migrateSwappedBindingDefaults} has
+ * run (#2192). Same shape and lifetime as {@link FUEL_MARGIN_DEFAULT_MIGRATED_KEY}:
+ * without it a pair the user swapped back on purpose would move again.
+ */
+export const SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY = "_swappedBindingDefaultsMigrated";
+
+/** What the swapped-defaults migration logs (debug) when the store's state makes it wait, per reason. */
+const SWAPPED_BINDINGS_NOT_MIGRATED: Readonly<Record<"not-ready" | "not-read-yet" | "unparseable", string>> = {
+  "not-ready": "Swapped binding defaults migration skipped: the settings store is not ready",
+  "not-read-yet":
+    "Swapped binding defaults migration skipped: the stored settings have not been read from the deck host yet; a start whose host answer lands will run it",
+  unparseable:
+    "Swapped binding defaults migration skipped: the stored settings could not be parsed; a start with a readable file will run it",
+};
+
+/**
+ * Whether a stored value is the keyboard binding a default string names: the
+ * same physical key and the same set of modifiers. Both stored forms count, the
+ * JSON string and the object (#1037), and `displayKey` is ignored, as #967
+ * defines equality with a default. A value without a `code` is compared by its
+ * `key`.
+ */
+function isStoredDefault(stored: unknown, defaultText: string): boolean {
+  const expected = parseDefaultKeyBinding(defaultText);
+
+  if (expected === undefined) return false;
+
+  let raw = stored;
+
+  if (typeof stored === "string") {
+    try {
+      raw = JSON.parse(stored);
+    } catch {
+      return false;
+    }
+  }
+
+  const parsed = KeyBindingValueSchema.safeParse(raw);
+
+  if (!parsed.success) return false;
+
+  const { code, key, modifiers } = parsed.data;
+  const storedKey = code ? keyForCode(code) : key.toLowerCase();
+  const held = new Set<string>(modifiers);
+
+  return (
+    storedKey === expected.key &&
+    held.size === expected.modifiers.length &&
+    expected.modifiers.every((modifier) => held.has(modifier))
+  );
+}
+
+/**
+ * Exchange the stored keys of each pair whose defaults were the wrong way
+ * round, once (#2192), now or as soon as the stored settings are in.
+ *
+ * A binding field stores its default when its panel first opens, so an existing
+ * user has the wrong pair written down and a corrected default never reaches
+ * them. A pair is exchanged only when BOTH stored values are exactly its old
+ * defaults ({@link isStoredDefault}); a SimHub role, another key, a cleared or
+ * absent binding, or a pair already corrected leaves the whole pair alone.
+ * Someone who made up for the wrong default elsewhere, in the sim or by picking
+ * the opposite direction on the key, cannot be told apart and is moved too; the
+ * changelog says so.
+ *
+ * The marker, when it runs and why it waits on a store not read from the host
+ * are {@link migrateFuelMarginDefault}'s. Here the wait matters because the
+ * user's bindings may still be only in the host's copy.
+ *
+ * @param pairs - The pairs, each with the wrong defaults it had
+ * @param pluginVersion - The running plugin version (`getPluginVersion()`)
+ * @param logger - Optional logger for migration reporting
+ * @returns A disposer that cancels a still-pending migration (for tests)
+ */
+export function migrateSwappedBindingDefaults(
+  pairs: readonly SwappedBindingPair[],
+  pluginVersion: string | undefined,
+  logger?: ILogger,
+): () => void {
+  return runOnceSettingsStoreReady(() => {
+    const settings = getGlobalSettings();
+
+    if (isMarkedMigrated(settings[SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY])) return;
+
+    const derivation = getSettingsStoreHostDerivation();
+
+    if (derivation !== "host-derived" && derivation !== "abandoned") {
+      logger?.debug(SWAPPED_BINDINGS_NOT_MIGRATED[derivation]);
+
+      return;
+    }
+
+    const writes: Record<string, unknown> = {
+      [SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY]: pluginVersion?.trim() || true,
+    };
+    const moved: string[] = [];
+
+    for (const { first, second } of pairs) {
+      const firstStored = settings[first.setting];
+      const secondStored = settings[second.setting];
+
+      if (!isStoredDefault(firstStored, first.oldDefault) || !isStoredDefault(secondStored, second.oldDefault)) {
+        continue;
+      }
+
+      writes[first.setting] = secondStored;
+      writes[second.setting] = firstStored;
+      moved.push(first.setting, second.setting);
+    }
+
+    updateGlobalSettings(writes);
+
+    // `updateGlobalSettings` reports nothing: read back what landed.
+    const stored = getGlobalSettings();
+    const rejected = Object.keys(writes).filter((key) => JSON.stringify(stored[key]) !== JSON.stringify(writes[key]));
+
+    if (rejected.length > 0) {
+      logger?.warn("Swapped binding defaults migration write was rejected");
+      logger?.debug(`Not stored: ${rejected.join(", ")}`);
+
+      return;
+    }
+
+    if (moved.length > 0) logger?.info("Corrected key bindings stored from swapped defaults");
+
+    logger?.debug(`Swapped binding defaults migration marked done; moved: ${moved.join(", ") || "none"}`);
   });
 }

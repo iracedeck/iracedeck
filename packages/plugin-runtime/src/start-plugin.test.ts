@@ -179,6 +179,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "migrateGlobalSettingsKeys",
     "cleanupRetiredSettings", // #1599
     "migrateFuelMarginDefault", // #1679
+    "migrateSwappedBindingDefaults", // #2192
     "seedBindingDefaultsIfAbsent",
     ...(withExtension ? ["extension.start"] : []),
     "adapter.onOpenSettingsRequest",
@@ -301,6 +302,7 @@ describe("startPlugin (#1349)", () => {
       "SettingsMigration",
       "SettingsMigration", // the retired-key cleanup (#1599)
       "SettingsMigration", // the fuel margin default migration (#1679)
+      "SettingsMigration", // the swapped binding defaults migration (#2192)
       "SettingsMigration",
       "SimHub",
       "BindingDispatcher",
@@ -312,14 +314,15 @@ describe("startPlugin (#1349)", () => {
     ]);
   });
 
-  it("hands the fuel margin default migration the running plugin version, which its marker records (#1679)", () => {
+  it("hands both default migrations the running plugin version, which their markers record (#1679, #2192)", () => {
     const versions: unknown[] = [];
     implement("getPluginVersion", () => "9.9.9-test");
     implement("migrateFuelMarginDefault", (version) => versions.push(version));
+    implement("migrateSwappedBindingDefaults", (_pairs, version) => versions.push(version));
 
     startPlugin(createHost());
 
-    expect(versions).toEqual(["9.9.9-test"]);
+    expect(versions).toEqual(["9.9.9-test", "9.9.9-test"]);
   });
 
   it("installs the press sound player once, before the first action, and registers every handler wrapped (#269, #1654)", () => {

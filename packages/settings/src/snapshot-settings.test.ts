@@ -8,7 +8,12 @@ import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { FIRST_RUN_VERSION_KEY, runFirstRunCheck } from "./first-run.js";
-import { FUEL_MARGIN_DEFAULT_MIGRATED_KEY, migrateFuelMarginDefault } from "./global-settings-migrations.js";
+import {
+  FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
+  migrateFuelMarginDefault,
+  migrateSwappedBindingDefaults,
+  SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
+} from "./global-settings-migrations.js";
 import {
   _resetGlobalSettings,
   getGlobalSettings,
@@ -99,7 +104,7 @@ describe("readSettingsForSnapshot", () => {
   });
 
   describe("the allow-list", () => {
-    it("keeps exactly six internal keys", () => {
+    it("keeps exactly seven internal keys", () => {
       expect([...SNAPSHOT_KEPT_INTERNAL_KEYS].sort()).toEqual(
         [
           PI_WARNINGS_KEY,
@@ -108,6 +113,7 @@ describe("readSettingsForSnapshot", () => {
           MIGRATION_ABANDONED_KEY,
           VOICE_PACKS_KEY,
           FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
+          SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
         ].sort(),
       );
       // Named here so that keeping either takes an edit to this test as well.
@@ -417,6 +423,14 @@ describe("readSettingsForSnapshot", () => {
       expect(MIGRATION_PENDING_KEY in result).toBe(false);
       expect(MIGRATION_ABANDONED_KEY in result).toBe(false);
     });
+  });
+
+  it("keeps the version the swapped binding defaults migration records (#2192)", async () => {
+    await startWith({});
+
+    migrateSwappedBindingDefaults([], "3.13.0", silentLogger);
+
+    expect(readSettingsForSnapshot()[SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY]).toBe("3.13.0");
   });
 
   describe("the fuel margin migration marker (#1679)", () => {

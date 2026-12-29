@@ -8,7 +8,10 @@
 import { PI_WARNINGS_KEY, PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY, VOICE_PACKS_KEY } from "@iracedeck/app-constants";
 import { z } from "zod";
 
-import { FUEL_MARGIN_DEFAULT_MIGRATED_KEY } from "./global-settings-migrations.js";
+import {
+  FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
+  SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
+} from "./global-settings-migrations.js";
 import { getGlobalSettings, MIGRATION_ABANDONED_KEY, MIGRATION_PENDING_KEY } from "./global-settings.js";
 import { parseStoredWarnings } from "./pi-warnings.js";
 
@@ -52,8 +55,9 @@ function readStoredMigrationPending(stored: unknown): number | undefined {
 /**
  * A marker holding the plugin version that wrote it, or `true` from a build that
  * could not name its own: `_migrationAbandoned` (the version that gave up on the
- * host migration) and `_fuelMarginDefaultMigrated` (the version that ran the
- * fuel margin's default migration, #1679), whose writers share that shape.
+ * host migration), and `_fuelMarginDefaultMigrated` and
+ * `_swappedBindingDefaultsMigrated` (the version that ran that default's
+ * migration, #1679 and #2192), whose writers share that shape.
  */
 function readStoredVersionMarker(stored: unknown): string | true | undefined {
   return stored === true ? true : readStoredVersion(stored);
@@ -136,6 +140,8 @@ function readStoredVoicePacks(stored: unknown): z.infer<typeof SnapshotVoicePack
  *   set it", the question behind "the box call changed": a 0.3 under the
  *   marker was chosen after the migration ran, and no marker means it has not
  *   run yet.
+ * - `_swappedBindingDefaultsMigrated` — the same for the swapped camera editor
+ *   defaults (#2192), the question behind "my + and - keys turned round".
  *
  * **Not here, and not to be added by reflex:**
  *
@@ -160,6 +166,7 @@ const KEPT_INTERNAL_KEY_READERS: ReadonlyMap<string, KeptInternalKeyReader> = ne
   [MIGRATION_ABANDONED_KEY, readStoredVersionMarker],
   [VOICE_PACKS_KEY, readStoredVoicePacks],
   [FUEL_MARGIN_DEFAULT_MIGRATED_KEY, readStoredVersionMarker],
+  [SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY, readStoredVersionMarker],
 ]);
 
 /** What the snapshot records for each deck left out of the profile switch (#1969), in place of its id and name. */

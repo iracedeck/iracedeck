@@ -1,3 +1,4 @@
+import { defaultBindingStoredValue } from "@iracedeck/app-constants";
 import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,8 +8,10 @@ import {
   migrateFuelMarginDefault,
   migrateGlobalSettingsKeys,
   migrateRaceEngineerVoiceId,
+  migrateSwappedBindingDefaults,
   RETIRED_SETTING_KEYS,
   seedBindingDefaultsIfAbsent,
+  SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
 } from "./global-settings-migrations.js";
 import {
   _resetGlobalSettings,
@@ -1231,5 +1234,179 @@ describe("migrateFuelMarginDefault (#1679)", () => {
       expect(logger.warn).toHaveBeenCalledWith(REJECTED);
       expect(logger.info).not.toHaveBeenCalledWith(MOVED);
     });
+  });
+});
+
+describe("migrateSwappedBindingDefaults (#2192)", () => {
+  const MARKER = SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY;
+  const VERSION = "3.13.0";
+  const PAIRS = [
+    { first: { setting: "upKey", oldDefault: "Alt+S" }, second: { setting: "downKey", oldDefault: "Alt+W" } },
+    { first: { setting: "stepUp", oldDefault: "-" }, second: { setting: "stepDown", oldDefault: "=" } },
+  ];
+  const stored = (text: string): string => defaultBindingStoredValue(text) as string;
+  const run = (logger = createMockLogger(), version: string | undefined = VERSION): (() => void) =>
+    migrateSwappedBindingDefaults(PAIRS, version, logger);
+
+  beforeEach(() => {
+    _resetGlobalSettings();
+  });
+
+  afterEach(() => {
+    _resetGlobalSettings();
+    vi.useRealTimers();
+  });
+
+  it("exchanges every pair still at its old defaults and marks it, in one write", async () => {
+    const store = initWithStore({
+      upKey: stored("Alt+S"),
+      downKey: stored("Alt+W"),
+      stepUp: stored("-"),
+      stepDown: stored("="),
+      driverName: "kept",
+    });
+    await tick();
+    const savesBefore = store.saved.length;
+    const logger = createMockLogger();
+
+    run(logger);
+
+    const expected = {
+      upKey: stored("Alt+W"),
+      downKey: stored("Alt+S"),
+      stepUp: stored("="),
+      stepDown: stored("-"),
+      driverName: "kept",
+      [MARKER]: VERSION,
+    };
+    expect(cache()).toMatchObject(expected);
+    expect(store.saved).toHaveLength(savesBefore + 1);
+    expect(store.saved.at(-1)).toMatchObject(expected);
+    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the object form", { type: "keyboard", key: "s", modifiers: ["alt"], code: "KeyS" }],
+    [
+      "a recorded key with a displayKey",
+      '{"type":"keyboard","key":"s","modifiers":["alt"],"code":"KeyS","displayKey":"S"}',
+    ],
+    ["a value without a code", '{"type":"keyboard","key":"s","modifiers":["alt"]}'],
+  ])("reads %s as the old default", async (_name, value) => {
+    initWithStore({ upKey: value, downKey: stored("Alt+W") });
+    await tick();
+
+    run();
+
+    expect(cache().upKey).toEqual(stored("Alt+W"));
+    expect(cache().downKey).toEqual(value);
+  });
+
+  it.each([
+    ["already corrected", stored("Alt+W"), stored("Alt+S")],
+    ["one key changed", stored("Alt+S"), stored("F5")],
+    ["another modifier added", stored("Ctrl+Alt+S"), stored("Alt+W")],
+    ["a modifier missing", stored("S"), stored("Alt+W")],
+    ["a SimHub role", '{"type":"simhub","role":"Up"}', stored("Alt+W")],
+    ["one cleared", "", stored("Alt+W")],
+    ["one malformed", "{not json", stored("Alt+W")],
+    ["one never stored", undefined, stored("Alt+W")],
+  ])("leaves a pair alone: %s", async (_name, up, down) => {
+    initWithStore({ ...(up === undefined ? {} : { upKey: up }), downKey: down });
+    await tick();
+    const before = { up: cache().upKey, down: cache().downKey };
+    const logger = createMockLogger();
+
+    run(logger);
+
+    expect({ up: cache().upKey, down: cache().downKey }).toEqual(before);
+    expect(cache()[MARKER]).toBe(VERSION);
+    expect(logger.info).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it("judges each pair on its own", async () => {
+    initWithStore({ upKey: stored("F5"), downKey: stored("Alt+W"), stepUp: stored("-"), stepDown: stored("=") });
+    await tick();
+
+    run();
+
+    expect(cache()).toMatchObject({
+      upKey: stored("F5"),
+      downKey: stored("Alt+W"),
+      stepUp: stored("="),
+      stepDown: stored("-"),
+    });
+  });
+
+  it("keeps a pair the user swapped back, at the next start", async () => {
+    const store = initWithStore({ upKey: stored("Alt+S"), downKey: stored("Alt+W") });
+    await tick();
+    run();
+    updateGlobalSettings({ upKey: stored("Alt+S"), downKey: stored("Alt+W") });
+    const file = store.saved.at(-1) as Record<string, unknown>;
+
+    _resetGlobalSettings();
+    const next = initWithStore(file);
+    await tick();
+    const savesBefore = next.saved.length;
+    run();
+
+    expect(cache()).toMatchObject({ upKey: stored("Alt+S"), downKey: stored("Alt+W") });
+    expect(next.saved).toHaveLength(savesBefore);
+  });
+
+  it("marks true when the running version is unknown", async () => {
+    initWithStore({});
+    await tick();
+
+    migrateSwappedBindingDefaults(PAIRS, undefined);
+
+    expect(cache()[MARKER]).toBe(true);
+  });
+
+  it("writes nothing while the host has not answered, then corrects the host's pair when it does", async () => {
+    vi.useFakeTimers();
+    const first = createMemorySettingsStore(defaultsFile({ [MIGRATION_PENDING_KEY]: 1 }));
+    initGlobalSettings(createMockAdapter(), createMockLogger(), first, { migrationTimeoutMs: 20 });
+    run();
+    await vi.advanceTimersByTimeAsync(30);
+
+    expect(getSettingsStoreHostDerivation()).toBe("not-read-yet");
+    expect(cache()).not.toHaveProperty(MARKER);
+
+    const file = first.saved.at(-1) as Record<string, unknown>;
+    _resetGlobalSettings();
+    vi.useRealTimers();
+    const { adapter, echo } = createEchoAdapter();
+    initGlobalSettings(adapter, createMockLogger(), createMemorySettingsStore(file));
+    run();
+    await tick();
+    echo({ upKey: stored("Alt+S"), downKey: stored("Alt+W") });
+
+    expect(cache()).toMatchObject({ upKey: stored("Alt+W"), downKey: stored("Alt+S"), [MARKER]: VERSION });
+  });
+
+  it("migrates a store whose host migration was given up on", async () => {
+    initWithStore(
+      defaultsFile({ upKey: stored("Alt+S"), downKey: stored("Alt+W"), [MIGRATION_ABANDONED_KEY]: "3.3.0" }),
+    );
+    await tick();
+    expect(getSettingsStoreHostDerivation()).toBe("abandoned");
+
+    run();
+
+    expect(cache()).toMatchObject({ upKey: stored("Alt+W"), downKey: stored("Alt+S"), [MARKER]: VERSION });
+  });
+
+  it("returns a disposer that cancels a still-pending migration", async () => {
+    initWithStore({ upKey: stored("Alt+S"), downKey: stored("Alt+W") });
+
+    run()();
+    await tick();
+
+    expect(cache().upKey).toEqual(stored("Alt+S"));
+    expect(cache()).not.toHaveProperty(MARKER);
   });
 });
