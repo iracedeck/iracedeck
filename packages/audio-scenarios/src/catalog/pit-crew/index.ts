@@ -1070,7 +1070,8 @@ export type PitCrewDeps = {
   getDriverName?: DriverNameResolver;
   // Live position resolver (issue #574 follow-up). The wiring answers it from
   // the neutral state's live place, `race.positionOverall` / `positionClass`
-  // (#2142), which the Session Info key reads as well. Read at
+  // (#2142); the Position key shows it too while the driver races, and the grid
+  // slot or the result otherwise (`race.standingOverall`). Read at
   // speak-time inside the "We're currently P[n]" var resolvers (overtake
   // readout, race position-change, race-status) so the spoken position is
   // accurate to the moment it's said, not frozen at the triggering event.
