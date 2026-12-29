@@ -11,7 +11,7 @@ Four **seams** keep it that way. A seam is an interface that one side fills and 
 | --- | --- | --- | --- |
 | **`event-bus`** | What happened: "a yellow flag is out", "a lap was completed" | `sim-events-iracing` | The Race Engineer, the replay and track records, usage data |
 | **`sim-contract`** | What a button shows and what it asks for: the neutral state in, the driver's intents out | `sim-events-iracing` for the state, `deck-iracing` for the intents | The actions, through `deck-core` |
-| **`SimConnection`** | The deck layer's own few needs: is the sim there, which flags are out, what does this title template say | `deck-iracing` | `deck-core` |
+| **`SimConnection`** | The deck layer's own few needs: is the sim there, which flags are out, what do its template variables say | `deck-iracing` | `deck-core` |
 | **`IDeckPlatformAdapter`** | Everything about the device: events in, images out | One adapter package per deck host | `deck-core` and the actions |
 
 The first three face the sim and the fourth faces the device. This page shows how the parts fit and how data flows between them. The [Tech Stack](/docs/development/tech-stack/) page lists the tools, and each package's own `CLAUDE.md` in the repository holds its details.
@@ -597,7 +597,7 @@ flowchart TB
   svc["settings, settings-window<br/>app-updates, diagnostics<br/>replay-store, track-store<br/>shared-file-store"]:::core
   models["track-data<br/>race-model"]:::core
   reg["callout-settings<br/>callout-script"]:::audio
-  leaf["app-constants, fetch-utils<br/>persisted-file, usage-report<br/>icon-composer, icons<br/>rasterizer"]:::core
+  leaf["app-constants, fetch-utils<br/>persisted-file, usage-report<br/>icon-composer, icons<br/>rasterizer, template-engine"]:::core
 
   plugins --> root
   plugins --> adapters
@@ -629,6 +629,7 @@ What the shape tells you:
 
 - **`deck-core` imports no sim package.** `deck-iracing` sits above it and fills its interfaces. A second sim adds a package beside `deck-iracing` and leaves `deck-core` alone.
 - **`settings` sits below `deck-core`** and never imports it. It declares the little it needs from a deck host as `SettingsHost`, which `IDeckPlatformAdapter` extends.
+- **`template-engine` is one of the small packages at the bottom.** It fills in the `{{variables}}` a user types into a title, a Telemetry Display or a chat message, and it knows no sim. The sim hands `deck-core` its own variables through `SimConnection`, and `deck-core` combines them with any the deck layer adds, so every key reads the same ones.
 - **`rasterizer` is imported only by `plugin-runtime`**, which hands its render function to `deck-core` at startup. A graphics library that fails to load can then never stop the plugin: the keys go out as SVG instead.
 - **The bottom packages are small on purpose.** They hold what several packages above must agree on without importing each other.
 
@@ -650,13 +651,13 @@ What the shape tells you:
 | `deck-adapter-mirabox` | `app-constants`, `deck-core` |
 | `deck-adapter-ulanzi` | `app-constants`, `deck-core` |
 | **Actions and the deck layer** | |
-| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `sim-events-iracing`, `usage-data` |
-| `deck-core` | `app-constants`, `icon-composer`, `settings`, `sim-contract` |
+| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `usage-data` |
+| `deck-core` | `app-constants`, `icon-composer`, `settings`, `sim-contract`, `template-engine` |
 | **iRacing** | |
-| `deck-iracing` | `app-constants`, `deck-core`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract` |
+| `deck-iracing` | `app-constants`, `deck-core`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `template-engine` |
 | `sim-events-iracing` | `event-bus`, `iracing-sdk`, `race-model`, `sim-contract`, `track-data` |
 | `replay-engine` | `app-constants`, `iracing-sdk`, `replay-store`, `sim-contract` |
-| `iracing-sdk` | `iracing-native`, `race-model` |
+| `iracing-sdk` | `iracing-native`, `race-model`, `template-engine` |
 | `iracing-native` | nothing |
 | **Seams** | |
 | `event-bus` | nothing |
@@ -691,6 +692,7 @@ What the shape tells you:
 | `icon-composer` | nothing |
 | `icons` | nothing |
 | `rasterizer` | nothing |
+| `template-engine` | nothing |
 | **Build and tools** | |
 | `plugin-build` | `app-constants`, `audio-assets`, `pi-components` |
 | `pi-components` | nothing |
@@ -707,7 +709,7 @@ Each seam asks more of whoever fills it than the right types.
 
 - **`event-bus`:** publish an event once, when the change happens. Leave what every sim would decide the same way to `race-model` and `track-data`.
 - **`sim-contract`:** interpret a value once, where the field is filled, and answer every intent, if only with "can't".
-- **`SimConnection`:** a subscriber that throws must not stop the others, nor throw back at the caller. The error boundary in `logger` does this. Each sim also chooses how long it must be gone before keys show the disconnected look; for iRacing that is five seconds.
+- **`SimConnection`:** a subscriber that throws must not stop the others, nor throw back at the caller. The error boundary in `logger` does this. The sim names the groups of template variables it answers, and startup fails if one is also `deck-core`'s. Each sim also chooses how long it must be gone before keys show the disconnected look; for iRacing that is five seconds.
 - **`IDeckPlatformAdapter`:** send every event of a key through `ContextEventOrder`, and say whether messages to and from the Property Inspector are routed. An adapter must run `deck-core`'s shared contract tests, and a repository test fails one that doesn't.
 
 Saving a key's settings is a contract on the inside. Actions write them only through `BaseAction`'s functions, which never undo a change the user has just made, and `scripts/settings-write-funnel.test.mjs` fails any other write. The details are in [`packages/deck-core/CLAUDE.md`](https://github.com/iracedeck/iracedeck/blob/master/packages/deck-core/CLAUDE.md).
@@ -716,7 +718,7 @@ These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-29: 27 action files read iRacing's SDK controller. Of these, 25 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
+Counted on 2026-12-29: 26 action files read iRacing's SDK controller. Of these, 24 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
 
 ### The Race Engineer reads iRacing's shapes
 
