@@ -301,7 +301,7 @@ describe("the briefing lines", () => {
 
     // The lines as Niklas approved them (2026-12-29): with a name, and without.
     it.each<[GapSide, GapTrendDirection | null, string[], string[]]>([
-      ["ahead", "closing", ["briefing/catching", "names/andre", ...GAP], [CATCHING, ...GAP]],
+      ["ahead", "closing", ["names/andre", "briefing/is-ahead-catching", ...GAP], [CATCHING, ...GAP]],
       [
         "ahead",
         "opening",
@@ -323,7 +323,7 @@ describe("the briefing lines", () => {
       [
         "behind",
         "opening",
-        ["briefing/pulling-away-from", "names/andre", ...GAP],
+        ["names/andre", "briefing/is-behind-pulling-away", ...GAP],
         ["briefing/pulling-away-from-car-behind", ...GAP],
       ],
       ["behind", null, ["names/andre", "briefing/is-behind", ...GAP], ["driver-rating/car-behind", ...GAP_ALONE]],
@@ -334,31 +334,36 @@ describe("the briefing lines", () => {
     });
 
     it.each<[GapSide, GapTrendDirection | null, string[], string[]]>([
-      ["ahead", "closing", ["briefing/catching", "names/andre"], ["briefing/number-ahead", "briefing/ahead-closing"]],
+      [
+        "ahead",
+        "closing",
+        ["names/andre", "briefing/is-ahead", ...FIGURE, "briefing/ahead-closing"],
+        ["briefing/number-ahead", "briefing/ahead-closing"],
+      ],
       [
         "ahead",
         "opening",
-        ["names/andre", "briefing/is-pulling-away"],
+        ["names/andre", "briefing/is-pulling-away", ...FIGURE],
         ["briefing/number-ahead", "briefing/ahead-opening"],
       ],
-      ["ahead", null, ["names/andre", "briefing/is-ahead"], ["briefing/number-ahead"]],
+      ["ahead", null, ["names/andre", "briefing/is-ahead", ...FIGURE], ["briefing/number-ahead"]],
       [
         "behind",
         "closing",
-        ["names/andre", "briefing/is-catching"],
+        ["names/andre", "briefing/is-catching", ...FIGURE],
         ["briefing/number-behind", "briefing/behind-closing"],
       ],
       [
         "behind",
         "opening",
-        ["briefing/pulling-away-from", "names/andre"],
+        ["names/andre", "briefing/is-behind", ...FIGURE, "briefing/behind-opening"],
         ["briefing/number-behind", "briefing/behind-opening"],
       ],
-      ["behind", "steady", ["names/andre", "briefing/is-behind"], ["briefing/number-behind"]],
+      ["behind", "steady", ["names/andre", "briefing/is-behind", ...FIGURE], ["briefing/number-behind"]],
     ])("words the car %s, %s, in the terse voice", (side, trend, named, generic) => {
       voice = TERSE_VOICE;
 
-      expect(say(offer({ side, trend, driver: null, driverFirstName: "André" }))).toEqual([...named, ...FIGURE]);
+      expect(say(offer({ side, trend, driver: null, driverFirstName: "André" }))).toEqual(named);
       wait(60_000);
       expect(say(offer({ side, trend, driver: null, carIdx: 9 }))).toEqual([
         "lap-time-second/2",

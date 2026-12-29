@@ -31616,10 +31616,6 @@
     ],
     "briefing": [
       {
-        "name": "catching-01",
-        "text": "Catching"
-      },
-      {
         "name": "is-pulling-away-01",
         "text": "is pulling away.",
         "previous_request_ids": ["names/chris"]
@@ -31633,10 +31629,6 @@
         "name": "is-catching-01",
         "text": "is catching us.",
         "previous_request_ids": ["names/chris"]
-      },
-      {
-        "name": "pulling-away-from-01",
-        "text": "Pulling away from"
       },
       {
         "name": "is-behind-01",
@@ -34133,25 +34125,23 @@
       "sequence": ["{{spotterClip}}"]
     },
     "pit-crew.briefing-ahead": {
-      "comment": "In a race, a briefing on the car one place ahead of you in your class, when it has just taken that place and then every few laps (three by default): who it is and which way the gap moves, the gap, and the first time the license, the safety rating and the iRating, \"Catching Chris. Two point four seconds. B license, safety rating three point two. iRating one point five K.\". The driver is called by first name where the voice records it and names are switched on, else it is the car. The gap and its direction are left out for a new car already within the gap alert threshold. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "comment": "In a race, a briefing on the car one place ahead of you in your class, when it has just taken that place and then every few laps (three by default): who it is and which way the gap moves, the gap, and the first time the license, the safety rating and the iRating, \"Chris ahead, two point four seconds. Closing. B license, safety rating three point two. iRating one point five K.\". The driver is called by first name where the voice records it and names are switched on, else it is the car. The gap and its direction are left out for a new car already within the gap alert threshold. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
       "test": "Harness → Briefing → Car ahead, closing; press it again after thirty seconds for the later, shorter line, and New car ahead, close for the line without a gap. In-sim: in a race, hold your place for a few laps with a car in your class ahead.",
       "sequence": [
         {
           "if": "briefing.hasName",
           "then": [
+            "{{briefing.name}}",
+            {
+              "if": "briefing.isOpening",
+              "then": ["pool:briefing/is-pulling-away"],
+              "else": ["pool:briefing/is-ahead"]
+            },
+            "@briefing-gap",
             {
               "if": "briefing.isClosing",
-              "then": ["pool:briefing/catching", "{{briefing.name}}"],
-              "else": [
-                "{{briefing.name}}",
-                {
-                  "if": "briefing.isOpening",
-                  "then": ["pool:briefing/is-pulling-away"],
-                  "else": ["pool:briefing/is-ahead"]
-                }
-              ]
-            },
-            "@briefing-gap"
+              "then": ["pool:briefing/ahead-closing"]
+            }
           ],
           "else": [
             {
@@ -34160,8 +34150,15 @@
                 "{{briefing.gapSecond}}",
                 "{{briefing.gapTenths}}",
                 "pool:briefing/number-ahead",
-                { "if": "briefing.isClosing", "then": ["pool:briefing/ahead-closing"] },
-                { "if": "briefing.isOpening", "then": ["pool:briefing/ahead-opening"] }],
+                {
+                  "if": "briefing.isClosing",
+                  "then": ["pool:briefing/ahead-closing"]
+                },
+                {
+                  "if": "briefing.isOpening",
+                  "then": ["pool:briefing/ahead-opening"]
+                }
+              ],
               "else": ["pool:driver-rating/car-ahead"]
             }
           ]
@@ -34176,19 +34173,17 @@
         {
           "if": "briefing.hasName",
           "then": [
+            "{{briefing.name}}",
+            {
+              "if": "briefing.isClosing",
+              "then": ["pool:briefing/is-catching"],
+              "else": ["pool:briefing/is-behind"]
+            },
+            "@briefing-gap",
             {
               "if": "briefing.isOpening",
-              "then": ["pool:briefing/pulling-away-from", "{{briefing.name}}"],
-              "else": [
-                "{{briefing.name}}",
-                {
-                  "if": "briefing.isClosing",
-                  "then": ["pool:briefing/is-catching"],
-                  "else": ["pool:briefing/is-behind"]
-                }
-              ]
-            },
-            "@briefing-gap"
+              "then": ["pool:briefing/behind-opening"]
+            }
           ],
           "else": [
             {
@@ -34197,8 +34192,15 @@
                 "{{briefing.gapSecond}}",
                 "{{briefing.gapTenths}}",
                 "pool:briefing/number-behind",
-                { "if": "briefing.isClosing", "then": ["pool:briefing/behind-closing"] },
-                { "if": "briefing.isOpening", "then": ["pool:briefing/behind-opening"] }],
+                {
+                  "if": "briefing.isClosing",
+                  "then": ["pool:briefing/behind-closing"]
+                },
+                {
+                  "if": "briefing.isOpening",
+                  "then": ["pool:briefing/behind-opening"]
+                }
+              ],
               "else": ["pool:driver-rating/car-behind"]
             }
           ]

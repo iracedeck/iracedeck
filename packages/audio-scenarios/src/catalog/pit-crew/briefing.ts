@@ -22,8 +22,8 @@
  *
  * **Who it is about.** A driver whose first name the voice records is spoken of
  * as a person, "Chris is catching us" (`briefing.hasName`), unless the driver
- * has switched names off. "Car" goes with nobody, never with a name (Niklas,
- * 2026-12-29).
+ * has switched names off. "Car" goes with nobody, never with a name, and the
+ * name comes first, where its recording sounds right (Niklas, 2026-12-29).
  *
  * **It is background talk.** Queueable, cuts nothing, and lighter than the other
  * background lines ({@link BRIEFING_WEIGHT}), since a line can take ten seconds
@@ -494,11 +494,11 @@ export const SCENARIO_ID_TO_BRIEFING_ID: Record<(typeof BRIEFING_SCENARIO_IDS)[n
 export const BRIEFING_CLIP_SOURCES: readonly VarDraw[] = [
   ...drawsOf("driver-rating", ["car-ahead", "car-behind"]),
   ...drawsOf(BRIEFING_GROUP, [
-    "catching",
+    "is-ahead-catching",
     "is-pulling-away",
     "is-ahead",
     "is-catching",
-    "pulling-away-from",
+    "is-behind-pulling-away",
     "is-behind",
     "gap-is",
     "the-gap-is",

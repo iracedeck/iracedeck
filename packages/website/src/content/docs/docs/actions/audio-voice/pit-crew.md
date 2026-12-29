@@ -638,7 +638,7 @@ In a race, the engineer tells you about the two cars you are racing for position
 
 | When | Shawn | Shawn (Short callouts) |
 | --- | --- | --- |
-| The first time about a driver | *"We're catching Chris. The gap is two point four seconds. B license, safety rating three point two. iRating one point five K."* | *"Catching Chris. Two point four seconds. B license, …"* |
+| The first time about a driver | *"Chris is ahead, and we're catching. The gap is two point four seconds. B license, safety rating three point two. iRating one point five K."* | *"Chris ahead, two point four seconds. Closing. B license, …"* |
 | Later, the same driver | *"Chris is catching us. The gap is one point four seconds."* | *"Chris is catching us. One point four seconds."* |
 | A driver whose name isn't recorded | *"Car behind is catching us. The gap is one point four seconds."* | *"One point four behind. Closing."* |
 | The gap holds steady | *"Chris is ahead of us. The gap is two point four seconds."* or *"Car ahead, the gap is two point four seconds."* | *"Chris ahead, two point four seconds."* or *"Two point four ahead."* |

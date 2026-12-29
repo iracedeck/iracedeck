@@ -86976,14 +86976,6 @@
       "generatedAt": "2026-12-28T15:30:27.360Z",
       "requestId": "spMoGTNxmiTvAujBLJ1g"
     },
-    "voice/default/briefing/catching-01.mp3": {
-      "hash": "2b0476cd3e6830c6",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "We're catching",
-      "generatedAt": "2026-12-29T08:50:23.938Z",
-      "requestId": "W0Mxr5gsLjvtJLhDxLYX"
-    },
     "voice/default/briefing/is-pulling-away-01.mp3": {
       "hash": "1757cb5c114b5b70",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -87023,14 +87015,6 @@
         ]
       }
     },
-    "voice/default/briefing/pulling-away-from-01.mp3": {
-      "hash": "f96f585a8524afbe",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "We're pulling away from",
-      "generatedAt": "2026-12-29T08:50:27.507Z",
-      "requestId": "Kp7fFH19Qk645A7ECBG0"
-    },
     "voice/default/briefing/is-behind-01.mp3": {
       "hash": "4ba49b16d0ebfb3e",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -87043,14 +87027,6 @@
           "jqkhHjU1TNXQPm0cgrNG"
         ]
       }
-    },
-    "voice/default/briefing/the-gap-is-01.mp3": {
-      "hash": "1fbb782feb040880",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "The gap is",
-      "generatedAt": "2026-12-29T08:50:29.473Z",
-      "requestId": "NGe0a5gKJ12fsm5y4wsH"
     },
     "voice/default/briefing/catching-car-ahead-01.mp3": {
       "hash": "ed947228659d4693",
@@ -87083,14 +87059,6 @@
       "textPreview": "We're pulling away from the car behind.",
       "generatedAt": "2026-12-29T08:50:32.537Z",
       "requestId": "zD14BsM2D4FOrc56DmHU"
-    },
-    "voice/shawn/briefing/catching-01.mp3": {
-      "hash": "1ee3ee13eae8fbd4",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Catching",
-      "generatedAt": "2026-12-29T08:50:33.227Z",
-      "requestId": "y7EEjTZMtjzyldlhGKYF"
     },
     "voice/shawn/briefing/is-pulling-away-01.mp3": {
       "hash": "1757cb5c114b5b70",
@@ -87130,14 +87098,6 @@
           "jqkhHjU1TNXQPm0cgrNG"
         ]
       }
-    },
-    "voice/shawn/briefing/pulling-away-from-01.mp3": {
-      "hash": "a8ca7736a44a5ebf",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Pulling away from",
-      "generatedAt": "2026-12-29T08:50:34.948Z",
-      "requestId": "auGhhAJRJaW1GoA3P2zg"
     },
     "voice/shawn/briefing/is-behind-01.mp3": {
       "hash": "489ae84e62e55d27",
@@ -87257,6 +87217,45 @@
       "textPreview": "Come on, Ville.",
       "generatedAt": "2026-11-15T17:34:54.745Z",
       "requestId": "pHc18T1NxBw2Tt0LbZKV"
+    },
+    "voice/default/briefing/the-gap-is-01.mp3": {
+      "hash": "08e3f0d10ec00b28",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "The gap is",
+      "generatedAt": "2026-12-29T09:14:33.940Z",
+      "requestId": "cXn6UvV1ZMtiGcYZSvFz",
+      "conditionedOn": {
+        "previous": [
+          "YSa2wgjA0I16QhFU7Qkt"
+        ]
+      }
+    },
+    "voice/default/briefing/is-ahead-catching-01.mp3": {
+      "hash": "ada27e01c4f39ea9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is ahead, and we're catching.",
+      "generatedAt": "2026-12-29T09:38:00.179Z",
+      "requestId": "1a2Mdzs6crB2MGqeIlDs",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/default/briefing/is-behind-pulling-away-01.mp3": {
+      "hash": "537ff636e27da220",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is behind, and we're pulling away.",
+      "generatedAt": "2026-12-29T09:43:13.913Z",
+      "requestId": "GqUwmIBjakmPGPbnniyj",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
     }
   }
 }
