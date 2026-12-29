@@ -50,7 +50,7 @@ Override title settings on individual buttons through **Title Overrides**, in th
 
 ### Live Data in Titles
 
-Title Text supports [template variables](/docs/features/template-variables/): put `{{variable}}` placeholders or `{{= … }}` expressions in the text and the title resolves against live iRacing telemetry, updating on the key as the values change. For example, `{{track_ahead.car_number}}` on a Camera Controls next-car button shows which car the button will switch to, and `{{ird.fuel.level}} L` how much fuel you have left (in gallons if you use US units). While iRacing is not connected, variables render as empty text; a syntax error in an expression stays visible so you can spot it.
+Title Text supports [template variables](/docs/features/template-variables/): put `{{variable}}` placeholders or `{{= … }}` expressions in the text and the title resolves against live iRacing telemetry, updating on the key as the values change. For example, `{{track_ahead.car_number}}` on a Camera Controls next-car button shows which car the button will switch to, and `{{= round(ird.fuel.level, 1) + ' L' }}` shows how many liters of fuel you have left. While iRacing is not connected, variables render as empty text; a syntax error in an expression stays visible so you can spot it.
 
 ## How Title Settings Resolve
 

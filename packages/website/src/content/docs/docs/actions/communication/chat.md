@@ -19,7 +19,7 @@ Select the mode from the **Mode** dropdown in the Property Inspector.
 
 ### Send Custom Message
 
-Send a user-defined chat message. Supports [template variables](/docs/features/template-variables/) — for example, `Going {{ird.car.speed}} km/h` sends your speed at that moment (it is in mph if you use US units in iRacing). Multiline input is supported in the Property Inspector for easier editing, but newlines collapse into spaces when the message is sent (iRacing chat is single-line).
+Send a user-defined chat message. Supports [template variables](/docs/features/template-variables/) — for example, `Going {{= round(ird.car.speed * 3.6, 0) }} km/h` sends your speed at that moment. Multiline input is supported in the Property Inspector for easier editing, but newlines collapse into spaces when the message is sent (iRacing chat is single-line).
 
 #### Details
 
