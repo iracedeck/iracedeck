@@ -755,25 +755,25 @@
     {
       "id": "longitudeIncrease",
       "label": "Longitude +",
-      "default": "S",
+      "default": "W",
       "setting": "camEditLongitudeIncrease"
     },
     {
       "id": "longitudeDecrease",
       "label": "Longitude -",
-      "default": "W",
+      "default": "S",
       "setting": "camEditLongitudeDecrease"
     },
     {
       "id": "altitudeIncrease",
       "label": "Altitude +",
-      "default": "Alt+S",
+      "default": "Alt+W",
       "setting": "camEditAltitudeIncrease"
     },
     {
       "id": "altitudeDecrease",
       "label": "Altitude -",
-      "default": "Alt+W",
+      "default": "Alt+S",
       "setting": "camEditAltitudeDecrease"
     },
     { "id": "yawIncrease", "label": "Yaw +", "default": "Ctrl+D", "setting": "camEditYawIncrease" },
@@ -782,44 +782,44 @@
     { "id": "pitchDecrease", "label": "Pitch -", "default": "Ctrl+S", "setting": "camEditPitchDecrease" },
     { "id": "fovZoomIncrease", "label": "FOV Zoom +", "default": "[", "setting": "camEditFovZoomIncrease" },
     { "id": "fovZoomDecrease", "label": "FOV Zoom -", "default": "]", "setting": "camEditFovZoomDecrease" },
-    { "id": "keyStepIncrease", "label": "Key Step +", "default": "-", "setting": "camEditKeyStepIncrease" },
-    { "id": "keyStepDecrease", "label": "Key Step -", "default": "=", "setting": "camEditKeyStepDecrease" },
-    { "id": "vanishXIncrease", "label": "VanishX +", "default": "Alt+X", "setting": "camEditVanishXIncrease" },
+    { "id": "keyStepIncrease", "label": "Key Step +", "default": "=", "setting": "camEditKeyStepIncrease" },
+    { "id": "keyStepDecrease", "label": "Key Step -", "default": "-", "setting": "camEditKeyStepDecrease" },
+    { "id": "vanishXIncrease", "label": "VanishX +", "default": "Ctrl+X", "setting": "camEditVanishXIncrease" },
     {
       "id": "vanishXDecrease",
       "label": "VanishX -",
-      "default": "Ctrl+X",
+      "default": "Alt+X",
       "setting": "camEditVanishXDecrease"
     },
-    { "id": "vanishYIncrease", "label": "VanishY +", "default": "Alt+Y", "setting": "camEditVanishYIncrease" },
+    { "id": "vanishYIncrease", "label": "VanishY +", "default": "Ctrl+Y", "setting": "camEditVanishYIncrease" },
     {
       "id": "vanishYDecrease",
       "label": "VanishY -",
-      "default": "Ctrl+Y",
+      "default": "Alt+Y",
       "setting": "camEditVanishYDecrease"
     },
     {
       "id": "blimpRadiusIncrease",
       "label": "Blimp Radius +",
-      "default": "Ctrl+H",
+      "default": "Ctrl+G",
       "setting": "camEditBlimpRadiusIncrease"
     },
     {
       "id": "blimpRadiusDecrease",
       "label": "Blimp Radius -",
-      "default": "Ctrl+G",
+      "default": "Ctrl+H",
       "setting": "camEditBlimpRadiusDecrease"
     },
     {
       "id": "blimpVelocityIncrease",
       "label": "Blimp Velocity +",
-      "default": "Alt+H",
+      "default": "Alt+G",
       "setting": "camEditBlimpVelocityIncrease"
     },
     {
       "id": "blimpVelocityDecrease",
       "label": "Blimp Velocity -",
-      "default": "Alt+G",
+      "default": "Alt+H",
       "setting": "camEditBlimpVelocityDecrease"
     },
     {
@@ -843,25 +843,25 @@
     {
       "id": "fNumberIncrease",
       "label": "F-number +",
-      "default": "Alt+U",
+      "default": "Alt+I",
       "setting": "camEditFNumberIncrease"
     },
     {
       "id": "fNumberDecrease",
       "label": "F-number -",
-      "default": "Alt+I",
+      "default": "Alt+U",
       "setting": "camEditFNumberDecrease"
     },
     {
       "id": "focusDepthIncrease",
       "label": "Focus Depth +",
-      "default": "Ctrl+U",
+      "default": "Ctrl+I",
       "setting": "camEditFocusDepthIncrease"
     },
     {
       "id": "focusDepthDecrease",
       "label": "Focus Depth -",
-      "default": "Ctrl+I",
+      "default": "Ctrl+U",
       "setting": "camEditFocusDepthDecrease"
     }
   ],

@@ -56,14 +56,18 @@ export {
 // One-shot renamed-key migrations (issue #953), the idempotent voice-id
 // qualification (#1144), the seed-if-absent binding defaults (#1277), the
 // marker-free deletion of the retired disableWhenDisconnected key (#1599) and
-// the once-only move of the old fuel margin default (#1679)
+// the once-only moves of the old fuel margin default (#1679) and of binding
+// defaults that had each other's key (#2192)
 export {
   cleanupRetiredSettings,
   FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
   migrateFuelMarginDefault,
   migrateGlobalSettingsKeys,
   migrateRaceEngineerVoiceId,
+  migrateSwappedBindingDefaults,
   seedBindingDefaultsIfAbsent,
+  SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
+  type SwappedBindingPair,
 } from "./global-settings-migrations.js";
 
 // Per-feature startup policy for the Race Engineer / Radar gates (issue #1007)

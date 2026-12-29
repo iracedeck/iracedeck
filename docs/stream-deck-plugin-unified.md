@@ -368,20 +368,20 @@ Camera position and view editing (for broadcasters).
 | Sub-Action         | Default Key     | iRacing Setting | Long-Press | Notes |
 | ------------------ | --------------- | --------------- | ---------- | ----- |
 | Latitude +/-       | D / A           | -               | Repeat     | -     |
-| Longitude +/-      | S / W           | -               | Repeat     | -     |
-| Altitude +/-       | Alt+S / Alt+W   | -               | Repeat     | -     |
+| Longitude +/-      | W / S           | -               | Repeat     | -     |
+| Altitude +/-       | Alt+W / Alt+S   | -               | Repeat     | -     |
 | Yaw +/-            | Ctrl+D / Ctrl+A | -               | Repeat     | -     |
 | Pitch +/-          | Ctrl+W / Ctrl+S | -               | Repeat     | -     |
 | FOV Zoom +/-       | [ / ]           | -               | Repeat     | -     |
-| Key Step +/-       | - / =           | -               | Repeat     | -     |
-| VanishX +/-        | Alt+X / Ctrl+X  | -               | Repeat     | -     |
-| VanishY +/-        | Alt+Y / Ctrl+Y  | -               | Repeat     | -     |
-| Blimp Radius +/-   | Ctrl+H / Ctrl+G | -               | Repeat     | -     |
-| Blimp Velocity +/- | Alt+H / Alt+G   | -               | Repeat     | -     |
+| Key Step +/-       | = / -           | -               | Repeat     | -     |
+| VanishX +/-        | Ctrl+X / Alt+X  | -               | Repeat     | -     |
+| VanishY +/-        | Ctrl+Y / Alt+Y  | -               | Repeat     | -     |
+| Blimp Radius +/-   | Ctrl+G / Ctrl+H | -               | Repeat     | -     |
+| Blimp Velocity +/- | Alt+G / Alt+H   | -               | Repeat     | -     |
 | Mic Gain +/-       | Alt+Up/Down     | -               | Repeat     | -     |
 | Auto Set Mic Gain  | Ctrl+Alt+Down   | -               | None       | -     |
-| F-number +/-       | Alt+U / Alt+I   | -               | Repeat     | -     |
-| Focus Depth +/-    | Ctrl+U / Ctrl+I | -               | Repeat     | -     |
+| F-number +/-       | Alt+I / Alt+U   | -               | Repeat     | -     |
+| Focus Depth +/-    | Ctrl+I / Ctrl+U | -               | Repeat     | -     |
 
 **Type:** +/- or Button (adjustment selector)
 

@@ -32,6 +32,7 @@ import {
   isGlobalSettingsInitialized,
   migrateFuelMarginDefault,
   migrateGlobalSettingsKeys,
+  migrateSwappedBindingDefaults,
   onGlobalSettingsChange,
   seedBindingDefaultsIfAbsent,
   updateGlobalSettings,
@@ -39,6 +40,7 @@ import {
 import type { UsageData } from "@iracedeck/usage-data";
 
 import {
+  CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS,
   CAR_CYCLE_BINDING_DEFAULTS,
   isRaceEngineerEnabled,
   isRadarEnabled,
@@ -95,6 +97,15 @@ export function startServices(
   // once the stored settings are in, never on a store still waiting for the
   // deck host's settings. The marker it writes records this version.
   migrateFuelMarginDefault(getPluginVersion(), core.adapter.createLogger("SettingsMigration"));
+
+  // Exchange the camera editor bindings stored from defaults that had increase
+  // and decrease the wrong way round, once (#2192); a pair the user changed is
+  // left alone. Same timing and marker as the fuel margin above.
+  migrateSwappedBindingDefaults(
+    CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS,
+    getPluginVersion(),
+    core.adapter.createLogger("SettingsMigration"),
+  );
 
   // Seed iRacing's Next / Previous Car bindings for anyone who has never stored
   // them (#1277): Cycle by Track Order now taps them, and before that nothing but

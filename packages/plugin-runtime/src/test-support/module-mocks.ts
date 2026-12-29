@@ -153,6 +153,7 @@ export function actionsMock(): Record<string, unknown> {
   return {
     ...Object.fromEntries(ACTION_HOOKS.map((name) => [name, stub(name)])),
     BINDING_SETTING_KEYS: MOCK_BINDING_SETTING_KEYS,
+    CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS: [],
     CAR_CYCLE_BINDING_DEFAULTS: {},
     SETUP_CHASSIS_BINDING_KEY_RENAMES: {},
     SHARED_ACTIONS: MOCK_SHARED_ACTION_UUIDS.map(entry),
