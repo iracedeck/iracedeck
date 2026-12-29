@@ -4,7 +4,7 @@ Four kinds of track data, kept apart, and one judgement built on them. Zero runt
 
 - **Corner markers** — bundled from Lovely Sim Racing, keyed by `WeekendInfo.TrackName` (`corner-data.ts`, `corners.iracing.ts`, `normalize.ts`).
 - **Pit-lane landmarks** — the pure model of the four pit-lane positions learned from live telemetry (`pit-lane-landmarks.ts`, #1112), and the sim-neutral learner over it (`pit-lane-learner.ts`). Learned values are not Lovely data and carry none of its licence terms.
-- **Fuel laps** — the pure model of the player's fuel use per car at a track (`fuel-history.ts`, #1081), and when a translator asks the store for it (`fuel-history-seed.ts`).
+- **Fuel laps** — the pure model of the player's fuel use per car at a track (`fuel-history.ts`, #1081), and when a translator asks the store for it (`fuel-history-seed.ts`). The average use over the latest laps is `averageFuelUse` (`fuel-use.ts`, #2142), which every key and callout asks.
 - **The pit entry by pace** (`pit-entry-pace.ts`, #2066) — whether the player is slowing for the pits, judged by their own usual speed along the stretch around the learned `approachStart`. Its numbers come from recordings, named at the constants, and what it learns is held by the translator in memory, never saved.
 - **The pit zone** (`pit-zone.ts`, #2067) — the cars seen driving through the pit approach zone and out of it again, which is how a track whose racing line runs through it is known; and what they say in a running session (`pit-zone-memory.ts`, #1728).
 

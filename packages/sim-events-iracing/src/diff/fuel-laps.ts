@@ -55,6 +55,7 @@
 import type { RecordedFuelLap, SimEventName } from "@iracedeck/event-bus";
 import { Flags, hasAnyFlag, isLiveOnTrack, isPostRace, isPreGreen, type TelemetryData } from "@iracedeck/iracing-sdk";
 import {
+  averageFuelUse,
   createFuelHistorySeed,
   FUEL_HISTORY_CAP,
   type FuelHistoryIdentity,
@@ -639,15 +640,16 @@ export function computeFuelStats(history: readonly FuelLap[], windowLaps: number
 
   if (valid.length === 0) return { lastLap: null, avg: null, avgLapTime: null, samples: 0 };
 
-  const window = Number.isFinite(windowLaps) ? Math.max(1, Math.floor(windowLaps)) : 1;
-  const included = valid.slice(-window);
-  const sum = included.reduce((acc, lap) => acc + lap.fuelUsed, 0);
-  const timeSum = included.reduce((acc, lap) => acc + lap.lapTime, 0);
+  const { average, laps } = averageFuelUse(
+    valid.map((lap) => lap.fuelUsed),
+    windowLaps,
+  );
+  const timeSum = valid.slice(-laps).reduce((acc, lap) => acc + lap.lapTime, 0);
 
   return {
     lastLap: valid[valid.length - 1]!.fuelUsed,
-    avg: sum / included.length,
-    avgLapTime: timeSum / included.length,
-    samples: included.length,
+    avg: average,
+    avgLapTime: timeSum / laps,
+    samples: laps,
   };
 }
