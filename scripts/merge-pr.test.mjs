@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { baseMovedSince, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, gateCheckPassed, localReview, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { testRunName } from "./claude-hooks/merge-gate.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
@@ -14,7 +14,7 @@ const review = (over = {}) => ({
   user: RABBIT,
   author_association: "NONE",
   state: "APPROVED",
-  body: "",
+  body: "Reviewed.",
   submitted_at: "2026-12-25T10:00:00Z",
   commit_id: HEAD,
   ...over,
@@ -91,6 +91,32 @@ describe("merge-pr", () => {
     const r = await run(["7"]);
     expect(r).toMatchObject({ code: 0, merges: [[7, "squash", HEAD]] });
     expect(r.said).toMatch(/move its Roadmap cards to Testing/);
+  });
+
+  // #2213: the summary's edit history is GraphQL only, so the check `master` judged answers for it.
+  it("goes by the Merge gate check for an approval that says nothing", async () => {
+    const read = github({ reviews: [review({ body: "" })] });
+    const status = (over) => ({
+      context: "Merge gate",
+      state: "success",
+      creator: { login: "github-actions[bot]" },
+      ...over,
+    });
+    const of = (...statuses) =>
+      run(["7"], read, { gateCheckPassed: (repo, head) => gateCheckPassed(() => statuses, repo, head) });
+    expect(await of({ context: "CodeRabbit", state: "success" }, status())).toMatchObject({ code: 0 });
+    expect(await of(status({ state: "pending" }), status())).toMatchObject({ code: 1, merges: [] });
+    expect(await of(status({ creator: { login: "someone" } }))).toMatchObject({ code: 1, merges: [] });
+    expect(await of()).toMatchObject({ code: 1, merges: [] });
+  });
+
+  it("reads the newest local review, and none from a run that did not pass or an unreadable list", () => {
+    const cli = (description, state = "success") => ({ context: "CodeRabbit CLI", state, description });
+    const of = (page) => localReview(() => page, REPO, HEAD);
+    expect(of([{ context: "x" }, cli("0 findings"), cli("3 findings")])).toBe("0 findings");
+    expect(of([cli("0 findings", "failure")])).toBeNull();
+    expect(of([])).toBeNull();
+    expect(of(undefined)).toBeUndefined();
   });
 
   it("names no Roadmap move and no CI run after a spec pull request (#2011)", async () => {

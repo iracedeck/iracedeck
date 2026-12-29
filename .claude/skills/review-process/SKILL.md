@@ -93,11 +93,32 @@ Say whether a second read applies, and which of the three kinds the diff is, whe
 
 ## The CodeRabbit CLI round
 
-Every branch gets the CodeRabbit CLI before its PR (Niklas, 2026-10-17: "We should always remember to run CodeRabbit locally before we create a PR."): `coderabbit review --agent --committed --base origin/master` from the worktree, in the background — `origin/master`, because the local `master` ref is never pulled from an issue's tree and can lag the base the branch was cut from. It runs once the `/code-review` and second-read findings to fix are fixed, and again after each later round of commits, so the head the PR opens at is one it has reviewed. It is not the duplicate rule 4 forbids: it is not another Claude read of the branch but the PR's own reviewer run early, so its findings land before the push rather than as push-and-wait rounds on the PR, and the reading costs no agent tokens, since CodeRabbit's service does it. Nor does it ever stand in for the `/code-review`. Like any review's, its findings are candidates, and the ones the author declines go to the #1528 judge. The run's mechanics are in the `issue-lead` skill (step 7). It draws on its own CodeRabbit allowance, not the PR one, which is why a fix round is checked here rather than by asking the PR for another review.
+Every branch gets the CodeRabbit CLI before its PR (Niklas, 2026-10-17: "We should always remember to run CodeRabbit locally before we create a PR."): `coderabbit review --agent --committed --fresh --base origin/master` from the worktree, in the background — `origin/master`, because the local `master` ref is never pulled from an issue's tree and can lag the base the branch was cut from. `--fresh`, because without it a run reads only what changed since the last one on that machine, so a finding nobody fixed is missing from the next result. It runs once the `/code-review` and second-read findings to fix are fixed, and again after each later round of commits, so the head the PR opens at is one it has reviewed. It is not the duplicate rule 4 forbids: it is not another Claude read of the branch but the PR's own reviewer run early, so its findings land before the push rather than as push-and-wait rounds on the PR, and the reading costs no agent tokens, since CodeRabbit's service does it. Nor does it ever stand in for the `/code-review`. Like any review's, its findings are candidates, and the ones the author declines go to the #1528 judge. The run's mechanics are in the `issue-lead` skill (step 7). It draws on its own CodeRabbit allowance (8 an hour), not the PR one. A fix round on the PR is checked here first too, with `fix-evidence.mjs` where it may stand in for the second PR review (*Small fixes* below).
 
 ## PR reviews spend one shared allowance (#1649)
 
-Every PR here is niklam's, so all share one per-author allowance (its hourly refill falls to 1 at 70 reviews in 7 days). CodeRabbit reviews nothing on its own, not even a new PR (`.coderabbit.yaml`, Niklas, 2026-12-27): whoever opens a PR that needs a review comments `@coderabbitai review` right after opening it, and again once per fix round, after pushing the round's commits together. Never push mid-review, which still costs one. A pure rebase needs no ask (#1307).
+Every PR here is niklam's, so all share one per-author allowance (its hourly refill falls to 1 at 70 reviews in 7 days). CodeRabbit reviews nothing on its own, not even a new PR (`.coderabbit.yaml`, Niklas, 2026-12-27): whoever opens a PR that needs a review comments `@coderabbitai review` right after opening it, and again once per fix round, after pushing the round's commits together, unless the next section spares it. Never push mid-review, which still costs one. A pure rebase needs no ask (#1307).
+
+## Small fixes skip the second PR review (#2213)
+
+The first review of a PR is always asked for. After that, a fix merges on `@coderabbitai approve`, which spends no review, when all of these hold; the merge gate checks each at the head and names the one that fails:
+
+1. An earlier commit of the PR has a real CodeRabbit review.
+2. The PR changes no file on the list below, anywhere in it, tests aside.
+3. The fix is at most 100 lines, added plus removed, over all files and all rounds since that review, with no binary file. A rebase or a merge of `master` does not count, unless it conflicted.
+4. The CodeRabbit CLI found nothing at this head.
+
+The list, whose PRs get a review after every fix:
+
+- `scripts/claude-hooks/**`, `scripts/merge-pr.mjs`, `scripts/merge-gate-check.mjs`, `scripts/fix-evidence.mjs`
+- `.github/workflows/merge-gate.yml`, `.github/workflows/merge-gate-review.yml`
+- `packages/settings-window/src/settings-window-guard.ts`, `packages/settings-window/src/settings-window-server.ts`
+- `packages/settings/src/settings-store.ts`, `packages/settings/src/global-settings-migrations.ts`
+- `packages/persisted-file/src/**`, `packages/shared-file-store/src/**`
+
+In this order: fix or decline every finding and answer its thread, commit, push, run `node scripts/fix-evidence.mjs <pr>` from the tree (it runs the CLI and records the result on the head as the status `CodeRabbit CLI`), then comment `@coderabbitai approve`. The approval comes last because it makes the `Merge gate` check judge the PR again. Findings of that CLI run are handled like any others and the round starts over; where they are all declined, or any condition fails, ask `@coderabbitai review` instead. An approval by command on a head CodeRabbit has not read counts for nothing else, so never ask for one to get around a review.
+
+The list is `always-review-paths.mjs`, held to this section by its test. Why these four, and why no agent judges how simple a fix is: `docs/superpowers/specs/2026-12-29-issue-2213-skip-second-review.md`.
 
 ## PRs that skip CodeRabbit (#1648)
 

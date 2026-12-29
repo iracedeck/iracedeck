@@ -23,7 +23,7 @@ const OLD = "c".repeat(40);
 const APPROVAL = {
   author: { login: "coderabbitai[bot]" },
   state: "APPROVED",
-  body: "",
+  body: "Reviewed.",
   submittedAt: "2026-12-25T10:00:00Z",
   commit: { oid: HEAD },
 };
@@ -89,6 +89,25 @@ describe("checkHead", () => {
     expect(await outcome({ pr, gate: replayed({}) })).toBe("success");
     // The guard asks the maintainer here; a check has nobody to ask.
     expect(await outcome({ pr, gate: replayed({ conflicted: ["a"] }) })).toBe("pending");
+  });
+
+  // #2213: `@coderabbitai approve` at a head nobody read.
+  it("takes an approval that says nothing only with the evidence for a small fix", async () => {
+    const found = { ...APPROVAL, state: "CHANGES_REQUESTED", body: "1 point", commit: { oid: OLD } };
+    const pr = { reviews: [found, { ...APPROVAL, body: "", submittedAt: "2026-12-25T11:00:00Z" }] };
+    const gate = {
+      replayRebase: () => ({ ok: true, followUp: 1 }),
+      fixSize: () => ({ ok: true, lines: 3, binary: [], conflicted: [] }),
+      localReview: () => "0 findings since ccccccccc",
+    };
+    const files = { ...CODE, files: ["packages/logger/src/index.ts"] };
+    expect(await outcome({ pr, files, gate })).toBe("success");
+    expect(await outcome({ pr, files, gate: { ...gate, localReview: () => null } })).toBe("pending");
+    expect(await outcome({ pr, files, gate: { ...gate, localReview: () => undefined } })).toBe("error");
+    expect(await outcome({ pr, files, gate: { ...gate, fixSize: () => ({ ok: false, reason: "x" }) } })).toBe("error");
+    expect(await outcome({ pr, gate: { ...gate }, files: { ...CODE, files: ["scripts/merge-pr.mjs"] } })).toBe(
+      "pending",
+    );
   });
 
   it("passes a PR nobody can approve by its files, never by its label or title", async () => {

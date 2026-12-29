@@ -12,7 +12,8 @@
  * exits 1. So does an ask, since there is no prompt here to put it to: the
  * maintainer merges such a PR. The one read with no REST counterpart is a
  * comment's edit history, so CodeRabbit's summary comment never counts here: a
- * head it reviewed without filing a review needs `@coderabbitai full review`.
+ * head it reviewed without filing a review needs `@coderabbitai full review`,
+ * and an approval that says nothing goes by the `Merge gate` check (#2213).
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,13 +21,14 @@ import { fileURLToPath } from "node:url";
 import { branchMergeKind } from "./claude-hooks/branch-merge.mjs";
 import { gh } from "./claude-hooks/lib.mjs";
 import {
+  fixSize,
   headCheckRuns,
   prChangedFiles,
   pullRequestTestRuns,
   replayRebase,
   requiredStatusChecks,
 } from "./claude-hooks/merge-gate-reads.mjs";
-import { baseMovedSince, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, gateCheckPassed, ghReader, localReview, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { mergeGateVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 import { BASH } from "./claude-hooks/shell-lexer.mjs";
@@ -125,6 +127,9 @@ function realDeps() {
       checkRuns: headCheckRuns,
       testRuns: pullRequestTestRuns,
       baseChangedSince: (number, since) => baseMovedSince(read, HOME_REPO, number, since),
+      fixSize,
+      localReview: (repo, head) => localReview(read, repo, head),
+      gateCheckPassed: (repo, head) => gateCheckPassed(read, repo, head),
     },
   };
 }

@@ -52,20 +52,9 @@ import { hasConfigFrontmatter, isNoReviewPath } from "./no-review-paths.mjs";
  * shared store, never a ref or `FETCH_HEAD`.
  */
 export function replayRebase({ reviewed, head, base, dir }) {
-  const shas = [reviewed, head, base];
-  if (!shas.every((s) => typeof s === "string" && FULL_SHA.test(s)))
-    return { ok: false, reason: "a reviewed, head or base sha is missing" };
-  const fail = (reason) => ({ ok: false, reason: hookDeadlineSpent() ? "the hook ran out of time" : reason });
-  const g = pinnedGit(dir);
-  if (!g) return fail("git could not find the repository");
-  if (!fetchMissingCommits(g, shas))
-    return fail(
-      "git could not fetch every commit it needs from origin, or complete a shallow clone (run `git fetch --unshallow origin`)",
-    );
-  const mergeBase = (s) => soleMergeBase(g, s, base);
-  const mbReviewed = mergeBase(reviewed);
-  const mbHead = mergeBase(head);
-  if (!mbReviewed.sha || !mbHead.sha) return fail(mbReviewed.error ?? mbHead.error);
+  const start = startReplay({ reviewed, head, base, dir });
+  if (!start.ok) return start;
+  const { g, fail, mbReviewed, mbHead } = start;
   // A follow-up push, not a rebase: commits after the reviewed one that the
   // base does not carry. `^base` keeps an "Update branch" merge of the base —
   // a rebase by other means — out of the count; the replay covers it.
@@ -78,24 +67,8 @@ export function replayRebase({ reviewed, head, base, dir }) {
     const followUp = Number(count.out.trim());
     if (followUp > 0) return { ok: true, followUp };
   }
-  if (!gitObeysNoRenames())
-    return fail("this git's merge-tree does not obey `-X no-renames` (2.43 ignores it), so its replay proves nothing");
-  const merged = g([
-    "merge-tree",
-    "--write-tree",
-    "--name-only",
-    "--no-messages",
-    "-z",
-    "-X",
-    "no-renames",
-    `--merge-base=${mbReviewed.sha}`,
-    mbHead.sha,
-    reviewed,
-  ]);
-  if (merged.code !== 0 && merged.code !== 1) return fail("git merge-tree could not replay the reviewed change");
-  // `-z`: the tree id, then each conflicted path, NUL-separated and unquoted.
-  const [tree, ...conflictedList] = merged.out.split("\0").filter(Boolean);
-  const conflicted = merged.code === 1 ? [...new Set(conflictedList)].sort() : [];
+  const { tree, conflicted, error } = start.replay();
+  if (error) return fail(error);
   const diff = g(
     ["diff-tree", "-r", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", tree, `${head}^{tree}`],
     { maxBuffer: 16 * 1024 * 1024 },
@@ -133,6 +106,94 @@ export function replayRebase({ reviewed, head, base, dir }) {
     if (before.size === 0 || after.size === 0 || changedFiles(before, after).length) lineMismatch.push(file);
   }
   return { ok: true, differing, conflicted, lineMismatch };
+}
+
+/**
+ * What {@link replayRebase} and {@link fixSize} both start from: git pinned to
+ * the repository, every commit present, the merge-bases, and `replay()`, which
+ * writes the reviewed change re-applied onto the head's base and returns its
+ * `tree` and the `conflicted` paths, or an `error`; or the failure.
+ */
+function startReplay({ reviewed, head, base, dir }) {
+  const shas = [reviewed, head, base];
+  if (!shas.every((s) => typeof s === "string" && FULL_SHA.test(s)))
+    return { ok: false, reason: "a reviewed, head or base sha is missing" };
+  const fail = (reason) => ({ ok: false, reason: hookDeadlineSpent() ? "the hook ran out of time" : reason });
+  const g = pinnedGit(dir);
+  if (!g) return fail("git could not find the repository");
+  if (!fetchMissingCommits(g, shas))
+    return fail(
+      "git could not fetch every commit it needs from origin, or complete a shallow clone (run `git fetch --unshallow origin`)",
+    );
+  const mergeBase = (s) => soleMergeBase(g, s, base);
+  const mbReviewed = mergeBase(reviewed);
+  const mbHead = mergeBase(head);
+  if (!mbReviewed.sha || !mbHead.sha) return fail(mbReviewed.error ?? mbHead.error);
+  const replay = () => {
+    if (!gitObeysNoRenames())
+      return {
+        error: "this git's merge-tree does not obey `-X no-renames` (2.43 ignores it), so its replay proves nothing",
+      };
+    const merged = g([
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      "-X",
+      "no-renames",
+      `--merge-base=${mbReviewed.sha}`,
+      mbHead.sha,
+      reviewed,
+    ]);
+    if (merged.code !== 0 && merged.code !== 1) return { error: "git merge-tree could not replay the reviewed change" };
+    // `-z`: the tree id, then each conflicted path, NUL-separated and unquoted.
+    const [tree, ...conflictedList] = merged.out.split("\0").filter(Boolean);
+    return { tree, conflicted: merged.code === 1 ? [...new Set(conflictedList)].sort() : [] };
+  };
+  return { ok: true, g, fail, mbReviewed, mbHead, replay };
+}
+
+/**
+ * How much of `head` CodeRabbit has not read (#2213): `{ ok: true, lines,
+ * binary, conflicted }`, or `{ ok: false, reason }`. The reviewed change is
+ * re-applied onto the head's base, as {@link replayRebase} does, and the fix is
+ * what the head has beyond that tree, so neither a rebase nor a merge of the
+ * base counts and commits that cancel out count for nothing. `lines` adds up
+ * the added and the removed ones over every file, `binary` names the files git
+ * counts no lines for, and `conflicted` those the replay could not place, whose
+ * lines mean nothing.
+ */
+export function fixSize({ reviewed, head, base, dir }) {
+  const start = startReplay({ reviewed, head, base, dir });
+  if (!start.ok) return start;
+  const { g, fail } = start;
+  const { tree, conflicted, error } = start.replay();
+  if (error) return fail(error);
+  const diff = g(
+    [
+      "diff-tree",
+      "-r",
+      "--no-renames",
+      "--no-ext-diff",
+      "--ignore-submodules=none",
+      "--numstat",
+      "-z",
+      tree,
+      `${head}^{tree}`,
+    ],
+    { maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (!diff.ok) return fail("git could not compare the replayed tree with the head's");
+  let lines = 0;
+  const binary = [];
+  for (const entry of diff.out.split("\0").filter(Boolean)) {
+    const [, added, removed, file] = /^(\d+|-)\t(\d+|-)\t([^]+)$/.exec(entry) ?? [];
+    if (file === undefined) return fail("git's count of the fix's lines could not be read");
+    if (added === "-" || removed === "-") binary.push(file);
+    else lines += Number(added) + Number(removed);
+  }
+  return { ok: true, lines, binary, conflicted };
 }
 
 /**

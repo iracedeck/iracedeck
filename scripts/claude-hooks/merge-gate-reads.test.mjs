@@ -10,6 +10,7 @@ import { SUMMARY_OPENER } from "./coderabbit-summary.mjs";
 import { setHookDeadline } from "./lib.mjs";
 import {
   baseChangedSince,
+  fixSize,
   headCheckRuns,
   MAX_CONFLICTED_LINE_CHECKS,
   prChangedFiles,
@@ -133,6 +134,53 @@ describe("replayRebase", { timeout: 20_000 }, () => {
       differing: [],
       conflicted: [],
       lineMismatch: [],
+    });
+  });
+
+  // #2213: what the head has beyond the reviewed change.
+  describe("fixSize", () => {
+    const size = (reviewed, head, base) => fixSize({ reviewed, head, base, dir: root });
+    const FIXED = { "c.txt": "new\nfixed\n" };
+
+    it("counts a fix alone, one rebased with the change, and one beside a merge of the base alike", () => {
+      const { reviewed, m1 } = arrange();
+      const heads = write([
+        { name: "fixed", branch: "fixed", parent: reviewed, files: FIXED },
+        { name: "rebased", branch: "rebased", parent: m1, files: { ...REBASED_FILES, ...FIXED } },
+      ]);
+      const { merged } = write([
+        { name: "merged", branch: "merged", parents: [heads.fixed, m1], files: { ...REBASED_FILES, ...FIXED } },
+      ]);
+      for (const head of [heads.fixed, heads.rebased, merged])
+        expect(size(reviewed, head, m1)).toEqual({ ok: true, lines: 1, binary: [], conflicted: [] });
+    });
+
+    it("counts added and removed lines over every file, and nothing for commits that cancel out", () => {
+      const { reviewed, m1 } = arrange();
+      const { replaced, back } = write([
+        { name: "replaced", branch: "r", parent: reviewed, files: { "c.txt": "other\n", "d.txt": lines({}, 98) } },
+        { name: "back", branch: "b", parent: reviewed, files: { "c.txt": "other\n" } },
+      ]);
+      expect(size(reviewed, replaced, m1)).toMatchObject({ lines: 100 });
+      const { undone } = write([{ name: "undone", branch: "b2", parent: back, files: { "c.txt": "new\n" } }]);
+      expect(size(reviewed, undone, m1)).toMatchObject({ lines: 0 });
+    });
+
+    it("names a binary file, and the files where the reviewed change conflicts with the base", () => {
+      const { reviewed, m1 } = arrange();
+      const { binary, m2, resolved } = write([
+        { name: "binary", branch: "bin", parent: reviewed, files: { "b.bin": "a\0b" } },
+        { name: "m2", branch: "m2", parent: m1, files: { "a.txt": lines({ 2: "master too", 9: "master moved" }) } },
+        { name: "resolved", branch: "res", parent: "m2", files: REBASED_FILES },
+      ]);
+      expect(size(reviewed, binary, m1)).toMatchObject({ binary: ["b.bin"], lines: 0 });
+      expect(size(reviewed, resolved, m2)).toMatchObject({ ok: true, conflicted: ["a.txt"] });
+    });
+
+    it("says why where it cannot tell", () => {
+      const { reviewed, m1 } = arrange();
+      expect(size("abc", reviewed, m1)).toMatchObject({ ok: false });
+      expect(size(reviewed, "9".repeat(40), m1)).toMatchObject({ ok: false });
     });
   });
 
