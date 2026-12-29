@@ -1480,6 +1480,19 @@ export function isRaceFinished(): boolean {
 }
 
 /**
+ * Whether the session is over for the player (issue #2114): in a race from
+ * their own crossing under the chequered flag on, not from the leader's
+ * finish, and in any other session once it is chequered. The answer the
+ * incident ahead step settled on the latest live tick, so its spoken call
+ * ends where its detection does. Known on the crossing tick, up to seconds
+ * before {@link isRaceFinished}, and `true` after a connect under the
+ * chequered flag, which can't tell. `false` with no translator.
+ */
+export function isPlayerSessionOver(): boolean {
+  return instance?.state.incidentAhead.finish.over ?? false;
+}
+
+/**
  * Whether `finish` (`state.raceFinish`) records the player's chequered flag
  * in the session `sessionNum` names (the tick's `SessionNum`): a finish
  * recorded in another session never answers for this one. Shared by
@@ -4928,7 +4941,9 @@ function handleLiveSteps(
   // `updateTrafficReferenceCurves`, whose measured speeds it reads, after
   // `diffCaution`, whose phase silences it, and after the corner markers that
   // name the place. Each car is a unit of the step.
-  steps.live("diffIncidentAhead", pending, () =>
+  steps.live("diffIncidentAhead", pending, () => {
+    if (moment === null) return;
+
     diffIncidentAhead(
       self.state.incidentAhead,
       self.state.trafficArrival,
@@ -4937,6 +4952,7 @@ function handleLiveSteps(
         // `null` while the session type can't be read: the tick says nothing.
         othersOnTheRoad: sessionType === "" ? null : !isLoneSession(sessionType),
         underCaution: self.state.cautionPhase !== "none",
+        finished: moment.finished,
         playerCarIdx,
         playerInPits: playerInPitLane(telemetry, approachUnconfirmed),
         paceCarIdx,
@@ -4947,8 +4963,8 @@ function handleLiveSteps(
       emit,
       self.incidentAheadLogger,
       steps.runUnit,
-    ),
-  );
+    );
+  });
   // Sector-start calls (issue #1573): the corner names' lead point and sweep
   // over the track's sector starts, practice/test only (gated in the diff).
   // Called right BEFORE the corner names (#1676), and the two calls one tick

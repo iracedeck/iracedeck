@@ -404,8 +404,13 @@ describe("post-bash.mjs acts on iracedeck/iracedeck only (#1527)", { timeout: 30
       expect(note).toMatch(/no Roadmap card moves\. It brings only specs, so no CI runs/);
       expect(note).not.toMatch(/Post-merge runs/);
       expect(calls.map((c) => c.args.slice(0, 2).join(" "))).toEqual(["pr view"]);
-      for (const over of [{ files: [spec, { path: "a.ts" }], changedFiles: 2 }, { changedFiles: 101 }, { files: [] }])
-        expect(fire({ mergeCommit: null, ...over }).note).not.toMatch(/only specs/);
+      const others = [
+        { files: [spec, { path: "a.ts" }], changedFiles: 2 },
+        { files: [{ ...spec, changeType: "RENAMED" }] },
+        { changedFiles: 101 },
+        { files: [] },
+      ];
+      for (const over of others) expect(fire({ mergeCommit: null, ...over }).note).not.toMatch(/only specs/);
     });
 
     it("moves the closing issues of iracedeck/iracedeck and names the others — the positive control", () => {

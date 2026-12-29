@@ -186,6 +186,9 @@ describe("gh pr merge", () => {
         /no run "Tests of #7 into release\/3\.2 at eee/,
       );
     expect(deny(merge, sync(testRuns()))).toMatch(/no tests have run on the merge itself/);
+    // `--admin` skips a review, never the tests.
+    expect(deny(`${merge} --admin`, sync(testRuns()))).toMatch(/no tests have run on the merge itself/);
+    expect(asks(`${merge} --admin`, sync(testRuns(TESTED)))).toMatch(/a branch merge \(sync\) never is/);
     expect(deny(merge, sync(testRuns(run({ conclusion: "failure" }), TESTED)))).toMatch(/is failure, not green/);
     expect(deny(merge, sync(testRuns(run({ status: "queued", conclusion: null }))))).toMatch(/is queued, not green/);
     expect(deny(merge, sync({ testRuns: () => ({ ok: false, reason: "gh said no" }) }))).toMatch(/unknown: gh said no/);
