@@ -96,6 +96,7 @@ export default defineConfig({
       "@iracedeck/sim-contract": packageSrc("sim-contract"),
       "@iracedeck/sim-events-iracing/testing": packageSrc("sim-events-iracing", "src/testing.ts"),
       "@iracedeck/sim-events-iracing": packageSrc("sim-events-iracing"),
+      "@iracedeck/template-engine": packageSrc("template-engine"),
       "@iracedeck/track-data": packageSrc("track-data"),
       "@iracedeck/track-store": packageSrc("track-store"),
       "@iracedeck/usage-data/testing": packageSrc("usage-data", "src/testing.ts"),

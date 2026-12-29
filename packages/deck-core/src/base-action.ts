@@ -35,7 +35,13 @@ import {
 } from "./effective-settings-channel.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
-import { getSimConnection, type OverlayFlag, type SimConnection } from "./sim-connection.js";
+import {
+  getSimConnection,
+  type OverlayFlag,
+  type SimConnection,
+  subscribeTemplateRefresh,
+  unsubscribeTemplateRefresh,
+} from "./sim-connection.js";
 import { getSimState } from "./sim-state.js";
 import { type SimDialView, type SimKeyView, SimViews, type Surface } from "./sim-view.js";
 import { stampSeed } from "./stamp-seed.js";
@@ -257,7 +263,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   /** Last resolved title per templated context, for change detection */
   private lastResolvedTitles = new Map<string, string>();
 
-  /** Shared sim-connection subscription ID for title templates */
+  /** Shared template-refresh subscription ID for title templates */
   private titleTemplateSubId: string | null = null;
 
   /**
@@ -1530,32 +1536,25 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   }
 
   /**
-   * Ensure a single sim-connection subscription exists for title templates.
-   * Queued before the sim connection exists, like the flag overlay's.
+   * Ensure a single template-refresh subscription exists for title templates:
+   * the sim's ticks, and the changes of a namespace that needs no sim (#1736).
    */
   private ensureTitleTemplateSubscription(): void {
     if (this.titleTemplateSubId) return;
 
-    try {
-      const subId = `${BaseAction.TITLE_TEMPLATE_SUBSCRIPTION_PREFIX}${++BaseAction.titleTemplateSubscriptionCounter}`;
-
-      getSimConnection().subscribe(subId, () => this.onTitleTemplateTick());
-
-      this.titleTemplateSubId = subId;
-      this.logger.debug("Title template subscription started");
-    } catch (err) {
-      this.logger.debug(`Title template: skipping subscription: ${err}`);
-    }
+    this.titleTemplateSubId = `${BaseAction.TITLE_TEMPLATE_SUBSCRIPTION_PREFIX}${++BaseAction.titleTemplateSubscriptionCounter}`;
+    subscribeTemplateRefresh(this.titleTemplateSubId, () => this.onTitleTemplateRefresh());
+    this.logger.debug("Title template subscription started");
   }
 
   /**
-   * A sim tick does no work of its own: it schedules each tracked
-   * context's refresh through the 10 Hz throttle (issue #493 pattern), and the
-   * refresh resolves the template. Resolving per tick asked for a template
+   * A template refresh does no work of its own: it schedules each tracked
+   * context's refresh through the 10 Hz throttle (issue #493 pattern), and that
+   * resolves the template. Resolving per tick asked for a template
    * context on every frame for every templated title, which rebuilds the
    * shared context each frame (#1339) — the same shape Telemetry Display had.
    */
-  private onTitleTemplateTick(): void {
+  private onTitleTemplateRefresh(): void {
     for (const contextId of this.titleTemplateContexts.keys()) {
       // A key with a view has its title compared with the rest of its look.
       if (this.simViews.has(contextId)) {
@@ -1625,17 +1624,12 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   }
 
   /**
-   * Unsubscribe from the sim connection if no contexts have templated titles.
+   * End the template-refresh subscription if no contexts have templated titles.
    */
   private cleanupTitleTemplateSubscriptionIfUnneeded(): void {
     if (this.titleTemplateContexts.size > 0 || !this.titleTemplateSubId) return;
 
-    try {
-      getSimConnection().unsubscribe(this.titleTemplateSubId);
-    } catch (err) {
-      this.logger.trace(`Title template: unsubscription failed (no sim connection): ${err}`);
-    }
-
+    unsubscribeTemplateRefresh(this.titleTemplateSubId);
     this.titleTemplateSubId = null;
     this.logger.debug("Title template subscription stopped");
   }

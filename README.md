@@ -120,6 +120,7 @@ packages/
   track-data/                  Bundled Lovely Sim Racing corner markers; the pit-lane landmark, pit entry, pit-zone and fuel lap models
   race-model/                  The race around the player: gaps, their trends and the leader reaching the pace car, for any sim
   sim-contract/                What the deck and a sim agree on: the neutral state and the commands a driver can give
+  template-engine/             Resolves {{variable}} and {{= expression }} in user text, for any sim
 
   # Audio and the Race Engineer
   audio-native/                C++ N-API addon: the miniaudio six-channel mixer
@@ -182,6 +183,7 @@ packages/
 | `@iracedeck/track-data` | Bundled corner markers from Lovely Sim Racing, keyed by track name, and the pure models of the pit-lane landmarks, the player's pace past the pit entry, the cars that clip the pit approach zone and the fuel laps learned from live telemetry |
 | `@iracedeck/race-model` | The race around the player, worked out the same way for any sim: gaps between cars, their trends and when a gap can be trusted, and when the leader has caught the pace car |
 | `@iracedeck/sim-contract` | What the deck and a sim agree on: the neutral state a sim fills, the commands a driver can give, and how a sim says it carries each one out |
+| `@iracedeck/template-engine` | Resolves the `{{variable}}` and `{{= expression }}` templates a user types, over whatever variables it is handed; knows no sim |
 | **Audio and the Race Engineer** | |
 | `@iracedeck/audio-native` | C++ Node.js addon around miniaudio: a six-channel mixer with device selection; mocked off Windows |
 | `@iracedeck/audio-service` | The mixer singleton over `audio-native`: buses, volumes and the device lifecycle |
@@ -247,7 +249,7 @@ Button press (Stream Deck, Mirabox, or Ulanzi Deck)
 iRacing telemetry (shared memory)
   -> iracing-native (reads memory-mapped file)
     -> iracing-sdk (parses telemetry buffer, 10 ms poll deduped on SessionTick)
-      -> deck-iracing (SimIRacingConnection: connection, flags, title templates for deck-core;
+      -> deck-iracing (SimIRacingConnection: connection, flags, template variables for deck-core;
                        SimIRacingAction: telemetry and session info for actions that read them)
         -> actions (updates button display via adapter)
 ```

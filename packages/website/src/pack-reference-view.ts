@@ -132,12 +132,15 @@ export const PAUSE_MARKER = "…";
  * A take's text as the page shows it. The reference voice's texts are
  * ElevenLabs prompts and carry SSML verbatim; a `<break time="0.3s"/>` is a
  * pause the actor should leave, so it becomes a visible {@link PAUSE_MARKER},
- * and any other tag is dropped. No markup ever reaches the page from here.
+ * and any other tag is dropped. An ElevenLabs audio tag (`[sarcastic]`) says how
+ * to read the line, so it becomes a note in parentheses, which the page
+ * explains. No markup ever reaches the page from here.
  */
 export function renderTakeText(text: string): string {
   return text
     .replace(/<break\b[^>]*\/?>/gi, ` ${PAUSE_MARKER} `)
     .replace(/<[^>]+>/g, "")
+    .replace(/\[([^\]]+)\]/g, "($1)")
     .replace(/\s+/g, " ")
     .trim();
 }

@@ -1,4 +1,5 @@
 import { getSimConnection, initializeSimConnection, isSimConnectionInitialized } from "@iracedeck/deck-core";
+import { createFakeSimConnection } from "@iracedeck/deck-core/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { IRACING_EXIT_SDK_CONFIRM_MS } from "./exit-confirm.js";
@@ -15,6 +16,7 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
 
 // Mock the iracing-sdk createSDK function
 vi.mock("@iracedeck/iracing-sdk", () => ({
+  IRACING_TEMPLATE_NAMESPACES: ["telemetry"],
   createSDK: vi.fn(() => ({
     sdk: { mockSdk: true },
     controller: { mockController: true },
@@ -145,13 +147,7 @@ describe("SDK Singleton", () => {
     it("refuses when a sim connection is already initialized, leaving the SDK uninitialized", async () => {
       const { createSDK } = await import("@iracedeck/iracing-sdk");
       vi.mocked(createSDK).mockClear();
-      initializeSimConnection({
-        isConnected: () => false,
-        subscribe: () => undefined,
-        unsubscribe: () => undefined,
-        activeFlags: () => [],
-        resolveTitleTemplate: (text) => text,
-      });
+      initializeSimConnection(createFakeSimConnection({ connected: false }).connection);
 
       expect(() => initializeSDK()).toThrow(/sim connection is already initialized/);
       expect(isSDKInitialized()).toBe(false);
