@@ -2267,6 +2267,22 @@
         "{{spotterClip}}"
       ]
     },
+    "pit-crew.briefing-ahead": {
+      "comment": "In a race, a briefing on the car one place ahead of you in your class, when it has just taken that place and then every few laps (three by default): which car, the driver's first name where the voice records it, the gap, which way it is moving, and the first time the license, the safety rating and the iRating, \"Car ahead, gap two point four seconds. Closing. B license, safety rating three point two. iRating one point five K.\". The gap is left out for a new car already within the gap alert threshold, and the trend while the gap is steady. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "test": "Harness → Briefing → Car ahead, closing; press it again after thirty seconds for the later, shorter line, and New car ahead, close for the line without a gap. In-sim: in a race, hold your place for a few laps with a car in your class ahead.",
+      "sequence": [
+        "pool:driver-rating/car-ahead",
+        "@briefing-body"
+      ]
+    },
+    "pit-crew.briefing-behind": {
+      "comment": "In a race, a briefing on the car one place behind you in your class, when it has just taken that place and then every few laps (three by default): which car, the driver's first name where the voice records it, the gap, which way it is moving, and the first time the license, the safety rating and the iRating. The gap is left out for a new car already within the gap alert threshold, and the trend while the gap is steady. It is background talk: it waits for the radio and for the spotter, cuts nothing, and is dropped when the car is no longer there or nothing is left to tell.",
+      "test": "Harness → Briefing → Car behind, pulling away; press it again after thirty seconds for the later, shorter line. In-sim: in a race, hold your place for a few laps with a car in your class behind.",
+      "sequence": [
+        "pool:driver-rating/car-behind",
+        "@briefing-body"
+      ]
+    },
     "pit-crew.closing-car-readout": {
       "comment": "In a race, the car directly ahead of or behind you on the road has come within four seconds, on any lap, and its driver's safety rating is 1.95 or more: which car, the license, the rating cut to one decimal, then the iRating to the nearest hundred, \"Car behind, B license, safety rating three point one. iRating four point four K.\" Said once until the car has been about thirty seconds away. A car of another class only counts ahead of you, while you are catching it. It is the lowest-priority line there is: it waits for the radio and for the spotter, cuts nothing, and is dropped if the car has gone by then. The license and the iRating are optional, the rating is not.",
       "test": "Harness → Closing Car → B license, 3.10, behind. In-sim: in a race, let another car come within four seconds and stay there.",
@@ -2688,6 +2704,44 @@
           "if": "readback.windshieldQueued",
           "then": [
             "pool:pit-readback/windshield-on"
+          ]
+        }
+      ]
+    },
+    "briefing-body": {
+      "comment": "What both briefing lines tell about the car, every part in an optional clause of its own, because any of them may have nothing to say. The gap is one clause, since its three vars resolve together or not at all. A line whose every clause is empty is not spoken.",
+      "sequence": [
+        {
+          "optional": [
+            "{{briefing.name}}"
+          ]
+        },
+        {
+          "optional": [
+            "{{briefing.gapIntro}}",
+            "{{briefing.gapSecond}}",
+            "{{briefing.gapDecimal}}"
+          ]
+        },
+        {
+          "optional": [
+            "{{briefing.trend}}"
+          ]
+        },
+        {
+          "optional": [
+            "{{briefing.license}}"
+          ]
+        },
+        {
+          "optional": [
+            "{{briefing.safetyRating}}"
+          ]
+        },
+        {
+          "optional": [
+            "pause:150",
+            "{{briefing.irating}}"
           ]
         }
       ]

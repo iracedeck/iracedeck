@@ -1027,6 +1027,24 @@ export type DriverRating = {
   irating: number | null;
 };
 
+/** Payload of `classNeighbor.offered` (issue #1117). */
+export type ClassNeighborOffered = {
+  side: GapSide;
+  carIdx: number;
+  /** `"new"` until the player has completed a lap with the car there. */
+  reason: "new" | "lap";
+  /** The laps the player has completed in the race; a lap counts a few seconds after its end. */
+  lapsCompleted: number;
+  /** Null for an AI car and for a rating that cannot be read. */
+  driver: DriverRating | null;
+  /** The driver's first name as the session spells it; null when unknown. */
+  driverFirstName: string | null;
+  /** The gap (s) at emission; null when it can't be measured or is a lap or more. */
+  gapSeconds: number | null;
+  /** Which way the gap moves from one lap to the next; null until there are two to compare. */
+  trend: "closing" | "opening" | "steady" | null;
+};
+
 /** Payload of `closingCar.entered` (issue #1199). */
 export type ClosingCarEntered = {
   side: GapSide;
@@ -1180,6 +1198,16 @@ export type SimEventMap = {
    * only.
    */
   "traffic.fasterClassClosing": SimEvent<"traffic.fasterClassClosing", TrafficFasterClassClosing>;
+  /**
+   * There may be something to say about the car one place ahead of or behind
+   * the player in class (issue #1117): in a race it has just settled there
+   * (`new`), or the player completed another lap with it (`lap`). How often to
+   * speak is the consumer's. Never before the green, under a full-course
+   * caution or in the lap after either, with the player off the racing surface
+   * or finished, nor about a car in the pits, off the track or crawling. The
+   * car ahead is published first when both are due.
+   */
+  "classNeighbor.offered": SimEvent<"classNeighbor.offered", ClassNeighborOffered>;
   /**
    * The nearest car ahead of or behind the player on the road is within four
    * seconds in a race, whatever its class and lap (issue #1199). Published

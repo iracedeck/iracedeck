@@ -64,6 +64,11 @@ var HEADING_EXTRAS = {
 			'<ird-range-input setting="gapCalloutMinChangeSeconds" min="0" max="10" step="0.1" default="1.5" global showlabels></ird-range-input>' +
 		'</sdpi-item>' +
 		'<div class="ird-supporting-text">A new call must agree with the story: closing-in needs the gap down this much from its high point since the last call, pulling-away up this much from its low point. Stops back-and-forth announcements while a gap hovers. 0 disables.</div>',
+	'briefing':
+		'<sdpi-item label="Briefing every (laps)">' +
+			'<ird-range-input setting="raceEngineerBriefingLaps" min="1" max="20" step="1" default="3" global showlabels></ird-range-input>' +
+		'</sdpi-item>' +
+		'<div class="ird-supporting-text">How many laps pass before the engineer tells you about the same car again. A car that has just taken the place ahead of or behind you is told about once it has stayed there for a few seconds.</div>',
 	'spotter':
 		'<sdpi-item label="Reminder interval (s)">' +
 			'<ird-range-input setting="spotterStillThereSeconds" min="1" max="10" step="1" default="3" global showlabels></ird-range-input>' +

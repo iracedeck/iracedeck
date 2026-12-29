@@ -82,6 +82,7 @@
  */
 import {
   AUTO_FUEL_CALLOUTS,
+  BRIEFING_CALLOUTS,
   type CalloutIdOf,
   calloutKey,
   type CalloutSettingKey,
@@ -137,6 +138,14 @@ import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import { getScenarioEngine, isAudioScenariosInitialized } from "../../interpreter.js";
 import type { DevelopmentFeature } from "../../reference/pack-reference.js";
 import { registerBackgroundTestPauseStop } from "./background-test.js";
+import {
+  BRIEFING_DEFAULT_LAPS,
+  buildBriefingContracts,
+  forgetBriefings,
+  type RacingClassNeighborsResolver,
+  registerBriefingVocabulary,
+  SCENARIO_ID_TO_BRIEFING_ID,
+} from "./briefing.js";
 import { registerCallHoldEngine } from "./call-hold-engine.js";
 import {
   buildCautionContracts,
@@ -374,6 +383,18 @@ export {
   registerFasterClassVocabulary,
   SCENARIO_ID_TO_FASTER_CLASS_ID,
 } from "./faster-class.js";
+export {
+  BRIEFING_CLIP_SOURCES,
+  BRIEFING_DEFAULT_LAPS,
+  BRIEFING_DRAWS,
+  BRIEFING_SCENARIO_IDS,
+  type BriefingCalloutId,
+  buildBriefingContracts,
+  forgetBriefings,
+  registerBriefingVocabulary,
+  resolveBriefingLaps,
+  SCENARIO_ID_TO_BRIEFING_ID,
+} from "./briefing.js";
 export {
   buildClosingCarContracts,
   CLOSING_CAR_CLIP_SOURCES,
@@ -1114,11 +1135,22 @@ export type PitCrewDeps = {
   // live-at-speak-time pattern). Default `() => null` skips the readout
   // clause — a safe stub for tests.
   getLiveGaps?: LiveGapsResolver;
+  // How many laps pass between two briefings on the same car (issue #1117).
+  // Plugins wire this to `resolveBriefingLaps(raceEngineerBriefingLaps)`; read
+  // live, so a slider change applies to the next offer. Default 3.
+  getBriefingLaps?: () => number;
+  // The gap (s) under which a car that just became the neighbor needs no
+  // number (issue #1117): the driver's `gapAlertThresholdSeconds`. Default 1.
+  getGapAlertThresholdSeconds?: () => number;
   // The nearest car on each side on the road (issue #1199). Plugins wire
   // `getRoadCars()` from the translator; the closing-car lines ask it at speak
   // time where the car is now. Default `() => undefined`: nobody can say, so
   // the event is taken at its word, as in the harness.
   getRoadNeighbors?: RoadNeighborsResolver;
+  // The class neighbors that are racing now (issue #1117). Plugins wire
+  // `getRacingClassNeighbors()` from the translator; a briefing asks it at speak
+  // time whether its car is still one. Default as `getRoadNeighbors`.
+  getRacingClassNeighbors?: RacingClassNeighborsResolver;
   // One car's number as the session spells it (issue #1172). Plugins wire
   // `getCarNumber()` from the translator, through the SDK's own session-info
   // reader; the gap callouts ask it at speak time for the car their event
@@ -1303,7 +1335,10 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getLiveCarPosition: () => null,
   getGapCooldownMs: () => GAP_CALLOUT_DEFAULT_COOLDOWN_MS,
   getLiveGaps: () => null,
+  getBriefingLaps: () => BRIEFING_DEFAULT_LAPS,
+  getGapAlertThresholdSeconds: () => 1,
   getRoadNeighbors: () => undefined,
+  getRacingClassNeighbors: () => undefined,
   getCarNumber: () => null,
   getPaceLineup: () => null,
   getUnderFullCourseCaution: () => false,
@@ -1443,6 +1478,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // the merge warning (issue #1113). A build without the `trafficRejoin`
   // development flag keeps every rejoin line silent, its opt-in unread.
   const getFasterClassCalloutEnabled = enabledIn(FASTER_CLASS_CALLOUTS);
+  const getBriefingCalloutEnabled = enabledIn(BRIEFING_CALLOUTS);
   const getClosingCarCalloutEnabled = enabledIn(CLOSING_CAR_CALLOUTS);
   const getTrafficOptIn = enabledIn(TRAFFIC_CALLOUTS);
   const getTrafficCalloutEnabled = (id: TrafficCalloutId): boolean =>
@@ -1853,6 +1889,32 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           "closing-car callout",
           logger,
         ),
+      ),
+    );
+  }
+
+  // The briefing on the class neighbors (issue #1117): one line and one opt-in
+  // per side. No `family`, so the two never cut each other.
+  const briefingDeps = {
+    getRacingClassNeighbors: d.getRacingClassNeighbors,
+    getLiveGaps: d.getLiveGaps,
+    getSessionClass: d.getSessionClass,
+    getRaceFinishedFired: d.getRaceFinishedFired,
+    getUnderFullCourseCaution: d.getUnderFullCourseCaution,
+    getOvertakeGate: d.getOvertakeGate,
+    getBriefingLaps: d.getBriefingLaps,
+    getGapAlertThresholdSeconds: d.getGapAlertThresholdSeconds,
+  };
+
+  registerBriefingVocabulary(engine, briefingDeps);
+  // The cars are others in a new session, and a race started again begins anew.
+  bus.subscribe("session.changed", forgetBriefings);
+  bus.subscribe("position.startSettled", forgetBriefings);
+
+  for (const c of buildBriefingContracts(briefingDeps)) {
+    engine.defineContract(
+      wrapWithMaster(
+        wrapCalloutScenario(c, SCENARIO_ID_TO_BRIEFING_ID, getBriefingCalloutEnabled, "briefing callout", logger),
       ),
     );
   }

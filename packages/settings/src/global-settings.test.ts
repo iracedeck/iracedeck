@@ -591,6 +591,26 @@ describe("gap callout settings (issue #933)", () => {
   });
 });
 
+describe("briefing settings (issue #1117)", () => {
+  const read = (value: unknown): unknown =>
+    GlobalSettingsSchema.parse({ raceEngineerBriefingLaps: value }).raceEngineerBriefingLaps;
+
+  it("defaults both opt-ins on and the interval to 3 laps", () => {
+    const parsed = GlobalSettingsSchema.parse({}) as Record<string, unknown>;
+
+    expect(parsed.calloutEnabledBriefingAhead).toBe(true);
+    expect(parsed.calloutEnabledBriefingBehind).toBe(true);
+    expect(parsed.raceEngineerBriefingLaps).toBe(3);
+  });
+
+  it("coerces a numeric string and falls back on a malformed or out-of-range value", () => {
+    expect(read("5")).toBe(5);
+    expect(read("junk")).toBe(3);
+    expect(read(0)).toBe(3);
+    expect(read(21)).toBe(3);
+  });
+});
+
 describe("faster class approaching settings (issue #1119)", () => {
   const read = (value: unknown): unknown =>
     GlobalSettingsSchema.parse({ fasterClassNoticeSeconds: value }).fasterClassNoticeSeconds;

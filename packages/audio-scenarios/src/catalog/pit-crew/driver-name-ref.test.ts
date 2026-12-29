@@ -31,6 +31,9 @@ import { _resetSpotterEngine } from "./spotter-engine.js";
 
 const CTX: ScenarioContext = { event: null, telemetry: null, data: null, now: 0, vars: {} };
 
+/** The one event that carries a driver's name to a var (issue #1117). */
+const NAMED_EVENT = { event: "classNeighbor.offered", data: { driverFirstName: "Geoff" } } as never;
+
 /** A stub engine whose active voice records `names` under `names/`, capturing every var it is given. */
 function stubEngine(names: readonly string[]): {
   engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase" | "recordedBases">;
@@ -197,7 +200,7 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
 
   /**
    * The real registration, against a voice that records only `jeff`, with
-   * every name the deps can hand a var set to `geoff`. A var whose description
+   * every name the deps or an event can hand a var set to `geoff`. A var whose description
    * names a driver-name group is a name var (`descriptionNamesGroup` is the
    * pack reference's own link between a var and its clips), and must draw
    * `jeff`'s pool — so a new name var written with a bare `poolRef` fails
@@ -252,7 +255,7 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
     );
 
     for (const { name, group, resolver } of nameVars) {
-      expect(resolver(CTX), `${name} speaks ${group}`).toBe(`pool:${group}/jeff`);
+      expect(resolver({ ...CTX, event: NAMED_EVENT }), `${name} speaks ${group}`).toBe(`pool:${group}/jeff`);
     }
   });
 });

@@ -9,6 +9,20 @@
 export { type CarRunner, runCarDirectly } from "./car-runner.js";
 export { type CarWalkDirection, walkCars, wrapIndex } from "./car-walk.js";
 export {
+  type ClassNeighborMoment,
+  type ClassNeighborReading,
+  type ClassNeighborsState,
+  createClassNeighborsState,
+  isCarCrawling,
+  NEIGHBOR_LAP_OFFER_DELAY_SECONDS,
+  NEIGHBOR_REOFFER_SECONDS,
+  NEIGHBOR_SETTLE_SECONDS,
+  pauseClassNeighbors,
+  type RacingClassNeighbor,
+  type RacingClassNeighbors,
+  stepClassNeighbors,
+} from "./class-neighbor-watch.js";
+export {
   createGapStabilityState,
   GAP_GLITCH_JUMP_S,
   GAP_MAX_RATE,
@@ -77,7 +91,7 @@ export {
   readRoadGap,
   type RoadGapCar,
 } from "./pair-gap.js";
-export type { RaceMoment } from "./race-moment.js";
+export { isRacingSpreadOut, type RaceMoment } from "./race-moment.js";
 export { type ClosingCarSide, type ClosingCarState, createClosingCarState } from "./closing-car-state.js";
 export {
   CLOSING_CAR_REOFFER_S,

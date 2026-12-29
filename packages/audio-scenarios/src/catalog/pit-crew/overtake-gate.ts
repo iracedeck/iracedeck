@@ -95,3 +95,22 @@ export function racingMomentAllows(gate: OvertakeGate | null): boolean {
 
   return true;
 }
+
+/** The live reads {@link cleanRacingAllows} asks. */
+export type CleanRacingDeps = {
+  getOvertakeGate: OvertakeGateResolver;
+  /** Whether the player has finished. Not the leader's finish: the last lap is raced too. */
+  getRaceFinishedFired: () => boolean;
+  getUnderFullCourseCaution: () => boolean;
+};
+
+/**
+ * Whether now is a moment to tell the driver about another car: they are at
+ * speed with no recent incident, no full-course caution is out and they have
+ * not finished. A car alongside is the spotter's to hold the line back for.
+ */
+export function cleanRacingAllows(deps: CleanRacingDeps): boolean {
+  return (
+    racingMomentAllows(deps.getOvertakeGate()) && !deps.getRaceFinishedFired() && !deps.getUnderFullCourseCaution()
+  );
+}

@@ -16,7 +16,7 @@
  */
 import type { ClosingCarSide, ClosingCarState } from "./closing-car-state.js";
 import { GAP_STABLE_SECONDS, resetGapStability, stepGapStability } from "./gap-stability.js";
-import type { RaceMoment } from "./race-moment.js";
+import { isRacingSpreadOut, type RaceMoment } from "./race-moment.js";
 import type { RoadCar, RoadCars } from "./road-cars-state.js";
 
 /** How near (s) on the road a car is when it is offered. Niklas's value (2 until #2164). */
@@ -42,27 +42,13 @@ export function stepClosingCar(
   slice: ClosingCarState,
   { sessionTime, roadCars, moment }: ClosingCarInput,
 ): ClosingCarOffer[] {
-  const cars = isRacing(moment) ? roadCars : null;
+  const cars = isRacingSpreadOut(moment) ? roadCars : null;
 
   return (["ahead", "behind"] as const).flatMap((side) => {
     const car = cars?.[side] ?? null;
 
     return isOfferDue(slice[side], car, sessionTime) ? [car] : [];
   });
-}
-
-/**
- * Whether the player is racing on the racing surface: a race under green, past
- * its first lap and the lap after a restart, and not yet finished. In those
- * laps the whole field is nose to tail.
- */
-function isRacing(moment: ClosingCarInput["moment"]): boolean {
-  return (
-    moment.greenRunning &&
-    !moment.finished &&
-    moment.startOrRestartLap === false &&
-    moment.playerOnRacingSurface === true
-  );
 }
 
 /** Follows one side's nearest car by a step and says whether it is to be offered now. */
