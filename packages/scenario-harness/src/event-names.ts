@@ -147,6 +147,23 @@ export const EVENT_TEMPLATES = [
     data: {} satisfies SimEventMap["traffic.rejoinTowed"]["data"],
   },
   {
+    name: "classNeighbor.offered",
+    description:
+      "The car one place ahead or behind in class, offered in a race when it has settled there and again on every lap (issue #1117). reason: new (just became the neighbor) or lap; lapsCompleted: counts the laps to the next briefing, and the harness raises it by twenty on every publish, so each press is due; driver: its license, safety rating in hundredths and iRating, or null; gapSeconds and trend: null when unknown. " +
+      OVERTAKE_GATE_NOTE,
+    data: {
+      side: "ahead",
+      carIdx: 14,
+      reason: "lap",
+      lapsCompleted: 5,
+      driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
+      driverFirstName: null,
+      approachId: null,
+      gapSeconds: 2.4,
+      trend: "closing",
+    } satisfies SimEventMap["classNeighbor.offered"]["data"],
+  },
+  {
     name: "closingCar.entered",
     description:
       "The nearest car ahead or behind on the road is within two seconds in a race (issue #1199), repeated every five seconds while it stays. driver: its license, safety rating in hundredths and iRating, or null when unknown; approachId: the harness stamps a new one on every publish, so each press is a new approach. " +

@@ -50,10 +50,10 @@ describe("buildPitCrewDeps", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("builds all 41 dependencies, so none falls back to DEFAULT_DEPS", () => {
+  it("builds all 45 dependencies, so none falls back to DEFAULT_DEPS", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(Object.keys(built)).toHaveLength(41);
+    expect(Object.keys(built)).toHaveLength(45);
 
     for (const [key, value] of Object.entries(built)) expect(value, key).toBeDefined();
   });
@@ -118,6 +118,24 @@ describe("buildPitCrewDeps", () => {
     } finally {
       _resetGlobalSettings();
     }
+  });
+
+  it("hands the briefing its interval and the gap alert threshold, read live and in range (#1117)", () => {
+    const built = buildPitCrewDeps(fakeDeps(), noCaches);
+
+    expect([built.getBriefingLaps(), built.getGapAlertThresholdSeconds()]).toEqual([3, 1]);
+    stored.current = { raceEngineerBriefingLaps: 5, gapAlertThresholdSeconds: 2.5 };
+    expect([built.getBriefingLaps(), built.getGapAlertThresholdSeconds()]).toEqual([5, 2.5]);
+    stored.current = { raceEngineerBriefingLaps: 90, gapAlertThresholdSeconds: "junk" };
+    expect([built.getBriefingLaps(), built.getGapAlertThresholdSeconds()]).toEqual([20, 1]);
+  });
+
+  it("lets the briefing use names unless that is switched off, read live (#1117)", () => {
+    const built = buildPitCrewDeps(fakeDeps(), noCaches);
+
+    expect(built.getBriefingUsesNames()).toBe(true);
+    stored.current = { raceEngineerBriefingUseNames: false };
+    expect(built.getBriefingUsesNames()).toBe(false);
   });
 
   it("reads the master gates as opt-in: only an explicit true is on", () => {

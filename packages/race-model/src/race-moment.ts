@@ -24,3 +24,19 @@ export type RaceMoment = {
   /** The player's car is on pit road, its stall included. */
   playerOnPitRoad: boolean;
 };
+
+/**
+ * The player is racing on the racing surface: a race under green, past its
+ * first lap and the lap after a restart, and not yet finished. In those laps
+ * the whole field is nose to tail.
+ */
+export function isRacingSpreadOut(
+  moment: Pick<RaceMoment, "greenRunning" | "finished" | "startOrRestartLap" | "playerOnRacingSurface">,
+): boolean {
+  return (
+    moment.greenRunning &&
+    !moment.finished &&
+    moment.startOrRestartLap === false &&
+    moment.playerOnRacingSurface === true
+  );
+}

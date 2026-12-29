@@ -729,14 +729,6 @@
       "generatedAt": "2026-11-15T16:37:10.874Z",
       "requestId": "mfHix2pCYlhAaDTcY5sy"
     },
-    "voice/default/names/ville.mp3": {
-      "hash": "9f342f19d1c23a00",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Ville",
-      "generatedAt": "2026-11-15T16:37:12.607Z",
-      "requestId": "GGaeJb8qQ36NPziOxJwP"
-    },
     "voice/default/names/zeus.mp3": {
       "hash": "346edb52ea542a77",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -2289,14 +2281,6 @@
       "generatedAt": "2026-11-15T16:38:47.166Z",
       "requestId": "YCWQmmKzcanqUFywNVXa"
     },
-    "voice/default/session-start-greeting/ville.mp3": {
-      "hash": "a1874d07f288ee3b",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Ok, Ville,",
-      "generatedAt": "2026-11-15T16:38:49.233Z",
-      "requestId": "JGYVt1XCe5lv4eVUw6sk"
-    },
     "voice/default/session-start-greeting/zeus.mp3": {
       "hash": "77223ba42cf977c9",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -3585,14 +3569,6 @@
       "generatedAt": "2026-11-15T16:44:49.396Z",
       "requestId": "sGMfJzB5tZkcQcJPK8KU"
     },
-    "voice/default/race-end-greeting/ville.mp3": {
-      "hash": "db48f31ed2a50c39",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Ville,",
-      "generatedAt": "2026-11-15T16:44:51.211Z",
-      "requestId": "J9L3TqTKkFaF6PxSmily"
-    },
     "voice/default/race-end-greeting/zeus.mp3": {
       "hash": "6c3e3891aa893c81",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -4585,14 +4561,6 @@
       "generatedAt": "2026-11-15T16:46:27.841Z",
       "requestId": "cxQdzRcsXvldWZp5kW0h"
     },
-    "voice/default/race-start-greeting/ville.mp3": {
-      "hash": "42af2f89206902bb",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Time to race, Ville.",
-      "generatedAt": "2026-11-15T16:46:30.210Z",
-      "requestId": "Vt10C5LEayPYceCm3C56"
-    },
     "voice/default/race-start-greeting/zeus.mp3": {
       "hash": "50c40d4d0cc4b635",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -5160,14 +5128,6 @@
       "textPreview": "Come on, Tim.",
       "generatedAt": "2026-11-15T16:47:55.227Z",
       "requestId": "biRlYhtlwBkVAhIhGqwb"
-    },
-    "voice/default/position-overtake-come-on/ville.mp3": {
-      "hash": "f8cb1971e1861e58",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Come on, Ville.",
-      "generatedAt": "2026-11-15T16:47:57.477Z",
-      "requestId": "pHc18T1NxBw2Tt0LbZKV"
     },
     "voice/default/position-overtake-come-on/zeus.mp3": {
       "hash": "88eaa97734ab2de8",
@@ -25209,14 +25169,6 @@
       "generatedAt": "2026-11-15T17:34:26.245Z",
       "requestId": "1xUyQWvMk5cJCjFGMKlU"
     },
-    "voice/shawn/names/ville.mp3": {
-      "hash": "9f342f19d1c23a00",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Ville",
-      "generatedAt": "2026-11-15T17:34:26.264Z",
-      "requestId": "GGaeJb8qQ36NPziOxJwP"
-    },
     "voice/shawn/names/viperbiker.mp3": {
       "hash": "97b4d82faea17cbf",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -26080,14 +26032,6 @@
       "textPreview": "Ok, Tony,",
       "generatedAt": "2026-11-15T17:34:29.168Z",
       "requestId": "CE2vjIRadkGrr94FbJAs"
-    },
-    "voice/shawn/session-start-greeting/ville.mp3": {
-      "hash": "a1874d07f288ee3b",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Ok, Ville,",
-      "generatedAt": "2026-11-15T17:34:29.184Z",
-      "requestId": "JGYVt1XCe5lv4eVUw6sk"
     },
     "voice/shawn/session-start-greeting/viperbiker.mp3": {
       "hash": "9ba044f71418e0c6",
@@ -28417,14 +28361,6 @@
       "generatedAt": "2026-11-15T17:34:46.961Z",
       "requestId": "LauMdGbL3OiWwsiTGeCK"
     },
-    "voice/shawn/race-end-greeting/ville.mp3": {
-      "hash": "db48f31ed2a50c39",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Ville,",
-      "generatedAt": "2026-11-15T17:34:46.976Z",
-      "requestId": "J9L3TqTKkFaF6PxSmily"
-    },
     "voice/shawn/race-end-greeting/viperbiker.mp3": {
       "hash": "41b972ed767e63b4",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -29233,14 +29169,6 @@
       "generatedAt": "2026-11-15T17:34:52.742Z",
       "requestId": "6OTKs4klIqDTdXQH8Kb0"
     },
-    "voice/shawn/race-start-greeting/ville.mp3": {
-      "hash": "42af2f89206902bb",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Time to race, Ville.",
-      "generatedAt": "2026-11-15T17:34:52.756Z",
-      "requestId": "Vt10C5LEayPYceCm3C56"
-    },
     "voice/shawn/race-start-greeting/viperbiker.mp3": {
       "hash": "1cd7557340088b0b",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -29992,14 +29920,6 @@
       "textPreview": "Come on, Tony.",
       "generatedAt": "2026-11-15T17:34:54.729Z",
       "requestId": "1nIDbTYqqXJnsP52MJrg"
-    },
-    "voice/shawn/position-overtake-come-on/ville.mp3": {
-      "hash": "f8cb1971e1861e58",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Come on, Ville.",
-      "generatedAt": "2026-11-15T17:34:54.745Z",
-      "requestId": "pHc18T1NxBw2Tt0LbZKV"
     },
     "voice/shawn/position-overtake-come-on/viperbiker.mp3": {
       "hash": "8ae95030b773a40d",
@@ -86879,6 +86799,71 @@
       "generatedAt": "2026-12-26T15:56:41.759Z",
       "requestId": "NVWj6Rz2bjvESvcBCJ8d"
     },
+    "voice/default/briefing/gap-is-01.mp3": {
+      "hash": "7c443bfd1ca86972",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "the gap is",
+      "generatedAt": "2026-12-28T14:50:43.000Z",
+      "requestId": "tDAWT3DWmisY6n6gj9t3",
+      "conditionedOn": {
+        "previous": [
+          "K3VGFQJx7vbMdVd6GtG9"
+        ]
+      }
+    },
+    "voice/shawn/briefing/ahead-closing-01.mp3": {
+      "hash": "37c221d7e968eeb9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Closing.",
+      "generatedAt": "2026-12-28T14:50:46.988Z",
+      "requestId": "PRBTE8v2xvWBCUzhgV7k",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/shawn/briefing/ahead-opening-01.mp3": {
+      "hash": "f052314c313d3a51",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Pulling away.",
+      "generatedAt": "2026-12-28T14:50:47.609Z",
+      "requestId": "cjlOJ2UpbUERueCFd3ic",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/shawn/briefing/behind-closing-01.mp3": {
+      "hash": "37c221d7e968eeb9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Closing.",
+      "generatedAt": "2026-12-28T14:50:48.128Z",
+      "requestId": "QIR3kU5WJhfwJrJncl0n",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
+    "voice/shawn/briefing/behind-opening-01.mp3": {
+      "hash": "02abd8296784270e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Dropping back.",
+      "generatedAt": "2026-12-28T14:50:48.855Z",
+      "requestId": "8dXKX4oiAshSG1X6fZdV",
+      "conditionedOn": {
+        "previous": [
+          "DM5MxPQr7d3MMGmq8s69"
+        ]
+      }
+    },
     "voice/default/caution/leader-caught-01.mp3": {
       "hash": "065a11ec349cf096",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -86990,6 +86975,287 @@
       "textPreview": "Faster car ahead.",
       "generatedAt": "2026-12-28T15:30:27.360Z",
       "requestId": "spMoGTNxmiTvAujBLJ1g"
+    },
+    "voice/default/briefing/is-pulling-away-01.mp3": {
+      "hash": "1757cb5c114b5b70",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is pulling away.",
+      "generatedAt": "2026-12-29T08:50:24.894Z",
+      "requestId": "0txrtctLl5DmEx6EBKHN",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/default/briefing/is-ahead-01.mp3": {
+      "hash": "ae57ed2922763ad5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is ahead of us.",
+      "generatedAt": "2026-12-29T08:50:25.730Z",
+      "requestId": "WPLRT2PyEhf9K6jwiqHm",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/default/briefing/is-catching-01.mp3": {
+      "hash": "f04f97c59b60cdcf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is catching us.",
+      "generatedAt": "2026-12-29T08:50:26.598Z",
+      "requestId": "YSa2wgjA0I16QhFU7Qkt",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/default/briefing/is-behind-01.mp3": {
+      "hash": "4ba49b16d0ebfb3e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is behind us.",
+      "generatedAt": "2026-12-29T08:50:28.459Z",
+      "requestId": "1qCC8VNYNbOGMOH342qB",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/default/briefing/catching-car-ahead-01.mp3": {
+      "hash": "ed947228659d4693",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're catching the car ahead.",
+      "generatedAt": "2026-12-29T08:50:30.356Z",
+      "requestId": "RQrCtNX6ReIsBg4EdJ6b"
+    },
+    "voice/default/briefing/car-ahead-pulling-away-01.mp3": {
+      "hash": "25effbe68297875a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "The car ahead is pulling away.",
+      "generatedAt": "2026-12-29T08:50:31.435Z",
+      "requestId": "XcDLn7pGjaeJuvqDS8DM"
+    },
+    "voice/default/briefing/car-behind-catching-01.mp3": {
+      "hash": "79bf9924abdc88cc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Car behind is catching us.",
+      "generatedAt": "2026-12-29T08:50:31.505Z",
+      "requestId": "6XemSNzbX5MpiM9T02t6"
+    },
+    "voice/default/briefing/pulling-away-from-car-behind-01.mp3": {
+      "hash": "c33415e8d4074289",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're pulling away from the car behind.",
+      "generatedAt": "2026-12-29T08:50:32.537Z",
+      "requestId": "zD14BsM2D4FOrc56DmHU"
+    },
+    "voice/shawn/briefing/is-pulling-away-01.mp3": {
+      "hash": "1757cb5c114b5b70",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is pulling away.",
+      "generatedAt": "2026-12-29T08:50:33.305Z",
+      "requestId": "0txrtctLl5DmEx6EBKHN",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/shawn/briefing/is-ahead-01.mp3": {
+      "hash": "59a22506d0f0935a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ahead,",
+      "generatedAt": "2026-12-29T08:50:33.872Z",
+      "requestId": "DmoenYoHcdltU9FG0JZR",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/shawn/briefing/is-catching-01.mp3": {
+      "hash": "f04f97c59b60cdcf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is catching us.",
+      "generatedAt": "2026-12-29T08:50:33.901Z",
+      "requestId": "YSa2wgjA0I16QhFU7Qkt",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/shawn/briefing/is-behind-01.mp3": {
+      "hash": "489ae84e62e55d27",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "behind,",
+      "generatedAt": "2026-12-29T08:50:35.702Z",
+      "requestId": "cDhw60tVeVspVIsLngZw",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/shawn/briefing/number-ahead-01.mp3": {
+      "hash": "f663698b9dbfaaf3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ahead.",
+      "generatedAt": "2026-12-29T08:50:36.504Z",
+      "requestId": "CPd3ymVTpvuCSngXuxml",
+      "conditionedOn": {
+        "previous": [
+          "wwAdvz40fBVahAc0YTrd"
+        ]
+      }
+    },
+    "voice/shawn/briefing/number-behind-01.mp3": {
+      "hash": "34b5af3ff031a201",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "behind.",
+      "generatedAt": "2026-12-29T08:50:37.273Z",
+      "requestId": "tatZmlfdBIASYYTOdUES",
+      "conditionedOn": {
+        "previous": [
+          "wwAdvz40fBVahAc0YTrd"
+        ]
+      }
+    },
+    "voice/default/names/ville.mp3": {
+      "hash": "9f342f19d1c23a00",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ville",
+      "generatedAt": "2026-11-15T16:37:12.607Z",
+      "requestId": "GGaeJb8qQ36NPziOxJwP"
+    },
+    "voice/default/session-start-greeting/ville.mp3": {
+      "hash": "a1874d07f288ee3b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Ville,",
+      "generatedAt": "2026-11-15T16:38:49.233Z",
+      "requestId": "JGYVt1XCe5lv4eVUw6sk"
+    },
+    "voice/default/race-end-greeting/ville.mp3": {
+      "hash": "db48f31ed2a50c39",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ville,",
+      "generatedAt": "2026-11-15T16:44:51.211Z",
+      "requestId": "J9L3TqTKkFaF6PxSmily"
+    },
+    "voice/default/race-start-greeting/ville.mp3": {
+      "hash": "42af2f89206902bb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Ville.",
+      "generatedAt": "2026-11-15T16:46:30.210Z",
+      "requestId": "Vt10C5LEayPYceCm3C56"
+    },
+    "voice/default/position-overtake-come-on/ville.mp3": {
+      "hash": "f8cb1971e1861e58",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Ville.",
+      "generatedAt": "2026-11-15T16:47:57.477Z",
+      "requestId": "pHc18T1NxBw2Tt0LbZKV"
+    },
+    "voice/shawn/names/ville.mp3": {
+      "hash": "9f342f19d1c23a00",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ville",
+      "generatedAt": "2026-11-15T17:34:26.264Z",
+      "requestId": "GGaeJb8qQ36NPziOxJwP"
+    },
+    "voice/shawn/session-start-greeting/ville.mp3": {
+      "hash": "a1874d07f288ee3b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Ville,",
+      "generatedAt": "2026-11-15T17:34:29.184Z",
+      "requestId": "JGYVt1XCe5lv4eVUw6sk"
+    },
+    "voice/shawn/race-end-greeting/ville.mp3": {
+      "hash": "db48f31ed2a50c39",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ville,",
+      "generatedAt": "2026-11-15T17:34:46.976Z",
+      "requestId": "J9L3TqTKkFaF6PxSmily"
+    },
+    "voice/shawn/race-start-greeting/ville.mp3": {
+      "hash": "42af2f89206902bb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Ville.",
+      "generatedAt": "2026-11-15T17:34:52.756Z",
+      "requestId": "Vt10C5LEayPYceCm3C56"
+    },
+    "voice/shawn/position-overtake-come-on/ville.mp3": {
+      "hash": "f8cb1971e1861e58",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Ville.",
+      "generatedAt": "2026-11-15T17:34:54.745Z",
+      "requestId": "pHc18T1NxBw2Tt0LbZKV"
+    },
+    "voice/default/briefing/the-gap-is-01.mp3": {
+      "hash": "08e3f0d10ec00b28",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "The gap is",
+      "generatedAt": "2026-12-29T09:14:33.940Z",
+      "requestId": "cXn6UvV1ZMtiGcYZSvFz",
+      "conditionedOn": {
+        "previous": [
+          "YSa2wgjA0I16QhFU7Qkt"
+        ]
+      }
+    },
+    "voice/default/briefing/is-ahead-catching-01.mp3": {
+      "hash": "ada27e01c4f39ea9",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is ahead, and we're catching.",
+      "generatedAt": "2026-12-29T09:38:00.179Z",
+      "requestId": "1a2Mdzs6crB2MGqeIlDs",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
+    },
+    "voice/default/briefing/is-behind-pulling-away-01.mp3": {
+      "hash": "537ff636e27da220",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is behind, and we're pulling away.",
+      "generatedAt": "2026-12-29T09:43:13.913Z",
+      "requestId": "GqUwmIBjakmPGPbnniyj",
+      "conditionedOn": {
+        "previous": [
+          "jqkhHjU1TNXQPm0cgrNG"
+        ]
+      }
     }
   }
 }

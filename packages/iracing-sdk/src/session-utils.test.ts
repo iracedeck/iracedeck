@@ -15,6 +15,7 @@ import {
   getCarNumberFromSessionInfo,
   getCarNumberRawByCarNumber,
   getCarNumberRawFromSessionInfo,
+  getDriverFirstNameFromSessionInfo,
   getPlayerCarNumberFromSessionInfo,
   isReplayOnlySession,
   normalizeCameraGroupName,
@@ -251,6 +252,28 @@ describe("getCarNumberRawByCarNumber (#1353)", () => {
     const info = { DriverInfo: { Drivers: [{ CarIdx: 1, CarNumber: "42" }] } };
 
     expect(getCarNumberRawByCarNumber(info, "42")).toBeNull();
+  });
+});
+
+describe("getDriverFirstNameFromSessionInfo (issue #1117)", () => {
+  const nameOf = (UserName: unknown) =>
+    getDriverFirstNameFromSessionInfo({ DriverInfo: { Drivers: [{ CarIdx: 3, UserName }] } }, 3);
+
+  it.each([
+    ["Marco Rossi", "Marco"],
+    ["  André  da Silva2 ", "André"],
+    ["Cher", "Cher"],
+    [42, "42"],
+    ["", null],
+    [undefined, null],
+    [null, null],
+  ])("reads %j as %j", (userName, firstName) => {
+    expect(nameOf(userName)).toBe(firstName);
+  });
+
+  it("is null for a car the list does not hold", () => {
+    expect(getDriverFirstNameFromSessionInfo({ DriverInfo: { Drivers: [] } }, 3)).toBeNull();
+    expect(getDriverFirstNameFromSessionInfo(null, 3)).toBeNull();
   });
 });
 

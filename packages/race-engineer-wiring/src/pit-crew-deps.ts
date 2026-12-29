@@ -3,6 +3,7 @@ import {
   type OvertakeGate,
   type PitCrewDeps,
   type RaceFinishedSnapshot,
+  resolveBriefingLaps,
   resolveGapCooldownMs,
   resolveStillThereIntervalMs,
   type SectorComparisonInput,
@@ -15,7 +16,7 @@ import {
   isCalloutEnabled,
   resolveActiveDriverName,
 } from "@iracedeck/settings";
-import { TrackDirection } from "@iracedeck/sim-events-iracing";
+import { sanitizeGapAlertThresholdSeconds, TrackDirection } from "@iracedeck/sim-events-iracing";
 
 import type { RaceEngineerCaches } from "./caches.js";
 import type { RaceEngineerWiringDeps } from "./wire-race-engineer.js";
@@ -160,6 +161,10 @@ export function buildPitCrewDeps(
     getLiveCarPosition: resolveLiveCarPosition,
     getGapCooldownMs: () => resolveGapCooldownMs(getGlobalSettings().gapCalloutCooldownSeconds),
     getLiveGaps: () => sim.getLiveGaps(),
+    getBriefingLaps: () => resolveBriefingLaps(getGlobalSettings().raceEngineerBriefingLaps),
+    getBriefingUsesNames: () => getGlobalSettings().raceEngineerBriefingUseNames !== false,
+    getGapAlertThresholdSeconds: () => sanitizeGapAlertThresholdSeconds(getGlobalSettings().gapAlertThresholdSeconds),
+    getRacingClassNeighbors: () => sim.getRacingClassNeighbors(),
     getRoadNeighbors: () => sim.getRoadCars(),
     // One car's number as the session spells it (#1172), which the gap
     // callouts ask at speak time for the car their event names.

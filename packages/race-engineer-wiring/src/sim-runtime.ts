@@ -44,6 +44,7 @@ import {
   getPlayerOnOvalTrack,
   getQualifyingInvalidationSnapshot,
   getRaceStartConditions,
+  getRacingClassNeighbors,
   getReadbackSnapshot,
   getRoadCars,
   getRollingStartFormation,
@@ -62,6 +63,7 @@ import {
   onTranslatorTick,
   type OvertakeTelemetryGate,
   type PaceLineup,
+  type RacingClassNeighbors,
   type RollingStartFormation,
   type SectorComparisonSnapshot,
   type TelemetryData,
@@ -129,6 +131,8 @@ export interface SimRuntime {
   isPlayerInPitStall(): boolean | null;
   /** Whether the race has finished for the player this session (#569). */
   isRaceFinished(): boolean;
+  /** The cars one place ahead and behind in class that are racing now (#1117); `null` when the player is not. */
+  getRacingClassNeighbors(): RacingClassNeighbors | null;
   /** The nearest car on each side on the road, any class and any lap (#1981); `null` when the player is not on it. */
   getRoadCars(): RoadCars | null;
   /** Whether the race starts from a standing grid rather than behind the pace car (#480); `false` when unknown. */
@@ -169,6 +173,7 @@ export function createIracingSimRuntime(state: SimStateSource): SimRuntime {
     getQualifyingInvalidationSnapshot,
     getRaceStartConditions,
     getReadbackSnapshot,
+    getRacingClassNeighbors,
     getRoadCars,
     getRollingStartFormation,
     getSectorComparison,

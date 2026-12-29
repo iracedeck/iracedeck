@@ -248,6 +248,7 @@ export {
   getCameraGroupsFromSessionInfo,
   getCamerasInGroup,
   getCarNumberFromSessionInfo,
+  getDriverFirstNameFromSessionInfo,
   getCarNumberRawByCarNumber,
   getCarNumberRawFromSessionInfo,
   getPlayerCarNumberFromSessionInfo,
