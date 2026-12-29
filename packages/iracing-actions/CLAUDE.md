@@ -4,7 +4,7 @@ The platform-agnostic iRaceDeck action classes, one folder per action under `src
 
 - `@iracedeck/deck-core` — the deck abstraction.
 - `@iracedeck/deck-iracing` — the iRacing side (#1351): `SimIRacingAction`, `getCommands()`, the fuel helpers the `DisplayUnits`-taking unit helpers, and the car picks (`/car-picks`, #1806).
-- `@iracedeck/sim-contract` — the neutral state and intents of an action that has moved (#714): Setup Traction and Replay Control's keys so far. How one moves: that package's `CLAUDE.md`.
+- `@iracedeck/sim-contract` — the neutral state and intents of an action that has moved (#714): Setup Traction, Session Info and Replay Control's keys so far. How one moves: that package's `CLAUDE.md`.
 - `@iracedeck/app-constants` — shared constants and their pure helpers (#1364), the sim-neutral display units among them (#1662).
 - `@iracedeck/replay-store` — the per-session replay store, for Replay Markers and Replay Control.
 - `@iracedeck/replay-engine` — every replay command a dial, or an action that has not moved, sends (#1467).
