@@ -302,7 +302,7 @@ The heads-up waits its turn rather than being lost: if the spotter is calling a 
 
 When iRacing charges you with an incident, the Race Engineer tells you what it saw and what it cost — one line per incident category, spoken a moment after the sim reports it (a quick multi-stage crash collapses into a single call with the worst outcome):
 
-- **Off track** — the track-limits nudge ("Watch the curbs.") when four wheels leave the racing surface. No point count — you felt it.
+- **Off track** — the track-limits nudge ("Watch out for track limits.") when four wheels leave the racing surface. No point count — you felt it.
 - **Out of control** — a composure line after a spin. No point count.
 - **Contact (wall)** — a light brush against the wall or an object. It carries no penalty points, so it is currently never announced (see below).
 - **Collision (wall)** — a proper wall hit, with the point count spoken: *"That cost us two penalty points."*
