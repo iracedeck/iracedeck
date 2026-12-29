@@ -76,7 +76,8 @@ export const REPLAY_SENDERS = {
   "replay.frameBackward": key("frame-backward"),
   "replay.speedUp": key("speed-increase"),
   "replay.speedDown": key("speed-decrease"),
-  "replay.setSpeed": (options) => outcomeOf(pressReplaySpeed(options.value, pressBy(options))),
+  "replay.setSpeed": (options) =>
+    Number.isFinite(options.value) ? outcomeOf(pressReplaySpeed(options.value, pressBy(options))) : "not-sent",
   "replay.nextSession": key("next-session"),
   "replay.previousSession": key("prev-session"),
   "replay.nextLap": key("next-lap"),

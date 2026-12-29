@@ -67,6 +67,10 @@ describe("REPLAY_SENDERS", () => {
     expect(REPLAY_SENDERS["replay.setSpeed"]({ origin, value: -0.25 })).toBe("waiting");
     expect(pressReplaySpeed).toHaveBeenCalledWith(-0.25, expect.objectContaining({ origin: "key-1" }));
 
+    vi.mocked(pressReplaySpeed).mockClear();
+    expect(REPLAY_SENDERS["replay.setSpeed"]({ origin, value: Number.NaN })).toBe("not-sent");
+    expect(pressReplaySpeed).not.toHaveBeenCalled();
+
     expect(REPLAY_SENDERS["replay.jumpToViewedCarsFastestLap"]({ origin })).toBe("sent");
     expect(REPLAY_SENDERS["replay.jumpToMyFastestLap"]({ origin })).toBe("sent");
     expect(vi.mocked(pressJumpToFastestLap).mock.calls).toEqual([

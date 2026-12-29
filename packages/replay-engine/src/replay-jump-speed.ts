@@ -53,13 +53,22 @@ export function speedMultiplier(s: ReplaySpeed): number {
   return s.slowMotion ? Math.sign(s.speed) / Math.abs(s.speed) : s.speed;
 }
 
-/** The replay speed of a signed number ({@link speedMultiplier}), a fraction as the nearest divisor iRacing takes. */
-export function speedFromMultiplier(multiplier: number): ReplaySpeed {
-  const size = Math.abs(multiplier);
+/** The fastest iRacing plays, and the slowest it divides by. */
+const FASTEST = 16;
 
-  return size > 0 && size < 1
-    ? { speed: Math.sign(multiplier) * Math.round(1 / size), slowMotion: true }
-    : { speed: multiplier, slowMotion: false };
+/**
+ * The replay speed of a signed number ({@link speedMultiplier}), as the nearest
+ * one iRacing has: whole speeds up to 16x, and slow motion down to 1/16x.
+ */
+export function speedFromMultiplier(multiplier: number): ReplaySpeed {
+  if (multiplier === 0) return PAUSED;
+
+  const size = Math.abs(multiplier);
+  const isFraction = size < 1;
+  const steps = Math.min(FASTEST, Math.round(isFraction ? 1 / size : size));
+
+  // 0.9 is nearest to 1x, which is no slow motion.
+  return { speed: Math.sign(multiplier) * steps, slowMotion: isFraction && steps > 1 };
 }
 
 /** Whether two replay speeds are the same speed, whatever shape each was written in. */
