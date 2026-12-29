@@ -10,6 +10,7 @@ import {
   resolveIRatingEstimateOrder,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
+import { driverStanding, type Places } from "@iracedeck/race-model";
 import type { GapToCar, RaceState } from "@iracedeck/sim-contract";
 
 import { numberOrNull } from "./number-or-null.js";
@@ -22,12 +23,6 @@ import {
   resolveIsMultiClass,
   resolveStartingGridSlots,
 } from "./translator.js";
-
-/** One place among all cars, and one in the driver's class. */
-interface Places {
-  readonly overall: number | null;
-  readonly class: number | null;
-}
 
 type Driver = IRatingFieldDriver & { readonly CarClassID?: number };
 
@@ -64,34 +59,18 @@ function gridPlaces(sessionInfo: Record<string, unknown> | null): Places | null 
   return (sessionInfo && resolveStartingGridSlots(sessionInfo)) ?? null;
 }
 
-/**
- * Where the driver stands, by the phase of the session.
- *
- * Before the driver's first lap the grid stands, through the run from the green
- * flag to the line too: the live order is ranked over the cars that have
- * crossed it, and shuffles until the whole field has (#647). `LapCompleted` is
- * -1 until then. Once the driver has finished, only the official result counts,
- * since a car behind them can still pass them on the cool-down lap (#1278). A
- * place that result can't give yet comes from the official standings, never
- * from the live order.
- */
-function standing({ telemetry, sessionInfo, raceFinish }: RaceReadings, live: Places): Places {
-  const official = officialPlaces(telemetry);
-
-  if (resolveSessionType(sessionInfo, telemetry) !== "Race") return official;
-
+/** The official result once the driver has finished, a place at a time. */
+function resultPlaces({ telemetry, sessionInfo, raceFinish }: RaceReadings): Places | null {
   const result = raceFinishResult(raceFinish, telemetry.SessionNum, sessionInfo);
 
-  if (result) {
-    return {
-      overall: placeOrNull(result.position) ?? official.overall,
-      class: placeOrNull(result.classPosition) ?? official.class,
-    };
-  }
+  return result && { overall: placeOrNull(result.position), class: placeOrNull(result.classPosition) };
+}
 
+/** `LapCompleted` is -1 until the driver's first lap of the race. */
+function hasBegunRacing(telemetry: TelemetryData): boolean {
   const isBeforeFirstLap = typeof telemetry.LapCompleted === "number" && telemetry.LapCompleted < 0;
 
-  return isPreGreen(telemetry) || isBeforeFirstLap ? (gridPlaces(sessionInfo) ?? official) : live;
+  return !isPreGreen(telemetry) && !isBeforeFirstLap;
 }
 
 /** The cars entered, without the pace car and spectators. Telemetry's own list keeps cars that have left. */
@@ -150,7 +129,14 @@ export function readRaceState(readings: RaceReadings | null): RaceState {
     overall: placeOrNull(position?.position),
     class: placeOrNull(position?.classPosition),
   };
-  const stands = standing(readings, live);
+  const stands = driverStanding({
+    isRace: resolveSessionType(sessionInfo, telemetry) === "Race",
+    hasBegunRacing: hasBegunRacing(telemetry),
+    grid: gridPlaces(sessionInfo),
+    live,
+    official: officialPlaces(telemetry),
+    result: resultPlaces(readings),
+  });
   const cars = carCounts(drivers, driverInfo?.DriverCarIdx);
 
   return {
