@@ -966,6 +966,9 @@ importers:
 
   packages/iracing-sdk:
     dependencies:
+      '@iracedeck/app-constants':
+        specifier: workspace:*
+        version: link:../app-constants
       '@iracedeck/iracing-native':
         specifier: workspace:*
         version: link:../iracing-native

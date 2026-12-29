@@ -12,6 +12,7 @@
  * templates touch, instead of materialising every driver field and a flatten of
  * all telemetry and the whole session YAML.
  */
+import { formatSessionClock } from "@iracedeck/app-constants";
 import {
   formatScalarLeaf,
   type LeafEntry,
@@ -26,7 +27,7 @@ import { extractQualifyResults } from "./grid-utils.js";
 import { estimateIRatingChanges, type IRatingEstimates, resolveIRatingEstimateOrder } from "./irating-utils.js";
 import { classPositionOrOfficial } from "./position-utils.js";
 import type { SDKController } from "./SDKController.js";
-import { formatSessionClock, resolveLapsRemaining, resolveShownTimeRemainingS } from "./session-limit.js";
+import { resolveLapsRemaining, resolveShownTimeRemainingS } from "./session-limit.js";
 import { findNearestCarOnTrack } from "./track-utils.js";
 import type { SessionInfo, TelemetryData } from "./types.js";
 

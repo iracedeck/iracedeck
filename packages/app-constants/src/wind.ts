@@ -1,31 +1,15 @@
 /**
- * Pure wind-math primitives (issue #947): wind direction relative to the car,
- * compass naming, and speed-unit conversion. Stateless — callers pass raw
- * telemetry values in, formatting and rendering live in the consumer.
+ * Pure wind math, sim-neutral (#947, #2142): the wind relative to the car,
+ * compass names, and speeds in the unit a driver picks.
  *
- * ## iRacing's wind conventions (verified in-sim, 2026-08-09)
- *
- * These were established from static-weather captures rather than inferred
- * from the SDK docs, which only say "Wind direction at start/finish line".
- * Getting any of them wrong produces a display that looks entirely plausible
- * while being backwards, so they are encoded here once and nowhere else:
- *
- * - `WindDir` is a **clockwise compass bearing (rad) of the direction the wind
- *   blows FROM** — the meteorological convention. N = 0, E = π/2, S = π,
- *   W = 3π/2. Verified: wind set to N read exactly `0`, wind set to E read
- *   exactly `1.570796`. It is referenced to true north, NOT to the track, so
- *   `TrackNorthOffset` must never be applied to it.
- * - `YawNorth` is a **clockwise compass bearing (rad) of the car's heading** —
- *   the same rotational sense as `WindDir`, which is what makes subtracting
- *   the two meaningful. Verified: a 90° left turn moved it 51.23° → 320.37°.
- * - `Yaw` is counterclockwise-positive and TRACK-referenced
- *   (`YawNorth = TrackNorthOffset - Yaw`). It must NOT be substituted for
- *   `YawNorth` here: doing so mirrors crosswinds left/right while leaving
- *   head/tail readings correct, so the bug survives casual testing.
- * - `WindVel` is m/s.
+ * A bearing here is degrees clockwise from north. The wind's bearing is where
+ * it blows FROM, the meteorological convention; the car's is where its nose
+ * points. Both turn the same way, which is what makes subtracting them
+ * meaningful. A speed is m/s. Turning a sim's own angles into these is the
+ * sim package's work.
  */
 
-/** Wind speed units offered to the user. `ms` is iRacing's native unit. */
+/** Wind speed units offered to the user. `ms` is the internal unit. */
 export type WindSpeedUnit = "ms" | "kmh" | "mph";
 
 /** Metres per second → kilometres per hour. */
@@ -40,8 +24,6 @@ const WIND_SPEED_UNIT_LABELS: Record<WindSpeedUnit, string> = {
   kmh: "km/h",
   mph: "mph",
 };
-
-const RAD_TO_DEG = 180 / Math.PI;
 
 /**
  * The 16-point compass, indexed clockwise from north. Index maps to a bearing
@@ -80,8 +62,8 @@ export function normalizeSignedDegrees(degrees: number): number {
   return wrapped > 180 ? wrapped - 360 : wrapped;
 }
 
-/** True when a telemetry angle/speed is usable (present and finite). */
-function isUsable(value: number | undefined): value is number {
+/** True when an angle or a speed is a usable reading. */
+function isUsable(value: number | null): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
@@ -95,61 +77,45 @@ function isUsable(value: number | undefined): value is number {
  * - `-90` — the wind pushes the car to its left (blowing in from the right)
  *
  * Derived by taking the wind SOURCE bearing relative to the nose
- * (`windDir - yawNorth`, valid because both are clockwise bearings) and
+ * (valid because both are clockwise bearings) and
  * rotating it by 180° to convert "where it comes from" into "where it pushes".
  *
- * Returns `null` when either input is missing or non-finite — the caller
+ * Returns `null` when either is not available — the caller
  * renders a blank rather than a misleading zero.
  *
- * @param windDirRad `telemetry.WindDir` — clockwise bearing the wind blows from
- * @param yawNorthRad `telemetry.YawNorth` — clockwise bearing of the car's heading
+ * @param windBearing - Degrees clockwise from north the wind blows from
+ * @param heading - Degrees clockwise from north the car's nose points
  */
-export function relativeWindAngleDeg(windDirRad: number | undefined, yawNorthRad: number | undefined): number | null {
-  if (!isUsable(windDirRad) || !isUsable(yawNorthRad)) return null;
+export function relativeWindAngle(windBearing: number | null, heading: number | null): number | null {
+  if (!isUsable(windBearing) || !isUsable(heading)) return null;
 
-  const sourceRelativeDeg = (windDirRad - yawNorthRad) * RAD_TO_DEG;
-
-  return normalizeSignedDegrees(sourceRelativeDeg + 180);
-}
-
-/**
- * The absolute (world) bearing in degrees the wind blows FROM — i.e.
- * `WindDir` converted to degrees and normalized. This is the value the
- * compass name describes, matching how iRacing itself labels wind ("N" for a
- * wind out of the north).
- *
- * Returns `null` when the input is missing or non-finite.
- */
-export function absoluteWindBearingDeg(windDirRad: number | undefined): number | null {
-  if (!isUsable(windDirRad)) return null;
-
-  return normalizeDegrees(windDirRad * RAD_TO_DEG);
+  return normalizeSignedDegrees(windBearing - heading + 180);
 }
 
 /**
  * The 16-point compass name for a bearing in degrees ("N", "ESE", …).
  * Returns `null` for a missing or non-finite bearing.
  */
-export function compassPoint(bearingDeg: number | null): CompassPoint | null {
-  if (bearingDeg === null || !Number.isFinite(bearingDeg)) return null;
+export function compassPoint(bearing: number | null): CompassPoint | null {
+  if (!isUsable(bearing)) return null;
 
-  const index = Math.round(normalizeDegrees(bearingDeg) / 22.5) % COMPASS_POINTS.length;
+  const index = Math.round(normalizeDegrees(bearing) / 22.5) % COMPASS_POINTS.length;
 
   return COMPASS_POINTS[index] ?? null;
 }
 
 /**
- * Converts a wind speed from iRacing's native m/s into the requested unit.
+ * Converts a wind speed from m/s into the requested unit.
  * Returns `null` when the input is missing or non-finite.
  */
-export function convertWindSpeed(windVelMps: number | undefined, unit: WindSpeedUnit): number | null {
-  if (!isUsable(windVelMps)) return null;
+export function convertWindSpeed(speed: number | null, unit: WindSpeedUnit): number | null {
+  if (!isUsable(speed)) return null;
 
-  if (unit === "kmh") return windVelMps * MPS_TO_KMH;
+  if (unit === "kmh") return speed * MPS_TO_KMH;
 
-  if (unit === "mph") return windVelMps * MPS_TO_MPH;
+  if (unit === "mph") return speed * MPS_TO_MPH;
 
-  return windVelMps;
+  return speed;
 }
 
 /** The display suffix for a wind speed unit ("m/s", "km/h", "mph"). */
@@ -169,8 +135,8 @@ export function windSpeedUnitLabel(unit: WindSpeedUnit): string {
  * Returns `null` when the speed is unavailable, so the caller can blank the
  * key rather than print a placeholder number.
  */
-export function formatWindSpeed(windVelMps: number | undefined, unit: WindSpeedUnit): string | null {
-  const converted = convertWindSpeed(windVelMps, unit);
+export function formatWindSpeed(speed: number | null, unit: WindSpeedUnit): string | null {
+  const converted = convertWindSpeed(speed, unit);
 
   if (converted === null) return null;
 
@@ -188,8 +154,8 @@ export function formatWindSpeed(windVelMps: number | undefined, unit: WindSpeedU
  * threshold is unit-dependent: 0.1 m/s is calm in km/h (0.36 → "0 km/h") but
  * not in m/s ("0.1 m/s").
  */
-export function isCalmWind(windVelMps: number | undefined, unit: WindSpeedUnit): boolean {
-  const converted = convertWindSpeed(windVelMps, unit);
+export function isCalmWind(speed: number | null, unit: WindSpeedUnit): boolean {
+  const converted = convertWindSpeed(speed, unit);
 
   if (converted === null) return false;
 

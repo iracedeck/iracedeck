@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  absoluteWindBearingDeg,
   COMPASS_POINTS,
   compassPoint,
   convertWindSpeed,
@@ -9,15 +8,14 @@ import {
   isCalmWind,
   normalizeDegrees,
   normalizeSignedDegrees,
-  relativeWindAngleDeg,
+  relativeWindAngle,
   windSpeedUnitLabel,
-} from "./wind-utils.js";
+} from "./wind.js";
 
-/** Bearings (rad) the in-sim captures confirmed for issue #947. */
 const NORTH = 0;
-const EAST = Math.PI / 2;
-const SOUTH = Math.PI;
-const WEST = (3 * Math.PI) / 2;
+const EAST = 90;
+const SOUTH = 180;
+const WEST = 270;
 
 describe("normalizeDegrees", () => {
   it.each([
@@ -45,44 +43,42 @@ describe("normalizeSignedDegrees", () => {
   });
 });
 
-describe("relativeWindAngleDeg", () => {
+describe("relativeWindAngle", () => {
   // The core contract: the returned angle is where the wind PUSHES the car,
-  // not where it comes from. Car pointing north (yawNorth = 0) throughout.
+  // not where it comes from. Car pointing north (heading 0) throughout.
   it("returns ±180 for a headwind (wind from dead ahead)", () => {
-    expect(Math.abs(relativeWindAngleDeg(NORTH, NORTH)!)).toBeCloseTo(180, 6);
+    expect(Math.abs(relativeWindAngle(NORTH, NORTH)!)).toBeCloseTo(180, 6);
   });
 
   it("returns 0 for a tailwind (wind from directly behind)", () => {
-    expect(relativeWindAngleDeg(SOUTH, NORTH)).toBeCloseTo(0, 6);
+    expect(relativeWindAngle(SOUTH, NORTH)).toBeCloseTo(0, 6);
   });
 
   it("returns -90 when the wind comes from the right and pushes the car left", () => {
-    expect(relativeWindAngleDeg(EAST, NORTH)).toBeCloseTo(-90, 6);
+    expect(relativeWindAngle(EAST, NORTH)).toBeCloseTo(-90, 6);
   });
 
   it("returns +90 when the wind comes from the left and pushes the car right", () => {
-    expect(relativeWindAngleDeg(WEST, NORTH)).toBeCloseTo(90, 6);
+    expect(relativeWindAngle(WEST, NORTH)).toBeCloseTo(90, 6);
   });
 
   it("rotates with the car: the same wind reads as a tailwind when the car turns to face away", () => {
     // Wind from the north; car also pointing north = headwind.
-    expect(Math.abs(relativeWindAngleDeg(NORTH, NORTH)!)).toBeCloseTo(180, 6);
+    expect(Math.abs(relativeWindAngle(NORTH, NORTH)!)).toBeCloseTo(180, 6);
     // Car now points south — the same north wind is a tailwind.
-    expect(relativeWindAngleDeg(NORTH, SOUTH)).toBeCloseTo(0, 6);
+    expect(relativeWindAngle(NORTH, SOUTH)).toBeCloseTo(0, 6);
   });
 
   it("matches the live capture: car at bearing 51.23°, wind out of the north", () => {
     // local/telemetry-snapshot-20260809-183833-781.json — the wind source sits
     // 51° off the nose to the left, so the wind is mostly head-on while
     // pushing the car right (between +90 and +180).
-    const yawNorth = 0.894069;
-
-    expect(relativeWindAngleDeg(NORTH, yawNorth)).toBeCloseTo(128.77, 1);
+    expect(relativeWindAngle(NORTH, 51.23)).toBeCloseTo(128.77, 1);
   });
 
   it("stays within (-180, 180] across a full sweep of wind bearings", () => {
     for (let deg = 0; deg < 360; deg += 7) {
-      const value = relativeWindAngleDeg((deg * Math.PI) / 180, 0.5)!;
+      const value = relativeWindAngle(deg, 28.6)!;
 
       expect(value).toBeGreaterThan(-180.000001);
       expect(value).toBeLessThanOrEqual(180.000001);
@@ -90,35 +86,13 @@ describe("relativeWindAngleDeg", () => {
   });
 
   it.each([
-    ["windDir missing", undefined, NORTH],
-    ["yawNorth missing", NORTH, undefined],
-    ["both missing", undefined, undefined],
-    ["windDir not finite", Number.NaN, NORTH],
-    ["yawNorth not finite", NORTH, Number.POSITIVE_INFINITY],
-  ])("returns null when %s", (_label, windDir, yawNorth) => {
-    expect(relativeWindAngleDeg(windDir, yawNorth)).toBeNull();
-  });
-});
-
-describe("absoluteWindBearingDeg", () => {
-  it.each([
-    ["north", NORTH, 0],
-    ["east", EAST, 90],
-    ["south", SOUTH, 180],
-    ["west", WEST, 270],
-  ])("converts %s to degrees", (_label, rad, expected) => {
-    expect(absoluteWindBearingDeg(rad)).toBeCloseTo(expected, 6);
-  });
-
-  it("normalizes a bearing past a full turn", () => {
-    expect(absoluteWindBearingDeg(2 * Math.PI + EAST)).toBeCloseTo(90, 6);
-  });
-
-  it.each([
-    ["missing", undefined],
-    ["not finite", Number.NaN],
-  ])("returns null when the bearing is %s", (_label, input) => {
-    expect(absoluteWindBearingDeg(input)).toBeNull();
+    ["the wind is missing", null, NORTH],
+    ["the heading is missing", NORTH, null],
+    ["both are missing", null, null],
+    ["the wind is not finite", Number.NaN, NORTH],
+    ["the heading is not finite", NORTH, Number.POSITIVE_INFINITY],
+  ])("returns null when %s", (_label, bearing, heading) => {
+    expect(relativeWindAngle(bearing, heading)).toBeNull();
   });
 });
 
@@ -179,7 +153,7 @@ describe("convertWindSpeed", () => {
   });
 
   it.each([
-    ["missing", undefined],
+    ["missing", null],
     ["not finite", Number.NaN],
   ])("returns null when the speed is %s", (_label, input) => {
     expect(convertWindSpeed(input, "kmh")).toBeNull();
@@ -214,7 +188,7 @@ describe("formatWindSpeed", () => {
   });
 
   it.each([
-    ["missing", undefined],
+    ["missing", null],
     ["not finite", Number.NaN],
   ])("returns null when the speed is %s", (_label, input) => {
     expect(formatWindSpeed(input, "kmh")).toBeNull();
@@ -245,7 +219,7 @@ describe("isCalmWind", () => {
   });
 
   it.each([
-    ["missing", undefined],
+    ["missing", null],
     ["not finite", Number.NaN],
   ])("is not calm when the speed is %s (unknown, not zero)", (_label, input) => {
     expect(isCalmWind(input, "kmh")).toBe(false);
