@@ -35,9 +35,9 @@ When asked about telemetry variables:
 The canonical user-facing list of template variables (for Telemetry Display and Chat > Send Message) is at:
 `packages/website/src/content/docs/docs/features/template-variables.md`
 
-This is the **source of truth** for which variables are available in Mustache templates. When adding or modifying template variable support, update this file in the same change.
+This is the **source of truth** for which variables are available in Mustache templates. When adding or modifying template variable support, update this file in the same change. Its tables of `ird` names are generated from `packages/sim-contract/src/state-fields.ts` (`pnpm generate:template-variables`), and examples use an `ird` name where one exists (#2147).
 
-Templates also support `{{= expression }}` evaluation (arithmetic, comparisons, ternary, `round`/`floor`/`ceil`/`abs`/`min`/`max`, and `empty(path)` — the one construct a missing variable does not blank, #1348), computed on raw full-precision values rather than the display-formatted strings plain placeholders show (#192). The evaluator lives in `packages/template-engine/src/expression-evaluator.ts`; the user-facing syntax is documented in the website template-variables page above, which stays the canonical source.
+Templates also support `{{= expression }}` evaluation (arithmetic, comparisons, ternary, `round`/`floor`/`ceil`/`abs`/`min`/`max`, and `empty(path)` — the one construct a missing variable does not blank, #1348), computed on raw full-precision values rather than the display-formatted strings plain placeholders show (#192); an `ird` name's raw value is also in a fixed unit, whatever the driver's. The evaluator lives in `packages/template-engine/src/expression-evaluator.ts`; the user-facing syntax is documented in the website template-variables page above, which stays the canonical source.
 
 ## Length Values
 

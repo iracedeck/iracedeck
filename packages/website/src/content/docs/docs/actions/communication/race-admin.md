@@ -573,7 +573,7 @@ Every mode that accepts a `<driver>` parameter shares a single targeting setting
 Every `[message]` parameter supports [template variables](/docs/features/template-variables/), so you can include live telemetry or session data in the messages you send. Examples:
 
 ```text
-!advance Race starting in {{session.time_remaining}}
+!advance Race starting in {{ird.session.timeRemaining}}
 !yellow Caution for incident on lap {{self.lap}}
 /all Welcome to {{track.short_name}}!
 ```
