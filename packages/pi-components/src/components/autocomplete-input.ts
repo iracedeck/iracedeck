@@ -425,6 +425,7 @@ class AutocompleteInput extends HTMLElement {
     }
 
     this.render();
+    this.panel!.scrollTop = 0;
     this.highlightInitial();
   }
 
@@ -571,19 +572,18 @@ class AutocompleteInput extends HTMLElement {
   private highlightInitial(): void {
     if (!this.isPickOnly || this.rows.length === 0) return;
 
-    if (foldForSearch(this.query) === "") {
-      this.highlightValue(this.picked);
+    const index =
+      foldForSearch(this.query) === ""
+        ? this.rows.findIndex((row) => row.item.value === this.picked)
+        : bestMatchIndex(
+            this.rows.map((row) => row.item),
+            this.query,
+          );
 
-      return;
-    }
+    if (index === -1) return;
 
-    this.highlight(
-      bestMatchIndex(
-        this.rows.map((row) => row.item),
-        this.query,
-      ),
-      true,
-    );
+    this.highlight(index, false);
+    this.centerRow(this.rows[index].el);
   }
 
   private highlightValue(value: string): boolean {
@@ -640,6 +640,13 @@ class AutocompleteInput extends HTMLElement {
 
     if (first.offsetTop < panel.scrollTop) panel.scrollTop = first.offsetTop;
     else if (bottom > panel.scrollTop + panel.clientHeight) panel.scrollTop = bottom - panel.clientHeight;
+  }
+
+  /** Shows what is on both sides of the row a list starts at: its neighbors are the likely next choice. */
+  private centerRow(row: HTMLElement): void {
+    const panel = this.panel!;
+
+    panel.scrollTop = row.offsetTop - (panel.clientHeight - row.offsetHeight) / 2;
   }
 
   // --- Position ---
