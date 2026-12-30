@@ -108,6 +108,7 @@ The first review of a PR is always asked for, a `no-coderabbit` PR aside (next s
 3. The fix is at most 100 lines, added plus removed, over all files and all rounds since that review, with no binary file. A rebase or a merge of `master` does not count, unless it conflicted.
 4. The CodeRabbit CLI found nothing at this head.
 5. The fix judge called it simple at this head.
+6. CodeRabbit doesn't have the last word in any review thread, resolved or not, or the fix judge read that reply (#2237). A reply that says "Review thread resolved" doesn't count.
 
 The list, whose PRs get a review after every fix:
 
@@ -117,15 +118,16 @@ The list, whose PRs get a review after every fix:
 - `packages/settings/src/settings-store.ts`, `packages/settings/src/global-settings-migrations.ts`
 - `packages/persisted-file/src/**`, `packages/shared-file-store/src/**`
 
-In this order: fix or decline every finding and answer its thread, commit, push, run `node scripts/fix-evidence.mjs <pr>` from the tree (it runs the CLI and records the result as a `CodeRabbit CLI` comment on the PR; it strikes out the earlier result at that head, and an edited comment does not count), let the fix judge read the fix and record its answer with `node scripts/fix-evidence.mjs judge <pr> simple|not-simple "<reason>"`, then comment `@coderabbitai approve`. The approval comes last because it makes the `Merge gate` check judge the PR again. Findings of that CLI run are handled like any others and the round starts over; where they are all declined, or any condition fails, ask `@coderabbitai review` instead. An approval by command on a head CodeRabbit has not read counts for nothing else, so never ask for one to get around a review.
+In this order: fix or decline every finding and answer its thread, commit, push, run `node scripts/fix-evidence.mjs <pr>` from the tree (it runs the CLI and records the result as a `CodeRabbit CLI` comment on the PR; it strikes out the earlier result at that head, and an edited comment does not count), let the fix judge read the fix and record its answer with `node scripts/fix-evidence.mjs judge <pr> simple|not-simple "<reason>"`, then comment `@coderabbitai approve`. Give CodeRabbit time to answer your replies before the script runs: it usually takes a minute or two. The script stops at each reply with which it has the last word and prints its number and link. Fix what the reply shows is still open. One that only repeats that a declined finding isn't addressed needs no answer, since CodeRabbit answers that too: give it to the fix judge, and add its number to the end of both commands. The gate refuses a reply that comes later, so then record the judge's answer again once it has read it. The approval comes last because it makes the `Merge gate` check judge the PR again. Findings of that CLI run are handled like any others and the round starts over; where they are all declined, or any condition fails, ask `@coderabbitai review` instead. An approval by command on a head CodeRabbit has not read counts for nothing else, so never ask for one to get around a review.
 
-**The fix judge** is a fresh read-only agent on `opus`: not the author, and not the judge of declined findings. Its brief is the worktree path, the range of the fix, the findings it answers, and these three questions:
+**The fix judge** is a fresh read-only agent on `opus`: not the author, and not the judge of declined findings. Its brief is the worktree path, the range of the fix, the findings it answers, the replies with which CodeRabbit has the last word, and these four questions:
 
 1. Does the fix change state, timing or the order of events?
 2. Does it change stored data, or something other packages use?
 3. Does it do more than fix the findings?
+4. Does one of the replies show that part of a finding is still open, without a declined-findings judge having upheld leaving it?
 
-Three times no is `simple`. A yes, or a doubt, is `not-simple`, and the PR gets a review. It answers with the word and one line of reason, which the author records as given.
+Four times no is `simple`. A yes, or a doubt, is `not-simple`, and the PR gets a review; for a yes to the fourth alone, fix that part and start the round over. It answers with the word and one line of reason, which the author records as given.
 
 The list is `always-review-paths.mjs`, held to this section by its test. Why these five: `docs/superpowers/specs/2026-12-29-issue-2213-skip-second-review.md`.
 

@@ -141,6 +141,18 @@ export function readEvidence(body) {
   if (!Object.hasOwn(WANTED, context ?? "") || !body.startsWith(evidenceComment(context, head, said))) return undefined;
   return { context, head, said };
 }
+/** What the fix judge's result ends in where CodeRabbit had the last word in a review thread: the ids of the replies it read (#2237). */
+export const readReplies = (ids) => (ids.length ? ` (replies read: ${ids.join(", ")})` : "");
+/** The ids {@link readReplies} wrote at the end of `said`. */
+const repliesRead = (said) =>
+  (/ \(replies read: (\d+(?:, \d+)*)\)$/.exec(said ?? "")?.[1] ?? "").split(", ").map(Number);
+/** How CodeRabbit ends a reply that withdraws its finding or takes it as fixed. */
+const SETTLED =
+  /\n\nReview thread resolved\.\s+<sub><i>You are interacting with an AI system\.<\/i><\/sub>\s+<!-- This is an auto-generated reply by CodeRabbit -->\s*$/;
+/** Whether a review comment, as REST gives it, is CodeRabbit's. */
+export const isCodeRabbits = (comment) => CODERABBIT.test(comment.user?.login ?? "");
+/** Whether CodeRabbit's `comment` leaves nothing open in its thread. */
+export const isSettled = (comment) => SETTLED.test(comment.body ?? "");
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
 /** What this gate never waits for, nor takes for a check that ran: it judges the same itself, and a job that failed once stays red beside a later pass. */
@@ -673,7 +685,8 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
  * Why the fix after the reviewed commit needs a CodeRabbit review of its own,
  * or `null` where an approval by command is enough (#2213): the PR changes no
  * file on the always-reviewed list, the fix is small, the CodeRabbit CLI found
- * nothing at this head and the fix judge called it simple. A read that fails is
+ * nothing at this head, the fix judge called it simple, and it read each reply
+ * with which CodeRabbit has the last word in a thread (#2237). A read that fails is
  * a no. That the review's findings were fixed or declined through the judge is
  * the author's duty.
  */
@@ -699,12 +712,19 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
       ? null
       : `the \`${context}\` comment for the head says "${said}"`;
   };
-  return (
+  const lacking =
     lacks(
       LOCAL_REVIEW,
       `run \`node scripts/fix-evidence.mjs ${pr.number}\`, \`master\`'s copy where the branch has one from before #2220`,
-    ) ?? lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix")
-  );
+    ) ?? lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix");
+  if (lacking) return lacking;
+  const open = ctx.openReplies?.(repoOfUrl(pr.url), pr.number, dir);
+  if (!open) return "CodeRabbit's replies in the review threads could not be read";
+  const read = repliesRead(ctx.fixEvidence(repoOfUrl(pr.url), pr.number, head, FIX_JUDGE, dir));
+  const unread = open.filter(({ id }) => !read.includes(id));
+  return unread.length
+    ? `CodeRabbit has the last word in ${unread.length} review thread(s): ${unread.map(({ url }) => url).join(", ")} — fix what is still open, answer it, or let the fix judge read it and record its answer with the reply's number, then ask \`@coderabbitai approve\` again`
+    : null;
 }
 
 /**

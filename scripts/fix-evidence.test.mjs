@@ -63,6 +63,7 @@ async function record({
   edited = { ok: true },
   permission = "admin",
   beside = {},
+  open = [],
 } = {}) {
   const posts = [];
   const ranges = [];
@@ -106,6 +107,7 @@ async function record({
       }
       return { out: JSON.stringify({ id }), err: "refused", ...posted };
     },
+    openReplies: () => open,
     recorded: (...args) => evidenceComments(reader(comments, permission), "o/r", ...args),
     edit: (id, body) => {
       if (edited.ok) Object.assign(comments[id], { body, updated_at: "later" });
@@ -229,5 +231,25 @@ describe("fixEvidence", () => {
   it("does not report a result the gate will pass over", async () => {
     expect(await record({ permission: "read" })).toMatchObject({ code: 2, ranges: [expect.anything()] });
     expect(await record({ beside: { own: { updated_at: "later" } } })).toMatchObject({ code: 2 });
+  });
+
+  it("stops at a reply of CodeRabbit's until its number is given, and the judge's record names it (#2237)", async () => {
+    const open = [
+      { id: 11, url: "u11" },
+      { id: 12, url: "u12" },
+    ];
+    const nothing = { code: 2, posts: [], ranges: [] };
+    const judge = ["judge", "7", "simple", "one word"];
+    expect(await record({ open })).toEqual(nothing);
+    expect(await record({ open, argv: ["7", "11"] })).toEqual(nothing);
+    expect(await record({ open, argv: [...judge, "12"] })).toEqual(nothing);
+    expect(await record({ open: null })).toEqual(nothing);
+    expect(await record({ open, argv: ["7", "x"] })).toEqual(nothing);
+    expect(await record({ open, argv: ["7", "12", "11"] })).toMatchObject({ code: 0 });
+    // One that is settled by now is not named.
+    expect((await record({ open, argv: [...judge, "11", "12", "13"] })).posts).toEqual([
+      comment("simple: one word (replies read: 11, 12)", "Fix judge"),
+    ]);
+    expect((await record({ argv: judge })).posts).toEqual([comment("simple: one word", "Fix judge")]);
   });
 });

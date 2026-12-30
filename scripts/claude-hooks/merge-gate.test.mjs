@@ -1050,6 +1050,7 @@ describe("gh pr merge", () => {
           prChangedFiles: () => ({ ok: true, files: ["packages/logger/src/index.ts"], commits: [], blobs: {} }),
           fixSize: () => small,
           fixEvidence: says(),
+          openReplies: () => [],
           ...facts,
         };
       };
@@ -1161,8 +1162,30 @@ describe("gh pr merge", () => {
           { fixEvidence: says({ "Fix judge": "not-simple: timing" }) },
           /says "not-simple: t/,
         ],
+        [
+          "a reply of CodeRabbit's the judge has not read",
+          {
+            fixEvidence: says({ "Fix judge": "simple: x (replies read: 11, 12)" }),
+            openReplies: () => [
+              { id: 12, url: "u12" },
+              { id: 1, url: "u1" },
+            ],
+          },
+          /the last word in 1 review thread\(s\): u1 —/,
+        ],
+        [
+          "a reply, where the judge names none",
+          { openReplies: () => [{ id: 11, url: "u11" }] },
+          /the last word in 1 review thread\(s\): u11 —/,
+        ],
+        ["unread replies", { openReplies: () => undefined }, /replies in the review threads could not be read/],
         ["a base moved under the PR", { baseChangedSince: () => true }, /retargeted or force-pushed/],
       ])("is not enough with %s", (_, over, why) => expect(deny(merge, smallFix(over))).toMatch(why));
+
+      it("is enough where the judge read each reply of CodeRabbit's (#2237)", () => {
+        const fixEvidence = says({ "Fix judge": "simple: x (replies read: 11, 12)" });
+        passes(merge, smallFix({ fixEvidence, openReplies: () => [{ id: 11, url: "u11" }] }));
+      });
 
       it("is not enough at an older head, whatever the evidence", () => {
         const pr = () => prWith({ ...FOUND, commit: { oid: reviewed } }, { ...APPROVE, commit: { oid: S } });

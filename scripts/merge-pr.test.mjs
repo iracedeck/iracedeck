@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { baseMovedSince, fixEvidence, headReviewed, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, fixEvidence, headReviewed, openReplies, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { evidenceComment, testRunName } from "./claude-hooks/merge-gate.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
@@ -114,6 +114,56 @@ describe("merge-pr", () => {
       expect(await of(status({ description: `Has the review its merge needs: ${description}` }))).toMatchObject({
         code: 1,
       });
+  });
+
+  describe("the threads where CodeRabbit has the last word (#2237)", () => {
+    const FOOTER =
+      "<sub><i>You are interacting with an AI system.</i></sub>\n\n<!-- This is an auto-generated reply by CodeRabbit -->";
+    const SETTLED = `Thanks.\n\nReview thread resolved.\n\n${FOOTER}`;
+    const at = (id, login, { on, body = `Half of it is open.\n\n${FOOTER}` } = {}) => ({
+      id,
+      in_reply_to_id: on,
+      user: login && { login },
+      body,
+      html_url: `u${id}`,
+    });
+    const bot = "coderabbitai[bot]";
+    const of = (comments, permissions = { niklam: "admin", someone: "read" }) =>
+      openReplies(
+        (path) => {
+          if (path.includes("/pulls/7/comments?")) return comments;
+          const permission = permissions[/\/collaborators\/([^/]+)\/permission$/.exec(path)[1]];
+          return permission && { permission };
+        },
+        REPO,
+        7,
+      );
+
+    it("are those with no answer after its newest comment, by someone who may push", () => {
+      const thread = [at(1, bot), at(2, "niklam", { on: 1 }), at(5, bot, { on: 1 })];
+      // Another thread in between, answered.
+      const other = [at(3, bot), at(4, "niklam", { on: 3 })];
+      expect(of([...thread, ...other])).toEqual([{ id: 5, url: "u5" }]);
+      expect(of([...thread, at(6, "someone", { on: 1 }), at(7, null, { on: 1 })])).toEqual([{ id: 5, url: "u5" }]);
+      expect(of([...thread, at(6, "niklam", { on: 1 })])).toEqual([]);
+      expect(of([at(1, bot)])).toEqual([{ id: 1, url: "u1" }]);
+      expect(of([at(1, "niklam"), at(2, "someone", { on: 1 })])).toEqual([]);
+      expect(of([])).toEqual([]);
+    });
+
+    it("leave out a reply that settles the finding, and only one that ends so", () => {
+      const ends = (body) => of([at(1, bot), at(2, "niklam", { on: 1 }), at(3, bot, { on: 1, body })]);
+      expect(ends(SETTLED)).toEqual([]);
+      expect(ends(`> Review thread resolved.\n\nNot yet.\n\n${FOOTER}`)).toHaveLength(1);
+      expect(ends(`${SETTLED}\n\nBut one part is open.`)).toHaveLength(1);
+      // An older one settles nothing said since.
+      expect(of([at(1, bot, { body: SETTLED }), at(2, bot, { on: 1 })])).toHaveLength(1);
+    });
+
+    it("are unread where the comments or a permission are", () => {
+      expect(of(undefined)).toBeUndefined();
+      expect(of([at(1, bot), at(2, "gone", { on: 1 })])).toBeUndefined();
+    });
   });
 
   describe("the evidence for a small fix, in the PR's comments (#2220)", () => {

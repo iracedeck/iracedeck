@@ -8,7 +8,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
-import { MERGE_GATE_CHECK, readEvidence, reviewDecision, reviewedText } from "./merge-gate.mjs";
+import {
+  isCodeRabbits,
+  isSettled,
+  MERGE_GATE_CHECK,
+  readEvidence,
+  reviewDecision,
+  reviewedText,
+} from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -171,15 +178,43 @@ export function evidenceComments(read, repo, number, head, context) {
     if (evidence?.context !== context || evidence.head !== head || !user?.login) return [];
     return [{ id, said: evidence.said, edited: created_at !== updated_at, login: user.login }];
   });
-  const mayPush = new Map();
-  for (const { login } of found) {
-    if (mayPush.has(login)) continue;
+  const writers = whoMayPush(read, repo, found);
+  // GitHub lists them oldest first.
+  return writers && found.filter(({ login }) => writers.has(login)).toReversed();
+}
+
+/** The logins among `people`, each `{ login }`, who may push to the repository, or `undefined` where one could not be read. */
+function whoMayPush(read, repo, people) {
+  const writers = new Set();
+  for (const login of new Set(people.map((p) => p.login))) {
     const permission = read(`repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`)?.permission;
     if (!permission) return undefined;
-    mayPush.set(login, WRITERS.has(permission));
+    if (WRITERS.has(permission)) writers.add(login);
   }
-  // GitHub lists them oldest first.
-  return found.filter(({ login }) => mayPush.get(login)).toReversed();
+  return writers;
+}
+
+/**
+ * The comments with which CodeRabbit has the last word in a review thread of
+ * the PR (#2237), each `{ id, url }`, or `undefined` where they could not be
+ * read. Resolved threads too, since we resolve a thread before CodeRabbit
+ * answers. A reply that settles the finding is left out, and an answer counts
+ * only from someone who may push, as anyone may comment.
+ */
+export function openReplies(read, repo, number) {
+  const comments = allPages(read, `repos/${repo}/pulls/${number}/comments`);
+  if (!comments) return undefined;
+  const threads = Map.groupBy(comments, (c) => c.in_reply_to_id ?? c.id);
+  const open = [];
+  for (const thread of threads.values()) {
+    const last = thread.filter(isCodeRabbits).reduce((a, b) => (b.id > (a?.id ?? 0) ? b : a), undefined);
+    if (!last || isSettled(last)) continue;
+    const answers = thread.filter((c) => c.id > last.id && c.user?.login).map((c) => c.user);
+    const writers = whoMayPush(read, repo, answers);
+    if (!writers) return undefined;
+    if (!writers.size) open.push({ id: last.id, url: last.html_url });
+  }
+  return open;
 }
 
 /**
