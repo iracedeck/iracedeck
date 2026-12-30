@@ -11,6 +11,7 @@ import { CarLeftRight, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it, vi } from "vitest";
 
 import { useHeardRig } from "./heard-rig.test-util.js";
+import { SCENARIO_SHORTCUTS } from "./scenario-shortcuts.js";
 
 const CLEAR = "spotter/clear";
 
@@ -50,5 +51,13 @@ describe("what the spotter is heard to say when the sim disconnects (issue #1890
     vi.advanceTimersByTime(10_000);
 
     expect(heard()).toContain(CLEAR);
+  });
+
+  it("every Radar button asks for a connected mock SDK, since the spotter is silent without one", () => {
+    const radar = SCENARIO_SHORTCUTS.filter((shortcut) => shortcut.category === "Radar");
+
+    expect(radar.length).toBeGreaterThan(0);
+
+    for (const { id, requires } of radar) expect(requires, id).toEqual(["sdk-connected"]);
   });
 });
