@@ -8,7 +8,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
-import { MERGE_GATE_CHECK, reviewDecision, reviewedText } from "./merge-gate.mjs";
+import { evidencePr, MERGE_GATE_CHECK, reviewDecision, reviewedText } from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -123,20 +123,22 @@ export function baseMovedSince(read, repo, number, since) {
   return Array.isArray(pushes) ? pushes.some((p) => after(p?.timestamp)) : undefined;
 }
 
-/** The newest commit status named `context` on `head`, `null` where there is none and `undefined` where it could not be read. */
-function newestStatus(read, repo, head, context) {
+/** The newest commit status named `context` on `head` that `counts`, `null` where there is none and `undefined` where it could not be read. */
+function newestStatus(read, repo, head, context, counts = () => true) {
   // GitHub lists them newest first.
   const statuses = allPages(read, `repos/${repo}/commits/${head}/statuses`);
-  return statuses && (statuses.find((s) => s?.context === context) ?? null);
+  return statuses && (statuses.find((s) => s?.context === context && counts(s)) ?? null);
 }
 
 /**
- * What the newest status named `context` on `head` says (#2213), as
- * `scripts/fix-evidence.mjs` wrote it: its description, `null` where there is
- * none or its run did not finish, `undefined` where it could not be read.
+ * What the newest status named `context` on `head` says of PR `number`
+ * (#2213), as `scripts/fix-evidence.mjs` wrote it: its description, `null`
+ * where there is none or its run did not finish, `undefined` where it could
+ * not be read. One about another PR with the same head is passed over; one
+ * that names no PR is not, so it hides an older one.
  */
-export function fixEvidence(read, repo, head, context) {
-  const status = newestStatus(read, repo, head, context);
+export function fixEvidence(read, repo, head, context, number) {
+  const status = newestStatus(read, repo, head, context, (s) => (evidencePr(s.description) ?? number) === number);
   return status && (status.state === "success" ? String(status.description ?? "") : null);
 }
 

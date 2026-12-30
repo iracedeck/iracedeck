@@ -1034,12 +1034,13 @@ describe("gh pr merge", () => {
         binary: [],
         conflicted: [],
       };
-      const says = (over) => (_repo, _head, context) =>
-        ({
+      const says = (over) => (_repo, _head, context, number) =>
+        number === 7 &&
+        {
           "CodeRabbit CLI": "0 findings in #7: the fix since 222222222",
           "Fix judge": "simple in #7: one text",
           ...over,
-        })[context];
+        }[context];
       /** A small fix with every condition met; `over` breaks one. */
       const smallFix = (over = {}) => {
         const { read = covering(reviewed), replay = { ok: true, followUp: 1 }, pr = byCommand, ...facts } = over;

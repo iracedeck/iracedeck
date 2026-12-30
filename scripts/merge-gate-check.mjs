@@ -188,7 +188,7 @@ function realDeps() {
     gate: {
       replayRebase,
       fixSize,
-      fixEvidence: (repo, head, context) => fixEvidence(read, repo, head, context),
+      fixEvidence: (repo, head, context, number) => fixEvidence(read, repo, head, context, number),
       prChangedFiles,
       baseChangedSince: (n, since, dir) => baseChangedSince(n, since, dir, home),
       prComments: (n, dir) => prComments(n, dir, home),

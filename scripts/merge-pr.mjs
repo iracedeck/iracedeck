@@ -128,7 +128,7 @@ function realDeps() {
       testRuns: pullRequestTestRuns,
       baseChangedSince: (number, since) => baseMovedSince(read, HOME_REPO, number, since),
       fixSize,
-      fixEvidence: (repo, head, context) => fixEvidence(read, repo, head, context),
+      fixEvidence: (repo, head, context, number) => fixEvidence(read, repo, head, context, number),
       headReviewed: (repo, pr) => headReviewed(read, repo, pr),
     },
   };

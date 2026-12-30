@@ -118,11 +118,26 @@ describe("merge-pr", () => {
 
   it("reads the newest local review, and none from a run that did not pass or an unreadable list", () => {
     const cli = (description, state = "success") => ({ context: "CodeRabbit CLI", state, description });
-    const of = (page) => fixEvidence(() => page, REPO, HEAD, "CodeRabbit CLI");
+    const of = (page) => fixEvidence(() => page, REPO, HEAD, "CodeRabbit CLI", 7);
     expect(of([{ context: "x" }, cli("0 findings"), cli("3 findings")])).toBe("0 findings");
     expect(of([cli("0 findings", "failure")])).toBeNull();
     expect(of([])).toBeNull();
     expect(of(undefined)).toBeUndefined();
+  });
+
+  it("reads each PR's own evidence where two share a head", () => {
+    const cli = (description, state = "success") => ({ context: "CodeRabbit CLI", state, description });
+    const of = (number, ...page) => fixEvidence(() => page, REPO, HEAD, "CodeRabbit CLI", number);
+    const both = [cli("0 findings in #8: the fix"), cli("0 findings in #7: the fix")];
+    expect(of(7, ...both)).toBe("0 findings in #7: the fix");
+    expect(of(8, ...both)).toBe("0 findings in #8: the fix");
+    // #77 is not #7, and a PR's own newer result replaces its older one.
+    expect(of(7, cli("0 findings in #77: the fix"))).toBeNull();
+    expect(of(7, both[0], cli("2 findings in #7: the fix"), both[1])).toBe("2 findings in #7: the fix");
+    expect(of(7, cli("not-simple in #7: see simple in #8"), both[1])).toBe("not-simple in #7: see simple in #8");
+    expect(of(7, cli("0 findings in #7: the fix", "failure"), both[1])).toBeNull();
+    // One that names no PR could be about either.
+    expect(of(7, cli("no result"), both[1])).toBe("no result");
   });
 
   it("names no Roadmap move and no CI run after a spec pull request (#2011)", async () => {

@@ -150,7 +150,7 @@ if (typeof command === "string" && command.trim()) {
     replayRebase: memo(replayRebase),
     // How big an approved but unread fix is, and what the local review found there (#2213).
     fixSize: memo(fixSize),
-    fixEvidence: memo((repo, head, context, dir) => fixEvidence(ghReader(dir), repo, head, context)),
+    fixEvidence: memo((repo, head, context, number, dir) => fixEvidence(ghReader(dir), repo, head, context, number)),
     prChangedFiles: memo(prChangedFiles),
     // The status checks the base branch's rules require, which a qualifying
     // `--admin` merge must show green (#1648), read of the confirmed repository.

@@ -128,6 +128,9 @@ export const reviewedText = (prs) =>
 const WANTED = { [LOCAL_REVIEW]: "0 findings", [FIX_JUDGE]: "simple" };
 /** How `result` is recorded of PR `number`: another PR with the same head may have more to review. */
 export const evidenceText = (result, number) => `${result} in #${number}`;
+/** The number of the PR a description starting with {@link evidenceText} is about, or `undefined`. */
+export const evidencePr = (description) =>
+  Number(/^(?:\d+ findings|(?:not-)?simple) in #(\d+)(?=:|$)/.exec(description ?? "")?.[1]) || undefined;
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
 /** What this gate never waits for, nor takes for a check that ran: it judges the same itself, and a job that failed once stays red beside a later pass. */
@@ -677,7 +680,7 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
   if (fix.lines > SMALL_FIX_LINES) return `the fix is ${fix.lines} lines, more than ${SMALL_FIX_LINES}`;
   /** Why the newest `context` status does not speak for the fix, or `null`. */
   const lacks = (context, how) => {
-    const said = ctx.fixEvidence?.(repoOfUrl(pr.url), head, context, dir);
+    const said = ctx.fixEvidence?.(repoOfUrl(pr.url), head, context, pr.number, dir);
     if (said === undefined) return `the \`${context}\` status on the head could not be read`;
     if (said === null) return `the head has no \`${context}\` status: ${how}, then ask \`@coderabbitai approve\` again`;
     const wanted = evidenceText(WANTED[context], pr.number);
