@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
+import { describePressThreshold } from "../../shared/dial-press-threshold.test-support.js";
 import { describePressShapes } from "../../shared/press-shape.test-support.js";
 import { registerReplayBusySurface, type ReplayBusyLook } from "../../shared/replay-busy-indicator.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
@@ -1413,6 +1414,29 @@ describe("ReplayMarkersDialSurface", () => {
       expect(lastBox(ctx)).toContain(">DELETE 2 / 2</text>");
       expect(lastBox(ctx)).toContain("data-pending-bar");
       expect(storeMarkers.deleteNearest).not.toHaveBeenCalled();
+    });
+
+    describe("the threshold is read once, at the press", () => {
+      let surface: ReplayMarkersDialSurface;
+      let ctx: ReturnType<typeof dialContext>;
+
+      describePressThreshold({
+        setThresholdMs: (ms) => {
+          mocks.thresholdMs.value = ms;
+        },
+        press: async () => {
+          setMarkers([1_000, 5_000]);
+          env.telemetry = replayAt(5_300);
+          surface = makeSurface();
+          ctx = dialContext("hp-mid-hold");
+          const d = dial({ pressAction: "none" });
+          await appear(surface, ctx, d);
+          surface.down(ctx as never, d);
+        },
+        release: () => surface.up(ctx.id),
+        lastFrame: () => lastBox(ctx),
+        longFired: () => storeMarkers.deleteNearest.mock.calls.length > 0,
+      });
     });
 
     it("previews a delete only within the dial's Delete Window (#1454)", async () => {

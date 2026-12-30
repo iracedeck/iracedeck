@@ -21,20 +21,20 @@
  * formatter (`shared/ffb-readout.ts`) rather than the View formatter machinery
  * the Setup dials use. The readout choice never changes what a turn sends.
  */
-import {
-  type DeckTriggerDescription,
-  getDualPressThresholdMs,
-  type IDeckActionContext,
-  svgToDataUri,
-} from "@iracedeck/deck-core";
+import { type DeckTriggerDescription, type IDeckActionContext, svgToDataUri } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 import { FFB_READOUTS, type FfbReadout, formatFfbReadout } from "../../shared/ffb-readout.js";
 import { tapTimes } from "../../shared/tap-times.js";
 
@@ -241,18 +241,9 @@ function gestureLabel(action: GestureSlot): string | undefined {
 }
 
 /** Per-context runtime state. */
-interface ForceFeedbackDialContext {
+interface ForceFeedbackDialContext extends DialPressState {
   dial: DialSettings;
   action: IDeckActionContext;
-  /** Timestamp (ms) the current dial-button press started (dialDown). */
-  pressStart: number;
-  /**
-   * Whether the dial was rotated while the button was held during the current
-   * press. Set in rotate (pressed === true), read once at dialUp so a
-   * push+turn (adjust without firing the press gesture) fires no gesture on
-   * release.
-   */
-  rotatedWhilePressed: boolean;
   /** Signature of the DISPLAYED state at the last change-driven render. */
   lastRenderSig: string | null;
   /** Timestamp (ms) of the last change-driven feedback push (throttle gate). */
@@ -355,8 +346,7 @@ export class ForceFeedbackDialSurface extends ReleaseDialSurfaceBase<ForceFeedba
 
     // Record the press start and clear the push+turn guard. Fire nothing and
     // start no timer — press vs long-press is classified once at dialUp.
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
   }
 
   async up(actionId: string): Promise<void> {
@@ -364,23 +354,9 @@ export class ForceFeedbackDialSurface extends ReleaseDialSurfaceBase<ForceFeedba
 
     if (!ctx) return;
 
-    // Consume the press start immediately so a stray dialUp without a preceding
-    // dialDown can't reclassify. A 0 sentinel means "no press in progress".
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    // Where the extended gestures are compiled out a release is never long: a
-    // knob press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const action = kind === "long" ? ctx.dial.longPressAction : ctx.dial.pressAction;
 
@@ -447,8 +423,7 @@ export class ForceFeedbackDialSurface extends ReleaseDialSurfaceBase<ForceFeedba
     return {
       dial,
       action,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
     };

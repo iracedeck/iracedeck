@@ -23,7 +23,6 @@ import {
   createHoldPreview,
   type DeckTriggerDescription,
   type DialLook,
-  getDualPressThresholdMs,
   type HoldPreview,
   type IDeckActionContext,
   NOOP_HOLD_PREVIEW,
@@ -37,8 +36,13 @@ import { type ToggleState, toggleStateOf } from "../../icons/status-bar.js";
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 import { formatViewValue } from "../../shared/setup-view.js";
 import {
   type AdjustDirection,
@@ -235,11 +239,9 @@ export function drawDial({ value, preview }: DialShown, dial: DialSettings, look
 }
 
 /** Per-context runtime state. */
-interface SetupTractionDialContext {
+interface SetupTractionDialContext extends DialPressState {
   dial: DialSettings;
   action: IDeckActionContext;
-  pressStart: number;
-  rotatedWhilePressed: boolean;
   /** Arms the preview at the long-press threshold and reverts it on release. */
   holdPreview: HoldPreview;
 }
@@ -318,8 +320,7 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
 
     if (!ctx) return;
 
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
     // The only timer this arms DRAWS and never dispatches — press vs long-press
     // is still classified once at dialUp (#1120).
     ctx.holdPreview.down();
@@ -335,21 +336,9 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
     // slot) must still revert what the hold drew.
     ctx.holdPreview.up();
 
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    // Where the extended gestures are compiled out a release is never long: a
-    // knob press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const action = kind === "long" ? ctx.dial.longPressAction : ctx.dial.pressAction;
 
@@ -378,8 +367,7 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
     const ctx: SetupTractionDialContext = {
       dial,
       action,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
       // Replaced immediately below — the preview's callbacks close over the
       // very context being built. On a host with no long press the
       // no-op is what stays.
@@ -408,9 +396,9 @@ export class SetupTractionDialSurface extends ReleaseDialSurfaceBase<SetupTracti
     if (!__FEATURE_DIAL_EXTENDED_GESTURES__) return NOOP_HOLD_PREVIEW;
 
     return createHoldPreview({
-      // The same value the release classifier reads, so the strip changes at
-      // exactly the instant a release starts counting as a long press.
-      thresholdMs: () => getDualPressThresholdMs(),
+      // The press's own read (`beginPress`), which the release classifies by
+      // too, so the strip changes at exactly the instant it counts as long.
+      thresholdMs: () => ctx.pressThresholdMs,
       onThreshold: () => this.showPreview(ctx),
       onCancel: () => this.hidePreview(ctx),
     });
