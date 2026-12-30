@@ -24,6 +24,19 @@ This section holds over everything else here.
 
 Rejected: running the script only on Niklas's PC, since cloud threads do nearly all the work.
 
+## Amended 2026-12-30: CodeRabbit's replies (#2237)
+
+This section adds to everything else here.
+
+1. **A small fix doesn't merge while CodeRabbit has the last word in a review thread,** resolved or not. A reply that says "Review thread resolved" doesn't count.
+2. **Two things clear it:** an answer from us, or the fix judge reading the reply. The judge's record names each reply it read.
+3. **The judge doesn't call a fix simple** when a reply shows that part of a finding is still open and nobody has declined it. That part is fixed first.
+4. **A reply that comes after the judge blocks the merge** until it's answered or read, right up to the merge.
+
+Normal reviews don't change.
+
+Why the judge too: CodeRabbit usually ends a declined finding with "I'm not marking the finding as addressed", and answering that got the same line back on PR 2221, so answers alone could go round in circles.
+
 ## Why
 
 All PRs share one CodeRabbit allowance, which falls to one review an hour at 70 reviews in seven days. In the week to 2026-12-29 we used 153 on 80 PRs. Niklas's target is about 10 a day.

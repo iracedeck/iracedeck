@@ -1,4 +1,4 @@
-import { DEFAULT_RACE_ENGINEER_VOICE } from "@iracedeck/settings";
+import { DEFAULT_RACE_ENGINEER_VOICE, GlobalSettingsSchema } from "@iracedeck/settings";
 import ejs from "ejs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -47,5 +47,19 @@ describe("race-engineer-settings voice controls (#1034, #1145)", () => {
         `voices="_raceEngineerVoices" labels="_voiceLabels" default="${DEFAULT_RACE_ENGINEER_VOICE}"`,
       );
     }
+  });
+});
+
+describe("race-engineer-settings, how other drivers are called (#2248)", () => {
+  it("offers exactly the values the settings schema takes, with the schema's default", () => {
+    const select = /<sdpi-select setting="raceEngineerCallDriversBy" default="(\w+)" global>(.*?)<\/sdpi-select>/s.exec(
+      render({ settingsWindow: true }),
+    );
+    const { raceEngineerCallDriversBy } = GlobalSettingsSchema.shape;
+    const offered = [...(select?.[2] ?? "").matchAll(/<option value="(\w+)"/g)].map((match) => match[1]);
+
+    expect(offered).toEqual(["name", "number"]);
+    expect(offered.map((value) => raceEngineerCallDriversBy.parse(value))).toEqual(offered);
+    expect(select?.[1]).toBe(raceEngineerCallDriversBy.parse(undefined));
   });
 });

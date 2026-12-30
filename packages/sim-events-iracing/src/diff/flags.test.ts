@@ -858,6 +858,56 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
     expect(after.events.filter(checkered)).toHaveLength(0);
   });
 
+  // The flag came out as the car crossed, and `LapCompleted` stepped a tick later (issue #2122).
+  function countStepsAfterTheRaise(isRaceSession: boolean, playerIsLeader: boolean) {
+    const state = createFlagsState();
+    state.initialized = true;
+    const { events, emit } = collect();
+    const at = (flags: number, lap: number, now: number, crossedUnderCheckered: boolean): void =>
+      diffFlags(
+        state,
+        liveTick(flags, { LapCompleted: lap }),
+        now,
+        emit,
+        isRaceSession,
+        playerIsLeader,
+        false,
+        undefined,
+        undefined,
+        false,
+        true,
+        crossedUnderCheckered,
+      );
+
+    at(0, 5, T0, false);
+    at(Flags.Checkered, 5, T0 + 16, false);
+    at(Flags.Checkered, 6, T0 + 32, false);
+
+    return { state, at, spoken: () => events.filter(checkered).length };
+  }
+
+  it.each([
+    ["a race", true, 7],
+    ["qualifying", false, null],
+  ])("in %s keeps waiting when a late count is for a crossing the flag did not precede", (_, isRace, takenLap) => {
+    const { state, at, spoken } = countStepsAfterTheRaise(isRace, false);
+
+    expect(spoken()).toBe(0);
+    expect(state.checkeredPendingCross).toBe(true);
+    expect(state.checkeredTakenLap).toBeNull();
+
+    at(Flags.Checkered, 7, T0 + 90_000, true);
+    expect(spoken()).toBe(1);
+    expect(state.checkeredTakenLap).toBe(takenLap);
+  });
+
+  it("winner: a late count still finishes the crossing that brought the flag out (issue #2122)", () => {
+    const { state, spoken } = countStepsAfterTheRaise(true, true);
+
+    expect(spoken()).toBe(1);
+    expect(state.checkeredTakenLap).toBe(6);
+  });
+
   it("practice: emits immediately at the raise even while on track mid-lap", () => {
     const state = createFlagsState();
     state.initialized = true;

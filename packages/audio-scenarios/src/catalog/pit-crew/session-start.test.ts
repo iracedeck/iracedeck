@@ -945,6 +945,7 @@ describe("a cut brief is dropped, never replayed (issue #1681)", () => {
 
   /** A car pulls alongside at 1 s into the line: the spotter call cuts it, ends, and the car is gone. */
   function cutBySpotterCall(): void {
+    mockLatestTelemetry.mockReturnValue({}); // a connected sim: without telemetry the spotter is silent (#1890)
     vi.advanceTimersByTime(1000);
     bus.publishEvent("radar.changed", { from: "clear", to: "left" });
     expect(voicePaths().at(-1)).toBe(SPOTTER_CLIP);

@@ -80,6 +80,7 @@ import {
   initializeSimEventsIracing,
   isDamageRepairNeeded,
   isPlayerFinalLapStarted,
+  isPlayerSessionOver,
   isRaceFinished,
   isRollingStartFormation,
   isSimEventsIracingInitialized,
@@ -2280,6 +2281,83 @@ describe("sim-events-iracing translator", () => {
 
       expect(isRaceFinished()).toBe(true);
       expect(getRaceFinishResult(0)).toEqual({ position: 1, classPosition: 1 });
+    });
+
+    // At the line `LapCompleted` can step a tick after the lap position wraps
+    // (#1572). A flag that comes out on the wrap is judged by the wrap (#2122).
+    describe.each([
+      ["a tick after the crossing", 1],
+      ["on the crossing", 0],
+    ])("the lap count stepping %s, the flag coming out as the car crosses (issue #2122)", (_, late) => {
+      /** Race with the player (car 0) and one rival; the player crosses to complete lap 5 on the third tick. */
+      function crossAsTheFlagComesOut(position: number, rivalProgress: number) {
+        const controller = createMockController();
+        const checkered = vi.fn();
+        const finished = vi.fn();
+        const bus = getEventBus();
+        let sessionTime = 1000;
+
+        bus.subscribe("flag.checkered.raised", checkered);
+        bus.subscribe("race.finished", finished);
+        controller.__setSessionInfo(raceSessionInfo(position, position - 1, 6));
+        initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+
+        const at = (pct: number, count: number, flag: boolean): void => {
+          sessionTime += 0.1;
+          controller.__tick(
+            telemetry({
+              SessionTime: sessionTime,
+              LapCompleted: count,
+              LapDistPct: pct,
+              LapLastLapTime: 60 + count,
+              LapBestLapTime: 60,
+              CarIdxLapCompleted: [count, Math.floor(rivalProgress)],
+              CarIdxLapDistPct: [pct, rivalProgress % 1],
+              CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack],
+              SessionFlags: flag ? Flags.Checkered : 0,
+              SessionState: flag ? SessionState.Checkered : SessionState.Racing,
+              PlayerCarPosition: position,
+            }),
+          );
+        };
+
+        at(0.93, 4, false);
+        at(0.94, 4, false);
+        at(0.999, 4, false);
+        at(0.001, late ? 4 : 5, true);
+        at(0.002, 5, true);
+        at(0.003, 5, true);
+
+        return { at, checkered, finished };
+      }
+
+      it("leaves a driver behind the leader one more lap", () => {
+        const { at, checkered, finished } = crossAsTheFlagComesOut(2, 6.5);
+
+        expect(checkered).not.toHaveBeenCalled();
+        expect(finished).not.toHaveBeenCalled();
+        expect(isPlayerSessionOver()).toBe(false);
+        expect(getRaceFinishResult(0)).toBeNull();
+
+        // Their own crossing under the flag.
+        at(0.93, 5, true);
+        at(0.94, 5, true);
+        at(0.999, 5, true);
+        at(0.001, late ? 5 : 6, true);
+        at(0.002, 6, true);
+
+        expect(checkered).toHaveBeenCalledTimes(1);
+        expect(finished).toHaveBeenCalledTimes(1);
+        expect(isPlayerSessionOver()).toBe(true);
+      });
+
+      it("finishes the winner at that crossing", () => {
+        const { checkered, finished } = crossAsTheFlagComesOut(1, 4.5);
+
+        expect(checkered).toHaveBeenCalledTimes(1);
+        expect(finished).toHaveBeenCalledTimes(1);
+        expect(isPlayerSessionOver()).toBe(true);
+      });
     });
 
     it("never answers for another session", () => {
@@ -4874,6 +4952,20 @@ describe("sim-events-iracing translator", () => {
       expect(handler).toHaveBeenCalledTimes(2);
       const teardown = handler.mock.calls[1]![0] as SimEventOf<"radar.changed">;
       expect(teardown.data).toEqual({ from: "left", to: "clear" });
+    });
+
+    it("has dropped its telemetry when the disconnect teardown is published (issue #1890)", () => {
+      const controller = createMockController();
+      const bus = getEventBus();
+      const seen: boolean[] = [];
+      bus.subscribe("radar.changed", () => seen.push(getLatestTelemetry() !== null));
+      initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+
+      controller.__tick(telemetry({ CarLeftRight: CarLeftRight.Off }));
+      controller.__tick(telemetry({ CarLeftRight: CarLeftRight.CarLeft }));
+      controller.__tick(null, false);
+
+      expect(seen).toEqual([true, false]);
     });
 
     it("does not publish a teardown signal when disconnecting with radar already clear", () => {

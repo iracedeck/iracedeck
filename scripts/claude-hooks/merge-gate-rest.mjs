@@ -8,7 +8,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
-import { evidencePr, MERGE_GATE_CHECK, reviewDecision, reviewedText } from "./merge-gate.mjs";
+import { MERGE_GATE_CHECK, readEvidence, reviewDecision, reviewedText } from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -17,8 +17,29 @@ const MAX_PAGES = 10;
 const MERGE_STATE_TRIES = 5;
 const MERGE_STATE_WAIT_MS = 3_000;
 
-/** Every item of a paged list, `pick` taking them out of a page, or `undefined` when any page cannot be read. */
+/** Reads of a list of several pages before it is taken as one that keeps changing. */
+const MAX_READS = 4;
+
+/**
+ * Every item of a paged list, `pick` taking them out of a page, or `undefined`
+ * when any page cannot be read. One that goes from an earlier page between two
+ * requests moves the rest up, and the first of the next page is never seen, so
+ * a list of several pages counts only once two reads in a row give the same.
+ */
 function allPages(read, path, pick = (page) => page) {
+  let before;
+  for (let tries = 0; tries < MAX_READS; tries++) {
+    const items = onePass(read, path, pick);
+    if (!items || items.length < PER_PAGE) return items;
+    const ids = items.map(({ id }) => id).join();
+    if (ids === before) return items;
+    before = ids;
+  }
+  return undefined;
+}
+
+/** {@link allPages} read once, from the first page to the last. */
+function onePass(read, path, pick) {
   const items = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const got = pick(read(`${path}${path.includes("?") ? "&" : "?"}per_page=${PER_PAGE}&page=${page}`));
@@ -123,23 +144,53 @@ export function baseMovedSince(read, repo, number, since) {
   return Array.isArray(pushes) ? pushes.some((p) => after(p?.timestamp)) : undefined;
 }
 
-/** The newest commit status named `context` on `head` that `counts`, `null` where there is none and `undefined` where it could not be read. */
-function newestStatus(read, repo, head, context, counts = () => true) {
+/** The newest commit status named `context` on `head`, `null` where there is none and `undefined` where it could not be read. */
+function newestStatus(read, repo, head, context) {
   // GitHub lists them newest first.
   const statuses = allPages(read, `repos/${repo}/commits/${head}/statuses`);
-  return statuses && (statuses.find((s) => s?.context === context && counts(s)) ?? null);
+  return statuses && (statuses.find((s) => s?.context === context) ?? null);
+}
+
+/** The permissions of someone who may push; `maintain` reads as `write` here. */
+const WRITERS = new Set(["admin", "write"]);
+
+/**
+ * The PR's comments that `scripts/fix-evidence.mjs` wrote as `context` evidence
+ * at `head` (#2213), newest first, each `{ id, said, edited }`, or `undefined`
+ * where they could not be read. Comments and not commit statuses, since a cloud
+ * thread may write only the first (#2220). Anyone may comment on a public
+ * repository, so one by someone who may not push to it is left out. Asked of the
+ * permission rather than `author_association`, which can hide a private
+ * membership of the organization.
+ */
+export function evidenceComments(read, repo, number, head, context) {
+  const comments = allPages(read, `repos/${repo}/issues/${number}/comments`);
+  if (!comments) return undefined;
+  const found = comments.flatMap(({ id, user, body, created_at, updated_at }) => {
+    const evidence = readEvidence(body);
+    if (evidence?.context !== context || evidence.head !== head || !user?.login) return [];
+    return [{ id, said: evidence.said, edited: created_at !== updated_at, login: user.login }];
+  });
+  const mayPush = new Map();
+  for (const { login } of found) {
+    if (mayPush.has(login)) continue;
+    const permission = read(`repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`)?.permission;
+    if (!permission) return undefined;
+    mayPush.set(login, WRITERS.has(permission));
+  }
+  // GitHub lists them oldest first.
+  return found.filter(({ login }) => mayPush.get(login)).toReversed();
 }
 
 /**
- * What the newest status named `context` on `head` says of PR `number`
- * (#2213), as `scripts/fix-evidence.mjs` wrote it: its description, `null`
- * where there is none or its run did not finish, `undefined` where it could
- * not be read. One about another PR with the same head is passed over; one
- * that names no PR is not, so it hides an older one.
+ * What the newest of the {@link evidenceComments} says: `null` where there is
+ * none or it was edited since, `undefined` where they could not be read. A
+ * deleted one leaves no trace, but the script strikes out the older ones before
+ * it records another, so none of them counts in its place.
  */
-export function fixEvidence(read, repo, head, context, number) {
-  const status = newestStatus(read, repo, head, context, (s) => (evidencePr(s.description) ?? number) === number);
-  return status && (status.state === "success" ? String(status.description ?? "") : null);
+export function fixEvidence(read, repo, number, head, context) {
+  const comments = evidenceComments(read, repo, number, head, context);
+  return comments && (comments[0] && !comments[0].edited ? comments[0].said : null);
 }
 
 /**
