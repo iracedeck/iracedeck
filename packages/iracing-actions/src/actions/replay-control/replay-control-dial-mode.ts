@@ -157,7 +157,7 @@ export interface ReplayDialStepIo extends ReplayDialModeIo {
   /** What the paced search has left for `target` (signed), or null when no run is for it. */
   pendingSearch(target: ReplaySearchTarget): number | null;
   /** Taps one of the action's key bindings by its global setting key; resolves to whether it went out. */
-  tapBinding(settingKey: string): Promise<boolean>;
+  tapBinding(settingKey: string, isStillWanted?: () => boolean): Promise<boolean>;
   /** Whether any of the given global binding keys is unset (#612). */
   isBindingMissing(keys: string | readonly string[]): boolean;
   /**

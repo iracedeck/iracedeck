@@ -555,6 +555,30 @@ describe("BindingDispatcher", () => {
 
         expect(mockReleaseKeyCombination).toHaveBeenCalledTimes(1);
       });
+
+      it("owes no release when the keyboard tapped it at its turn (#1911)", async () => {
+        mockGetGlobalSettings.mockReturnValue({ a: JSON.stringify({ key: "a", modifiers: [], code: "KeyA" }) });
+        let takeTurn!: () => void;
+        let isTapped: boolean | undefined;
+        mockPressKeyCombination.mockImplementationOnce(
+          (_combination, _isStillWanted, isReleaseOwed) =>
+            new Promise<boolean>((resolve) => {
+              takeTurn = () => {
+                isTapped = isReleaseOwed?.();
+                resolve(true);
+              };
+            }),
+        );
+
+        const hold = getBindingDispatcher().hold("ctx", "a");
+        await new Promise((r) => setTimeout(r, 0));
+        await getBindingDispatcher().release("ctx");
+        takeTurn();
+
+        expect(await hold).toBe(true);
+        expect(isTapped).toBe(true);
+        expect(mockReleaseKeyCombination).not.toHaveBeenCalled();
+      });
     });
 
     describe("missing bindings", () => {
@@ -710,6 +734,7 @@ describe("BindingDispatcher", () => {
             modifiers: ["ctrl"],
             code: "Numpad4",
           },
+          expect.any(Function),
           expect.any(Function),
         );
       });

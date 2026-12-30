@@ -200,6 +200,25 @@ describe("Keyboard Service", () => {
       ]);
     });
 
+    it("taps a press whose release is owed by its turn, so the next tap goes out without its modifiers", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      let isReleased = false;
+      const all = Promise.all([
+        keyboard.sendKeyCombination(A),
+        keyboard.pressKeyCombination(SHIFT_A, undefined, () => isReleased),
+        keyboard.sendKeyCombination(B),
+      ]);
+
+      isReleased = true;
+
+      expect(await finished(all)).toEqual([true, true, true]);
+      expect(log).toEqual([
+        ...["focus", "down 1e", "up 1e"],
+        ...["focus", "down 2a+1e", "up 2a+1e"],
+        ...["focus", "down 30", "up 30"],
+      ]);
+    });
+
     it("starts at once again after the queue has emptied", async () => {
       const { keyboard, log } = recordingKeyboard();
 

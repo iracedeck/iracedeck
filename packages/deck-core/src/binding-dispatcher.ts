@@ -300,14 +300,24 @@ class BindingDispatcher implements IBindingDispatcher {
 
     const combination = this.toKeyCombination(binding);
     let isRefused = false;
+    let isTapped = false;
 
-    const success = await getKeyboard().pressKeyCombination(combination, () => {
-      isRefused = !isStillWanted();
+    // A key let go while its press waited is tapped in that one unit, so no
+    // key asked for meanwhile goes out with its modifiers down (#1911).
+    const success = await getKeyboard().pressKeyCombination(
+      combination,
+      () => {
+        isRefused = !isStillWanted();
 
-      return !isRefused;
-    });
+        return !isRefused;
+      },
+      () => (isTapped = pending.released),
+    );
 
-    if (success) {
+    if (success && isTapped) {
+      this.logger.info("Key pressed and released");
+      this.logger.debug(`Key combination: ${formatKeyBinding(binding)}`);
+    } else if (success) {
       this.heldBindings.set(actionId, { type: "keyboard", combination });
       this.logger.info("Key pressed (holding)");
       this.logger.debug(`Key combination: ${formatKeyBinding(binding)}`);

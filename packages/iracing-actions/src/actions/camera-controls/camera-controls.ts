@@ -121,7 +121,7 @@ import { carPickFields } from "../../shared/car-pick-settings.js";
 import { pressFocusSelectCar } from "../../shared/focus-select-car.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
-import { describeCarStep, stepTrackOrder } from "../../shared/track-order-steps.js";
+import { cancelTrackOrderSteps, describeCarStep, stepTrackOrder } from "../../shared/track-order-steps.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
   autoGroupNames,
@@ -1996,18 +1996,25 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       return;
     }
 
-    if (this.warnIfUnbound(settingKey, direction, what)) return;
+    const step = direction === "next" ? 1 : -1;
+
+    if (this.warnIfUnbound(settingKey, direction, what)) {
+      cancelTrackOrderSteps(step);
+
+      return;
+    }
 
     const steps = {
       by: `camera-controls ${by}`,
       label: "Camera controls",
       logger: this.logger,
-      tapCarStep: (tapped: Direction) => this.tapCycleKey(carCycleBindingKey(tapped), tapped, what),
+      tapCarStep: (tapped: Direction, isStillWanted: () => boolean) =>
+        this.tapCycleKey(carCycleBindingKey(tapped), tapped, what, isStillWanted),
       stillValid: () => this.isStillValid(ask),
     };
 
     // The steps log what fails and never reject for it, and may wait for as long as a jump takes.
-    void stepTrackOrder(steps, direction === "next" ? 1 : -1, ask.asked);
+    void stepTrackOrder(steps, step, ask.asked);
   }
 
   /**
@@ -2031,14 +2038,19 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /** The send of a binding-driven cycle step. Answers whether the tap went out. */
-  private async tapCycleKey(settingKey: string, direction: Direction, what: string): Promise<boolean> {
+  private async tapCycleKey(
+    settingKey: string,
+    direction: Direction,
+    what: string,
+    isStillWanted?: () => boolean,
+  ): Promise<boolean> {
     if (this.warnIfUnbound(settingKey, direction, what, ", cleared while the switch waited")) return false;
 
     // A Next / Previous Car tap picks the car past the SDK's camera
     // commands, so it ends the director focus they keep (#1656).
     noteCameraKeyTap(settingKey);
 
-    const isSent = await this.tapBinding(settingKey);
+    const isSent = await this.tapBinding(settingKey, isStillWanted);
 
     this.logger.info(`${what} cycled`);
     this.logger.debug(`direction: ${direction}, binding: ${settingKey}, result: ${isSent}`);

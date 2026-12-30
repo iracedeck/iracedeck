@@ -177,11 +177,12 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
    * Execute a tap (press + release) binding from global settings.
    *
    * @param settingKey - The global settings key (e.g., "blackBoxLapTiming")
+   * @param isStillWanted - Asked when the tap's turn to go out comes; false sends nothing
    * @returns true when the press was dispatched; false when nothing is bound,
    *   SimHub is not initialized, or the send failed (#962)
    */
-  protected async tapBinding(settingKey: string): Promise<boolean> {
-    return getBindingDispatcher().tap(settingKey);
+  protected async tapBinding(settingKey: string, isStillWanted?: () => boolean): Promise<boolean> {
+    return getBindingDispatcher().tap(settingKey, isStillWanted);
   }
 
   /**

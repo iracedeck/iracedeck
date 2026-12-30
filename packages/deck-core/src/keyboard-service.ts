@@ -135,9 +135,15 @@ export interface IKeyboardService {
    * Caller must call {@link releaseKeyCombination} to release the keys.
    * @param combination - The key combination to press
    * @param isStillWanted - Asked when its turn in the queue comes; false sends nothing
+   * @param isReleaseOwed - Asked right after it: true taps the combination instead, so a hold let go while it
+   *   waited is up again before the next unit, and the caller owes no release
    * @returns true if pressed, false if nothing could be pressed or an error occurred
    */
-  pressKeyCombination(combination: KeyCombination, isStillWanted?: () => boolean): Promise<boolean>;
+  pressKeyCombination(
+    combination: KeyCombination,
+    isStillWanted?: () => boolean,
+    isReleaseOwed?: () => boolean,
+  ): Promise<boolean>;
 
   /**
    * Release a previously held key combination.
@@ -264,25 +270,30 @@ class KeyboardService implements IKeyboardService {
         return false;
       }
 
-      try {
-        this.logger.debug(
-          `Sending scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
-        );
-
-        focusIRacingBeforeInput();
-        this.press(scanCodes);
-      } catch (error) {
-        this.logger.error(`Failed to send scan codes: ${JSON.stringify(combination)}: ${error}`);
-
-        return false;
-      }
-
-      await delay(TAP_HOLD_MS);
-
-      if (this.tryRelease(scanCodes) && isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
-
-      return true;
+      return this.tapNow(combination, scanCodes);
     });
+  }
+
+  /** A tap's down, hold, up and any Alt+F24, inside the unit that calls it. */
+  private async tapNow(combination: KeyCombination, scanCodes: number[]): Promise<boolean> {
+    try {
+      this.logger.debug(
+        `Sending scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
+      );
+
+      focusIRacingBeforeInput();
+      this.press(scanCodes);
+    } catch (error) {
+      this.logger.error(`Failed to send scan codes: ${JSON.stringify(combination)}: ${error}`);
+
+      return false;
+    }
+
+    await delay(TAP_HOLD_MS);
+
+    if (this.tryRelease(scanCodes) && isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
+
+    return true;
   }
 
   /**
@@ -290,7 +301,11 @@ class KeyboardService implements IKeyboardService {
    * Sends nothing and returns false without a scan-code presser or a
    * buildable combination.
    */
-  async pressKeyCombination(combination: KeyCombination, isStillWanted?: () => boolean): Promise<boolean> {
+  async pressKeyCombination(
+    combination: KeyCombination,
+    isStillWanted?: () => boolean,
+    isReleaseOwed?: () => boolean,
+  ): Promise<boolean> {
     if (!this.scanKeyPresser) {
       this.logger.debug("No scan key presser configured, skipping key press");
 
@@ -309,6 +324,8 @@ class KeyboardService implements IKeyboardService {
 
         return false;
       }
+
+      if (isReleaseOwed?.()) return this.tapNow(combination, scanCodes);
 
       try {
         this.logger.debug(
