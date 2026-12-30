@@ -12,7 +12,9 @@
  * So the flag is read on the tick the player's line reading reaches a new lap,
  * and the answer is kept for the tick the count follows. Where the count moves
  * first or on the same tick, or there is no reading, the count's own tick is
- * the crossing.
+ * the crossing. So it is when the reading could not be corrected at the line
+ * (`readCarProgress`: a telemetry stall or a return to the world just before
+ * it), since the new lap then shows only once the count has stepped.
  *
  * "Under the flag" means it flew on the tick before the crossing too: one that
  * rises on the crossing tick predates nothing the player did (the #771 rule).
