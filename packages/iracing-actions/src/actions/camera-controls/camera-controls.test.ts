@@ -304,6 +304,7 @@ vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => {
 });
 
 vi.mock("@iracedeck/deck-core", async () => ({
+  queuedKeysWaitCount: () => 0,
   // The REAL migration gate (#1794), which the action's migration writes through.
   migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
   // The base's settings half is the REAL per-context record (#1761).
@@ -2600,9 +2601,7 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     expectNoCameraBroadcast();
   });
 
-  // One tap per rotate event, whatever its ticks (#801, kept by #1840): each tap
-  // holds the key ~100 ms on the plugin's main thread, so a turn's taps would
-  // block the plugin and queue a fast spin's later events behind them.
+  // One step per rotate event, whatever its ticks (kept by #1840).
   it.each<[number, string]>([
     [3, CAR_CYCLE_BINDING_KEYS.next],
     [9, CAR_CYCLE_BINDING_KEYS.next],
@@ -2617,6 +2616,39 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     expect(spy(action).tapBinding.mock.calls).toEqual([[key]]);
     expect(mockCamera.noteCarKeyTapped).toHaveBeenCalledTimes(1);
     expectNoCameraBroadcast();
+  });
+
+  // A Focus My Car push after a fast spin is not stepped off by the turns still owed (#1911).
+  it("has one tap out at a time across rotate events, and forgets the rest at a newer camera press", async () => {
+    const action = newAction();
+    const settings = { dial: { mode: "track-order" } };
+    let land!: (sent: boolean) => void;
+    spy(action).tapBinding.mockImplementation(() => new Promise<boolean>((resolve) => (land = resolve)));
+
+    await turn(action, 1);
+
+    for (let i = 0; i < 3; i++) {
+      await action.onDialRotate({ action: dialContext(), payload: { settings, ticks: 1 } } as never);
+    }
+
+    expect(spy(action).tapBinding).toHaveBeenCalledTimes(1);
+
+    land(true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(spy(action).tapBinding).toHaveBeenCalledTimes(2);
+
+    void requestCameraSwitch(() => {}, {
+      by: "focus",
+      label: "Focus",
+      name: "my car",
+      asked: "focus my car",
+      surface: "the dial",
+      stillValid: () => true,
+      logger: spy(action).logger as never,
+    });
+    land(true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(spy(action).tapBinding).toHaveBeenCalledTimes(2);
   });
 
   it("flips the pair when Reverse rotation is set", async () => {

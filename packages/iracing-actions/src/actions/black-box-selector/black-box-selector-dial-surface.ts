@@ -84,6 +84,7 @@ import {
   NO_DIAL_PRESS,
   ReleaseDialSurfaceBase,
 } from "../../shared/dial-surface-base.js";
+import { tapTimes } from "../../shared/tap-times.js";
 import { renderBlackBoxFor } from "./black-box-selector-dial-render.js";
 import {
   type DialRotation,
@@ -463,9 +464,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     this.host.logger.info("Black box dial rotated");
     this.host.logger.debug(`${rotation} ${ticks > 0 ? "clockwise" : "counter-clockwise"} ×${taps}`);
 
-    for (let i = 0; i < taps; i++) {
-      await this.host.tapBinding(key);
-    }
+    await tapTimes(taps, () => this.host.tapBinding(key));
   }
 
   down(action: IDeckActionContext, dial: DialSettings): void {

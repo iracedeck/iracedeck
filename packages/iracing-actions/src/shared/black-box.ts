@@ -158,7 +158,7 @@ export interface ShowBlackBoxDeps {
  * - SimHub target: SimHub-bound boxes first, then keyboard-bound ones. The path
  *   is serialized either way and SimHub must already be reachable for the
  *   target, so a SimHub prime adds no failure mode — and it is the faster one:
- *   a keyboard tap focuses iRacing and holds the key ~100 ms natively, while a
+ *   a keyboard tap focuses iRacing and holds the key ~100 ms, while a
  *   local SimHub start/stop is a few milliseconds (measured in the sim).
  *
  * Within each tier Lap Timing is preferred, then {@link BLACK_BOX_GLOBAL_KEYS}
