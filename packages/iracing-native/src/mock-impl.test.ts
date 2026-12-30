@@ -142,9 +142,8 @@ describe("IRacingNativeMock", () => {
       expect(console.debug).toHaveBeenCalledWith(expect.stringContaining("600"));
     });
 
-    it("sendScanKeys should not throw", () => {
-      expect(() => mock.sendScanKeys([0x1e])).not.toThrow();
-      expect(console.debug).toHaveBeenCalled();
+    it("has no tap of its own: a tap is a down and an up, held above this layer (#1911)", () => {
+      expect("sendScanKeys" in mock).toBe(false);
     });
 
     it("sendScanKeyDown should not throw", () => {
@@ -160,11 +159,6 @@ describe("IRacingNativeMock", () => {
     it("sendScanKeySequence should not throw", () => {
       expect(() => mock.sendScanKeySequence([[0x3b], [0x3e]])).not.toThrow();
       expect(console.debug).toHaveBeenCalled();
-    });
-
-    it("sendScanKeySequence should accept an explicit holdMs", () => {
-      expect(() => mock.sendScanKeySequence([[0x3b], [0x3e]], 16)).not.toThrow();
-      expect(console.debug).toHaveBeenCalledWith(expect.stringContaining("16"));
     });
   });
 

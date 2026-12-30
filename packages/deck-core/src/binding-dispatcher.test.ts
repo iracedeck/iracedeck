@@ -119,11 +119,14 @@ describe("BindingDispatcher", () => {
 
         await getBindingDispatcher().tap("myKey");
 
-        expect(mockSendKeyCombination).toHaveBeenCalledWith({
-          key: "f1",
-          modifiers: ["ctrl", "shift"],
-          code: "F1",
-        });
+        expect(mockSendKeyCombination).toHaveBeenCalledWith(
+          {
+            key: "f1",
+            modifiers: ["ctrl", "shift"],
+            code: "F1",
+          },
+          expect.any(Function),
+        );
       });
 
       it("should pass undefined modifiers when modifiers array is empty", async () => {
@@ -133,11 +136,14 @@ describe("BindingDispatcher", () => {
 
         await getBindingDispatcher().tap("myKey");
 
-        expect(mockSendKeyCombination).toHaveBeenCalledWith({
-          key: "f3",
-          modifiers: undefined,
-          code: "F3",
-        });
+        expect(mockSendKeyCombination).toHaveBeenCalledWith(
+          {
+            key: "f3",
+            modifiers: undefined,
+            code: "F3",
+          },
+          expect.any(Function),
+        );
       });
 
       it("should not call SimHub for keyboard bindings", async () => {
@@ -549,6 +555,30 @@ describe("BindingDispatcher", () => {
 
         expect(mockReleaseKeyCombination).toHaveBeenCalledTimes(1);
       });
+
+      it("owes no release when the keyboard tapped it at its turn (#1911)", async () => {
+        mockGetGlobalSettings.mockReturnValue({ a: JSON.stringify({ key: "a", modifiers: [], code: "KeyA" }) });
+        let takeTurn!: () => void;
+        let isTapped: boolean | undefined;
+        mockPressKeyCombination.mockImplementationOnce(
+          (_combination, _isStillWanted, isReleaseOwed) =>
+            new Promise<boolean>((resolve) => {
+              takeTurn = () => {
+                isTapped = isReleaseOwed?.();
+                resolve(true);
+              };
+            }),
+        );
+
+        const hold = getBindingDispatcher().hold("ctx", "a");
+        await new Promise((r) => setTimeout(r, 0));
+        await getBindingDispatcher().release("ctx");
+        takeTurn();
+
+        expect(await hold).toBe(true);
+        expect(isTapped).toBe(true);
+        expect(mockReleaseKeyCombination).not.toHaveBeenCalled();
+      });
     });
 
     describe("missing bindings", () => {
@@ -655,13 +685,17 @@ describe("BindingDispatcher", () => {
         expect(mockStartRole).toHaveBeenCalledTimes(1);
       });
 
-      it("is not sent to the keyboard", async () => {
+      it("is asked by the keyboard when its turn comes, and is no failure (#1911)", async () => {
         mockGetGlobalSettings.mockReturnValue({ a: JSON.stringify({ key: "a", modifiers: [], code: "KeyA" }) });
+        const ask = async (_combination: unknown, isStillWanted: () => boolean) => isStillWanted();
+        mockSendKeyCombination.mockImplementationOnce(ask);
+        mockPressKeyCombination.mockImplementationOnce(ask);
 
         expect(await getBindingDispatcher().tap("a", () => false)).toBe(false);
         expect(await getBindingDispatcher().hold("ctx-1", "a", () => false)).toBe(false);
-        expect(mockSendKeyCombination).not.toHaveBeenCalled();
-        expect(mockPressKeyCombination).not.toHaveBeenCalled();
+        expect(mockSendKeyCombination).toHaveBeenCalledOnce();
+        expect(mockPressKeyCombination).toHaveBeenCalledOnce();
+        expect(mockLogger.warn).not.toHaveBeenCalled();
       });
     });
 
@@ -694,11 +728,15 @@ describe("BindingDispatcher", () => {
 
         await getBindingDispatcher().hold("ctx-1", "myKey");
 
-        expect(mockPressKeyCombination).toHaveBeenCalledWith({
-          key: "numpad4",
-          modifiers: ["ctrl"],
-          code: "Numpad4",
-        });
+        expect(mockPressKeyCombination).toHaveBeenCalledWith(
+          {
+            key: "numpad4",
+            modifiers: ["ctrl"],
+            code: "Numpad4",
+          },
+          expect.any(Function),
+          expect.any(Function),
+        );
       });
 
       it("should not call SimHub for keyboard hold", async () => {

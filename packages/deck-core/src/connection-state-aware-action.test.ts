@@ -343,7 +343,7 @@ describe("ConnectionStateAwareAction", () => {
     it("should delegate to dispatcher tap", async () => {
       await action.callTapBinding("settingKey");
 
-      expect(mockTap).toHaveBeenCalledWith("settingKey");
+      expect(mockTap).toHaveBeenCalledWith("settingKey", undefined);
     });
 
     it("passes the dispatcher's success result through (#962)", async () => {

@@ -70,8 +70,16 @@ describe("seedBindingDefaultsIfAbsent (#1277)", () => {
 
       expect(await dispatcher.tap("replayControlNextCar")).toBe(true);
       expect(await dispatcher.tap("replayControlPrevCar")).toBe(true);
-      expect(mockSendKeyCombination).toHaveBeenNthCalledWith(1, { key: "v", modifiers: undefined, code: "KeyV" });
-      expect(mockSendKeyCombination).toHaveBeenNthCalledWith(2, { key: "v", modifiers: ["shift"], code: "KeyV" });
+      expect(mockSendKeyCombination).toHaveBeenNthCalledWith(
+        1,
+        { key: "v", modifiers: undefined, code: "KeyV" },
+        expect.any(Function),
+      );
+      expect(mockSendKeyCombination).toHaveBeenNthCalledWith(
+        2,
+        { key: "v", modifiers: ["shift"], code: "KeyV" },
+        expect.any(Function),
+      );
     });
 
     it("leaves a cleared binding reading as missing", async () => {

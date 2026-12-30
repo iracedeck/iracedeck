@@ -41,6 +41,7 @@ export { shownReplaySpeed } from "./replay-speed-view.js";
 export {
   type CameraSwitchOptions,
   type CameraSwitchWaitNotice,
+  cameraSwitchCount,
   isCameraSwitchWaitingFor,
   requestCameraSwitch,
   subscribeCameraSwitchWaits,

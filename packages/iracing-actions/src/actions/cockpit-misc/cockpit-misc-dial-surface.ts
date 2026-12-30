@@ -42,6 +42,7 @@ import {
   ReleaseDialSurfaceBase,
 } from "../../shared/dial-surface-base.js";
 import { formatInteger } from "../../shared/setup-view.js";
+import { tapTimes } from "../../shared/tap-times.js";
 
 const CHANGE_RENDER_MIN_INTERVAL_MS = 100;
 
@@ -326,9 +327,7 @@ export class CockpitMiscDialSurface extends ReleaseDialSurfaceBase<CockpitMiscDi
     this.host.logger.info(`Cockpit misc dial rotated ${direction}`);
     this.host.logger.debug(`${ctx.dial.setting} ${direction} ×${taps} (ticks=${ticks})`);
 
-    for (let i = 0; i < taps; i++) {
-      await this.host.tapBinding(key);
-    }
+    await tapTimes(taps, () => this.host.tapBinding(key));
   }
 
   down(action: IDeckActionContext, dial: DialSettings): void {

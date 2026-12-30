@@ -99,7 +99,11 @@
  * where the bit instead lands at/after the race leader's scored crossing —
  * via the winner grace ({@link FLAG_CROSS_GRACE_MS}, gated on leading the
  * race per the canonical live order, which `handleTick` passes in as
- * `playerIsLeader`).
+ * `playerIsLeader`). The `LapCompleted` increment can land a tick after the
+ * car crossed, so it resolves the deferral only when the crossing itself was
+ * made under the flag (`crossedUnderCheckered`, issue #2122): a driver who
+ * crossed as the flag came out has a lap left. The winner is again the
+ * exception, since their own crossing is what brought the flag out.
  *
  * Two-stage white (issue #772) — RACE sessions only: iRacing shows the
  * White to the whole field while the LEADER is still ~5–10 s from starting
@@ -348,6 +352,10 @@ export const FLAGS_EVENTS = [
  *   the same reason.
  * @param cautionOut - whether `diffCaution`'s phase, as the previous tick left
  *   it, is anything but `"none"` (issue #1127).
+ * @param crossedUnderCheckered - on a tick `LapCompleted` steps, whether the
+ *   crossing it counts was made with the checkered already flying
+ *   (`stepPlayerCrossing`, issue #2122). The default is for the tests that
+ *   have no late count.
  */
 export function diffFlags(
   slice: FlagsState,
@@ -361,6 +369,7 @@ export function diffFlags(
   rearmLeaderWhite: () => void = () => {},
   cautionOut = false,
   greenHeldForPlayer = true,
+  crossedUnderCheckered = true,
 ): void {
   // Held for another class, the green is not held for the player yet (`diff/start-pace-car.ts`).
   const sessionFlags = (telemetry.SessionFlags ?? 0) & (greenHeldForPlayer ? ~0 : ~Flags.GreenHeld);
@@ -624,19 +633,22 @@ export function diffFlags(
   // into the next session's grid), the stale fire dies silently — the flag
   // is no longer flying. The raise tick is skipped (`checkeredPendingSetThisTick`)
   // so a crossing that landed on the raise tick itself — which predates the
-  // flag — can't resolve the deferral it just armed.
+  // flag — can't resolve the deferral it just armed, and a count that steps
+  // after the raise for such a crossing can't either (`crossedUnderCheckered`,
+  // issue #2122), unless the player leads the race: that crossing won it.
   if (slice.checkeredPendingCross && !checkeredPendingSetThisTick) {
     const enteredPits = !isRaceSession && (telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry));
+    const tookTheFlag = crossedThisTick && (crossedUnderCheckered || leaderTookTheLine);
 
     if (!current.has("checkered")) {
       slice.checkeredPendingCross = false;
-    } else if (crossedThisTick || telemetry.IsOnTrack === false || enteredPits) {
+    } else if (tookTheFlag || telemetry.IsOnTrack === false || enteredPits) {
       emit({ event: "flag.checkered.raised", data: {} });
       slice.checkeredPendingCross = false;
 
       // A race finish taken at the line (issue #1278) — recorded for the lap
       // diff beside its own crossing record, which agrees here.
-      if (crossedThisTick && isRaceSession && lapCompleted !== null) slice.checkeredTakenLap = lapCompleted;
+      if (tookTheFlag && isRaceSession && lapCompleted !== null) slice.checkeredTakenLap = lapCompleted;
     }
   }
 

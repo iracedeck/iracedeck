@@ -68,39 +68,51 @@ describe("the installed commander", () => {
 describe("createRoutedCommander", () => {
   const commander = createRoutedCommander(tableWith(), {} as never, silentLogger);
 
-  it("taps a binding once, or once per step, each after the one before", async () => {
-    const order: string[] = [];
-
-    dispatcher.tap.mockImplementation(async () => {
-      order.push("down");
-      await Promise.resolve();
-      order.push("up");
-
-      return true;
-    });
-
+  it("taps a binding once, or once per step, all asked for at once so a later press lands behind them (#1911)", async () => {
     expect(await commander.send(UP, { origin })).toBe("sent");
-    expect(await commander.send(UP, { origin, steps: 3 })).toBe("sent");
-    expect(dispatcher.tap.mock.calls.map(([binding]) => binding)).toEqual([UP, UP, UP, UP]);
-    expect(order).toEqual(["down", "up", "down", "up", "down", "up", "down", "up"]);
+    dispatcher.tap.mockClear();
+
+    const steps = commander.send(UP, { origin, steps: 3 });
+    const later = commander.send(DOWN, { origin });
+
+    expect(await Promise.all([steps, later])).toEqual(["sent", "sent"]);
+    expect(dispatcher.tap.mock.calls.map(([binding]) => binding)).toEqual([UP, UP, UP, DOWN]);
   });
 
-  it("answers not-sent for a tap that was refused, and stops there", async () => {
-    dispatcher.tap.mockResolvedValue(false);
+  /** A dispatcher whose taps go out one by one, each asked at its turn whether it is still wanted. */
+  function queuedTaps(send: () => boolean) {
+    const pressed: string[] = [];
+    let tail = Promise.resolve(true);
+
+    dispatcher.tap.mockImplementation((binding: string, isWanted: () => boolean) => {
+      tail = tail.then(async () => {
+        if (!isWanted()) return false;
+
+        pressed.push(binding);
+
+        return send();
+      });
+
+      return tail;
+    });
+
+    return pressed;
+  }
+
+  it("answers not-sent when no step's tap went out", async () => {
+    queuedTaps(() => false);
 
     expect(await commander.send(UP, { origin, steps: 3 })).toBe("not-sent");
-    expect(dispatcher.tap).toHaveBeenCalledTimes(1);
   });
 
   it("asks before every step whether it is still wanted", async () => {
     const isStillWanted = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
+    const pressed = queuedTaps(() => true);
 
-    // Asked by the dispatcher, whose wait for a role may be long.
-    dispatcher.tap.mockImplementation(async (_binding, isWanted) => isWanted());
     dispatcher.hold.mockImplementation(async (_id, _binding, isWanted) => isWanted());
 
     expect(await commander.send(UP, { origin, steps: 3, isStillWanted })).toBe("sent");
-    expect(dispatcher.tap).toHaveBeenCalledTimes(2);
+    expect(pressed).toEqual([UP]);
     expect(await commander.send(UP, { origin, isStillWanted: () => false })).toBe("not-sent");
     expect(await commander.send(UP, { origin, press: "hold", isStillWanted: () => false })).toBe("not-sent");
   });

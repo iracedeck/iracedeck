@@ -3776,6 +3776,8 @@ export type TranslatorState = {
    * state on a session change.
    */
   lapCrossing: LapCrossingState;
+  /** See {@link PlayerCrossingState}. Wiped with the rest of the state at both replay edges. */
+  playerCrossing: PlayerCrossingState;
 };
 
 /**
@@ -3788,17 +3790,15 @@ export type LapCrossingState = {
   /** The `LapCompleted` value last seen; `null` before the first tick. */
   lap: number | null;
   /**
-   * Whether the checkered flag was already flying when that value appeared —
-   * on the tick before AND the crossing tick (a flag rising on the crossing
-   * tick itself is not one the player took, the #771 rule). The finish is
+   * Whether the player made that crossing with the checkered flag already
+   * flying, as `stepPlayerCrossing` answered on the tick the value appeared
+   * ({@link PlayerCrossingState}, issue #2122). The finish is
    * decided from the crossing, never from the bit at the later tick
    * `lap.completed` is emitted: that emit waits up to
    * `LAP_RESULTS_SYNC_MAX_WAIT_MS` for standings, long enough for the leader
    * to take the flag behind a lapped player who crossed a moment earlier.
    */
   underCheckered: boolean;
-  /** The previous tick's checkered bit, for {@link underCheckered}. */
-  prevCheckered: boolean;
   /** The tick's clock (`now`, ms) on the crossing tick, which bounds the wait for a time after a refused lap. */
   since: number;
   /**
@@ -3813,7 +3813,27 @@ export type LapCrossingState = {
 
 /** A {@link LapCrossingState} with no crossing seen: the initial state, and the session-change reset. */
 export function createLapCrossingState(): LapCrossingState {
-  return { lap: null, underCheckered: false, prevCheckered: false, since: 0, lapTimeAtCrossing: 0 };
+  return { lap: null, underCheckered: false, since: 0, lapTimeAtCrossing: 0 };
+}
+
+/**
+ * What `stepPlayerCrossing` (`diff/player-crossing.ts`, its one writer)
+ * remembers of the player's last crossing of the start/finish line (issue
+ * #2122): `LapCompleted` can step a tick after the car crossed, and the
+ * checkered flag must be judged at the crossing.
+ */
+export type PlayerCrossingState = {
+  /** The previous live tick's checkered bit. */
+  prevCheckered: boolean;
+  /** Whole laps in the player's last line reading; `null` before the first. */
+  lineLap: number | null;
+  /** The last crossing seen in the line readings, by the lap it completed; `null` before one. */
+  atLine: { lap: number; underCheckered: boolean } | null;
+};
+
+/** A {@link PlayerCrossingState} with nothing seen. */
+export function createPlayerCrossingState(): PlayerCrossingState {
+  return { prevCheckered: false, lineLap: null, atLine: null };
 }
 
 /** The player's official finishing position in a race (issue #1278); `0` = unknown. */
@@ -4078,5 +4098,6 @@ export function createInitialState(): TranslatorState {
     raceFinishedFired: false,
     raceFinish: null,
     lapCrossing: createLapCrossingState(),
+    playerCrossing: createPlayerCrossingState(),
   };
 }

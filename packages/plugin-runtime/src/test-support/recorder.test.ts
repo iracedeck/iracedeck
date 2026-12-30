@@ -20,9 +20,9 @@ describe("the call recorder", () => {
   it("logs a constructor as `new X` and an instance method as `new X().method`", () => {
     const X = stub("IRacingNative");
 
-    new X().sendScanKeys([1]);
+    new X().sendScanKeyDown([1]);
 
-    expect(callLog).toEqual(["new IRacingNative", "new IRacingNative().sendScanKeys"]);
+    expect(callLog).toEqual(["new IRacingNative", "new IRacingNative().sendScanKeyDown"]);
   });
 
   it('names an instance method the same way when `implement("new X")` returned a primitive', () => {
