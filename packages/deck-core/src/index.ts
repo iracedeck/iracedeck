@@ -236,6 +236,7 @@ export {
   type IKeyboardService,
   type ScanKeyPresser,
   type ScanKeyReleaser,
+  queuedKeysWaitCount,
   waitForQueuedKeys,
 } from "./keyboard-service.js";
 

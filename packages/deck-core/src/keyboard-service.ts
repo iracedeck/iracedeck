@@ -125,17 +125,19 @@ export interface IKeyboardService {
   /**
    * Send a key combination (key with optional modifiers). Tap behavior: press then release.
    * @param combination - The key combination to send
+   * @param isStillWanted - Asked when its turn in the queue comes; false sends nothing
    * @returns true if sent, false if nothing could be sent or an error occurred
    */
-  sendKeyCombination(combination: KeyCombination): Promise<boolean>;
+  sendKeyCombination(combination: KeyCombination, isStillWanted?: () => boolean): Promise<boolean>;
 
   /**
    * Press a key combination and hold it down (no release).
    * Caller must call {@link releaseKeyCombination} to release the keys.
    * @param combination - The key combination to press
+   * @param isStillWanted - Asked when its turn in the queue comes; false sends nothing
    * @returns true if pressed, false if nothing could be pressed or an error occurred
    */
-  pressKeyCombination(combination: KeyCombination): Promise<boolean>;
+  pressKeyCombination(combination: KeyCombination, isStillWanted?: () => boolean): Promise<boolean>;
 
   /**
    * Release a previously held key combination.
@@ -242,7 +244,7 @@ class KeyboardService implements IKeyboardService {
    * timer, release. Sends nothing and returns false without a presser and a
    * releaser, or without a buildable combination.
    */
-  async sendKeyCombination(combination: KeyCombination): Promise<boolean> {
+  async sendKeyCombination(combination: KeyCombination, isStillWanted?: () => boolean): Promise<boolean> {
     if (!this.scanKeyPresser || !this.scanKeyReleaser) {
       this.logger.debug("No scan key presser or releaser configured, skipping key combination");
 
@@ -256,6 +258,12 @@ class KeyboardService implements IKeyboardService {
     }
 
     return this.inOrder(async () => {
+      if (isStillWanted?.() === false) {
+        this.logger.debug("The key was no longer wanted when its turn came");
+
+        return false;
+      }
+
       try {
         this.logger.debug(
           `Sending scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
@@ -282,7 +290,7 @@ class KeyboardService implements IKeyboardService {
    * Sends nothing and returns false without a scan-code presser or a
    * buildable combination.
    */
-  async pressKeyCombination(combination: KeyCombination): Promise<boolean> {
+  async pressKeyCombination(combination: KeyCombination, isStillWanted?: () => boolean): Promise<boolean> {
     if (!this.scanKeyPresser) {
       this.logger.debug("No scan key presser configured, skipping key press");
 
@@ -296,6 +304,12 @@ class KeyboardService implements IKeyboardService {
     }
 
     return this.inOrder(async () => {
+      if (isStillWanted?.() === false) {
+        this.logger.debug("The key was no longer wanted when its turn came");
+
+        return false;
+      }
+
       try {
         this.logger.debug(
           `Pressing scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
@@ -381,6 +395,7 @@ class KeyboardService implements IKeyboardService {
 
     return this.inOrder(async () => {
       let isSent = true;
+      let hasPressed = false;
 
       try {
         const rendered = chords.map(formatScanCodes).join(" -> ");
@@ -392,11 +407,12 @@ class KeyboardService implements IKeyboardService {
         if (hold === 0) {
           this.scanKeySequenceSender?.(chords);
         } else {
-          await this.sendHeldChords(chords, hold);
+          await this.sendHeldChords(chords, hold, () => (hasPressed = true));
         }
       } catch (error) {
         this.logger.error(`Failed to send scan code sequence: ${error}`);
-        isSent = false;
+        // A held sequence whose later chord failed has gone out in part: not skipped.
+        isSent = hasPressed;
       }
 
       if (isSent && hasCtrlAltChord) await this.releaseCtrlAltLock();
@@ -451,9 +467,10 @@ class KeyboardService implements IKeyboardService {
   }
 
   /** Press and hold each chord in turn, releasing it before the next. Throws when a press fails. */
-  private async sendHeldChords(chords: number[][], holdMs: number): Promise<void> {
+  private async sendHeldChords(chords: number[][], holdMs: number, onPressed: () => void): Promise<void> {
     for (const chord of chords) {
       this.press(chord);
+      onPressed();
       await delay(holdMs);
       this.tryRelease(chord);
     }
@@ -617,6 +634,19 @@ export function getKeyboard(): IKeyboardService {
   return keyboardService;
 }
 
+/** See {@link queuedKeysWaitCount}. */
+let queuedKeysWaits = 0;
+
+/**
+ * How many times something has asked {@link waitForQueuedKeys}. A source that
+ * asks for its taps one by one (the dial's Track Order steps) has taps the
+ * queue does not know of: once this changes it drops them, or they would be
+ * typed into the chat box.
+ */
+export function queuedKeysWaitCount(): number {
+  return queuedKeysWaits;
+}
+
 /**
  * Resolves once every key asked for so far has been sent and released (#1911).
  * For what opens iRacing's chat or types into it past this service (the chat
@@ -624,6 +654,7 @@ export function getKeyboard(): IKeyboardService {
  * into the open chat box as text. Resolves at once without a keyboard service.
  */
 export async function waitForQueuedKeys(): Promise<void> {
+  queuedKeysWaits++;
   await keyboardService?.whenQueueEnds();
 }
 

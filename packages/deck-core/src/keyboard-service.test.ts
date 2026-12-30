@@ -7,6 +7,7 @@ import {
   type IKeyboardService,
   initializeKeyboard,
   isKeyboardInitialized,
+  queuedKeysWaitCount,
   waitForQueuedKeys,
 } from "./keyboard-service.js";
 import type { KeyCombination } from "./keyboard-types.js";
@@ -331,7 +332,42 @@ describe("Keyboard Service", () => {
       });
     });
 
+    it("asks whether a tap or a press is still wanted when its turn comes, not before", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      let isWanted = true;
+      const first = keyboard.sendKeyCombination(SHIFT_A);
+      const later = [
+        keyboard.sendKeyCombination(SHIFT_A, () => isWanted),
+        keyboard.pressKeyCombination(SHIFT_A, () => isWanted),
+      ];
+
+      isWanted = false;
+
+      expect(await finished(Promise.all([first, ...later]))).toEqual([true, false, false]);
+      expect(log).toEqual(["focus", "down 2a+1e", "up 2a+1e"]);
+    });
+
+    it("a held sequence whose later chord fails has gone out, its Alt+F24 included", async () => {
+      const { keyboard, log, presser } = recordingKeyboard();
+
+      presser
+        .mockImplementationOnce(() => void log.push("first chord"))
+        .mockImplementationOnce(() => {
+          throw new Error("press failed");
+        });
+
+      expect(await finished(keyboard.sendKeySequence([CTRL_ALT_L, A], 16))).toBe(true);
+      expect(log).toEqual(["focus", "first chord", "up 1d+38+26", "down 38+76", "up 38+76"]);
+    });
+
     describe("waitForQueuedKeys", () => {
+      it("counts how often it was asked, for a source with taps of its own to drop", async () => {
+        const before = queuedKeysWaitCount();
+
+        await waitForQueuedKeys();
+        expect(queuedKeysWaitCount()).toBe(before + 1);
+      });
+
       it("resolves once the last tap asked for before it is released", async () => {
         const { keyboard, log } = recordingKeyboard();
 
