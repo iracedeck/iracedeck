@@ -213,7 +213,7 @@ async function requestStep(drain: Drain, asked: string): Promise<boolean> {
       io.tapCarStep(direction, () => {
         isOvertaken = newerPresses() !== pressesAt;
 
-        return !isOvertaken;
+        return !isOvertaken && io.stillValid();
       }),
     );
 

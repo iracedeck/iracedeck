@@ -230,6 +230,18 @@ describe("trackOrderMode", () => {
         expect(taps()).toEqual(["next"]);
       });
 
+      it("sends no key still queued when the dial has left the screen", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        io.isStillOnScreen.mockReturnValue(false);
+
+        expect(io.tapBinding.mock.calls[0][1]?.()).toBe(false);
+        await land(false);
+
+        expect(taps()).toEqual(["next"]);
+      });
+
       it("a turn back cancels steps not yet made with its own binding unset, and taps nothing (#1911)", async () => {
         const { io, land, taps } = steppedIo();
 
