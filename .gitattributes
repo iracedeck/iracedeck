@@ -17,6 +17,9 @@
 *.svg text eol=lf
 *.xml text eol=lf
 
+# SimHub's own export, kept byte for byte (#2193)
+*.shomapping -text
+
 # Denote binary files
 *.png binary
 *.jpg binary

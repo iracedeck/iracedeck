@@ -288,6 +288,7 @@ export default defineConfig({
           items: [
             { slug: "docs/reference/action-types" },
             { slug: "docs/reference/keyboard-shortcuts" },
+            { slug: "docs/reference/simhub-mapping" },
           ],
         },
         {
