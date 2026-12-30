@@ -143,6 +143,14 @@ describe("stepOpponentPit", () => {
     expect(relations(step(110, [2], { positions: passed }))).toEqual(["behind"]);
   });
 
+  it("waits as long as it is told to after a pass", () => {
+    const passed = [1, 2, 4, 3, 5, 6];
+
+    step(100);
+    expect(step(115, [2], { positions: passed, justPassedS: 25 })).toEqual([]);
+    expect(relations(step(125, [2], { positions: passed, justPassedS: 25 }))).toEqual(["behind"]);
+  });
+
   it("keeps an entry its unit failed on through a clock that goes back: it is no window", () => {
     const places: OpponentPitInput["places"] = {
       current: POSITIONS.map((_, idx) => (idx === 2 ? "pitLane" : "circuit")),
