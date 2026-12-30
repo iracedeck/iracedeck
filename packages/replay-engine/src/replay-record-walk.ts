@@ -276,9 +276,10 @@ function searchToWaitFor(): ReplaySearchOnItsWay | null {
  *    replay's, else the state's {@link ReplayState.cursorFrame}, the frame
  *    it holds through the exit grace and the seek hold (#1429). The tick
  *    comes first because telemetry is read once per tick for the whole
- *    process: the gate's polls and the paced run's reads take ticks through
- *    `getCurrentTelemetry()` that the controller's debounced replay state is
- *    never stepped with, so its cursor read can still be the frame from
+ *    process: a tick the gate's polls or the paced run's reads take through
+ *    `getCurrentTelemetry()` steps the controller's debounced replay state
+ *    only on the controller's next poll (`SDKController`'s off-poll read,
+ *    #1759), so until then its cursor read can still be the frame from
  *    before a search that has landed. The tick is the newest anyone read; on
  *    a playing replay it is the frame playing now. With neither (the flag
  *    reads false past the grace and the hold: a mid-seek tick whose frame
