@@ -17,8 +17,29 @@ const MAX_PAGES = 10;
 const MERGE_STATE_TRIES = 5;
 const MERGE_STATE_WAIT_MS = 3_000;
 
-/** Every item of a paged list, `pick` taking them out of a page, or `undefined` when any page cannot be read. */
+/** Reads of a list of several pages before it is taken as one that keeps changing. */
+const MAX_READS = 4;
+
+/**
+ * Every item of a paged list, `pick` taking them out of a page, or `undefined`
+ * when any page cannot be read. One that goes from an earlier page between two
+ * requests moves the rest up, and the first of the next page is never seen, so
+ * a list of several pages counts only once two reads in a row give the same.
+ */
 function allPages(read, path, pick = (page) => page) {
+  let before;
+  for (let tries = 0; tries < MAX_READS; tries++) {
+    const items = onePass(read, path, pick);
+    if (!items || items.length < PER_PAGE) return items;
+    const ids = items.map(({ id }) => id).join();
+    if (ids === before) return items;
+    before = ids;
+  }
+  return undefined;
+}
+
+/** {@link allPages} read once, from the first page to the last. */
+function onePass(read, path, pick) {
   const items = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const got = pick(read(`${path}${path.includes("?") ? "&" : "?"}per_page=${PER_PAGE}&page=${page}`));

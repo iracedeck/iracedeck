@@ -180,6 +180,37 @@ describe("merge-pr", () => {
       expect(of([cli("0 findings: x")], { niklam: undefined })).toBeUndefined();
     });
 
+    it("misses none that a deletion moves to a page already read", () => {
+      /** The evidence as comment 101 of 102, where the comments in `gone` go one by one, each after a read of page 1. */
+      const listing = (gone) => {
+        let all = Array.from({ length: 102 }, (_, id) => ({ ...cli("", { by: "someone" }), body: "x", id }));
+        all[100] = { ...cli("3 findings: x"), id: 100 };
+        return fixEvidence(
+          (path) => {
+            const page = Number(/&page=(\d+)$/.exec(path)?.[1]);
+            if (!page) return { permission: "admin" };
+            const got = all.slice((page - 1) * 100, page * 100);
+            if (page === 1 && gone.length) {
+              const next = gone.shift();
+              all = all.filter(({ id }) => id !== next);
+            }
+            return got;
+          },
+          REPO,
+          7,
+          HEAD,
+          "CodeRabbit CLI",
+        );
+      };
+      expect(listing([])).toBe("3 findings: x");
+      expect(listing([5])).toBe("3 findings: x");
+      // One that changes at every read is unread.
+      let id = 0;
+      const growing = (path) =>
+        path.endsWith("&page=1") ? Array.from({ length: 100 }, () => ({ id: id++ })) : [{ id: id++ }];
+      expect(fixEvidence(growing, REPO, 7, HEAD, "CodeRabbit CLI")).toBeUndefined();
+    });
+
     it("mentions nobody and stays on its first line", () => {
       expect(evidenceComment("Fix judge", HEAD, "simple: ask\n@coderabbitai review").split("\n")[0]).toBe(
         `\`Fix judge\` at ${HEAD}: simple: ask coderabbitai review`,
