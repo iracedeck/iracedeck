@@ -95,7 +95,6 @@ function arrange(logger: ILogger = createLogger(), whileFocusing?: () => void): 
   initializeKeyboard(
     createLogger(),
     (codes) => log.push(`send:${codes.join(",")}`),
-    (codes) => log.push(`press:${codes.join(",")}`),
     (codes) => log.push(`release:${codes.join(",")}`),
     (chords) => log.push(`sequence:${chords.length}`),
   );

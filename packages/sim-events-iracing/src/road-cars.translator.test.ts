@@ -130,6 +130,29 @@ describe("getRoadCars through handleTick (issue #1981)", () => {
     expect(live?.fasterBehind).toMatchObject([live!.behind!]);
   });
 
+  it.each([
+    ["the faster car", 2],
+    ["the player", 0],
+  ])("keeps a faster car's approach and gap in practice while %s clips the pit approach (#2079)", (_name, clipping) => {
+    const harness = start("Practice");
+
+    drive(harness, 0, 20);
+
+    const before = getRoadCars()!.fasterBehind[0]!;
+
+    expect(before).toMatchObject({ carIdx: 2, gapSeconds: expect.closeTo(7.2, 3) });
+
+    for (let t = 20.25; t <= 26; t += 0.25) {
+      const inZone = t < 22;
+      const surfaces = [0, 1, 2].map((i) => (inZone && i === clipping ? TrkLoc.AproachingPits : TrkLoc.OnTrack));
+
+      drive(harness, t, t, { CarIdxTrackSurface: surfaces, PlayerTrackSurface: surfaces[0] });
+      expect(getRoadCars()?.fasterBehind).toMatchObject([
+        { carIdx: 2, approachId: before.approachId, gapSeconds: expect.closeTo(7.2, 3) },
+      ]);
+    }
+  });
+
   it("answers nothing in a Lone Qualify, before the translator starts and after a disconnect", () => {
     expect(getRoadCars()).toBeNull();
 

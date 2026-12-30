@@ -91,7 +91,7 @@ export function fakeStepIo(): FakeStepIo {
     queueSearch: vi.fn(),
     isSearchRunning: vi.fn(() => false),
     pendingSearch: vi.fn((): number | null => null),
-    tapBinding: vi.fn((_key: string) => Promise.resolve(true)),
+    tapBinding: vi.fn((_key: string, _isStillWanted?: () => boolean) => Promise.resolve(true)),
     isBindingMissing: vi.fn((_keys: string | readonly string[]) => false),
     jumpToMyCar: vi.fn(),
     canJumpToMyCar: vi.fn(() => true),

@@ -52,6 +52,22 @@ describe("initInput", () => {
     expect(host.adapter.scopes).toEqual(["Keyboard", "Clipboard", "Rasterizer"]);
   });
 
+  it("lets up every key still down when the plugin stops (#1911)", () => {
+    const on = vi.spyOn(process, "on");
+
+    initInput(initCore(createHost()));
+
+    const exits = on.mock.calls.filter(([event]) => event === "exit").map(([, listener]) => listener as () => void);
+
+    on.mockRestore();
+    expect(exits).toHaveLength(1);
+    callLog.length = 0;
+    exits[0]();
+    process.off("exit", exits[0]);
+
+    expect(callLog).toEqual(["initializeKeyboard().releaseAll"]);
+  });
+
   it("leaves the rasterizer uninitialised when pngRasterization is off (#642)", () => {
     vi.stubGlobal("__FEATURE_PNG_RASTERIZATION__", false);
     const core = initCore(createHost());

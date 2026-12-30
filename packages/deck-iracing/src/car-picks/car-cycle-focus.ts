@@ -14,7 +14,7 @@
  * cleared while the switch waits behind a jump.
  *
  * Every tap of the two bindings passes one of the three callers: Camera
- * Controls' `tapCycleBinding` (Cycle by Track Order, keypad and dial), the
+ * Controls' `tapCycleKey` (Cycle by Track Order, keypad and dial), the
  * commander's guard in `camera-senders.ts` (Replay Control's Next / Previous
  * Car keys) and Replay Control's dial io's `tapBinding` (the Track Order turn). They pass the key they are about
  * to tap, whatever it is, so a Sub Camera tap, which keeps the car, ends

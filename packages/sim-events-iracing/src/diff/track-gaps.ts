@@ -23,6 +23,12 @@
  * Publishes no bus event, and the Race Engineer never reads it: the
  * `getTrackGaps()` accessor is separate from `getLiveGaps()`, and the two
  * gates are disjoint.
+ *
+ * Whether a car is in the pits is the pit-place tracker's answer
+ * (`car-pit-place.ts`), never this module's (#2079). At some tracks the racing
+ * line clips the pit approach zone, and the tracker keeps such a car on the
+ * circuit until its entry is confirmed (#1728), so a clip breaks neither its
+ * gap nor its trend.
  */
 import { findNearestCarOnTrack, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import {
@@ -37,9 +43,9 @@ import {
 import { classifySessionKind } from "../session-kind.js";
 import { isLoneSession } from "../session-type.js";
 import { createTrackGapsState, type GapNeighborState, type TrackGapSideState, type TrackGapsState } from "../state.js";
+import { type CarPitPlaceTick, lastSeenPitPlace } from "./car-pit-place.js";
 import type { RoadTraces } from "./road-cars.js";
 import { resolveRoadRoster } from "./road-roster.js";
-import { isPitLaneSurface } from "./track-surface.js";
 
 /**
  * A per-tick change in `CarIdxLapDistPct` of more than half a lap in either
@@ -56,7 +62,7 @@ const TRACK_GAP_LINE_WRAP_THRESHOLD = 0.5;
  * for about the gap's length and restart its trend. Within the grace the car
  * records nothing but keeps its odometer and trace, and its odometer
  * continues from its last distance when it returns; a longer absence (a tow,
- * a disconnect) clears it. Pit road, the pace car and spectators get no
+ * a disconnect) clears it. A car in the pits, the pace car and spectators get no
  * grace: they are not traffic, whatever the next tick says.
  *
  * @internal Exported for testing.
@@ -99,6 +105,17 @@ function inAbsenceGrace(store: TrackGapsState, idx: number): boolean {
 }
 
 /**
+ * Whether a car is in the pits; one on an unconfirmed approach is not. A car
+ * without a place this tick is where it was last seen, so one bad reading does
+ * not put a car in its stall on the road.
+ */
+function isInPits(pitPlaces: CarPitPlaceTick, idx: number): boolean {
+  const place = lastSeenPitPlace(pitPlaces, idx);
+
+  return place === "pitLane" || place === "stall";
+}
+
+/**
  * Per-tick track-order gaps. Called from the translator's `handleTick` after
  * the replay guard, beside `diffGaps`, on the translator state's `trackGaps`
  * slice (issue #1588). Outside {@link isTrackGapSession} the whole store is
@@ -113,6 +130,12 @@ export function diffTrackGaps(
   /** Every pace car (`resolvePaceCars`, resolved once per tick in `handleTick` for both gap diffs). */
   paceCars: ReadonlySet<number>,
   trackLengthMeters: number | null,
+  /**
+   * Where every car is relative to the pits this tick (`stepCarPitPlaces`);
+   * `null` on a tick it has no answer for, and then nothing is recorded or
+   * forgotten.
+   */
+  pitPlaces: CarPitPlaceTick | null,
 ): void {
   if (!isTrackGapSession(sessionType)) {
     if (!isEmpty(store)) Object.assign(store, createTrackGapsState());
@@ -126,9 +149,10 @@ export function diffTrackGaps(
   const rawSessionTime = telemetry.SessionTime;
   const sessionTime = typeof rawSessionTime === "number" && Number.isFinite(rawSessionTime) ? rawSessionTime : null;
 
-  if (!Array.isArray(pct) || sessionTime === null) {
+  if (!Array.isArray(pct) || sessionTime === null || pitPlaces === null) {
     // Keep the traces — a brief data gap must not wipe them; only the live
-    // snapshots go blank.
+    // snapshots go blank. Without the pit places the raw surface is no
+    // stand-in: it would forget a car that only clips the approach zone.
     clearLive(store);
 
     return;
@@ -143,12 +167,12 @@ export function diffTrackGaps(
       ? telemetry.PlayerTrackSurface
       : undefined;
   const playerInRange = playerCarIdx >= 0 && playerCarIdx < pct.length;
-  // The player must be on the road (spec Decision 2): in the world, off pit
-  // road and in the car. In the pit lane a "car behind" read from the
+  // The player must be on the road (spec Decision 2): in the world, out of the
+  // pits and in the car. In the pit lane a "car behind" read from the
   // player's pit-lane passage would be badly wrong; in the garage there is
-  // no road position at all. Out of the car or on pit road clears at once;
+  // no road position at all. Out of the car or in the pits clears at once;
   // out of the world is first given the absence grace, as any car is.
-  const playerCleared = !playerInRange || telemetry.IsOnTrack === false || isPitLaneSurface(playerSurface);
+  const playerCleared = !playerInRange || telemetry.IsOnTrack === false || isInPits(pitPlaces, playerCarIdx);
 
   // 1) Advance every car's odometer and trace. Walk the array to its end —
   // a field can exceed 64 cars — and drop anything past it.
@@ -160,7 +184,7 @@ export function diffTrackGaps(
     const dist = pct[i];
     const carSurface = i === playerCarIdx ? playerSurface : surfaces?.[i];
 
-    if (isPitLaneSurface(carSurface) || paceCars.has(i) || spectators.has(i) || (i === playerCarIdx && playerCleared)) {
+    if (isInPits(pitPlaces, i) || paceCars.has(i) || spectators.has(i) || (i === playerCarIdx && playerCleared)) {
       // Not traffic this tick: record nothing and forget the car at once, so
       // no sample ever bridges a pit-lane passage — which the trace's own
       // step guard would not catch for a car that rejoins at a plausible
@@ -234,11 +258,10 @@ export function diffTrackGaps(
   }
 
   // 2) The cars physically ahead and behind — the pace car, spectators and
-  // anything on pit road skipped; an OffTrack car is still traffic. A side
+  // anything in the pits skipped; an OffTrack car is still traffic. A side
   // whose neighbour is blinking inside the grace keeps it (the primitive
   // cannot return a car that is out of the world) and is held for the tick.
-  const skipIdx = (idx: number): boolean =>
-    paceCars.has(idx) || spectators.has(idx) || isPitLaneSurface(surfaces?.[idx]);
+  const skipIdx = (idx: number): boolean => paceCars.has(idx) || spectators.has(idx) || isInPits(pitPlaces, idx);
   const holdAhead = store.ahead.carIdx >= 0 && inAbsenceGrace(store, store.ahead.carIdx);
   const holdBehind = store.behind.carIdx >= 0 && inAbsenceGrace(store, store.behind.carIdx);
 
@@ -311,7 +334,7 @@ function computeSide(ctx: SideContext, side: "ahead" | "behind"): GapNeighborSta
   if (neighborOdometer === undefined || !isValidDist(neighborDist) || !isValidDist(playerDist)) {
     // Defensive: every candidate `findNearestCarOnTrack` accepts past the
     // skip filter is one step 1 gave an odometer, by the same in-world and
-    // pit-road tests. Should the two ever disagree, hold identity and show
+    // pit-place tests. Should the two ever disagree, hold identity and show
     // no number rather than read a trace that is not there.
     if (ctx.checkpointDue) resetTrendChain(sideState.trend);
 

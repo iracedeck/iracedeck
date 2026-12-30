@@ -3,7 +3,8 @@
  * `getTrackGaps()` answers and `getLiveGaps()` stays null; in a race the
  * reverse. This pins the Race Engineer's source — `getLiveGaps()`, the only
  * one `SimRuntime` reads — as race-only, and the track-order gaps as
- * practice-only, at the call site `handleTick` wires them through.
+ * practice-only, at the call site `handleTick` wires them through. And who is
+ * in the pits comes from the tick's pit-place tracker (issue #2079).
  */
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import {
@@ -116,10 +117,16 @@ function tick(t: number): TelemetryData {
   } as TelemetryData;
 }
 
-function drive(sessionType: string, untilS: number): void {
+function start(sessionType: string): MockController {
   const controller = createMockController(sessionType);
 
   initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+
+  return controller;
+}
+
+function drive(sessionType: string, untilS: number): void {
+  const controller = start(sessionType);
 
   for (let t = 0; t <= untilS; t += 0.25) controller.__tick(tick(t));
 }
@@ -152,6 +159,36 @@ describe("getTrackGaps and getLiveGaps through handleTick (issue #1515)", () => 
       ahead: expect.objectContaining({ carIdx: 1, gapSeconds: expect.closeTo(4.5, 6), lapDelta: 0 }),
       behind: expect.objectContaining({ carIdx: 2, gapSeconds: expect.closeTo(7.2, 6), lapDelta: 0 }),
     });
+  });
+
+  it.each([
+    ["the car ahead", 1],
+    ["the car behind", 2],
+    ["the player", 0],
+  ])("keeps answering on every practice tick while %s clips the approach zone (#2079)", (_name, clipping) => {
+    const controller = start("Practice");
+
+    for (let t = 0; t <= 26; t += 0.25) {
+      const telemetry = tick(t);
+
+      // 1.75 s in the zone at 44 m/s: short of the 100 m that confirm an entry.
+      if (t > 20 && t < 22) {
+        const surfaces = [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack];
+
+        surfaces[clipping] = TrkLoc.AproachingPits;
+        telemetry.CarIdxTrackSurface = surfaces;
+        telemetry.PlayerTrackSurface = surfaces[0]!;
+      }
+
+      controller.__tick(telemetry);
+
+      if (t >= 20) {
+        expect(getTrackGaps()).toEqual({
+          ahead: expect.objectContaining({ carIdx: 1, gapSeconds: expect.closeTo(4.5, 6), trend: "steady" }),
+          behind: expect.objectContaining({ carIdx: 2, gapSeconds: expect.closeTo(7.2, 6), trend: "steady" }),
+        });
+      }
+    }
   });
 
   it("answers neither in a Lone Qualify", () => {

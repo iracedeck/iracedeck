@@ -35,6 +35,7 @@ import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../..
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import { tapTimes } from "../../shared/tap-times.js";
 
 /**
  * The global-settings binding keys the dial taps — shared verbatim with the
@@ -260,9 +261,7 @@ export class SplitsDeltaCycleDialSurface extends ReleaseDialSurfaceBase<SplitsDe
     this.host.logger.info("Splits & Reference dial rotated");
     this.host.logger.debug(`${ticks > 0 ? "next" : "previous"} x${taps}`);
 
-    for (let i = 0; i < taps; i++) {
-      await this.host.tapBinding(key);
-    }
+    await tapTimes(taps, () => this.host.tapBinding(key));
   }
 
   down(action: IDeckActionContext, dial: DialSettings): void {

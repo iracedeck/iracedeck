@@ -720,7 +720,7 @@ static double clampFraction(double value, double fallback)
  *
  * The target is expressed as fractions of the client area so the caller owns the
  * placement policy and this stays a plain OS primitive — the same split as the
- * caller-supplied chat delays and sendScanKeySequence's holdMs.
+ * caller-supplied chat delays.
  *
  * @param xFraction - horizontal position, 0 = left edge, 1 = right edge
  * @param yFraction - vertical position, 0 = top edge, 1 = bottom edge
@@ -861,54 +861,6 @@ static void sendScanKey(UINT scanCode, bool isDown)
 }
 
 /**
- * Send a key combination using scan codes.
- * Presses each scan code in order (modifiers first, then main key),
- * then releases all in reverse order.
- *
- * This bypasses VK code resolution entirely, making it layout-independent.
- * The caller maps KeyboardEvent.code values to PS/2 scan codes.
- *
- * @param scanCodes - Array of PS/2 scan codes (bit 0x100 = extended key)
- */
-Napi::Value SendScanKeys(const Napi::CallbackInfo &info)
-{
-    Napi::Env env = info.Env();
-
-    if (info.Length() < 1 || !info[0].IsArray())
-    {
-        Napi::TypeError::New(env, "Expected (scanCodes: number[])").ThrowAsJavaScriptException();
-        return env.Undefined();
-    }
-
-    Napi::Array scanCodes = info[0].As<Napi::Array>();
-    uint32_t len = scanCodes.Length();
-
-    if (len == 0)
-    {
-        return env.Undefined();
-    }
-
-    // Key down for each scan code in order
-    for (uint32_t i = 0; i < len; i++)
-    {
-        UINT sc = scanCodes.Get(i).As<Napi::Number>().Uint32Value();
-        sendScanKey(sc, true);
-    }
-
-    // Hold keys long enough for the target application's input loop to register them
-    Sleep(100);
-
-    // Key up in reverse order
-    for (int32_t i = static_cast<int32_t>(len) - 1; i >= 0; i--)
-    {
-        UINT sc = scanCodes.Get(static_cast<uint32_t>(i)).As<Napi::Number>().Uint32Value();
-        sendScanKey(sc, false);
-    }
-
-    return env.Undefined();
-}
-
-/**
  * Press scan codes without releasing (for key hold/long-press).
  * Presses each scan code in order (modifiers first, then main key).
  * No Sleep(), no key up — caller is responsible for releasing via SendScanKeyUp.
@@ -979,38 +931,20 @@ Napi::Value SendScanKeyUp(const Napi::CallbackInfo &info)
 }
 
 /**
- * Upper bound for the per-chord hold in SendScanKeySequence.
- *
- * The held path Sleep()s on the calling (JS main) thread, once per chord, so the
- * bound is what caps the worst-case stall. 50 ms exists because the ONLY reason
- * to hold a key here is to survive a target that samples keyboard state per frame:
- * one frame is ~16 ms at 60 Hz, so a couple of frames is the whole useful range.
- * A two-chord sequence therefore blocks at most ~100 ms — the same stall
- * SendScanKeys already imposes on every ordinary tap, so this adds no new class
- * of freeze. Nothing legitimately needs a second-long hold.
- *
- * Also a defensive clamp, like the chat pipeline's: a negative or absurd JS value
- * must never turn Sleep() into a multi-second stall.
- */
-static const double kMaxSequenceHoldMs = 50.0;
-
-/**
  * Send a SEQUENCE of distinct key chords in one native call (issue #818).
  *
  * Each chord is a scan code array in the usual convention (modifiers first,
  * main key last). Chords fire in order.
  *
- * holdMs == 0 (the default): every down/up event of every chord is emitted in a
- * SINGLE SendInput batch, with no Sleep. The events reach the target's input
- * queue atomically, so a two-chord sequence ("show Lap Timing, then show Fuel")
- * is consumed within one frame and the intermediate box never renders.
+ * Every down/up event of every chord is emitted in a SINGLE SendInput batch,
+ * with no Sleep. The events reach the target's input queue atomically, so a
+ * two-chord sequence ("show Lap Timing, then show Fuel") is consumed within one
+ * frame and the intermediate box never renders.
  *
- * holdMs > 0: falls back to per-chord press -> Sleep(holdMs) -> release, the
- * same shape as SendScanKeys, for a target that samples keyboard state per
- * frame and would miss a zero-duration press.
+ * No keyboard export sleeps: they run on the JS main thread, so a hold is the
+ * keyboard service's timer in deck-core, never a Sleep() here (#1911).
  *
  * @param chords - Array of scan code arrays (bit 0x100 = extended key)
- * @param holdMs - Optional per-chord hold in ms; clamped to [0, kMaxSequenceHoldMs]
  */
 Napi::Value SendScanKeySequence(const Napi::CallbackInfo &info)
 {
@@ -1018,77 +952,14 @@ Napi::Value SendScanKeySequence(const Napi::CallbackInfo &info)
 
     if (info.Length() < 1 || !info[0].IsArray())
     {
-        Napi::TypeError::New(env, "Expected (chords: number[][], holdMs?: number)").ThrowAsJavaScriptException();
+        Napi::TypeError::New(env, "Expected (chords: number[][])").ThrowAsJavaScriptException();
         return env.Undefined();
     }
 
     Napi::Array chords = info[0].As<Napi::Array>();
     uint32_t chordCount = chords.Length();
+    std::vector<INPUT> inputs;
 
-    if (chordCount == 0)
-    {
-        return env.Undefined();
-    }
-
-    // Read as a double, then clamp. Reading via Uint32Value() would let
-    // ECMAScript ToUint32 wrap a negative value into a huge DWORD.
-    double rawHold = 0.0;
-
-    if (info.Length() >= 2 && info[1].IsNumber())
-    {
-        rawHold = info[1].As<Napi::Number>().DoubleValue();
-    }
-
-    if (!(rawHold > 0.0))
-    {
-        rawHold = 0.0;
-    }
-    else if (rawHold > kMaxSequenceHoldMs)
-    {
-        rawHold = kMaxSequenceHoldMs;
-    }
-
-    DWORD holdMs = static_cast<DWORD>(rawHold);
-
-    // Atomic path: one SendInput for the whole sequence, no Sleep.
-    if (holdMs == 0)
-    {
-        std::vector<INPUT> inputs;
-
-        for (uint32_t c = 0; c < chordCount; c++)
-        {
-            Napi::Value entry = chords.Get(c);
-
-            if (!entry.IsArray())
-            {
-                continue;
-            }
-
-            Napi::Array scanCodes = entry.As<Napi::Array>();
-            uint32_t len = scanCodes.Length();
-
-            for (uint32_t i = 0; i < len; i++)
-            {
-                UINT sc = scanCodes.Get(i).As<Napi::Number>().Uint32Value();
-                inputs.push_back(makeScanKeyInput(sc, true));
-            }
-
-            for (int32_t i = static_cast<int32_t>(len) - 1; i >= 0; i--)
-            {
-                UINT sc = scanCodes.Get(static_cast<uint32_t>(i)).As<Napi::Number>().Uint32Value();
-                inputs.push_back(makeScanKeyInput(sc, false));
-            }
-        }
-
-        if (!inputs.empty())
-        {
-            SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT));
-        }
-
-        return env.Undefined();
-    }
-
-    // Held path: press, hold, release — one chord at a time.
     for (uint32_t c = 0; c < chordCount; c++)
     {
         Napi::Value entry = chords.Get(c);
@@ -1101,22 +972,22 @@ Napi::Value SendScanKeySequence(const Napi::CallbackInfo &info)
         Napi::Array scanCodes = entry.As<Napi::Array>();
         uint32_t len = scanCodes.Length();
 
-        if (len == 0)
-        {
-            continue;
-        }
-
         for (uint32_t i = 0; i < len; i++)
         {
-            sendScanKey(scanCodes.Get(i).As<Napi::Number>().Uint32Value(), true);
+            UINT sc = scanCodes.Get(i).As<Napi::Number>().Uint32Value();
+            inputs.push_back(makeScanKeyInput(sc, true));
         }
-
-        Sleep(holdMs);
 
         for (int32_t i = static_cast<int32_t>(len) - 1; i >= 0; i--)
         {
-            sendScanKey(scanCodes.Get(static_cast<uint32_t>(i)).As<Napi::Number>().Uint32Value(), false);
+            UINT sc = scanCodes.Get(static_cast<uint32_t>(i)).As<Napi::Number>().Uint32Value();
+            inputs.push_back(makeScanKeyInput(sc, false));
         }
+    }
+
+    if (!inputs.empty())
+    {
+        SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT));
     }
 
     return env.Undefined();
@@ -1286,7 +1157,6 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("moveMouseToIRacingWindow", Napi::Function::New(env, MoveMouseToIRacingWindow));
 
     // Keyboard Input
-    exports.Set("sendScanKeys", Napi::Function::New(env, SendScanKeys));
     exports.Set("sendScanKeyDown", Napi::Function::New(env, SendScanKeyDown));
     exports.Set("sendScanKeyUp", Napi::Function::New(env, SendScanKeyUp));
     exports.Set("sendScanKeySequence", Napi::Function::New(env, SendScanKeySequence));

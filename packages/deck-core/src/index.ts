@@ -234,9 +234,10 @@ export {
   isKeyboardInitialized,
   _resetKeyboard,
   type IKeyboardService,
-  type ScanKeySender,
   type ScanKeyPresser,
   type ScanKeyReleaser,
+  queuedKeysWaitCount,
+  waitForQueuedKeys,
 } from "./keyboard-service.js";
 
 // Window focus service singleton

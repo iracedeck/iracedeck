@@ -313,26 +313,15 @@ export class IRacingNative {
   // ============================================================================
 
   /**
-   * Send a key combination using PS/2 scan codes.
-   * Presses each scan code in order (modifiers first, then main key),
-   * then releases all in reverse order.
+   * Press PS/2 scan codes without releasing them, in order (modifiers first,
+   * then main key).
    *
    * Uses SendInput with KEYEVENTF_SCANCODE for layout-independent key sending.
    * Extended keys (arrows, delete, etc.) use bit 0x100 to signal KEYEVENTF_EXTENDEDKEY.
    *
-   * @param scanCodes - Array of PS/2 scan codes
-   */
-  sendScanKeys(scanCodes: number[]): void {
-    if (this.addon) {
-      this.addon.sendScanKeys(scanCodes);
-    } else {
-      this.getMock().sendScanKeys(scanCodes);
-    }
-  }
-
-  /**
-   * Press scan codes without releasing (for key hold/long-press).
-   * Presses each scan code in order (modifiers first, then main key).
+   * There is no native tap (#1911): it would have to hold the key with a sleep
+   * on the main thread. deck-core's keyboard service holds it on a timer.
+   *
    * Caller must call {@link sendScanKeyUp} to release the keys.
    *
    * @param scanCodes - Array of PS/2 scan codes
@@ -364,18 +353,17 @@ export class IRacingNative {
    * Send a sequence of distinct key chords in one native call (issue #818).
    *
    * Chords fire in order; each is an array of PS/2 scan codes (modifiers first,
-   * then main key). With `holdMs === 0` the whole sequence goes out as a single
+   * then main key). The whole sequence goes out as a single
    * atomic SendInput batch with no sleep, so the target consumes every event in
    * the same frame — no intermediate state is ever rendered.
    *
    * @param chords - Array of scan code arrays
-   * @param holdMs - Per-chord hold in ms (default 0 = atomic batch, no sleep)
    */
-  sendScanKeySequence(chords: number[][], holdMs = 0): void {
+  sendScanKeySequence(chords: number[][]): void {
     if (this.addon) {
-      this.addon.sendScanKeySequence(chords, holdMs);
+      this.addon.sendScanKeySequence(chords);
     } else {
-      this.getMock().sendScanKeySequence(chords, holdMs);
+      this.getMock().sendScanKeySequence(chords);
     }
   }
 

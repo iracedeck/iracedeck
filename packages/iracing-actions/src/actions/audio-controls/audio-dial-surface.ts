@@ -19,6 +19,7 @@ import { onGlobalSettingsChange } from "@iracedeck/settings";
 
 import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { DialSurfaceBase } from "../../shared/dial-surface-base.js";
+import { tapTimes } from "../../shared/tap-times.js";
 import { INTERNAL_AUDIO_BUSES } from "./audio-buses.js";
 import {
   type AudioControlsSettings,
@@ -194,9 +195,9 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioCon
 
     const taps = Math.min(Math.abs(ticks), MAX_TAPS_PER_EVENT);
 
-    for (let i = 0; i < taps; i++) {
+    await tapTimes(taps, async () => {
       if (await this.host.tapBinding(key)) tickIRacingVolumeStep(direction);
-    }
+    });
   }
 
   async down(action: IDeckActionContext, settings: AudioControlsSettings): Promise<void> {

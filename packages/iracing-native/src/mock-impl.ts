@@ -138,10 +138,6 @@ export class IRacingNativeMock {
     return PointerMoveResult.Moved;
   }
 
-  sendScanKeys(scanCodes: number[]): void {
-    console.debug(`[IRacingNativeMock] sendScanKeys([${scanCodes.join(", ")}])`);
-  }
-
   sendScanKeyDown(scanCodes: number[]): void {
     console.debug(`[IRacingNativeMock] sendScanKeyDown([${scanCodes.join(", ")}])`);
   }
@@ -150,9 +146,9 @@ export class IRacingNativeMock {
     console.debug(`[IRacingNativeMock] sendScanKeyUp([${scanCodes.join(", ")}])`);
   }
 
-  sendScanKeySequence(chords: number[][], holdMs = 0): void {
+  sendScanKeySequence(chords: number[][]): void {
     const rendered = chords.map((chord) => `[${chord.join(", ")}]`).join(", ");
-    console.debug(`[IRacingNativeMock] sendScanKeySequence([${rendered}], ${holdMs})`);
+    console.debug(`[IRacingNativeMock] sendScanKeySequence([${rendered}])`);
   }
 
   setClipboardText(text: string): boolean {

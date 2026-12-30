@@ -125,7 +125,7 @@ describe("the camera-car modes (#1448)", () => {
 
       await trackOrderMode.rotate(1, ReplayControlDialSettings.parse({ mode: "track-order" }), io);
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
+      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar", expect.any(Function));
     });
   });
 

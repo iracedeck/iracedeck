@@ -59,8 +59,8 @@ export interface IBindingDispatcher {
    *   was sent; SimHub: the role started, even if stopping it then failed);
    *   false when nothing is bound, SimHub is not initialized, or the send failed.
    */
-  // `isStillWanted` is asked right before the press goes out, which for a role
-  // may be after a wait.
+  // `isStillWanted` is asked right before the press goes out, which may be
+  // after a wait in the role's queue or the keyboard's.
   tap(settingKey: string, isStillWanted?: () => boolean): Promise<boolean>;
 
   /**
@@ -167,9 +167,7 @@ class BindingDispatcher implements IBindingDispatcher {
       return this.tapSimHub(binding.role, isStillWanted);
     }
 
-    if (!isStillWanted()) return false;
-
-    return this.tapKeyboard(binding);
+    return this.tapKeyboard(binding, isStillWanted);
   }
 
   /**
@@ -300,17 +298,30 @@ class BindingDispatcher implements IBindingDispatcher {
       return started;
     }
 
-    if (!isStillWanted()) return false;
-
     const combination = this.toKeyCombination(binding);
+    let isRefused = false;
+    let isTapped = false;
 
-    const success = await getKeyboard().pressKeyCombination(combination);
+    // A key let go while its press waited is tapped in that one unit, so no
+    // key asked for meanwhile goes out with its modifiers down (#1911).
+    const success = await getKeyboard().pressKeyCombination(
+      combination,
+      () => {
+        isRefused = !isStillWanted();
 
-    if (success) {
+        return !isRefused;
+      },
+      () => (isTapped = pending.released),
+    );
+
+    if (success && isTapped) {
+      this.logger.info("Key pressed and released");
+      this.logger.debug(`Key combination: ${formatKeyBinding(binding)}`);
+    } else if (success) {
       this.heldBindings.set(actionId, { type: "keyboard", combination });
       this.logger.info("Key pressed (holding)");
       this.logger.debug(`Key combination: ${formatKeyBinding(binding)}`);
-    } else {
+    } else if (!isRefused) {
       this.logger.warn("Failed to press key");
     }
 
@@ -547,15 +558,20 @@ class BindingDispatcher implements IBindingDispatcher {
     return true;
   }
 
-  private async tapKeyboard(binding: KeyBindingValue): Promise<boolean> {
+  private async tapKeyboard(binding: KeyBindingValue, isStillWanted: () => boolean): Promise<boolean> {
     const combination = this.toKeyCombination(binding);
+    let isRefused = false;
 
-    const success = await getKeyboard().sendKeyCombination(combination);
+    const success = await getKeyboard().sendKeyCombination(combination, () => {
+      isRefused = !isStillWanted();
+
+      return !isRefused;
+    });
 
     if (success) {
       this.logger.info("Key sent successfully");
       this.logger.debug(`Key combination: ${formatKeyBinding(binding)}`);
-    } else {
+    } else if (!isRefused) {
       this.logger.warn("Failed to send key");
       this.logger.debug(`Failed key combination: ${formatKeyBinding(binding)}`);
     }

@@ -35,6 +35,7 @@ const {
   mockGetGlobalSettings,
   mockTapBinding,
   mockFocusBeforeInput,
+  mockWaitForQueuedKeys,
 } = vi.hoisted(() => ({
   mockBeginChat: vi.fn(() => true),
   mockReply: vi.fn(() => true),
@@ -55,6 +56,7 @@ const {
   mockGetGlobalSettings: vi.fn(() => ({})),
   mockTapBinding: vi.fn().mockResolvedValue(undefined),
   mockFocusBeforeInput: vi.fn(),
+  mockWaitForQueuedKeys: vi.fn(async () => {}),
 }));
 
 vi.mock("@iracedeck/icons/chat/open-chat.svg", () => ({
@@ -142,6 +144,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
     ({ text, fontSize }: { text: string; fontSize: number }) => `<text font-size="${fontSize}">${text}</text>`,
   ),
   focusIRacingBeforeInput: mockFocusBeforeInput,
+  waitForQueuedKeys: mockWaitForQueuedKeys,
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
   getGlobalGraphicSettings: vi.fn(() => ({})),
@@ -654,6 +657,39 @@ describe("Chat", () => {
 
       expect(mockFocusBeforeInput).toHaveBeenCalledOnce();
       expect(mockFocusBeforeInput.mock.invocationCallOrder[0]).toBeLessThan(mockReply.mock.invocationCallOrder[0]);
+    });
+
+    it.each([
+      ["open-chat", mockBeginChat],
+      ["reply", mockReply],
+      ["macro", mockMacro],
+    ] as const)("%s waits for the keys already on their way (#1911)", async (mode, broadcast) => {
+      let queueEnds!: () => void;
+      mockWaitForQueuedKeys.mockImplementationOnce(() => new Promise<void>((resolve) => (queueEnds = resolve)));
+
+      const press = action.onKeyDown(fakeEvent("action-1", { mode, macroNumber: 5 }) as any);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mockWaitForQueuedKeys).toHaveBeenCalledOnce();
+      expect(broadcast).not.toHaveBeenCalled();
+
+      queueEnds();
+      await press;
+      expect(broadcast).toHaveBeenCalledOnce();
+    });
+
+    it("a Cancel pressed while an Open Chat waits goes out after it (#1911)", async () => {
+      let queueEnds!: () => void;
+      const queue = new Promise<void>((resolve) => (queueEnds = resolve));
+      mockWaitForQueuedKeys.mockReturnValueOnce(queue).mockReturnValueOnce(queue);
+
+      const open = action.onKeyDown(fakeEvent("action-1", { mode: "open-chat" }) as any);
+      const cancel = action.onKeyDown(fakeEvent("action-2", { mode: "cancel" }) as any);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mockCancel).not.toHaveBeenCalled();
+
+      queueEnds();
+      await Promise.all([open, cancel]);
+      expect(mockBeginChat.mock.invocationCallOrder[0]).toBeLessThan(mockCancel.mock.invocationCallOrder[0]);
     });
 
     it("Cancel does not focus — nothing is typed", async () => {

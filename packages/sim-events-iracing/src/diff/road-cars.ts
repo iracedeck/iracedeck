@@ -5,9 +5,6 @@
  *
  * **It records nothing.** The traces are the caller's ({@link RoadTraces}): the
  * race's (`stepCarProgress`) or, outside a race, the track-order gaps' store.
- * That store forgets a car on every pit approach reading, so outside a race a
- * racing line that clips the approach (#1728) blanks the gaps read on that
- * car's trace until it is long enough again.
  *
  * Publishes nothing.
  */
