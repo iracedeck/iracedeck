@@ -468,10 +468,16 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       expect(slice.leftZone[0]).toMatchObject({ long: true });
     });
 
-    it("starts over when the car was moved", () => {
+    it.each([OnTrack, AproachingPits])("starts over when the car was moved to surface %s", (surface) => {
       for (const metres of [0, 60, 120]) drive(AproachingPits, metres, false, true, null);
 
-      drive(OnTrack, 1900, false, true, null);
+      drive(surface, 1900, false, true, null);
+      expect(slice.drivenLong[0]).toBe(false);
+    });
+
+    it("starts over when the car was moved from the grass", () => {
+      longClip(null, OffTrack);
+      drive(OffTrack, 1900, false, true, null);
       expect(slice.drivenLong[0]).toBe(false);
     });
 

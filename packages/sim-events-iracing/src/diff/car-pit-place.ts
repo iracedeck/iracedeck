@@ -261,7 +261,8 @@ export function stepCarPitPlaces(
       // Off the approach without a pit entry, driven rather than moved.
       let offApproach = drivenOn && place === "circuit" && !onPitRoad;
       // As far into the zone as confirms an entry elsewhere, whether or not the distance confirms one here.
-      let isLong = drivenLong[carIdx] === true || byDistanceAt !== null;
+      // Moved rather than driven, it starts over.
+      let isLong = (drivenLong[carIdx] === true || byDistanceAt !== null) && (from === null || drivenOn);
       // Still in the zone, its entry confirmed by the distance alone.
       let unproven = drivenOn && byDistanceAt !== null && place === "pitLane" && !onPitRoad;
 
@@ -272,8 +273,7 @@ export function stepCarPitPlaces(
         const open = episode ?? openPitApproachEpisode(reading);
         const step = stepPitApproachEpisode(open, reading);
 
-        // Moved here, it starts over.
-        if (step.outcome === "closed" && step.placed === true) isLong = false;
+        if (step.outcome !== "confirmed" && step.placed === true) isLong = false;
         else
           isLong ||= hasDrivenInZone(step.outcome === "open" ? step.episode : open, trackLengthM, PIT_ENTRY_CONFIRM_M);
 

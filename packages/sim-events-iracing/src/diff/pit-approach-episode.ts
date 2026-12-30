@@ -100,7 +100,12 @@ export type PitApproachReading = {
 
 /** What a tick made of an open episode: still open, a pit entry, or over without one. */
 export type PitApproachStep =
-  | { readonly outcome: "open"; readonly episode: PitApproachEpisode }
+  | {
+      readonly outcome: "open";
+      readonly episode: PitApproachEpisode;
+      /** The car was moved here, not driven: the approach starts over. */
+      readonly placed?: true;
+    }
   | {
       readonly outcome: "confirmed";
       /** By the distance alone: a car that comes back onto the track from here was clipping the zone after all (#2227). */
@@ -193,7 +198,7 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
   // Placed rather than driven here: closed, or started again where it is.
   const placed = (): PitApproachStep =>
     surface === TrkLoc.AproachingPits && !onPitRoad
-      ? { outcome: "open", episode: openPitApproachEpisode(reading) }
+      ? { outcome: "open", episode: openPitApproachEpisode(reading), placed: true }
       : PLACED;
   // `NaN` (no clock moved) is no time that can be judged: held.
   const sinceSeen = elapsedSeconds(episode.seen, sessionTime, sessionTick);
