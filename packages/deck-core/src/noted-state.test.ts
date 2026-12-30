@@ -92,6 +92,28 @@ describe("NotedState", () => {
     expect(now.isSameIn(sample({ car: { speed: 10, gear: 3 } }))).toBe(false);
   });
 
+  it("notes a value whose reading throws, and never throws when asked about it", () => {
+    const failing = {
+      ...sample(),
+      get car(): Sample["car"] {
+        throw new Error("no telemetry");
+      },
+    };
+    const working = noted((ird) => ird.car.speed);
+    const failed = noted((ird) => expect(() => ird.car.speed).toThrow("no telemetry"), failing);
+
+    expect(working.isSameIn(failing)).toBe(false);
+    expect(
+      failed.isSameIn({
+        ...sample(),
+        get car(): Sample["car"] {
+          throw new Error("still none");
+        },
+      }),
+    ).toBe(true);
+    expect(failed.isSameIn(sample())).toBe(false);
+  });
+
   it("refuses every read once closed, of a part taken out earlier too", () => {
     const reading = new NotedState<Sample>(sample());
     const { car, flags } = reading.reading!;

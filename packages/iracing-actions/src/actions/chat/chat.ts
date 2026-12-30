@@ -7,22 +7,20 @@ import {
   getGlobalGraphicSettings,
   getGlobalTitleSettings,
   getTemplateContext,
-  IconUpdateThrottle,
   type IDeckDialDownEvent,
   type IDeckDialRotateEvent,
   type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
   type IDeckWillAppearEvent,
-  type IDeckWillDisappearEvent,
+  keybind,
   migrationUpdate,
   renderIconTemplate,
   resolveBorderSettings,
   resolveGraphicSettings,
   resolveIconColors,
   resolveTitleSettings,
-  subscribeTemplateRefresh,
+  type SimKeyView,
   svgToDataUri,
-  unsubscribeTemplateRefresh,
 } from "@iracedeck/deck-core";
 import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
 import cancelIcon from "@iracedeck/icons/chat/cancel.svg";
@@ -115,15 +113,6 @@ export const ChatSettings = CommonSettings.extend({
 });
 
 export type ChatSettings = z.infer<typeof ChatSettings>;
-
-/**
- * @internal Exported for testing
- *
- * Checks whether chat settings contain mustache template variables in keyText or message.
- */
-export function hasTemplateVars(settings: { keyText: string; message: string }): boolean {
-  return settings.keyText.includes("{{") || settings.message.includes("{{");
-}
 
 /**
  * @internal Exported for testing
@@ -289,57 +278,28 @@ export function generateMacroSvg(settings: ChatSettings): string {
 export const CHAT_UUID = "com.iracedeck.sd.core.chat" as const;
 
 export class Chat extends SimIRacingAction<ChatSettings> {
-  private activeContexts = new Map<string, ChatSettings>();
-  private lastRenderedIcon = new Map<string, string>();
-  /**
-   * Coalesces the telemetry-driven icon refresh to 10 Hz per key (#1337). The
-   * SDK ticks at about 60 Hz; without this every templated key re-resolved and
-   * re-rendered on every tick.
-   */
-  private readonly iconThrottle = new IconUpdateThrottle();
+  protected override readonly keyView: SimKeyView = {
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: ({ mode }) => {
+      const binding = CHAT_GLOBAL_KEYS[mode];
+
+      return binding ? keybind(binding) : null;
+    },
+    texts: ({ keyText, message }) => ({ keyText, message }),
+    // Everything it shows is in its texts and settings.
+    view: () => null,
+    draw: (_shown, settings, { titleOverrides, bindingMissing }, { keyText, message }) =>
+      generateChatSvg({ ...settings, keyText: keyText.text, message: message.text, titleOverrides }, bindingMissing),
+  } satisfies SimKeyView<ChatSettings, null, unknown, "keyText" | "message">;
 
   override async onWillAppear(ev: IDeckWillAppearEvent<ChatSettings>): Promise<void> {
     await super.onWillAppear(ev);
     await this.migrateSettings(ev);
-    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
-    this.activeContexts.set(ev.action.id, settings);
-    await this.updateDisplay(ev, settings);
-
-    const contextId = ev.action.id;
-
-    const refresh = (): void => {
-      const storedSettings = this.activeContexts.get(contextId);
-
-      // Keys without templates never schedule a refresh, so they never ask for a context.
-      if (storedSettings && hasTemplateVars(storedSettings)) {
-        this.iconThrottle.schedule(contextId, () => this.refreshIconFromTelemetry(contextId));
-      }
-    };
-
-    subscribeTemplateRefresh(contextId, refresh);
-    // The signal says nothing at registration, and the values may have changed
-    // while the first image went out: a sim that closed then ticks no more. The
-    // regenerate callback cannot catch that, since it holds the resolved text.
-    refresh();
-  }
-
-  override async onWillDisappear(ev: IDeckWillDisappearEvent<ChatSettings>): Promise<void> {
-    // Drop any coalesced refresh still pending so it can't fire for a context
-    // that no longer exists.
-    this.iconThrottle.clear(ev.action.id);
-    await super.onWillDisappear(ev);
-    this.activeContexts.delete(ev.action.id);
-    this.lastRenderedIcon.delete(ev.action.id);
-    unsubscribeTemplateRefresh(ev.action.id);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ChatSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
     await this.migrateSettings(ev);
-    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
-    this.activeContexts.set(ev.action.id, settings);
-    this.lastRenderedIcon.delete(ev.action.id);
-    await this.updateDisplay(ev, settings);
   }
 
   override async onKeyDown(ev: IDeckKeyDownEvent<ChatSettings>): Promise<void> {
@@ -487,62 +447,5 @@ export class Chat extends SimIRacingAction<ChatSettings> {
     const success = chat.macro(macroNumber);
     this.logger.info("Chat macro executed");
     this.logger.debug(`Macro number: ${macroNumber}, result: ${success}`);
-  }
-
-  /** Resolves template variables for display only (icon rendering).
-   *  Reads deck-core's combined context, whose sim part is the per-tick one every
-   *  key shares (#1337); with no sim its variables are empty, as in user-entered
-   *  titles. The send path in executeSdkSendMessage builds the sim's part at
-   *  press time. */
-  private resolveSettingsTemplates(settings: ChatSettings): ChatSettings {
-    if (!hasTemplateVars(settings)) return settings;
-
-    const context = getTemplateContext();
-    const resolvedKeyText = resolveTemplate(settings.keyText, context);
-    const resolvedMessage = resolveTemplate(settings.message, context);
-
-    return { ...settings, keyText: resolvedKeyText, message: resolvedMessage };
-  }
-
-  /**
-   * Throttled render for a telemetry tick: re-reads the context's settings at
-   * render time, so a trailing flush uses the latest settings and a context that
-   * has since disappeared or lost its templates renders nothing.
-   */
-  private async refreshIconFromTelemetry(contextId: string): Promise<void> {
-    const settings = this.activeContexts.get(contextId);
-
-    if (!settings || !hasTemplateVars(settings)) return;
-
-    await this.updateIconFromTelemetry(contextId, settings);
-  }
-
-  private async updateIconFromTelemetry(contextId: string, settings: ChatSettings): Promise<void> {
-    const resolved = this.resolveSettingsTemplates(settings);
-    const bindingMissing = this.isBindingMissing(CHAT_GLOBAL_KEYS[resolved.mode]);
-    const svgDataUri = generateChatSvg(resolved, bindingMissing);
-
-    if (this.lastRenderedIcon.get(contextId) !== svgDataUri) {
-      this.lastRenderedIcon.set(contextId, svgDataUri);
-      await this.updateKeyImage(contextId, svgDataUri);
-      this.setRegenerateCallback(contextId, () =>
-        generateChatSvg(resolved, this.isBindingMissing(CHAT_GLOBAL_KEYS[resolved.mode])),
-      );
-    }
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<ChatSettings> | IDeckDidReceiveSettingsEvent<ChatSettings>,
-    settings: ChatSettings,
-  ): Promise<void> {
-    const resolved = this.resolveSettingsTemplates(settings);
-    const bindingMissing = this.isBindingMissing(CHAT_GLOBAL_KEYS[resolved.mode]);
-    const svgDataUri = generateChatSvg(resolved, bindingMissing);
-    this.lastRenderedIcon.set(ev.action.id, svgDataUri);
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () =>
-      generateChatSvg(resolved, this.isBindingMissing(CHAT_GLOBAL_KEYS[resolved.mode])),
-    );
   }
 }

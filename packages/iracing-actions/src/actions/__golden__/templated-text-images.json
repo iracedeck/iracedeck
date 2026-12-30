@@ -1,0 +1,388 @@
+{
+  "grid and start": {
+    "display {}": [
+      "appeared 1ae98af0 I AM | ---",
+      "141 fe57b544 I AM | #1 | Driver"
+    ],
+    "display {\"title\":\"SPEED\",\"template\":\"{{= round(telemetry.Speed * 3.6, 0) }}\",\"fontSize\":30}": [
+      "appeared cc664507 SPEED | ---",
+      "141 86227ba1 SPEED | 0",
+      "160 ef4c9447 SPEED | 3",
+      "161 b5ce9d56 SPEED | 17",
+      "162 4cb3e0f1 SPEED | 31",
+      "163 01eef130 SPEED | 49",
+      "164 6ec21008 SPEED | 68",
+      "165 2f661b04 SPEED | 88",
+      "166 b6ae5291 SPEED | 108",
+      "167 60b1056f SPEED | 126",
+      "168 efd55e24 SPEED | 141",
+      "169 126269e8 SPEED | 155",
+      "170 e49d0dcb SPEED | 168",
+      "171 17fd3773 SPEED | 175",
+      "172 8b943644 SPEED | 185",
+      "173 04f150ac SPEED | 194",
+      "174 33bf3be6 SPEED | 203",
+      "175 161e9777 SPEED | 211",
+      "176 7b18c8b3 SPEED | 197",
+      "177 0de79465 SPEED | 154",
+      "178 77dcdeaf SPEED | 128",
+      "179 7e04e0a4 SPEED | 124"
+    ],
+    "display {\"title\":\"P{{self.position}}\",\"template\":\"{{track_ahead.car_number}}\\n{{track_behind.car_number}}\"}": [
+      "appeared 82a98b68 P | ---",
+      "141 c5114078 P30 | 20 | 20",
+      "147 acec455c P30 | 21 | 20",
+      "169 229208a2 P30 | 4 | 20"
+    ],
+    "display {\"title\":\"FUEL\",\"template\":\"{{telemetry.FuelLevel}} L\"}": [
+      "appeared ca838c99 FUEL | ---",
+      "141 7df7afee FUEL | 0 L",
+      "146 220a0541 FUEL | 5.74 L",
+      "150 d43019e6 FUEL | 5.73 L",
+      "155 05b975ce FUEL | 5.72 L",
+      "157 2f89cda5 FUEL | 5.71 L",
+      "159 dfcc05af FUEL | 5.70 L",
+      "160 b071ac55 FUEL | 5.69 L",
+      "161 46d2f69d FUEL | 5.66 L",
+      "162 34e8f403 FUEL | 5.63 L",
+      "163 c1b7a8e9 FUEL | 5.60 L",
+      "164 05aad179 FUEL | 5.57 L",
+      "165 99911bdb FUEL | 5.54 L",
+      "166 99933825 FUEL | 5.51 L",
+      "167 ea0d84f9 FUEL | 5.47 L",
+      "168 fa3cdc45 FUEL | 5.43 L",
+      "169 4239f28f FUEL | 5.40 L",
+      "170 694daafd FUEL | 5.36 L",
+      "171 d0571ec7 FUEL | 5.33 L",
+      "172 4242e8bb FUEL | 5.29 L",
+      "173 4f8bfcef FUEL | 5.26 L",
+      "174 9244e151 FUEL | 5.22 L",
+      "175 e0ee2fa2 FUEL | 5.19 L",
+      "176 5abcc4aa FUEL | 5.16 L"
+    ],
+    "display {\"title\":\"LEFT\",\"template\":\"{{session.time_remaining}}\\n{{session.laps_remaining}}\"}": [
+      "appeared 29910561 LEFT | ---",
+      "141 7cb71d9c LEFT | 23:57:38",
+      "142 c7f96c96 LEFT | 23:57:37",
+      "146 59eef389 LEFT | 23:57:33",
+      "147 4ca2f83a LEFT | 23:57:32",
+      "148 80836f9a LEFT | 23:57:31",
+      "149 39b3a0c2 LEFT | 23:57:30",
+      "150 d88fbaef LEFT | 23:57:29",
+      "151 4fe42d72 LEFT | 23:57:28",
+      "152 8c63e2e6 LEFT | 23:57:27",
+      "153 6d63992d LEFT | 23:57:26",
+      "154 5869ef17 LEFT | 23:57:25",
+      "155 35a2edfb LEFT | 23:57:24",
+      "156 970151d9 LEFT | 23:57:23",
+      "157 c2a97888 LEFT | 23:57:22",
+      "158 0cc0b901 LEFT | 23:57:21",
+      "159 cc587093 LEFT | 23:57:20",
+      "160 68b4addf LEFT | 23:57:19 | 15",
+      "161 ea053626 LEFT | 23:57:18 | 15",
+      "162 e92d97e3 LEFT | 23:57:17 | 15",
+      "163 580529de LEFT | 23:57:16 | 15",
+      "164 c2eae065 LEFT | 23:57:15 | 15",
+      "165 93d7dd28 LEFT | 23:57:14 | 15",
+      "166 9585b4e3 LEFT | 23:57:13 | 15",
+      "167 7262a46c LEFT | 23:57:12 | 15",
+      "168 0aa9523a LEFT | 23:57:11 | 15",
+      "169 01487a8b LEFT | 23:57:10 | 15",
+      "170 e8e203c8 LEFT | 23:57:09 | 15",
+      "171 ea5faccc LEFT | 23:57:08 | 15",
+      "172 3edbcdc6 LEFT | 23:57:07 | 15",
+      "173 ee03b36f LEFT | 23:57:06 | 15",
+      "174 7118ebef LEFT | 23:57:05 | 15",
+      "175 da628bb5 LEFT | 23:57:04 | 15",
+      "176 d764d547 LEFT | 23:57:03 | 15",
+      "177 58e528eb LEFT | 23:57:02 | 15",
+      "178 4337f052 LEFT | 23:57:01 | 15",
+      "179 b31067c3 LEFT | 23:57:00 | 15"
+    ],
+    "display {\"title\":\"PITS\",\"template\":\"{{= telemetry.OnPitRoad ? \\\"IN\\\" : \\\"OUT\\\" }}\"}": [
+      "appeared 465079d6 PITS | ---",
+      "141 b42fd428 PITS | OUT"
+    ],
+    "display {\"title\":\"PLAIN\",\"template\":\"No template\"}": [
+      "appeared 521eec1e PLAIN | ---",
+      "141 d4ca0448 PLAIN | No template"
+    ],
+    "display {\"title\":\"NOTHING\",\"template\":\"{{telemetry.Nope}}\"}": [
+      "appeared a0566cfa NOTHING | ---"
+    ],
+    "display {\"title\":\"WRONG\",\"template\":\"{{= self.position + }}\"}": [
+      "appeared 07424afb WRONG | ---",
+      "141 68c73422 WRONG | {{= self.position + }}"
+    ],
+    "display {\"title\":\"SET\",\"template\":\"{{self.lap}}\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true,\"position\":\"top\"},\"colorOverrides\":{\"backgroundColor\":\"#112233\",\"textColor\":\"#ffee00\"},\"borderOverrides\":{\"enabled\":true,\"borderColor\":\"#00ff00\"}}": [
+      "appeared eb8cd5c2 LAP | ---",
+      "141 0d44d4fc LAP 0 | 0",
+      "170 9ed24b09 LAP 1 | 1"
+    ],
+    "chat {}": [
+      "appeared 25f79465 "
+    ],
+    "chat {\"mode\":\"send-message\",\"message\":\"Lap {{self.lap}}, P{{self.position}}\"}": [
+      "appeared 3cb37ffa Lap , P",
+      "141 5416caca Lap 0, P30",
+      "170 1a94e202 Lap 1, P30"
+    ],
+    "chat {\"mode\":\"send-message\",\"message\":\"Hello\",\"keyText\":\"HI {{track_ahead.first_name}}\",\"fontSize\":14}": [
+      "appeared 8c897007 HI",
+      "141 b87eed53 HI Driver"
+    ],
+    "chat {\"mode\":\"send-message\",\"message\":\"Shown when empty {{self.lap}}\",\"keyText\":\"{{telemetry.Nope}}\"}": [
+      "appeared bd969ca0 Shown when empty",
+      "141 2cd7a72b Shown when empty 0",
+      "170 bde9a671 Shown when empty 1"
+    ],
+    "chat {\"mode\":\"macro\",\"macroNumber\":4}": [
+      "appeared 47721ae6 Macro | 4"
+    ],
+    "chat {\"mode\":\"macro\",\"macroNumber\":4,\"keyText\":\"P{{self.position}}\"}": [
+      "appeared 9bc598b6 P",
+      "141 8f006231 P30"
+    ],
+    "chat {\"mode\":\"reply\",\"keyText\":\"LAP\\n{{self.lap}}\"}": [
+      "appeared 0ac527e9 LAP",
+      "141 45cda7c3 LAP | 0",
+      "170 73a0bdaa LAP | 1"
+    ],
+    "chat {\"mode\":\"whisper\"}": [
+      "appeared 9e796a4b CHAT | WHISPER"
+    ],
+    "chat {\"mode\":\"toggle\",\"titleOverrides\":{\"titleText\":\"LAP {{self.lap}}\",\"showTitle\":true}}": [
+      "appeared 17916cc8 LAP",
+      "141 46373f10 LAP 0",
+      "170 642308cc LAP 1"
+    ],
+    "chat {\"mode\":\"open-chat\",\"iconColor\":\"#ff0000\",\"borderOverrides\":{\"enabled\":true,\"borderColor\":\"#00ff00\"}}": [
+      "appeared 56a0a930 CHAT | OPEN"
+    ],
+    "chat {\"mode\":\"cancel\"}": [
+      "appeared f9cf7f59 CHAT | CANCEL"
+    ]
+  },
+  "pit stop": {
+    "display {}": [
+      "appeared 1ae98af0 I AM | ---",
+      "491 fe57b544 I AM | #1 | Driver",
+      "gone a0cbffb3 I AM | ---",
+      "551 fe57b544 I AM | #1 | Driver"
+    ],
+    "display {\"title\":\"SPEED\",\"template\":\"{{= round(telemetry.Speed * 3.6, 0) }}\",\"fontSize\":30}": [
+      "appeared cc664507 SPEED | ---",
+      "491 003807bd SPEED | 75",
+      "492 bea0232c SPEED | 51",
+      "493 3afb1dad SPEED | 46",
+      "494 f0aeaf30 SPEED | 50",
+      "495 cbb01f92 SPEED | 48",
+      "496 f2ac2e31 SPEED | 47",
+      "497 01eef130 SPEED | 49",
+      "498 f0aeaf30 SPEED | 50",
+      "500 bea0232c SPEED | 51",
+      "501 f0aeaf30 SPEED | 50",
+      "502 01eef130 SPEED | 49",
+      "503 f0aeaf30 SPEED | 50",
+      "504 f2ac2e31 SPEED | 47",
+      "505 f0aeaf30 SPEED | 50",
+      "507 01eef130 SPEED | 49",
+      "508 cbb01f92 SPEED | 48",
+      "509 f0aeaf30 SPEED | 50",
+      "511 01eef130 SPEED | 49",
+      "512 f0aeaf30 SPEED | 50",
+      "513 cbb01f92 SPEED | 48",
+      "514 01eef130 SPEED | 49",
+      "515 f0aeaf30 SPEED | 50",
+      "516 01eef130 SPEED | 49",
+      "517 6191abac SPEED | 41",
+      "518 f2ac2e31 SPEED | 47",
+      "519 079ff577 SPEED | 44",
+      "520 3488e15a SPEED | 26",
+      "521 86227ba1 SPEED | 0",
+      "526 460d970b SPEED | 5",
+      "527 6021b297 SPEED | 28",
+      "528 f0aeaf30 SPEED | 50",
+      "gone 30bf75df SPEED | ---",
+      "551 d6b20f50 SPEED | 81",
+      "552 5e0ce81b SPEED | 100",
+      "553 bfb2c08f SPEED | 118"
+    ],
+    "display {\"title\":\"P{{self.position}}\",\"template\":\"{{track_ahead.car_number}}\\n{{track_behind.car_number}}\"}": [
+      "appeared 82a98b68 P | ---",
+      "491 60c7784b P1 | 21 | 20",
+      "522 286a6adf P1 | 21 | 14",
+      "529 c2636fba P2 | 14 | 10",
+      "gone 3f6ebe08 P | ---",
+      "551 c2636fba P2 | 14 | 10"
+    ],
+    "display {\"title\":\"FUEL\",\"template\":\"{{telemetry.FuelLevel}} L\"}": [
+      "appeared ca838c99 FUEL | ---",
+      "491 126b2af0 FUEL | 0.16 L",
+      "494 b7149c85 FUEL | 0.15 L",
+      "497 299b5648 FUEL | 0.14 L",
+      "500 c355821a FUEL | 0.13 L",
+      "504 2dab86a5 FUEL | 0.12 L",
+      "507 cd0a97ba FUEL | 0.11 L",
+      "510 279e63b4 FUEL | 0.10 L",
+      "514 f8689e1b FUEL | 0.09 L",
+      "518 b6198a88 FUEL | 0.08 L",
+      "522 19a25586 FUEL | 0.42 L",
+      "523 733070aa FUEL | 2.12 L",
+      "524 0506d075 FUEL | 3.83 L",
+      "525 99911bdb FUEL | 5.54 L",
+      "526 05b975ce FUEL | 5.72 L",
+      "527 dfcc05af FUEL | 5.70 L",
+      "528 b071ac55 FUEL | 5.69 L",
+      "529 92e6219d FUEL | 5.68 L",
+      "gone 59f24a92 FUEL | ---",
+      "551 4f8bfcef FUEL | 5.26 L",
+      "552 e0530301 FUEL | 5.23 L",
+      "553 e0ee2fa2 FUEL | 5.19 L"
+    ],
+    "display {\"title\":\"LEFT\",\"template\":\"{{session.time_remaining}}\\n{{session.laps_remaining}}\"}": [
+      "appeared 29910561 LEFT | ---",
+      "491 c0071bfc LEFT | 23:51:48 | 12",
+      "492 6a86ff3e LEFT | 23:51:47 | 12",
+      "493 8b820363 LEFT | 23:51:46 | 12",
+      "494 7efbe7da LEFT | 23:51:45 | 12",
+      "495 7c7a7cde LEFT | 23:51:44 | 12",
+      "496 caeabcfd LEFT | 23:51:43 | 12",
+      "497 53cddcf8 LEFT | 23:51:42 | 11",
+      "498 cef10c2d LEFT | 23:51:41 | 11",
+      "499 4c227a94 LEFT | 23:51:40 | 11",
+      "500 e9a29ed6 LEFT | 23:51:39 | 11",
+      "501 4b647e49 LEFT | 23:51:38 | 11",
+      "502 f4662214 LEFT | 23:51:37 | 11",
+      "503 733ddf0c LEFT | 23:51:36 | 11",
+      "504 74172f19 LEFT | 23:51:35 | 11",
+      "505 0fb8ee4a LEFT | 23:51:34 | 11",
+      "506 fb5e2e2d LEFT | 23:51:33 | 11",
+      "507 13e7956e LEFT | 23:51:32 | 11",
+      "508 0ef0c6c8 LEFT | 23:51:31 | 11",
+      "509 4d51e83c LEFT | 23:51:30 | 11",
+      "510 b7f35ba4 LEFT | 23:51:29 | 11",
+      "511 aa449a76 LEFT | 23:51:28 | 11",
+      "512 ef0fe3da LEFT | 23:51:27 | 11",
+      "513 1861b1f7 LEFT | 23:51:26 | 11",
+      "514 93a25187 LEFT | 23:51:25 | 11",
+      "515 77045297 LEFT | 23:51:24 | 11",
+      "516 5f4c7c41 LEFT | 23:51:23 | 11",
+      "517 b1569830 LEFT | 23:51:22 | 11",
+      "518 1bb21c40 LEFT | 23:51:21 | 11",
+      "519 9518d40e LEFT | 23:51:20 | 11",
+      "520 e3d802e8 LEFT | 23:51:19 | 11",
+      "521 0d26f663 LEFT | 23:51:18 | 11",
+      "522 5ecaa75b LEFT | 23:51:17 | 11",
+      "523 4b4a156d LEFT | 23:51:16 | 11",
+      "524 4caeffac LEFT | 23:51:15 | 11",
+      "525 20a9ae72 LEFT | 23:51:14 | 11",
+      "526 e980a46e LEFT | 23:51:13 | 11",
+      "527 e9ea4b8e LEFT | 23:51:12 | 11",
+      "528 b8e5dde4 LEFT | 23:51:11 | 11",
+      "529 8e2c5b43 LEFT | 23:51:10 | 11",
+      "gone 95fff999 LEFT | ---",
+      "551 ca7f5827 LEFT | 23:50:48 | 11",
+      "552 0b27eca7 LEFT | 23:50:47 | 11",
+      "553 e9bf878c LEFT | 23:50:46 | 11"
+    ],
+    "display {\"title\":\"PITS\",\"template\":\"{{= telemetry.OnPitRoad ? \\\"IN\\\" : \\\"OUT\\\" }}\"}": [
+      "appeared 465079d6 PITS | ---",
+      "491 b42fd428 PITS | OUT",
+      "493 a5c1f7f3 PITS | IN",
+      "gone a62fabeb PITS | ---",
+      "551 b42fd428 PITS | OUT"
+    ],
+    "display {\"title\":\"PLAIN\",\"template\":\"No template\"}": [
+      "appeared 521eec1e PLAIN | ---",
+      "491 d4ca0448 PLAIN | No template",
+      "gone 02ce153c PLAIN | ---",
+      "551 d4ca0448 PLAIN | No template"
+    ],
+    "display {\"title\":\"NOTHING\",\"template\":\"{{telemetry.Nope}}\"}": [
+      "appeared a0566cfa NOTHING | ---",
+      "gone d8b85758 NOTHING | ---",
+      "551 a0566cfa NOTHING | ---"
+    ],
+    "display {\"title\":\"WRONG\",\"template\":\"{{= self.position + }}\"}": [
+      "appeared 07424afb WRONG | ---",
+      "491 68c73422 WRONG | {{= self.position + }}",
+      "gone 7c06874e WRONG | ---",
+      "551 68c73422 WRONG | {{= self.position + }}"
+    ],
+    "display {\"title\":\"SET\",\"template\":\"{{self.lap}}\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true,\"position\":\"top\"},\"colorOverrides\":{\"backgroundColor\":\"#112233\",\"textColor\":\"#ffee00\"},\"borderOverrides\":{\"enabled\":true,\"borderColor\":\"#00ff00\"}}": [
+      "appeared eb8cd5c2 LAP | ---",
+      "491 66a1d107 LAP 4 | 4",
+      "497 07fb7673 LAP 5 | 5",
+      "gone 43f85945 LAP | ---",
+      "551 07fb7673 LAP 5 | 5"
+    ],
+    "chat {}": [
+      "appeared 25f79465 ",
+      "gone c6b88e80 ",
+      "551 25f79465 "
+    ],
+    "chat {\"mode\":\"send-message\",\"message\":\"Lap {{self.lap}}, P{{self.position}}\"}": [
+      "appeared 3cb37ffa Lap , P",
+      "491 5549f409 Lap 4, P1",
+      "497 acc9e728 Lap 5, P1",
+      "529 85061c3f Lap 5, P2",
+      "gone be5beb33 Lap , P",
+      "551 85061c3f Lap 5, P2"
+    ],
+    "chat {\"mode\":\"send-message\",\"message\":\"Hello\",\"keyText\":\"HI {{track_ahead.first_name}}\",\"fontSize\":14}": [
+      "appeared 8c897007 HI",
+      "491 b87eed53 HI Driver",
+      "gone 6cf45238 HI",
+      "551 b87eed53 HI Driver"
+    ],
+    "chat {\"mode\":\"send-message\",\"message\":\"Shown when empty {{self.lap}}\",\"keyText\":\"{{telemetry.Nope}}\"}": [
+      "appeared bd969ca0 Shown when empty",
+      "491 08820d5a Shown when empty 4",
+      "497 492a15ec Shown when empty 5",
+      "gone 028f92a1 Shown when empty",
+      "551 492a15ec Shown when empty 5"
+    ],
+    "chat {\"mode\":\"macro\",\"macroNumber\":4}": [
+      "appeared 47721ae6 Macro | 4",
+      "gone 8d2ca947 Macro | 4",
+      "551 47721ae6 Macro | 4"
+    ],
+    "chat {\"mode\":\"macro\",\"macroNumber\":4,\"keyText\":\"P{{self.position}}\"}": [
+      "appeared 9bc598b6 P",
+      "491 02b4203c P1",
+      "529 b6e8d20d P2",
+      "gone f819d990 P",
+      "551 b6e8d20d P2"
+    ],
+    "chat {\"mode\":\"reply\",\"keyText\":\"LAP\\n{{self.lap}}\"}": [
+      "appeared 0ac527e9 LAP",
+      "491 66709d48 LAP | 4",
+      "497 8e85ec34 LAP | 5",
+      "gone f1c58f6c LAP",
+      "551 8e85ec34 LAP | 5"
+    ],
+    "chat {\"mode\":\"whisper\"}": [
+      "appeared 9e796a4b CHAT | WHISPER",
+      "gone 10cec79e CHAT | WHISPER",
+      "551 9e796a4b CHAT | WHISPER"
+    ],
+    "chat {\"mode\":\"toggle\",\"titleOverrides\":{\"titleText\":\"LAP {{self.lap}}\",\"showTitle\":true}}": [
+      "appeared 17916cc8 LAP",
+      "491 0ac77a12 LAP 4",
+      "497 037753de LAP 5",
+      "gone e39b6076 LAP",
+      "551 037753de LAP 5"
+    ],
+    "chat {\"mode\":\"open-chat\",\"iconColor\":\"#ff0000\",\"borderOverrides\":{\"enabled\":true,\"borderColor\":\"#00ff00\"}}": [
+      "appeared 56a0a930 CHAT | OPEN",
+      "gone 1b82961b CHAT | OPEN",
+      "551 56a0a930 CHAT | OPEN"
+    ],
+    "chat {\"mode\":\"cancel\"}": [
+      "appeared f9cf7f59 CHAT | CANCEL",
+      "gone b2fa8a02 CHAT | CANCEL",
+      "551 f9cf7f59 CHAT | CANCEL"
+    ]
+  }
+}

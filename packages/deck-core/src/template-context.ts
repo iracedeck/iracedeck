@@ -7,6 +7,7 @@
  * reported through an error boundary, and leaves the rest of the template as
  * it is.
  */
+import type { SimState } from "@iracedeck/sim-contract";
 import {
   combineTemplateContexts,
   namespacedContext,
@@ -14,6 +15,7 @@ import {
   type TemplateContext,
 } from "@iracedeck/template-engine";
 
+import { IRD_NAMESPACE, irdTemplateContext, withinIrd } from "./ird-namespace.js";
 import { getSimConnection, TEMPLATE_NAMESPACE_ID_PREFIX, templateBoundary } from "./sim-connection.js";
 import {
   type DeckTemplateNamespace,
@@ -108,25 +110,76 @@ export function getTemplateContext(simContext?: TemplateContext): TemplateContex
   return compose(simContext ? () => simContext : readSimContext);
 }
 
+/** A key's own text with its templates filled in. */
+export interface ResolvedText {
+  readonly text: string;
+  /**
+   * `false` when there was nowhere to read values from: the sim has no state
+   * and no context, and no lookup reached a namespace of the deck's that lives
+   * without the sim. What is left of the text then says nothing.
+   */
+  readonly hasSource: boolean;
+}
+
+/** {@link ResolvedText}, and what tells a view when to resolve it again. */
+export interface ViewText extends ResolvedText {
+  /** Whether it can change with `ird` the same: it read another name. */
+  readonly followsTemplates: boolean;
+}
+
 /**
- * Resolves text whose whole point is the values in it, as Telemetry Display's
- * is. `hasSource` is false when there was nowhere to read them from: the sim
- * has no context, and no lookup reached a namespace of the deck's that lives
- * without the sim. What is left of the text then says nothing.
+ * Resolves the text of a key drawn from a view. `ird` names in it are read
+ * from `ird`, so a view's reading copy notes them like its own reads, and a
+ * text with no other name needs no template refresh.
+ *
+ * Never throws: nothing below is known to; if it does, the text stays as typed.
  */
-export function resolveDisplayTemplate(text: string): { text: string; hasSource: boolean } {
-  const simContext = readSimContext();
-  let hasSource = simContext !== null;
+export function resolveViewText(text: string, ird: SimState | null): ViewText {
+  let hasSource = ird !== null;
+  let simContext: TemplateContext | null | undefined;
+  const simContextOnce = () => (simContext === undefined ? (simContext = readSimContext()) : simContext);
+  let readOther = false;
 
-  const resolved = resolveTemplate(
-    text,
-    compose(
-      () => simContext,
-      (namespace) => {
-        if (!namespace.fedBySim) hasSource = true;
-      },
-    ),
+  const neutral = isolated(
+    irdTemplateContext(() => ird),
+    () => TEMPLATE_NAMESPACE_ID_PREFIX + IRD_NAMESPACE,
   );
+  const others = compose(simContextOnce, (namespace) => {
+    if (!namespace.fedBySim) hasSource = true;
+  });
+  const route = (path: string): { context: TemplateContext; path: string } => {
+    const within = withinIrd(path);
 
-  return { text: resolved, hasSource };
+    if (within === undefined) {
+      readOther = true;
+
+      return { context: others, path };
+    }
+
+    return { context: neutral, path: within };
+  };
+  let resolved = text;
+
+  try {
+    resolved = resolveTemplate(text, {
+      display: (typed) => {
+        const { context, path } = route(typed);
+
+        return context.display(path);
+      },
+      raw: (typed) => {
+        const { context, path } = route(typed);
+
+        return context.raw(path);
+      },
+    });
+  } catch {
+    readOther = true;
+  }
+
+  return {
+    text: resolved,
+    hasSource: hasSource || simContextOnce() !== null,
+    followsTemplates: readOther,
+  };
 }

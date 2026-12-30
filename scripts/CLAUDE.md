@@ -1,6 +1,6 @@
 # Scripts
 
-Repo-level Node `.mjs` utilities, mostly backed by root `package.json` scripts. Everything runs on plain `node` **except** `generate:action-comms`, which runs via `tsx` because `generate-action-comms.mjs` imports the TypeScript `comms-catalog.ts` directly — moving it to plain node breaks it.
+Repo-level Node `.mjs` utilities, mostly backed by root `package.json` scripts. Everything runs on plain `node` **except** `generate:action-comms` and `generate:template-variables`, which run via `tsx` because they import TypeScript sources (`comms-catalog.ts`, `sim-contract`) directly — moving one to plain node breaks it.
 
 ## Build & release
 
@@ -22,6 +22,7 @@ Repo-level Node `.mjs` utilities, mostly backed by root `package.json` scripts. 
 
 - `generate-action-comms.mjs` — `pnpm generate:action-comms` (tsx) → `action-comms.json` from `comms-catalog.ts`.
 - `generate-action-profiles.mjs` — `pnpm generate:action-profiles` → `profiles.json` from the Elgato manifest's `Profiles` array.
+- `generate-template-variables.mjs` — `pnpm generate:template-variables` (tsx) → the tables of `ird` names on the website's Template Variables page, between its two markers, from `sim-contract`'s field catalog (#2147). Its test also refuses an example anywhere in the docs or a `.ejs` hint that uses an `ird` name the catalog lacks. Table logic in `lib/template-variables-table.mjs`; needs the built `app-constants`.
 - `generate-icon-previews.mjs` — previews for the icon SVGs under `packages/icons/`; `generate-icon-defaults.mjs` — the PI colour/border defaults, from `packages/icons/` and `packages/iracing-actions/icons/`. Policy in `.claude/rules/icons.md`.
 - `generate-pack-reference.mjs` — `pnpm generate:pack-reference` → `packages/website/src/data/pack-reference.json`, the Voice Packs reference the website renders (#1066). Run after changing a contract, its `description`, the vocabulary, the reference voice's script or its clips, or the driver-name alias map. **Needs the BUILT `@iracedeck/audio-scenarios` and `@iracedeck/callout-script` dists**, and neither is checked for being current: build before generating, or the reference states the old text and the freshness test passes locally against the same stale dist (CI builds first and catches it). Data assembly in `lib/pack-reference-data.mjs`.
 

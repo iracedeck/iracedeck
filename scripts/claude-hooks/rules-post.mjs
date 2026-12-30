@@ -73,6 +73,12 @@ export const GENERATORS = [
     args: ["generate:action-comms"],
   },
   {
+    label: "template variable tables (from the state's field catalog)",
+    match: (rel) => /^packages\/sim-contract\/src\/state-(?:fields|text)\.ts$/.test(rel),
+    cmd: "pnpm",
+    args: ["generate:template-variables"],
+  },
+  {
     label: "action profiles (from the Elgato manifest)",
     match: (rel) => /^packages\/iracing-plugin-stream-deck\/.*\/manifest\.json$/.test(rel),
     cmd: "pnpm",

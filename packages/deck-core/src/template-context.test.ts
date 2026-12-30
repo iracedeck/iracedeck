@@ -1,9 +1,11 @@
+import type { SimState } from "@iracedeck/sim-contract";
+import { simState } from "@iracedeck/sim-contract/testing";
 import { resolveTemplate, type TemplateContext, templateContextFromMaps } from "@iracedeck/template-engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeSimConnection, type FakeSimConnection } from "./fake-sim-connection.test-support.js";
 import { _resetSimConnection, initializeSimConnection } from "./sim-connection.js";
-import { getTemplateContext, resolveDisplayTemplate } from "./template-context.js";
+import { getTemplateContext, resolveViewText } from "./template-context.js";
 import { _resetTemplateNamespaces, registerTemplateNamespace } from "./template-namespace-registry.js";
 
 const boom = () => {
@@ -138,46 +140,58 @@ describe("getTemplateContext", () => {
   });
 });
 
-describe("resolveDisplayTemplate", () => {
+describe("resolveViewText", () => {
+  const resolved = (text: string, ird: SimState | null = null) => resolveViewText(text, ird);
+
   it("has a source while the sim has a context, whatever the text reads", () => {
     install();
     sim.setVariables({ "telemetry.Speed": 61 });
 
-    expect(resolveDisplayTemplate("Speed: {{telemetry.Speed}}")).toEqual({ text: "Speed: 61", hasSource: true });
-    expect(resolveDisplayTemplate("plain")).toEqual({ text: "plain", hasSource: true });
+    expect(resolved("Speed: {{telemetry.Speed}}")).toMatchObject({ text: "Speed: 61", hasSource: true });
+    expect(resolved("plain")).toMatchObject({ text: "plain", hasSource: true });
   });
 
-  it("has none without the sim's context", () => {
+  it("has none without the sim", () => {
     install();
 
-    expect(resolveDisplayTemplate("Speed: {{telemetry.Speed}}")).toEqual({ text: "Speed: ", hasSource: false });
-    expect(resolveDisplayTemplate("{{nope.x}}").hasSource).toBe(false);
+    expect(resolved("Speed: {{telemetry.Speed}}")).toMatchObject({ text: "Speed: ", hasSource: false });
+    expect(resolved("{{nope.x}}").hasSource).toBe(false);
+    expect(resolved("{{ird.car.speed}}")).toMatchObject({ text: "", hasSource: false });
   });
 
   it("has one without the sim when a lookup reaches a namespace that lives without it", () => {
     install();
     registerTemplateNamespace("clock", { context: templateContextFromMaps({ now: "12:00" }) });
+    registerTemplateNamespace("fed", { context: templateContextFromMaps({ x: "1" }), fedBySim: true });
 
-    expect(resolveDisplayTemplate("{{clock.now}}")).toEqual({ text: "12:00", hasSource: true });
-    expect(resolveDisplayTemplate("{{= empty(clock.nope) ? 'x' : 'y' }}")).toEqual({ text: "x", hasSource: true });
-    expect(resolveDisplayTemplate("{{self.name}}").hasSource).toBe(false);
+    expect(resolved("{{clock.now}}")).toMatchObject({ text: "12:00", hasSource: true });
+    expect(resolved("{{= empty(clock.nope) ? 'x' : 'y' }}")).toMatchObject({ text: "x", hasSource: true });
+    expect(resolved("{{self.name}}").hasSource).toBe(false);
+    expect(resolved("{{fed.x}}")).toMatchObject({ text: "1", hasSource: false });
   });
 
-  it("a namespace the sim feeds is no source of its own", () => {
-    install();
-    registerTemplateNamespace("ird", { context: templateContextFromMaps({ x: "1" }), fedBySim: true });
-
-    expect(resolveDisplayTemplate("{{ird.x}}").hasSource).toBe(false);
-
-    sim.setVariables({});
-    expect(resolveDisplayTemplate("{{ird.x}}")).toEqual({ text: "1", hasSource: true });
-  });
-
-  it("asks the sim for its context once", () => {
+  it("reads the sim's neutral values from the state it is given, asking the sim for no context", () => {
     install();
     const templateContext = vi.spyOn(sim.connection, "templateContext");
 
-    resolveDisplayTemplate("{{self.name}} {{telemetry.Speed}}");
-    expect(templateContext).toHaveBeenCalledOnce();
+    expect(resolved("P{{ird.race.positionClass}}", simState({ race: { positionClass: 3 } }))).toEqual({
+      text: "P3",
+      hasSource: true,
+      followsTemplates: false,
+    });
+    expect(templateContext).not.toHaveBeenCalled();
+  });
+
+  it("follows the templates once it reads any other name, and for that reading alone", () => {
+    install();
+    sim.setVariables({ "self.name": "Player" });
+    const text = "{{= ird.replay.hasRace ? self.name : 'none' }}";
+
+    expect(resolved(text, simState({ replay: { hasRace: true } }))).toMatchObject({
+      text: "Player",
+      followsTemplates: true,
+    });
+    expect(resolved(text, simState({ replay: { hasRace: false } })).followsTemplates).toBe(false);
+    expect(resolved("plain", simState()).followsTemplates).toBe(false);
   });
 });

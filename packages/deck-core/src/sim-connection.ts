@@ -395,6 +395,9 @@ const refreshListeners = new Map<string, () => void>();
 const refreshRemovers = new Map<string, () => void>();
 let stopFollowingNamespaces: (() => void) | null = null;
 
+/** Whether a namespace the sim feeds has changed since the last refresh. */
+let isFedChangeWaiting = false;
+
 let currentTemplateBoundary: ErrorBoundary | null = null;
 
 // What a namespace has thrown goes with it, so one registered again under the
@@ -406,8 +409,10 @@ onTemplateNamespacesChange((name, namespace) => {
 /**
  * Calls `onRefresh` whenever a value a template can read may have changed: on
  * every sim tick and connection change, and when a namespace the deck layer
- * owns says so, comes or goes, sim or no sim. Never at registration; the caller draws what it
- * shows itself. It may come every frame, so a listener schedules its work
+ * owns says so, comes or goes, sim or no sim. A change of a namespace the sim
+ * feeds is told with the sim's tick when it comes in one, and right after it
+ * otherwise, so one update is one call. Never at registration; the caller draws
+ * what it shows itself. It may come every frame, so a listener schedules its work
  * through an `IconUpdateThrottle` and resolves nothing here (#1339).
  *
  * However many listen, the sim connection sees one subscription, made with the
@@ -474,7 +479,7 @@ function followNamespace(name: string, namespace: DeckTemplateNamespace): void {
 
   templateBoundary().call(TEMPLATE_NAMESPACE_ID_PREFIX + name, () => {
     // Called on the namespace, which may be a class instance.
-    const remove = namespace.onChange?.(refreshTemplates);
+    const remove = namespace.onChange?.(namespace.fedBySim ? refreshAfterTick : refreshTemplates);
 
     if (remove) refreshRemovers.set(name, remove);
   });
@@ -489,7 +494,19 @@ function unfollowNamespace(name: string): void {
   templateBoundary().call(TEMPLATE_NAMESPACE_ID_PREFIX + name, remove);
 }
 
+/** For a change the sim fed: its own tick, if it is under way, reaches the listeners first and makes this one needless. */
+function refreshAfterTick(): void {
+  if (isFedChangeWaiting) return;
+
+  isFedChangeWaiting = true;
+  queueMicrotask(() => {
+    if (isFedChangeWaiting) refreshTemplates();
+  });
+}
+
 function refreshTemplates(): void {
+  isFedChangeWaiting = false;
+
   // A snapshot, so a listener that adds one does not have it called in this
   // dispatch; one removed by an earlier listener is not called either.
   const snapshot = [...refreshListeners].map(([id, onRefresh]) => [REFRESH_LISTENER_PREFIX + id, onRefresh] as const);
@@ -543,6 +560,7 @@ export function _resetSimConnection(): void {
   connectionLogger = silentLogger;
   presenceBoundary = null;
   refreshListeners.clear();
+  isFedChangeWaiting = false;
   stopTemplateRefresh();
   currentTemplateBoundary = null;
   releaseSimTemplateNamespaces();
