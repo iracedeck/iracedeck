@@ -194,10 +194,18 @@ function whoMayPush(read, repo, people) {
   return writers;
 }
 
+/** Whether a reply in a thread was edited. CodeRabbit edits the finding that starts one only to mark it as addressed. */
+const isEdited = (comment) => !!comment.in_reply_to_id && comment.updated_at !== comment.created_at;
+/** When a comment got the text it has. */
+const saidAt = (comment) => (isEdited(comment) ? comment.updated_at : comment.created_at);
+/** The comment's number, with the time of its last edit in seconds where it has one, so that another edit makes another. */
+const version = (comment) =>
+  isEdited(comment) ? `${comment.id}-${Date.parse(comment.updated_at) / 1000}` : String(comment.id);
+
 /**
  * The comments with which CodeRabbit has the last word in a review thread of
- * the PR (#2237), each `{ id, url }`, or `undefined` where they could not be
- * read. Resolved threads too, since we resolve a thread before CodeRabbit
+ * the PR (#2237), each `{ id, url }` with the {@link version} as `id`, or
+ * `undefined` where they could not be read. Resolved threads too, since we resolve a thread before CodeRabbit
  * answers. A reply that settles the finding is left out, and an answer counts
  * only from someone who may push, as anyone may comment. A bot's is passed
  * over, since GitHub gives no permission of one.
@@ -205,17 +213,28 @@ function whoMayPush(read, repo, people) {
 export function openReplies(read, repo, number) {
   const comments = allPages(read, `repos/${repo}/pulls/${number}/comments`);
   if (!comments) return undefined;
-  const threads = Map.groupBy(comments, (c) => c.in_reply_to_id ?? c.id);
-  const open = [];
-  for (const thread of threads.values()) {
-    const last = thread.filter(isCodeRabbits).reduce((a, b) => (b.id > (a?.id ?? 0) ? b : a), undefined);
+  const unsettled = [];
+  for (const thread of Map.groupBy(comments, (c) => c.in_reply_to_id ?? c.id).values()) {
+    const last = thread
+      .filter(isCodeRabbits)
+      .toSorted((a, b) => (saidAt(a) < saidAt(b) ? -1 : saidAt(a) > saidAt(b) ? 1 : a.id - b.id))
+      .at(-1);
     if (!last || isSettled(last)) continue;
-    const answers = thread.filter((c) => c.id > last.id && c.user?.login && c.user.type !== "Bot").map((c) => c.user);
-    const writers = whoMayPush(read, repo, answers);
-    if (!writers) return undefined;
-    if (!writers.size) open.push({ id: last.id, url: last.html_url });
+    const isLater = (c) => (isEdited(last) ? c.created_at > saidAt(last) : c.id > last.id);
+    const later = thread.filter((c) => isLater(c) && c.user?.login && c.user.type !== "Bot");
+    unsettled.push({ last, answers: later.map((c) => c.user) });
   }
-  return open;
+  const writers = whoMayPush(
+    read,
+    repo,
+    unsettled.flatMap(({ answers }) => answers),
+  );
+  return (
+    writers &&
+    unsettled
+      .filter(({ answers }) => !answers.some(({ login }) => writers.has(login)))
+      .map(({ last }) => ({ id: version(last), url: last.html_url }))
+  );
 }
 
 /**

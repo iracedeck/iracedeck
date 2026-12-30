@@ -120,17 +120,21 @@ describe("merge-pr", () => {
     const FOOTER =
       "<sub><i>You are interacting with an AI system.</i></sub>\n\n<!-- This is an auto-generated reply by CodeRabbit -->";
     const SETTLED = `Thanks.\n\nReview thread resolved.\n\n${FOOTER}`;
-    const at = (id, login, { on, body = `Half of it is open.\n\n${FOOTER}` } = {}) => ({
+    const time = (n) => `2026-12-30T07:00:0${n}Z`;
+    const at = (id, login, { on, body = `Half of it is open.\n\n${FOOTER}`, edited = id } = {}) => ({
       id,
       in_reply_to_id: on,
       user: login && { login },
       body,
       html_url: `u${id}`,
+      created_at: time(id),
+      updated_at: time(edited),
     });
     const bot = "coderabbitai[bot]";
-    const of = (comments, permissions = { niklam: "admin", someone: "read" }) =>
+    const of = (comments, permissions = { niklam: "admin", someone: "read" }, asked = []) =>
       openReplies(
         (path) => {
+          asked.push(path);
           if (path.includes("/pulls/7/comments?")) return comments;
           const permission = permissions[/\/collaborators\/([^/]+)\/permission$/.exec(path)[1]];
           return permission && { permission };
@@ -143,12 +147,12 @@ describe("merge-pr", () => {
       const thread = [at(1, bot), at(2, "niklam", { on: 1 }), at(5, bot, { on: 1 })];
       // Another thread in between, answered.
       const other = [at(3, bot), at(4, "niklam", { on: 3 })];
-      expect(of([...thread, ...other])).toEqual([{ id: 5, url: "u5" }]);
-      expect(of([...thread, at(6, "someone", { on: 1 }), at(7, null, { on: 1 })])).toEqual([{ id: 5, url: "u5" }]);
+      expect(of([...thread, ...other])).toEqual([{ id: "5", url: "u5" }]);
+      expect(of([...thread, at(6, "someone", { on: 1 }), at(7, null, { on: 1 })])).toEqual([{ id: "5", url: "u5" }]);
       expect(of([...thread, at(6, "niklam", { on: 1 })])).toEqual([]);
       const helper = { ...at(6, null, { on: 1 }), user: { login: "helper[bot]", type: "Bot" } };
-      expect(of([...thread, helper])).toEqual([{ id: 5, url: "u5" }]);
-      expect(of([at(1, bot)])).toEqual([{ id: 1, url: "u1" }]);
+      expect(of([...thread, helper])).toEqual([{ id: "5", url: "u5" }]);
+      expect(of([at(1, bot)])).toEqual([{ id: "1", url: "u1" }]);
       expect(of([at(1, "niklam"), at(2, "someone", { on: 1 })])).toEqual([]);
       expect(of([])).toEqual([]);
     });
@@ -160,6 +164,25 @@ describe("merge-pr", () => {
       expect(ends(`${SETTLED}\n\nBut one part is open.`)).toHaveLength(1);
       // An older one settles nothing said since.
       expect(of([at(1, bot, { body: SETTLED }), at(2, bot, { on: 1 })])).toHaveLength(1);
+    });
+
+    it("take an edited reply as said when it was edited, but not an edited finding", () => {
+      const version = `2-${Date.parse(time(4)) / 1000}`;
+      const thread = (edited) => [at(1, bot), at(2, bot, { on: 1, edited }), at(3, "niklam", { on: 1 })];
+      expect(of(thread(2))).toEqual([]);
+      expect(of(thread(4))).toEqual([{ id: version, url: "u2" }]);
+      // Over a newer reply that settled the finding, too.
+      expect(of([...thread(4), at(5, bot, { on: 1, body: SETTLED })])).toEqual([]);
+      expect(of([...thread(6), at(5, bot, { on: 1, body: SETTLED })])).toHaveLength(1);
+      expect(of([...thread(4), at(5, "niklam", { on: 1 })])).toEqual([]);
+      expect(of([at(1, bot, { edited: 4 }), at(3, "niklam", { on: 1 })])).toEqual([]);
+    });
+
+    it("asks once for each author, over all the threads", () => {
+      const asked = [];
+      const threads = [1, 3, 5].flatMap((id) => [at(id, bot), at(id + 1, "niklam", { on: id })]);
+      expect(of(threads, undefined, asked)).toEqual([]);
+      expect(asked).toHaveLength(2);
     });
 
     it("are unread where the comments or a permission are", () => {

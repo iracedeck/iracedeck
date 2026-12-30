@@ -1167,15 +1167,15 @@ describe("gh pr merge", () => {
           {
             fixEvidence: says({ "Fix judge": "simple: x (replies read: 11, 12)" }),
             openReplies: () => [
-              { id: 12, url: "u12" },
-              { id: 1, url: "u1" },
+              { id: "12", url: "u12" },
+              { id: "1", url: "u1" },
             ],
           },
           /the last word in 1 review thread\(s\): u1 —/,
         ],
         [
           "a reply, where the judge names none",
-          { openReplies: () => [{ id: 11, url: "u11" }] },
+          { openReplies: () => [{ id: "11", url: "u11" }] },
           /the last word in 1 review thread\(s\): u11 —/,
         ],
         ["unread replies", { openReplies: () => undefined }, /replies in the review threads could not be read/],
@@ -1184,14 +1184,17 @@ describe("gh pr merge", () => {
 
       it("is enough where the judge read each reply of CodeRabbit's (#2237)", () => {
         const fixEvidence = says({ "Fix judge": "simple: x (replies read: 11, 12)" });
-        passes(merge, smallFix({ fixEvidence, openReplies: () => [{ id: 11, url: "u11" }] }));
+        passes(merge, smallFix({ fixEvidence, openReplies: () => [{ id: "11", url: "u11" }] }));
+        // Edited since.
+        const edited = smallFix({ fixEvidence, openReplies: () => [{ id: "11-5", url: "u11" }] });
+        expect(deny(merge, edited)).toMatch(/the last word in 1 review thread/);
       });
 
       it("goes by one reading of the judge's comment", () => {
         const answers = ["simple: x", "not-simple: x (replies read: 11)"];
         const fixEvidence = (_repo, _number, _head, context) =>
           context === "Fix judge" ? answers.shift() : "0 findings: x";
-        const c = smallFix({ fixEvidence, openReplies: () => [{ id: 11, url: "u11" }] });
+        const c = smallFix({ fixEvidence, openReplies: () => [{ id: "11", url: "u11" }] });
         expect(deny(merge, c)).toMatch(/the last word in 1 review thread/);
       });
 

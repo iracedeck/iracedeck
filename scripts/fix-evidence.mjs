@@ -21,8 +21,8 @@
  * and not a commit status, which a cloud thread may not write (#2220). Anyone
  * who can write to the repository can forge either; it is there to stop a mistake.
  *
- * Both stop first at a review thread where CodeRabbit has the last word (#2237),
- * and list them, until each reply's number follows as read. The judge's record
+ * Both but a `not-simple` stop first at the review threads where CodeRabbit has
+ * the last word (#2237), and list them, until each reply's number follows as read. The judge's record
  * names those numbers, and the gate refuses a reply that is not among them.
  *
  * Spec: `docs/superpowers/specs/2026-12-29-issue-2213-skip-second-review.md`.
@@ -76,7 +76,7 @@ export async function fixEvidence(argv, deps) {
   const [answer, reason] = judging ? given.splice(0, 2) : [];
   const judged = /^(?:not-)?simple$/.test(answer ?? "") && reason?.trim();
   const stop = (why) => (deps.log(why), 2);
-  if (!NUMBER.test(number ?? "") || (judging && !judged) || !given.every((id) => /^[1-9]\d*$/.test(id)))
+  if (!NUMBER.test(number ?? "") || (judging && !judged) || !given.every((id) => /^\d+(?:-\d+)?$/.test(id)))
     return stop(USAGE);
   const pr = await deps.readPr(Number(number));
   if (pr?.state !== "OPEN") return stop(`PR #${number} could not be read, or is not open.`);
@@ -115,9 +115,10 @@ export async function fixEvidence(argv, deps) {
   if (!atHead()) return stop(`This tree is not at the head of PR #${pr.number}, ${head}: push or check it out first.`);
   if (lines(["status", "--porcelain", "-z"]).length) return stop("This tree has uncommitted changes.");
   const open = deps.openReplies(pr.number);
-  if (!open) return stop("CodeRabbit's replies in the review threads could not be read.");
-  const unread = open.filter(({ id }) => !given.includes(String(id)));
-  if (unread.length)
+  if (!open && answer !== "not-simple") return stop("CodeRabbit's replies in the review threads could not be read.");
+  const unread = (open ?? []).filter(({ id }) => !given.includes(id));
+  // A `not-simple` is always recorded, or an older `simple` would go on counting.
+  if (unread.length && answer !== "not-simple")
     return stop(
       `CodeRabbit has the last word in these review threads. Fix what is still open, or have the fix judge read the reply and add its number to the command:\n${unread.map(({ id, url }) => `${id}  ${url}`).join("\n")}`,
     );
@@ -126,7 +127,7 @@ export async function fixEvidence(argv, deps) {
   if (judging)
     return record(
       FIX_JUDGE,
-      `${answer}: ${reason.trim()}${readReplies(open.map(({ id }) => id))}`,
+      `${answer}: ${reason.trim()}${readReplies((open ?? []).filter((r) => !unread.includes(r)).map(({ id }) => id))}`,
       answer === "simple" ? 0 : 1,
     );
   const said = coderabbitReviews(pr.reviews).filter((r) => (r.body ?? "").trim());

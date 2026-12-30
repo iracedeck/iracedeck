@@ -235,20 +235,27 @@ describe("fixEvidence", () => {
 
   it("stops at a reply of CodeRabbit's until its number is given, and the judge's record names it (#2237)", async () => {
     const open = [
-      { id: 11, url: "u11" },
-      { id: 12, url: "u12" },
+      { id: "11-5", url: "u11" },
+      { id: "12", url: "u12" },
     ];
     const nothing = { code: 2, posts: [], ranges: [] };
     const judge = ["judge", "7", "simple", "one word"];
     expect(await record({ open })).toEqual(nothing);
-    expect(await record({ open, argv: ["7", "11"] })).toEqual(nothing);
+    expect(await record({ open, argv: ["7", "11-5"] })).toEqual(nothing);
     expect(await record({ open, argv: [...judge, "12"] })).toEqual(nothing);
     expect(await record({ open: null })).toEqual(nothing);
     expect(await record({ open, argv: ["7", "x"] })).toEqual(nothing);
-    expect(await record({ open, argv: ["7", "12", "11"] })).toMatchObject({ code: 0 });
+    expect(await record({ open, argv: ["7", "12", "11"] })).toEqual(nothing);
+    expect(await record({ open, argv: ["7", "12", "11-5"] })).toMatchObject({ code: 0 });
+    // A judge's no is recorded over an older yes whatever is unread.
+    const no = ["judge", "7", "not-simple", "timing"];
+    expect((await record({ open, argv: [...no, "12"] })).posts).toEqual([
+      comment("not-simple: timing (replies read: 12)", "Fix judge"),
+    ]);
+    expect((await record({ open: null, argv: no })).posts).toEqual([comment("not-simple: timing", "Fix judge")]);
     // One that is settled by now is not named.
-    expect((await record({ open, argv: [...judge, "11", "12", "13"] })).posts).toEqual([
-      comment("simple: one word (replies read: 11, 12)", "Fix judge"),
+    expect((await record({ open, argv: [...judge, "11-5", "12", "13"] })).posts).toEqual([
+      comment("simple: one word (replies read: 11-5, 12)", "Fix judge"),
     ]);
     expect((await record({ argv: judge })).posts).toEqual([comment("simple: one word", "Fix judge")]);
   });

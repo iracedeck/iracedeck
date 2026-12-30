@@ -144,8 +144,7 @@ export function readEvidence(body) {
 /** What the fix judge's result ends in where CodeRabbit had the last word in a review thread: the ids of the replies it read (#2237). */
 export const readReplies = (ids) => (ids.length ? ` (replies read: ${ids.join(", ")})` : "");
 /** The ids {@link readReplies} wrote at the end of `said`. */
-const repliesRead = (said) =>
-  (/ \(replies read: (\d+(?:, \d+)*)\)$/.exec(said ?? "")?.[1] ?? "").split(", ").map(Number);
+const repliesRead = (said) => (/ \(replies read: ([\d-]+(?:, [\d-]+)*)\)$/.exec(said ?? "")?.[1] ?? "").split(", ");
 /** How CodeRabbit ends a reply that withdraws its finding or takes it as fixed. */
 const SETTLED =
   /\n\nReview thread resolved\.\s+<sub><i>You are interacting with an AI system\.<\/i><\/sub>\s+<!-- This is an auto-generated reply by CodeRabbit -->\s*$/;
@@ -726,7 +725,7 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
   const read = repliesRead(judged);
   const unread = open.filter(({ id }) => !read.includes(id));
   return unread.length
-    ? `CodeRabbit has the last word in ${unread.length} review thread(s): ${unread.map(({ url }) => url).join(", ")} — fix what is still open, answer it, or let the fix judge read it and record its answer with the reply's number, then ask \`@coderabbitai approve\` again`
+    ? `CodeRabbit has the last word in ${unread.length} review thread(s): ${unread.map(({ url }) => url).join(", ")} — fix what is still open, answer it, or let the fix judge read it and record its answer with the reply's number (by \`master\`'s \`fix-evidence.mjs\` where the branch has one from before #2237), then ask \`@coderabbitai approve\` again`
     : null;
 }
 
