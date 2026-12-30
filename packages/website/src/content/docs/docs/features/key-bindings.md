@@ -34,13 +34,35 @@ SimHub Control Mapper lets you map physical controller inputs (buttons, switches
 
 ### Setting up SimHub Control Mapper
 
-1. Install [SimHub](https://www.simhubdash.com/) if you haven't already
-2. Enable the **Control Mapper** plugin in SimHub (Add/Remove Features)
-3. **Set up a virtual controller** — Control Mapper needs a virtual or physical game controller to map roles to. You have two options:
-   - **Software**: Install [vJoy](https://sourceforge.net/projects/vjoystick/) (free) — it creates a virtual joystick that SimHub can use
-   - **Hardware**: Connect an **Arduino Pro Micro** or **Arduino Leonardo** — these appear as native USB game controllers and work out of the box with SimHub
-4. Configure your roles in the Control Mapper settings — see the [Control Mapper wiki](https://github.com/SHWotever/SimHub/wiki/Control-Mapper-plugin) for detailed setup instructions
-5. In iRaceDeck, switch any key binding to SimHub mode and pick the role: type to narrow the list, then click a role or use the arrow keys and Enter. A role that isn't listed can be typed in full
+SimHub's own virtual controllers are the recommended way to do this. We no longer recommend vJoy: SimHub added its own after vJoy problems that included Windows blue screens.
+
+1. Install [SimHub](https://www.simhubdash.com/) 9.13.15 or later. In 9.13.14 the virtual controllers disappeared when Windows restarted
+2. Enable the **Control Mapper** plugin in SimHub (Add/remove features)
+3. If you have vJoy installed, uninstall it, unless another program needs it
+4. In **Control mapper**, set **Output mode** to **Virtual controllers** and **Controllers** to **3**. *SH ControlMapper 1*, *2* and *3* should all say *Connected*:
+
+   ![SimHub's Control mapper page, with the output mode set to Virtual controllers and three controllers connected](../../../../assets/simhub/control-mapper.png)
+
+5. Export your current output mapping, so you have a backup
+6. Download the <a href="/downloads/simhub/iRaceDeck-universal.shomapping" download>iRaceDeck output mapping</a> and import it. It has a role for 326 iRacing controls
+7. In iRacing's options, bind the controls you want to use. iRacing shows the three as separate controllers and accepts buttons from all of them. SimHub's **mapping assistant**, on the same page, presses a role's virtual button for you while iRacing waits for one
+8. In iRaceDeck, switch a key binding to SimHub mode and pick the role: type to narrow the list, then click a role or use the arrow keys and Enter. A role that isn't listed can be typed in full
+
+:::caution[Importing replaces your output mapping]
+The import replaces the output mapping you have now. Wheel and button box buttons you have set up under **Source Controllers** stop working where their role has a different name in our mapping, until you point them at the new role. To go back, import the backup from step 5.
+:::
+
+The import doesn't bind anything in iRacing or iRaceDeck by itself, so do steps 7 and 8 for each control you use. Role names can differ from iRaceDeck's: *Set Active Reset Point* is the role *Quick Reset: Save Point*, for example. [SimHub Mapping](/docs/reference/simhub-mapping/) lists every role with its controller, button and iRacing control.
+
+You can also skip steps 5 and 6 and make your own roles. SimHub's [Control Mapper wiki](https://github.com/SHWotever/SimHub/wiki/Control-Mapper-plugin) explains how.
+
+#### Moving from vJoy
+
+Bind your buttons in iRacing again after you switch, because iRacing sees SimHub's virtual controllers as different controllers.
+
+#### Using an Arduino instead
+
+An **Arduino Pro Micro** or **Arduino Leonardo** still works as the output, with **Output mode** set to **Bridge**. Our mapping needs all three virtual controllers.
 
 ### SimHub connection settings
 
