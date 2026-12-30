@@ -259,6 +259,9 @@ export function takePitZoneClips(
   const lineKnown = pitRoadStartPct !== null && trackLengthM !== null;
   const judged = lineKnown ? memory.held : [];
 
+  // While the held clips answer for the zone, distance confirms no entry, so no clip is known to be long.
+  const isLengthKnown = memory.clipped || !isPitZoneClippedNow(memory);
+
   if (lineKnown) memory.held = [];
 
   const saved: PitZoneClip[] = [];
@@ -268,8 +271,7 @@ export function takePitZoneClips(
 
     if (isPast === true) continue;
 
-    // Beside a held clip a short one proves nothing: none is known to be long once the held one stopped the distance from confirming.
-    const isCertain = isPast === false || (!sighting.long && memory.held.length === 0);
+    const isCertain = isPast === false || (!sighting.long && isLengthKnown);
 
     if (isCertain) saved.push(...recordPitZoneClips(memory, [sighting.clip], pace));
     // Without its position it can never be judged.
