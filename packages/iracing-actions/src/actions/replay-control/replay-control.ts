@@ -436,12 +436,12 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     // keeps (#1656). The turn checked the binding when it asked, but it can
     // be cleared while the switch waits behind a jump: then nothing is sent,
     // and nothing is noted.
-    tapBinding: (settingKey) => {
+    tapBinding: (settingKey, isStillWanted) => {
       if (this.isBindingMissing(settingKey)) return Promise.resolve(false);
 
       noteCameraKeyTap(settingKey);
 
-      return this.tapBinding(settingKey);
+      return this.tapBinding(settingKey, isStillWanted);
     },
     isBindingMissing: (keys) => this.isBindingMissing(keys),
   });

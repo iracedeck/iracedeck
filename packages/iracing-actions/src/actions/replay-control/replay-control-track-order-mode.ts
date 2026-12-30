@@ -67,7 +67,12 @@ import { carInWorld, findNearestCarOnTrack, type TelemetryData } from "@iracedec
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import type { DialNeighbours } from "../../shared/dial-box.js";
-import { describeCarStep, stepTrackOrder, type TrackOrderStepIo } from "../../shared/track-order-steps.js";
+import {
+  cancelTrackOrderSteps,
+  describeCarStep,
+  stepTrackOrder,
+  type TrackOrderStepIo,
+} from "../../shared/track-order-steps.js";
 import { carArraysTrusted, readingIsBlind } from "./replay-car-arrays.js";
 import { carNumberOf } from "./replay-car-numbers.js";
 import type { ReplayDialMode, ReplayDialStepIo } from "./replay-control-dial-mode.js";
@@ -82,9 +87,9 @@ function stepsOf(io: ReplayDialStepIo): TrackOrderStepIo {
     label: "Dial track order",
     logger: io.logger,
     // The waiter has interrupted a walk first.
-    tapCarStep: async (direction) => {
+    tapCarStep: async (direction, isStillWanted) => {
       const key = CAR_CYCLE_BINDING_KEYS[direction];
-      const sent = await io.tapBinding(key);
+      const sent = await io.tapBinding(key, isStillWanted);
 
       io.logger.info(`Dial track order: ${describeCarStep(direction)}`);
       io.logger.debug(`Dial track order: tapped ${key}, result: ${sent}`);
@@ -108,6 +113,7 @@ export const trackOrderMode: ReplayDialMode<ReplayDialStepIo> = {
 
     // `tapBinding` resolves with nothing to say for an unset binding, so check first.
     if (io.isBindingMissing(key)) {
+      cancelTrackOrderSteps(ticks);
       io.logger.warn("Dial track order: binding not configured, nothing sent");
       io.logger.debug(`Dial track order: direction=${direction}, binding=${key}`);
 

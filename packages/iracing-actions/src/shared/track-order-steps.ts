@@ -44,8 +44,8 @@ export interface TrackOrderStepIo {
   /** What the waiter's log lines start with. */
   readonly label: string;
   readonly logger: ILogger;
-  /** Taps the car binding; resolves to whether it went out. */
-  tapCarStep(direction: CarStepDirection): Promise<boolean>;
+  /** Taps the car binding, unless `isStillWanted` is false when its turn comes; resolves to whether it went out. */
+  tapCarStep(direction: CarStepDirection, isStillWanted: () => boolean): Promise<boolean>;
   /** Whether a step may still be made: the dial is on screen and the sim is there. */
   stillValid(): boolean;
   /** The dial's own jump reads, where it has them. */
@@ -105,6 +105,16 @@ function addSteps(steps: number): void {
   const total = pendingSteps + steps;
 
   pendingSteps = Math.max(-MAX_PENDING_TRACK_ORDER_STEPS, Math.min(MAX_PENDING_TRACK_ORDER_STEPS, total));
+}
+
+/**
+ * A turn whose own binding is unset: it taps nothing, but still cancels the
+ * steps left the other way, as any turn back does.
+ */
+export function cancelTrackOrderSteps(steps: number): void {
+  if (Math.sign(steps) !== -Math.sign(pendingSteps)) return;
+
+  pendingSteps = Math.abs(steps) >= Math.abs(pendingSteps) ? 0 : pendingSteps + steps;
 }
 
 /**
@@ -172,7 +182,10 @@ async function drainSteps(drain: Drain, turn: string): Promise<void> {
  * position jump under way as the one switch that waits for the whole plugin,
  * key and dial alike. The direction is read as the switch goes out, since turns
  * made while it waited may have changed it. Resolves with whether the step was
- * made: false when the switch was dropped or replaced, or the tap did not go out.
+ * made: false when the switch was dropped or replaced, or the tap did not go
+ * out. A step a newer press overtook in the keyboard's queue counts as made:
+ * the drain has forgotten the steps from before that press by then, and the
+ * ones left are a later turn's.
  */
 async function requestStep(drain: Drain, asked: string): Promise<boolean> {
   const { io, inTurn } = drain;
@@ -193,7 +206,18 @@ async function requestStep(drain: Drain, asked: string): Promise<boolean> {
 
     drain.isStepping = true;
     pendingSteps -= Math.sign(pendingSteps);
-    didStep = await inTurn(() => io.tapCarStep(direction));
+
+    const pressesAt = newerPresses();
+    let isOvertaken = false;
+    const isSent = await inTurn(() =>
+      io.tapCarStep(direction, () => {
+        isOvertaken = newerPresses() !== pressesAt;
+
+        return !isOvertaken;
+      }),
+    );
+
+    didStep = isSent || isOvertaken;
   };
 
   const asking = requestCameraSwitch(step, {

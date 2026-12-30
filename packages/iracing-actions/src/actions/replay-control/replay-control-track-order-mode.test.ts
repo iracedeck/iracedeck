@@ -66,7 +66,7 @@ describe("trackOrderMode", () => {
 
       await trackOrderMode.rotate(ticks, dial, io);
 
-      expect(io.tapBinding.mock.calls).toEqual(Array(taps).fill([key]));
+      expect(io.tapBinding.mock.calls).toEqual(Array(taps).fill([key, expect.any(Function)]));
       expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
     });
 
@@ -190,6 +190,63 @@ describe("trackOrderMode", () => {
         for (let i = 0; i < 4; i++) await land();
 
         expect(taps()).toEqual(["next", "previous"]);
+      });
+
+      it("sends no key still queued when a camera key goes out, and keeps a later turn's steps", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        const isStillWanted = io.tapBinding.mock.calls[0][1];
+
+        expect(isStillWanted?.()).toBe(true);
+
+        void requestCameraSwitch(vi.fn(), {
+          by: "key",
+          label: "Key",
+          name: "my car",
+          asked: "Focus My Car",
+          surface: "the key",
+          stillValid: () => true,
+        });
+        void trackOrderMode.rotate(-2, dial, io);
+
+        expect(isStillWanted?.()).toBe(false);
+        await land(false);
+        await land();
+        await land();
+
+        expect(taps()).toEqual(["next", "previous", "previous"]);
+      });
+
+      it("sends no key still queued when something is about to open the chat", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        await waitForQueuedKeys();
+
+        expect(io.tapBinding.mock.calls[0][1]?.()).toBe(false);
+        await land(false);
+
+        expect(taps()).toEqual(["next"]);
+      });
+
+      it("a turn back cancels steps not yet made with its own binding unset, and taps nothing (#1911)", async () => {
+        const { io, land, taps } = steppedIo();
+
+        io.isBindingMissing.mockImplementation((keys) => keys === PREVIOUS);
+        void trackOrderMode.rotate(5, dial, io);
+        void trackOrderMode.rotate(-2, dial, io);
+        await land();
+        expect(taps()).toEqual(["next", "next"]);
+
+        void trackOrderMode.rotate(-9, dial, io);
+
+        for (let i = 0; i < 5; i++) await land();
+
+        expect(taps()).toEqual(["next", "next"]);
+
+        void trackOrderMode.rotate(1, dial, io);
+        expect(taps()).toEqual(["next", "next", "next"]);
       });
 
       it("forgets the steps left when a lap press starts, whose walk they would interrupt", async () => {
@@ -338,6 +395,7 @@ describe("trackOrderMode", () => {
       await trackOrderMode.rotate(-1, dial, io);
 
       expect(io.tapBinding).not.toHaveBeenCalled();
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
       expect(io.logger.warn).toHaveBeenCalledWith("Dial track order: binding not configured, nothing sent");
     });
   });
@@ -359,7 +417,7 @@ describe("trackOrderMode", () => {
       // What it hands over: its send, the dial's own jump reads, its on-screen check, and its logger.
       const [[sendTap, turn]] = calls;
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(PREVIOUS);
+      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(PREVIOUS, expect.any(Function));
       // A step's send taps only while it is owed: called again, it does nothing.
       await sendTap();
       expect(io.tapBinding).toHaveBeenCalledOnce();
@@ -390,7 +448,7 @@ describe("trackOrderMode", () => {
       land("settled");
       await turn;
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT);
+      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT, expect.any(Function));
       expect(isCameraSwitchWaiting()).toBe(false);
     });
 
@@ -495,7 +553,7 @@ describe("trackOrderMode", () => {
         const next = fakeStepIo();
 
         await trackOrderMode.rotate(1, dial, next);
-        expect(next.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT);
+        expect(next.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT, expect.any(Function));
       });
     });
   });
@@ -513,7 +571,7 @@ describe("trackOrderMode", () => {
       io.position.mockReturnValue(null);
       await trackOrderMode.rotate(1, dial, io);
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT);
+      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT, expect.any(Function));
       expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
     });
   });

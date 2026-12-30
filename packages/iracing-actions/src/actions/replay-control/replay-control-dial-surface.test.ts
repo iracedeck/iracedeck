@@ -2289,7 +2289,7 @@ describe("ReplayControlDialSurface", () => {
       surface.rotate(ctx as never, d, 1, false);
       await settle(0);
 
-      expect(calls()).toEqual([mode === "track-order" ? ["replayControlNextCar"] : [103]]);
+      expect(calls()).toEqual([mode === "track-order" ? ["replayControlNextCar", expect.any(Function)] : [103]]);
       expectNothingSent();
     });
 
@@ -3971,7 +3971,7 @@ describe("ReplayControlDialSurface", () => {
 
         expect(seeks()).toEqual([]);
         expect(queue.turns).toEqual([]);
-        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
+        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar", expect.any(Function));
       });
 
       it("a record jump from a paused replay sends no speed, reads paused, and the box is redrawn when the turn settles", async () => {
@@ -4078,9 +4078,9 @@ describe("ReplayControlDialSurface", () => {
         await settle();
 
         expect(host.tapBinding.mock.calls).toEqual([
-          ["replayControlNextCar"],
-          ["replayControlNextCar"],
-          ["replayControlPrevCar"],
+          ["replayControlNextCar", expect.any(Function)],
+          ["replayControlNextCar", expect.any(Function)],
+          ["replayControlPrevCar", expect.any(Function)],
         ]);
         expect(walk.interruptedBy).toBe("dial-track-order");
         expect(walk.cancelledBy).toBeNull();
@@ -4096,7 +4096,7 @@ describe("ReplayControlDialSurface", () => {
         surface.rotate(ctx as never, d, 1, false);
         await settle(0);
 
-        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
+        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar", expect.any(Function));
       });
 
       it("a turn during a jump waits until no jump has shown for three reads, then makes the detents turned (#1911)", async () => {
@@ -4113,7 +4113,10 @@ describe("ReplayControlDialSurface", () => {
         env.telemetry = pausedOn(9_000);
         await vi.advanceTimersByTimeAsync(400);
 
-        expect(host.tapBinding.mock.calls).toEqual([["replayControlPrevCar"], ["replayControlPrevCar"]]);
+        expect(host.tapBinding.mock.calls).toEqual([
+          ["replayControlPrevCar", expect.any(Function)],
+          ["replayControlPrevCar", expect.any(Function)],
+        ]);
       });
 
       it("a tap still waiting when the dial disappears is dropped", async () => {

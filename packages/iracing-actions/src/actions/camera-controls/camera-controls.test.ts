@@ -1707,7 +1707,7 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
       payload: { settings: { dial: { mode: "sub-camera" } }, ticks: 1 },
     } as never);
 
-    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next, undefined);
     // The broadcast camera argument is inert for sub-cameras — never dispatch one.
     expect(mockCamera.switchNum).not.toHaveBeenCalled();
     expect(mockCamera.switchPos).not.toHaveBeenCalled();
@@ -1729,7 +1729,7 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
       payload: { settings: { dial: { mode: "sub-camera" } }, ticks: -1 },
     } as never);
 
-    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.previous);
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.previous, undefined);
   });
 
   it("the keypad Cycle Sub-Camera taps the SAME bindings (shared dispatch)", async () => {
@@ -1742,7 +1742,7 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
       payload: { settings: { target: "cycle-sub-camera", direction: "next" } },
     } as never);
 
-    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next, undefined);
     expect(mockCamera.switchNum).not.toHaveBeenCalled();
   });
 
@@ -1760,7 +1760,7 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
     await action.onKeyDown({ action: { id: "k1" }, payload: { settings } } as never);
 
     expect(bindings(action).tapBinding).toHaveBeenCalledTimes(1);
-    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next, undefined);
     expect(mockCamera.switchNum).not.toHaveBeenCalled();
   });
 
@@ -1780,7 +1780,7 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
       payload: { settings: { dial: { mode: "sub-camera" } }, ticks: 1 },
     } as never);
 
-    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next, undefined);
     expect(getCarNumberRawFromSessionInfo).not.toHaveBeenCalled();
   });
 
@@ -1798,7 +1798,7 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
       payload: { settings: { dial: { mode: "sub-camera" } }, ticks: 1 },
     } as never);
 
-    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next, undefined);
   });
 
   it("steps exactly once per detent regardless of the group camera list (iRacing owns the wrap)", async () => {
@@ -1820,7 +1820,7 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
     } as never);
 
     expect(bindings(action).tapBinding).toHaveBeenCalledTimes(1);
-    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next, undefined);
   });
 
   // The tap reads no telemetry, so a gap in the SDK feed (reconnect window,
@@ -1836,7 +1836,7 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
       payload: { settings: { target: "cycle-sub-camera", direction: "next" } },
     } as never);
 
-    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next, undefined);
   });
 
   it("sends nothing and warns when the binding is unset, instead of logging a cycle", async () => {
@@ -2525,7 +2525,7 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     await press(action, "next");
 
     expect(spy(action).tapBinding).toHaveBeenCalledTimes(1);
-    expect(spy(action).tapBinding).toHaveBeenCalledWith(CAR_CYCLE_BINDING_KEYS.next);
+    expect(spy(action).tapBinding).toHaveBeenCalledWith(CAR_CYCLE_BINDING_KEYS.next, undefined);
     expectNoCameraBroadcast();
   });
 
@@ -2575,7 +2575,7 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     await press(action, "previous");
 
     expect(spy(action).tapBinding).toHaveBeenCalledTimes(1);
-    expect(spy(action).tapBinding).toHaveBeenCalledWith(CAR_CYCLE_BINDING_KEYS.previous);
+    expect(spy(action).tapBinding).toHaveBeenCalledWith(CAR_CYCLE_BINDING_KEYS.previous, undefined);
     expectNoCameraBroadcast();
   });
 
@@ -2585,17 +2585,17 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
 
     await press(action, "next");
 
-    expect(spy(action).tapBinding).toHaveBeenCalledWith(CAR_CYCLE_BINDING_KEYS.next);
+    expect(spy(action).tapBinding).toHaveBeenCalledWith(CAR_CYCLE_BINDING_KEYS.next, undefined);
   });
 
   it("taps Next Car on a clockwise detent and Previous Car counter-clockwise", async () => {
     const action = newAction();
 
     await turn(action, 1);
-    expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.next);
+    expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.next, expect.any(Function));
 
     await turn(action, -1);
-    expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.previous);
+    expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.previous, expect.any(Function));
 
     expect(spy(action).tapBinding).toHaveBeenCalledTimes(2);
     expectNoCameraBroadcast();
@@ -2613,7 +2613,7 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     // Nothing more trails in after the one tap.
     await new Promise<void>((resolve) => setImmediate(resolve));
 
-    expect(spy(action).tapBinding.mock.calls).toEqual([[key]]);
+    expect(spy(action).tapBinding.mock.calls).toEqual([[key, expect.any(Function)]]);
     expect(mockCamera.noteCarKeyTapped).toHaveBeenCalledTimes(1);
     expectNoCameraBroadcast();
   });
@@ -2651,14 +2651,32 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     expect(spy(action).tapBinding).toHaveBeenCalledTimes(2);
   });
 
+  it("a turn back cancels the steps left with its own binding unset (#1911)", async () => {
+    const action = newAction();
+    const settings = { dial: { mode: "track-order" } };
+    const rotate = (ticks: number): Promise<void> =>
+      action.onDialRotate({ action: dialContext(), payload: { settings, ticks } } as never);
+    let land!: (sent: boolean) => void;
+    spy(action).tapBinding.mockImplementation(() => new Promise<boolean>((resolve) => (land = resolve)));
+    spy(action).isBindingMissing.mockImplementation((key: unknown) => key === CAR_CYCLE_BINDING_KEYS.previous);
+
+    await turn(action, 1);
+    await rotate(1);
+    await rotate(-1);
+    land(true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(spy(action).tapBinding).toHaveBeenCalledTimes(1);
+  });
+
   it("flips the pair when Reverse rotation is set", async () => {
     const action = newAction();
 
     await turn(action, 1, true);
-    expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.previous);
+    expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.previous, expect.any(Function));
 
     await turn(action, -1, true);
-    expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.next);
+    expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.next, expect.any(Function));
 
     expectNoCameraBroadcast();
   });

@@ -221,7 +221,7 @@ export interface ReplayControlDialHost {
    */
   recordSource(telemetry: TelemetryData | null): RecordStepSource;
   /** Taps one of the action's key bindings (#801's Track Order mode); resolves to whether it went out. */
-  tapBinding(settingKey: string): Promise<boolean>;
+  tapBinding(settingKey: string, isStillWanted?: () => boolean): Promise<boolean>;
   /** Whether any of the given global binding keys is unset (#612). Stateless, so a dial may ask it. */
   isBindingMissing(keys: string | readonly string[]): boolean;
 }
@@ -1057,7 +1057,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
 
         return pending !== null && pending.target === target ? pending.count : null;
       },
-      tapBinding: (settingKey) => host.tapBinding(settingKey),
+      tapBinding: (settingKey, isStillWanted) => host.tapBinding(settingKey, isStillWanted),
       isBindingMissing: (keys) => host.isBindingMissing(keys),
       jumpToMyCar: () => host.jumpToMyCar(),
       canJumpToMyCar: () => host.canJumpToMyCar(),
