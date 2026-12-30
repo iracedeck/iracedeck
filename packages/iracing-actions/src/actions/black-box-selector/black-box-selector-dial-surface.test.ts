@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveDialBoxColors } from "../../shared/dial-box.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
+import { describePressThreshold } from "../../shared/dial-press-threshold.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
 import {
   renderAdjustControlKnob,
@@ -1557,37 +1558,21 @@ describe("BlackBoxSelector dial surface", () => {
       },
     );
 
-    it("a short release that switches while the preview shows pushes only the new Mode's strip too", async () => {
-      // The threshold is raised mid-hold, after the preview showed: the release
-      // classifies short, and the Press is the switch.
-      const { ctx, settings } = await appearHeld("hp-commit-short", {
-        rotation: "select-control",
-        pressAction: "switch-rotation",
+    describe("the threshold is read once, at the press", () => {
+      let held: Awaited<ReturnType<typeof appearHeld>>;
+
+      describePressThreshold({
+        setThresholdMs: (ms) => {
+          mockDualPressThreshold.value = ms;
+        },
+        press: async () => {
+          held = await appearHeld("hp-mid-hold", { rotation: "select-control", pressAction: "none" });
+          await hold(held.ctx, held.settings, 0);
+        },
+        release: () => action.onDialUp(eventFor(held.ctx, held.settings) as never),
+        lastFrame: () => canvases(held.ctx).at(-1) ?? "",
+        longFired: () => held.ctx.setSettings.mock.calls.length > 0,
       });
-
-      await hold(ctx, settings, 500);
-      mockDualPressThreshold.value = 2000;
-      ctx.setDialCanvas.mockClear();
-      await action.onDialUp(eventFor(ctx, settings) as never);
-      flushFrames();
-
-      expect(canvases(ctx)).toEqual([frame(renderAdjustControlStrip(ARGS))]);
-      expect(ctx.setSettings.mock.calls[0][0]).toMatchObject({ dial: { rotation: "adjust-control" } });
-    });
-
-    it("a short release that does something else while the preview shows reverts to the dial's own strip", async () => {
-      // As above, the threshold raised mid-hold; the Press is the default toggle.
-      const { ctx, settings } = await appearHeld("hp-revert-short", { rotation: "select-control" });
-
-      await hold(ctx, settings, 500);
-      mockDualPressThreshold.value = 2000;
-      ctx.setDialCanvas.mockClear();
-      await action.onDialUp(eventFor(ctx, settings) as never);
-      flushFrames();
-
-      expect(canvases(ctx)).toEqual([frame(renderSelectControlStrip(ARGS))]);
-      expect(mockTapBinding.mock.calls).toEqual([["blackBoxToggleControl"]]);
-      expect(ctx.setSettings).not.toHaveBeenCalled();
     });
 
     it.each([

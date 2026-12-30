@@ -13,7 +13,6 @@
 import {
   createHoldPreview,
   type DeckTriggerDescription,
-  getDualPressThresholdMs,
   type HoldPreview,
   type IDeckActionContext,
   NOOP_HOLD_PREVIEW,
@@ -26,8 +25,13 @@ import { toggleStateFromLevel } from "../../icons/status-bar.js";
 import { renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 import { readingOf } from "../../shared/setup-view-telemetry.js";
 import { formatViewValue, type ViewSettingId } from "../../shared/setup-view.js";
 import {
@@ -192,18 +196,9 @@ export function pendingGesturePreview(
 }
 
 /** Per-context runtime state. */
-interface SetupBrakesDialContext {
+interface SetupBrakesDialContext extends DialPressState {
   settings: SetupBrakesSettings;
   action: IDeckActionContext;
-  /** Timestamp (ms) the current dial-button press started (dialDown). */
-  pressStart: number;
-  /**
-   * Whether the dial was rotated while the button was held during the current
-   * press. Set in rotate (pressed === true), read once at dialUp so a
-   * push+turn (used to adjust without firing the press gesture) fires no gesture
-   * on release.
-   */
-  rotatedWhilePressed: boolean;
   /** Signature of the DISPLAYED state at the last change-driven render. */
   lastRenderSig: string | null;
   /** Timestamp (ms) of the last change-driven feedback push (throttle gate). */
@@ -313,8 +308,7 @@ export class SetupBrakesDialSurface extends ReleaseDialSurfaceBase<SetupBrakesDi
     // Record the press start and clear the push+turn guard. Fire nothing: the
     // only timer armed here DRAWS and never dispatches — press vs long-press is
     // still classified once at dialUp (#1120).
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
     ctx.holdPreview.down();
   }
 
@@ -328,23 +322,9 @@ export class SetupBrakesDialSurface extends ReleaseDialSurfaceBase<SetupBrakesDi
     // slot) must still revert what the hold drew.
     ctx.holdPreview.up();
 
-    // Consume the press start immediately so a stray dialUp without a preceding
-    // dialDown can't reclassify. A 0 sentinel means "no press in progress".
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    // Where the extended gestures are compiled out a release is never long: a
-    // knob press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const action = kind === "long" ? ctx.settings.dial.longPressAction : ctx.settings.dial.pressAction;
 
@@ -411,8 +391,7 @@ export class SetupBrakesDialSurface extends ReleaseDialSurfaceBase<SetupBrakesDi
     const ctx: SetupBrakesDialContext = {
       settings,
       action,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
       preview: null,
@@ -444,9 +423,9 @@ export class SetupBrakesDialSurface extends ReleaseDialSurfaceBase<SetupBrakesDi
     if (!__FEATURE_DIAL_EXTENDED_GESTURES__) return NOOP_HOLD_PREVIEW;
 
     return createHoldPreview({
-      // The same value the release classifier reads, so the strip changes at
-      // exactly the instant a release starts counting as a long press.
-      thresholdMs: () => getDualPressThresholdMs(),
+      // The press's own read (`beginPress`), which the release classifies by
+      // too, so the strip changes at exactly the instant it counts as long.
+      thresholdMs: () => ctx.pressThresholdMs,
       onThreshold: () => this.showPreview(ctx),
       onCancel: () => this.hidePreview(ctx),
     });

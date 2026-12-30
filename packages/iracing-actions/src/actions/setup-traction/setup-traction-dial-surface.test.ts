@@ -5,6 +5,7 @@ import { simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
+import { describePressThreshold } from "../../shared/dial-press-threshold.test-support.js";
 import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
 import {
@@ -564,6 +565,26 @@ describe("SetupTraction dial surface", () => {
       vi.advanceTimersByTime(500);
 
       expect(lastBox(ctx)).toContain(">TC ON<");
+    });
+
+    describe("the threshold is read once, at the press", () => {
+      let ctx: DialContext;
+      const settings = held();
+
+      describePressThreshold({
+        setThresholdMs: (ms) => {
+          deck.set({ dualPressThresholdMs: ms });
+        },
+        press: async () => {
+          ctx = dialContext("hp-mid-hold");
+          deck.car({ tractionControlOn: true, tractionControl1: 3 });
+          await appear(ctx, settings);
+          await action.onDialDown(basicEvent(ctx, settings) as never);
+        },
+        release: () => action.onDialUp(basicEvent(ctx, settings) as never),
+        lastFrame: () => lastBox(ctx),
+        longFired: () => deck.tap.mock.calls.length > 0,
+      });
     });
 
     it("follows the configured long-press threshold rather than a constant", async () => {

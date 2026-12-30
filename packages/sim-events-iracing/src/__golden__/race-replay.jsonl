@@ -437,6 +437,7 @@
 {"tick":42985,"time":525.867,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":42985,"time":525.867,"event":"traffic.pitExit","data":{"verdict":"traffic","seconds":1}}
 {"tick":43014,"time":526.35,"gaps":{"ahead":null,"behind":{"carIdx":13,"gapSeconds":1.54990338,"lapDelta":0,"trend":null}}}
+{"tick":43032,"time":526.65,"event":"limiter.missing","data":{}}
 {"tick":43100,"time":527.783,"event":"pitSpeeding.started","data":{}}
 {"tick":43158,"time":528.75,"event":"pitSpeeding.ended","data":{}}
 {"tick":43161,"time":528.8,"event":"pitLane.landmarkLearned","data":"2d9fc6a269b63375"}
@@ -864,6 +865,7 @@
 {"tick":60759,"time":822.1,"event":"pitStall.departed","data":{}}
 {"tick":60759,"time":822.1,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":60759,"time":822.1,"event":"traffic.pitExit","data":{"verdict":"clear","seconds":-5.5}}
+{"tick":60806,"time":822.883,"event":"limiter.missing","data":{}}
 {"tick":60824,"time":823.183,"event":"pitLane.landmarkLearned","data":"e91a6ed34c89446a"}
 {"tick":60876,"time":824.05,"event":"pitSpeeding.started","data":{}}
 {"tick":60904,"time":824.517,"event":"pitSpeeding.ended","data":{}}
@@ -1246,6 +1248,7 @@
 {"tick":75498,"time":1067.75,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":75498,"time":1067.75,"event":"traffic.pitExit","data":{"verdict":"clear","seconds":-2.8}}
 {"tick":75532,"time":1068.317,"event":"pitLane.landmarkLearned","data":"b72207cf866691a5"}
+{"tick":75543,"time":1068.5,"event":"limiter.missing","data":{}}
 {"tick":75591,"time":1069.3,"event":"pitLane.landmarkLearned","data":"36ef95790a11db19"}
 {"tick":75610,"time":1069.617,"event":"pitSpeeding.started","data":{}}
 {"tick":75631,"time":1069.967,"event":"pitLane.landmarkLearned","data":"f1779b27d437b017"}
@@ -1572,6 +1575,7 @@
 {"tick":90344,"time":1315.183,"event":"traffic.pitExitApproaching","data":{}}
 {"tick":90344,"time":1315.183,"event":"traffic.pitExit","data":{"verdict":"clear","seconds":5.9}}
 {"tick":90362,"time":1315.483,"event":"pitLane.landmarkLearned","data":"570bc546ee10a157"}
+{"tick":90395,"time":1316.033,"event":"limiter.missing","data":{}}
 {"tick":90459,"time":1317.1,"event":"pitSpeeding.started","data":{}}
 {"tick":90485,"time":1317.533,"event":"pitSpeeding.ended","data":{}}
 {"tick":90498,"time":1317.75,"event":"pitSpeeding.started","data":{}}
