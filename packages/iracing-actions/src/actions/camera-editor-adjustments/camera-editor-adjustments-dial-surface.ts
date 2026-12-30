@@ -15,20 +15,20 @@
  * only, never a live number — the documented #782 voice-chat/master compromise,
  * not an implementation gap.
  */
-import {
-  type DeckTriggerDescription,
-  getDualPressThresholdMs,
-  type IDeckActionContext,
-  svgToDataUri,
-} from "@iracedeck/deck-core";
+import { type DeckTriggerDescription, type IDeckActionContext, svgToDataUri } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 
 const CHANGE_RENDER_MIN_INTERVAL_MS = 100;
 
@@ -371,11 +371,9 @@ function gestureLabel(action: GestureSlot): string | undefined {
   return action === "none" ? undefined : GESTURE_LABELS[action];
 }
 
-interface CameraEditorDialContext {
+interface CameraEditorDialContext extends DialPressState {
   dial: DialSettings;
   action: IDeckActionContext;
-  pressStart: number;
-  rotatedWhilePressed: boolean;
   lastRenderSig: string | null;
   lastChangeRenderAt: number;
 }
@@ -439,8 +437,7 @@ export class CameraEditorDialSurface extends ReleaseDialSurfaceBase<CameraEditor
 
     if (!ctx) return;
 
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
   }
 
   async up(actionId: string): Promise<void> {
@@ -448,21 +445,9 @@ export class CameraEditorDialSurface extends ReleaseDialSurfaceBase<CameraEditor
 
     if (!ctx) return;
 
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    // Where the extended gestures are compiled out a release is never long: a
-    // knob press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const action = kind === "long" ? ctx.dial.longPressAction : ctx.dial.pressAction;
 
@@ -516,8 +501,7 @@ export class CameraEditorDialSurface extends ReleaseDialSurfaceBase<CameraEditor
     return {
       dial,
       action,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
     };

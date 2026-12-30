@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
+import { describePressThreshold } from "../../shared/dial-press-threshold.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
 import {
   buildTriggerDescription,
@@ -2158,6 +2159,22 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(300);
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
       expect(isPending(ctx.setDialCanvas.mock.calls[0])).toBe(true);
+    });
+
+    describe("the threshold is read once, at the press", () => {
+      let ctx: ReturnType<typeof dialContext>;
+
+      describePressThreshold({
+        setThresholdMs: (ms) => {
+          mockDualPressThreshold.value = ms;
+        },
+        press: async () => {
+          ctx = await appearHeld("hp-mid-hold");
+        },
+        release: () => action.onDialUp(basicEvent(ctx, settings) as never),
+        lastFrame: () => stripCanvas((ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string) ?? ""),
+        longFired: () => mockPitFuel.mock.calls.length > 0,
+      });
     });
 
     it("pushes the normal frame at release, and the release fires the gesture as before", async () => {
