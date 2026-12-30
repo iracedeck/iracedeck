@@ -1034,11 +1034,11 @@ describe("gh pr merge", () => {
         binary: [],
         conflicted: [],
       };
-      const says = (over) => (_repo, _head, context, number) =>
+      const says = (over) => (_repo, number, _head, context) =>
         number === 7 &&
         {
-          "CodeRabbit CLI": "0 findings in #7: the fix since 222222222",
-          "Fix judge": "simple in #7: one text",
+          "CodeRabbit CLI": "0 findings: the fix since 222222222",
+          "Fix judge": "simple: one text",
           ...over,
         }[context];
       /** A small fix with every condition met; `over` breaks one. */
@@ -1134,30 +1134,32 @@ describe("gh pr merge", () => {
         [
           "an unread local review",
           { fixEvidence: () => undefined },
-          /`CodeRabbit CLI` status on the head could not be read/,
+          /`CodeRabbit CLI` comment could not be read/,
         ],
         [
           "local findings",
-          { fixEvidence: says({ "CodeRabbit CLI": "3 findings in #7: the whole branch" }) },
+          { fixEvidence: says({ "CodeRabbit CLI": "3 findings: the whole branch" }) },
           /says "3 findings/,
         ],
         [
           "ten local findings",
-          { fixEvidence: says({ "CodeRabbit CLI": "10 findings in #7: x" }) },
+          { fixEvidence: says({ "CodeRabbit CLI": "10 findings: x" }) },
           /says "10 findings/,
         ],
-        ["another PR's local review", { fixEvidence: says({ "CodeRabbit CLI": "0 findings in #77: x" }) }, /says "0 f/],
-        ["another PR's judge", { fixEvidence: says({ "Fix judge": "simple in #6: x" }) }, /says "simple in #6/],
-        ["no judge", { fixEvidence: says({ "Fix judge": null }) }, /no `Fix judge` status: let the fix judge/],
+        [
+          "no judge",
+          { fixEvidence: says({ "Fix judge": null }) },
+          /no unedited `Fix judge` comment for the head: let the fix judge/,
+        ],
         [
           "an unread judge",
           { fixEvidence: says({ "Fix judge": undefined }) },
-          /`Fix judge` status .*could not be read/,
+          /`Fix judge` comment could not be read/,
         ],
         [
           "a fix that is not simple",
-          { fixEvidence: says({ "Fix judge": "not-simple in #7: timing" }) },
-          /says "not-simple in #7: t/,
+          { fixEvidence: says({ "Fix judge": "not-simple: timing" }) },
+          /says "not-simple: t/,
         ],
         ["a base moved under the PR", { baseChangedSince: () => true }, /retargeted or force-pushed/],
       ])("is not enough with %s", (_, over, why) => expect(deny(merge, smallFix(over))).toMatch(why));
@@ -1855,7 +1857,7 @@ describe("gh pr merge", () => {
     const signal = { ...failed, name: "Signal the merge gate", conclusion: "CANCELLED" };
     passes(merge, checks(...green().statusCheckRollup, own, failed, signal));
     expect(deny(merge, checks(own))).toMatch(/no checks reported at all/);
-    // Nor is the evidence for a small fix a check that ran (#2213).
+    // Nor is the evidence for a small fix, as a script from before #2220 posts it, a check that ran (#2213).
     const evidence = (context) => ({ __typename: "StatusContext", context, state: "SUCCESS" });
     expect(deny(merge, checks(evidence("CodeRabbit CLI"), evidence("Fix judge")))).toMatch(/no checks reported at all/);
   });

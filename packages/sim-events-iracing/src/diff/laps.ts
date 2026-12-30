@@ -89,14 +89,7 @@
  *     that is a new best; this module never reads the record.
  */
 import type { CountedLapCompleted, LapCompletedCommon, LapCompletedData, SimEventName } from "@iracedeck/event-bus";
-import {
-  Flags,
-  hasFlag,
-  resolveLapsRemaining,
-  resolveTimeRemainingS,
-  type TelemetryData,
-  TrkLoc,
-} from "@iracedeck/iracing-sdk";
+import { resolveLapsRemaining, resolveTimeRemainingS, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 
 import { createLapCrossingState, type TranslatorState } from "../state.js";
@@ -176,7 +169,7 @@ const REFUSED_LAP_TIME = -1;
 /**
  * Whether the player took the chequered flag at the crossing that completed
  * lap `lapCompleted` (issues #569, #1278): the crossing record shows the flag
- * already flying when they crossed (`state.lapCrossing`, the #771 rule), or
+ * already flying when they crossed (`state.lapCrossing`, issue #2122), or
  * the flag diff resolved it for that lap (`checkeredTakenLap`, the
  * deferred resolution and the winner grace). The one test of a finish, read
  * by {@link diffLaps}, which records the finish in `state.raceFinish` only
@@ -220,6 +213,8 @@ export function diffLaps(
   emit: EmitFn<(typeof LAPS_EVENTS)[number]>,
   judgeFastestLap: FastestLapJudge,
   checkeredTakenLap: number | null,
+  /** Whether the crossing that completed lap `LapCompleted` was made under the checkered flag (`stepPlayerCrossing`). */
+  crossedUnderCheckered: boolean,
   logger: ILogger = silentLogger,
 ): void {
   const lapCompleted = typeof telemetry.LapCompleted === "number" ? telemetry.LapCompleted : -1;
@@ -300,10 +295,9 @@ export function diffLaps(
   //
   //   - Was the checkered already flying when the player crossed the line?
   //     By the emit the leader may have taken the flag behind a lapped
-  //     player. "Already flying" means on the previous tick too: a flag that
-  //     rises on the crossing tick itself predates nothing the player did
-  //     (the #771 rule; the leader's own case comes from the flag diff's
-  //     winner grace, `checkeredTakenLap`).
+  //     player. `stepPlayerCrossing` answers it, since the counter can move a
+  //     tick after the car crossed (issue #2122); the leader's own case comes
+  //     from the flag diff (`checkeredTakenLap`).
   //   - When it happened (`now`), which bounds the wait for a time after a
   //     refused lap (`LAP_TIME_REFRESH_ALLOWANCE_MS`).
   //   - What `LapLastLapTime` read on that tick, against which a `-1` is told
@@ -319,17 +313,14 @@ export function diffLaps(
   // not as the best it was) on the reset tick. The seed still runs on one.
   if (state.lapCompletedInitialized && telemetry.PlayerTrackSurface === TrkLoc.NotInWorld) return;
 
-  const checkeredUp = hasFlag(telemetry.SessionFlags ?? 0, Flags.Checkered);
   const crossing = state.lapCrossing;
 
   if (!state.lapCompletedInitialized || lapCompleted !== crossing.lap) {
-    crossing.underCheckered = state.lapCompletedInitialized && checkeredUp && crossing.prevCheckered;
+    crossing.underCheckered = state.lapCompletedInitialized && crossedUnderCheckered;
     crossing.lap = lapCompleted;
     crossing.since = now;
     crossing.lapTimeAtCrossing = lapLastLapTime;
   }
-
-  crossing.prevCheckered = checkeredUp;
 
   // First-tick seed. Captures the current `LapLastLapTime` so a mid-session
   // connect doesn't immediately re-emit whatever lap iRacing already has on

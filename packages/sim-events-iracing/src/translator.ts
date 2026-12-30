@@ -187,6 +187,7 @@ import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit
 import { diffPitStopSummary } from "./diff/pit-stop-summary.js";
 import { diffPitZoneClips, seedPitZoneMemory } from "./diff/pit-zone-clips.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
+import { stepPlayerCrossing } from "./diff/player-crossing.js";
 import { diffRaceDistance } from "./diff/race-distance.js";
 import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
@@ -295,7 +296,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 91 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 92 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -4461,6 +4462,13 @@ function handleLiveSteps(
     steps.fallbackValue("resolvePlayerIsLeader", false, () =>
       resolvePlayerIsLeader(self, telemetry, playerCarIdx, sessionInfo, isRaceSession),
     );
+  // Whether the crossing the player's lap count names was made under the
+  // checkered (issue #2122): read once, for the flag diff and the lap diff. A
+  // throw answers `false`, which leaves the finish to the next crossing rather
+  // than ending a race that may have a lap left.
+  const crossedUnderCheckered = steps.fallbackValue("stepPlayerCrossing", false, () =>
+    stepPlayerCrossing(self.state.playerCrossing, telemetry, liveReadings?.[playerCarIdx] ?? null),
+  );
   steps.live("diffFlags", pending, () =>
     diffFlags(
       self.state.flags,
@@ -4477,6 +4485,7 @@ function handleLiveSteps(
       createLeaderWhiteRearm(self.state),
       self.state.cautionPhase !== "none",
       isGreenHeldForPlayer(startPaceCar, telemetry),
+      crossedUnderCheckered,
     ),
   );
   // Lap completion (issue #555). Runs alongside diffLifecycle since they
@@ -4526,6 +4535,7 @@ function handleLiveSteps(
       createFastestLapJudge(self.state.fastestLap, telemetry, sessionInfo, playerCarIdx, isRaceSession),
       // Written by `diffFlags` just above, this tick's included (issue #1278).
       self.state.flags.checkeredTakenLap,
+      crossedUnderCheckered,
       self.logger,
     ),
   );

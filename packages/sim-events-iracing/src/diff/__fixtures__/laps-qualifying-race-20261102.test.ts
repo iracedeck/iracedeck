@@ -63,6 +63,7 @@ function replay(): { laps: Lap[]; judged: Array<[number, number]> } {
         (e) => events.push(e),
         judge,
         null,
+        false,
       );
     }
   });
