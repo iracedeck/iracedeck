@@ -161,6 +161,15 @@ export function couldHaveDriven(
   return moved <= fastest * elapsed + PIT_APPROACH_POSITION_SLACK_M;
 }
 
+/** Whether the car had driven `distanceM` in the zone where the episode last placed it, whatever distance confirms an entry. */
+export function hasDrivenInZone(episode: PitApproachEpisode, trackLengthM: number | null, distanceM: number): boolean {
+  const { startPct, last } = episode;
+
+  if (startPct === null || last === null || trackLengthM === null) return false;
+
+  return pitLaneSignedDeltaPct(startPct, last.pct) * trackLengthM >= distanceM;
+}
+
 /** Open an episode on the tick the car arrives in the approach zone. */
 export function openPitApproachEpisode(reading: PitApproachReading): PitApproachEpisode {
   const { pct, sessionTime, sessionTick } = reading;

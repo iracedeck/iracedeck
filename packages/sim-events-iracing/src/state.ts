@@ -1076,10 +1076,10 @@ export type CarPitPlaceState = {
   episodes: (PitApproachEpisode | null)[];
   /**
    * Per car, by carIdx: where it was last read since its approach ended off the
-   * track (issue #1728), and whether the distance had confirmed its entry before that (#2227); `null` when it did not. Back on the track next, it
+   * track (issue #1728); `null` when it did not. Back on the track next, it
    * clipped the zone; back in the zone, it was on its way in.
    */
-  strayed: ((PitApproachPosition & { readonly long: boolean }) | null)[];
+  strayed: (PitApproachPosition | null)[];
   /**
    * Per car, by carIdx: where it was last read in the zone since the distance
    * alone confirmed its entry (issue #2227); `null` when it did not, and once
@@ -1109,6 +1109,11 @@ export type CarPitPlaceState = {
    * beside, came before the player had completed the first racing lap (#2066).
    */
   onFirstLap: boolean[];
+  /**
+   * Per car, by carIdx: whether it has driven as far in the zone as confirms an
+   * entry elsewhere, on the approach it is on or was last read beside (#2227).
+   */
+  drivenLong: boolean[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
@@ -1123,6 +1128,7 @@ export function createCarPitPlaceState(): CarPitPlaceState {
     rejoined: [],
     leftZone: [],
     onFirstLap: [],
+    drivenLong: [],
     seeded: false,
   };
 }
