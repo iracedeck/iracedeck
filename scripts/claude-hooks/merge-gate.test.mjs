@@ -1149,7 +1149,7 @@ describe("gh pr merge", () => {
         [
           "no judge",
           { fixEvidence: says({ "Fix judge": null }) },
-          /no unedited `Fix judge` comment for the head: let the fix judge/,
+          /no `Fix judge` comment for the head that counts, .*: let the fix judge/,
         ],
         [
           "an unread judge",

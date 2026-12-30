@@ -131,11 +131,15 @@ const WANTED = { [LOCAL_REVIEW]: "0 findings", [FIX_JUDGE]: "simple" };
  * An `@` in it would mention someone, and `@coderabbitai review` spend a review.
  */
 export const evidenceComment = (context, head, said) =>
-  `\`${context}\` at ${head}: ${said.replace(/[\p{Cc}\p{Zl}\p{Zp}@]+/gu, " ").trim()}\n\nRecorded by \`scripts/fix-evidence.mjs\` for the merge gate, which does not count it once it is edited.`;
-/** What an {@link evidenceComment} records, `{ context, head, said }`, or `undefined` for any other comment. GitHub or a tool may add lines below the first. */
+  `\`${context}\` at ${head}: ${said.replace(/[\p{Cc}\p{Zl}\p{Zp}@]+/gu, " ").trim()}\n\nRecorded by \`scripts/fix-evidence.mjs\` for the merge gate, which does not count it once it is edited. Do not delete it either.`;
+/**
+ * What an {@link evidenceComment} records, `{ context, head, said }`, or `undefined` for any other comment, one
+ * that only starts with a copied first line included. GitHub or a tool may add lines below it.
+ */
 export function readEvidence(body) {
   const [, context, head, said] = /^`([^`]+)` at ([0-9a-f]{40}): (.+)/.exec(body ?? "") ?? [];
-  return Object.hasOwn(WANTED, context ?? "") ? { context, head, said: said.trimEnd() } : undefined;
+  if (!Object.hasOwn(WANTED, context ?? "") || !body.startsWith(evidenceComment(context, head, said))) return undefined;
+  return { context, head, said };
 }
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
@@ -689,7 +693,7 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
     const said = ctx.fixEvidence?.(repoOfUrl(pr.url), pr.number, head, context, dir);
     if (said === undefined) return `the PR's \`${context}\` comment could not be read`;
     if (said === null)
-      return `the PR has no unedited \`${context}\` comment for the head: ${how}, then ask \`@coderabbitai approve\` again`;
+      return `the PR has no \`${context}\` comment for the head that counts, as none does once it or a later comment is edited: ${how}, then ask \`@coderabbitai approve\` again`;
     const wanted = WANTED[context];
     return said === wanted || said.startsWith(`${wanted}:`)
       ? null

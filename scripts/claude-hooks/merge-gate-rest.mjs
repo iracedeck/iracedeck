@@ -135,24 +135,34 @@ const WRITERS = new Set(["admin", "write"]);
 
 /**
  * What the newest `context` evidence at `head` in the PR's comments says
- * (#2213), as `scripts/fix-evidence.mjs` wrote it: `null` where there is none or
- * it was edited since, `undefined` where it could not be read. Comments and not
- * commit statuses, since a cloud thread may write only the first (#2220). Anyone
- * may comment on a public repository, so one by someone who may not push to it
- * is passed over. Asked of the permission rather than `author_association`,
- * which hides a private membership of the organization from the workflow's token.
+ * (#2213), as `scripts/fix-evidence.mjs` wrote it: `null` where there is none
+ * or it was edited since, `undefined` where it could not be read. Comments and
+ * not commit statuses, since a cloud thread may write only the first (#2220).
+ *
+ * An edited later comment is a no too, since it can have been a worse result,
+ * whatever it says now. A deleted one leaves no trace GitHub would tell of.
+ * Anyone may comment on a public repository, so what someone who may not push to
+ * it wrote is passed over. Asked of the permission rather than
+ * `author_association`, which can hide a private membership of the organization.
  */
 export function fixEvidence(read, repo, number, head, context) {
+  const permissions = new Map();
+  const permissionOf = (login) => {
+    if (!permissions.has(login))
+      permissions.set(login, read(`repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`)?.permission);
+    return permissions.get(login);
+  };
   // GitHub lists them oldest first.
   const comments = allPages(read, `repos/${repo}/issues/${number}/comments`);
   for (const comment of comments?.toReversed() ?? []) {
-    const evidence = readEvidence(comment?.body);
-    if (evidence?.context !== context || evidence.head !== head || !comment.user?.login) continue;
-    const permission = read(
-      `repos/${repo}/collaborators/${encodeURIComponent(comment.user.login)}/permission`,
-    )?.permission;
+    const edited = comment.created_at !== comment.updated_at;
+    const evidence = readEvidence(comment.body);
+    if (!edited && !(evidence?.context === context && evidence.head === head)) continue;
+    // CodeRabbit edits its own comments all the time, and no app records evidence.
+    if (!comment.user?.login || comment.user.type === "Bot") continue;
+    const permission = permissionOf(comment.user.login);
     if (!permission) return undefined;
-    if (WRITERS.has(permission)) return comment.created_at === comment.updated_at ? evidence.said : null;
+    if (WRITERS.has(permission)) return edited ? null : evidence.said;
   }
   return comments && null;
 }
