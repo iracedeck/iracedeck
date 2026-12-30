@@ -1,10 +1,13 @@
 import { assembleIcon, migrateLegacyActionToMode } from "@iracedeck/deck-core";
+import { BORDER_DEFAULTS, parseIconTitleDefaults } from "@iracedeck/icon-composer";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import windshieldTemplate from "../../../icons/pit-quick-actions-windshield.svg";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { boldTextWidth } from "../../shared/dial-text-width.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   generatePitQuickActionsSvg,
@@ -16,6 +19,9 @@ import {
   PitQuickActionsSettings,
   type PitQuickActionTelemetryState,
 } from "./pit-quick-actions.js";
+
+/** The side of the square every key is drawn in (the templates' viewBox). */
+const KEY_SIZE = 144;
 
 const {
   mockPitClear,
@@ -244,6 +250,20 @@ describe("PitQuickActions", () => {
       const decoded = decodeURIComponent(result);
 
       expect(decoded).toContain("status-off");
+    });
+
+    // The template's own size, which its `locked` list keeps over the global Title Settings.
+    it("should keep the windshield template's title inside a key's border at its default size (#2101)", () => {
+      const { text, fontSize } = parseIconTitleDefaults(windshieldTemplate);
+
+      expect(fontSize).toBe(10);
+
+      const inside = KEY_SIZE - 2 * BORDER_DEFAULTS.borderWidth;
+
+      for (const line of text!.split("\n")) {
+        // The composer draws a title at twice its Property Inspector size.
+        expect(boldTextWidth(line, fontSize! * 2), line).toBeLessThan(inside);
+      }
     });
 
     it("should show ON status bar for fast repair when on and available", () => {
