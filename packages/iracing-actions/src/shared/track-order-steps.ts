@@ -121,8 +121,12 @@ export function stepTrackOrder(io: TrackOrderStepIo, steps: number, asked: strin
     return activeDrain.done;
   }
 
-  // The switch that waited was replaced or dropped: its steps went with it.
-  if (activeDrain !== null && !isCameraSwitchWaitingFor(STEPS_ORIGIN)) pendingSteps = 0;
+  if (activeDrain !== null) {
+    forgetIfOvertaken(activeDrain);
+
+    // The switch that waited was replaced or dropped: its steps went with it.
+    if (!isCameraSwitchWaitingFor(STEPS_ORIGIN)) pendingSteps = 0;
+  }
 
   addSteps(steps);
 
@@ -174,11 +178,16 @@ async function requestStep(drain: Drain, asked: string): Promise<boolean> {
   const { io, inTurn } = drain;
   let didStep = false;
 
+  const chatAt = queuedKeysWaitCount();
+
   drain.isStepping = false;
 
   const step = async (): Promise<void> => {
     // Turned back to where it began while it waited, or another drain's now.
     if (activeDrain !== drain || pendingSteps === 0) return;
+
+    // The chat was opened while it waited: its key would be typed there.
+    if (queuedKeysWaitCount() !== chatAt) return;
 
     const direction = directionOf(pendingSteps);
 

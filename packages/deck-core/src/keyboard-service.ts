@@ -389,13 +389,12 @@ class KeyboardService implements IKeyboardService {
       chords.push(scanCodes);
     }
 
-    // One follow-up for the whole sequence: an Alt+key after its last
-    // Ctrl+Alt chord releases a lock any of them caused (#1508).
-    const hasCtrlAltChord = combinations.some(isCtrlAltChord);
-
     return this.inOrder(async () => {
       let isSent = true;
       let hasPressed = false;
+      // One follow-up for the whole sequence: an Alt+key after its last
+      // Ctrl+Alt chord releases a lock any of them caused (#1508).
+      let hasLock = hold === 0 && combinations.some(isCtrlAltChord);
 
       try {
         const rendered = chords.map(formatScanCodes).join(" -> ");
@@ -407,7 +406,10 @@ class KeyboardService implements IKeyboardService {
         if (hold === 0) {
           this.scanKeySequenceSender?.(chords);
         } else {
-          await this.sendHeldChords(chords, hold, () => (hasPressed = true));
+          await this.sendHeldChords(chords, hold, (index) => {
+            hasPressed = true;
+            hasLock ||= isCtrlAltChord(combinations[index]);
+          });
         }
       } catch (error) {
         this.logger.error(`Failed to send scan code sequence: ${error}`);
@@ -415,7 +417,7 @@ class KeyboardService implements IKeyboardService {
         isSent = hasPressed;
       }
 
-      if (isSent && hasCtrlAltChord) await this.releaseCtrlAltLock();
+      if (isSent && hasLock) await this.releaseCtrlAltLock();
 
       return isSent;
     });
@@ -467,10 +469,10 @@ class KeyboardService implements IKeyboardService {
   }
 
   /** Press and hold each chord in turn, releasing it before the next. Throws when a press fails. */
-  private async sendHeldChords(chords: number[][], holdMs: number, onPressed: () => void): Promise<void> {
-    for (const chord of chords) {
+  private async sendHeldChords(chords: number[][], holdMs: number, onPressed: (index: number) => void): Promise<void> {
+    for (const [index, chord] of chords.entries()) {
       this.press(chord);
-      onPressed();
+      onPressed(index);
       await delay(holdMs);
       this.tryRelease(chord);
     }
