@@ -104,7 +104,7 @@ describe("IRacingNative over its load outcome (#1373)", () => {
       const native = new IRacingNative(failed);
       vi.spyOn(console, "debug").mockImplementation(() => {});
 
-      expect(() => native.sendScanKeys([0x1e])).not.toThrow();
+      expect("sendScanKeys" in native).toBe(false);
       expect(() => native.sendScanKeyDown([0x1e])).not.toThrow();
       expect(() => native.sendScanKeyUp([0x1e])).not.toThrow();
       expect(() => native.sendScanKeySequence([[0x1e], [0x30]])).not.toThrow();

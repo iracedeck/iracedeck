@@ -373,6 +373,26 @@ describe("SplitsDeltaCycle", () => {
       }
     });
 
+    it("should count the 100 ms from when the press went out, not from the key down (#1911)", async () => {
+      vi.useFakeTimers();
+
+      try {
+        // The press waits behind other keys in the keyboard's queue, longer than the floor.
+        mockHoldBinding.mockImplementationOnce(() => new Promise((resolve) => setTimeout(resolve, 300)));
+        void action.onKeyDown(fakeKeyEvent("action-1", { mode: "active-reset-run" }) as never);
+        const keyUp = action.onKeyUp(fakeKeyEvent("action-1", { mode: "active-reset-run" }) as never);
+
+        await vi.advanceTimersByTimeAsync(399);
+        expect(mockReleaseBinding).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(1);
+        await keyUp;
+        expect(mockReleaseBinding).toHaveBeenCalledWith("action-1");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("should not release a press that started while the previous release waited out the floor", async () => {
       vi.useFakeTimers();
 

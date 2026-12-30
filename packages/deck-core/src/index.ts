@@ -234,7 +234,6 @@ export {
   isKeyboardInitialized,
   _resetKeyboard,
   type IKeyboardService,
-  type ScanKeySender,
   type ScanKeyPresser,
   type ScanKeyReleaser,
 } from "./keyboard-service.js";

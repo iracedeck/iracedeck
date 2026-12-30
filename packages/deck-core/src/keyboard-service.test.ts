@@ -1,6 +1,13 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetKeyboard, getKeyboard, initializeKeyboard, isKeyboardInitialized } from "./keyboard-service.js";
+import {
+  _resetKeyboard,
+  getKeyboard,
+  type IKeyboardService,
+  initializeKeyboard,
+  isKeyboardInitialized,
+} from "./keyboard-service.js";
 import type { KeyCombination } from "./keyboard-types.js";
 
 // Mock the logger
@@ -23,13 +30,44 @@ vi.mock("./window-focus-service.js", async (importOriginal) => ({
   focusIRacingBeforeInput: mockFocusBeforeInput,
 }));
 
+/** Runs every hold timer out, then hands back what the send answered. */
+async function finished<T>(sending: Promise<T>): Promise<T> {
+  await vi.runAllTimersAsync();
+
+  return sending;
+}
+
+/** A keyboard whose senders and focus step write what they do into one log, in order. */
+function recordingKeyboard() {
+  const log: string[] = [];
+  const name = (scanCodes: number[]) => scanCodes.map((sc) => sc.toString(16)).join("+");
+  const logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const presser = vi.fn((scanCodes: number[]): void => void log.push(`down ${name(scanCodes)}`));
+  const releaser = vi.fn((scanCodes: number[]): void => void log.push(`up ${name(scanCodes)}`));
+  const sequenceSender = vi.fn((chords: number[][]): void => void log.push(`batch ${chords.map(name).join(" ")}`));
+
+  mockFocusBeforeInput.mockImplementation(() => void log.push("focus"));
+
+  const keyboard = initializeKeyboard(
+    logger as unknown as Parameters<typeof initializeKeyboard>[0],
+    presser,
+    releaser,
+    sequenceSender,
+  );
+
+  return { keyboard, log, logger, presser, releaser, sequenceSender };
+}
+
 describe("Keyboard Service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFocusBeforeInput.mockReset();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
     _resetKeyboard();
+    vi.useRealTimers();
   });
 
   describe("isKeyboardInitialized", () => {
@@ -76,95 +114,291 @@ describe("Keyboard Service", () => {
   });
 
   describe("sendKeyCombination - scan code path", () => {
-    it("should send via scan codes when code is present and scanKeySender is configured", async () => {
-      const mockScanSender = vi.fn();
-      initializeKeyboard(undefined, mockScanSender);
-      const keyboard = getKeyboard();
+    it.each<[string, KeyCombination, number[]]>([
+      ["a plain key", { key: "-", code: "Minus" }, [0x0c]],
+      ["a letter", { key: "a", code: "KeyA" }, [0x1e]],
+      ["a modifier before the main key", { key: "-", code: "Minus", modifiers: ["shift"] }, [0x2a, 0x0c]],
+      ["Ctrl+Shift+key", { key: "'", code: "Quote", modifiers: ["ctrl", "shift"] }, [0x1d, 0x2a, 0x28]],
+      ["an extended key with the 0x100 flag", { key: "up", code: "ArrowUp" }, [0x148]],
+    ])("presses and releases %s by scan code", async (_label, combination, scanCodes) => {
+      const { keyboard, presser, releaser } = recordingKeyboard();
 
-      const result = await keyboard.sendKeyCombination({
-        key: "-",
-        code: "Minus",
-      });
-
-      expect(result).toBe(true);
-      expect(mockScanSender).toHaveBeenCalledWith([0x0c]); // Minus scan code
+      expect(await finished(keyboard.sendKeyCombination(combination))).toBe(true);
+      expect(presser).toHaveBeenCalledExactlyOnceWith(scanCodes);
+      expect(releaser).toHaveBeenCalledExactlyOnceWith(scanCodes);
     });
 
-    it("should include modifier scan codes before the main key", async () => {
-      const mockScanSender = vi.fn();
-      initializeKeyboard(undefined, mockScanSender);
-      const keyboard = getKeyboard();
+    it("returns false when the press fails, and releases nothing", async () => {
+      const { keyboard, presser, releaser } = recordingKeyboard();
 
-      const result = await keyboard.sendKeyCombination({
-        key: "-",
-        code: "Minus",
-        modifiers: ["shift"],
-      });
-
-      expect(result).toBe(true);
-      expect(mockScanSender).toHaveBeenCalledWith([0x2a, 0x0c]); // Shift + Minus
-    });
-
-    it("should handle Ctrl+Shift+key correctly", async () => {
-      const mockScanSender = vi.fn();
-      initializeKeyboard(undefined, mockScanSender);
-      const keyboard = getKeyboard();
-
-      const result = await keyboard.sendKeyCombination({
-        key: "'",
-        code: "Quote",
-        modifiers: ["ctrl", "shift"],
-      });
-
-      expect(result).toBe(true);
-      expect(mockScanSender).toHaveBeenCalledWith([0x1d, 0x2a, 0x28]); // Ctrl + Shift + Quote
-    });
-
-    it("should send letter keys via scan codes when code is present", async () => {
-      const mockScanSender = vi.fn();
-      initializeKeyboard(undefined, mockScanSender);
-      const keyboard = getKeyboard();
-
-      const result = await keyboard.sendKeyCombination({
-        key: "a",
-        code: "KeyA",
-      });
-
-      expect(result).toBe(true);
-      expect(mockScanSender).toHaveBeenCalledWith([0x1e]); // KeyA scan code
-    });
-
-    it("should send extended keys with 0x100 flag", async () => {
-      const mockScanSender = vi.fn();
-      initializeKeyboard(undefined, mockScanSender);
-      const keyboard = getKeyboard();
-
-      const result = await keyboard.sendKeyCombination({
-        key: "up",
-        code: "ArrowUp",
-      });
-
-      expect(result).toBe(true);
-      expect(mockScanSender).toHaveBeenCalledWith([0x148]); // ArrowUp extended scan code
-    });
-
-    it("should return false on sender error", async () => {
-      const mockScanSender = vi.fn(() => {
+      presser.mockImplementation(() => {
         throw new Error("Test error");
       });
-      initializeKeyboard(undefined, mockScanSender);
-      const keyboard = getKeyboard();
 
-      const result = await keyboard.sendKeyCombination({ key: "a", code: "KeyA" });
+      expect(await finished(keyboard.sendKeyCombination({ key: "a", code: "KeyA" }))).toBe(false);
+      expect(releaser).not.toHaveBeenCalled();
+    });
+  });
 
-      expect(result).toBe(false);
+  // --- A tap holds its key on a timer, through one queue (#1911) ---
+
+  describe("a tap that does not block, in one queue (issue #1911)", () => {
+    const A: KeyCombination = { key: "a", code: "KeyA" }; // 1e
+    const B: KeyCombination = { key: "b", code: "KeyB" }; // 30
+    const SHIFT_A: KeyCombination = { key: "a", code: "KeyA", modifiers: ["shift"] }; // 2a+1e
+    const CTRL_ALT_L: KeyCombination = { key: "l", code: "KeyL", modifiers: ["ctrl", "alt"] }; // 1d+38+26
+
+    it("returns to the event loop with the key down, and releases it after 100 ms", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      const settled = vi.fn();
+      const tap = keyboard.sendKeyCombination(A).then(settled);
+
+      expect(log).toEqual(["focus", "down 1e"]);
+
+      await vi.advanceTimersByTimeAsync(99);
+      expect(log).toEqual(["focus", "down 1e"]);
+      expect(settled).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(log).toEqual(["focus", "down 1e", "up 1e"]);
+      await tap;
+      expect(settled).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it("runs two taps asked for together one after the other, never both down", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await finished(Promise.all([keyboard.sendKeyCombination(SHIFT_A), keyboard.sendKeyCombination(B)]));
+
+      expect(log).toEqual(["focus", "down 2a+1e", "up 2a+1e", "focus", "down 30", "up 30"]);
+    });
+
+    it("makes a press, its release and a sequence wait for a tap's up, in the order asked for", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      const all = Promise.all([
+        keyboard.sendKeyCombination(SHIFT_A),
+        keyboard.pressKeyCombination(B),
+        keyboard.releaseKeyCombination(B),
+        keyboard.sendKeySequence([A, B]),
+      ]);
+
+      await vi.advanceTimersByTimeAsync(99);
+      expect(log).toEqual(["focus", "down 2a+1e"]);
+
+      expect(await finished(all)).toEqual([true, true, true, true]);
+      expect(log).toEqual([
+        "focus",
+        "down 2a+1e",
+        "up 2a+1e",
+        "focus",
+        "down 30",
+        "up 30",
+        "focus",
+        "batch 1e 30",
+      ]);
+    });
+
+    it("starts at once again after the queue has emptied", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await finished(keyboard.sendKeyCombination(A));
+      log.length = 0;
+      void keyboard.sendKeyCombination(B);
+
+      expect(log).toEqual(["focus", "down 30"]);
+    });
+
+    it("goes on after a unit whose press throws", async () => {
+      const { keyboard, log, logger, presser } = recordingKeyboard();
+
+      presser.mockImplementationOnce(() => {
+        throw new Error("press failed");
+      });
+
+      const taps = Promise.all([keyboard.sendKeyCombination(A), keyboard.sendKeyCombination(B)]);
+
+      expect(await finished(taps)).toEqual([false, true]);
+      expect(log).toEqual(["focus", "focus", "down 30", "up 30"]);
+      expect(logger.error).toHaveBeenCalledOnce();
+    });
+
+    it("goes on after a unit whose focus step throws, having pressed nothing for it", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      mockFocusBeforeInput.mockImplementationOnce(() => {
+        throw new Error("focus failed");
+      });
+
+      const taps = Promise.all([keyboard.sendKeyCombination(A), keyboard.sendKeyCombination(B)]);
+
+      expect(await finished(taps)).toEqual([false, true]);
+      expect(log).toEqual(["focus", "down 30", "up 30"]);
+    });
+
+    it("logs a release that throws, still answers true, sends no Alt+F24, and goes on", async () => {
+      const { keyboard, log, logger, releaser } = recordingKeyboard();
+
+      releaser.mockImplementationOnce(() => {
+        throw new Error("release failed");
+      });
+
+      const taps = Promise.all([keyboard.sendKeyCombination(CTRL_ALT_L), keyboard.sendKeyCombination(B)]);
+
+      expect(await finished(taps)).toEqual([true, true]);
+      expect(log).toEqual(["focus", "down 1d+38+26", "focus", "down 30", "up 30"]);
+      expect(logger.error).toHaveBeenCalledOnce();
+    });
+
+    it("runs each unit's focus step in the async context of the press that asked for it", async () => {
+      const { keyboard } = recordingKeyboard();
+      const scope = new AsyncLocalStorage<string>();
+      const seen: (string | undefined)[] = [];
+
+      mockFocusBeforeInput.mockImplementation(() => void seen.push(scope.getStore()));
+
+      const taps = Promise.all([
+        scope.run("global", () => keyboard.sendKeyCombination(A)),
+        scope.run("no-focus", () => keyboard.sendKeyCombination(B)),
+        keyboard.pressKeyCombination(B),
+      ]);
+
+      await finished(taps);
+      expect(seen).toEqual(["global", "no-focus", undefined]);
+    });
+
+    it.each<[string, (keyboard: IKeyboardService) => Promise<unknown>, string[]]>([
+      ["tap", (keyboard) => keyboard.sendKeyCombination(CTRL_ALT_L), ["focus", "down 1d+38+26", "up 1d+38+26"]],
+      ["release", (keyboard) => keyboard.releaseKeyCombination(CTRL_ALT_L), ["up 1d+38+26"]],
+      ["sequence", (keyboard) => keyboard.sendKeySequence([CTRL_ALT_L]), ["focus", "batch 1d+38+26"]],
+    ])("lets nothing between a Ctrl+Alt %s and its Alt+F24", async (_label, send, chord) => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await finished(Promise.all([send(keyboard), keyboard.sendKeyCombination(B)]));
+
+      expect(log).toEqual([...chord, "down 38+76", "up 38+76", "focus", "down 30", "up 30"]);
+    });
+
+    describe("a sequence with a hold", () => {
+      it("presses and releases chord by chord on the timer, as one unit with one focus", async () => {
+        const { keyboard, log, sequenceSender } = recordingKeyboard();
+        const all = Promise.all([keyboard.sendKeySequence([A, B], 16), keyboard.sendKeyCombination(A)]);
+
+        expect(log).toEqual(["focus", "down 1e"]);
+        await vi.advanceTimersByTimeAsync(16);
+        expect(log).toEqual(["focus", "down 1e", "up 1e", "down 30"]);
+
+        expect(await finished(all)).toEqual([true, true]);
+        expect(log.slice(4)).toEqual(["up 30", "focus", "down 1e", "up 1e"]);
+        expect(sequenceSender).not.toHaveBeenCalled();
+      });
+
+      it("holds a chord for 50 ms at most", async () => {
+        const { keyboard, log } = recordingKeyboard();
+
+        void keyboard.sendKeySequence([A], 5_000);
+        await vi.advanceTimersByTimeAsync(49);
+        expect(log).toEqual(["focus", "down 1e"]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(log).toEqual(["focus", "down 1e", "up 1e"]);
+      });
+
+      it.each([-1, Number.NaN, 0.4])("sends one batch for a hold of %s", async (holdMs) => {
+        const { keyboard, log } = recordingKeyboard();
+
+        await finished(keyboard.sendKeySequence([A, B], holdMs));
+
+        expect(log).toEqual(["focus", "batch 1e 30"]);
+      });
+
+      it("answers false when a chord's press fails", async () => {
+        const { keyboard, presser } = recordingKeyboard();
+
+        presser.mockImplementation(() => {
+          throw new Error("press failed");
+        });
+
+        expect(await finished(keyboard.sendKeySequence([A], 16))).toBe(false);
+      });
+
+      it("sends nothing without a presser and a releaser", async () => {
+        const sequenceSender = vi.fn();
+        const keyboard = initializeKeyboard(undefined, undefined, undefined, sequenceSender);
+
+        expect(await finished(keyboard.sendKeySequence([A], 16))).toBe(false);
+        expect(sequenceSender).not.toHaveBeenCalled();
+        expect(mockFocusBeforeInput).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("releaseAll", () => {
+      it("releases a tap's key mid-hold, at once and without focusing", () => {
+        const { keyboard, log } = recordingKeyboard();
+
+        void keyboard.sendKeyCombination(SHIFT_A);
+        log.length = 0;
+        keyboard.releaseAll();
+
+        expect(log).toEqual(["up 2a+1e"]);
+      });
+
+      it("hands the releaser each code still down once, in order of first press", async () => {
+        const { keyboard, releaser } = recordingKeyboard();
+
+        await keyboard.pressKeyCombination(SHIFT_A);
+        // Its Shift is down twice, and stays down once when the tap ends.
+        await finished(keyboard.sendKeyCombination({ key: "b", code: "KeyB", modifiers: ["shift"] }));
+        await keyboard.pressKeyCombination(B);
+        releaser.mockClear();
+        keyboard.releaseAll();
+
+        // The releaser releases in reverse: B, then A, then Shift.
+        expect(releaser).toHaveBeenCalledExactlyOnceWith([0x2a, 0x1e, 0x30]);
+      });
+
+      it("tries again for a key whose release threw", async () => {
+        const { keyboard, releaser } = recordingKeyboard();
+
+        releaser.mockImplementationOnce(() => {
+          throw new Error("release failed");
+        });
+        await finished(keyboard.sendKeyCombination(A));
+        releaser.mockClear();
+        keyboard.releaseAll();
+
+        expect(releaser).toHaveBeenCalledExactlyOnceWith([0x1e]);
+      });
+
+      it("releases nothing with no key down, and nothing twice", async () => {
+        const { keyboard, releaser } = recordingKeyboard();
+
+        await finished(keyboard.sendKeyCombination(A));
+        releaser.mockClear();
+        keyboard.releaseAll();
+        expect(releaser).not.toHaveBeenCalled();
+
+        await keyboard.pressKeyCombination(A);
+        keyboard.releaseAll();
+        keyboard.releaseAll();
+        expect(releaser).toHaveBeenCalledOnce();
+      });
+
+      it("does not throw when the releaser does", async () => {
+        const { keyboard, releaser } = recordingKeyboard();
+
+        await keyboard.pressKeyCombination(A);
+        releaser.mockImplementation(() => {
+          throw new Error("release failed");
+        });
+
+        expect(() => keyboard.releaseAll()).not.toThrow();
+      });
     });
   });
 
   describe("pressKeyCombination - scan code path", () => {
     it("should press via scan codes when code and presser are configured", async () => {
       const mockPresser = vi.fn();
-      initializeKeyboard(undefined, undefined, mockPresser);
+      initializeKeyboard(undefined, mockPresser);
       const keyboard = getKeyboard();
 
       const result = await keyboard.pressKeyCombination({
@@ -178,7 +412,7 @@ describe("Keyboard Service", () => {
 
     it("should include modifier scan codes when pressing", async () => {
       const mockPresser = vi.fn();
-      initializeKeyboard(undefined, undefined, mockPresser);
+      initializeKeyboard(undefined, mockPresser);
       const keyboard = getKeyboard();
 
       const result = await keyboard.pressKeyCombination({
@@ -195,7 +429,7 @@ describe("Keyboard Service", () => {
       const mockPresser = vi.fn(() => {
         throw new Error("Test error");
       });
-      initializeKeyboard(undefined, undefined, mockPresser);
+      initializeKeyboard(undefined, mockPresser);
       const keyboard = getKeyboard();
 
       const result = await keyboard.pressKeyCombination({
@@ -210,7 +444,7 @@ describe("Keyboard Service", () => {
   describe("releaseKeyCombination - scan code path", () => {
     it("should release via scan codes when code and releaser are configured", async () => {
       const mockReleaser = vi.fn();
-      initializeKeyboard(undefined, undefined, undefined, mockReleaser);
+      initializeKeyboard(undefined, undefined, mockReleaser);
       const keyboard = getKeyboard();
 
       const result = await keyboard.releaseKeyCombination({
@@ -224,7 +458,7 @@ describe("Keyboard Service", () => {
 
     it("should include modifier scan codes when releasing", async () => {
       const mockReleaser = vi.fn();
-      initializeKeyboard(undefined, undefined, undefined, mockReleaser);
+      initializeKeyboard(undefined, undefined, mockReleaser);
       const keyboard = getKeyboard();
 
       const result = await keyboard.releaseKeyCombination({
@@ -241,7 +475,7 @@ describe("Keyboard Service", () => {
       const mockReleaser = vi.fn(() => {
         throw new Error("Test error");
       });
-      initializeKeyboard(undefined, undefined, undefined, mockReleaser);
+      initializeKeyboard(undefined, undefined, mockReleaser);
       const keyboard = getKeyboard();
 
       const result = await keyboard.releaseKeyCombination({
@@ -264,7 +498,7 @@ describe("Keyboard Service", () => {
 
     it("should return false for an empty sequence", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       const result = await keyboard.sendKeySequence([]);
 
@@ -274,7 +508,7 @@ describe("Keyboard Service", () => {
 
     it("should send one chord per combination, modifiers first", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       const result = await keyboard.sendKeySequence([
         { key: "f1", code: "F1" },
@@ -283,31 +517,22 @@ describe("Keyboard Service", () => {
 
       expect(result).toBe(true);
       // F1 = 0x3b, F4 = 0x3e (PS/2 Set 1)
-      expect(mockSequenceSender).toHaveBeenCalledWith([[0x3b], [0x3e]], 0);
+      expect(mockSequenceSender).toHaveBeenCalledWith([[0x3b], [0x3e]]);
     });
 
     it("should include modifier scan codes before the main key", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       await keyboard.sendKeySequence([{ key: "f1", code: "F1", modifiers: ["ctrl"] }]);
 
       // ctrl = 0x1d, F1 = 0x3b
-      expect(mockSequenceSender).toHaveBeenCalledWith([[0x1d, 0x3b]], 0);
-    });
-
-    it("should forward an explicit holdMs", async () => {
-      const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
-
-      await keyboard.sendKeySequence([{ key: "f1", code: "F1" }], 16);
-
-      expect(mockSequenceSender).toHaveBeenCalledWith([[0x3b]], 16);
+      expect(mockSequenceSender).toHaveBeenCalledWith([[0x1d, 0x3b]]);
     });
 
     it("should skip when a combination has no event.code", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       const result = await keyboard.sendKeySequence([{ key: "f1" }, { key: "f4", code: "F4" }]);
 
@@ -317,7 +542,7 @@ describe("Keyboard Service", () => {
 
     it("should skip when a combination's event.code has no scan code", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       const result = await keyboard.sendKeySequence([{ key: "f1", code: "TotallyNotAKey" }]);
 
@@ -327,7 +552,7 @@ describe("Keyboard Service", () => {
 
     it("should skip when a combination's event.code is empty", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       const result = await keyboard.sendKeySequence([{ key: "f1", code: "" }]);
 
@@ -347,12 +572,11 @@ describe("Keyboard Service", () => {
 
     const logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-    /** Initialize with all three single-combination senders and return them. */
+    /** Initialize with both single-combination senders and return them. */
     const withSenders = () => {
-      const senders = { tap: vi.fn(), press: vi.fn(), release: vi.fn() };
+      const senders = { press: vi.fn(), release: vi.fn() };
       const keyboard = initializeKeyboard(
         logger as unknown as Parameters<typeof initializeKeyboard>[0],
-        senders.tap,
         senders.press,
         senders.release,
       );
@@ -361,7 +585,6 @@ describe("Keyboard Service", () => {
     };
 
     const expectNothingSent = (senders: ReturnType<typeof withSenders>["senders"]) => {
-      expect(senders.tap).not.toHaveBeenCalled();
       expect(senders.press).not.toHaveBeenCalled();
       expect(senders.release).not.toHaveBeenCalled();
       expect(mockFocusBeforeInput).not.toHaveBeenCalled();
@@ -406,14 +629,14 @@ describe("Keyboard Service", () => {
       });
     });
 
-    it("uses only the sender matching the method: a tap without a tap sender sends nothing", async () => {
-      const press = vi.fn();
-      const release = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, press, release);
+    it.each([
+      ["presser", undefined, vi.fn()],
+      ["releaser", vi.fn(), undefined],
+    ])("a tap without a %s sends nothing: it could not finish", async (_label, press, release) => {
+      const keyboard = initializeKeyboard(undefined, press, release);
 
       expect(await keyboard.sendKeyCombination({ key: "a", code: "KeyA" })).toBe(false);
-      expect(press).not.toHaveBeenCalled();
-      expect(release).not.toHaveBeenCalled();
+      expect(press ?? release).not.toHaveBeenCalled();
       expect(mockFocusBeforeInput).not.toHaveBeenCalled();
     });
   });
@@ -428,15 +651,12 @@ describe("Keyboard Service", () => {
   describe("focus before keystrokes (issue #977)", () => {
     const orderOf = (fn: { mock: { invocationCallOrder: number[] } }): number => fn.mock.invocationCallOrder[0];
 
-    it("sendKeyCombination via scan codes focuses once, before the native tap", async () => {
-      const mockScanSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, mockScanSender);
+    it("sendKeyCombination via scan codes focuses once, before the key goes down", async () => {
+      const { keyboard, log } = recordingKeyboard();
 
-      await keyboard.sendKeyCombination({ key: "a", code: "KeyA" });
+      await finished(keyboard.sendKeyCombination({ key: "a", code: "KeyA" }));
 
-      expect(mockFocusBeforeInput).toHaveBeenCalledOnce();
-      expect(mockScanSender).toHaveBeenCalledOnce();
-      expect(orderOf(mockFocusBeforeInput)).toBeLessThan(orderOf(mockScanSender));
+      expect(log).toEqual(["focus", "down 1e", "up 1e"]);
     });
 
     // A tap, press or release that sends nothing (no sender, no event.code, an
@@ -446,7 +666,7 @@ describe("Keyboard Service", () => {
     it("pressKeyCombination via scan codes focuses once, before the press; the release never focuses", async () => {
       const mockPresser = vi.fn();
       const mockReleaser = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, mockPresser, mockReleaser);
+      const keyboard = initializeKeyboard(undefined, mockPresser, mockReleaser);
 
       await keyboard.pressKeyCombination({ key: "a", code: "KeyA" });
 
@@ -461,7 +681,7 @@ describe("Keyboard Service", () => {
 
     it("sendKeySequence focuses once, before the batch", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       const sent = await keyboard.sendKeySequence([
         { key: "f1", code: "F1" },
@@ -482,7 +702,7 @@ describe("Keyboard Service", () => {
 
     it("sendKeySequence does not focus for an empty sequence", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       expect(await keyboard.sendKeySequence([])).toBe(false);
       expect(mockFocusBeforeInput).not.toHaveBeenCalled();
@@ -490,7 +710,7 @@ describe("Keyboard Service", () => {
 
     it("sendKeySequence does not focus when a chord has no event.code", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       expect(await keyboard.sendKeySequence([{ key: "f1", code: "F1" }, { key: "f4" }])).toBe(false);
       expect(mockSequenceSender).not.toHaveBeenCalled();
@@ -499,7 +719,7 @@ describe("Keyboard Service", () => {
 
     it("sendKeySequence does not focus when a chord's event.code has no scan code", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, undefined, mockSequenceSender);
 
       expect(await keyboard.sendKeySequence([{ key: "f1", code: "TotallyNotAKey" }])).toBe(false);
       expect(mockSequenceSender).not.toHaveBeenCalled();
@@ -511,24 +731,25 @@ describe("Keyboard Service", () => {
     const ALT_F24 = [0x38, 0x76];
     const CTRL_ALT_L: KeyCombination = { key: "l", code: "KeyL", modifiers: ["ctrl", "alt"] };
 
-    it("follows a scan-code tap of a Ctrl+Alt chord with an Alt+F24 tap", async () => {
-      const mockScanSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, mockScanSender);
+    it("follows a tap of a Ctrl+Alt chord with an Alt+F24 tap held as long", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      const tap = keyboard.sendKeyCombination(CTRL_ALT_L);
 
-      expect(await keyboard.sendKeyCombination(CTRL_ALT_L)).toBe(true);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(log).toEqual(["focus", "down 1d+38+26", "up 1d+38+26", "down 38+76"]);
+      await vi.advanceTimersByTimeAsync(99);
+      expect(log).toHaveLength(4);
 
-      expect(mockScanSender).toHaveBeenCalledTimes(2);
-      expect(mockScanSender).toHaveBeenNthCalledWith(1, [0x1d, 0x38, 0x26]);
-      expect(mockScanSender).toHaveBeenNthCalledWith(2, ALT_F24);
+      expect(await finished(tap)).toBe(true);
+      expect(log.slice(4)).toEqual(["up 38+76"]);
     });
 
     it("follows a chord with Shift as well as Ctrl and Alt", async () => {
-      const mockScanSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, mockScanSender);
+      const { keyboard, presser } = recordingKeyboard();
 
-      await keyboard.sendKeyCombination({ key: "l", code: "KeyL", modifiers: ["ctrl", "shift", "alt"] });
+      await finished(keyboard.sendKeyCombination({ key: "l", code: "KeyL", modifiers: ["ctrl", "shift", "alt"] }));
 
-      expect(mockScanSender).toHaveBeenLastCalledWith(ALT_F24);
+      expect(presser).toHaveBeenLastCalledWith(ALT_F24);
     });
 
     it.each([
@@ -537,35 +758,36 @@ describe("Keyboard Service", () => {
       ["Ctrl+Shift", ["ctrl", "shift"]],
       ["no modifier", []],
     ] as const)("does not follow a %s chord", async (_label, modifiers) => {
-      const mockScanSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, mockScanSender);
+      const { keyboard, presser } = recordingKeyboard();
 
-      await keyboard.sendKeyCombination({ key: "l", code: "KeyL", modifiers: [...modifiers] });
+      await finished(keyboard.sendKeyCombination({ key: "l", code: "KeyL", modifiers: [...modifiers] }));
 
-      expect(mockScanSender).toHaveBeenCalledOnce();
+      expect(presser).toHaveBeenCalledOnce();
     });
 
     it("does not send the follow-up when the chord itself failed", async () => {
-      const mockScanSender = vi.fn(() => {
+      const { keyboard, presser } = recordingKeyboard();
+
+      presser.mockImplementation(() => {
         throw new Error("send failed");
       });
-      const keyboard = initializeKeyboard(undefined, mockScanSender);
 
-      expect(await keyboard.sendKeyCombination(CTRL_ALT_L)).toBe(false);
-      expect(mockScanSender).toHaveBeenCalledOnce();
+      expect(await finished(keyboard.sendKeyCombination(CTRL_ALT_L))).toBe(false);
+      expect(presser).toHaveBeenCalledOnce();
     });
 
     it("a failing follow-up does not change the chord's result", async () => {
-      const mockScanSender = vi
-        .fn()
+      const { keyboard, logger, presser } = recordingKeyboard();
+
+      presser
         .mockImplementationOnce(() => undefined)
         .mockImplementationOnce(() => {
           throw new Error("follow-up failed");
         });
-      const keyboard = initializeKeyboard(undefined, mockScanSender);
 
-      expect(await keyboard.sendKeyCombination(CTRL_ALT_L)).toBe(true);
-      expect(mockScanSender).toHaveBeenCalledTimes(2);
+      expect(await finished(keyboard.sendKeyCombination(CTRL_ALT_L))).toBe(true);
+      expect(presser).toHaveBeenCalledTimes(2);
+      expect(logger.warn).toHaveBeenCalledOnce();
     });
 
     it.each([
@@ -574,10 +796,7 @@ describe("Keyboard Service", () => {
       ["has an unmapped event.code", { key: "l", code: "UnknownCode", modifiers: ["ctrl", "alt"] }],
       ["has an unknown modifier", { key: "l", code: "KeyL", modifiers: ["ctrl", "alt", "meta"] }],
     ] as const)("sends nothing, and no Alt+F24, for a Ctrl+Alt chord that %s", async (_label, chord) => {
-      const mockScanSender = vi.fn();
-      const mockPresser = vi.fn();
-      const mockReleaser = vi.fn();
-      const keyboard = initializeKeyboard(undefined, mockScanSender, mockPresser, mockReleaser);
+      const { keyboard, log } = recordingKeyboard();
       // "meta" is outside KeyboardModifier: only a hand-edited settings file holds one.
       const combination = { ...chord, modifiers: [...chord.modifiers] } as KeyCombination;
 
@@ -585,78 +804,57 @@ describe("Keyboard Service", () => {
       expect(await keyboard.pressKeyCombination(combination)).toBe(false);
       expect(await keyboard.releaseKeyCombination(combination)).toBe(false);
 
-      expect(mockScanSender).not.toHaveBeenCalled();
-      expect(mockPresser).not.toHaveBeenCalled();
-      expect(mockReleaser).not.toHaveBeenCalled();
+      expect(log).toEqual([]);
     });
 
-    it("attempts no Alt+F24 after a released Ctrl+Alt chord without a scan-code sender", async () => {
-      const mockPresser = vi.fn();
+    it("attempts no Alt+F24 without a presser: a release alone, or a batch alone", async () => {
       const mockReleaser = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, mockPresser, mockReleaser);
-
-      await keyboard.pressKeyCombination(CTRL_ALT_L);
-      expect(await keyboard.releaseKeyCombination(CTRL_ALT_L)).toBe(true);
-
-      expect(mockPresser).toHaveBeenCalledOnce();
-      expect(mockReleaser).toHaveBeenCalledOnce();
-      expect(mockReleaser).toHaveBeenCalledWith([0x1d, 0x38, 0x26]);
-    });
-
-    it("attempts no Alt+F24 after a Ctrl+Alt sequence without a scan-code sender", async () => {
       const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, undefined, undefined, undefined, mockSequenceSender);
+      const keyboard = initializeKeyboard(undefined, undefined, mockReleaser, mockSequenceSender);
 
-      expect(await keyboard.sendKeySequence([CTRL_ALT_L])).toBe(true);
+      expect(await finished(keyboard.releaseKeyCombination(CTRL_ALT_L))).toBe(true);
+      expect(await finished(keyboard.sendKeySequence([CTRL_ALT_L]))).toBe(true);
 
-      expect(mockSequenceSender).toHaveBeenCalledOnce();
-      expect(mockSequenceSender).toHaveBeenCalledWith([[0x1d, 0x38, 0x26]], 0);
+      expect(mockReleaser).toHaveBeenCalledExactlyOnceWith([0x1d, 0x38, 0x26]);
+      expect(mockSequenceSender).toHaveBeenCalledExactlyOnceWith([[0x1d, 0x38, 0x26]]);
     });
 
     it("follows the release of a held Ctrl+Alt chord, not its press", async () => {
-      const mockScanSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, mockScanSender, vi.fn(), vi.fn());
+      const { keyboard, log } = recordingKeyboard();
 
-      await keyboard.pressKeyCombination(CTRL_ALT_L);
-      expect(mockScanSender).not.toHaveBeenCalled();
+      await finished(keyboard.pressKeyCombination(CTRL_ALT_L));
+      expect(log).toEqual(["focus", "down 1d+38+26"]);
 
-      await keyboard.releaseKeyCombination(CTRL_ALT_L);
-      expect(mockScanSender).toHaveBeenCalledOnce();
-      expect(mockScanSender).toHaveBeenCalledWith(ALT_F24);
+      await finished(keyboard.releaseKeyCombination(CTRL_ALT_L));
+      expect(log.slice(2)).toEqual(["up 1d+38+26", "down 38+76", "up 38+76"]);
     });
 
     it("follows a sequence containing a Ctrl+Alt chord with one Alt+F24 tap after the batch", async () => {
-      const mockScanSender = vi.fn();
-      const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, mockScanSender, undefined, undefined, mockSequenceSender);
+      const { keyboard, log } = recordingKeyboard();
 
-      await keyboard.sendKeySequence([{ key: "f1", code: "F1" }, CTRL_ALT_L, CTRL_ALT_L]);
+      await finished(keyboard.sendKeySequence([{ key: "f1", code: "F1" }, CTRL_ALT_L, CTRL_ALT_L]));
 
-      expect(mockSequenceSender).toHaveBeenCalledOnce();
-      expect(mockSequenceSender.mock.calls[0][0]).toHaveLength(3);
-      expect(mockScanSender).toHaveBeenCalledOnce();
-      expect(mockScanSender).toHaveBeenCalledWith(ALT_F24);
-      expect(mockSequenceSender.mock.invocationCallOrder[0]).toBeLessThan(mockScanSender.mock.invocationCallOrder[0]);
+      expect(log).toEqual(["focus", "batch 3b 1d+38+26 1d+38+26", "down 38+76", "up 38+76"]);
     });
 
     it("does not follow a sequence without a Ctrl+Alt chord, or a skipped one", async () => {
-      const mockScanSender = vi.fn();
-      const mockSequenceSender = vi.fn();
-      const keyboard = initializeKeyboard(undefined, mockScanSender, undefined, undefined, mockSequenceSender);
+      const { keyboard, presser } = recordingKeyboard();
 
-      await keyboard.sendKeySequence([
-        { key: "f1", code: "F1" },
-        { key: "f4", code: "F4" },
-      ]);
+      await finished(
+        keyboard.sendKeySequence([
+          { key: "f1", code: "F1" },
+          { key: "f4", code: "F4" },
+        ]),
+      );
       expect(await keyboard.sendKeySequence([CTRL_ALT_L, { key: "f1", code: "TotallyNotAKey" }])).toBe(false);
 
-      expect(mockScanSender).not.toHaveBeenCalled();
+      expect(presser).not.toHaveBeenCalled();
     });
 
     it("does not focus again for the follow-up", async () => {
-      const keyboard = initializeKeyboard(undefined, vi.fn());
+      const { keyboard } = recordingKeyboard();
 
-      await keyboard.sendKeyCombination(CTRL_ALT_L);
+      await finished(keyboard.sendKeyCombination(CTRL_ALT_L));
 
       expect(mockFocusBeforeInput).toHaveBeenCalledOnce();
     });
