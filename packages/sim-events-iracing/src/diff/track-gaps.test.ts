@@ -700,6 +700,16 @@ describe("diffTrackGaps — the pits (issue #2079)", () => {
     expect(ahead(store)).toEqual({ carIdx: AHEAD, gapSeconds: null, lapDelta: 0, trend: null });
   });
 
+  it("keeps a car in its stall out of the rows through a tick with an unreadable surface", () => {
+    const store = createTrackGapsState();
+    const field = fieldWith(AHEAD, (t) => (t === 30.25 ? 99 : t > 25 ? TrkLoc.InPitStall : undefined));
+
+    run(store, field, 0, 30.25);
+
+    expect(store.traces[AHEAD]).toBeUndefined();
+    expect(ahead(store)?.carIdx).toBe(BEHIND);
+  });
+
   it("holds the row through a one-tick blink out of the world inside the zone", () => {
     const store = createTrackGapsState();
     const steadyField = fieldWith(AHEAD, (t) => (t > 30 && t < 32 ? TrkLoc.AproachingPits : undefined));

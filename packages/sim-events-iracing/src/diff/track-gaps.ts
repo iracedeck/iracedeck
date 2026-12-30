@@ -43,7 +43,7 @@ import {
 import { classifySessionKind } from "../session-kind.js";
 import { isLoneSession } from "../session-type.js";
 import { createTrackGapsState, type GapNeighborState, type TrackGapSideState, type TrackGapsState } from "../state.js";
-import type { CarPitPlaceTick } from "./car-pit-place.js";
+import { type CarPitPlaceTick, lastSeenPitPlace } from "./car-pit-place.js";
 import type { RoadTraces } from "./road-cars.js";
 import { resolveRoadRoster } from "./road-roster.js";
 
@@ -104,9 +104,13 @@ function inAbsenceGrace(store: TrackGapsState, idx: number): boolean {
   return store.absentSince[idx] !== undefined && store.odometers[idx] !== undefined;
 }
 
-/** Whether a car is in the pits this tick; one on an unconfirmed approach, or out of the world, is not. */
+/**
+ * Whether a car is in the pits; one on an unconfirmed approach is not. A car
+ * without a place this tick is where it was last seen, so one bad reading does
+ * not put a car in its stall on the road.
+ */
 function isInPits(pitPlaces: CarPitPlaceTick, idx: number): boolean {
-  const place = pitPlaces.current[idx];
+  const place = lastSeenPitPlace(pitPlaces, idx);
 
   return place === "pitLane" || place === "stall";
 }

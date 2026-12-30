@@ -5290,7 +5290,8 @@ function handleOrderSteps(
   // The pit-place tracker (issue #1926): every car's place relative to the pit
   // lane this tick, and its last in-world place, handed on as a value valid
   // for this tick. It needs no order, and it sits here rather than at the head
-  // of the live steps because its readers are all order consumers: beside
+  // of the live steps because the readers of its edges are order consumers
+  // (`diffTrackGaps`, after these steps, reads only the places): beside
   // them, a tick on which the order threw is skipped by the tracker and its
   // readers alike, so an edge on that tick is seen on the next one. Run
   // earlier, its baseline would advance on a tick its readers never saw, and
