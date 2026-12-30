@@ -16,8 +16,8 @@
  *
  * Every finished run is recorded, with findings too. A run that did not finish
  * or missed a file records nothing. Either way the older results of its kind at
- * this head are struck out first, so that none counts again should a newer one
- * be deleted. A comment and not a commit status, which a cloud thread may not
+ * this head are struck out, before the run and again after it for one that ran
+ * beside it, so that none counts again should a newer one be deleted. A comment and not a commit status, which a cloud thread may not
  * write (#2220). Anyone who can write to the repository can forge either; it is
  * there to stop a mistake.
  *
@@ -69,9 +69,9 @@ export async function fixEvidence(argv, deps) {
   const pr = await deps.readPr(Number(number));
   if (pr?.state !== "OPEN") return stop(`PR #${number} could not be read, or is not open.`);
   const head = pr.headRefOid;
-  /** Strikes out the earlier `context` results of the head; why it could not, or `undefined`. */
-  const strikeOut = (context) => {
-    const old = deps.recorded(pr.number, head, context);
+  /** Strikes out the `context` results of the head but the newest `keep`; the exit code where it could not, or `undefined`. */
+  const strikeOut = (context, keep = 0) => {
+    const old = deps.recorded(pr.number, head, context)?.slice(keep);
     if (!old) return stop("The results recorded so far could not be read.");
     for (const { id, said } of old)
       if (!deps.edit(id, `~~\`${context}\` at ${head}: ${said}~~\n\nReplaced by a later run.`).ok)
@@ -82,9 +82,12 @@ export async function fixEvidence(argv, deps) {
   const record = (context, said, code) => {
     const posted = deps.post(pr.number, evidenceComment(context, head, said));
     if (!posted.ok) return stop(`The result, ${said}, could not be recorded: ${(posted.err || posted.out).trim()}`);
-    if (!deps.recorded(pr.number, head, context)?.length)
+    // Again, for a run beside this one that posted since the first time.
+    const unstruck = strikeOut(context, 1);
+    if (unstruck) return unstruck;
+    if (deps.recorded(pr.number, head, context)?.[0]?.id !== JSON.parse(posted.out).id)
       return stop(
-        "The comment is posted, but the merge gate does not count it: its author may not push here, or it could not be read back.",
+        "The comment is posted, but the merge gate does not go by it: its author may not push here, another run posted a newer one, or it could not be read back.",
       );
     deps.log(`Recorded of ${head}: ${said}.`);
     return code;

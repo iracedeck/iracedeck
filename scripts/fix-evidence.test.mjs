@@ -62,6 +62,7 @@ async function record({
   comments = [],
   edited = { ok: true },
   permission = "admin",
+  beside = {},
 } = {}) {
   const posts = [];
   const ranges = [];
@@ -96,8 +97,14 @@ async function record({
     review: (range) => (ranges.push(range), result),
     post: (number, body) => {
       posts.push([number, body]);
-      if (posted.ok) comments.push(posting(body, comments.length));
-      return { out: "", err: "refused", ...posted };
+      const id = comments.length + (beside.before ? 1 : 0);
+      const others = (body) => (body ? [posting(body, comments.length)] : []);
+      if (posted.ok) {
+        comments.push(...others(beside.before));
+        comments.push(posting(body, id));
+        comments.push(...others(beside.after));
+      }
+      return { out: JSON.stringify({ id }), err: "refused", ...posted };
     },
     recorded: (...args) => evidenceComments(reader(comments, permission), "o/r", ...args),
     edit: (id, body) => {
@@ -192,6 +199,18 @@ describe("fixEvidence", () => {
     const again = [posting(older[0], 0)];
     expect(await record({ comments: again, result: { ok: false, out: "" } })).toMatchObject({ code: 2, posts: [] });
     expect(again[0].body).toMatch(/^~~/);
+  });
+
+  it("strikes out the result of a run beside it, whichever posted first (#2220)", async () => {
+    const other = evidenceComment("CodeRabbit CLI", HEAD, "0 findings: x");
+    const result = out(complete({ findings: 3 }));
+    const first = [];
+    expect(await record({ comments: first, result, beside: { before: other } })).toMatchObject({ code: 1 });
+    expect(first.map((c) => c.body.startsWith("~~"))).toEqual([true, false]);
+    // Its own is the older one here, so it is no result to go by.
+    const last = [];
+    expect(await record({ comments: last, result, beside: { after: other } })).toMatchObject({ code: 2 });
+    expect(last.map((c) => c.body.startsWith("~~"))).toEqual([true, false]);
   });
 
   it("runs nothing where the earlier results cannot be read or struck out", async () => {
