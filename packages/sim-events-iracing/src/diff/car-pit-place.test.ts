@@ -461,6 +461,7 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
 
     it.each<[string, () => void]>([
       ["reached pit road", () => drive(AproachingPits, 180, true)],
+      ["reached pit road where the surface reads as track", () => drive(OnTrack, 180, true)],
       ["reached its stall", () => drive(InPitStall, 180)],
       [
         "was next seen long after a blink",

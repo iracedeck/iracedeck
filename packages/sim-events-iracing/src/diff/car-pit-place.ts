@@ -230,6 +230,7 @@ export function stepCarPitPlaces(
         elapsedSeconds(lastByDistance, clock.sessionTime, clock.sessionTick) > PIT_APPROACH_MAX_ABSENCE_S
           ? null
           : lastByDistance;
+      const onPitRoad = onPitRoads?.[carIdx] === true;
       const arrived = place === "pitLane" && before[carIdx] === "circuit";
 
       // Neither on an approach nor just off one: every car, most of the lap.
@@ -238,7 +239,7 @@ export function stepCarPitPlaces(
           ? null
           : {
               surface,
-              onPitRoad: onPitRoads?.[carIdx] === true,
+              onPitRoad,
               pct: readPitApproachPct(pcts?.[carIdx]),
               ...clock,
               trackLengthM,
@@ -254,9 +255,9 @@ export function stepCarPitPlaces(
         from !== null &&
         couldHaveDriven(from, reading, elapsedSeconds(from, clock.sessionTime, clock.sessionTick)) !== false;
       // Off the approach without a pit entry, driven rather than moved.
-      let offApproach = drivenOn && place === "circuit";
+      let offApproach = drivenOn && place === "circuit" && !onPitRoad;
       // Still in the zone, its entry confirmed by the distance alone.
-      let unproven = drivenOn && byDistanceAt !== null && place === "pitLane" && !reading.onPitRoad;
+      let unproven = drivenOn && byDistanceAt !== null && place === "pitLane" && !onPitRoad;
 
       // An arrival in the approach zone from the circuit, or one still open.
       // The arrival tick is stepped too: a car whose pit-road flag is already
@@ -326,7 +327,7 @@ export function stepCarPitPlaces(
       }
       // In the pits after all, so it wavered over the zone's edge on its way in,
       // or out of the world, where it may have gone into them unseen.
-      else if (place !== "circuit") leftZone[carIdx] = null;
+      else if (place !== "circuit" || onPitRoad) leftZone[carIdx] = null;
 
       const leftAt = leftZone[carIdx];
 
