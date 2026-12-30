@@ -56,7 +56,7 @@ If you don't have roles yet, our output mapping is a good starting point. It has
 2. Download the <a href="/downloads/simhub/iRaceDeck-universal.shomapping" download>iRaceDeck output mapping</a> and import it in Control Mapper
 3. Bind the controls you use in iRacing and pick their roles in iRaceDeck, as in steps 5 and 6 above. The import does neither for you
 
-The mapping works with SimHub's built-in virtual controllers and with vJoy, as long as there is room for all the buttons. The last role is on button 348, so it takes three controllers of 128 buttons.
+The mapping works with SimHub's built-in virtual controllers and with vJoy, as long as there is room for all the buttons. The last role is on button 348, so all of them take three controllers of 128 buttons. With one vJoy controller of 128 buttons, only the roles on buttons 1 to 128 work.
 
 Role names can differ from iRaceDeck's: *Set Active Reset Point* is the role *Quick Reset: Save Point*, for example.
 

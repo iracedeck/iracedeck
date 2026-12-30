@@ -52,7 +52,9 @@ describe("the SimHub output mapping on the website", () => {
 
   it("names the controller and button each slot is on", () => {
     const wrong = tableRows.filter(
-      ({ controller, button, slot }) => (controller - 1) * BUTTONS_PER_CONTROLLER + button !== slot,
+      ({ controller, button, slot }) =>
+        controller !== Math.ceil(slot / BUTTONS_PER_CONTROLLER) ||
+        button !== slot - (controller - 1) * BUTTONS_PER_CONTROLLER,
     );
 
     expect(wrong).toEqual([]);
