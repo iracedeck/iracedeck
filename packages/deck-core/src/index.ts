@@ -236,6 +236,7 @@ export {
   type IKeyboardService,
   type ScanKeyPresser,
   type ScanKeyReleaser,
+  waitForQueuedKeys,
 } from "./keyboard-service.js";
 
 // Window focus service singleton

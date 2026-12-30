@@ -7,6 +7,7 @@ import {
   type IKeyboardService,
   initializeKeyboard,
   isKeyboardInitialized,
+  waitForQueuedKeys,
 } from "./keyboard-service.js";
 import type { KeyCombination } from "./keyboard-types.js";
 
@@ -327,6 +328,26 @@ describe("Keyboard Service", () => {
         expect(await finished(keyboard.sendKeySequence([A], 16))).toBe(false);
         expect(sequenceSender).not.toHaveBeenCalled();
         expect(mockFocusBeforeInput).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("waitForQueuedKeys", () => {
+      it("resolves once the last tap asked for before it is released", async () => {
+        const { keyboard, log } = recordingKeyboard();
+
+        void keyboard.sendKeyCombination(SHIFT_A);
+        void keyboard.sendKeyCombination(SHIFT_A);
+        log.length = 0;
+        await finished(waitForQueuedKeys().then(() => void log.push("ended")));
+
+        expect(log).toEqual(["up 2a+1e", "focus", "down 2a+1e", "up 2a+1e", "ended"]);
+      });
+
+      it("resolves at once on an idle keyboard, and without one", async () => {
+        await waitForQueuedKeys();
+        recordingKeyboard();
+        await waitForQueuedKeys();
+        expect(vi.getTimerCount()).toBe(0);
       });
     });
 

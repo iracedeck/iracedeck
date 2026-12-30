@@ -405,6 +405,11 @@ class KeyboardService implements IKeyboardService {
     });
   }
 
+  /** Resolves once every unit asked for so far has finished, at once when none is under way. */
+  async whenQueueEnds(): Promise<void> {
+    await this.queueTail;
+  }
+
   releaseAll(): void {
     if (this.downCounts.size === 0 || !this.scanKeyReleaser) return;
 
@@ -610,6 +615,16 @@ export function getKeyboard(): IKeyboardService {
   }
 
   return keyboardService;
+}
+
+/**
+ * Resolves once every key asked for so far has been sent and released (#1911).
+ * For what opens iRacing's chat or types into it past this service (the chat
+ * broadcasts, the native chat send): a tap still waiting would otherwise go out
+ * into the open chat box as text. Resolves at once without a keyboard service.
+ */
+export async function waitForQueuedKeys(): Promise<void> {
+  await keyboardService?.whenQueueEnds();
 }
 
 /**
