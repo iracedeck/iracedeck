@@ -49,6 +49,7 @@ import {
  * "Race distance (issue #1974)" (`raceDistance`),
  * "How the car reached its stall (issues #1108, #254)" (`stallVisit`),
  * "What a pit stop did (issue #1883)" (`pitStopSummary`),
+ * "Pit limiter warnings (issue #1993)" (`limiterWarnings`),
  * "Pit-stop position (issue #1756)" (`pitStopPosition`),
  * "Player's pit approach (issue #1728)" (`pitApproach`),
  * "Car pit places (issue #1926)" (`carPitPlace`),
@@ -181,14 +182,7 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "lastPitstopActive",
     "pitstopActiveSince",
   ],
-  "Pit limiter warnings": [
-    "limiterInitialized",
-    "lastOnPitRoadForLimiter",
-    "lastLimiterOnPitRoad",
-    "speedingWarnedAt",
-    "pitSpeedingActive",
-    "pitSpeedingUnderLimitSince",
-  ],
+  "Pit road speeding (issue #912)": ["pitSpeedingActive", "pitSpeedingUnderLimitSince"],
   "Damage (issue #489)": [
     "damageInitialized",
     "damageBaseline",
@@ -300,7 +294,6 @@ const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
   "laps.ts",
   "leader-white.ts",
   "lifecycle.ts",
-  "limiter.ts",
   "opponent-flags.ts",
   "pace-laps.ts",
   "pit-box-countdown.ts",
@@ -327,8 +320,6 @@ const SLICE_READS_ALLOWED: SliceReadAllowList = {
     "The gaps cluster is still flat, so `diffGaps` takes the whole state; whether a gap has held is `@iracedeck/race-model`'s memory (#2108) and nests into the gaps slice when that cluster moves.",
   "caution.ts:leaderCatch":
     "The caution cluster is still flat, so `diffCaution` takes the whole state; how far the leader's catch has come is `@iracedeck/race-model`'s memory (#1170) and nests into the caution slice when that cluster moves.",
-  "limiter.ts:boxDeparture":
-    "The limiter cluster is still flat, so `diffLimiter` takes the whole state; whether the car left its box without the limiter is `@iracedeck/race-model`'s memory (#1993) and nests into the limiter slice when that cluster moves.",
 };
 
 /** The slices the tree has, by key. */
@@ -371,7 +362,7 @@ const SLICE_KEYS = [
   "replayProgress",
   "liveProgress",
   "sectorTimes",
-  "boxDeparture",
+  "limiterWarnings",
 ];
 
 const violationNames = (scan: SliceScan): string[] => scan.violations.map((v) => `${v.rule}:${v.name}`);

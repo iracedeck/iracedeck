@@ -262,6 +262,7 @@ import {
   resetFastestLapBaselines,
   resetFlagsForReplay,
   resetFuelCalloutBaselines,
+  resetLimiterWarningsForReplay,
   resetRaceDistanceForReplay,
   resetSectorTimesForReplay,
   resetStartPaceCarForReplay,
@@ -3782,6 +3783,10 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // already run, so they survive the glance; the laps in progress, the
     // previous readings and the targets do not (`resetSectorTimesForReplay`).
     sectorTimes: resetSectorTimesForReplay(self.state.sectorTimes),
+    // The car being in its box, or just out of it (issue #1993), so a driver
+    // who pulls away as a replay closes is still reminded of the limiter; the
+    // other limiter readings re-seed (`resetLimiterWarningsForReplay`).
+    limiterWarnings: resetLimiterWarningsForReplay(self.state.limiterWarnings),
     // The player's pit-stop window (issue #1756): a stop keeps its window
     // while the driver is away from the car, in the garage or watching a
     // replay through a long repair, so its entry, its `reachedPitRoad` latch
@@ -4524,14 +4529,16 @@ function handleLiveSteps(
       self.logger,
     ),
   );
-  // `diffLimiter` runs BEFORE `diffPitLane`: `pit-crew.limiter-dropped` ends on
-  // `pitLane.exited` (`endsOn`, #1407), so `limiter.dropped` must never be
-  // published after `pitLane.exited` on one tick — checked against
+  // `diffLimiter` runs BEFORE `diffPitLane`: `pit-crew.limiter-dropped` and
+  // `pit-crew.limiter-missing` end on `pitLane.exited` (`endsOn`, #1407, #1993),
+  // so `limiter.dropped` and `limiter.missing` must never be published after `pitLane.exited` on one tick — checked against
   // `TICK_ORDER` (#1499). The limiter's `OnPitRoad`
   // gate already keeps the two off the same tick (it emits nothing once the
   // car is off pit road, the tick `pitLane.exited` fires on), so the order is
   // the second guard.
-  steps.live("diffLimiter", pending, () => diffLimiter(self.state, telemetry, pitSpeedLimitMps, now, emit));
+  steps.live("diffLimiter", pending, () =>
+    diffLimiter(self.state.limiterWarnings, telemetry, pitSpeedLimitMps, now, emit),
+  );
   steps.live("diffPitLane", pending, () => diffPitLane(self.state, telemetry, emit));
   // The player's pit-entry signal (issues #476, #1728): published once the
   // entry is confirmed. Ahead of `diffPitReadback` and `diffTireWear`, which

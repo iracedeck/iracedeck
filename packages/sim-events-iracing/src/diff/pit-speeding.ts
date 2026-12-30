@@ -208,8 +208,8 @@ export function diffPitSpeeding(
     // restarted clips — the flapping this damps is the END edge, which is why
     // there is no matching hold on the start.
     if (speed <= threshold) {
-      // 0 is the not-tracking sentinel, matching `speedingWarnedAt` and
-      // `pitStatusRestSince` in this state object.
+      // 0 is the not-tracking sentinel, matching `pitStatusRestSince`
+      // in this state object.
       if (state.pitSpeedingUnderLimitSince === 0) state.pitSpeedingUnderLimitSince = now;
 
       if (now - state.pitSpeedingUnderLimitSince >= PIT_SPEEDING_END_HOLD_MS) {

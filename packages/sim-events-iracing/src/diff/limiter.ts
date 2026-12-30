@@ -5,7 +5,7 @@
  *   - limiter.missing — car on pit road, not in stall, not creeping, and
  *     either just entered pit road without the limiter engaged or got going
  *     after leaving the stall with the limiter off (issue #1993). A car leaves
- *     its stall creeping, so that departure is remembered until it is up to
+ *     its stall creeping, so the departure is remembered until it is up to
  *     speed: `@iracedeck/race-model`'s `stepBoxDeparture`.
  *   - limiter.dropped — limiter was engaged while on pit road and just
  *     turned off (driver disengaged it between the cones).
@@ -20,7 +20,7 @@ import type { SimEventName } from "@iracedeck/event-bus";
 import { isPitLimiterEngaged, isPlayerInPitStall, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { PIT_CRAWL_SPEED_MPS, stepBoxDeparture } from "@iracedeck/race-model";
 
-import type { TranslatorState } from "../state.js";
+import type { LimiterWarningsState } from "../state.js";
 import type { EmitFn } from "./types.js";
 
 const SPEEDING_COOLDOWN_MS = 5000;
@@ -34,7 +34,7 @@ export const LIMITER_EVENTS = [
 ] as const satisfies readonly SimEventName[];
 
 export function diffLimiter(
-  state: TranslatorState,
+  state: LimiterWarningsState,
   telemetry: TelemetryData,
   pitSpeedLimitMps: number,
   now: number,
@@ -56,63 +56,66 @@ export function diffLimiter(
   });
 
   if (!isOnTrack) {
-    state.lastOnPitRoadForLimiter = onPitRoad;
-    state.lastLimiterOnPitRoad = limiter;
+    state.lastOnPitRoad = onPitRoad;
+    state.lastLimiter = limiter;
 
     return;
   }
 
   if (!onPitRoad) {
-    state.limiterInitialized = true;
-    state.lastOnPitRoadForLimiter = onPitRoad;
-    state.lastLimiterOnPitRoad = limiter;
+    state.initialized = true;
+    state.lastOnPitRoad = onPitRoad;
+    state.lastLimiter = limiter;
+
+    return;
+  }
+
+  // Ahead of the seed below: the first live tick after a replay may already be
+  // the one on which the car gets going.
+  if (gotGoingWithoutLimiter) {
+    state.initialized = true;
+    emit({ event: "limiter.missing", data: {} });
+    state.lastOnPitRoad = onPitRoad;
+    state.lastLimiter = limiter;
 
     return;
   }
 
   // First on-track tick already on pit road — seed without firing. This
   // covers mid-session reconnects and replays that start in pit lane.
-  if (!state.limiterInitialized) {
-    state.limiterInitialized = true;
-    state.lastOnPitRoadForLimiter = onPitRoad;
-    state.lastLimiterOnPitRoad = limiter;
+  if (!state.initialized) {
+    state.initialized = true;
+    state.lastOnPitRoad = onPitRoad;
+    state.lastLimiter = limiter;
 
     return;
   }
 
   const isCreeping = speed < PIT_CRAWL_SPEED_MPS;
 
-  if (gotGoingWithoutLimiter) {
-    emit({ event: "limiter.missing", data: {} });
-    state.lastOnPitRoadForLimiter = onPitRoad;
-    state.lastLimiterOnPitRoad = limiter;
-
-    return;
-  }
-
   if (inPitStall) {
-    state.lastOnPitRoadForLimiter = onPitRoad;
-    state.lastLimiterOnPitRoad = limiter;
+    state.lastOnPitRoad = onPitRoad;
+    state.lastLimiter = limiter;
 
     return;
   }
 
-  const justEnteredPitRoad = !state.lastOnPitRoadForLimiter && onPitRoad;
+  const justEnteredPitRoad = !state.lastOnPitRoad && onPitRoad;
 
   if (justEnteredPitRoad && !limiter && !isCreeping) {
     emit({ event: "limiter.missing", data: {} });
-    state.lastOnPitRoadForLimiter = onPitRoad;
-    state.lastLimiterOnPitRoad = limiter;
+    state.lastOnPitRoad = onPitRoad;
+    state.lastLimiter = limiter;
 
     return;
   }
 
-  const limiterJustDropped = state.lastLimiterOnPitRoad && !limiter;
+  const limiterJustDropped = state.lastLimiter && !limiter;
 
   if (limiterJustDropped && !isCreeping) {
     emit({ event: "limiter.dropped", data: {} });
-    state.lastOnPitRoadForLimiter = onPitRoad;
-    state.lastLimiterOnPitRoad = limiter;
+    state.lastOnPitRoad = onPitRoad;
+    state.lastLimiter = limiter;
 
     return;
   }
@@ -126,6 +129,6 @@ export function diffLimiter(
     emit({ event: "limiter.speeding", data: {} });
   }
 
-  state.lastOnPitRoadForLimiter = onPitRoad;
-  state.lastLimiterOnPitRoad = limiter;
+  state.lastOnPitRoad = onPitRoad;
+  state.lastLimiter = limiter;
 }

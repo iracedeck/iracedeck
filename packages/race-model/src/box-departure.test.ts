@@ -37,11 +37,20 @@ describe("stepBoxDeparture (#1993)", () => {
   });
 
   it.each<[string, BoxDepartureInput]>([
-    ["the limiter came on", { ...CRAWLING, isLimiterOn: true }],
     ["the car left pit road", { ...CRAWLING, isOnPitRoad: false }],
     ["the driver left the car", { ...CRAWLING, isDriving: false }],
   ])("forgets the departure once %s", (_, ending) => {
     expect(run([IN_BOX, CRAWLING, ending, CRAWLING, GOING])).toEqual([false, false, false, false, false]);
+  });
+
+  it("stays silent when the limiter is on by the time the car gets going", () => {
+    const on = { isLimiterOn: true };
+
+    expect(run([IN_BOX, CRAWLING, { ...CRAWLING, ...on }, { ...GOING, ...on }, GOING])).not.toContain(true);
+  });
+
+  it("answers when the limiter was switched on and off again at a crawl", () => {
+    expect(run([IN_BOX, { ...CRAWLING, isLimiterOn: true }, CRAWLING, GOING])).toEqual([false, false, false, true]);
   });
 
   it("starts over when the car is in a box again: silent there, one answer after it", () => {

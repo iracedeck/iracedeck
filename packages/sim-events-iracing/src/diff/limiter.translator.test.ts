@@ -128,6 +128,16 @@ describe("limiter.missing over the two stops of 23 December (issue #1993)", () =
     expect(replay(CAPTURE.filter((tick) => tick.t > 550))).toEqual([552.07, 569.27]);
   });
 
+  it("reminds a driver who pulls away within a second of closing the replay", () => {
+    // The replay now runs until 567.85, so the car leaves its box (568.75)
+    // before the replay state lets go (568.85).
+    const ticks = CAPTURE.filter((tick) => tick.t > 550).map((tick) =>
+      tick.t > 562.4 && tick.t < 568 ? { ...tick, IsOnTrack: false, IsReplayPlaying: true } : tick,
+    );
+
+    expect(replay(ticks)).toEqual([552.07, 569.27]);
+  });
+
   it("stays silent through the stop driven with the limiter on", () => {
     expect(replay(CAPTURE.filter((tick) => tick.t < 550))).toEqual([]);
   });
