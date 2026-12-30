@@ -3,10 +3,10 @@ title: SimHub Mapping
 description: Every role in the iRaceDeck output mapping for SimHub's Control Mapper, with the virtual controller and button it presses.
 ---
 
-The <a href="/downloads/simhub/iRaceDeck-universal.shomapping" download>iRaceDeck output mapping</a> gives 326 iRacing controls a SimHub role, spread over SimHub's three virtual controllers. [Setting up SimHub Control Mapper](/docs/features/key-bindings/#setting-up-simhub-control-mapper) explains how to import it.
+The <a href="/downloads/simhub/iRaceDeck-universal.shomapping" download>iRaceDeck output mapping</a> gives 326 iRacing controls a SimHub role, spread over three virtual controllers. Using it is optional. [Importing our roles](/docs/features/key-bindings/#importing-our-roles-optional) explains how. The role names are universal, so they should fit many other racing simulators too.
 
 - **Role** is the name you pick in iRaceDeck.
-- **Controller** and **Button** are what the role presses. iRacing shows *SH ControlMapper 1*, *2* and *3* as separate controllers.
+- **Controller** and **Button** are what the role presses. iRacing shows each controller separately. SimHub's built-in ones are called *SH ControlMapper 1*, *2* and *3*.
 - **SimHub slot** is the number SimHub shows beside the role in its output mapping. It counts on through all three controllers.
 - **iRacing control** is iRacing's own internal name for the control. The wording on iRacing's options screen can differ.
 
