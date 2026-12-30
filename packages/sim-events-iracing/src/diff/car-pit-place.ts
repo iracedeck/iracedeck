@@ -263,6 +263,16 @@ export function stepCarPitPlaces(
       // As far into the zone as confirms an entry elsewhere, whether or not the distance confirms one here.
       // Moved rather than driven, it starts over.
       let isLong = (drivenLong[carIdx] === true || byDistanceAt !== null) && (from === null || drivenOn);
+      const left = leftZone[carIdx];
+
+      // Back in the zone it just left: it wavered over the edge, and goes on.
+      if (reading !== null && arrived && left?.long === true) {
+        const leftFrom = left.pct === null ? null : { ...left, pct: left.pct };
+
+        isLong ||=
+          couldHaveDriven(leftFrom, reading, elapsedSeconds(left, clock.sessionTime, clock.sessionTick)) !== false;
+      }
+
       // Still in the zone, its entry confirmed by the distance alone.
       let unproven = drivenOn && byDistanceAt !== null && place === "pitLane" && !onPitRoad;
 
@@ -309,13 +319,14 @@ export function stepCarPitPlaces(
         rejoined[carIdx] = clock;
       }
 
-      // Kept over the grass and back into the zone, until it is on no approach and beside none.
+      // Kept over the grass and back into the zone, until it is back on the track.
       const long = reading !== null && isLong;
       const position = reading === null ? null : readPitApproachPosition(reading);
 
-      drivenLong[carIdx] = long;
-
       const clippedZone = offApproach && surface === TrkLoc.OnTrack;
+
+      // Back on the track, the clip it left holds it.
+      drivenLong[carIdx] = long && !clippedZone;
 
       // A repeated position keeps its first clocks: the next move has all that time.
       if (reading === null || !offApproach || clippedZone) strayed[carIdx] = null;
@@ -337,8 +348,7 @@ export function stepCarPitPlaces(
           ...clock,
           lap: Number.isSafeInteger(lap) ? (lap as number) : null,
           pct: position?.pct ?? from?.pct ?? null,
-          // One that wavered over the zone's edge is as long as its longest part.
-          long: long || leftZone[carIdx]?.long === true,
+          long,
           at: now,
         };
       }
