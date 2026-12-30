@@ -101,7 +101,7 @@ async function record({
       const others = (body) => (body ? [posting(body, comments.length)] : []);
       if (posted.ok) {
         comments.push(...others(beside.before));
-        comments.push({ ...posting(body, id), ...beside.own });
+        if (!beside.deleted) comments.push({ ...posting(body, id), ...beside.own });
         comments.push(...others(beside.after));
       }
       return { out: JSON.stringify({ id }), err: "refused", ...posted };
@@ -207,6 +207,12 @@ describe("fixEvidence", () => {
     const first = [];
     expect(await record({ comments: first, result, beside: { before: other } })).toMatchObject({ code: 1 });
     expect(first.map((c) => c.body.startsWith("~~"))).toEqual([true, false]);
+    // Its own is gone before it looks again.
+    const gone = [];
+    expect(await record({ comments: gone, result, beside: { before: other, deleted: true } })).toMatchObject({
+      code: 2,
+    });
+    expect(gone.map((c) => c.body.startsWith("~~"))).toEqual([true]);
     // Its own is the older one here, so it is no result to go by.
     const last = [];
     expect(await record({ comments: last, result, beside: { after: other } })).toMatchObject({ code: 2 });

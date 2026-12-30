@@ -69,9 +69,9 @@ export async function fixEvidence(argv, deps) {
   const pr = await deps.readPr(Number(number));
   if (pr?.state !== "OPEN") return stop(`PR #${number} could not be read, or is not open.`);
   const head = pr.headRefOid;
-  /** Strikes out the `context` results of the head but the newest `keep`; the exit code where it could not, or `undefined`. */
-  const strikeOut = (context, keep = 0) => {
-    const old = deps.recorded(pr.number, head, context)?.slice(keep);
+  /** Strikes out the `context` results of the head, but for the newest where that is `own` or came after it; the exit code where it could not, or `undefined`. */
+  const strikeOut = (context, own = Infinity) => {
+    const old = deps.recorded(pr.number, head, context)?.filter(({ id }, i) => i || id < own);
     if (!old) return stop("The results recorded so far could not be read.");
     for (const { id, said } of old)
       if (!deps.edit(id, `~~\`${context}\` at ${head}: ${said}~~\n\nReplaced by a later run.`).ok)
@@ -82,11 +82,12 @@ export async function fixEvidence(argv, deps) {
   const record = (context, said, code) => {
     const posted = deps.post(pr.number, evidenceComment(context, head, said));
     if (!posted.ok) return stop(`The result, ${said}, could not be recorded: ${(posted.err || posted.out).trim()}`);
+    const own = JSON.parse(posted.out).id;
     // Again, for a run beside this one that posted since the first time.
-    const unstruck = strikeOut(context, 1);
+    const unstruck = strikeOut(context, own);
     if (unstruck) return unstruck;
     const newest = deps.recorded(pr.number, head, context)?.[0];
-    if (!newest || newest.edited || newest.id !== JSON.parse(posted.out).id)
+    if (!newest || newest.edited || newest.id !== own)
       return stop(
         "The comment is posted, but the merge gate does not go by it: its author may not push here, it was edited, another run posted a newer one, or it could not be read back.",
       );
