@@ -1067,12 +1067,11 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
    *    changes only after a sim tick, so several single-step switches in one
    *    event would all re-target the same neighbour;
    *  - track-order taps iRacing's Next / Previous Car binding ONCE per event,
-   *    whatever the detents (#801's rule, kept by #1840): each tap holds the
-   *    key for about 100 ms with a synchronous sleep on the plugin's main
-   *    thread (the native `sendScanKeys`), so N taps in one event would block
-   *    the whole plugin for N × 100 ms, and a fast spin's later events would
-   *    queue behind them, the camera moving on for seconds after the spin
-   *    stopped. A continued spin arrives as further events, one tap each;
+   *    whatever the detents (kept by #1840 for this moved mode): each tap
+   *    holds the key for about 100 ms, so N taps per event would leave the
+   *    camera moving on for seconds after a fast spin stopped. A continued
+   *    spin arrives as further events, one tap each. Replay Control's Track
+   *    Order dial steps per detent, with a bound (#1911);
    *  - camera, sub-camera and driving step once per event: each computes its
    *    step from the current telemetry (or taps a binding whose next camera
    *    the sim owns), and a continued spin arrives as further events.

@@ -1971,11 +1971,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * one setting.
    *
    * One tap per call, a key press or a dial rotate event alike, whatever the
-   * dial's ticks (#801's rule, kept by #1840): each tap holds the key for
-   * about 100 ms with a synchronous sleep on the plugin's main thread (the
-   * native `sendScanKeys`), so several taps per event would block the whole
-   * plugin and queue a fast spin's later events behind them. A continued spin
-   * arrives as further events, one tap each.
+   * dial's ticks (kept by #1840 for this moved mode): a tap holds the key for
+   * about 100 ms, so several per event would queue a fast spin's later events
+   * behind them. A continued spin arrives as further events, one tap each.
+   * Replay Control's Track Order dial steps per detent (#1911).
    */
   private cycleTrackOrder(direction: Direction, ask: CameraSwitchAsk): void {
     this.tapCycleBinding(carCycleBindingKey(direction), direction, "Track order car", ask, {

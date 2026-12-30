@@ -916,8 +916,8 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("d2") as never, dial({ mode: "track-order" }), 5, false);
 
       // No count: camera and driving compute their step from telemetry that only
-      // moves after a sim tick, and each binding tap holds the key ~100 ms on the
-      // plugin's main thread (#801, kept by #1840).
+      // moves after a sim tick, and each binding tap holds the key ~100 ms, so a
+      // fast spin's taps would run on after it (kept by #1840).
       expect(host.cycle.mock.calls).toEqual([
         ["cycle-camera", "next", "d2"],
         ["cycle-sub-camera", "previous", "d2"],

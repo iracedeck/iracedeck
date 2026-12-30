@@ -2600,9 +2600,8 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     expectNoCameraBroadcast();
   });
 
-  // One tap per rotate event, whatever its ticks (#801, kept by #1840): each tap
-  // holds the key ~100 ms on the plugin's main thread, so a turn's taps would
-  // block the plugin and queue a fast spin's later events behind them.
+  // One tap per rotate event, whatever its ticks (kept by #1840): each tap holds
+  // the key ~100 ms, so a fast spin's taps would run on after it.
   it.each<[number, string]>([
     [3, CAR_CYCLE_BINDING_KEYS.next],
     [9, CAR_CYCLE_BINDING_KEYS.next],
