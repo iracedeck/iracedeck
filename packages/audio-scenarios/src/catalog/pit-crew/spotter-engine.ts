@@ -64,8 +64,10 @@
  * says nothing.
  *
  * **A disconnect** (issue #1890) has no edge of its own: with no telemetry
- * there is no sim, so the spotter is suppressed, and neither the teardown's
- * `radar.changed → clear` nor a clear still being confirmed says "Clear.".
+ * there is no sim, so the spotter is suppressed, and the teardown's
+ * `radar.changed → clear` says nothing. A clear still being confirmed ends at
+ * the poll that finds no telemetry; one confirmed before the controller has
+ * noticed the loss (up to 2 s) is still said, for a car that did leave.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { IEventBus, RadarState, SessionClass, SimEventOf } from "@iracedeck/event-bus";
