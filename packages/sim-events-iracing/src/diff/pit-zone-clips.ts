@@ -15,14 +15,13 @@
 import type { SimEventName } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 import {
-  isPastPitEntry,
   loadPitZoneMemory,
   type PitLaneTrackIdentity,
-  type PitZoneClip,
+  type PitZoneClipSighting,
   type PitZoneEntryPace,
   type PitZoneLoader,
   type PitZoneMemory,
-  recordPitZoneClips,
+  takePitZoneClips,
 } from "@iracedeck/track-data";
 
 import type { PitZoneClipSeen } from "./car-pit-place.js";
@@ -75,7 +74,7 @@ export type PitZoneClipContext = {
   playerPace: PitZoneEntryPace;
 };
 
-/** Take in the cars seen clipping the zone on this tick, and publish each clip the track's file should have. */
+/** Take in the cars seen clipping the zone on this tick, and publish each clip the track's file should have. Stepped on ticks without one too: a clip can be held (`pit-zone-memory.ts`). */
 export function diffPitZoneClips(
   memory: PitZoneMemory,
   seen: readonly PitZoneClipSeen[],
@@ -85,24 +84,22 @@ export function diffPitZoneClips(
   // Without the player's own number theirs would pass for another car's clip.
   if (playerCarIdx < 0) return;
 
-  const trackLengthM = memory.track?.trackLengthM ?? null;
-  const cars = seen.filter(
-    ({ carIdx, pct }) => !paceCars.has(carIdx) && !isPastPitEntry(pct, pitRoadStartPct, trackLengthM),
-  );
-
-  if (cars.length === 0) return;
-
+  const cars = seen.filter(({ carIdx }) => !paceCars.has(carIdx));
   // A value that could not be read makes a clip that settles the session and is not saved.
-  const clips = cars.map(({ carIdx, lap, leftAt }): PitZoneClip => ({
-    by: carIdx === playerCarIdx ? "player" : "other",
-    subSessionId: subSessionId ?? Number.NaN,
-    sessionNum: sessionNum ?? Number.NaN,
-    carIdx,
-    lap: lap ?? Number.NaN,
-    at: new Date(leftAt).toISOString(),
+  const clips = cars.map(({ carIdx, lap, pct, long, leftAt }): PitZoneClipSighting => ({
+    clip: {
+      by: carIdx === playerCarIdx ? "player" : "other",
+      subSessionId: subSessionId ?? Number.NaN,
+      sessionNum: sessionNum ?? Number.NaN,
+      carIdx,
+      lap: lap ?? Number.NaN,
+      at: new Date(leftAt).toISOString(),
+    },
+    leftAtPct: pct,
+    long,
   }));
 
-  for (const clip of recordPitZoneClips(memory, clips, playerPace)) {
+  for (const clip of takePitZoneClips(memory, clips, pitRoadStartPct, playerPace)) {
     // Set by the load, without which no clip is accepted.
     if (memory.track !== null) emit({ event: "pitLane.zoneClipped", data: { track: { ...memory.track }, clip } });
   }

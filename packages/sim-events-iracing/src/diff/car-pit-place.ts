@@ -42,6 +42,7 @@ import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import {
   couldHaveDriven,
   openPitApproachEpisode,
+  PIT_APPROACH_MAX_ABSENCE_S,
   type PitApproachReading,
   readPitApproachClock,
   readPitApproachPct,
@@ -58,6 +59,8 @@ export type PitZoneClipSeen = {
   readonly lap: number | null;
   /** Its lap fraction there; `null` when unreadable. */
   readonly pct: number | null;
+  /** Whether it had driven far enough in the zone for that to confirm its entry (#2227). */
+  readonly long: boolean;
   /** The wall clock there, epoch ms. */
   readonly leftAt: number;
 };
@@ -193,7 +196,7 @@ export function stepCarPitPlaces(
   const laps = telemetry.CarIdxLap as readonly unknown[] | undefined;
   const clock = readPitApproachClock(telemetry);
   const episodes = new Array<PitApproachEpisode | null>(count);
-  const strayed = new Array<PitApproachPosition | null>(count);
+  const strayed = new Array<CarPitPlaceState["strayed"][number]>(count);
   const byDistance = new Array<PitApproachPosition | null>(count);
   const rejoined = new Array<CarPitPlaceState["rejoined"][number]>(count);
   const leftZone = new Array<CarPitPlaceState["leftZone"][number]>(count);
@@ -287,15 +290,26 @@ export function stepCarPitPlaces(
         rejoined[carIdx] = clock;
       }
 
+      const long = byDistanceAt !== null || strayedAt?.long === true;
+      const position = reading === null ? null : readPitApproachPosition(reading);
       const clippedZone = offApproach && surface === TrkLoc.OnTrack;
 
       // A repeated position keeps its first clocks: the next move has all that time.
       if (reading === null || !offApproach || clippedZone) strayed[carIdx] = null;
-      else if (strayedAt === null || strayedAt.pct !== reading.pct) strayed[carIdx] = readPitApproachPosition(reading);
+      else if (strayedAt === null || strayedAt.pct !== reading.pct) {
+        strayed[carIdx] = position === null ? null : { ...position, long };
+      }
 
-      if (reading === null || !unproven) byDistance[carIdx] = null;
+      // A blink out of the world decides nothing, as before the confirmation.
+      const blinked =
+        surface === TrkLoc.NotInWorld &&
+        byDistanceAt !== null &&
+        elapsedSeconds(byDistanceAt, clock.sessionTime, clock.sessionTick) <= PIT_APPROACH_MAX_ABSENCE_S;
+
+      if (blinked) byDistance[carIdx] = byDistanceAt;
+      else if (reading === null || !unproven) byDistance[carIdx] = null;
       else if (byDistanceAt === null || (reading.pct !== null && byDistanceAt.pct !== reading.pct)) {
-        byDistance[carIdx] = readPitApproachPosition(reading);
+        byDistance[carIdx] = position;
       }
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
@@ -304,7 +318,8 @@ export function stepCarPitPlaces(
         leftZone[carIdx] = {
           ...clock,
           lap: Number.isSafeInteger(lap) ? (lap as number) : null,
-          pct: reading?.pct ?? null,
+          pct: position?.pct ?? from?.pct ?? null,
+          long,
           at: now,
         };
       }
@@ -322,7 +337,7 @@ export function stepCarPitPlaces(
         elapsedSeconds(leftAt, clock.sessionTime, clock.sessionTick) >= PIT_ZONE_CLIP_SETTLE_S
       ) {
         leftZone[carIdx] = null;
-        (clipped ??= []).push({ carIdx, lap: leftAt.lap, pct: leftAt.pct, leftAt: leftAt.at });
+        (clipped ??= []).push({ carIdx, lap: leftAt.lap, pct: leftAt.pct, long: leftAt.long, leftAt: leftAt.at });
       }
     });
 

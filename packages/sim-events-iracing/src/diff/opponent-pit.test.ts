@@ -3,7 +3,6 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 import {
   OPPONENT_PIT_AGGREGATE_WINDOW_S,
   OPPONENT_PIT_CAR_COOLDOWN_S,
-  OPPONENT_PIT_JUST_PASSED_S,
   type OpponentPitState,
   resetOpponentPitForReplay,
 } from "@iracedeck/race-model";
@@ -20,7 +19,8 @@ const PLAYER = 0;
 // The tests write their times in ms; the diff takes session time in seconds.
 const OPPONENT_PIT_AGGREGATE_WINDOW_MS = OPPONENT_PIT_AGGREGATE_WINDOW_S * 1000;
 const OPPONENT_PIT_CAR_COOLDOWN_MS = OPPONENT_PIT_CAR_COOLDOWN_S * 1000;
-const OPPONENT_PIT_JUST_PASSED_MS = OPPONENT_PIT_JUST_PASSED_S * 1000;
+/** `pitEntryConfirmWaitS`, at a track nobody clips. */
+const CONFIRM_WAIT_S = 10;
 
 type MutableField = {
   CarIdxTrackSurface: number[];
@@ -91,6 +91,7 @@ function run(
     opts.multi ?? false,
     opts.positions ?? POSITIONS,
     now / 1000,
+    CONFIRM_WAIT_S,
     (ev) => out.push(ev),
     undefined,
     opts.readings ?? null,
@@ -742,7 +743,7 @@ describe("diffOpponentPit", () => {
         run(state, makeField(), 1000);
         run(state, makeField(), 2000, { positions: PASSED_3 });
 
-        const later = 1000 + OPPONENT_PIT_JUST_PASSED_MS;
+        const later = 1000 + CONFIRM_WAIT_S * 1000;
 
         expect(run(state, car3(TrkLoc.AproachingPits, true), later, { positions: PASSED_3 })).toEqual([BEHIND_3]);
       });
@@ -817,6 +818,7 @@ describe("diffOpponentPit", () => {
           false,
           positions,
           now / 1000,
+          CONFIRM_WAIT_S,
           (ev) => pending.push(ev),
           steps.runUnit,
         ),

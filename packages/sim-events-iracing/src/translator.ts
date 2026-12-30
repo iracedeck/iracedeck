@@ -81,9 +81,11 @@ import {
   createPitZoneMemory,
   type FuelHistoryIdentity,
   type FuelLapsLoader,
+  isPitZoneClippedNow,
   lastZoneEntryPace,
   NO_PIT_ENTRY_SIGNS,
   pitEntryConfirmDistanceM,
+  pitEntryConfirmWaitS,
   type PitLaneLandmarkLearner,
   type PitLaneLandmarkName,
   type PitLaneLandmarksLoader,
@@ -4556,7 +4558,7 @@ function handleLiveSteps(
       approach: self.state.pitApproach,
       learner: self.pitLaneLearner,
       trackLengthM: trackLengthMeters,
-      zoneClipped: self.pitZone.clipped,
+      zoneClipped: isPitZoneClippedNow(self.pitZone),
       firstRacingLapDone,
       now,
     }),
@@ -4566,7 +4568,7 @@ function handleLiveSteps(
   // player's approach here and every car's in `handleOrderSteps`. On a throw none
   // does, and the pit-road line confirms.
   const pitConfirmDistanceM = steps.fallbackValue("pitEntryConfirmDistanceM", null, () =>
-    pitEntryConfirmDistanceM(self.pitZone.clipped),
+    pitEntryConfirmDistanceM(isPitZoneClippedNow(self.pitZone)),
   );
 
   steps.live("diffPitApproach", pending, () => {
@@ -5330,6 +5332,7 @@ function handleOrderSteps(
       isMultiClass === true,
       canonicalPositions,
       telemetry.SessionTime,
+      pitEntryConfirmWaitS(pitConfirmDistanceM),
       emit,
       steps.runUnit,
       liveReadings,
@@ -5507,6 +5510,7 @@ function handleOrderSteps(
         startGrid,
         heldForPitStop,
         approachUnconfirmed,
+        pitEntryWaitMs: pitEntryConfirmWaitS(pitConfirmDistanceM) * 1000,
         carPitPlaces,
         heldBeforeLeavingWorld: (carIdx) => heldBeforeLeavingWorld(self.state, carIdx),
         readPitLaneLandmarks: () => resolvePitLaneLandmarks(self.pitLaneLearner),

@@ -243,14 +243,16 @@ describe("isPastPitEntry (#2227)", () => {
     expect(isPastPitEntry(0.149, 0.988, SPA_M)).toBe(true);
     // Oran Park South: out of the zone just before the line, and a little past it.
     expect(isPastPitEntry(0.9645, 0.9678, 1638.8)).toBe(false);
-    expect(isPastPitEntry(0.9678 + 40 / 1638.8, 0.9678, 1638.8)).toBe(false);
+    expect(isPastPitEntry(0.9678 + 140 / 1638.8 - 1, 0.9678, 1638.8)).toBe(false);
+    // Beyond an exit more than half a lap on, which the shorter way round puts before the line.
+    expect(isPastPitEntry(0.6, 0, SPA_M)).toBe(true);
   });
 
   it.each([
     [null, 0.98, SPA_M],
     [0.149, null, SPA_M],
     [0.149, 0.98, null],
-  ])("says no while a value is unknown: %o, %o, %o", (left, line, length) => {
-    expect(isPastPitEntry(left, line, length)).toBe(false);
+  ])("cannot tell while a value is unknown: %o, %o, %o", (left, line, length) => {
+    expect(isPastPitEntry(left, line, length)).toBeNull();
   });
 });

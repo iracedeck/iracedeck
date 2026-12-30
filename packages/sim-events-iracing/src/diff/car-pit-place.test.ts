@@ -12,6 +12,7 @@ import {
   PIT_ZONE_CLIP_SETTLE_S,
   stepCarPitPlaces,
 } from "./car-pit-place.js";
+import { PIT_APPROACH_MAX_ABSENCE_S } from "./pit-approach-episode.js";
 
 const enteredPitLane = (view: CarPitPlaceTick, carIdx: number): boolean => view.confirmed.includes(carIdx);
 
@@ -309,7 +310,7 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
     for (let i = 1; i < PIT_ZONE_CLIP_SETTLE_S; i++) expect(drive(OnTrack, 80 + i * 20)!.clipped).toEqual([]);
 
     expect(drive(OnTrack, 80 + PIT_ZONE_CLIP_SETTLE_S * 20)!.clipped).toEqual([
-      { carIdx: 0, lap: 7, pct: 0.5 + 80 / TRACK_M, leftAt },
+      { carIdx: 0, lap: 7, pct: 0.5 + 80 / TRACK_M, long: false, leftAt },
     ]);
   });
 
@@ -453,19 +454,35 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
     it("is named as one over the grass too", () => {
       longClip(PIT_ENTRY_CONFIRM_M, OffTrack);
       drive(OnTrack, 180);
+      // Still known to be a long one, which has to wait for the pit-road line.
+      expect(slice.leftZone[0]).toMatchObject({ long: true });
       expect(clipsFrom(180)).toEqual([0]);
     });
 
     it.each<[string, () => void]>([
       ["reached pit road", () => drive(AproachingPits, 180, true)],
       ["reached its stall", () => drive(InPitStall, 180)],
-      ["left the world", () => drive(NotInWorld, 0)],
+      [
+        "left the world for longer than a blink",
+        () => {
+          for (let i = 0; i <= PIT_APPROACH_MAX_ABSENCE_S; i++) drive(NotInWorld, 0);
+        },
+      ],
     ])("is no clip when the car %s after the distance had confirmed it", (_, then) => {
       for (const metres of [0, 60, 120]) drive(AproachingPits, metres);
 
       then();
       drive(OnTrack, 220);
       expect(clipsFrom(220)).toEqual([]);
+    });
+
+    it("is named as one though the car blinked out of the world in between", () => {
+      for (const metres of [0, 60, 120]) drive(AproachingPits, metres);
+
+      drive(NotInWorld, 0);
+      drive(AproachingPits, 150);
+      drive(OnTrack, 170);
+      expect(clipsFrom(170)).toEqual([0]);
     });
 
     it("is named as one though its position could not be read for a tick in between", () => {

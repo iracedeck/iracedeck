@@ -19,6 +19,13 @@
  * they make the track a known one ({@link isPitZoneClipped}), alone or with a
  * new one.
  *
+ * **Held until the pit-road line is known** (#2227): a clip as long as an entry
+ * ({@link PitZoneClipSighting.long}). It may have been in a zone painted past
+ * the pit exit, which says nothing of the entry ({@link isPastPitEntry}) and
+ * can't be told before. Until then it settles the session for the time being
+ * ({@link isPitZoneClippedNow}), so the call it caused is not repeated, and
+ * nothing is saved of it.
+ *
  * **What is saved** is stricter for the player, because it outlives the
  * session: only a clip at their usual speed, and only while that is known.
  *
@@ -38,6 +45,8 @@ import {
   dropPitZoneClipsAhead,
   foldPitZoneClip,
   foldPitZoneClips,
+  isDuplicatePitZoneClip,
+  isPastPitEntry,
   isPitZoneClipped,
   normalizePitZoneSection,
   type PitZoneClip,
@@ -56,6 +65,18 @@ export const PIT_ZONE_UNAVAILABLE = "unavailable";
 /** Where the plugin's store hands over a track's stored clips; `null` when there are none. */
 export type PitZoneLoader = (track: PitLaneTrackIdentity) => PitZoneSection | null | typeof PIT_ZONE_UNAVAILABLE;
 
+/** The newest clips kept in {@link PitZoneMemory.held}: more than a full field's. */
+export const PIT_ZONE_HELD_CAP = 100;
+
+/** A clip as a translator saw it. */
+export type PitZoneClipSighting = {
+  clip: PitZoneClip;
+  /** The lap fraction at which the car left the zone; `null` when unknown. */
+  leftAtPct: number | null;
+  /** Whether the car drove as far in the zone as confirms an entry elsewhere (`PIT_ENTRY_CONFIRM_M`). */
+  long: boolean;
+};
+
 /** What is known of one track's approach zone since the connect. */
 export type PitZoneMemory = {
   /** The track it is about, as last handed in; `null` until one is known. */
@@ -64,17 +85,19 @@ export type PitZoneMemory = {
   section: PitZoneSection | null;
   /** Set while the loader's last answer was {@link PIT_ZONE_UNAVAILABLE}. */
   retry: LoadRetry | null;
-  /** Whether the racing line runs through the zone. Once settled it stays so. */
+  /** Whether the racing line runs through the zone. Once settled it stays so. Ask {@link isPitZoneClippedNow}, which has the held clips too. */
   clipped: boolean;
   /** The cars other than the player seen clipping it in {@link rivalsSeenIn}, until {@link clipped} is settled. */
   rivals: number[];
   /** The subsession {@link rivals} were seen in: a car's number means another car in the next one. `null` before the first. */
   rivalsSeenIn: number | null;
+  /** The long clips seen while the pit-road line was not known, oldest first, each with the player's pace on it. */
+  held: { sighting: PitZoneClipSighting; playerPace: PitZoneEntryPace }[];
 };
 
 /** Nothing seen: a new connection. */
 export function createPitZoneMemory(): PitZoneMemory {
-  return { track: null, section: null, retry: null, clipped: false, rivals: [], rivalsSeenIn: null };
+  return { track: null, section: null, retry: null, clipped: false, rivals: [], rivalsSeenIn: null, held: [] };
 }
 
 /**
@@ -174,9 +197,78 @@ function settle(memory: PitZoneMemory): void {
   memory.rivals = [];
 }
 
+/** Whether a clip settles the session by itself. */
+function settlesAlone(clip: PitZoneClip, playerPace: PitZoneEntryPace): boolean {
+  return clip.by === "player" && playerPace !== "slow";
+}
+
+/** Whether the racing line is taken to run through the zone now: settled, or by the clips held until the pit-road line is known. */
+export function isPitZoneClippedNow(memory: PitZoneMemory): boolean {
+  const { clipped, held, rivals, rivalsSeenIn } = memory;
+
+  if (clipped || held.length === 0) return clipped;
+
+  if (held.some(({ sighting, playerPace }) => settlesAlone(sighting.clip, playerPace))) return true;
+
+  const others = held.map(({ sighting }) => sighting.clip).filter(({ by }) => by === "other");
+
+  return others.some(({ subSessionId }) => {
+    // `Object.is`, since an unreadable id is `NaN`.
+    const cars = others.filter((other) => Object.is(other.subSessionId, subSessionId)).map(({ carIdx }) => carIdx);
+
+    if (Object.is(rivalsSeenIn, subSessionId)) cars.push(...rivals);
+
+    return new Set(cars).size >= PIT_ZONE_CLIP_RIVALS;
+  });
+}
+
+/** Hold a clip; one that adds nothing to those held is dropped. */
+function hold(memory: PitZoneMemory, sighting: PitZoneClipSighting, playerPace: PitZoneEntryPace): void {
+  if (memory.held.some((earlier) => isDuplicatePitZoneClip(earlier.sighting.clip, sighting.clip))) return;
+
+  memory.held = [...memory.held, { sighting, playerPace }].slice(-PIT_ZONE_HELD_CAP);
+}
+
 /**
- * Take in the cars that clipped the zone on this tick, and answer the clips to
- * save: the ones the section did not hold yet. They are taken in once the
+ * Take in the cars seen clipping the zone on this tick, and answer the clips to
+ * save. Called on every tick, so that the held ones are judged once the
+ * pit-road line is known. One past the pit entry counts nowhere.
+ *
+ * @param pitRoadStartPct The learned pit-road line, as a lap fraction; `null` when not published
+ * @param playerPace How the player's speed on entering the zone compared with their usual one (`lastZoneEntryPace`)
+ */
+export function takePitZoneClips(
+  memory: PitZoneMemory,
+  seen: readonly PitZoneClipSighting[],
+  pitRoadStartPct: number | null,
+  playerPace: PitZoneEntryPace,
+): PitZoneClip[] {
+  if (seen.length === 0 && (memory.held.length === 0 || pitRoadStartPct === null)) return [];
+
+  const trackLengthM = memory.track?.trackLengthM ?? null;
+  const lineKnown = pitRoadStartPct !== null && trackLengthM !== null;
+  const judged = lineKnown ? memory.held : [];
+
+  if (lineKnown) memory.held = [];
+
+  const saved: PitZoneClip[] = [];
+
+  for (const { sighting, playerPace: pace } of [...judged, ...seen.map((sighting) => ({ sighting, playerPace }))]) {
+    const isPast = isPastPitEntry(sighting.leftAtPct, pitRoadStartPct, trackLengthM);
+
+    if (isPast === true) continue;
+
+    if (isPast === false || !sighting.long) saved.push(...recordPitZoneClips(memory, [sighting.clip], pace));
+    // Without its position it can never be judged.
+    else if (sighting.leftAtPct !== null) hold(memory, sighting, pace);
+  }
+
+  return saved;
+}
+
+/**
+ * Take in clips that say something of the pit entry, and answer the ones to
+ * save: those the section did not hold yet. They are taken in once the
  * session is settled too, since the second lap is what makes the track known.
  *
  * @param playerPace How the player's speed on entering the zone compared with their usual one (`lastZoneEntryPace`)
@@ -202,7 +294,7 @@ export function recordPitZoneClips(
         if (!memory.rivals.includes(clip.carIdx)) memory.rivals.push(clip.carIdx);
       }
 
-      if ((isPlayer && playerPace !== "slow") || memory.rivals.length >= PIT_ZONE_CLIP_RIVALS) settle(memory);
+      if (settlesAlone(clip, playerPace) || memory.rivals.length >= PIT_ZONE_CLIP_RIVALS) settle(memory);
     }
 
     if (memory.section === null || (isPlayer && playerPace !== "usual")) continue;

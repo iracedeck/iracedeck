@@ -133,7 +133,7 @@ vi.mock("./diff/car-pit-place.js", async (io) => harness.spy(await io(), { stepC
 vi.mock("./diff/pit-zone-clips.js", async (io) =>
   harness.spy(await io(), { diffPitZoneClips: 3, seedPitZoneMemory: null }),
 );
-vi.mock("./diff/opponent-pit.js", async (io) => harness.spy(await io(), { diffOpponentPit: 11 }));
+vi.mock("./diff/opponent-pit.js", async (io) => harness.spy(await io(), { diffOpponentPit: 12 }));
 vi.mock("./diff/faster-class.js", async (io) => harness.spy(await io(), { diffFasterClass: 3 }));
 vi.mock("./diff/closing-car.js", async (io) => harness.spy(await io(), { diffClosingCar: 3 }));
 vi.mock("./diff/fastest-lap.js", async (io) => harness.spy(await io(), { diffFastestLap: 8 }));
@@ -575,7 +575,7 @@ describe("decision 2: a step is all or nothing", () => {
   it.each([
     { stage: "diffReplayLaps", emitIndex: 4, runUnitIndex: 5, id: "replay-recorder:diffReplayLaps" },
     { stage: "diffReplayIncidents", emitIndex: 4, runUnitIndex: 5, id: "replay-recorder:diffReplayIncidents" },
-    { stage: "diffOpponentPit", emitIndex: 11, runUnitIndex: 12, id: "translator:diffOpponentPit" },
+    { stage: "diffOpponentPit", emitIndex: 12, runUnitIndex: 13, id: "translator:diffOpponentPit" },
     { stage: "diffOpponentFlags", emitIndex: 12, runUnitIndex: 14, id: "translator:diffOpponentFlags" },
     { stage: "diffOvertakes", emitIndex: 8, runUnitIndex: 11, id: "translator:diffOvertakes" },
   ])(

@@ -7,6 +7,7 @@ import {
   PIT_ENTRY_CONFIRM_M,
   PIT_ENTRY_PASSES,
   pitEntryConfirmDistanceM,
+  pitEntryConfirmWaitS,
   type PitEntryPace,
   type PitEntryPaceReading,
   stepPitEntryPace,
@@ -298,7 +299,17 @@ describe("stepPitEntryPace: the usual speed (#2066)", () => {
     expect(driver.memory.usual).toBeNull();
   });
 
-  it("reaches to the pit-road line on a long approach, and starts over once when that is learned (#2227)", () => {
+  it("reaches past the pit-road line, wherever the start of the zone moved meanwhile (#2227)", () => {
+    const driver = new Driver();
+
+    // The line 240 m past the first start, and 180 m past the one published by the time it is learned.
+    driver.passes(2);
+    driver.tick(1000, 50, { zoneStartPct: 0.9 + 60 / TRACK_M, pitRoadStartPct: 0.9 + 240 / TRACK_M });
+    expect(driver.memory.passes).toHaveLength(2);
+    expect(driver.memory.stretch?.lengthM).toBe(150 + 260);
+  });
+
+  it("reaches to the pit-road line on a long approach, and keeps the passes when that is learned (#2227)", () => {
     const line = { pitRoadStartPct: 0.9 + 443 / TRACK_M };
     const zone = (metres: number) => ({
       ...line,
@@ -308,13 +319,14 @@ describe("stepPitEntryPace: the usual speed (#2066)", () => {
     const driver = new Driver();
 
     driver.passes(2);
-    driver.passes(1, { ...USUAL, says: () => line, to: 900 });
-    expect(driver.memory.passes).toHaveLength(1);
-    driver.passes(1, { ...USUAL, says: () => line, to: 900 });
+    // Judged as far as the passes go.
+    expect(driver.pass({ ...braking(10), says: () => line, to: 60 })).not.toBeNull();
+    driver.passes(2, { ...USUAL, says: () => line, to: 900 });
+    expect(driver.memory.passes).toHaveLength(4);
 
     // The line a few metres on, as another car teaches it.
     driver.tick(1000, 50, { pitRoadStartPct: 0.9 + 448 / TRACK_M });
-    expect(driver.memory.passes).toHaveLength(2);
+    expect(driver.memory.passes).toHaveLength(4);
 
     let slowingAt: number | null = null;
 
@@ -359,6 +371,13 @@ describe("pitEntryConfirmDistanceM (#2227)", () => {
   it("is 100 m, and none where the racing line runs through the zone", () => {
     expect(pitEntryConfirmDistanceM(false)).toBe(PIT_ENTRY_CONFIRM_M);
     expect(pitEntryConfirmDistanceM(true)).toBeNull();
+  });
+});
+
+describe("pitEntryConfirmWaitS (#2227)", () => {
+  it("is longer where only the pit-road line confirms an entry", () => {
+    expect(pitEntryConfirmWaitS(pitEntryConfirmDistanceM(false))).toBe(10);
+    expect(pitEntryConfirmWaitS(pitEntryConfirmDistanceM(true))).toBe(25);
   });
 });
 

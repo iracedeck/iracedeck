@@ -181,6 +181,23 @@ export function pitEntryConfirmDistanceM(zoneClipped: boolean): number | null {
   return zoneClipped ? null : PIT_ENTRY_CONFIRM_M;
 }
 
+/** Within how long a car slowing for the pits is confirmed by {@link PIT_ENTRY_CONFIRM_M}, in seconds: it takes 4 to 6. */
+export const PIT_ENTRY_CONFIRM_WAIT_S = 10;
+
+/** The same where only the pit-road line confirms it, some 20 s on the longest approach learned so far (502 m, at Misano). */
+export const PIT_ENTRY_LINE_WAIT_S = 25;
+
+/**
+ * The longest a pit entry takes from the edge of the zone to its confirmation,
+ * in seconds: how long a reader that asks "was that a car on its way in?" has
+ * to wait.
+ *
+ * @param confirmDistanceM {@link pitEntryConfirmDistanceM}'s answer
+ */
+export function pitEntryConfirmWaitS(confirmDistanceM: number | null): number {
+  return confirmDistanceM === null ? PIT_ENTRY_LINE_WAIT_S : PIT_ENTRY_CONFIRM_WAIT_S;
+}
+
 /** How the car's speed on entering the zone compared with the usual one there. */
 export type PitZoneEntryPace = "usual" | "slow" | "unknown";
 
@@ -196,9 +213,9 @@ type PitEntryDrive = {
 export type PitEntryPace = {
   /** The lap fraction the stretch begins at, its length, and the zone start it was laid out from; `null` before the first drive. */
   stretch: { startPct: number; lengthM: number; zoneStartPct: number; trackLengthM: number } | null;
-  /** The speeds at the marks of the last passes, oldest first. */
+  /** The speeds at the marks of the last passes, oldest first. One from before the stretch grew ends earlier. */
   passes: number[][];
-  /** The median of {@link passes} at each mark; `null` until it is known. */
+  /** The median of {@link passes} at each mark that enough of them have; `null` until there is one. */
   usual: number[] | null;
   drive: PitEntryDrive | null;
   /** A finished drive that has not settled yet, and how long the car has been on the track since. */
@@ -245,19 +262,24 @@ function speedAt(speeds: readonly number[] | null, offsetM: number): number | nu
   return before + (after - before) * (at - Math.floor(at));
 }
 
-/** How far past the start of the zone the stretch has to go: to the pit-road line, where that is known and further on. */
-function zoneToCoverM(zoneStartPct: number, pitRoadStartPct: number | null, trackLengthM: number): number {
-  if (pitRoadStartPct === null) return PIT_ENTRY_ZONE_M;
+/** How far past the start of the zone the pit-road line is; 0 when it is not known, or too far to be this zone's. */
+function zoneToLineM(zoneStartPct: number, pitRoadStartPct: number | null, trackLengthM: number): number {
+  if (pitRoadStartPct === null) return 0;
 
   const lineM = pitLaneSignedDeltaPct(zoneStartPct, pitRoadStartPct) * trackLengthM;
 
-  // Beyond that it is no pit entry this can cover, or the two were learned of different things.
-  return lineM > PIT_ENTRY_MAX_ZONE_M ? PIT_ENTRY_ZONE_M : Math.max(PIT_ENTRY_ZONE_M, lineM);
+  return lineM > PIT_ENTRY_MAX_ZONE_M ? 0 : lineM;
+}
+
+/** How long a stretch must be to end {@link PIT_ENTRY_PAST_LINE_M} past a line `lineM` after its start, in whole marks. */
+function lengthToLineM(lineM: number): number {
+  return Math.ceil((lineM + PIT_ENTRY_PAST_LINE_M) / PIT_ENTRY_MARK_M) * PIT_ENTRY_MARK_M;
 }
 
 /**
- * Lay the stretch out from where the zone starts. A start that moved far, or a
- * pit-road line learned beyond the end, starts the passes over.
+ * Lay the stretch out from where the zone starts. A start that moved far starts
+ * the passes over; a pit-road line learned beyond the end only makes the
+ * stretch longer, since the speeds before it stay true.
  */
 function layOutStretch(
   memory: PitEntryPace,
@@ -266,17 +288,19 @@ function layOutStretch(
   trackLengthM: number,
 ): NonNullable<PitEntryPace["stretch"]> {
   const { stretch } = memory;
-  const coverM = zoneToCoverM(zoneStartPct, pitRoadStartPct, trackLengthM);
+  const lineM = zoneToLineM(zoneStartPct, pitRoadStartPct, trackLengthM);
 
   if (stretch !== null) {
     const startMovedM = pitLaneSignedDeltaPct(stretch.zoneStartPct, zoneStartPct) * trackLengthM;
-    const fits =
-      stretch.trackLengthM === trackLengthM &&
-      Math.abs(startMovedM) <= PIT_ENTRY_START_TOLERANCE_M &&
-      // On a short zone the 200 m reach past the line anyway, wherever the start is.
-      (coverM === PIT_ENTRY_ZONE_M || PIT_ENTRY_RUN_UP_M + startMovedM + coverM <= stretch.lengthM);
+    const fits = stretch.trackLengthM === trackLengthM && Math.abs(startMovedM) <= PIT_ENTRY_START_TOLERANCE_M;
 
-    if (fits && (memory.passes.length > 0 || memory.drive !== null || memory.settling !== null)) return stretch;
+    if (fits && (memory.passes.length > 0 || memory.drive !== null || memory.settling !== null)) {
+      const lineAtM = PIT_ENTRY_RUN_UP_M + startMovedM + lineM;
+
+      if (lineM > 0 && lineAtM > stretch.lengthM) stretch.lengthM = lengthToLineM(lineAtM);
+
+      return stretch;
+    }
 
     if (!fits) {
       memory.passes = [];
@@ -286,16 +310,27 @@ function layOutStretch(
     }
   }
 
-  const zoneM = coverM === PIT_ENTRY_ZONE_M ? coverM : coverM + PIT_ENTRY_PAST_LINE_M;
-
   memory.stretch = {
     startPct: (((zoneStartPct - PIT_ENTRY_RUN_UP_M / trackLengthM) % 1) + 1) % 1,
-    lengthM: PIT_ENTRY_RUN_UP_M + Math.ceil(zoneM / PIT_ENTRY_MARK_M) * PIT_ENTRY_MARK_M,
+    lengthM: Math.max(PIT_ENTRY_RUN_UP_M + PIT_ENTRY_ZONE_M, lengthToLineM(PIT_ENTRY_RUN_UP_M + lineM)),
     zoneStartPct,
     trackLengthM,
   };
 
   return memory.stretch;
+}
+
+/** The median speed at each mark, as far as {@link PIT_ENTRY_MIN_PASSES} passes go; `null` when they don't. */
+function usualOf(passes: readonly (readonly number[])[]): number[] | null {
+  const usual: number[] = [];
+
+  for (;;) {
+    const there = passes.map((speeds) => speeds[usual.length]).filter((speed) => speed !== undefined);
+
+    if (there.length < PIT_ENTRY_MIN_PASSES) return usual.length > 0 ? usual : null;
+
+    usual.push(median(there));
+  }
 }
 
 /** Let a finished drive count as a pass once the car has stayed on the track. */
@@ -315,10 +350,7 @@ function settle(memory: PitEntryPace, reading: PitEntryPaceReading, elapsedS: nu
   if (settling.onTrackS < PIT_ENTRY_SETTLE_S) return;
 
   memory.passes = [...memory.passes, settling.speeds].slice(-PIT_ENTRY_PASSES);
-  memory.usual =
-    memory.passes.length < PIT_ENTRY_MIN_PASSES
-      ? null
-      : settling.speeds.map((_, mark) => median(memory.passes.map((speeds) => speeds[mark]!)));
+  memory.usual = usualOf(memory.passes);
   memory.settling = null;
 }
 

@@ -1031,15 +1031,15 @@ export type CarPitPlaceState = {
   episodes: (PitApproachEpisode | null)[];
   /**
    * Per car, by carIdx: where it was last read since its approach ended off the
-   * track (issue #1728); `null` when it did not. Back on the track next, it
+   * track (issue #1728), and whether the distance had confirmed its entry before that (#2227); `null` when it did not. Back on the track next, it
    * clipped the zone; back in the zone, it was on its way in.
    */
-  strayed: (PitApproachPosition | null)[];
+  strayed: ((PitApproachPosition & { readonly long: boolean }) | null)[];
   /**
    * Per car, by carIdx: where it was last read in the zone since the distance
    * alone confirmed its entry (issue #2227); `null` when it did not, and once
-   * the car reached pit road or its stall, or left the world. Back on the
-   * circuit next, it clipped the zone after all.
+   * the car reached pit road or its stall, or was out of the world for longer
+   * than a blink. Back on the circuit next, it clipped the zone after all.
    */
   byDistance: (PitApproachPosition | null)[];
   /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
@@ -1055,6 +1055,8 @@ export type CarPitPlaceState = {
     readonly sessionTick: number;
     readonly lap: number | null;
     readonly pct: number | null;
+    /** Whether the distance had confirmed its entry. */
+    readonly long: boolean;
     readonly at: number;
   } | null)[];
   /**
@@ -1305,7 +1307,7 @@ export type PitCycleState = {
    * The cars that crossed the player on an approach whose pit entry is not
    * confirmed yet (#1728), by carIdx: the tick (ms) of the latest such
    * crossing. No change is judged while one is here, for
-   * `OVERTAKE_PIT_ENTRY_WAIT_MS` at the most. Emptied with the crossings of
+   * `pitEntryWaitMs` at the most. Emptied with the crossings of
    * {@link settled}.
    */
   readonly awaiting: Map<number, number>;

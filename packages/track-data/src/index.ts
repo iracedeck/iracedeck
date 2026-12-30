@@ -75,6 +75,7 @@ export {
   type PitEntryPaceReading,
   type PitEntrySigns,
   pitEntryConfirmDistanceM,
+  pitEntryConfirmWaitS,
   type PitZoneEntryPace,
   stepPitEntryPace,
 } from "./pit-entry-pace.js";
@@ -137,7 +138,6 @@ export {
   isDuplicatePitZoneClip,
   isNewerPitZoneSection,
   isPitZoneClip,
-  isPastPitEntry,
   isPitZoneClipped,
   normalizePitZoneSection,
   PIT_ZONE_CLIP_MAX_AGE_MS,
@@ -155,6 +155,9 @@ export {
   type PitZoneSection,
 } from "./pit-zone.js";
 export {
+  isPitZoneClippedNow,
+  PIT_ZONE_HELD_CAP,
+  type PitZoneClipSighting,
   createPitZoneMemory,
   loadPitZoneMemory,
   PIT_ZONE_CLIP_RIVALS,
@@ -162,5 +165,5 @@ export {
   type PitZoneLoad,
   type PitZoneLoader,
   type PitZoneMemory,
-  recordPitZoneClips,
+  takePitZoneClips,
 } from "./pit-zone-memory.js";
