@@ -8,6 +8,7 @@ import {
   isCameraSwitchWaiting,
   resetEngine,
 } from "@iracedeck/replay-engine/testing";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetTrackOrderSteps } from "../../shared/track-order-steps.js";
@@ -215,6 +216,24 @@ describe("trackOrderMode", () => {
         for (let i = 0; i < 4; i++) await land();
 
         expect(taps()).toEqual(["next"]);
+      });
+
+      it("taps each step in the context of the turn it is for, whose focus setting it follows", async () => {
+        const context = new AsyncLocalStorage<string>();
+        const seen: (string | undefined)[] = [];
+        const first = steppedIo();
+        const second = fakeStepIo();
+        second.tapBinding.mockImplementation(async () => {
+          seen.push(context.getStore());
+
+          return true;
+        });
+
+        void context.run("first", () => trackOrderMode.rotate(1, dial, first.io));
+        void context.run("second", () => trackOrderMode.rotate(1, dial, second));
+        await first.land();
+
+        expect(seen).toEqual(["second"]);
       });
 
       it("goes on for the dial that turned last when the first leaves the screen", async () => {
