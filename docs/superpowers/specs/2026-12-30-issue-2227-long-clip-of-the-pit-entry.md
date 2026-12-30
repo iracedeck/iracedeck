@@ -43,17 +43,26 @@ At every other track the 100 m stays. It gives the early confirmation on long ap
 
 If an entry was confirmed by distance alone, and the car then comes back onto the track without having reached pit road or its stall, that was a clip after all. From there #1728's rules for a clip apply unchanged: 5 s out of the pits, not within 20 s of leaving them, driven rather than moved, and not before the first racing lap is done. So do #2067's for saving it.
 
+Two cases of it say nothing of the racing line at the entry:
+
+- **Past the pit entry.** iRacing paints the zone past some pit exits too, and one car in a recording from Spa drove 500 m through it there. A car that leaves the zone more than 150 m past the pit-road line is no clip.
+- **Before the pit-road line is known** the two can't be told apart. The clip then counts for the time being, so the false call is not repeated. It is saved only once the line is known, and forgotten if it was past the entry.
+
 Such a car was never in the pits, so its return does not start the 20 s in which a clip is ignored.
 
 What was already said is not taken back: one false call for the player, and one for each of up to two other cars, before the track is known. #2034 will cut the player's short.
 
 ### 3. The usual speed covers the zone up to the pit-road line, and survives a start that moves
 
-- **The stretch ends 200 m after the learned start of the zone,** not 100 m. At Oran Park South the line is up to 147 m after it. The run-up stays 150 m.
+- **The stretch ends 200 m after the learned start of the zone,** not 100 m. At Oran Park South the line is up to 147 m after it. Where the learned line is further on, it ends 20 m past the line, for approaches up to 600 m. A line learned later makes the stretch longer and keeps the laps. The run-up stays 150 m.
 - **The laps start over when the learned start moves by more than 100 m,** not 5 m. The speeds are kept by position on the lap, so a start that moves makes none of them wrong. It only matters that the stretch still covers the zone, and with 150 m before and 200 m after, it does.
 - **While no start is published, the last one stands.** Entries spread over 60 m can leave the learner without two that agree, and the laps would then not be judged at all.
 
 What counts as slowing for the pits, and when he doesn't judge, stay as they are.
+
+### 4. What waits for a confirmation waits longer there
+
+Two other rules wait for an entry to be confirmed, for 10 s: a place gained from a car that may be pitting is not judged until then, and a car you just passed is not called as pitting. At a clipped track the confirmation comes at the pit-road line, some 20 s after the zone's edge on the longest approach, so there both wait up to 25 s. Elsewhere it stays 10 s.
 
 ## Rejected
 
@@ -65,6 +74,7 @@ What counts as slowing for the pits, and when he doesn't judge, stay as they are
 ## Accepted gaps
 
 - The first visit to such a track can still have a false call: at the zone's edge, as before, until it is known to be clipped.
+- Before the pit-road line is known, a car driving through a zone painted past the pit exit can make the track count as clipped until the line is learned.
 - At a clipped track, a stop in traffic or in the first two laps is called at the pit-road line. So is every other car's.
 - A driver who calls off a stop after more than 100 m in the zone at an ordinary track now marks it for the session, as one who does so earlier already does. The player then loses the call at the zone's edge there until the next connection.
 
