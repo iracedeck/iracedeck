@@ -276,6 +276,10 @@ describe("race-engineer-callouts.ejs: the non-callout items (#1700)", () => {
     return html.slice(start, next !== -1 && next < close ? next : close);
   }
 
+  it("leaves how other drivers are called to the dropdown under Your Name (#2248)", () => {
+    expect(html).not.toContain("raceEngineerBriefingUseNames");
+  });
+
   it.each([
     ["opponent-flags", ["opponentFlagRangeSeconds"]],
     ["gaps", ["gapAlertThresholdSeconds", "gapCalloutCooldownSeconds", "gapCalloutMinChangeSeconds"]],

@@ -31,6 +31,7 @@ import {
   BRIEFING_WEIGHT,
   type BriefingDeps,
   buildBriefingContracts,
+  type CallDriversBy,
   firstNameSlug,
   forgetBriefings,
   type RacingClassNeighborsResolver,
@@ -53,6 +54,8 @@ const voiceClips = (voice: string): string[] => [
   ...Array.from({ length: 10 }, (_, i) => `voice/${voice}/lap-time-decimal/${i}.mp3`),
   `voice/${voice}/names/andre.mp3`,
   `voice/${voice}/names/tommy.mp3`,
+  `voice/${voice}/car-number/85.mp3`,
+  `voice/${voice}/car-number/09.mp3`,
 ];
 
 const manifest: AudioAssetsManifest = {
@@ -107,6 +110,9 @@ const GAP_ALONE = ["briefing/gap-is", ...FIGURE];
 const CATCHING = "briefing/catching-car-ahead";
 const RATINGS = ["driver-rating/license-b", "safety-rating/32", "irating/15"];
 
+/** A line about a named driver as it is said with car numbers chosen. */
+const byNumber = (named: string[]): string[] => ["car-number/85", ...named.slice(1)];
+
 describe("resolveBriefingLaps", () => {
   it.each([
     [3, 3],
@@ -149,7 +155,8 @@ describe("the briefing lines", () => {
   let isRaceFinished: boolean;
   let isRace: boolean;
   let laps: number;
-  let usesNames: boolean;
+  let callDriversBy: CallDriversBy;
+  let carNumber: string | null;
   let voice: string;
   let fire: (id: string) => void;
   let dropClip: (name: string) => void;
@@ -190,7 +197,8 @@ describe("the briefing lines", () => {
     isRaceFinished = false;
     isRace = true;
     laps = 3;
-    usesNames = true;
+    callDriversBy = "name";
+    carNumber = "85";
     voice = VOICE;
     audio = createFakeAudio();
     bus = initializeEventBus(silentLogger);
@@ -204,7 +212,8 @@ describe("the briefing lines", () => {
       getUnderFullCourseCaution: () => isUnderCaution,
       getOvertakeGate: () => gate,
       getBriefingLaps: () => laps,
-      getBriefingUsesNames: () => usesNames,
+      getCallDriversBy: () => callDriversBy,
+      getCarNumber: () => carNumber,
       getGapAlertThresholdSeconds: () => 1,
     };
 
@@ -337,6 +346,9 @@ describe("the briefing lines", () => {
       expect(say(offer({ side, trend, driver: null, driverFirstName: "André" }))).toEqual(named);
       wait(60_000);
       expect(say(offer({ side, trend, driver: null, carIdx: 9 }))).toEqual(generic);
+      wait(60_000);
+      callDriversBy = "number";
+      expect(say(offer({ side, trend, driver: null, carIdx: 10, driverFirstName: "André" }))).toEqual(byNumber(named));
     });
 
     it.each<[GapSide, GapTrendDirection | null, string[], string[]]>([
@@ -376,6 +388,9 @@ describe("the briefing lines", () => {
         "lap-time-thousandths/400",
         ...generic,
       ]);
+      wait(60_000);
+      callDriversBy = "number";
+      expect(say(offer({ side, trend, driver: null, carIdx: 10, driverFirstName: "André" }))).toEqual(byNumber(named));
     });
 
     it("tells a new car close by without the gap or its direction, in both voices", () => {
@@ -394,10 +409,22 @@ describe("the briefing lines", () => {
       expect(say(offer({ driverFirstName: "Tomi" }))[0]).toBe("names/tommy");
     });
 
-    it("speaks of the car when names are switched off", () => {
-      usesNames = false;
+    it("spells a car number as the session does, leading zero included (#2248)", () => {
+      callDriversBy = "number";
+      carNumber = "09";
+
+      expect(say(offer())[0]).toBe("car-number/09");
+    });
+
+    it.each([null, "", "123"])("speaks of the car when its number is %j: unreadable, or not recorded", (number) => {
+      callDriversBy = "number";
+      carNumber = number;
 
       expect(say(offer({ driverFirstName: "André" }))[0]).toBe(CATCHING);
+    });
+
+    it("does not say the number for a name the voice has not recorded", () => {
+      expect(say(offer({ driverFirstName: "Zebulon" }))[0]).toBe(CATCHING);
     });
 
     it("leaves the gap to a new car out within the gap alert threshold, and gives it above", () => {

@@ -182,7 +182,7 @@ export function buildPitCrewDeps(
     getGapCooldownMs: () => resolveGapCooldownMs(getGlobalSettings().gapCalloutCooldownSeconds),
     getLiveGaps: () => sim.getLiveGaps(),
     getBriefingLaps: () => resolveBriefingLaps(getGlobalSettings().raceEngineerBriefingLaps),
-    getBriefingUsesNames: () => getGlobalSettings().raceEngineerBriefingUseNames !== false,
+    getCallDriversBy: () => (getGlobalSettings().raceEngineerCallDriversBy === "number" ? "number" : "name"),
     getGapAlertThresholdSeconds: () => sanitizeGapAlertThresholdSeconds(getGlobalSettings().gapAlertThresholdSeconds),
     getRacingClassNeighbors: () => sim.getRacingClassNeighbors(),
     getRoadNeighbors: () => sim.getRoadCars(),
