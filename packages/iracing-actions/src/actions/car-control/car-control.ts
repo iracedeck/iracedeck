@@ -1038,8 +1038,12 @@ export class CarControl extends SimIRacingAction<CarControlSettings> {
   /** State hash cache to prevent re-rendering every telemetry tick */
   private lastState = new Map<string, string>();
 
-  /** Auto-hold release timers per action context (escape auto-hold mode) */
-  private autoHoldTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /**
+   * The auto-hold under way per action context, from its key-down on: its
+   * `timer` is set once the press has gone out, which may first wait behind
+   * other keys (#1911).
+   */
+  private autoHoldTimers = new Map<string, { timer?: ReturnType<typeof setTimeout> }>();
 
   /**
    * Running Starter flashes per action context (issue #1438). While an entry exists the
@@ -1470,20 +1474,53 @@ export class CarControl extends SimIRacingAction<CarControlSettings> {
 
       // First press: start hold, auto-release after timeout
       this.logger.info("Enter/Exit/Tow auto-hold started");
-      await this.holdBinding(actionId, settingKey);
-      this.autoHoldTimers.set(
+      await this.runAutoHold(
         actionId,
-        setTimeout(() => {
-          this.logger.info("Enter/Exit/Tow auto-hold released");
-          void this.releaseBinding(actionId)
-            .catch((err) => this.logger.error(`Enter/Exit/Tow auto-hold release failed: ${err}`))
-            .finally(() => this.autoHoldTimers.delete(actionId));
-        }, AUTO_HOLD_DURATION),
+        "Enter/Exit/Tow",
+        () => this.holdBinding(actionId, settingKey),
+        () => this.releaseBinding(actionId),
       );
     } else {
       // Manual hold: press on keyDown, release on keyUp
       await this.holdBinding(actionId, settingKey);
     }
+  }
+
+  /**
+   * Presses, and releases `AUTO_HOLD_DURATION` after the press went out. The
+   * auto-hold counts as under way from here, so a key-up or a second press that
+   * comes while the press still waits in the keyboard's queue finds it (#1911).
+   * One cancelled meanwhile starts no timer: whoever cancelled it released it.
+   */
+  private async runAutoHold(
+    actionId: string,
+    label: string,
+    press: () => Promise<unknown>,
+    release: () => Promise<unknown>,
+  ): Promise<void> {
+    const autoHold: { timer?: ReturnType<typeof setTimeout> } = {};
+    const forget = (): void => {
+      if (this.autoHoldTimers.get(actionId) === autoHold) this.autoHoldTimers.delete(actionId);
+    };
+
+    this.autoHoldTimers.set(actionId, autoHold);
+
+    try {
+      await press();
+    } catch (error) {
+      forget();
+
+      throw error;
+    }
+
+    if (this.autoHoldTimers.get(actionId) !== autoHold) return;
+
+    autoHold.timer = setTimeout(() => {
+      this.logger.info(`${label} auto-hold released`);
+      void release()
+        .catch((err) => this.logger.error(`${label} auto-hold release failed: ${err}`))
+        .finally(forget);
+    }, AUTO_HOLD_DURATION);
   }
 
   private async executeEscape(actionId: string, settings: CarControlSettings): Promise<void> {
@@ -1501,16 +1538,11 @@ export class CarControl extends SimIRacingAction<CarControlSettings> {
 
       // First press: hold ESC, auto-release after timeout
       this.logger.info("Escape auto-hold started");
-      await keyboard.pressKeyCombination(ESC_KEY);
-      this.autoHoldTimers.set(
+      await this.runAutoHold(
         actionId,
-        setTimeout(() => {
-          this.logger.info("Escape auto-hold released");
-          void keyboard
-            .releaseKeyCombination(ESC_KEY)
-            .catch((err) => this.logger.error(`Escape auto-hold release failed: ${err}`))
-            .finally(() => this.autoHoldTimers.delete(actionId));
-        }, AUTO_HOLD_DURATION),
+        "Escape",
+        () => keyboard.pressKeyCombination(ESC_KEY),
+        () => keyboard.releaseKeyCombination(ESC_KEY),
       );
     } else {
       // Manual hold: press on keyDown, release on keyUp
@@ -1586,12 +1618,8 @@ export class CarControl extends SimIRacingAction<CarControlSettings> {
   }
 
   private clearAutoHoldTimer(actionId: string): void {
-    const timer = this.autoHoldTimers.get(actionId);
-
-    if (timer) {
-      clearTimeout(timer);
-      this.autoHoldTimers.delete(actionId);
-    }
+    clearTimeout(this.autoHoldTimers.get(actionId)?.timer);
+    this.autoHoldTimers.delete(actionId);
   }
 
   /**

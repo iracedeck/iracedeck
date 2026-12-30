@@ -2791,6 +2791,49 @@ describe("CarControl", () => {
       expect(mockReleaseKeyCombination).not.toHaveBeenCalled();
     });
 
+    describe("while the press still waits behind other keys (#1911)", () => {
+      /** Keeps the next press waiting until the returned function lets it go out. */
+      const holdBack = (press: typeof mockPressKeyCombination): (() => Promise<void>) => {
+        let goOut!: () => void;
+
+        press.mockImplementationOnce(() => new Promise<boolean>((resolve) => (goOut = () => resolve(true))));
+
+        return async () => {
+          goOut();
+          await vi.advanceTimersByTimeAsync(0);
+        };
+      };
+
+      it("counts the hold from when the press went out", async () => {
+        const goOut = holdBack(mockPressKeyCombination);
+
+        void action.onKeyDown(fakeEvent("action-1", { control: "escape", autoHold: true }) as any);
+        await vi.advanceTimersByTimeAsync(1000);
+        await goOut();
+        await vi.advanceTimersByTimeAsync(1499);
+        expect(mockReleaseKeyCombination).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(mockReleaseKeyCombination).toHaveBeenCalledOnce();
+      });
+
+      it("a second press cancels it, and no timer starts", async () => {
+        const goOut = holdBack(mockPressKeyCombination);
+        const press = () => action.onKeyDown(fakeEvent("action-1", { control: "escape", autoHold: true }) as any);
+
+        void press();
+        await vi.advanceTimersByTimeAsync(0);
+        await press();
+        expect(mockPressKeyCombination).toHaveBeenCalledOnce();
+        expect(mockReleaseKeyCombination).toHaveBeenCalledOnce();
+
+        await goOut();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(mockReleaseKeyCombination).toHaveBeenCalledOnce();
+        expect(action["autoHoldTimers"].size).toBe(0);
+      });
+    });
+
     it("should handle independent auto-hold timers for different contexts", async () => {
       await action.onKeyDown(fakeEvent("action-1", { control: "escape", autoHold: true }) as any);
       await action.onKeyDown(fakeEvent("action-2", { control: "escape", autoHold: true }) as any);
