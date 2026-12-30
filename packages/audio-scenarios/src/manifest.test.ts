@@ -191,7 +191,12 @@ describe("selectableDriverNames — the alias rows (#1580)", () => {
   });
 
   it("lists the canonical from any voice, so the alias row is the union's", () => {
-    expect(names("voice/luca/names/adam.mp3", "voice/snoop/names/dominic.mp3")).toEqual(["adam", "dominic", "dominik"]);
+    expect(names("voice/luca/names/adam.mp3", "voice/snoop/names/dominic.mp3")).toEqual([
+      "adam",
+      "dominic",
+      "dominick",
+      "dominik",
+    ]);
   });
 
   it("does not list an alias whose canonical no voice records", () => {
