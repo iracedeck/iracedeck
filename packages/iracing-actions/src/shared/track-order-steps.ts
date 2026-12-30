@@ -44,7 +44,7 @@ export interface TrackOrderStepIo {
   readonly label: string;
   readonly logger: ILogger;
   /** Taps the car binding; resolves to whether it went out. */
-  tap(direction: CarStepDirection): Promise<boolean>;
+  tapCarStep(direction: CarStepDirection): Promise<boolean>;
   /** Whether a step may still be made: the dial is on screen and the sim is there. */
   stillValid(): boolean;
   /** The dial's own jump reads, where it has them. */
@@ -174,7 +174,7 @@ async function requestStep(drain: Drain, asked: string): Promise<boolean> {
 
     drain.isStepping = true;
     pendingSteps -= Math.sign(pendingSteps);
-    didStep = await io.tap(direction);
+    didStep = await io.tapCarStep(direction);
   };
 
   const asking = requestCameraSwitch(step, {

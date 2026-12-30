@@ -2002,7 +2002,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       by: `camera-controls ${by}`,
       label: "Camera controls",
       logger: this.logger,
-      tap: (tapped: Direction) => this.tapCycleKey(carCycleBindingKey(tapped), tapped, what),
+      tapCarStep: (tapped: Direction) => this.tapCycleKey(carCycleBindingKey(tapped), tapped, what),
       stillValid: () => this.isStillValid(ask),
     };
 

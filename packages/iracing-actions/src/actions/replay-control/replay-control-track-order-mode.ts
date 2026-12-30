@@ -82,7 +82,7 @@ function stepsOf(io: ReplayDialStepIo): TrackOrderStepIo {
     label: "Dial track order",
     logger: io.logger,
     // The waiter has interrupted a walk first.
-    tap: async (direction) => {
+    tapCarStep: async (direction) => {
       const key = CAR_CYCLE_BINDING_KEYS[direction];
       const sent = await io.tapBinding(key);
 
