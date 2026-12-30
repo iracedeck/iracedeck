@@ -677,6 +677,21 @@ describe("Chat", () => {
       expect(broadcast).toHaveBeenCalledOnce();
     });
 
+    it("a Cancel pressed while an Open Chat waits goes out after it (#1911)", async () => {
+      let queueEnds!: () => void;
+      const queue = new Promise<void>((resolve) => (queueEnds = resolve));
+      mockWaitForQueuedKeys.mockReturnValueOnce(queue).mockReturnValueOnce(queue);
+
+      const open = action.onKeyDown(fakeEvent("action-1", { mode: "open-chat" }) as any);
+      const cancel = action.onKeyDown(fakeEvent("action-2", { mode: "cancel" }) as any);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mockCancel).not.toHaveBeenCalled();
+
+      queueEnds();
+      await Promise.all([open, cancel]);
+      expect(mockBeginChat.mock.invocationCallOrder[0]).toBeLessThan(mockCancel.mock.invocationCallOrder[0]);
+    });
+
     it("Cancel does not focus — nothing is typed", async () => {
       await action.onKeyDown(fakeEvent("action-1", { mode: "cancel" }) as any);
 

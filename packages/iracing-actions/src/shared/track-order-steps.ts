@@ -24,6 +24,7 @@ import {
   isCameraSwitchWaitingFor,
   requestCameraSwitch,
 } from "@iracedeck/replay-engine";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 /** The token the waiting switch is known by, whichever dial asked for it. */
 const STEPS_ORIGIN = "track-order-steps";
@@ -73,6 +74,8 @@ function newerPresses(): number {
  */
 interface Drain {
   io: TrackOrderStepIo;
+  /** Runs a step's tap in that turn's own context, so its dial's window focus setting counts (#1654). */
+  inTurn: ReturnType<typeof AsyncLocalStorage.snapshot>;
   isStepping: boolean;
   askedAt: number;
   done: Promise<void>;
@@ -112,6 +115,7 @@ export function stepTrackOrder(io: TrackOrderStepIo, steps: number, asked: strin
   if (activeDrain?.isStepping) {
     forgetIfOvertaken(activeDrain);
     activeDrain.io = io;
+    activeDrain.inTurn = AsyncLocalStorage.snapshot();
     addSteps(steps);
 
     return activeDrain.done;
@@ -124,7 +128,13 @@ export function stepTrackOrder(io: TrackOrderStepIo, steps: number, asked: strin
 
   // A drain still waiting behind a jump hands over to this one, whose request
   // takes its place in the waiter.
-  const drain: Drain = { io, isStepping: false, askedAt: newerPresses(), done: Promise.resolve() };
+  const drain: Drain = {
+    io,
+    inTurn: AsyncLocalStorage.snapshot(),
+    isStepping: false,
+    askedAt: newerPresses(),
+    done: Promise.resolve(),
+  };
 
   activeDrain = drain;
   drain.done = drainSteps(drain, asked);
@@ -161,7 +171,7 @@ async function drainSteps(drain: Drain, turn: string): Promise<void> {
  * made: false when the switch was dropped or replaced, or the tap did not go out.
  */
 async function requestStep(drain: Drain, asked: string): Promise<boolean> {
-  const { io } = drain;
+  const { io, inTurn } = drain;
   let didStep = false;
 
   drain.isStepping = false;
@@ -174,7 +184,7 @@ async function requestStep(drain: Drain, asked: string): Promise<boolean> {
 
     drain.isStepping = true;
     pendingSteps -= Math.sign(pendingSteps);
-    didStep = await io.tapCarStep(direction);
+    didStep = await inTurn(() => io.tapCarStep(direction));
   };
 
   const asking = requestCameraSwitch(step, {
