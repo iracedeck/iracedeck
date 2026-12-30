@@ -19,7 +19,6 @@
 import {
   createHoldPreview,
   type DeckTriggerDescription,
-  getDualPressThresholdMs,
   type HoldPreview,
   IconUpdateThrottle,
   type IDeckActionContext,
@@ -32,8 +31,13 @@ import type { ILogger } from "@iracedeck/logger";
 import { type DialBoxArgs, type DialSideMarks, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
 import { replayBusyDialMark } from "../../shared/replay-busy-mark.js";
 import { markerOriginCaption } from "./marker-origin.js";
@@ -77,13 +81,9 @@ const CURSOR_OWNER: Record<MarkerDirection, string> = {
 };
 
 /** Per-context runtime state. In memory only. */
-interface ReplayMarkersDialContext {
+interface ReplayMarkersDialContext extends DialPressState {
   action: IDeckActionContext;
   dial: ReplayMarkersDialSettings;
-  /** Timestamp (ms) the current dial-button press started; 0 when no press is in progress. */
-  pressStart: number;
-  /** Whether the dial was turned while held during the current press: the release then fires nothing. */
-  rotatedWhilePressed: boolean;
   /** The Added / Deleted confirmation on the value slot, or null. */
   flash: string | null;
   flashTimer: ReturnType<typeof setTimeout> | null;
@@ -406,8 +406,7 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
     if (!ctx) return;
 
     // Record the press; fire nothing — press versus long press is classified at release.
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
     // The one timer armed here only draws (#1120).
     ctx.holdPreview.down();
   }
@@ -421,20 +420,9 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
     // screen put back (#1120, trap 4).
     ctx.holdPreview.up();
 
-    // Consume the press start so a stray dialUp cannot reclassify; 0 = no press.
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const gesture = kind === "long" ? ctx.dial.longPressAction : ctx.dial.pressAction;
 
@@ -592,8 +580,7 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
     const created: ReplayMarkersDialContext = {
       action,
       dial,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
       flash: null,
       flashTimer: null,
       preview: null,
@@ -605,8 +592,8 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
     // The real helper only where the extended gestures exist (#1120).
     created.holdPreview = __FEATURE_DIAL_EXTENDED_GESTURES__
       ? createHoldPreview({
-          // The same threshold the release classifier reads, read at press time.
-          thresholdMs: () => getDualPressThresholdMs(),
+          // The press's own read (`beginPress`), which the release classifies by too.
+          thresholdMs: () => created.pressThresholdMs,
           onThreshold: () => this.showHoldPreview(created),
           onCancel: () => this.revertHoldPreview(created),
         })

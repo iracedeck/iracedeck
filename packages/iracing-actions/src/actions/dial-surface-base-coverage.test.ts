@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * `shared/dial-surface-base.ts` owns the per-context map, the lifecycle
  * `ensureContext`, the input-only `inputContext` gate that drops a late input
  * event, the one `forgetContext`, and (on `ReleaseDialSurfaceBase`) the press
- * shapes. Its unit test proves the gate; the shared late-input suite proves
+ * shapes and the timing of a press (#1912). Its unit test proves the gate; the shared late-input suite proves
  * the behaviour in each surface's test file. This guard proves the part
  * neither can see: that every surface is on the base at all, declares none of
  * the base's members itself, and opens each `rotate`, `down` and `touchTap`
@@ -90,7 +90,13 @@ const BASE_OWNED_MEMBERS = ["inputContext", "ensureContext", "forgetContext", "c
 /** The lifecycle members, the only ones that may create a context through `ensureContext`. */
 const LIFECYCLE_MEMBERS = ["willAppear", "didReceiveSettings"] as const;
 /** Members `ReleaseDialSurfaceBase` owns; a `DialSurfaceBase`-only surface may declare them (rule 12). */
-const RELEASE_OWNED_MEMBERS = ["pressShape", "touchShape"] as const;
+const RELEASE_OWNED_MEMBERS = ["pressShape", "touchShape", "beginPress", "endPress"] as const;
+/**
+ * What only `beginPress` / `endPress` may call on a release subclass (#1912): a
+ * surface that reads the threshold or classifies a release itself can time its
+ * hold preview and its release by two different values.
+ */
+const PRESS_TIMING_NAMES = ["getDualPressThresholdMs", "classifyDialRelease", "classifyDialReleaseForHost"] as const;
 
 // ---------------------------------------------------------------------------
 // The scanner
@@ -413,7 +419,7 @@ function declaresMember(masked: string, name: string): boolean {
   ).test(masked);
 }
 
-/** No member the base owns, no direct use of the gate's function, and no press shapes on a release subclass. */
+/** No member the base owns, no direct use of the gate's function, and no press shapes or press timing of its own on a release subclass. */
 function memberProblems(text: string): string[] {
   const { masked } = scanSource(text);
   const problems: string[] = [];
@@ -427,6 +433,12 @@ function memberProblems(text: string): string[] {
   if (base === RELEASE_BASE) {
     for (const name of RELEASE_OWNED_MEMBERS) {
       if (declaresMember(masked, name)) problems.push(`declares ${name}, which ${RELEASE_BASE} owns`);
+    }
+
+    for (const name of PRESS_TIMING_NAMES) {
+      if (new RegExp(`\\b${name}\\b`).test(masked)) {
+        problems.push(`names ${name}: a press is timed through the base's beginPress and endPress only`);
+      }
     }
   }
 
@@ -1085,7 +1097,7 @@ const DOWN_OK = `  down(action: IDeckActionContext, dial: DialSettings): void {
 
     if (!ctx) return;
 
-    ctx.pressStart = Date.now();
+    this.beginPress(ctx);
   }`;
 
 /** The full prelude, then the `if (!this.inputContext(…))` form. */
@@ -1217,6 +1229,29 @@ describe("dial surface base coverage: positive control", () => {
     ).not.toEqual([]);
     // Calling the inherited members is what every surface does, and is not declaring them.
     expect(memberProblems(MIGRATED)).toEqual([]);
+  });
+
+  it("flags a release subclass that times a press itself, and allows it on a DialSurfaceBase-only one (#1912)", () => {
+    const beginPress = `  protected override beginPress(ctx: PlantContext): void {
+    ctx.pressStart = 1;
+  }`;
+    const endPress = `  protected override endPress(ctx: PlantContext): DialReleaseKind | null {
+    return "short";
+  }`;
+
+    expect(memberProblems(plant(RELEASE, ROTATE_OK, beginPress))).not.toEqual([]);
+    expect(memberProblems(plant(RELEASE, ROTATE_OK, endPress))).not.toEqual([]);
+
+    for (const name of PRESS_TIMING_NAMES) {
+      const own = `  private own(): unknown {
+    return ${name}();
+  }`;
+
+      expect(memberProblems(plant(RELEASE, ROTATE_OK, own)), name).toEqual([
+        `names ${name}: a press is timed through the base's beginPress and endPress only`,
+      ]);
+      expect(memberProblems(plant(PLAIN, ROTATE_OK, own)), name).toEqual([]);
+    }
   });
 
   it("flags pressShape / touchShape on a ReleaseDialSurfaceBase subclass, and allows them on a DialSurfaceBase-only one", () => {

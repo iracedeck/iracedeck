@@ -22,19 +22,19 @@
  * Sector Start/End, Active Reset Set/Run), so nothing the keypad can do in one
  * press is unreachable from the dial (#807 follow-up).
  */
-import {
-  type DeckTriggerDescription,
-  getDualPressThresholdMs,
-  type IDeckActionContext,
-  svgToDataUri,
-} from "@iracedeck/deck-core";
+import { type DeckTriggerDescription, type IDeckActionContext, svgToDataUri } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 
 /**
  * The global-settings binding keys the dial taps — shared verbatim with the
@@ -174,17 +174,9 @@ export function buildTriggerDescription(dial: DialSettings): DeckTriggerDescript
 }
 
 /** Per-context runtime state. */
-interface SplitsDeltaCycleDialContext {
+interface SplitsDeltaCycleDialContext extends DialPressState {
   dial: DialSettings;
   action: IDeckActionContext;
-  /** Timestamp (ms) the current dial-button press started (dialDown). */
-  pressStart: number;
-  /**
-   * Whether the dial was rotated while the button was held during the current
-   * press. Set in rotate (pressed === true), read once at dialUp so a push+turn
-   * (adjust without firing the press gesture) fires no gesture on release.
-   */
-  rotatedWhilePressed: boolean;
 }
 
 /**
@@ -272,8 +264,7 @@ export class SplitsDeltaCycleDialSurface extends ReleaseDialSurfaceBase<SplitsDe
 
     // Record the press start and clear the push+turn guard. Fire nothing and
     // start no timer — press vs long-press is classified once at dialUp.
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
   }
 
   async up(actionId: string): Promise<void> {
@@ -281,23 +272,9 @@ export class SplitsDeltaCycleDialSurface extends ReleaseDialSurfaceBase<SplitsDe
 
     if (!ctx) return;
 
-    // Consume the press start immediately so a stray dialUp without a preceding
-    // dialDown can't reclassify. A 0 sentinel means "no press in progress".
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    // Where the extended gestures are compiled out a release is never long: a
-    // knob press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const action = kind === "long" ? ctx.dial.longPressAction : ctx.dial.pressAction;
 
@@ -339,8 +316,7 @@ export class SplitsDeltaCycleDialSurface extends ReleaseDialSurfaceBase<SplitsDe
     return {
       dial,
       action,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
     };
   }
 
