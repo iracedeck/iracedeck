@@ -94,7 +94,7 @@ import {
   resolvePitLaneLandmarks,
 } from "@iracedeck/track-data";
 
-import { stepCarPitPlaces } from "./diff/car-pit-place.js";
+import { type CarPitPlaceTick, stepCarPitPlaces } from "./diff/car-pit-place.js";
 import {
   carProgressThisTick,
   type CarProgressTick,
@@ -4743,35 +4743,54 @@ function handleLiveSteps(
     seedPitZoneMemory(self.pitZone, pitLaneTrack, self.loadPitZone, now, self.logger),
   );
 
-  // This tick's car progress and class neighbours, `null` on a tick the order steps did not run.
+  // This tick's car progress, class neighbours and pit places, `null` on a tick the order steps did not run.
   let carProgressTick: CarProgressTick | null = null;
   let classNeighbors: StandingsNeighbors | null = null;
+  let carPitPlaces: CarPitPlaceTick | null = null;
 
   if (order.ok) {
-    ({ carProgressTick, classNeighbors } = handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
-      canonicalPositions: order.value.positions,
-      orderSource: order.value.source,
-      isRaceSession,
-      sessionTypeRead: sessionType !== "",
-      playerCarIdx,
-      paceCars,
-      ownPaceCarIdx: startPaceCar?.carIdx ?? null,
-      isMultiClass,
-      trackLengthMeters,
-      trackSectors,
-      liveReadings,
-      stallVisit: stallVisit.ok ? stallVisit.value : null,
-      approachUnconfirmed,
-      firstRacingLapDone,
-    }));
+    ({ carProgressTick, classNeighbors, carPitPlaces } = handleOrderSteps(
+      self,
+      telemetry,
+      sessionInfo,
+      now,
+      pending,
+      emit,
+      {
+        canonicalPositions: order.value.positions,
+        orderSource: order.value.source,
+        isRaceSession,
+        sessionTypeRead: sessionType !== "",
+        playerCarIdx,
+        paceCars,
+        ownPaceCarIdx: startPaceCar?.carIdx ?? null,
+        isMultiClass,
+        trackLengthMeters,
+        trackSectors,
+        liveReadings,
+        stallVisit: stallVisit.ok ? stallVisit.value : null,
+        approachUnconfirmed,
+        firstRacingLapDone,
+      },
+    ));
   }
 
   // Track-order gaps outside a race (issue #1515): the cars physically ahead
   // and behind on the road in practice, warmup, testing and open qualifying,
   // for `getTrackGaps()`. Its gate and `diffGaps`' are disjoint, so only one
-  // of the two stores grows in a session. Publishes no event.
+  // of the two stores grows in a session. Who is in the pits is the pit-place
+  // tracker's view (#2079); without one it records nothing. Publishes no event.
   steps.run("diffTrackGaps", () =>
-    diffTrackGaps(self.state.trackGaps, telemetry, sessionType, sessionInfo, playerCarIdx, paceCars, trackLengthMeters),
+    diffTrackGaps(
+      self.state.trackGaps,
+      telemetry,
+      sessionType,
+      sessionInfo,
+      playerCarIdx,
+      paceCars,
+      trackLengthMeters,
+      carPitPlaces,
+    ),
   );
   // Pit-box count-in (issue #600). Reuses the cached `trackLengthMeters` to
   // convert the LapDistPct→box gap into meters; the box itself comes from
@@ -4830,13 +4849,15 @@ function handleLiveSteps(
   // The cars around the player on the road (issue #1981): one gap, trend and
   // approach per car, for the calls about a car closing on them. It keeps no
   // trace of its own: in a race it reads this tick's car progress, elsewhere
-  // the track-order gaps' store, and only one of the two ever has any. After
+  // the track-order gaps' store, and only one of the two ever has any. That
+  // store stands still on a tick without the pit places, so it is no reading of
+  // this tick then. After
   // both, and after the class info that says which class is faster. Each car is
   // a unit of the step. Publishes no event.
   steps.run("stepRoadCars", () =>
     stepRoadCars(
       self.state.roadCars,
-      carProgressTick ?? readTrackGapTraces(self.state.trackGaps, telemetry),
+      carProgressTick ?? (carPitPlaces === null ? null : readTrackGapTraces(self.state.trackGaps, telemetry)),
       telemetry,
       {
         playerCarIdx,
@@ -5137,6 +5158,16 @@ function handleLiveSteps(
   steps.live("diffTrackWetness", pending, () => diffTrackWetness(self.state, telemetry, emit));
 }
 
+/** What {@link handleOrderSteps} hands the later steps; every member is valid for this tick only. */
+type OrderStepResults = {
+  /** This tick's car progress (`stepCarProgress`). */
+  carProgressTick: CarProgressTick | null;
+  /** This tick's class neighbours (`diffGaps`). */
+  classNeighbors: StandingsNeighbors | null;
+  /** This tick's pit places (`stepCarPitPlaces`). */
+  carPitPlaces: CarPitPlaceTick | null;
+};
+
 /** What {@link handleOrderSteps} reads besides the tick: the values `handleLiveSteps` resolved. */
 type OrderStepValues = {
   canonicalPositions: readonly number[];
@@ -5173,7 +5204,7 @@ type OrderStepValues = {
  * their call order: called only on a tick whose order resolved, so each is
  * handed the canonical order and never a substitute.
  *
- * @returns this tick's car progress (`stepCarProgress`) and class neighbours (`diffGaps`), for the later steps that read them
+ * @returns what the later steps read of this tick
  */
 function handleOrderSteps(
   self: TranslatorInstance,
@@ -5183,7 +5214,7 @@ function handleOrderSteps(
   pending: PendingEvent[],
   emit: (ev: PendingEvent) => void,
   values: OrderStepValues,
-): { carProgressTick: CarProgressTick | null; classNeighbors: StandingsNeighbors | null } {
+): OrderStepResults {
   const steps = self.steps;
   const {
     canonicalPositions,
@@ -5596,7 +5627,7 @@ function handleOrderSteps(
     ),
   );
 
-  return { carProgressTick, classNeighbors };
+  return { carProgressTick, classNeighbors, carPitPlaces };
 }
 
 /**

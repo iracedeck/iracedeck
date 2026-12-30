@@ -12,11 +12,14 @@
  *     whatever `CarIdxLapCompleted` says, cleared by an absence or a pit
  *     visit, the ETA reading behind a crawling car, nothing off the road
  *   - The display trend: the race's chain, reset on a neighbour change
+ *   - The pits (issue #2079): the pit-place tracker's answer, so a clip of
+ *     the approach zone breaks nothing and a confirmed entry forgets the car
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { createTrackGapsState, type TrackGapsState } from "../state.js";
+import { type CarPitPlaceState, createCarPitPlaceState, createTrackGapsState, type TrackGapsState } from "../state.js";
+import { stepCarPitPlaces } from "./car-pit-place.js";
 import { resolvePaceCars } from "./pace-cars.js";
 import { diffTrackGaps, isTrackGapSession, TRACK_GAP_ABSENCE_GRACE_S } from "./track-gaps.js";
 
@@ -45,7 +48,12 @@ type RunOptions = {
   /** Extra telemetry for every tick of the run. */
   extra?: (t: number) => Partial<TelemetryData>;
   trackLengthMeters?: number | null;
+  /** Hands the diff no pit places on these ticks, as when the tracker's step threw. */
+  withoutPitPlaces?: (t: number) => boolean;
 };
+
+/** The pit-place tracker beside each store, so that a store driven over several runs keeps its own. */
+const trackers = new WeakMap<TrackGapsState, CarPitPlaceState>();
 
 /** One tick's telemetry for a field of `cars` (index = carIdx), every `CarIdxLapCompleted` at -1. */
 function telemetryAt(t: number, cars: CarFn[], extra: Partial<TelemetryData> = {}): TelemetryData {
@@ -72,25 +80,41 @@ function telemetryAt(t: number, cars: CarFn[], extra: Partial<TelemetryData> = {
   } as TelemetryData;
 }
 
-/** Drive the diff from `t0` to `t1` inclusive, one tick every {@link DT}. */
+/**
+ * Drive the diff from `t0` to `t1` inclusive, one tick every {@link DT}, with
+ * the real pit-place tracker ahead of it. The tracker's seed tick, which has no
+ * view, is spent on the first tick's telemetry before the diff sees any.
+ */
 function run(store: TrackGapsState, cars: CarFn[], t0: number, t1: number, opts: RunOptions = {}): void {
   const steps = Math.round((t1 - t0) / DT);
 
   const sessionInfo = opts.sessionInfo ?? { DriverInfo: { Drivers: [] } };
   // As `handleTick` does, once for both gap diffs.
   const paceCars = resolvePaceCars(sessionInfo);
+  const trackLengthMeters = opts.trackLengthMeters === undefined ? TRACK_M : opts.trackLengthMeters;
+  const stepPlaces = (tracker: CarPitPlaceState, telemetry: TelemetryData) =>
+    stepCarPitPlaces(tracker, telemetry, trackLengthMeters, true, 0);
+  let tracker = trackers.get(store);
+
+  if (!tracker) {
+    tracker = createCarPitPlaceState();
+    trackers.set(store, tracker);
+    stepPlaces(tracker, telemetryAt(t0, cars, opts.extra?.(t0)));
+  }
 
   for (let k = 0; k <= steps; k++) {
     const t = t0 + k * DT;
+    const telemetry = telemetryAt(t, cars, opts.extra?.(t));
 
     diffTrackGaps(
       store,
-      telemetryAt(t, cars, opts.extra?.(t)),
+      telemetry,
       opts.sessionType ?? "Practice",
       sessionInfo,
       PLAYER,
       paceCars,
-      opts.trackLengthMeters === undefined ? TRACK_M : opts.trackLengthMeters,
+      trackLengthMeters,
+      opts.withoutPitPlaces?.(t) ? null : stepPlaces(tracker, telemetry),
     );
   }
 }
@@ -322,7 +346,7 @@ describe("diffTrackGaps — the measurement (Decision 3)", () => {
     expect(ahead(store)?.gapSeconds).toBeCloseTo(4.5, 6);
   });
 
-  it("clears a car's trace on pit road, so it is measured afresh when it rejoins", () => {
+  it("clears a car's trace in the pits, so it is measured afresh when it rejoins", () => {
     const store = createTrackGapsState();
     const car1: CarFn = (t) => ({ pos: 0.55 + V * t, surface: t > 20 && t < 25 ? TrkLoc.AproachingPits : undefined });
 
@@ -338,8 +362,8 @@ describe("diffTrackGaps — the measurement (Decision 3)", () => {
   });
 
   it.each([
-    ["in the pit stall", { PlayerTrackSurface: TrkLoc.InPitStall }, TrkLoc.InPitStall],
-    ["approaching the pits", { PlayerTrackSurface: TrkLoc.AproachingPits }, TrkLoc.AproachingPits],
+    ["in the pit stall", {}, TrkLoc.InPitStall],
+    ["on pit road", { CarIdxOnPitRoad: [true, false, false] }, TrkLoc.AproachingPits],
     ["out of the car", { IsOnTrack: false }, undefined],
   ])("has no track gaps with the player %s", (_name, extra, playerSurface) => {
     const store = createTrackGapsState();
@@ -355,16 +379,6 @@ describe("diffTrackGaps — the measurement (Decision 3)", () => {
     expect(ahead(store)).toBeNull();
     expect(behind(store)).toBeNull();
     expect(store.traces[PLAYER]).toBeUndefined();
-  });
-
-  it("uses PlayerTrackSurface for the player when there is no per-car surface array", () => {
-    const store = createTrackGapsState();
-
-    run(store, [steady(0.5), steady(0.55)], 0, 1, {
-      extra: () => ({ CarIdxTrackSurface: undefined, PlayerTrackSurface: TrkLoc.InPitStall }) as Partial<TelemetryData>,
-    });
-
-    expect(ahead(store)).toBeNull();
   });
 
   it("switches to the ETA reading behind a crawling car ahead, and counts down", () => {
@@ -523,21 +537,6 @@ describe("diffTrackGaps — the absence grace", () => {
     expect(behind(store)).toBeNull();
   });
 
-  it("clears a car on pit road at once, with no grace", () => {
-    const store = createTrackGapsState();
-    const car1: CarFn = (t) => ({ pos: 0.55 + V * t, surface: t === 20.25 ? TrkLoc.AproachingPits : undefined });
-
-    run(store, [PLAYER_CAR, car1], 0, 20);
-    expect(ahead(store)?.gapSeconds).toBeCloseTo(4.5, 6);
-
-    run(store, [PLAYER_CAR, car1], 20.25, 20.25);
-    expect(store.traces[1]).toBeUndefined();
-    expect(ahead(store)).toBeNull();
-
-    run(store, [PLAYER_CAR, car1], 20.5, 20.5);
-    expect(ahead(store)).toEqual({ carIdx: 1, gapSeconds: null, lapDelta: 0, trend: null });
-  });
-
   it("holds both rows unchanged through the player's one-tick blink, while the other cars advance", () => {
     const store = createTrackGapsState();
     const player: CarFn = (t) => (t === 20.25 ? null : { pos: 0.5 + V * t });
@@ -577,5 +576,157 @@ describe("diffTrackGaps — the absence grace", () => {
     expect(ahead(store)).toBeNull();
     expect(behind(store)).toBeNull();
     expect(store.traces[PLAYER]).toBeUndefined();
+  });
+});
+
+describe("diffTrackGaps — the pits (issue #2079)", () => {
+  const AHEAD = 1;
+  const BEHIND = 2;
+  /** The gaps of {@link fieldWith}'s cars, in seconds. */
+  const GAP_AHEAD = 4.5;
+  const GAP_BEHIND = 7.2;
+
+  /** The player, car 1 ahead and car 2 behind at one pace, with `surface` deciding the surface of `idx` alone. */
+  function fieldWith(idx: number, surface: (t: number) => number | undefined): CarFn[] {
+    return [0.5, 0.55, 0.42].map((pos0, i) => (t) => ({
+      pos: pos0 + V * t,
+      surface: i === idx ? surface(t) : undefined,
+    }));
+  }
+
+  /** `CarIdxOnPitRoad` with `idx` on pit road while `on(t)` holds. */
+  function pitRoad(idx: number, on: (t: number) => boolean): RunOptions {
+    return { extra: (t) => ({ CarIdxOnPitRoad: [0, 1, 2].map((i) => i === idx && on(t)) }) as Partial<TelemetryData> };
+  }
+
+  /** Both rows as they read while nothing breaks them. */
+  function expectBothRows(store: TrackGapsState): void {
+    expect(ahead(store)).toEqual({
+      carIdx: AHEAD,
+      gapSeconds: expect.closeTo(GAP_AHEAD, 6),
+      lapDelta: 0,
+      trend: "steady",
+    });
+    expect(behind(store)).toEqual({
+      carIdx: BEHIND,
+      gapSeconds: expect.closeTo(GAP_BEHIND, 6),
+      lapDelta: 0,
+      trend: "steady",
+    });
+  }
+
+  it.each([
+    ["the car ahead", AHEAD],
+    ["the car behind", BEHIND],
+    ["the player", PLAYER],
+  ])("keeps both gaps and trends on every tick while %s clips the approach zone", (_name, idx) => {
+    const store = createTrackGapsState();
+    // 1.75 s in the zone, 67 m from the first tick to the last: a clip.
+    const field = fieldWith(idx, (t) => (t > 30 && t < 32 ? TrkLoc.AproachingPits : undefined));
+
+    run(store, field, 0, 30);
+
+    for (let t = 30.25; t <= 36; t += DT) {
+      run(store, field, t, t);
+      expectBothRows(store);
+    }
+  });
+
+  const isIn = (t: number): boolean => t > 30;
+
+  it.each([
+    ["the pit-road flag", TrkLoc.AproachingPits, 30.25, pitRoad(AHEAD, isIn)],
+    ["its stall", TrkLoc.InPitStall, 30.25, {}],
+    // 11.1 m a tick from the first tick in the zone: past 100 m on the ninth after it.
+    ["the distance driven in the zone", TrkLoc.AproachingPits, 32.5, {}],
+  ] as const)("forgets the car ahead on the tick its entry is confirmed by %s", (_name, surface, confirmedAt, opts) => {
+    const store = createTrackGapsState();
+    const field = fieldWith(AHEAD, (t) => (isIn(t) ? surface : undefined));
+
+    run(store, field, 0, confirmedAt - DT, opts);
+    expectBothRows(store);
+
+    run(store, field, confirmedAt, confirmedAt, opts);
+    expect(store.traces[AHEAD]).toBeUndefined();
+    // The next car on the road takes the row.
+    expect(ahead(store)?.carIdx).toBe(BEHIND);
+    expect(behind(store)?.gapSeconds).toBeCloseTo(GAP_BEHIND, 6);
+  });
+
+  it("forgets the car behind when it pits", () => {
+    const store = createTrackGapsState();
+    const field = fieldWith(BEHIND, (t) => (isIn(t) ? TrkLoc.AproachingPits : undefined));
+
+    run(
+      store,
+      field,
+      0,
+      31,
+      pitRoad(BEHIND, (t) => t >= 31),
+    );
+
+    expect(store.traces[BEHIND]).toBeUndefined();
+    expect(behind(store)?.carIdx).toBe(AHEAD);
+    expect(ahead(store)?.gapSeconds).toBeCloseTo(GAP_AHEAD, 6);
+  });
+
+  it("blanks both rows on the tick the player's own entry is confirmed", () => {
+    const store = createTrackGapsState();
+    const field = fieldWith(PLAYER, (t) => (isIn(t) ? TrkLoc.AproachingPits : undefined));
+    const opts = pitRoad(PLAYER, (t) => t >= 31);
+
+    run(store, field, 0, 30.75, opts);
+    expectBothRows(store);
+
+    run(store, field, 31, 31, opts);
+    expect(ahead(store)).toBeNull();
+    expect(behind(store)).toBeNull();
+    expect(store.traces[PLAYER]).toBeUndefined();
+  });
+
+  it("starts a car afresh on the track after the pits, not on the way out", () => {
+    const store = createTrackGapsState();
+    // Out of its stall at 35 s, on the exit road until 37 s with the pit-road flag already down.
+    const field = fieldWith(AHEAD, (t) =>
+      t <= 30 || t >= 37 ? undefined : t < 35 ? TrkLoc.InPitStall : TrkLoc.AproachingPits,
+    );
+
+    run(store, field, 0, 36.75);
+    expect(store.traces[AHEAD]).toBeUndefined();
+    expect(ahead(store)?.carIdx).toBe(BEHIND);
+
+    run(store, field, 37, 37);
+    expect(store.traces[AHEAD]).toHaveLength(1);
+    expect(ahead(store)).toEqual({ carIdx: AHEAD, gapSeconds: null, lapDelta: 0, trend: null });
+  });
+
+  it("holds the row through a one-tick blink out of the world inside the zone", () => {
+    const store = createTrackGapsState();
+    const steadyField = fieldWith(AHEAD, (t) => (t > 30 && t < 32 ? TrkLoc.AproachingPits : undefined));
+    const field = steadyField.map((car, i): CarFn => (i === AHEAD ? (t) => (t === 30.75 ? null : car(t)) : car));
+
+    run(store, field, 0, 30);
+
+    for (let t = 30.25; t <= 34; t += DT) {
+      run(store, field, t, t);
+      expectBothRows(store);
+    }
+  });
+
+  it("blanks both rows for a tick without pit places, records nothing on it and keeps the traces", () => {
+    const store = createTrackGapsState();
+    // In the zone on the bad tick: the raw surface must not stand in for the tracker.
+    const field = fieldWith(AHEAD, (t) => (t > 30 && t < 32 ? TrkLoc.AproachingPits : undefined));
+
+    run(store, field, 0, 30.5);
+    const traces = structuredClone(store.traces);
+
+    run(store, field, 30.75, 30.75, { withoutPitPlaces: () => true });
+    expect(ahead(store)).toBeNull();
+    expect(behind(store)).toBeNull();
+    expect(store.traces).toEqual(traces);
+
+    run(store, field, 31, 31);
+    expectBothRows(store);
   });
 });

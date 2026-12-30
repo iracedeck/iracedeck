@@ -252,7 +252,8 @@ export type TrackGapSideState = {
  * car was last seen arriving on the road, folded across the start/finish
  * line — not on `CarIdxLapCompleted`, so a car's lap count (including the
  * `-1` before its first crossing) never matters. A car's odometer, its last
- * distance and its trace are cleared on any tick it is on pit road, and once
+ * distance and its trace are cleared on any tick it is in the pits (by the
+ * pit-place tracker, so not while it only clips the approach zone), and once
  * an absence from the world outlasts a short grace (a one-tick blink keeps
  * them), so no sample bridges a pit visit or a real absence.
  */

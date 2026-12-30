@@ -835,6 +835,38 @@ describe("decision 3: a value that throws takes its last value this session", ()
     expect(argsOf("diffOpponentPit")?.[1]).toBeNull();
   });
 
+  it("hands diffTrackGaps the tick's pit-place view, and neither it nor stepRoadCars a reading when the tracker throws (#2079)", () => {
+    const field = (t: number): TelemetryData =>
+      telemetry({
+        SessionTime: t,
+        CarIdxLapCompleted: [3, 3],
+        CarIdxLapDistPct: [0.5, 0.6],
+        CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack],
+      } as Partial<TelemetryData>);
+
+    start(
+      {},
+      {
+        ...raceSessionInfo(),
+        SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Practice" }] },
+      },
+    );
+    runTick(field(1)); // the tracker's seed tick: no view
+    expect(argsOf("diffTrackGaps")?.[7]).toBeNull();
+
+    runTick(field(2));
+    expect(argsOf("diffTrackGaps")?.[7]).toMatchObject({ current: ["circuit", "circuit"] });
+    expect(argsOf("diffTrackGaps")?.[7]).toBe(argsOf("diffOpponentPit")?.[1]);
+    expect(argsOf("stepRoadCars")?.[1]).toMatchObject({ sessionTime: 2 });
+
+    // The store stands still on this tick, so its traces are no reading of it.
+    harness.control.throwing.set("stepCarPitPlaces", TRANSLATOR_ID);
+    runTick(field(3));
+
+    expect(argsOf("diffTrackGaps")?.[7]).toBeNull();
+    expect(argsOf("stepRoadCars")?.[1]).toBeNull();
+  });
+
   it("hands diffOvertakes the hold diffPitStopPosition returned, and false when it threw (#1756)", () => {
     const heldOf = (): unknown => (argsOf("diffOvertakes")?.[10] as { heldForPitStop: unknown }).heldForPitStop;
 
