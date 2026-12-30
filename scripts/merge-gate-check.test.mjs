@@ -99,7 +99,7 @@ describe("checkHead", () => {
     const gate = {
       replayRebase: () => ({ ok: true, followUp: 1 }),
       fixSize: () => ({ ok: true, lines: 3, binary: [], conflicted: [] }),
-      fixEvidence: (_repo, _head, context) => (context === "Fix judge" ? "simple in #7: x" : "0 findings in #7: x"),
+      fixEvidence: (_repo, _number, _head, context) => (context === "Fix judge" ? "simple: x" : "0 findings: x"),
     };
     const files = { ...CODE, files: ["packages/logger/src/index.ts"] };
     const [[, passed]] = (await judge({ pr, files, gate })).posts;
