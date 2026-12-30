@@ -195,17 +195,23 @@ describe("the pit entry called by the player's pace, through handleTick (issue #
     }
   }
 
-  /** The player from before the stretch to `untilM`; staying in the zone when `pits`. */
+  /** The player from before the stretch to `untilM`, in the zone between `fromM` and `toM`, or from there on when `pits`. */
   function drive(
     speed: (metres: number) => number,
-    { untilM = 450, pits = false, more = {} }: { untilM?: number; pits?: boolean; more?: Partial<TelemetryData> } = {},
+    {
+      untilM = 560,
+      pits = false,
+      fromM = 0,
+      toM = CLIP_M,
+      more = {},
+    }: { untilM?: number; pits?: boolean; fromM?: number; toM?: number; more?: Partial<TelemetryData> } = {},
   ): void {
     // The rest of the lap.
     seconds += 90;
     vi.advanceTimersByTime(90_000);
 
     for (let metres = -200; metres < untilM; metres += speed(metres) * TICK_S) {
-      const inZone = metres >= 0 && (pits || metres < CLIP_M);
+      const inZone = metres >= fromM && (pits || metres < toM);
 
       tick({ metres, mps: speed(metres), surface: inZone ? TrkLoc.AproachingPits : TrkLoc.OnTrack }, null, more);
     }
@@ -275,6 +281,48 @@ describe("the pit entry called by the player's pace, through handleTick (issue #
     drive(braking, { untilM: 90, pits: true });
     expect(calledAt).toHaveLength(1);
     expect(calledAt[0]).toBeLessThan(5);
+  });
+
+  describe("a racing line that stays in the zone for over 100 m (issue #2227)", () => {
+    /** Oran Park South, 30 December 2026: how far before the pit-road line Niklas entered the zone, by lap, but for his stop. */
+    const ENTERED_M = [82, 82, 82, 138, 144, 141, 136, 141];
+    /** The pit-road line, from the late edge of the zone; the racing line leaves the zone just before it. */
+    const LINE_M = 82;
+    const line = (enteredM: number) => ({ fromM: LINE_M - enteredM, toM: LINE_M - 6 });
+
+    it("is silent on every lap once the track is known, and calls the stop while he brakes for it", () => {
+      rivalsClipTheZone();
+
+      for (const enteredM of ENTERED_M) drive(usual, line(enteredM));
+
+      expect(calledAt).toEqual([]);
+
+      drive(braking, { fromM: LINE_M - 110, pits: true, untilM: LINE_M });
+      expect(calledAt).toHaveLength(1);
+      expect(calledAt[0]).toBeLessThan(15);
+    });
+
+    it("teaches the track from the first lap, which is called at the zone's edge as at any new track", () => {
+      drive(usual, line(141));
+      drive(usual, line(141));
+      drive(usual, line(141));
+
+      expect(calledAt).toHaveLength(1);
+      expect(calledAt[0]).toBeLessThan(LINE_M - 141 + 5);
+    });
+
+    it("calls a stop that begins further than 100 m into the zone while he brakes, not at the line", () => {
+      const late = (metres: number): number => (metres < 130 ? 50 : Math.max(20, 50 - (metres - 130) * 0.4));
+
+      rivalsClipTheZone();
+      drive(usual, { toM: 190 });
+      drive(usual, { toM: 190 });
+      drive(late, { pits: true, untilM: 195 });
+
+      expect(calledAt).toHaveLength(1);
+      expect(calledAt[0]).toBeGreaterThan(130);
+      expect(calledAt[0]).toBeLessThan(150);
+    });
   });
 
   describe("what is remembered per track (issue #2067)", () => {

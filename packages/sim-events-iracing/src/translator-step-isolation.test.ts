@@ -103,7 +103,7 @@ vi.mock("./diff/flags.js", async (io) => harness.spy(await io(), { diffFlags: 3 
 vi.mock("./diff/laps.js", async (io) => harness.spy(await io(), { diffLaps: 6 }));
 vi.mock("./diff/limiter.js", async (io) => harness.spy(await io(), { diffLimiter: 4 }));
 vi.mock("./diff/pit-lane.js", async (io) => harness.spy(await io(), { diffPitLane: 2 }));
-vi.mock("./diff/pit-approach.js", async (io) => harness.spy(await io(), { diffPitApproach: 6 }));
+vi.mock("./diff/pit-approach.js", async (io) => harness.spy(await io(), { diffPitApproach: 7 }));
 vi.mock("./diff/pace-laps.js", async (io) => harness.spy(await io(), { diffPaceLaps: 3 }));
 vi.mock("./diff/pace-cars.js", async (io) =>
   harness.spy(await io(), { resolvePaceCarIdx: null, resolvePaceCars: null }),

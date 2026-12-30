@@ -37,8 +37,24 @@ import { pitLaneSignedDeltaPct } from "./pit-lane-landmarks.js";
 /** How far before the start of the zone the stretch begins: a car already braking there is judged on its first tick in the zone. */
 export const PIT_ENTRY_RUN_UP_M = 150;
 
-/** How far into the zone the stretch goes. Beyond it the distance driven confirms an entry anyway. */
-export const PIT_ENTRY_ZONE_M = 100;
+/**
+ * How far past the learned start of the zone the stretch goes. Enough to reach
+ * the pit-road line where the racing line runs through a long zone: up to 147 m
+ * at Oran Park South (30 December 2026, #2227).
+ */
+export const PIT_ENTRY_ZONE_M = 200;
+
+/**
+ * How far a car drives in the zone before the distance alone confirms its
+ * entry, in metres, the same for the player and every other car (#1728). It
+ * gives most of a long approach back (443 m at Bathurst, 502 m at Misano); on
+ * the short ones the pit-road line comes first.
+ *
+ * A known limit: a sim may paint the zone past some pit exits too, and a car
+ * that drives on in it for this far is taken for a pitting one. One car did at
+ * Spa: some 500 m beyond the blend line, without pitting.
+ */
+export const PIT_ENTRY_CONFIRM_M = 100;
 
 /** The distance between two marks of the stretch. */
 export const PIT_ENTRY_MARK_M = 5;
@@ -80,8 +96,15 @@ export const PIT_ENTRY_SPEED_LOSS_MPS = 3;
 /** How far below the usual speed a car enters the zone by mistake rather than on the racing line, as a fraction. */
 export const PIT_ENTRY_SLOW_FRACTION = 0.1;
 
-/** How far the learned start of the zone may move before the passes start over. */
-export const PIT_ENTRY_START_TOLERANCE_M = 5;
+/**
+ * How far the learned start of the zone may move before the stretch is laid
+ * out again and the passes start over. The speeds are kept by position on the
+ * lap, so a start that moves makes none of them wrong; the stretch only has to
+ * go on covering the zone. At Oran Park South cars enter the zone up to 65 m
+ * apart, by their line through the corner, and the learned start moves with
+ * them (#2227).
+ */
+export const PIT_ENTRY_START_TOLERANCE_M = 100;
 
 /** The longest gap between two ticks a speed is interpolated across, in seconds: a longer one is a break in the drive. */
 const MAX_TICK_GAP_S = 1;
@@ -102,7 +125,7 @@ export type PitEntryPaceReading = {
   timeS: number | null;
   /** The track length in metres; `null` when unknown. */
   trackLengthM: number | null;
-  /** The learned start of the zone under this track length, as a lap fraction; `null` when not published. */
+  /** The learned start of the zone under this track length, as a lap fraction; `null` when not published: the last one then stands. */
   zoneStartPct: number | null;
   /** Whether the car is on the racing surface, the zone and the ground beside the track excluded. */
   onTrack: boolean;
@@ -139,6 +162,16 @@ export type PitEntrySigns = {
 
 /** No sign counts: the entry waits for its confirmation. */
 export const NO_PIT_ENTRY_SIGNS: PitEntrySigns = Object.freeze({ atZoneEdge: false, slowing: false });
+
+/**
+ * How far a car must drive in the zone before that confirms its entry; `null`
+ * where no distance does, since the racing line runs through the zone (#2227).
+ * At Oran Park South it stays in it for up to some 135 m of the 140 m to the
+ * pit-road line, so no number tells a clip from a stop.
+ */
+export function pitEntryConfirmDistanceM(zoneClipped: boolean): number | null {
+  return zoneClipped ? null : PIT_ENTRY_CONFIRM_M;
+}
 
 /** How the car's speed on entering the zone compared with the usual one there. */
 export type PitZoneEntryPace = "usual" | "slow" | "unknown";
@@ -263,7 +296,10 @@ export function stepPitEntryPace(memory: PitEntryPace, reading: PitEntryPaceRead
 
 /** Follow the car along the stretch; whether it is slowing for the pits on this tick. */
 function stepSpeeds(memory: PitEntryPace, reading: PitEntryPaceReading): boolean {
-  const { pct, speedMps, timeS, trackLengthM, zoneStartPct } = reading;
+  const { pct, speedMps, timeS, trackLengthM } = reading;
+  // Cars entering the zone at several places can leave no start published for a while: the last one stands.
+  const laidOut = memory.stretch?.trackLengthM === trackLengthM ? memory.stretch.zoneStartPct : null;
+  const zoneStartPct = reading.zoneStartPct ?? laidOut;
 
   if (timeS !== null) {
     // Said later than now: the sim's clock started over.

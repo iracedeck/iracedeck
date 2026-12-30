@@ -29,8 +29,10 @@
  * 3. **The stall confirms it**: the backstop for a remote car that blinked out
  *    of the world across the line. The player's reader never gets here with
  *    one: its flag turns true first, and a box without it is a placement.
- * 4. **{@link PIT_APPROACH_CONFIRM_M} along the lap confirms it**, still in the
- *    zone. Without a track length or a readable position this clause is off.
+ * 4. **The distance driven along the lap confirms it**, still in the zone: how
+ *    far is track-data's to say (`pitEntryConfirmDistanceM`), and none does
+ *    where the racing line is known to run through the zone (#2227). Without a
+ *    track length or a readable position this clause is off too.
  * 5. **The racing surface, or a surface that cannot be read, closes it**: the
  *    clip.
  *
@@ -43,30 +45,14 @@
  * reader closes on the first one instead.
  *
  * Decision record:
- * `docs/superpowers/specs/2026-11-21-issue-1728-pit-entry-on-racing-line.md`.
+ * `docs/superpowers/specs/2026-11-21-issue-1728-pit-entry-on-racing-line.md`, and
+ * `2026-12-30-issue-2227-long-clip-of-the-pit-entry.md` for the distance.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { pitLaneSignedDeltaPct } from "@iracedeck/track-data";
 
 import type { PitApproachEpisode, PitApproachPosition } from "../state.js";
 import { elapsedSeconds, PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS } from "./pit-lane-landmarks.js";
-
-/**
- * How far along the lap a car drives inside the approach zone before the
- * distance alone confirms its entry, in metres, the same for the player and
- * every other car (spec decision 4). Chosen to outlast a clip, some tens of
- * metres, and to leave most of a long approach still ahead (443 m at Bathurst,
- * 502 m at Misano); on the short ones, 39 to 89 m, the pit-road line comes
- * first. So it does at Oran Park (82 m), where a recorded race has clips of 12
- * to 78 m: no clip there can reach this. No clip on a long approach is recorded
- * yet; one longer than half of this would call for a longer distance.
- *
- * A known limit: iRacing paints the zone past some pit exits too, and a car
- * that drives on in it for this far is taken for a pitting one. One car did in
- * the Spa capture (`__fixtures__/pit-lane-landmarks-spa-20261109.json`, car
- * 14): some 500 m beyond the blend line, without pitting.
- */
-export const PIT_APPROACH_CONFIRM_M = 100;
 
 /**
  * How much further than the plausible speed allows a car may move between two
@@ -108,12 +94,18 @@ export type PitApproachReading = {
   readonly sessionTick: number;
   /** The track length in metres, `null` when unknown. */
   readonly trackLengthM: number | null;
+  /** The distance in the zone that confirms an entry, in metres; `null` when none does (`pitEntryConfirmDistanceM`). */
+  readonly confirmDistanceM: number | null;
 };
 
 /** What a tick made of an open episode: still open, a pit entry, or over without one. */
 export type PitApproachStep =
   | { readonly outcome: "open"; readonly episode: PitApproachEpisode }
-  | { readonly outcome: "confirmed" }
+  | {
+      readonly outcome: "confirmed";
+      /** By the distance alone: a car that comes back onto the track from here was clipping the zone after all (#2227). */
+      readonly byDistance?: true;
+    }
   | {
       readonly outcome: "closed";
       /** The car was moved here, not driven: no clip. */
@@ -121,6 +113,7 @@ export type PitApproachStep =
     };
 
 const CONFIRMED: PitApproachStep = Object.freeze({ outcome: "confirmed" });
+const CONFIRMED_BY_DISTANCE: PitApproachStep = Object.freeze({ outcome: "confirmed", byDistance: true });
 const CLOSED: PitApproachStep = Object.freeze({ outcome: "closed" });
 const PLACED: PitApproachStep = Object.freeze({ outcome: "closed", placed: true });
 
@@ -186,7 +179,7 @@ export function openPitApproachEpisode(reading: PitApproachReading): PitApproach
  * the order they are asked). Pure: the caller keeps the episode it returns.
  */
 export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: PitApproachReading): PitApproachStep {
-  const { surface, onPitRoad, pct, sessionTime, sessionTick, trackLengthM } = reading;
+  const { surface, onPitRoad, pct, sessionTime, sessionTick, trackLengthM, confirmDistanceM } = reading;
 
   // Placed rather than driven here: closed, or started again where it is.
   const placed = (): PitApproachStep =>
@@ -237,8 +230,8 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
   // judged from the last one that could.
   if (driven === null) return { outcome: "open", episode: { ...episode, present: seen, seen, away: false } };
 
-  if (pitLaneSignedDeltaPct(episode.startPct, pct) * trackLengthM >= PIT_APPROACH_CONFIRM_M) {
-    return CONFIRMED;
+  if (confirmDistanceM !== null && pitLaneSignedDeltaPct(episode.startPct, pct) * trackLengthM >= confirmDistanceM) {
+    return CONFIRMED_BY_DISTANCE;
   }
 
   return {

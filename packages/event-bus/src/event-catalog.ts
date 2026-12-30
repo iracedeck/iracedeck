@@ -1276,8 +1276,8 @@ export type SimEventMap = {
   "pitBox.countdown": SimEvent<"pitBox.countdown", { mark: PitBoxMark }>;
   /**
    * Another driver is entering the pits (issue #622), published once the entry
-   * is confirmed (issue #1728): at the pit-road line, or further into a long
-   * approach zone, never for a car whose racing line only clips that zone.
+   * is confirmed (issue #1728): at the pit-road line, or 100 m into a
+   * longer approach zone the racing line isn't known to run through (#2227), never for a car whose racing line only clips that zone.
    * Announced for the leader plus same-lap cars within ±2 effective positions
    * of the player (class space in multi-class, #588), but never for a car the
    * player passed in the seconds before, as it slowed for the pits. `position`

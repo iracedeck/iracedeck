@@ -61,6 +61,7 @@ export {
   PIT_ENTRY_MIN_PASSES,
   PIT_ENTRY_PASSES,
   PIT_ENTRY_REJOIN_S,
+  PIT_ENTRY_CONFIRM_M,
   PIT_ENTRY_RUN_UP_M,
   PIT_ENTRY_SETTLE_S,
   PIT_ENTRY_SLOW_FRACTION,
@@ -71,6 +72,7 @@ export {
   type PitEntryPace,
   type PitEntryPaceReading,
   type PitEntrySigns,
+  pitEntryConfirmDistanceM,
   type PitZoneEntryPace,
   stepPitEntryPace,
 } from "./pit-entry-pace.js";

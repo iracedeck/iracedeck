@@ -66,6 +66,7 @@ const HANDS_BACK = [
   "pit-approach-entry",
   "pit-entry-pace-entry",
   "pit-entry-pace-normal",
+  "pit-entry-pace-long-clip",
   "pit-entry-pace-traffic",
   "pit-entry-pace-slow-exit",
   "pit-entry-known-track",
