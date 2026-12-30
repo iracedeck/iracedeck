@@ -85,9 +85,10 @@ export async function fixEvidence(argv, deps) {
     // Again, for a run beside this one that posted since the first time.
     const unstruck = strikeOut(context, 1);
     if (unstruck) return unstruck;
-    if (deps.recorded(pr.number, head, context)?.[0]?.id !== JSON.parse(posted.out).id)
+    const newest = deps.recorded(pr.number, head, context)?.[0];
+    if (!newest || newest.edited || newest.id !== JSON.parse(posted.out).id)
       return stop(
-        "The comment is posted, but the merge gate does not go by it: its author may not push here, another run posted a newer one, or it could not be read back.",
+        "The comment is posted, but the merge gate does not go by it: its author may not push here, it was edited, another run posted a newer one, or it could not be read back.",
       );
     deps.log(`Recorded of ${head}: ${said}.`);
     return code;

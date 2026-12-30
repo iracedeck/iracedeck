@@ -101,7 +101,7 @@ async function record({
       const others = (body) => (body ? [posting(body, comments.length)] : []);
       if (posted.ok) {
         comments.push(...others(beside.before));
-        comments.push(posting(body, id));
+        comments.push({ ...posting(body, id), ...beside.own });
         comments.push(...others(beside.after));
       }
       return { out: JSON.stringify({ id }), err: "refused", ...posted };
@@ -222,5 +222,6 @@ describe("fixEvidence", () => {
 
   it("does not report a result the gate will pass over", async () => {
     expect(await record({ permission: "read" })).toMatchObject({ code: 2, ranges: [expect.anything()] });
+    expect(await record({ beside: { own: { updated_at: "later" } } })).toMatchObject({ code: 2 });
   });
 });
