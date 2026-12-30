@@ -227,7 +227,7 @@ A role keeps its button in later versions of the mapping, so what you have bound
 | Info Panel: Tire Info | 2 | 19 | 147 | `BlackBoxF6` |
 | Info Panel: Pit Stop Adjustments | 2 | 20 | 148 | `BlackBoxF7` |
 | Info Panel: In-Car Adjustments | 2 | 21 | 149 | `BlackBoxF8` |
-| Info Panel: Mirror Adjustments | 2 | 22 | 150 | `BlackBoxF9` |
+| Info Panel: Quick Access | 2 | 22 | 150 | `BlackBoxF9` |
 | Info Panel: Radio | 2 | 23 | 151 | `BlackBoxF10` |
 | Info Panel: Weather | 2 | 24 | 152 | `BlackBoxF11` |
 | Info Panel: Page 12 | 2 | 25 | 153 | `BlackBoxF12` |
@@ -392,6 +392,8 @@ A role keeps its button in later versions of the mapping, so what you have bound
 | Camera: Open Editor | 3 | 25 | 281 | `CamToggleCamTool` |
 
 ## Camera editor
+
+iRacing counts some of these the other way round from iRaceDeck. **Latitude +**, **Yaw +** and **Pitch +** in iRaceDeck are the roles *Move Right*, *Look Right* and *Look Up*, and **FOV Zoom +** is *Zoom In*.
 
 | Role | Controller | Button | SimHub slot | iRacing control |
 |---|---|---|---|---|
