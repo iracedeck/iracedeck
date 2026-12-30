@@ -59,5 +59,7 @@ describe("stepPlayerCrossing (issue #2122)", () => {
   it("takes a first reading as no crossing", () => {
     // Connected on lap 5: the next crossing is judged on its own.
     expect(run([5.4, 5, false], [5.999, 5, true], [6.0005, 5, true], [6.001, 6, true])).toBe(true);
+    // Connected between a crossing and its count: the count's own tick is judged.
+    expect(run([5.4, 4, false], [5.5, 4, true], [5.6, 5, true])).toBe(true);
   });
 });

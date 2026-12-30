@@ -42,7 +42,7 @@ type DiffLapsArgs = Parameters<typeof runDiffLaps>;
 
 /**
  * `diffLaps` with the fastest-lap judge defaulted, so the tests that predate it read as they did, and the
- * crossing step run ahead of it as the translator does (#2122), without a line reading: the count is the crossing.
+ * crossing step run ahead of it as the translator does (#2122), without a line reading unless the test hands one: the count is the crossing.
  */
 function diffLaps(
   state: DiffLapsArgs[0],
@@ -54,8 +54,9 @@ function diffLaps(
   emit: DiffLapsArgs[6],
   judge: FastestLapJudge = NEVER_A_RECORD,
   checkeredTakenLap: number | null = null,
+  progress: number | null = null,
 ): void {
-  const crossedUnderCheckered = stepPlayerCrossing(state.playerCrossing, telemetry, null);
+  const crossedUnderCheckered = stepPlayerCrossing(state.playerCrossing, telemetry, progress);
 
   runDiffLaps(
     state,
@@ -114,6 +115,27 @@ function synced(position: number = 0, classPosition1Indexed: number = position):
 const NOW = 1_000_000;
 
 describe("tookChequeredAt (issue #1380)", () => {
+  it.each([
+    { flagAt: "the crossing", checkered: [false, true, true], under: false },
+    { flagAt: "the tick before the crossing", checkered: [true, true, true], under: true },
+  ])("records a crossing whose count steps a tick late, the flag out on $flagAt (#2122)", ({ checkered, under }) => {
+    const state = createInitialState();
+    const { emit } = collect();
+    const ticks = [
+      { progress: 4.999, lap: 4 },
+      { progress: 5.0005, lap: 4 },
+      { progress: 5.001, lap: 5 },
+    ];
+
+    ticks.forEach(({ progress, lap }, i) => {
+      const telemetry = tick({ LapCompleted: lap, SessionFlags: checkered[i] ? Flags.Checkered : 0 });
+
+      diffLaps(state, telemetry, "race", false, synced(), NOW + i, emit, NEVER_A_RECORD, null, progress);
+    });
+
+    expect(state.lapCrossing).toMatchObject({ lap: 5, underCheckered: under });
+  });
+
   it("reads a crossing made with the flag already flying, for that lap only", () => {
     const state = createInitialState();
 
