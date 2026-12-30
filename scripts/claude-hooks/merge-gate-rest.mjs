@@ -207,7 +207,8 @@ const version = (comment) =>
  * the PR (#2237), each `{ id, url }` with the {@link version} as `id`, or
  * `undefined` where they could not be read. Resolved threads too, since we resolve a thread before CodeRabbit
  * answers. A reply that settles the finding is left out, and an answer counts
- * only from someone who may push, as anyone may comment. A bot's is passed
+ * only from someone who may push, as anyone may comment, and only as a new
+ * comment: an edit of an older answer can be a typo. A bot's is passed
  * over, since GitHub gives no permission of one.
  */
 export function openReplies(read, repo, number) {
