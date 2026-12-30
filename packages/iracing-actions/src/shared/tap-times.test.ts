@@ -19,7 +19,7 @@ describe("tapTimes", () => {
 
     void tapTimes(2, () => new Promise<void>((resolve) => land.push(resolve))).then(isDone);
     land[0]();
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     expect(isDone).not.toHaveBeenCalled();
 
     land[1]();

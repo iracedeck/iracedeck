@@ -267,6 +267,47 @@ describe("trackOrderMode", () => {
         await vi.advanceTimersByTimeAsync(0);
         expect(taps()).toHaveLength(2);
       });
+
+      /** A turn of three waiting behind a jump that `settle` ends. */
+      function parkedTurn() {
+        const stepped = steppedIo();
+        const { io } = stepped;
+        let landJump!: (outcome: ReplaySettledOutcome) => void;
+
+        io.waitForJumpsToSettle.mockReturnValue(new Promise<ReplaySettledOutcome>((resolve) => (landJump = resolve)));
+        io.isJumpUnderWay.mockReturnValue(true);
+        void trackOrderMode.rotate(3, dial, io);
+        expect(isCameraSwitchWaiting()).toBe(true);
+
+        const settle = async (): Promise<void> => {
+          io.isJumpUnderWay.mockReturnValue(false);
+          landJump("settled");
+          await vi.advanceTimersByTimeAsync(0);
+        };
+
+        return { ...stepped, settle };
+      }
+
+      it("sends no step that waited behind a jump while the chat was opened", async () => {
+        const { settle, taps } = parkedTurn();
+
+        await waitForQueuedKeys();
+        await settle();
+
+        expect(taps()).toEqual([]);
+      });
+
+      it("a turn after the chat was opened starts afresh, not on the steps that waited", async () => {
+        const { io, land, settle, taps } = parkedTurn();
+
+        await waitForQueuedKeys();
+        void trackOrderMode.rotate(-1, dial, io);
+        await settle();
+
+        for (let i = 0; i < 3; i++) await land();
+
+        expect(taps()).toEqual(["previous"]);
+      });
     });
 
     it("interrupts a camera walk before it taps, and sends no replay command (#1428 / #1435)", async () => {
