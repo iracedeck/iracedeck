@@ -134,37 +134,42 @@ function newestStatus(read, repo, head, context) {
 const WRITERS = new Set(["admin", "write"]);
 
 /**
- * What the newest `context` evidence at `head` in the PR's comments says
- * (#2213), as `scripts/fix-evidence.mjs` wrote it: `null` where there is none
- * or it was edited since, `undefined` where it could not be read. Comments and
- * not commit statuses, since a cloud thread may write only the first (#2220).
- *
- * An edited later comment is a no too, since it can have been a worse result,
- * whatever it says now. A deleted one leaves no trace GitHub would tell of.
- * Anyone may comment on a public repository, so what someone who may not push to
- * it wrote is passed over. Asked of the permission rather than
- * `author_association`, which can hide a private membership of the organization.
+ * The PR's comments that `scripts/fix-evidence.mjs` wrote as `context` evidence
+ * at `head` (#2213), newest first, each `{ id, said, edited }`, or `undefined`
+ * where they could not be read. Comments and not commit statuses, since a cloud
+ * thread may write only the first (#2220). Anyone may comment on a public
+ * repository, so one by someone who may not push to it is left out. Asked of the
+ * permission rather than `author_association`, which can hide a private
+ * membership of the organization.
+ */
+export function evidenceComments(read, repo, number, head, context) {
+  const comments = allPages(read, `repos/${repo}/issues/${number}/comments`);
+  if (!comments) return undefined;
+  const found = comments.flatMap(({ id, user, body, created_at, updated_at }) => {
+    const evidence = readEvidence(body);
+    if (evidence?.context !== context || evidence.head !== head || !user?.login) return [];
+    return [{ id, said: evidence.said, edited: created_at !== updated_at, login: user.login }];
+  });
+  const mayPush = new Map();
+  for (const { login } of found) {
+    if (mayPush.has(login)) continue;
+    const permission = read(`repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`)?.permission;
+    if (!permission) return undefined;
+    mayPush.set(login, WRITERS.has(permission));
+  }
+  // GitHub lists them oldest first.
+  return found.filter(({ login }) => mayPush.get(login)).toReversed();
+}
+
+/**
+ * What the newest of the {@link evidenceComments} says: `null` where there is
+ * none or it was edited since, `undefined` where they could not be read. A
+ * deleted one leaves no trace, but the script strikes out the older ones before
+ * it records another, so none of them counts in its place.
  */
 export function fixEvidence(read, repo, number, head, context) {
-  const permissions = new Map();
-  const permissionOf = (login) => {
-    if (!permissions.has(login))
-      permissions.set(login, read(`repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`)?.permission);
-    return permissions.get(login);
-  };
-  // GitHub lists them oldest first.
-  const comments = allPages(read, `repos/${repo}/issues/${number}/comments`);
-  for (const comment of comments?.toReversed() ?? []) {
-    const edited = comment.created_at !== comment.updated_at;
-    const evidence = readEvidence(comment.body);
-    if (!edited && !(evidence?.context === context && evidence.head === head)) continue;
-    // CodeRabbit edits its own comments all the time, and no app records evidence.
-    if (!comment.user?.login || comment.user.type === "Bot") continue;
-    const permission = permissionOf(comment.user.login);
-    if (!permission) return undefined;
-    if (WRITERS.has(permission)) return edited ? null : evidence.said;
-  }
-  return comments && null;
+  const comments = evidenceComments(read, repo, number, head, context);
+  return comments && (comments[0] && !comments[0].edited ? comments[0].said : null);
 }
 
 /**

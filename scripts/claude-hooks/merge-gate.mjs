@@ -112,7 +112,7 @@ const newestReview = (reviews) => reviews.reduce((a, b) => ((b.submittedAt ?? ""
 export const MERGE_GATE_CHECK = "Merge gate";
 export const MERGE_GATE_JOB = "Judge the review";
 export const MERGE_GATE_SIGNAL = "Signal the merge gate";
-/** What `scripts/fix-evidence.mjs` records a run of the CodeRabbit CLI as, in a comment on the PR (#2213, #2220). */
+/** What `scripts/fix-evidence.mjs` records a run of the CodeRabbit CLI as, in a comment on the PR (#2213, #2220). A copy from before #2220 posts a commit status of the name. */
 export const LOCAL_REVIEW = "CodeRabbit CLI";
 /** What it records the fix judge's answer as. */
 export const FIX_JUDGE = "Fix judge";
@@ -131,7 +131,7 @@ const WANTED = { [LOCAL_REVIEW]: "0 findings", [FIX_JUDGE]: "simple" };
  * An `@` in it would mention someone, and `@coderabbitai review` spend a review.
  */
 export const evidenceComment = (context, head, said) =>
-  `\`${context}\` at ${head}: ${said.replace(/[\p{Cc}\p{Zl}\p{Zp}@]+/gu, " ").trim()}\n\nRecorded by \`scripts/fix-evidence.mjs\` for the merge gate, which does not count it once it is edited. Do not delete it either.`;
+  `\`${context}\` at ${head}: ${said.replace(/[\p{Cc}\p{Zl}\p{Zp}@]+/gu, " ").trim()}\n\nRecorded by \`scripts/fix-evidence.mjs\` for the merge gate, which does not count it once it is edited.`;
 /**
  * What an {@link evidenceComment} records, `{ context, head, said }`, or `undefined` for any other comment, one
  * that only starts with a copied first line included. GitHub or a tool may add lines below it.
@@ -144,7 +144,7 @@ export function readEvidence(body) {
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
 /** What this gate never waits for, nor takes for a check that ran: it judges the same itself, and a job that failed once stays red beside a later pass. */
-const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL]);
+const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL, LOCAL_REVIEW, FIX_JUDGE]);
 
 /** The `run-name` `ci-test.yml` gives its run of a pull request, by which {@link untestedSync} knows it. */
 export const testRunName = (number, base, tip) => `Tests of #${number} into ${base} at ${tip}`;
@@ -693,15 +693,17 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
     const said = ctx.fixEvidence?.(repoOfUrl(pr.url), pr.number, head, context, dir);
     if (said === undefined) return `the PR's \`${context}\` comment could not be read`;
     if (said === null)
-      return `the PR has no \`${context}\` comment for the head that counts, as none does once it or a later comment is edited: ${how}, then ask \`@coderabbitai approve\` again`;
+      return `the PR has no unedited \`${context}\` comment for the head: ${how}, then ask \`@coderabbitai approve\` again`;
     const wanted = WANTED[context];
     return said === wanted || said.startsWith(`${wanted}:`)
       ? null
       : `the \`${context}\` comment for the head says "${said}"`;
   };
   return (
-    lacks(LOCAL_REVIEW, `run \`node scripts/fix-evidence.mjs ${pr.number}\``) ??
-    lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix")
+    lacks(
+      LOCAL_REVIEW,
+      `run \`node scripts/fix-evidence.mjs ${pr.number}\`, \`master\`'s copy where the branch has one from before #2220`,
+    ) ?? lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix")
   );
 }
 

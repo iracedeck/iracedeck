@@ -15,9 +15,11 @@
  * run here, so a finding nobody fixed would be missing from the next result.
  *
  * Every finished run is recorded, with findings too. A run that did not finish
- * or missed a file records nothing. A comment and not a commit status, which a
- * cloud thread may not write (#2220). Anyone who can write to the repository can
- * forge either; it is there to stop a mistake.
+ * or missed a file records nothing. Either way the older results of its kind at
+ * this head are struck out first, so that none counts again should a newer one
+ * be deleted. A comment and not a commit status, which a cloud thread may not
+ * write (#2220). Anyone who can write to the repository can forge either; it is
+ * there to stop a mistake.
  *
  * Spec: `docs/superpowers/specs/2026-12-29-issue-2213-skip-second-review.md`.
  */
@@ -25,7 +27,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { gh, git, run } from "./claude-hooks/lib.mjs";
-import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { evidenceComments, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { coderabbitReviews, evidenceComment, FIX_JUDGE, LOCAL_REVIEW } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
@@ -67,10 +69,23 @@ export async function fixEvidence(argv, deps) {
   const pr = await deps.readPr(Number(number));
   if (pr?.state !== "OPEN") return stop(`PR #${number} could not be read, or is not open.`);
   const head = pr.headRefOid;
+  /** Strikes out the earlier `context` results of the head; why it could not, or `undefined`. */
+  const strikeOut = (context) => {
+    const old = deps.recorded(pr.number, head, context);
+    if (!old) return stop("The results recorded so far could not be read.");
+    for (const { id, said } of old)
+      if (!deps.edit(id, `~~\`${context}\` at ${head}: ${said}~~\n\nReplaced by a later run.`).ok)
+        return stop(`An earlier result, ${said}, could not be struck out.`);
+    return undefined;
+  };
   /** Posts what `context` `said` of the head as a comment and returns `code`. */
   const record = (context, said, code) => {
     const posted = deps.post(pr.number, evidenceComment(context, head, said));
     if (!posted.ok) return stop(`The result, ${said}, could not be recorded: ${(posted.err || posted.out).trim()}`);
+    if (!deps.recorded(pr.number, head, context)?.length)
+      return stop(
+        "The comment is posted, but the merge gate does not count it: its author may not push here, or it could not be read back.",
+      );
     deps.log(`Recorded of ${head}: ${said}.`);
     return code;
   };
@@ -82,6 +97,8 @@ export async function fixEvidence(argv, deps) {
   const atHead = () => deps.git(["rev-parse", "HEAD"]).out.trim() === head;
   if (!atHead()) return stop(`This tree is not at the head of PR #${pr.number}, ${head}: push or check it out first.`);
   if (lines(["status", "--porcelain", "-z"]).length) return stop("This tree has uncommitted changes.");
+  const unstruck = strikeOut(judging ? FIX_JUDGE : LOCAL_REVIEW);
+  if (unstruck) return unstruck;
   if (judging) return record(FIX_JUDGE, `${answer}: ${reason.trim()}`, answer === "simple" ? 0 : 1);
   const said = coderabbitReviews(pr.reviews).filter((r) => (r.body ?? "").trim());
   const reviewed = said.reduce((a, b) => ((b.submittedAt ?? "") >= (a?.submittedAt ?? "") ? b : a), undefined)?.commit
@@ -119,6 +136,11 @@ function realDeps() {
       console.log(res.out);
       return res;
     },
+    recorded: (...args) => evidenceComments(ghReader(cwd), HOME_REPO, ...args),
+    edit: (id, body) =>
+      gh(["api", "-X", "PATCH", `repos/${HOME_REPO}/issues/comments/${id}`, "--input", "-"], cwd, {
+        input: JSON.stringify({ body }),
+      }),
     post: (number, body) =>
       gh(["api", `repos/${HOME_REPO}/issues/${number}/comments`, "--input", "-"], cwd, {
         input: JSON.stringify({ body }),

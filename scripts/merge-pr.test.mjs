@@ -119,7 +119,7 @@ describe("merge-pr", () => {
   describe("the evidence for a small fix, in the PR's comments (#2220)", () => {
     const at = "2026-12-30T07:00:00Z";
     const cli = (said, { by = "niklam", context = "CodeRabbit CLI", head = HEAD, ...over } = {}) => ({
-      user: { login: by, type: "User" },
+      user: { login: by },
       body: `${evidenceComment(context, head, said)}\n\n---\n_a footer_`,
       created_at: at,
       updated_at: at,
@@ -148,17 +148,8 @@ describe("merge-pr", () => {
       expect(of([cli("3 findings: x"), outsider], { someone: { permission: "none" } })).toBe("3 findings: x");
     });
 
-    it("does not count once it or a later comment is edited, whatever that says now", () => {
-      const edited = { updated_at: "2026-12-30T08:00:00Z" };
-      const clean = cli("0 findings: x");
-      expect(of([clean, cli("0 findings: y", edited)])).toBeNull();
-      expect(of([clean, cli("", { ...edited, body: "obsolete" })])).toBeNull();
-      // An older one, a stranger's or a bot's edited one says nothing about it.
-      expect(of([cli("", { ...edited, body: "hello" }), clean])).toBe("0 findings: x");
-      const theirs = { ...edited, body: "hello", by: "someone" };
-      expect(of([clean, cli("", theirs)], { someone: { permission: "read" } })).toBe("0 findings: x");
-      const bot = { login: "coderabbitai[bot]", type: "Bot" };
-      expect(of([clean, cli("", { ...edited, body: "summary", user: bot })])).toBe("0 findings: x");
+    it("does not count once it is edited, and hides an older one", () => {
+      expect(of([cli("0 findings: x"), cli("0 findings: y", { updated_at: "2026-12-30T08:00:00Z" })])).toBeNull();
     });
 
     it("is of this head and this kind, and nothing else in the comments", () => {

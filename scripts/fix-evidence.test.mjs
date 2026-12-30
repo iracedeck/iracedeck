@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { evidenceComments, fixEvidence as readBack } from "./claude-hooks/merge-gate-rest.mjs";
 import { evidenceComment } from "./claude-hooks/merge-gate.mjs";
 import { fixEvidence, readRun } from "./fix-evidence.mjs";
 
@@ -46,6 +47,10 @@ describe("readRun", () => {
   ])("gives a reason for one that %s", (_, result) => expect(readRun(result, ["a.ts"]).reason).toBeTruthy());
 });
 
+/** A comment as GitHub lists it, and GitHub's answers over a list of them. */
+const posting = (body, id) => ({ id, body, user: { login: "niklam" }, created_at: "then", updated_at: "then" });
+const reader = (comments, permission) => (path) => (path.includes("/comments?") ? comments : { permission });
+
 /** Runs the script on a tree at the PR's head with `a.ts` in the fix; the options break one thing. */
 async function record({
   pr = {},
@@ -54,6 +59,9 @@ async function record({
   argv = ["7"],
   posted = { ok: true },
   moved = false,
+  comments = [],
+  edited = { ok: true },
+  permission = "admin",
 } = {}) {
   const posts = [];
   const ranges = [];
@@ -86,7 +94,16 @@ async function record({
             ? { ok: false, out: "", err: "no" }
             : { ok: true, out: answers[name], err: "" },
     review: (range) => (ranges.push(range), result),
-    post: (...args) => (posts.push(args), { out: "", err: "refused", ...posted }),
+    post: (number, body) => {
+      posts.push([number, body]);
+      if (posted.ok) comments.push(posting(body, comments.length));
+      return { out: "", err: "refused", ...posted };
+    },
+    recorded: (...args) => evidenceComments(reader(comments, permission), "o/r", ...args),
+    edit: (id, body) => {
+      if (edited.ok) Object.assign(comments[id], { body, updated_at: "later" });
+      return edited;
+    },
   });
   return { code, posts, ranges };
 }
@@ -154,5 +171,37 @@ describe("fixEvidence", () => {
     expect(await record({ result: { ok: false, out: "" } })).toMatchObject({ code: 2, posts: [] });
     expect(await record({ moved: true })).toMatchObject({ code: 2, posts: [] });
     expect(await record({ posted: { ok: false } })).toMatchObject({ code: 2 });
+  });
+
+  it("leaves no older result to count again when the newest is deleted (#2220)", async () => {
+    const older = [
+      evidenceComment("CodeRabbit CLI", HEAD, "0 findings: x"),
+      evidenceComment("Fix judge", HEAD, "simple: x"),
+      evidenceComment("CodeRabbit CLI", READ, "0 findings: x"),
+    ];
+    const comments = older.map(posting);
+    const says = (context) => readBack(reader(comments, "admin"), "o/r", 7, HEAD, context);
+    await record({ comments, result: out(complete({ findings: 3 })) });
+    expect(says("CodeRabbit CLI")).toMatch(/^3 findings:/);
+    comments.pop();
+    expect(says("CodeRabbit CLI")).toBeNull();
+    // The other kind and another commit's are left as they were.
+    expect(says("Fix judge")).toBe("simple: x");
+    expect(comments.map((c) => c.body).slice(1)).toEqual(older.slice(1));
+    // A run that then does not count leaves none either.
+    const again = [posting(older[0], 0)];
+    expect(await record({ comments: again, result: { ok: false, out: "" } })).toMatchObject({ code: 2, posts: [] });
+    expect(again[0].body).toMatch(/^~~/);
+  });
+
+  it("runs nothing where the earlier results cannot be read or struck out", async () => {
+    const comments = () => [posting(evidenceComment("CodeRabbit CLI", HEAD, "0 findings: x"), 0)];
+    const nothing = { code: 2, posts: [], ranges: [] };
+    expect(await record({ comments: comments(), edited: { ok: false } })).toEqual(nothing);
+    expect(await record({ comments: comments(), permission: null })).toEqual(nothing);
+  });
+
+  it("does not report a result the gate will pass over", async () => {
+    expect(await record({ permission: "read" })).toMatchObject({ code: 2, ranges: [expect.anything()] });
   });
 });

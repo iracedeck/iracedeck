@@ -1149,7 +1149,7 @@ describe("gh pr merge", () => {
         [
           "no judge",
           { fixEvidence: says({ "Fix judge": null }) },
-          /no `Fix judge` comment for the head that counts, .*: let the fix judge/,
+          /no unedited `Fix judge` comment for the head: let the fix judge/,
         ],
         [
           "an unread judge",
@@ -1857,6 +1857,9 @@ describe("gh pr merge", () => {
     const signal = { ...failed, name: "Signal the merge gate", conclusion: "CANCELLED" };
     passes(merge, checks(...green().statusCheckRollup, own, failed, signal));
     expect(deny(merge, checks(own))).toMatch(/no checks reported at all/);
+    // Nor is the evidence for a small fix, as a script from before #2220 posts it, a check that ran (#2213).
+    const evidence = (context) => ({ __typename: "StatusContext", context, state: "SUCCESS" });
+    expect(deny(merge, checks(evidence("CodeRabbit CLI"), evidence("Fix judge")))).toMatch(/no checks reported at all/);
   });
 
   it("works the decision out from the reviews where GitHub gives none, as a base that requires no approval does (#2011)", () => {
