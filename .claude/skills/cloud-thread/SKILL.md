@@ -79,6 +79,7 @@ It refuses what the PC's gate refuses, and three things more:
 
 - **What the PC's hook would ask about** is refused, since a script has no prompt. Niklas merges it.
 - **A head CodeRabbit reviewed without filing a review** (a clean incremental review only updates its summary comment) does not count, because the comment's edit history is GraphQL. Comment `@coderabbitai full review`.
+- **An approval with an empty body** counts once the `Merge gate` check on the head is green (#2213): GitHub's run reads the history, so wait for it.
 - **A merge state GitHub has not worked out** is refused; run it again.
 
 Then watch the four post-merge runs with `gh api "repos/iracedeck/iracedeck/actions/runs?head_sha=<full sha>"`. A merge that brings only specs starts none of them.

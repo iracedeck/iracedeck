@@ -6,13 +6,16 @@
  *   - `pitLane.exited` (delayed): limiter still engaged a beat after leaving
  *     pit road. Suppressed while on pit road because that's the expected
  *     behavior.
- *   - `limiter.missing` (delayed): entered pit road without the limiter on.
+ *   - `limiter.missing` (delayed): entered pit road without the limiter on,
+ *     or got going after the box with it off (issue #1993).
  *   - `limiter.dropped`: limiter disengaged while still between pit cones.
- *     Ended by `pitLane.exited` (`endsOn`, issue #1407), because the warning
- *     is only true while the car is on pit road: a fire still waiting is
- *     dropped, one still in its open click stops silently, and one already
- *     speaking is cut and abandoned through the voice's `cut` tail.
  *   - `limiter.speeding`: above the pit speed limit.
+ *
+ * `limiter.missing` and `limiter.dropped` are ended by `pitLane.exited`
+ * (`endsOn`, issues #1993 and #1407), because they ask for a limiter that is
+ * only wanted on pit road: a fire still waiting is dropped, one still in its
+ * open click stops silently, and one already speaking is cut and abandoned
+ * through the voice's `cut` tail.
  *
  * The code below decides WHETHER and WHEN each warning fires and how it is
  * scheduled; WHAT is said lives in the active voice's `callouts.json` under
@@ -115,9 +118,8 @@ function limiterStillMissingOnPitRoad(deps: PitLimiterDeps): boolean {
   // Never in the pit stall (issue #1548): the translator's limiter diff says
   // nothing there, and a line queued before the car stopped could drain while
   // it sits in its box, where the bit is no reason to tell a stationary car to
-  // engage the limiter. The translator emits `limiter.missing` again on the
-  // tick the car leaves the stall, but only when that tick is above its 5 m/s
-  // crawl threshold; a refused fire is not re-raised otherwise.
+  // engage the limiter. The translator emits `limiter.missing` again
+  // once the car has got going after the stall with the limiter off (#1993).
   return !isPitLimiterEngaged(telemetry) && telemetry?.OnPitRoad === true && deps.getPlayerInPitStall() !== true;
 }
 
@@ -217,6 +219,13 @@ const limiterMissing = (stillMissingOnPitRoad: () => boolean): ScenarioContract 
     description:
       "The pit limiter is still off on pit road outside the pit stall when the warning comes to speak, in a car that has one.",
     admit: stillMissingOnPitRoad,
+  },
+  // The gate is asked before the line starts, and out of a box near the end of
+  // pit road that is within a second of the exit (issue #1993): without an end
+  // the driver is told to switch the limiter on while accelerating away.
+  endsOn: {
+    event: "pitLane.exited",
+    description: "You leave pit road while the reminder is waiting or still being spoken.",
   },
 });
 

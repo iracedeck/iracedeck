@@ -27,6 +27,7 @@ import {
 } from "./lib.mjs";
 import {
   baseChangedSince,
+  fixSize,
   headCheckRuns,
   prChangedFiles,
   prComments,
@@ -34,6 +35,7 @@ import {
   replayRebase,
   requiredStatusChecks,
 } from "./merge-gate-reads.mjs";
+import { fixEvidence, ghReader } from "./merge-gate-rest.mjs";
 import { checkBash } from "./rules-bash.mjs";
 import { BASH, POWERSHELL } from "./shell-lexer.mjs";
 
@@ -146,6 +148,9 @@ if (typeof command === "string" && command.trim()) {
     // commit authors of a PR merged under `--admin` (#1648), once per head, base
     // and directory: a curly-quoted PowerShell command is judged twice.
     replayRebase: memo(replayRebase),
+    // How big an approved but unread fix is, and what the local review found there (#2213).
+    fixSize: memo(fixSize),
+    fixEvidence: memo((repo, head, context, number, dir) => fixEvidence(ghReader(dir), repo, head, context, number)),
     prChangedFiles: memo(prChangedFiles),
     // The status checks the base branch's rules require, which a qualifying
     // `--admin` merge must show green (#1648), read of the confirmed repository.

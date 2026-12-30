@@ -19,10 +19,17 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { isReleaseBranch } from "./claude-hooks/branch-merge.mjs";
+import { commentsRead } from "./claude-hooks/coderabbit-summary.mjs";
 import { gh, MAIN_BRANCH } from "./claude-hooks/lib.mjs";
-import { baseChangedSince, prChangedFiles, prComments, replayRebase } from "./claude-hooks/merge-gate-reads.mjs";
-import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { MERGE_GATE_CHECK, reviewVerdict } from "./claude-hooks/merge-gate.mjs";
+import {
+  baseChangedSince,
+  fixSize,
+  prChangedFiles,
+  prComments,
+  replayRebase,
+} from "./claude-hooks/merge-gate-reads.mjs";
+import { fixEvidence, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { MERGE_GATE_CHECK, reviewedText, reviewVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
 const PER_PAGE = 100;
@@ -80,7 +87,8 @@ const oneLine = (text) => String(text).replace(/[\p{Cc}\p{Cs}]/gu, (c) => JSON.s
 
 const status = (state, text) => {
   // An emoji in a file's name must not cost the verdict: a cut could halve one, which GitHub would refuse.
-  const description = oneLine(text).replace(/[\u{10000}-\u{10ffff}]/gu, "?");
+  const whole = oneLine(text);
+  const description = whole.length > DESCRIPTION_MAX ? whole.replace(/[\u{10000}-\u{10ffff}]/gu, "?") : whole;
   return {
     context: MERGE_GATE_CHECK,
     state,
@@ -99,6 +107,7 @@ const status = (state, text) => {
 async function judge(number, head, deps) {
   for (let left = TRIES; ; await deps.wait(RETRY_MS)) {
     const failed = [];
+    let byEvidence = false;
     const noting =
       (read, worked) =>
       (...args) => {
@@ -106,20 +115,25 @@ async function judge(number, head, deps) {
         if (!worked(got)) failed.push(got?.reason ?? "GitHub did not answer");
         return got;
       };
-    const { replayRebase, prChangedFiles, baseChangedSince, prComments } = deps.gate;
+    const { replayRebase, fixSize, fixEvidence, prChangedFiles, baseChangedSince, prComments } = deps.gate;
     try {
       const pr = await deps.readPr(number);
       if (!pr) throw new Error("GitHub's answers about it were incomplete");
       if (pr.state !== "OPEN" || !isJudgedBase(pr.baseRefName) || pr.headRefOid !== head) return undefined;
       const gate = {
         replayRebase: noting(replayRebase, (r) => r?.ok),
+        fixSize: noting(fixSize, (r) => r?.ok),
+        fixEvidence: noting(
+          (...args) => ((byEvidence = true), fixEvidence(...args)),
+          (r) => r !== undefined,
+        ),
         prChangedFiles: noting(prChangedFiles, (r) => r?.ok),
         baseChangedSince: noting(baseChangedSince, (r) => r !== undefined),
-        prComments: noting(prComments, (r) => r !== undefined),
+        prComments: noting(prComments, commentsRead),
       };
       const why = reviewVerdict(pr, gate, deps.cwd);
       if (why && failed.length) throw new Error(failed.join("; "));
-      return { why };
+      return { why, byEvidence, number, baseRefName: pr.baseRefName };
     } catch (e) {
       if (--left === 0) throw new Error(`could not judge PR #${number}: ${e.message}`, { cause: e });
     }
@@ -140,15 +154,20 @@ export async function checkHead(head, own, deps) {
     const listed = openPrs(deps.read).filter((pr) => pr.head.sha === head);
     for (const n of new Set([...(own ? [own] : []), ...listed.map((pr) => pr.number)])) {
       const verdict = await judge(n, head, deps);
-      if (verdict) verdicts.push(verdict.why);
+      if (verdict) verdicts.push(verdict);
     }
   } catch (e) {
     deps.post(head, status("error", "Could not be judged: re-run the failed Merge gate workflow."));
     throw e;
   }
   if (!verdicts.length) return `No open pull request into ${MAIN_BRANCH} or a release branch has ${head}.`;
-  const why = verdicts.find(Boolean);
-  const verdict = why ? status("pending", why) : status("success", "It has the review its merge needs.");
+  const reviewed = verdicts.filter((v) => !v.byEvidence);
+  const passed = reviewed.length ? reviewedText(reviewed) : "A small fix with the evidence it needs.";
+  const why =
+    verdicts.find((v) => v.why)?.why ??
+    // Cut short, it would pass a PR it does not name, which `merge-pr.mjs` would then refuse.
+    (passed.length > DESCRIPTION_MAX ? "Too many open pull requests have this head: close some." : undefined);
+  const verdict = why ? status("pending", why) : status("success", passed);
   const shown = deps
     .read(`repos/${HOME_REPO}/commits/${head}/status?per_page=${PER_PAGE}`)
     ?.statuses?.find((s) => s.context === MERGE_GATE_CHECK);
@@ -168,6 +187,8 @@ function realDeps() {
     readPr: (number) => readPr(read, HOME_REPO, number, { reviewOnly: true }),
     gate: {
       replayRebase,
+      fixSize,
+      fixEvidence: (repo, head, context, number) => fixEvidence(read, repo, head, context, number),
       prChangedFiles,
       baseChangedSince: (n, since, dir) => baseChangedSince(n, since, dir, home),
       prComments: (n, dir) => prComments(n, dir, home),

@@ -44,7 +44,7 @@ No clip is generated or regenerated before he approves its text, since generatin
 
 Nobody is asked whether to run it: the issue lead runs it at the level from the table in the `review-process` skill and says which row the change landed in. Target the worktree explicitly, in the form that skill prescribes — the hook now refuses an untargeted call. A session in the `master` checkout that is careless here reviews the wrong tree, and one once wrote eight files of edits into `master`. Afterwards, check every worktree is still clean, not just the target.
 
-Findings are candidates: verify each against the code, apply the ones that hold, and say which you declined and why — after a fresh judge has ruled on each decline (`review-process` skill).
+Findings are candidates: verify each against the code, fix the ones that hold and are worth it (*Which findings are fixed* in the `review-process` skill), and say which you declined and why — after a fresh judge has ruled on each decline (`review-process` skill).
 
 Some diffs then get the second read, on the code with those findings applied. the `review-process` skill says which, and why it is not a second full review. Every branch then gets the CodeRabbit CLI round, which that skill also covers; it may overlap the manual test, but the head the PR opens at must be one it reviewed.
 
@@ -64,11 +64,11 @@ Once the test passes, the issue lead pushes and opens the PR without asking, wit
 
 CodeRabbit is the reviewer. **Do not wait for a human code review** — the maintainer is the tester and the approver, not a second reviewer.
 
-Poll the PR, fix every finding **that holds — nitpicks included**, and answer every thread: cite the fix commit where you applied it, the reasoning where you did not. CodeRabbit reviews a PR only when asked, the first time too, because every review spends one allowance all PRs share (`review-process` skill): ask `@coderabbitai review` when the PR opens, then once per round, after pushing its fixes together; a pure rebase needs no ask. A clean incremental review only updates its summary comment. A summary that says CodeRabbit was **rate limited** means it was not reviewed: wait for the limit to reset, then ask again. Stop polling once the review is done. A `no-coderabbit` PR (prose only, same section) gets no PR review at all.
+Poll the PR, dispose of every finding by *Which findings are fixed* in the `review-process` skill, and answer every thread: cite the fix commit where you applied it, the reasoning where you did not. CodeRabbit reviews a PR only when asked, the first time too, because every review spends one allowance all PRs share (`review-process` skill): ask `@coderabbitai review` when the PR opens, then once per round, after pushing its fixes together, unless the round is a small fix that merges on `@coderabbitai approve` (*Small fixes skip the second PR review*, same skill); a pure rebase needs no ask. A clean incremental review only updates its summary comment. A summary that says CodeRabbit was **rate limited** means it was not reviewed: wait for the limit to reset, then ask again. Stop polling once the review is done. A `no-coderabbit` PR (prose only, same section) gets no PR review at all.
 
-Nitpicks are in scope precisely because they are the ones it is tempting to wave through; "it's only a nitpick" is not a reason to skip one, and it is not a reason to apply one that is wrong either.
+The table in *Which findings are fixed* (`review-process` skill) decides, not the label CodeRabbit gives a finding: "it's only a nitpick" is not a reason to skip one, and it is not a reason to apply one that is wrong either.
 
-**Rejecting a finding is a normal outcome.** A review can be confidently wrong, or right in general and wrong for this project. Reject it in the thread with the reasoning stated, once the judge has upheld the rejection — the same standard the `review-process` skill sets for the local reviewer. What is not acceptable is silently ignoring one.
+**Rejecting a finding is a normal outcome.** A review can be confidently wrong, right in general and wrong for this project, or right about something that will not happen. Reject it in the thread with the reasoning stated, once the judge has upheld the rejection — the same standard the `review-process` skill sets for the local reviewer. What is not acceptable is silently ignoring one.
 
 One trap with no other home: `gh pr checks` exits non-zero (8) while any check is still pending, so a non-zero exit there is not a failure.
 

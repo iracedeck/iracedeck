@@ -23,7 +23,7 @@ const OLD = "c".repeat(40);
 const APPROVAL = {
   author: { login: "coderabbitai[bot]" },
   state: "APPROVED",
-  body: "",
+  body: "Reviewed.",
   submittedAt: "2026-12-25T10:00:00Z",
   commit: { oid: HEAD },
 };
@@ -57,10 +57,11 @@ async function judge({ pr = {}, files = CODE, gate = {}, sharing = {}, shown = [
     readPr: async (n) => (pr ? { ...view, ...sharing[n] } : undefined),
     wait: async () => void waits++,
     post: (...args) => posts.push(args),
-    gate: { prChangedFiles: () => files, baseChangedSince: () => false, prComments: () => [], ...gate },
+    gate: { prChangedFiles: () => files, baseChangedSince: () => false, prComments: () => NO_COMMENTS, ...gate },
   }).catch((e) => e);
   return { posts, said, waits };
 }
+const NO_COMMENTS = { totalCount: 0, pageInfo: { hasNextPage: false }, nodes: [] };
 const outcome = async (over) => {
   const { posts } = await judge(over);
   expect(posts).toHaveLength(1);
@@ -89,6 +90,36 @@ describe("checkHead", () => {
     expect(await outcome({ pr, gate: replayed({}) })).toBe("success");
     // The guard asks the maintainer here; a check has nobody to ask.
     expect(await outcome({ pr, gate: replayed({ conflicted: ["a"] }) })).toBe("pending");
+  });
+
+  // #2213: `@coderabbitai approve` at a head nobody read.
+  it("takes an approval that says nothing only with the evidence for a small fix", async () => {
+    const found = { ...APPROVAL, state: "CHANGES_REQUESTED", body: "1 point", commit: { oid: OLD } };
+    const pr = { reviews: [found, { ...APPROVAL, body: "", submittedAt: "2026-12-25T11:00:00Z" }] };
+    const gate = {
+      replayRebase: () => ({ ok: true, followUp: 1 }),
+      fixSize: () => ({ ok: true, lines: 3, binary: [], conflicted: [] }),
+      fixEvidence: (_repo, _head, context) => (context === "Fix judge" ? "simple in #7: x" : "0 findings in #7: x"),
+    };
+    const files = { ...CODE, files: ["packages/logger/src/index.ts"] };
+    const [[, passed]] = (await judge({ pr, files, gate })).posts;
+    // `merge-pr.mjs` judges it from the evidence itself, so the check does not vouch for the PR.
+    expect(passed).toMatchObject({ state: "success", description: "A small fix with the evidence it needs." });
+    expect(await outcome({ pr, files, gate: { ...gate, fixEvidence: () => null } })).toBe("pending");
+    expect(await outcome({ pr, files, gate: { ...gate, fixEvidence: () => undefined } })).toBe("error");
+    expect(await outcome({ pr, files, gate: { ...gate, fixSize: () => ({ ok: false, reason: "x" }) } })).toBe("error");
+    expect(await outcome({ pr, gate: { ...gate }, files: { ...CODE, files: ["scripts/merge-pr.mjs"] } })).toBe(
+      "pending",
+    );
+  });
+
+  // #2213: every clean review's approval says nothing, so one lost read must not pass for a missing review.
+  it("tries again where the summary comment came without its edit history", async () => {
+    const body = "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->";
+    const prComments = () => ({ totalCount: 1, pageInfo: { hasNextPage: false }, nodes: [{ body }] });
+    const { posts, waits } = await judge({ pr: { reviews: [{ ...APPROVAL, body: "" }] }, gate: { prComments } });
+    expect(waits).toBe(2);
+    expect(posts[0][1].state).toBe("error");
   });
 
   it("passes a PR nobody can approve by its files, never by its label or title", async () => {
@@ -162,6 +193,20 @@ describe("checkHead", () => {
       expect(await outcome({ pr, sharing: { 8: left } })).toBe("pending");
       expect(await outcome({ sharing: { 8: pr } })).toBe("success");
     }
+  });
+
+  it("keeps a base branch's name as it is, which merge-pr compares", async () => {
+    const { posts } = await judge({ pr: { baseRefName: "release/🚀" } });
+    expect(posts[0][1].description).toBe("Has the review its merge needs: #7 into release/🚀");
+  });
+
+  it("names the PRs whose head it took as reviewed, and passes no more of them than it can name", async () => {
+    const { posts } = await judge({ sharing: { 8: {} } });
+    expect(posts[0][1].description).toBe("Has the review its merge needs: #7 into master, #8 into master");
+    const many = Object.fromEntries([...Array(9).keys()].map((n) => [n + 8, {}]));
+    const [[, { state, description }]] = (await judge({ sharing: many })).posts;
+    expect(state).toBe("pending");
+    expect(description).toMatch(/Too many open pull requests/);
   });
 
   describe("on a PR between master and a release branch (#2113)", () => {

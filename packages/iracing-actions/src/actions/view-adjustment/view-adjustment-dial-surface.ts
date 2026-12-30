@@ -21,21 +21,22 @@
  * Audio-Controls voice-chat/master compromise, #782). This candidate
  * is rotation-fit-driven, not data-driven.
  */
-import {
-  type DeckTriggerDescription,
-  getDualPressThresholdMs,
-  type IDeckActionContext,
-  svgToDataUri,
-} from "@iracedeck/deck-core";
+import { type DeckTriggerDescription, type IDeckActionContext, svgToDataUri } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 import { bringPointerToSim } from "../../shared/mouse-to-sim.js";
+import { tapTimes } from "../../shared/tap-times.js";
 
 /** Minimum gap (ms) between change-driven feedback pushes (≤10 pushes/s/dial). */
 const CHANGE_RENDER_MIN_INTERVAL_MS = 100;
@@ -225,11 +226,9 @@ function gestureLabel(action: GestureSlot): string | undefined {
 }
 
 /** Per-context runtime state. */
-interface ViewAdjustmentDialContext {
+interface ViewAdjustmentDialContext extends DialPressState {
   dial: DialSettings;
   action: IDeckActionContext;
-  pressStart: number;
-  rotatedWhilePressed: boolean;
   lastRenderSig: string | null;
   lastChangeRenderAt: number;
 }
@@ -301,8 +300,7 @@ export class ViewAdjustmentDialSurface extends ReleaseDialSurfaceBase<ViewAdjust
 
     if (!ctx) return;
 
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
   }
 
   async up(actionId: string): Promise<void> {
@@ -310,21 +308,9 @@ export class ViewAdjustmentDialSurface extends ReleaseDialSurfaceBase<ViewAdjust
 
     if (!ctx) return;
 
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    // Where the extended gestures are compiled out a release is never long: a
-    // knob press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const action = kind === "long" ? ctx.dial.longPressAction : ctx.dial.pressAction;
 
@@ -379,8 +365,7 @@ export class ViewAdjustmentDialSurface extends ReleaseDialSurfaceBase<ViewAdjust
     return {
       dial,
       action,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
     };
@@ -415,9 +400,7 @@ export class ViewAdjustmentDialSurface extends ReleaseDialSurfaceBase<ViewAdjust
     this.host.logger.info("View adjustment dial rotated");
     this.host.logger.debug(`${ctx.dial.setting} ${direction} x${taps}`);
 
-    for (let i = 0; i < taps; i++) {
-      await this.host.tapBinding(key);
-    }
+    await tapTimes(taps, () => this.host.tapBinding(key));
   }
 
   /**

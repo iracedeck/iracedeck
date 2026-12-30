@@ -23,7 +23,7 @@ function fullState(unitSystem: "metric" | "imperial"): SimState {
   for (const [path, field] of Object.entries(STATE_FIELDS)) {
     const [group, name] = path.split(".") as [string, string];
 
-    (groups[group] ??= {})[name] = field.kind === "flag" ? true : field.kind === "choice" ? "mostly-dry" : 2;
+    (groups[group] ??= {})[name] = field.kind === "flag" ? true : field.kind === "choice" ? field.choices[0] : 2;
   }
 
   groups.display = { ...groups.display, unitSystem };
@@ -41,6 +41,56 @@ describe("the ird template variables", () => {
       expect(resolve(`{{ird.${path}}}`, fullState(units)), path).not.toBe("");
       expect(resolve(`{{= empty(ird.${path}) ? "empty" : "there" }}`, fullState(units)), path).toBe("there");
     }
+  });
+
+  it("writes every choice of the catalog as words, and compares it as the catalog writes it", () => {
+    const shown: Record<string, string[]> = {};
+
+    for (const [path, field] of Object.entries(STATE_FIELDS)) {
+      if (field.kind !== "choice") continue;
+
+      const [group, name] = path.split(".") as [string, string];
+
+      shown[path] = field.choices.map((choice) => {
+        const state = simState({ [group]: { [name]: choice } } as never);
+
+        expect(resolve(`{{= ird.${path} == "${choice}" }}`, state), `${path} ${choice}`).toBe("Yes");
+
+        return resolve(`{{ird.${path}}}`, state);
+      });
+    }
+
+    expect(shown).toMatchInlineSnapshot(`
+      {
+        "display.unitSystem": [
+          "Metric",
+          "Imperial",
+        ],
+        "session.endsOn": [
+          "Laps",
+          "Time",
+        ],
+        "session.flag": [
+          "Red",
+          "Black",
+          "Repair",
+          "Yellow",
+          "Blue",
+          "White",
+          "Checkered",
+          "Green",
+        ],
+        "session.trackWetness": [
+          "Dry",
+          "Mostly dry",
+          "Very lightly wet",
+          "Lightly wet",
+          "Moderately wet",
+          "Very wet",
+          "Extremely wet",
+        ],
+      }
+    `);
   });
 
   it("matches a name in any case, in a placeholder and in an expression", () => {

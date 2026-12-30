@@ -6,6 +6,13 @@
  * value, the race order and the session time included. Nothing here ranks cars
  * or reads a clock, a file or a setting.
  */
+export {
+  type BoxDepartureInput,
+  type BoxDepartureState,
+  createBoxDepartureState,
+  PIT_CRAWL_SPEED_MPS,
+  stepBoxDeparture,
+} from "./box-departure.js";
 export { type CarRunner, runCarDirectly } from "./car-runner.js";
 export { type CarWalkDirection, walkCars, wrapIndex } from "./car-walk.js";
 export {

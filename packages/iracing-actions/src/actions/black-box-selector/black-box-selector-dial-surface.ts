@@ -64,7 +64,6 @@ import {
   createHoldPreview,
   type DeckTriggerDescription,
   type DialReleaseKind,
-  getDualPressThresholdMs,
   type HoldPreview,
   IconUpdateThrottle,
   type IDeckActionContext,
@@ -79,8 +78,13 @@ import { BLACK_BOX_CONTROL_KEYS, BLACK_BOX_GLOBAL_KEYS, type BlackBoxId } from "
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { dialPatchUpdate } from "../../shared/dial-persist.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
+import { tapTimes } from "../../shared/tap-times.js";
 import { renderBlackBoxFor } from "./black-box-selector-dial-render.js";
 import {
   type DialRotation,
@@ -345,7 +349,7 @@ function gestureLabel(action: GestureSlot): string | undefined {
   }
 }
 
-interface BlackBoxDialContext {
+interface BlackBoxDialContext extends DialPressState {
   /**
    * The dial's settings, authoritative between settings deliveries (rule 10):
    * assigned by `willAppear` / `didReceiveSettings` and by the Switch Select /
@@ -353,8 +357,6 @@ interface BlackBoxDialContext {
    */
   dial: DialSettings;
   action: IDeckActionContext;
-  pressStart: number;
-  rotatedWhilePressed: boolean;
   /**
    * The rotation the strip is previewing mid-hold (#1120), or null when no
    * preview is showing. It lives on the context and EVERY render draws it
@@ -462,9 +464,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     this.host.logger.info("Black box dial rotated");
     this.host.logger.debug(`${rotation} ${ticks > 0 ? "clockwise" : "counter-clockwise"} ×${taps}`);
 
-    for (let i = 0; i < taps; i++) {
-      await this.host.tapBinding(key);
-    }
+    await tapTimes(taps, () => this.host.tapBinding(key));
   }
 
   down(action: IDeckActionContext, dial: DialSettings): void {
@@ -472,8 +472,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
 
     if (!ctx) return;
 
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
     // The only timer this arms DRAWS and never dispatches: press vs long press
     // is still classified once, at the release (#1120).
     ctx.holdPreview.down();
@@ -484,13 +483,11 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
 
     if (!ctx) return;
 
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
     // Classified BEFORE the preview comes down, so the teardown knows whether
-    // this release switches the rotation. Reads only, and nothing returns
+    // this release switches the rotation. It ends the press, and nothing returns
     // before the teardown; `null` is a release with no press to measure (a
     // stray second release).
-    const release = pressStartMs === 0 ? null : this.classifyRelease(ctx, pressStartMs);
+    const release = this.classifyRelease(ctx);
 
     // Take the preview off the strip before ANY of the early returns below
     // (the hold preview's trap 4): a release that fires nothing — a stray
@@ -544,8 +541,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     const ctx: BlackBoxDialContext = {
       dial,
       action,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
       previewRotation: null,
       // Replaced just below: the preview's callbacks close over the context
       // being built. Where extended gestures are compiled out the no-op stays.
@@ -556,9 +552,9 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     };
     ctx.holdPreview = __FEATURE_DIAL_EXTENDED_GESTURES__
       ? createHoldPreview({
-          // The same value the release classifier reads, so the strip changes
-          // at exactly the instant a release starts counting as long.
-          thresholdMs: () => getDualPressThresholdMs(),
+          // The press's own read (`beginPress`), which the release classifies by
+          // too, so the strip changes at exactly the instant it counts as long.
+          thresholdMs: () => ctx.pressThresholdMs,
           onThreshold: () => this.showPreview(ctx),
           onCancel: () => this.hidePreview(ctx),
         })
@@ -592,21 +588,13 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
 
   /**
    * What a release is, and the gesture it fires: `none` for a push+turn, which
-   * fires nothing. It only reads — the clock, the threshold and the context's
-   * settings — so `up` can ask it before the hold preview comes down.
+   * fires nothing, or `null` with no press to measure. It ends the press and
+   * otherwise only reads, so `up` can ask it before the hold preview comes down.
    */
-  private classifyRelease(
-    ctx: BlackBoxDialContext,
-    pressStartMs: number,
-  ): { kind: DialReleaseKind; gesture: GestureSlot } {
-    // Where the extended gestures are compiled out a release is never long: a
-    // knob press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
-    });
+  private classifyRelease(ctx: BlackBoxDialContext): { kind: DialReleaseKind; gesture: GestureSlot } | null {
+    const kind = this.endPress(ctx);
+
+    if (kind === null) return null;
 
     if (kind === "push-turn") return { kind, gesture: "none" };
 

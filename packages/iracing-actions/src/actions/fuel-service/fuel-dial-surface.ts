@@ -18,7 +18,6 @@ import {
   createHoldPreview,
   type DeckTriggerDescription,
   type DirectionalPair,
-  getDualPressThresholdMs,
   type HoldPreview,
   type IDeckActionContext,
   NOOP_HOLD_PREVIEW,
@@ -41,8 +40,13 @@ import { borderColorForState } from "../../icons/status-bar.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { dialPatchUpdate } from "../../shared/dial-persist.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 import {
   type DialDisplayMode,
   formatDisplayValue,
@@ -165,7 +169,7 @@ interface MarginThrottleState {
 }
 
 /** Per-context runtime state. */
-interface FuelDialContext {
+interface FuelDialContext extends DialPressState {
   settings: FuelServiceSettings;
   action: IDeckActionContext;
   /**
@@ -175,14 +179,6 @@ interface FuelDialContext {
   dialValueLtr: number;
   /** Timestamp (ms) of the last user rotation; guards telemetry re-seed. */
   lastUserActivity: number;
-  /** Timestamp (ms) the current dial-button press started (dialDown). */
-  pressStart: number;
-  /**
-   * Whether the dial was rotated while the button was held during the current
-   * press. Set in rotate (pressed === true), read once at dialUp to
-   * pre-empt both press actions — a push+turn fires nothing on release.
-   */
-  rotatedWhilePressed: boolean;
   /** Recurring display-refresh timer (re-renders bar + value), or null. */
   displayTimer: ReturnType<typeof setInterval> | null;
   /**
@@ -765,8 +761,7 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
 
     // Record the press start and clear the push+turn guard. Fire NOTHING and
     // start NO dispatch timer — press vs long-press is classified once at dialUp.
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
+    this.beginPress(ctx);
 
     // The one timer this arms only DRAWS (#1120): at the long-press threshold
     // the strip previews what releasing now will do. Execution stays at dialUp.
@@ -783,29 +778,9 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
     // gesture all still need the strip put back (#1120).
     ctx.holdPreview.up();
 
-    // Consume the press start immediately so a stray dialUp without a preceding
-    // dialDown (e.g. the context was recreated while the button was held) can't
-    // reclassify. A 0 sentinel means "no press in progress" — fire nothing; else
-    // `nowMs - 0` would read as a huge elapsed time and misfire the long press.
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    // Classify the release with full information (duration + the rotated guard),
-    // so long-press never races push+turn. No timer fired mid-hold. Where
-    // the extended gestures are compiled out a release is never long: a knob
-    // press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      // Honor the plugin-wide "Long-press threshold" global setting (shared with
-      // the dual-press feature); falls back to DIAL_LONG_PRESS_THRESHOLD_MS.
-      thresholdMs: getDualPressThresholdMs(),
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const gesture = kind === "long" ? ctx.settings.dial.longPressAction : ctx.settings.dial.pressAction;
 
@@ -1292,8 +1267,7 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
       action,
       dialValueLtr: 0,
       lastUserActivity: 0,
-      pressStart: 0,
-      rotatedWhilePressed: false,
+      ...NO_DIAL_PRESS,
       displayTimer: null,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
@@ -1311,9 +1285,9 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
     // so terser folds the constant and drops them there.
     created.holdPreview = __FEATURE_DIAL_EXTENDED_GESTURES__
       ? createHoldPreview({
-          // The SAME value the release classifier reads, read at press time —
-          // the preview appears at exactly the instant a release counts as long.
-          thresholdMs: () => getDualPressThresholdMs(),
+          // The press's own read (`beginPress`), which the release classifies by
+          // too — the preview appears at exactly the instant it counts as long.
+          thresholdMs: () => created.pressThresholdMs,
           onThreshold: () => this.showHoldPreview(created),
           onCancel: () => this.revertHoldPreview(created),
         })

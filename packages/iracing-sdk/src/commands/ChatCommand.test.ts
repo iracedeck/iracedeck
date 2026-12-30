@@ -227,6 +227,21 @@ describe("ChatCommand", () => {
       );
     });
 
+    it("sendMessage waits for the hook to finish before the native send (#1911)", async () => {
+      let finish!: () => void;
+      const native = createMockNative();
+      vi.mocked(native.sendChatMessage).mockResolvedValue(true);
+      const command = new ChatCommand(native, undefined, () => new Promise<void>((resolve) => (finish = resolve)));
+
+      const sending = command.sendMessage("hello");
+      await Promise.resolve();
+      expect(native.sendChatMessage).not.toHaveBeenCalled();
+
+      finish();
+      await expect(sending).resolves.toBe(true);
+      expect(native.sendChatMessage).toHaveBeenCalledOnce();
+    });
+
     it("sendMessage does not call the hook for an empty message — nothing is typed", async () => {
       const hook = vi.fn();
       const command = new ChatCommand(createMockNative(), undefined, hook);

@@ -103,7 +103,6 @@ import {
   createHoldPreview,
   type DeckTriggerDescription,
   type DialCanvasProfile,
-  getDualPressThresholdMs,
   type HoldPreview,
   type IDeckActionContext,
   NOOP_HOLD_PREVIEW,
@@ -124,8 +123,13 @@ import { z } from "zod";
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 import {
   carNumberRawAtPosition,
   computeRacePositionTarget,
@@ -476,24 +480,9 @@ export function buildTriggerDescription(dial: DialSettings): DeckTriggerDescript
 // --- Runtime state -----------------------------------------------------------
 
 /** Per-context runtime state. */
-interface CameraDialContext {
+interface CameraDialContext extends DialPressState {
   dial: DialSettings;
   action: IDeckActionContext;
-  /** Timestamp (ms) the current dial-button press started (dialDown). */
-  pressStart: number;
-  /**
-   * Whether the dial was rotated while the button was held during the current
-   * press. Set in rotate (pressed === true), read once at dialUp so a
-   * push+turn cycles without also firing the press gesture on release.
-   */
-  rotatedWhilePressed: boolean;
-  /**
-   * The long-press threshold (ms) read once at the current press's dialDown
-   * (#1840): the hold timer and the release's classification both use it, so a
-   * threshold changed mid-hold cannot preview one kind of press and fire the
-   * other. Meaningful only while `pressStart` is set.
-   */
-  pressThresholdMs: number;
   /** Signature of the DISPLAYED readout at the last change-driven render. */
   lastRenderSig: string | null;
   /** Timestamp (ms) of the last change-driven feedback push (throttle gate). */
@@ -711,10 +700,7 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // Record the press start and clear the push+turn guard. Fire nothing —
     // press vs long-press is classified once at dialUp. The one timer armed
     // here only DRAWS: at the threshold it previews what the release will do.
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
-    // Read once, before the helper arms its timer from it (#1840).
-    ctx.pressThresholdMs = getDualPressThresholdMs();
+    this.beginPress(ctx);
     ctx.holdPreview.down();
   }
 
@@ -733,24 +719,9 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // pushes nothing more.
     this.hideHoldPreview(ctx);
 
-    // Consume the press start immediately so a stray dialUp without a preceding
-    // dialDown can't reclassify. A 0 sentinel means "no press in progress".
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    // Where the extended gestures are compiled out a release is never long: a
-    // knob press never reports its release (`classifyDialReleaseForHost`).
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      // The threshold the hold timer ran on, never one changed since the press.
-      thresholdMs: ctx.pressThresholdMs,
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const gesture = kind === "long" ? ctx.dial.longPressAction : ctx.dial.pressAction;
 
@@ -907,10 +878,7 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     const created: CameraDialContext = {
       dial,
       action,
-      pressStart: 0,
-      rotatedWhilePressed: false,
-      // Set at every dialDown; no release is classified before one.
-      pressThresholdMs: 0,
+      ...NO_DIAL_PRESS,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
       preview: null,
@@ -927,7 +895,7 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       ? createHoldPreview({
           onThreshold: () => this.showHoldPreview(created),
           onCancel: () => this.hideHoldPreview(created),
-          // The press's own read (`down`), which the release classifies by too.
+          // The press's own read (`beginPress`), which the release classifies by too.
           thresholdMs: () => created.pressThresholdMs,
         })
       : NOOP_HOLD_PREVIEW;
@@ -1067,12 +1035,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
    *    changes only after a sim tick, so several single-step switches in one
    *    event would all re-target the same neighbour;
    *  - track-order taps iRacing's Next / Previous Car binding ONCE per event,
-   *    whatever the detents (#801's rule, kept by #1840): each tap holds the
-   *    key for about 100 ms with a synchronous sleep on the plugin's main
-   *    thread (the native `sendScanKeys`), so N taps in one event would block
-   *    the whole plugin for N × 100 ms, and a fast spin's later events would
-   *    queue behind them, the camera moving on for seconds after the spin
-   *    stopped. A continued spin arrives as further events, one tap each;
+   *    whatever the detents (kept by #1840 for this moved mode), through the
+   *    bounded steps Replay Control's Track Order dial shares (#1911);
    *  - camera, sub-camera and driving step once per event: each computes its
    *    step from the current telemetry (or taps a binding whose next camera
    *    the sim owns), and a continued spin arrives as further events.

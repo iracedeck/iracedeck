@@ -50,16 +50,16 @@ export interface SDKBundle {
  */
 export interface SDKFactoryOptions {
   /**
-   * Runs synchronously immediately before a command types keystrokes into
+   * Runs, and is awaited, immediately before a command types keystrokes into
    * iRacing. `ChatCommand.sendMessage` is the ONLY typing route in this
    * package — the hook-free `IRacingSDK.sendChatMessage` /
    * `SDKController.sendChatMessage` pair was removed in #977 for exactly that
    * reason — so a new route that reaches `INativeSDK.sendChatMessage` (or any
    * other keystroke) must take this hook, or under the `required` focus mode
-   * it types into whatever window is in front. deck-core passes its
-   * focus-before-input function here; this package cannot import it.
+   * it types into whatever window is in front. deck-iracing passes one that
+   * waits for keys already on their way (#1911), then focuses iRacing; this package cannot import it.
    */
-  beforeKeystrokes?: () => void;
+  beforeKeystrokes?: () => void | Promise<void>;
   /**
    * What a telemetry subscriber's throw does in the controller (#1558); see
    * `SDKControllerOptions.onSubscriberError`. Defaults to `"report"`:

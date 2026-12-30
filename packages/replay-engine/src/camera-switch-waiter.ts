@@ -224,6 +224,19 @@ interface CameraSwitchRequest {
  */
 export const YIELDING_SWITCH_MAX_WAIT_MS = SEARCH_QUEUE_MAX * REPLAY_JUMP_MAX_WAIT_MS;
 
+/** See {@link cameraSwitchCount}. */
+let askedCount = 0;
+
+/**
+ * How many camera moves a user has asked for: every switch that does not
+ * yield, and every lap press. A caller that makes one turn's switches one by
+ * one (the dial's Track Order steps, #1911) reads it after its own request,
+ * and has been overtaken once it has changed.
+ */
+export function cameraSwitchCount(): number {
+  return askedCount;
+}
+
 /** The one camera switch waiting behind a jump, for the whole plugin: the newest one asked for. */
 let waiting: CameraSwitchRequest | null = null;
 
@@ -529,7 +542,7 @@ function interruptWalks(options: CameraSwitchOptions): string | null {
 async function send(request: CameraSwitchRequest): Promise<void> {
   const { options } = request;
 
-  if (interruptWalks(options) !== null) return requestCameraSwitch(request.send, options);
+  if (interruptWalks(options) !== null) return askForSwitch(request.send, options);
 
   // Recorded as it goes out, before any await: a yielding switch asked for
   // while this send is still under way already sees it.
@@ -636,6 +649,13 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
  * failed send.
  */
 export function requestCameraSwitch(sendSwitch: () => unknown, options: CameraSwitchOptions): Promise<void> {
+  if (!yieldsOf(options)) askedCount++;
+
+  return askForSwitch(sendSwitch, options);
+}
+
+/** {@link requestCameraSwitch}, for a switch already counted: one asked for again behind a walk it interrupted. */
+function askForSwitch(sendSwitch: () => unknown, options: CameraSwitchOptions): Promise<void> {
   // One that waits goes out in the wait of whichever press began it, so it
   // keeps its own press's context: that holds the key's window focus setting.
   const request = requestOf(AsyncResource.bind(sendSwitch), options);
@@ -743,6 +763,8 @@ function endYieldingWait(by: CameraSwitchOptions): void {
  * walk, so it keeps waiting, in its own wait, and goes out after the press.
  */
 onLapPressStarted((label) => {
+  askedCount++;
+
   if (waiting !== null && yieldsOf(waiting.options)) {
     const { options } = waiting;
 
@@ -776,4 +798,5 @@ export function _resetCameraSwitchWaiter(): void {
   waitGeneration++;
   replayDeparted = false;
   lastUserSend = null;
+  askedCount = 0;
 }

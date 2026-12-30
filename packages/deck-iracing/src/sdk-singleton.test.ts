@@ -1,4 +1,10 @@
-import { getSimConnection, initializeSimConnection, isSimConnectionInitialized } from "@iracedeck/deck-core";
+import {
+  focusIRacingBeforeInput,
+  getSimConnection,
+  initializeSimConnection,
+  isSimConnectionInitialized,
+  waitForQueuedKeys,
+} from "@iracedeck/deck-core";
 import { createFakeSimConnection } from "@iracedeck/deck-core/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +17,12 @@ import { SimIRacingConnection } from "./sim-iracing-connection.js";
 vi.mock("@iracedeck/deck-core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/deck-core")>();
 
-  return { ...actual, initializeSimConnection: vi.fn(actual.initializeSimConnection) };
+  return {
+    ...actual,
+    initializeSimConnection: vi.fn(actual.initializeSimConnection),
+    focusIRacingBeforeInput: vi.fn(),
+    waitForQueuedKeys: vi.fn(async () => {}),
+  };
 });
 
 // Mock the iracing-sdk createSDK function
@@ -71,6 +82,22 @@ describe("SDK Singleton", () => {
         expect.anything(),
         expect.objectContaining({ beforeKeystrokes: expect.any(Function) }),
       );
+    });
+
+    it("lets the keys already on their way go out before it focuses (#1911)", async () => {
+      const { createSDK } = await import("@iracedeck/iracing-sdk");
+      let queueEnds!: () => void;
+      vi.mocked(waitForQueuedKeys).mockImplementationOnce(() => new Promise((resolve) => (queueEnds = resolve)));
+
+      initializeSDK();
+      const asking = vi.mocked(createSDK).mock.lastCall?.[1]?.beforeKeystrokes?.();
+
+      await Promise.resolve();
+      expect(focusIRacingBeforeInput).not.toHaveBeenCalled();
+
+      queueEnds();
+      await asking;
+      expect(focusIRacingBeforeInput).toHaveBeenCalledOnce();
     });
   });
 
