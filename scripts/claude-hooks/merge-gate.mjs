@@ -112,9 +112,9 @@ const newestReview = (reviews) => reviews.reduce((a, b) => ((b.submittedAt ?? ""
 export const MERGE_GATE_CHECK = "Merge gate";
 export const MERGE_GATE_JOB = "Judge the review";
 export const MERGE_GATE_SIGNAL = "Signal the merge gate";
-/** The commit status `scripts/fix-evidence.mjs` records a run of the CodeRabbit CLI in (#2213). */
+/** What `scripts/fix-evidence.mjs` records a run of the CodeRabbit CLI as, in a comment on the PR (#2213, #2220). A copy from before #2220 posts a commit status of the name. */
 export const LOCAL_REVIEW = "CodeRabbit CLI";
-/** The commit status it records the fix judge's answer in (#2213). */
+/** What it records the fix judge's answer as. */
 export const FIX_JUDGE = "Fix judge";
 /**
  * What the `Merge gate` check says of the PRs whose head it took as reviewed, each
@@ -126,11 +126,21 @@ export const reviewedText = (prs) =>
   `Has the review its merge needs: ${prs.map((pr) => `#${pr.number} into ${pr.baseRefName}`).join(", ")}`;
 /** How each of the two starts for a small fix that may merge without another PR review. */
 const WANTED = { [LOCAL_REVIEW]: "0 findings", [FIX_JUDGE]: "simple" };
-/** How `result` is recorded of PR `number`: another PR with the same head may have more to review. */
-export const evidenceText = (result, number) => `${result} in #${number}`;
-/** The number of the PR a description starting with {@link evidenceText} is about, or `undefined`. */
-export const evidencePr = (description) =>
-  Number(/^(?:\d+ findings|(?:not-)?simple) in #(\d+)(?=:|$)/.exec(description ?? "")?.[1]) || undefined;
+/**
+ * The comment that records `said` as the `context` evidence at `head` (#2220).
+ * An `@` in it would mention someone, and `@coderabbitai review` spend a review.
+ */
+export const evidenceComment = (context, head, said) =>
+  `\`${context}\` at ${head}: ${said.replace(/[\p{Cc}\p{Zl}\p{Zp}@]+/gu, " ").trim()}\n\nRecorded by \`scripts/fix-evidence.mjs\` for the merge gate, which does not count it once it is edited.`;
+/**
+ * What an {@link evidenceComment} records, `{ context, head, said }`, or `undefined` for any other comment, one
+ * that only starts with a copied first line included. GitHub or a tool may add lines below it.
+ */
+export function readEvidence(body) {
+  const [, context, head, said] = /^`([^`]+)` at ([0-9a-f]{40}): (.+)/.exec(body ?? "") ?? [];
+  if (!Object.hasOwn(WANTED, context ?? "") || !body.startsWith(evidenceComment(context, head, said))) return undefined;
+  return { context, head, said };
+}
 /** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
 export const SMALL_FIX_LINES = 100;
 /** What this gate never waits for, nor takes for a check that ran: it judges the same itself, and a job that failed once stays red beside a later pass. */
@@ -678,19 +688,22 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
   if (fix.conflicted.length) return `the reviewed change conflicts with the base in ${names(fix.conflicted)}`;
   if (fix.binary.length) return `the fix changes a binary file (${names(fix.binary)})`;
   if (fix.lines > SMALL_FIX_LINES) return `the fix is ${fix.lines} lines, more than ${SMALL_FIX_LINES}`;
-  /** Why the newest `context` status does not speak for the fix, or `null`. */
+  /** Why the newest `context` comment does not speak for the fix, or `null`. */
   const lacks = (context, how) => {
-    const said = ctx.fixEvidence?.(repoOfUrl(pr.url), head, context, pr.number, dir);
-    if (said === undefined) return `the \`${context}\` status on the head could not be read`;
-    if (said === null) return `the head has no \`${context}\` status: ${how}, then ask \`@coderabbitai approve\` again`;
-    const wanted = evidenceText(WANTED[context], pr.number);
+    const said = ctx.fixEvidence?.(repoOfUrl(pr.url), pr.number, head, context, dir);
+    if (said === undefined) return `the PR's \`${context}\` comment could not be read`;
+    if (said === null)
+      return `the PR has no unedited \`${context}\` comment for the head: ${how}, then ask \`@coderabbitai approve\` again`;
+    const wanted = WANTED[context];
     return said === wanted || said.startsWith(`${wanted}:`)
       ? null
-      : `the \`${context}\` status on the head says "${said}"`;
+      : `the \`${context}\` comment for the head says "${said}"`;
   };
   return (
-    lacks(LOCAL_REVIEW, `run \`node scripts/fix-evidence.mjs ${pr.number}\``) ??
-    lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix")
+    lacks(
+      LOCAL_REVIEW,
+      `run \`node scripts/fix-evidence.mjs ${pr.number}\`, \`master\`'s copy where the branch has one from before #2220`,
+    ) ?? lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix")
   );
 }
 

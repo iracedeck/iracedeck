@@ -9,7 +9,7 @@ paths:
 
 # Website Screenshots
 
-The website's only screenshots today are the Settings window's tabs (issue #1010). They are **generated, not hand-captured** — treat them as build output that happens to be committed, like `packages/icons/preview/` — and since #1536 **only the stable release captures them**, into its `chore(release)` commit.
+The Settings window's tabs (issue #1010) are the website's only screenshots of iRaceDeck. The one other, `src/assets/simhub/control-mapper.png`, shows SimHub and is taken by hand (#2193). The tabs are **generated, not hand-captured** — treat them as build output that happens to be committed, like `packages/icons/preview/` — and since #1536 **only the stable release captures them**, into its `chore(release)` commit.
 
 ## Regenerating
 

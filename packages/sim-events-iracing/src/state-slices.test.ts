@@ -65,7 +65,7 @@ import {
  * "Incidents / off-track" (`incidents`),
  * "Laps-of-fuel-left callouts (issue #838)" (`fuelCallout`) and "Track
  * sectors (issue #1573)" (`trackSectors`, `sectorStart`), whose only members are slices, the
- * `lapCrossing` slice under "Lap completion", and the `cornerName` slice under
+ * `lapCrossing` and `playerCrossing` slices under "Lap completion", and the `cornerName` slice under
  * "Corner-name callouts (issue #888)".
  */
 const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
@@ -347,6 +347,7 @@ const SLICE_KEYS = [
   "fastestLap",
   "fuelCallout",
   "lapCrossing",
+  "playerCrossing",
   "trackSectors",
   "cornerName",
   "sectorStart",

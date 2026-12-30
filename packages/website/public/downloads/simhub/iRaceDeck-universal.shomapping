@@ -1,0 +1,1537 @@
+{
+  "ControllerMapping": {
+    "Axis3": [
+      {
+        "Centered": false,
+        "AxisName": 4,
+        "Direction": 0,
+        "MinValue": 0.0,
+        "MaxValue": 100.0,
+        "UseSplineFilter": false
+      },
+      {
+        "Centered": false,
+        "AxisName": 5,
+        "Direction": 0,
+        "MinValue": 0.0,
+        "MaxValue": 100.0,
+        "UseSplineFilter": false
+      },
+      {
+        "Centered": false,
+        "AxisName": 6,
+        "Direction": 0,
+        "MinValue": 0.0,
+        "MaxValue": 100.0,
+        "UseSplineFilter": false
+      },
+      {
+        "Centered": false,
+        "AxisName": 1,
+        "Direction": 0,
+        "MinValue": 0.0,
+        "MaxValue": 100.0,
+        "UseSplineFilter": false
+      },
+      {
+        "Centered": false,
+        "AxisName": 2,
+        "Direction": 0,
+        "MinValue": 0.0,
+        "MaxValue": 100.0,
+        "UseSplineFilter": false
+      },
+      {
+        "Centered": false,
+        "AxisName": 3,
+        "Direction": 0,
+        "MinValue": 0.0,
+        "MaxValue": 100.0,
+        "UseSplineFilter": false
+      }
+    ],
+    "VirtualButtons": [],
+    "Keys": [],
+    "Migrated": false,
+    "Buttons": [
+      {
+        "ButtonId": 0,
+        "TargetRole": "Ignition"
+      },
+      {
+        "ButtonId": 1,
+        "TargetRole": "Starter"
+      },
+      {
+        "ButtonId": 2,
+        "TargetRole": "Pit Limiter"
+      },
+      {
+        "ButtonId": 3,
+        "TargetRole": "Headlight Flash"
+      },
+      {
+        "ButtonId": 4,
+        "TargetRole": "Wipers: Trigger Once"
+      },
+      {
+        "ButtonId": 5,
+        "TargetRole": "Wipers: Toggle"
+      },
+      {
+        "ButtonId": 6,
+        "TargetRole": "Visor Tear-Off"
+      },
+      {
+        "ButtonId": 7,
+        "TargetRole": "DRS"
+      },
+      {
+        "ButtonId": 8,
+        "TargetRole": "Push to Pass"
+      },
+      {
+        "ButtonId": 9,
+        "TargetRole": "Launch Assist"
+      },
+      {
+        "ButtonId": 10,
+        "TargetRole": "Enter / Exit / Tow Car"
+      },
+      {
+        "ButtonId": 11,
+        "TargetRole": "Quick Reset: Save Point"
+      },
+      {
+        "ButtonId": 12,
+        "TargetRole": "Quick Reset: Return to Point"
+      },
+      {
+        "ButtonId": 13,
+        "TargetRole": "Look Left"
+      },
+      {
+        "ButtonId": 14,
+        "TargetRole": "Look Right"
+      },
+      {
+        "ButtonId": 15,
+        "TargetRole": "Look Up"
+      },
+      {
+        "ButtonId": 16,
+        "TargetRole": "Look Down"
+      },
+      {
+        "ButtonId": 17,
+        "TargetRole": "Second Upshift"
+      },
+      {
+        "ButtonId": 18,
+        "TargetRole": "Second Downshift"
+      },
+      {
+        "ButtonId": 19,
+        "TargetRole": "Gear: Reverse"
+      },
+      {
+        "ButtonId": 20,
+        "TargetRole": "Gear: Neutral"
+      },
+      {
+        "ButtonId": 21,
+        "TargetRole": "Gear: 1"
+      },
+      {
+        "ButtonId": 22,
+        "TargetRole": "Gear: 2"
+      },
+      {
+        "ButtonId": 23,
+        "TargetRole": "Gear: 3"
+      },
+      {
+        "ButtonId": 24,
+        "TargetRole": "Gear: 4"
+      },
+      {
+        "ButtonId": 25,
+        "TargetRole": "Gear: 5"
+      },
+      {
+        "ButtonId": 26,
+        "TargetRole": "Gear: 6"
+      },
+      {
+        "ButtonId": 27,
+        "TargetRole": "Gear: 7"
+      },
+      {
+        "ButtonId": 28,
+        "TargetRole": "Gear: 8"
+      },
+      {
+        "ButtonId": 29,
+        "TargetRole": "Gear: 9"
+      },
+      {
+        "ButtonId": 30,
+        "TargetRole": "Gear: 10"
+      },
+      {
+        "ButtonId": 31,
+        "TargetRole": "Gear: 11"
+      },
+      {
+        "ButtonId": 32,
+        "TargetRole": "Gear: 12"
+      },
+      {
+        "ButtonId": 33,
+        "TargetRole": "Gear: 13"
+      },
+      {
+        "ButtonId": 34,
+        "TargetRole": "Gear: 14"
+      },
+      {
+        "ButtonId": 35,
+        "TargetRole": "Gear: 15"
+      },
+      {
+        "ButtonId": 36,
+        "TargetRole": "Gear: 16"
+      },
+      {
+        "ButtonId": 37,
+        "TargetRole": "Second Throttle"
+      },
+      {
+        "ButtonId": 38,
+        "TargetRole": "Second Brake"
+      },
+      {
+        "ButtonId": 39,
+        "TargetRole": "Second Clutch"
+      },
+      {
+        "ButtonId": 40,
+        "TargetRole": "Handbrake"
+      },
+      {
+        "ButtonId": 41,
+        "TargetRole": "ABS Toggle"
+      },
+      {
+        "ButtonId": 42,
+        "TargetRole": "ABS Inc"
+      },
+      {
+        "ButtonId": 43,
+        "TargetRole": "ABS Dec"
+      },
+      {
+        "ButtonId": 44,
+        "TargetRole": "Brake Bias Inc"
+      },
+      {
+        "ButtonId": 45,
+        "TargetRole": "Brake Bias Dec"
+      },
+      {
+        "ButtonId": 46,
+        "TargetRole": "Brake Bias Fine Inc"
+      },
+      {
+        "ButtonId": 47,
+        "TargetRole": "Brake Bias Fine Dec"
+      },
+      {
+        "ButtonId": 48,
+        "TargetRole": "Peak Brake Bias Inc"
+      },
+      {
+        "ButtonId": 49,
+        "TargetRole": "Peak Brake Bias Dec"
+      },
+      {
+        "ButtonId": 50,
+        "TargetRole": "Brake Misc Inc"
+      },
+      {
+        "ButtonId": 51,
+        "TargetRole": "Brake Misc Dec"
+      },
+      {
+        "ButtonId": 52,
+        "TargetRole": "Right Front Brake Toggle"
+      },
+      {
+        "ButtonId": 53,
+        "TargetRole": "TC Toggle"
+      },
+      {
+        "ButtonId": 54,
+        "TargetRole": "TC Arm"
+      },
+      {
+        "ButtonId": 55,
+        "TargetRole": "TC 1 Inc"
+      },
+      {
+        "ButtonId": 56,
+        "TargetRole": "TC 1 Dec"
+      },
+      {
+        "ButtonId": 57,
+        "TargetRole": "TC 2 Inc"
+      },
+      {
+        "ButtonId": 58,
+        "TargetRole": "TC 2 Dec"
+      },
+      {
+        "ButtonId": 59,
+        "TargetRole": "TC 3 Inc"
+      },
+      {
+        "ButtonId": 60,
+        "TargetRole": "TC 3 Dec"
+      },
+      {
+        "ButtonId": 61,
+        "TargetRole": "TC 4 Inc"
+      },
+      {
+        "ButtonId": 62,
+        "TargetRole": "TC 4 Dec"
+      },
+      {
+        "ButtonId": 63,
+        "TargetRole": "Engine Power Inc"
+      },
+      {
+        "ButtonId": 64,
+        "TargetRole": "Engine Power Dec"
+      },
+      {
+        "ButtonId": 65,
+        "TargetRole": "Engine Braking Inc"
+      },
+      {
+        "ButtonId": 66,
+        "TargetRole": "Engine Braking Dec"
+      },
+      {
+        "ButtonId": 67,
+        "TargetRole": "Throttle Map Inc"
+      },
+      {
+        "ButtonId": 68,
+        "TargetRole": "Throttle Map Dec"
+      },
+      {
+        "ButtonId": 69,
+        "TargetRole": "Turbo Boost Inc"
+      },
+      {
+        "ButtonId": 70,
+        "TargetRole": "Turbo Boost Dec"
+      },
+      {
+        "ButtonId": 71,
+        "TargetRole": "Launch RPM Inc"
+      },
+      {
+        "ButtonId": 72,
+        "TargetRole": "Launch RPM Dec"
+      },
+      {
+        "ButtonId": 73,
+        "TargetRole": "Full Course Yellow Mode Toggle"
+      },
+      {
+        "ButtonId": 74,
+        "TargetRole": "Rev Limiter Control"
+      },
+      {
+        "ButtonId": 75,
+        "TargetRole": "Hybrid: Regen Gain Inc"
+      },
+      {
+        "ButtonId": 76,
+        "TargetRole": "Hybrid: Regen Gain Dec"
+      },
+      {
+        "ButtonId": 77,
+        "TargetRole": "Hybrid: Deploy Mode Inc"
+      },
+      {
+        "ButtonId": 78,
+        "TargetRole": "Hybrid: Deploy Mode Dec"
+      },
+      {
+        "ButtonId": 79,
+        "TargetRole": "Hybrid: Fixed Deploy Inc"
+      },
+      {
+        "ButtonId": 80,
+        "TargetRole": "Hybrid: Fixed Deploy Dec"
+      },
+      {
+        "ButtonId": 81,
+        "TargetRole": "Hybrid: Boost Hold"
+      },
+      {
+        "ButtonId": 82,
+        "TargetRole": "Hybrid: Regen Hold"
+      },
+      {
+        "ButtonId": 83,
+        "TargetRole": "Hybrid: No Boost Toggle"
+      },
+      {
+        "ButtonId": 84,
+        "TargetRole": "Fuel Mixture Inc"
+      },
+      {
+        "ButtonId": 85,
+        "TargetRole": "Fuel Mixture Dec"
+      },
+      {
+        "ButtonId": 86,
+        "TargetRole": "Fuel Cut Position Inc"
+      },
+      {
+        "ButtonId": 87,
+        "TargetRole": "Fuel Cut Position Dec"
+      },
+      {
+        "ButtonId": 88,
+        "TargetRole": "Fuel Cut Disable Toggle"
+      },
+      {
+        "ButtonId": 89,
+        "TargetRole": "Low Fuel Warning Accept"
+      },
+      {
+        "ButtonId": 90,
+        "TargetRole": "Auto Fuel: Toggle"
+      },
+      {
+        "ButtonId": 91,
+        "TargetRole": "Auto Fuel: Margin Inc"
+      },
+      {
+        "ButtonId": 92,
+        "TargetRole": "Auto Fuel: Margin Dec"
+      },
+      {
+        "ButtonId": 93,
+        "TargetRole": "Differential Preload Inc"
+      },
+      {
+        "ButtonId": 94,
+        "TargetRole": "Differential Preload Dec"
+      },
+      {
+        "ButtonId": 95,
+        "TargetRole": "Differential Entry Inc"
+      },
+      {
+        "ButtonId": 96,
+        "TargetRole": "Differential Entry Dec"
+      },
+      {
+        "ButtonId": 97,
+        "TargetRole": "Differential Middle Inc"
+      },
+      {
+        "ButtonId": 98,
+        "TargetRole": "Differential Middle Dec"
+      },
+      {
+        "ButtonId": 99,
+        "TargetRole": "Differential Exit Inc"
+      },
+      {
+        "ButtonId": 100,
+        "TargetRole": "Differential Exit Dec"
+      },
+      {
+        "ButtonId": 101,
+        "TargetRole": "Front Anti-Roll Bar Inc"
+      },
+      {
+        "ButtonId": 102,
+        "TargetRole": "Front Anti-Roll Bar Dec"
+      },
+      {
+        "ButtonId": 103,
+        "TargetRole": "Rear Anti-Roll Bar Inc"
+      },
+      {
+        "ButtonId": 104,
+        "TargetRole": "Rear Anti-Roll Bar Dec"
+      },
+      {
+        "ButtonId": 105,
+        "TargetRole": "Left Spring Inc"
+      },
+      {
+        "ButtonId": 106,
+        "TargetRole": "Left Spring Dec"
+      },
+      {
+        "ButtonId": 107,
+        "TargetRole": "Right Spring Inc"
+      },
+      {
+        "ButtonId": 108,
+        "TargetRole": "Right Spring Dec"
+      },
+      {
+        "ButtonId": 109,
+        "TargetRole": "Left Front Shock Inc"
+      },
+      {
+        "ButtonId": 110,
+        "TargetRole": "Left Front Shock Dec"
+      },
+      {
+        "ButtonId": 111,
+        "TargetRole": "Right Front Shock Inc"
+      },
+      {
+        "ButtonId": 112,
+        "TargetRole": "Right Front Shock Dec"
+      },
+      {
+        "ButtonId": 113,
+        "TargetRole": "Left Rear Shock Inc"
+      },
+      {
+        "ButtonId": 114,
+        "TargetRole": "Left Rear Shock Dec"
+      },
+      {
+        "ButtonId": 115,
+        "TargetRole": "Right Rear Shock Inc"
+      },
+      {
+        "ButtonId": 116,
+        "TargetRole": "Right Rear Shock Dec"
+      },
+      {
+        "ButtonId": 117,
+        "TargetRole": "Power Steering Inc"
+      },
+      {
+        "ButtonId": 118,
+        "TargetRole": "Power Steering Dec"
+      },
+      {
+        "ButtonId": 119,
+        "TargetRole": "Front Wing Inc"
+      },
+      {
+        "ButtonId": 120,
+        "TargetRole": "Front Wing Dec"
+      },
+      {
+        "ButtonId": 121,
+        "TargetRole": "Rear Wing Inc"
+      },
+      {
+        "ButtonId": 122,
+        "TargetRole": "Rear Wing Dec"
+      },
+      {
+        "ButtonId": 123,
+        "TargetRole": "Grille Tape Inc"
+      },
+      {
+        "ButtonId": 124,
+        "TargetRole": "Grille Tape Dec"
+      },
+      {
+        "ButtonId": 125
+      },
+      {
+        "ButtonId": 126
+      },
+      {
+        "ButtonId": 127
+      },
+      {
+        "ButtonId": 128,
+        "TargetRole": "Dash Page: Next"
+      },
+      {
+        "ButtonId": 129,
+        "TargetRole": "Dash Page: Previous"
+      },
+      {
+        "ButtonId": 130,
+        "TargetRole": "Dash Page 2: Next"
+      },
+      {
+        "ButtonId": 131,
+        "TargetRole": "Dash Page 2: Previous"
+      },
+      {
+        "ButtonId": 132,
+        "TargetRole": "In-Lap Mode Toggle"
+      },
+      {
+        "ButtonId": 133,
+        "TargetRole": "Dash Warning Light Reset"
+      },
+      {
+        "ButtonId": 134,
+        "TargetRole": "Delta: Next Reference"
+      },
+      {
+        "ButtonId": 135,
+        "TargetRole": "Delta: Previous Reference"
+      },
+      {
+        "ButtonId": 136,
+        "TargetRole": "Delta: Toggle Reference Car"
+      },
+      {
+        "ButtonId": 137,
+        "TargetRole": "Custom Sector: Set Start"
+      },
+      {
+        "ButtonId": 138,
+        "TargetRole": "Custom Sector: Set End"
+      },
+      {
+        "ButtonId": 139,
+        "TargetRole": "Info Panel: Next"
+      },
+      {
+        "ButtonId": 140,
+        "TargetRole": "Info Panel: Previous"
+      },
+      {
+        "ButtonId": 141,
+        "TargetRole": "Info Panel: Lap Timing"
+      },
+      {
+        "ButtonId": 142,
+        "TargetRole": "Info Panel: Standings"
+      },
+      {
+        "ButtonId": 143,
+        "TargetRole": "Info Panel: Relative"
+      },
+      {
+        "ButtonId": 144,
+        "TargetRole": "Info Panel: Fuel"
+      },
+      {
+        "ButtonId": 145,
+        "TargetRole": "Info Panel: Tires"
+      },
+      {
+        "ButtonId": 146,
+        "TargetRole": "Info Panel: Tire Info"
+      },
+      {
+        "ButtonId": 147,
+        "TargetRole": "Info Panel: Pit Stop Adjustments"
+      },
+      {
+        "ButtonId": 148,
+        "TargetRole": "Info Panel: In-Car Adjustments"
+      },
+      {
+        "ButtonId": 149,
+        "TargetRole": "Info Panel: Quick Access"
+      },
+      {
+        "ButtonId": 150,
+        "TargetRole": "Info Panel: Radio"
+      },
+      {
+        "ButtonId": 151,
+        "TargetRole": "Info Panel: Weather"
+      },
+      {
+        "ButtonId": 152,
+        "TargetRole": "Info Panel: Page 12"
+      },
+      {
+        "ButtonId": 153,
+        "TargetRole": "Info Panel: Select Next"
+      },
+      {
+        "ButtonId": 154,
+        "TargetRole": "Info Panel: Select Previous"
+      },
+      {
+        "ButtonId": 155,
+        "TargetRole": "Info Panel: Value Inc"
+      },
+      {
+        "ButtonId": 156,
+        "TargetRole": "Info Panel: Value Dec"
+      },
+      {
+        "ButtonId": 157,
+        "TargetRole": "Info Panel: Toggle Value"
+      },
+      {
+        "ButtonId": 158,
+        "TargetRole": "Info Panel: Toggle Size"
+      },
+      {
+        "ButtonId": 159,
+        "TargetRole": "HUD: Cycle Visibility"
+      },
+      {
+        "ButtonId": 160,
+        "TargetRole": "HUD: Toggle Minimal"
+      },
+      {
+        "ButtonId": 161,
+        "TargetRole": "HUD: Toggle Edit Mode"
+      },
+      {
+        "ButtonId": 162,
+        "TargetRole": "HUD: Scale Up"
+      },
+      {
+        "ButtonId": 163,
+        "TargetRole": "HUD: Scale Down"
+      },
+      {
+        "ButtonId": 164,
+        "TargetRole": "HUD: Toggle Dash Box"
+      },
+      {
+        "ButtonId": 165,
+        "TargetRole": "HUD: Toggle Pit Summary"
+      },
+      {
+        "ButtonId": 166,
+        "TargetRole": "HUD: Toggle Speed and Gear"
+      },
+      {
+        "ButtonId": 167,
+        "TargetRole": "HUD: Toggle Radio"
+      },
+      {
+        "ButtonId": 168,
+        "TargetRole": "HUD: Toggle FPS and Network"
+      },
+      {
+        "ButtonId": 169,
+        "TargetRole": "HUD: Toggle Weather Radar"
+      },
+      {
+        "ButtonId": 170,
+        "TargetRole": "HUD: Toggle Virtual Mirror"
+      },
+      {
+        "ButtonId": 171,
+        "TargetRole": "HUD: Toggle Driving Line"
+      },
+      {
+        "ButtonId": 172,
+        "TargetRole": "HUD: Toggle Video Timer"
+      },
+      {
+        "ButtonId": 173,
+        "TargetRole": "Driver View: FOV Inc"
+      },
+      {
+        "ButtonId": 174,
+        "TargetRole": "Driver View: FOV Dec"
+      },
+      {
+        "ButtonId": 175,
+        "TargetRole": "Driver View: Horizon Up"
+      },
+      {
+        "ButtonId": 176,
+        "TargetRole": "Driver View: Horizon Down"
+      },
+      {
+        "ButtonId": 177,
+        "TargetRole": "Driver View: Seat Height Up"
+      },
+      {
+        "ButtonId": 178,
+        "TargetRole": "Driver View: Seat Height Down"
+      },
+      {
+        "ButtonId": 179,
+        "TargetRole": "VR: Recenter View"
+      },
+      {
+        "ButtonId": 180,
+        "TargetRole": "VR: Gaze Click"
+      },
+      {
+        "ButtonId": 181,
+        "TargetRole": "Tilt Steering: Recenter"
+      },
+      {
+        "ButtonId": 182,
+        "TargetRole": "Spotter: Damage Report"
+      },
+      {
+        "ButtonId": 183,
+        "TargetRole": "Spotter: Weather Report"
+      },
+      {
+        "ButtonId": 184,
+        "TargetRole": "Spotter: Toggle Lap Time Reports"
+      },
+      {
+        "ButtonId": 185,
+        "TargetRole": "Spotter: Announce Leader at Start-Finish"
+      },
+      {
+        "ButtonId": 186,
+        "TargetRole": "Spotter: Volume Up"
+      },
+      {
+        "ButtonId": 187,
+        "TargetRole": "Spotter: Volume Down"
+      },
+      {
+        "ButtonId": 188,
+        "TargetRole": "Spotter: Silence"
+      },
+      {
+        "ButtonId": 189,
+        "TargetRole": "Voice Chat: Push to Talk"
+      },
+      {
+        "ButtonId": 190,
+        "TargetRole": "Voice Chat: Next Channel"
+      },
+      {
+        "ButtonId": 191,
+        "TargetRole": "Voice Chat: Previous Channel"
+      },
+      {
+        "ButtonId": 192,
+        "TargetRole": "Voice Chat: Volume Up"
+      },
+      {
+        "ButtonId": 193,
+        "TargetRole": "Voice Chat: Volume Down"
+      },
+      {
+        "ButtonId": 194,
+        "TargetRole": "Voice Chat: Mute All"
+      },
+      {
+        "ButtonId": 195,
+        "TargetRole": "Voice Chat: Mute Driver"
+      },
+      {
+        "ButtonId": 196,
+        "TargetRole": "Text Chat: Open"
+      },
+      {
+        "ButtonId": 197,
+        "TargetRole": "Text Chat: Reply"
+      },
+      {
+        "ButtonId": 198,
+        "TargetRole": "Text Chat: Toggle Display"
+      },
+      {
+        "ButtonId": 199,
+        "TargetRole": "Text Chat: Quick Message 1"
+      },
+      {
+        "ButtonId": 200,
+        "TargetRole": "Text Chat: Quick Message 2"
+      },
+      {
+        "ButtonId": 201,
+        "TargetRole": "Text Chat: Quick Message 3"
+      },
+      {
+        "ButtonId": 202,
+        "TargetRole": "Text Chat: Quick Message 4"
+      },
+      {
+        "ButtonId": 203,
+        "TargetRole": "Text Chat: Quick Message 5"
+      },
+      {
+        "ButtonId": 204,
+        "TargetRole": "Text Chat: Quick Message 6"
+      },
+      {
+        "ButtonId": 205,
+        "TargetRole": "Text Chat: Quick Message 7"
+      },
+      {
+        "ButtonId": 206,
+        "TargetRole": "Text Chat: Quick Message 8"
+      },
+      {
+        "ButtonId": 207,
+        "TargetRole": "Text Chat: Quick Message 9"
+      },
+      {
+        "ButtonId": 208,
+        "TargetRole": "Text Chat: Quick Message 10"
+      },
+      {
+        "ButtonId": 209,
+        "TargetRole": "Text Chat: Quick Message 11"
+      },
+      {
+        "ButtonId": 210,
+        "TargetRole": "Text Chat: Quick Message 12"
+      },
+      {
+        "ButtonId": 211,
+        "TargetRole": "Text Chat: Quick Message 13"
+      },
+      {
+        "ButtonId": 212,
+        "TargetRole": "Text Chat: Quick Message 14"
+      },
+      {
+        "ButtonId": 213,
+        "TargetRole": "Text Chat: Quick Message 15"
+      },
+      {
+        "ButtonId": 214,
+        "TargetRole": "Audio: Master Volume Up"
+      },
+      {
+        "ButtonId": 215,
+        "TargetRole": "Audio: Master Volume Down"
+      },
+      {
+        "ButtonId": 216,
+        "TargetRole": "FFB: Auto Set Strength"
+      },
+      {
+        "ButtonId": 217,
+        "TargetRole": "FFB: Strength Inc"
+      },
+      {
+        "ButtonId": 218,
+        "TargetRole": "FFB: Strength Dec"
+      },
+      {
+        "ButtonId": 219,
+        "TargetRole": "FFB: Wheel Vibration Inc"
+      },
+      {
+        "ButtonId": 220,
+        "TargetRole": "FFB: Wheel Vibration Dec"
+      },
+      {
+        "ButtonId": 221,
+        "TargetRole": "Bass Shaker: Intensity Inc"
+      },
+      {
+        "ButtonId": 222,
+        "TargetRole": "Bass Shaker: Intensity Dec"
+      },
+      {
+        "ButtonId": 223,
+        "TargetRole": "Pause Game"
+      },
+      {
+        "ButtonId": 224,
+        "TargetRole": "Capture: Screenshot"
+      },
+      {
+        "ButtonId": 225,
+        "TargetRole": "Capture: Giant Screenshot"
+      },
+      {
+        "ButtonId": 226,
+        "TargetRole": "Capture: Toggle Video"
+      },
+      {
+        "ButtonId": 227,
+        "TargetRole": "Telemetry: Toggle Recording"
+      },
+      {
+        "ButtonId": 228,
+        "TargetRole": "Telemetry: Mark Event"
+      },
+      {
+        "ButtonId": 229,
+        "TargetRole": "Diagnostics: Report Latency"
+      },
+      {
+        "ButtonId": 230,
+        "TargetRole": "Reload Car Textures"
+      },
+      {
+        "ButtonId": 231,
+        "TargetRole": "Raise Hand Warning"
+      },
+      {
+        "ButtonId": 232,
+        "TargetRole": "Camera Editor: Toggle Infrared"
+      },
+      {
+        "ButtonId": 233,
+        "TargetRole": "Camera Editor: Infrared Min Temperature Increase"
+      },
+      {
+        "ButtonId": 234,
+        "TargetRole": "Camera Editor: Infrared Min Temperature Decrease"
+      },
+      {
+        "ButtonId": 235,
+        "TargetRole": "Camera Editor: Infrared Max Temperature Increase"
+      },
+      {
+        "ButtonId": 236,
+        "TargetRole": "Camera Editor: Infrared Max Temperature Decrease"
+      },
+      {
+        "ButtonId": 237
+      },
+      {
+        "ButtonId": 238
+      },
+      {
+        "ButtonId": 239
+      },
+      {
+        "ButtonId": 240
+      },
+      {
+        "ButtonId": 241
+      },
+      {
+        "ButtonId": 242
+      },
+      {
+        "ButtonId": 243
+      },
+      {
+        "ButtonId": 244
+      },
+      {
+        "ButtonId": 245
+      },
+      {
+        "ButtonId": 246
+      },
+      {
+        "ButtonId": 247
+      },
+      {
+        "ButtonId": 248
+      },
+      {
+        "ButtonId": 249
+      },
+      {
+        "ButtonId": 250
+      },
+      {
+        "ButtonId": 251
+      },
+      {
+        "ButtonId": 252
+      },
+      {
+        "ButtonId": 253
+      },
+      {
+        "ButtonId": 254
+      },
+      {
+        "ButtonId": 255
+      },
+      {
+        "ButtonId": 256,
+        "TargetRole": "Replay: Play / Pause"
+      },
+      {
+        "ButtonId": 257,
+        "TargetRole": "Replay: Stop"
+      },
+      {
+        "ButtonId": 258,
+        "TargetRole": "Replay: Rewind"
+      },
+      {
+        "ButtonId": 259,
+        "TargetRole": "Replay: Fast Forward"
+      },
+      {
+        "ButtonId": 260,
+        "TargetRole": "Replay: Slow Motion"
+      },
+      {
+        "ButtonId": 261,
+        "TargetRole": "Replay: Previous Frame"
+      },
+      {
+        "ButtonId": 262,
+        "TargetRole": "Replay: Next Frame"
+      },
+      {
+        "ButtonId": 263,
+        "TargetRole": "Replay: Previous Lap"
+      },
+      {
+        "ButtonId": 264,
+        "TargetRole": "Replay: Next Lap"
+      },
+      {
+        "ButtonId": 265,
+        "TargetRole": "Replay: Previous Incident"
+      },
+      {
+        "ButtonId": 266,
+        "TargetRole": "Replay: Next Incident"
+      },
+      {
+        "ButtonId": 267,
+        "TargetRole": "Replay: Previous Session"
+      },
+      {
+        "ButtonId": 268,
+        "TargetRole": "Replay: Next Session"
+      },
+      {
+        "ButtonId": 269,
+        "TargetRole": "Replay: Go to Start"
+      },
+      {
+        "ButtonId": 270,
+        "TargetRole": "Replay: Go to End"
+      },
+      {
+        "ButtonId": 271,
+        "TargetRole": "Camera: Next"
+      },
+      {
+        "ButtonId": 272,
+        "TargetRole": "Camera: Previous"
+      },
+      {
+        "ButtonId": 273,
+        "TargetRole": "Camera: Next Sub Camera"
+      },
+      {
+        "ButtonId": 274,
+        "TargetRole": "Camera: Previous Sub Camera"
+      },
+      {
+        "ButtonId": 275,
+        "TargetRole": "Camera: Next Driving Camera"
+      },
+      {
+        "ButtonId": 276,
+        "TargetRole": "Camera: Previous Driving Camera"
+      },
+      {
+        "ButtonId": 277,
+        "TargetRole": "Camera: Next Car"
+      },
+      {
+        "ButtonId": 278,
+        "TargetRole": "Camera: Previous Car"
+      },
+      {
+        "ButtonId": 279,
+        "TargetRole": "Camera: Focus Own Car"
+      },
+      {
+        "ButtonId": 280,
+        "TargetRole": "Camera: Open Editor"
+      },
+      {
+        "ButtonId": 281,
+        "TargetRole": "Camera Editor: Move Left"
+      },
+      {
+        "ButtonId": 282,
+        "TargetRole": "Camera Editor: Move Right"
+      },
+      {
+        "ButtonId": 283,
+        "TargetRole": "Camera Editor: Move Forward"
+      },
+      {
+        "ButtonId": 284,
+        "TargetRole": "Camera Editor: Move Backward"
+      },
+      {
+        "ButtonId": 285,
+        "TargetRole": "Camera Editor: Move Up"
+      },
+      {
+        "ButtonId": 286,
+        "TargetRole": "Camera Editor: Move Down"
+      },
+      {
+        "ButtonId": 287,
+        "TargetRole": "Camera Editor: Look Left"
+      },
+      {
+        "ButtonId": 288,
+        "TargetRole": "Camera Editor: Look Right"
+      },
+      {
+        "ButtonId": 289,
+        "TargetRole": "Camera Editor: Look Up"
+      },
+      {
+        "ButtonId": 290,
+        "TargetRole": "Camera Editor: Look Down"
+      },
+      {
+        "ButtonId": 291,
+        "TargetRole": "Camera Editor: Tilt Left"
+      },
+      {
+        "ButtonId": 292,
+        "TargetRole": "Camera Editor: Tilt Right"
+      },
+      {
+        "ButtonId": 293,
+        "TargetRole": "Camera Editor: Toggle Manual Zoom"
+      },
+      {
+        "ButtonId": 294,
+        "TargetRole": "Camera Editor: Zoom Out"
+      },
+      {
+        "ButtonId": 295,
+        "TargetRole": "Camera Editor: Zoom In"
+      },
+      {
+        "ButtonId": 296,
+        "TargetRole": "Camera Editor: Cycle Aim Type"
+      },
+      {
+        "ButtonId": 297,
+        "TargetRole": "Camera Editor: Toggle Manual Focus"
+      },
+      {
+        "ButtonId": 298,
+        "TargetRole": "Camera Editor: Focus Depth Farther"
+      },
+      {
+        "ButtonId": 299,
+        "TargetRole": "Camera Editor: Focus Depth Closer"
+      },
+      {
+        "ButtonId": 300,
+        "TargetRole": "Camera Editor: F-Stop Increase"
+      },
+      {
+        "ButtonId": 301,
+        "TargetRole": "Camera Editor: F-Stop Decrease"
+      },
+      {
+        "ButtonId": 302,
+        "TargetRole": "Camera Editor: Exposure Increase"
+      },
+      {
+        "ButtonId": 303,
+        "TargetRole": "Camera Editor: Exposure Decrease"
+      },
+      {
+        "ButtonId": 304,
+        "TargetRole": "Camera Editor: Toggle Key Acceleration"
+      },
+      {
+        "ButtonId": 305,
+        "TargetRole": "Camera Editor: Toggle Key 10x"
+      },
+      {
+        "ButtonId": 306,
+        "TargetRole": "Camera Editor: Key Step Factor Increase"
+      },
+      {
+        "ButtonId": 307,
+        "TargetRole": "Camera Editor: Key Step Factor Decrease"
+      },
+      {
+        "ButtonId": 308,
+        "TargetRole": "Camera Editor: Toggle Dampening"
+      },
+      {
+        "ButtonId": 309,
+        "TargetRole": "Camera Editor: Shake Increase"
+      },
+      {
+        "ButtonId": 310,
+        "TargetRole": "Camera Editor: Shake Decrease"
+      },
+      {
+        "ButtonId": 311,
+        "TargetRole": "Camera Editor: Toggle Pitch Gyro"
+      },
+      {
+        "ButtonId": 312,
+        "TargetRole": "Camera Editor: Toggle Roll Gyro"
+      },
+      {
+        "ButtonId": 313,
+        "TargetRole": "Camera Editor: Toggle Beyond Fence"
+      },
+      {
+        "ButtonId": 314,
+        "TargetRole": "Camera Editor: Toggle In Cockpit"
+      },
+      {
+        "ButtonId": 315,
+        "TargetRole": "Camera Editor: Toggle Mouse Nav"
+      },
+      {
+        "ButtonId": 316,
+        "TargetRole": "Camera Editor: Cycle Position Type"
+      },
+      {
+        "ButtonId": 317,
+        "TargetRole": "Camera Editor: Near Plane Bias Increase"
+      },
+      {
+        "ButtonId": 318,
+        "TargetRole": "Camera Editor: Near Plane Bias Decrease"
+      },
+      {
+        "ButtonId": 319,
+        "TargetRole": "Camera Editor: Mic Gain Increase"
+      },
+      {
+        "ButtonId": 320,
+        "TargetRole": "Camera Editor: Mic Gain Decrease"
+      },
+      {
+        "ButtonId": 321,
+        "TargetRole": "Camera Editor: Mic Gain Auto Set"
+      },
+      {
+        "ButtonId": 322,
+        "TargetRole": "Camera Editor: Toggle Parabolic Mic"
+      },
+      {
+        "ButtonId": 323,
+        "TargetRole": "Camera Editor: Insert Camera"
+      },
+      {
+        "ButtonId": 324,
+        "TargetRole": "Camera Editor: Remove Camera"
+      },
+      {
+        "ButtonId": 325,
+        "TargetRole": "Camera Editor: Copy Camera"
+      },
+      {
+        "ButtonId": 326,
+        "TargetRole": "Camera Editor: Paste Camera"
+      },
+      {
+        "ButtonId": 327,
+        "TargetRole": "Camera Editor: Copy Group"
+      },
+      {
+        "ButtonId": 328,
+        "TargetRole": "Camera Editor: Paste Group"
+      },
+      {
+        "ButtonId": 329,
+        "TargetRole": "Camera Editor: Load Track"
+      },
+      {
+        "ButtonId": 330,
+        "TargetRole": "Camera Editor: Save Track"
+      },
+      {
+        "ButtonId": 331,
+        "TargetRole": "Camera Editor: Load Car"
+      },
+      {
+        "ButtonId": 332,
+        "TargetRole": "Camera Editor: Save Car"
+      },
+      {
+        "ButtonId": 333,
+        "TargetRole": "Camera Editor: Toggle Limit Shot Range"
+      },
+      {
+        "ButtonId": 334,
+        "TargetRole": "Camera Editor: Toggle Show Camera"
+      },
+      {
+        "ButtonId": 335,
+        "TargetRole": "Camera Editor: Toggle Shot Selection"
+      },
+      {
+        "ButtonId": 336,
+        "TargetRole": "Camera Editor: Acquire Start"
+      },
+      {
+        "ButtonId": 337,
+        "TargetRole": "Camera Editor: Acquire End"
+      },
+      {
+        "ButtonId": 338,
+        "TargetRole": "Camera Editor: VanishX Increase"
+      },
+      {
+        "ButtonId": 339,
+        "TargetRole": "Camera Editor: VanishX Decrease"
+      },
+      {
+        "ButtonId": 340,
+        "TargetRole": "Camera Editor: VanishY Increase"
+      },
+      {
+        "ButtonId": 341,
+        "TargetRole": "Camera Editor: VanishY Decrease"
+      },
+      {
+        "ButtonId": 342,
+        "TargetRole": "Camera Editor: Cycle Sensor Type"
+      },
+      {
+        "ButtonId": 343,
+        "TargetRole": "Camera Editor: Toggle Temporary Edits"
+      },
+      {
+        "ButtonId": 344,
+        "TargetRole": "Camera Editor: Blimp Radius Increase"
+      },
+      {
+        "ButtonId": 345,
+        "TargetRole": "Camera Editor: Blimp Radius Decrease"
+      },
+      {
+        "ButtonId": 346,
+        "TargetRole": "Camera Editor: Blimp Velocity Increase"
+      },
+      {
+        "ButtonId": 347,
+        "TargetRole": "Camera Editor: Blimp Velocity Decrease"
+      },
+      {
+        "ButtonId": 348
+      },
+      {
+        "ButtonId": 349
+      },
+      {
+        "ButtonId": 350
+      },
+      {
+        "ButtonId": 351
+      },
+      {
+        "ButtonId": 352
+      },
+      {
+        "ButtonId": 353
+      },
+      {
+        "ButtonId": 354
+      },
+      {
+        "ButtonId": 355
+      },
+      {
+        "ButtonId": 356
+      },
+      {
+        "ButtonId": 357
+      },
+      {
+        "ButtonId": 358
+      },
+      {
+        "ButtonId": 359
+      },
+      {
+        "ButtonId": 360
+      },
+      {
+        "ButtonId": 361
+      },
+      {
+        "ButtonId": 362
+      },
+      {
+        "ButtonId": 363
+      },
+      {
+        "ButtonId": 364
+      },
+      {
+        "ButtonId": 365
+      },
+      {
+        "ButtonId": 366
+      },
+      {
+        "ButtonId": 367
+      },
+      {
+        "ButtonId": 368
+      },
+      {
+        "ButtonId": 369
+      },
+      {
+        "ButtonId": 370
+      },
+      {
+        "ButtonId": 371
+      },
+      {
+        "ButtonId": 372
+      },
+      {
+        "ButtonId": 373
+      },
+      {
+        "ButtonId": 374
+      },
+      {
+        "ButtonId": 375
+      },
+      {
+        "ButtonId": 376
+      },
+      {
+        "ButtonId": 377
+      },
+      {
+        "ButtonId": 378
+      },
+      {
+        "ButtonId": 379
+      },
+      {
+        "ButtonId": 380
+      },
+      {
+        "ButtonId": 381
+      },
+      {
+        "ButtonId": 382
+      },
+      {
+        "ButtonId": 383
+      }
+    ]
+  }
+}
