@@ -49,6 +49,7 @@ import {
  * "Race distance (issue #1974)" (`raceDistance`),
  * "How the car reached its stall (issues #1108, #254)" (`stallVisit`),
  * "What a pit stop did (issue #1883)" (`pitStopSummary`),
+ * "Pit limiter warnings (issue #1993)" (`limiterWarnings`),
  * "Pit-stop position (issue #1756)" (`pitStopPosition`),
  * "Player's pit approach (issue #1728)" (`pitApproach`),
  * "Car pit places (issue #1926)" (`carPitPlace`),
@@ -181,14 +182,7 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "lastPitstopActive",
     "pitstopActiveSince",
   ],
-  "Pit limiter warnings": [
-    "limiterInitialized",
-    "lastOnPitRoadForLimiter",
-    "lastLimiterOnPitRoad",
-    "speedingWarnedAt",
-    "pitSpeedingActive",
-    "pitSpeedingUnderLimitSince",
-  ],
+  "Pit road speeding (issue #912)": ["pitSpeedingActive", "pitSpeedingUnderLimitSince"],
   "Damage (issue #489)": [
     "damageInitialized",
     "damageBaseline",
@@ -300,7 +294,6 @@ const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
   "laps.ts",
   "leader-white.ts",
   "lifecycle.ts",
-  "limiter.ts",
   "opponent-flags.ts",
   "pace-laps.ts",
   "pit-box-countdown.ts",
@@ -370,6 +363,7 @@ const SLICE_KEYS = [
   "replayProgress",
   "liveProgress",
   "sectorTimes",
+  "limiterWarnings",
 ];
 
 const violationNames = (scan: SliceScan): string[] => scan.violations.map((v) => `${v.rule}:${v.name}`);
