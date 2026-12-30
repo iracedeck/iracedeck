@@ -2817,6 +2817,18 @@ describe("CarControl", () => {
         expect(mockReleaseKeyCombination).toHaveBeenCalledOnce();
       });
 
+      it("a press while its timed release waits starts a new hold", async () => {
+        const press = () => action.onKeyDown(fakeEvent("action-1", { control: "escape", autoHold: true }) as any);
+
+        await press();
+        mockReleaseKeyCombination.mockImplementationOnce(() => new Promise<boolean>(() => {}));
+        await vi.advanceTimersByTimeAsync(1500);
+        await press();
+
+        expect(mockPressKeyCombination).toHaveBeenCalledTimes(2);
+        expect(mockReleaseKeyCombination).toHaveBeenCalledOnce();
+      });
+
       it("a second press cancels it, and no timer starts", async () => {
         const goOut = holdBack(mockPressKeyCombination);
         const press = () => action.onKeyDown(fakeEvent("action-1", { control: "escape", autoHold: true }) as any);

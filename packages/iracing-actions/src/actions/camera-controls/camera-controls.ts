@@ -121,6 +121,7 @@ import { carPickFields } from "../../shared/car-pick-settings.js";
 import { pressFocusSelectCar } from "../../shared/focus-select-car.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
+import { describeCarStep, stepTrackOrder } from "../../shared/track-order-steps.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
   autoGroupNames,
@@ -1747,6 +1748,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     return this.activeContexts.has(contextId) || this.dialSurface.isOnScreen(contextId);
   }
 
+  /** Whether a switch may still go out: its key or dial is on screen, and the sim is there. */
+  private isStillValid(ask: CameraSwitchAsk): boolean {
+    return this.isOnScreen(ask.contextId) && this.sdkController.getCurrentTelemetry() !== null;
+  }
+
   /**
    * Every camera switch this action's keypad and dial make (#1428 / #1435,
    * `docs/superpowers/specs/2026-10-24-issue-1428-camera-keys-during-replay-jump.md`)
@@ -1775,7 +1781,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       name: what.name,
       asked: ask.asked,
       surface: ask.surface,
-      stillValid: () => this.isOnScreen(ask.contextId) && this.sdkController.getCurrentTelemetry() !== null,
+      stillValid: () => this.isStillValid(ask),
       logger: this.logger,
     });
   }
@@ -1970,18 +1976,38 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * Previous Car modes tap (`deck-iracing/src/car-picks/car-cycle-bindings.ts`): one sim control,
    * one setting.
    *
-   * One tap per call, a key press or a dial rotate event alike, whatever the
-   * dial's ticks (kept by #1840 for this moved mode): a tap holds the key for
-   * about 100 ms, so several per event would queue a fast spin's later events
-   * behind them. A continued spin arrives as further events, one tap each.
-   * Replay Control's Track Order dial steps per detent (#1911).
+   * A key press is one tap. A dial's rotate event is one step whatever its
+   * ticks (kept by #1840 for this moved mode), made by the bounded steps Replay
+   * Control's Track Order dial shares (`shared/track-order-steps.ts`, #1911): a
+   * fast spin leaves at most five behind it, and a newer press ends them.
    */
   private cycleTrackOrder(direction: Direction, ask: CameraSwitchAsk): void {
-    this.tapCycleBinding(carCycleBindingKey(direction), direction, "Track order car", ask, {
-      by: "cycle-track-order",
-      name: direction === "next" ? "next car" : "previous car",
-      changesCar: true,
-    });
+    const settingKey = carCycleBindingKey(direction);
+    const what = "Track order car";
+    const by = "cycle-track-order";
+
+    if (ask.surface === "the key") {
+      this.tapCycleBinding(settingKey, direction, what, ask, {
+        by,
+        name: describeCarStep(direction),
+        changesCar: true,
+      });
+
+      return;
+    }
+
+    if (this.warnIfUnbound(settingKey, direction, what)) return;
+
+    const steps = {
+      by: `camera-controls ${by}`,
+      label: "Camera controls",
+      logger: this.logger,
+      tap: (tapped: Direction) => this.tapCycleKey(carCycleBindingKey(tapped), tapped, what),
+      stillValid: () => this.isStillValid(ask),
+    };
+
+    // The steps log what fails and never reject for it, and may wait for as long as a jump takes.
+    void stepTrackOrder(steps, direction === "next" ? 1 : -1, ask.asked);
   }
 
   /**
@@ -1999,30 +2025,38 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     ask: CameraSwitchAsk,
     switchWhat: CameraSwitchWhat,
   ): void {
-    // `tapBinding` returns void, so check first: without this an unset binding
-    // logs a successful cycle and a support log hides the real cause.
-    if (this.isBindingMissing(settingKey)) {
-      this.logger.warn(`${what} binding not configured — nothing sent`);
-      this.logger.debug(`direction: ${direction}, binding: ${settingKey}`);
+    if (this.warnIfUnbound(settingKey, direction, what)) return;
 
-      return;
-    }
+    this.requestSwitch(ask, switchWhat, () => this.tapCycleKey(settingKey, direction, what));
+  }
 
-    this.requestSwitch(ask, switchWhat, async () => {
-      if (this.isBindingMissing(settingKey)) {
-        this.logger.warn(`${what} binding not configured — nothing sent`);
-        this.logger.debug(`direction: ${direction}, binding: ${settingKey}, cleared while the switch waited`);
+  /** The send of a binding-driven cycle step. Answers whether the tap went out. */
+  private async tapCycleKey(settingKey: string, direction: Direction, what: string): Promise<boolean> {
+    if (this.warnIfUnbound(settingKey, direction, what, ", cleared while the switch waited")) return false;
 
-        return;
-      }
+    // A Next / Previous Car tap picks the car past the SDK's camera
+    // commands, so it ends the director focus they keep (#1656).
+    noteCameraKeyTap(settingKey);
 
-      // A Next / Previous Car tap picks the car past the SDK's camera
-      // commands, so it ends the director focus they keep (#1656).
-      noteCameraKeyTap(settingKey);
-      await this.tapBinding(settingKey);
-      this.logger.info(`${what} cycled`);
-      this.logger.debug(`direction: ${direction}, binding: ${settingKey}`);
-    });
+    const isSent = await this.tapBinding(settingKey);
+
+    this.logger.info(`${what} cycled`);
+    this.logger.debug(`direction: ${direction}, binding: ${settingKey}, result: ${isSent}`);
+
+    return isSent;
+  }
+
+  /**
+   * Whether the binding is unset, which it warns about: without this check an
+   * unset binding logs a successful cycle and a support log hides the real cause.
+   */
+  private warnIfUnbound(settingKey: string, direction: Direction, what: string, note = ""): boolean {
+    if (!this.isBindingMissing(settingKey)) return false;
+
+    this.logger.warn(`${what} binding not configured — nothing sent`);
+    this.logger.debug(`direction: ${direction}, binding: ${settingKey}${note}`);
+
+    return true;
   }
 
   /**

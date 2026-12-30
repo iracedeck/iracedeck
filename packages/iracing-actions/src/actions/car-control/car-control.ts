@@ -1517,9 +1517,9 @@ export class CarControl extends SimIRacingAction<CarControlSettings> {
 
     autoHold.timer = setTimeout(() => {
       this.logger.info(`${label} auto-hold released`);
-      void release()
-        .catch((err) => this.logger.error(`${label} auto-hold release failed: ${err}`))
-        .finally(forget);
+      // Over from here, though its release may wait behind other keys: a press meanwhile starts a new one.
+      forget();
+      void release().catch((err) => this.logger.error(`${label} auto-hold release failed: ${err}`));
     }, AUTO_HOLD_DURATION);
   }
 

@@ -36,6 +36,7 @@ import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
 import { FFB_READOUTS, type FfbReadout, formatFfbReadout } from "../../shared/ffb-readout.js";
+import { tapTimes } from "../../shared/tap-times.js";
 
 /**
  * Minimum gap (ms) between change-driven feedback pushes — keeps the live FFB
@@ -344,9 +345,7 @@ export class ForceFeedbackDialSurface extends ReleaseDialSurfaceBase<ForceFeedba
     this.host.logger.info("Force feedback dial rotated");
     this.host.logger.debug(`${ctx.dial.setting} ${direction} x${taps}`);
 
-    for (let i = 0; i < taps; i++) {
-      await this.host.tapBinding(key);
-    }
+    await tapTimes(taps, () => this.host.tapBinding(key));
   }
 
   down(action: IDeckActionContext, dial: DialSettings): void {

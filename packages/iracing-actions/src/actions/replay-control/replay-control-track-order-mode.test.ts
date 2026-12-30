@@ -1,3 +1,4 @@
+import { waitForQueuedKeys } from "@iracedeck/deck-core";
 import { REPLAY_LIVE_EDGE_MAX_FRAMES, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ReplaySettledOutcome, requestCameraSwitch } from "@iracedeck/replay-engine";
 import {
@@ -9,13 +10,9 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { _resetTrackOrderSteps } from "../../shared/track-order-steps.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
-import {
-  _resetTrackOrderSteps,
-  neighbourNumbers,
-  trackOrderMode,
-  trackOrderNeighbours,
-} from "./replay-control-track-order-mode.js";
+import { neighbourNumbers, trackOrderMode, trackOrderNeighbours } from "./replay-control-track-order-mode.js";
 import { fakeStepIo } from "./replay-dial-step-io.test-support.js";
 
 vi.mock("@iracedeck/settings", () => ({ getGlobalSettings: vi.fn(() => ({})) }));
@@ -207,6 +204,31 @@ describe("trackOrderMode", () => {
         for (let i = 0; i < 4; i++) await land();
 
         expect(taps()).toEqual(["next"]);
+      });
+
+      it("forgets the steps left when something is about to open the chat", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        await waitForQueuedKeys();
+
+        for (let i = 0; i < 4; i++) await land();
+
+        expect(taps()).toEqual(["next"]);
+      });
+
+      it("goes on for the dial that turned last when the first leaves the screen", async () => {
+        const first = steppedIo();
+        const second = steppedIo();
+
+        void trackOrderMode.rotate(1, dial, first.io);
+        void trackOrderMode.rotate(2, dial, second.io);
+        first.io.isStillOnScreen.mockReturnValue(false);
+        await first.land();
+
+        for (let i = 0; i < 2; i++) await second.land();
+
+        expect([first.taps(), second.taps()]).toEqual([["next"], ["next", "next"]]);
       });
 
       it("holds the steps left behind a jump that starts between them", async () => {

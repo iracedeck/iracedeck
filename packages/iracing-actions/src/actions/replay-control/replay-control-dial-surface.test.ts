@@ -149,6 +149,7 @@ vi.mock("@iracedeck/deck-core", async () => {
   const { COMMAND_PROGRESS } = await import("@iracedeck/deck-iracing/testing");
 
   return {
+    queuedKeysWaitCount: () => 0,
     // The busy look reads how far a command has come from the commander; this is iRacing's half of it.
     getSimCommander: () => COMMAND_PROGRESS,
     createHoldPreview: real.createHoldPreview,
