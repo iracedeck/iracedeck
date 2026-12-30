@@ -1,6 +1,6 @@
 /**
- * Records, as commit statuses on a pull request's head, what lets a small fix
- * merge on `@coderabbitai approve` (#2213, `needsReviewAgain` in
+ * Records, in comments on a pull request that name its head, what lets a small
+ * fix merge on `@coderabbitai approve` (#2213, `needsReviewAgain` in
  * `claude-hooks/merge-gate.mjs`), so the approval is asked for after both:
  *
  * - `node scripts/fix-evidence.mjs <pr>` runs the CodeRabbit CLI on the fix the
@@ -14,10 +14,10 @@
  * `--fresh` matters: without it the CLI reads only what changed since its last
  * run here, so a finding nobody fixed would be missing from the next result.
  *
- * Every finished run is recorded, with findings too, always as a `success`: a
- * red status would block a PR that goes on to a normal review. A run that did
- * not finish or missed a file records nothing. Anyone who can write to the
- * repository can forge the status; it is there to stop a mistake.
+ * Every finished run is recorded, with findings too. A run that did not finish
+ * or missed a file records nothing. A comment and not a commit status, which a
+ * cloud thread may not write (#2220). Anyone who can write to the repository can
+ * forge either; it is there to stop a mistake.
  *
  * Spec: `docs/superpowers/specs/2026-12-29-issue-2213-skip-second-review.md`.
  */
@@ -26,14 +26,12 @@ import { fileURLToPath } from "node:url";
 
 import { gh, git, run } from "./claude-hooks/lib.mjs";
 import { ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { coderabbitReviews, evidenceText, FIX_JUDGE, LOCAL_REVIEW } from "./claude-hooks/merge-gate.mjs";
+import { coderabbitReviews, evidenceComment, FIX_JUDGE, LOCAL_REVIEW } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
 const USAGE =
   'Usage: node scripts/fix-evidence.mjs <pr number>\n       node scripts/fix-evidence.mjs judge <pr number> simple|not-simple "<reason>"';
 const NUMBER = /^[1-9]\d{0,8}$/;
-/** GitHub refuses a longer status description. */
-const MAX_DESCRIPTION = 140;
 /** The CLI takes up to 15 minutes. */
 const TIMEOUT_MS = 20 * 60_000;
 
@@ -69,14 +67,11 @@ export async function fixEvidence(argv, deps) {
   const pr = await deps.readPr(Number(number));
   if (pr?.state !== "OPEN") return stop(`PR #${number} could not be read, or is not open.`);
   const head = pr.headRefOid;
-  /** Posts `description` as the head's `context` status and returns `code`. */
-  const record = (context, description, code) => {
-    // A cut could halve an emoji, which GitHub would refuse.
-    const text = description.replace(/[\u{10000}-\u{10ffff}]/gu, "?").slice(0, MAX_DESCRIPTION);
-    const posted = deps.post(head, { context, state: "success", description: text });
-    if (!posted.ok)
-      return stop(`The result, ${description}, could not be recorded: ${(posted.err || posted.out).trim()}`);
-    deps.log(`Recorded on ${head}: ${description}.`);
+  /** Posts what `context` `said` of the head as a comment and returns `code`. */
+  const record = (context, said, code) => {
+    const posted = deps.post(pr.number, evidenceComment(context, head, said));
+    if (!posted.ok) return stop(`The result, ${said}, could not be recorded: ${(posted.err || posted.out).trim()}`);
+    deps.log(`Recorded of ${head}: ${said}.`);
     return code;
   };
   const lines = (args) => {
@@ -87,8 +82,7 @@ export async function fixEvidence(argv, deps) {
   const atHead = () => deps.git(["rev-parse", "HEAD"]).out.trim() === head;
   if (!atHead()) return stop(`This tree is not at the head of PR #${pr.number}, ${head}: push or check it out first.`);
   if (lines(["status", "--porcelain", "-z"]).length) return stop("This tree has uncommitted changes.");
-  if (judging)
-    return record(FIX_JUDGE, `${evidenceText(answer, pr.number)}: ${reason.trim()}`, answer === "simple" ? 0 : 1);
+  if (judging) return record(FIX_JUDGE, `${answer}: ${reason.trim()}`, answer === "simple" ? 0 : 1);
   const said = coderabbitReviews(pr.reviews).filter((r) => (r.body ?? "").trim());
   const reviewed = said.reduce((a, b) => ((b.submittedAt ?? "") >= (a?.submittedAt ?? "") ? b : a), undefined)?.commit
     .oid;
@@ -109,11 +103,7 @@ export async function fixEvidence(argv, deps) {
   if (result.reason) return stop(`Nothing recorded: the review does not count, because ${result.reason}.`);
   if (!atHead()) return stop("Nothing recorded: this tree got a commit during the review.");
   const read = reaches ? `the fix since ${reviewed.slice(0, 9)}` : "the whole branch";
-  return record(
-    LOCAL_REVIEW,
-    `${evidenceText(`${result.findings} findings`, pr.number)}: ${read}`,
-    result.findings ? 1 : 0,
-  );
+  return record(LOCAL_REVIEW, `${result.findings} findings: ${read}`, result.findings ? 1 : 0);
 }
 
 function realDeps() {
@@ -129,8 +119,10 @@ function realDeps() {
       console.log(res.out);
       return res;
     },
-    post: (sha, fields) =>
-      gh(["api", `repos/${HOME_REPO}/statuses/${sha}`, "--input", "-"], cwd, { input: JSON.stringify(fields) }),
+    post: (number, body) =>
+      gh(["api", `repos/${HOME_REPO}/issues/${number}/comments`, "--input", "-"], cwd, {
+        input: JSON.stringify({ body }),
+      }),
   };
 }
 

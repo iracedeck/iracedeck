@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { evidenceComment } from "./claude-hooks/merge-gate.mjs";
 import { fixEvidence, readRun } from "./fix-evidence.mjs";
 
 const HEAD = "a".repeat(40);
@@ -89,7 +90,7 @@ async function record({
   });
   return { code, posts, ranges };
 }
-const status = (description, context = "CodeRabbit CLI") => [HEAD, { context, state: "success", description }];
+const comment = (said, context = "CodeRabbit CLI") => [7, evidenceComment(context, HEAD, said)];
 
 describe("fixEvidence", () => {
   it("records a clean run on the head, read from the last commit CodeRabbit's reviews speak of", async () => {
@@ -100,7 +101,7 @@ describe("fixEvidence", () => {
     ];
     expect(await record({ pr: { reviews } })).toEqual({
       code: 0,
-      posts: [status("0 findings in #7: the fix since bbbbbbbbb")],
+      posts: [comment("0 findings: the fix since bbbbbbbbb")],
       ranges: [["--base-commit", READ]],
     });
   });
@@ -108,7 +109,7 @@ describe("fixEvidence", () => {
   it("records findings too, as a success, and says so with its exit code", async () => {
     const { code, posts } = await record({ result: out(complete({ findings: 3 })) });
     expect(code).toBe(1);
-    expect(posts).toEqual([status("3 findings in #7: the fix since bbbbbbbbb")]);
+    expect(posts).toEqual([comment("3 findings: the fix since bbbbbbbbb")]);
   });
 
   it.each([
@@ -119,7 +120,7 @@ describe("fixEvidence", () => {
   ])("reads the whole branch where it %s", async (_, over) => {
     expect(await record(over)).toEqual({
       code: 0,
-      posts: [status("0 findings in #7: the whole branch")],
+      posts: [comment("0 findings: the whole branch")],
       ranges: [["--base-commit", FORK]],
     });
   });
@@ -138,18 +139,18 @@ describe("fixEvidence", () => {
     expect(await record(over)).toEqual({ code: 2, posts: [], ranges: [] });
   });
 
-  it("records what the fix judge said without running the CLI, cut to what GitHub takes", async () => {
+  it("records what the fix judge said without running the CLI", async () => {
     expect(await record({ argv: ["judge", "7", "simple", "one text"] })).toEqual({
       code: 0,
-      posts: [status("simple in #7: one text", "Fix judge")],
+      posts: [comment("simple: one text", "Fix judge")],
       ranges: [],
     });
-    const { code, posts } = await record({ argv: ["judge", "7", "not-simple", `🏁${"x".repeat(200)}`] });
+    const { code, posts } = await record({ argv: ["judge", "7", "not-simple", "timing"] });
     expect(code).toBe(1);
-    expect(posts[0][1].description).toBe(`not-simple in #7: ?${"x".repeat(121)}`);
+    expect(posts).toEqual([comment("not-simple: timing", "Fix judge")]);
   });
 
-  it("records nothing for a run that does not count, and fails where GitHub refuses the status", async () => {
+  it("records nothing for a run that does not count, and fails where GitHub refuses the comment", async () => {
     expect(await record({ result: { ok: false, out: "" } })).toMatchObject({ code: 2, posts: [] });
     expect(await record({ moved: true })).toMatchObject({ code: 2, posts: [] });
     expect(await record({ posted: { ok: false } })).toMatchObject({ code: 2 });
