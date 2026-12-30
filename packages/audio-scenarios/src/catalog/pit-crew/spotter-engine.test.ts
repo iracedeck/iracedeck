@@ -1347,6 +1347,49 @@ describe("leaving the live view", () => {
   });
 });
 
+describe("the sim disconnecting (issue #1890)", () => {
+  beforeEach(() => {
+    registerSpotterEngine(bus, deps);
+  });
+
+  it.each([
+    { name: "the gap reads null", gap: null },
+    { name: "the gap would start the clear poll", gap: 2 },
+  ])("the teardown's radar.changed → clear says nothing when $name", ({ gap }) => {
+    nearestGap = gap;
+    bus.publishRadar("left");
+    audio._triggerChannelEnd(VOICE);
+    const afterArrival = voicePaths().length;
+
+    // The translator drops its telemetry before it publishes the teardown.
+    sim.getLatestTelemetry.mockReturnValue(null);
+    bus.publishRadar("clear", "left");
+
+    expect(readSpotterDebugState()).toMatchObject({ state: "clear", looping: false, pendingClear: null });
+    expect(voiceFocusOwner()).toBeNull();
+
+    vi.advanceTimersByTime(SPOTTER_CLEAR_FALLBACK_MS + SPOTTER_STILL_THERE_DEFAULT_MS);
+
+    expect(voicePaths().length).toBe(afterArrival);
+  });
+
+  it("drops a clear already being confirmed, which no radar.changed follows", () => {
+    nearestGap = 2;
+    bus.publishRadar("left");
+    audio._triggerChannelEnd(VOICE);
+    bus.publishRadar("clear", "left");
+    expect(readSpotterDebugState().clearPolling).toBe(true);
+
+    sim.getLatestTelemetry.mockReturnValue(null);
+    nearestGap = null;
+    vi.advanceTimersByTime(SPOTTER_CLEAR_FALLBACK_MS);
+
+    expect(readSpotterDebugState()).toMatchObject({ state: "clear", looping: false, pendingClear: null });
+    expect(voiceFocusOwner()).toBeNull();
+    expect(voicePaths()).not.toContain(`${BASE}clear.mp3`);
+  });
+});
+
 // ─── Pool references (issue #1718) ───────────────────────────────────────────
 //
 // The engine names a LINE — `pool:spotter/<base>` — and the pool store picks

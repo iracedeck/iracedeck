@@ -444,6 +444,7 @@ function startCountdown(seconds: StartCountdownSeconds): BusEventShortcut {
   };
 }
 
+/** The spotter reads a sim with no telemetry as gone and says nothing (#1890), so its buttons need a connected mock. */
 function radar(label: string, from: string, to: string): BusEventShortcut {
   return {
     id: `radar-${to.replace(/\s+/g, "-")}`,
@@ -451,6 +452,7 @@ function radar(label: string, from: string, to: string): BusEventShortcut {
     label,
     event: "radar.changed",
     data: { from, to },
+    requires: ["sdk-connected"],
   };
 }
 
