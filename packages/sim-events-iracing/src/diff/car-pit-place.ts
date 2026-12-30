@@ -223,7 +223,13 @@ export function stepCarPitPlaces(
       let episode = episodes[carIdx];
       let entryConfirmed = false;
       const strayedAt = strayed[carIdx];
-      const byDistanceAt = byDistance[carIdx];
+      const lastByDistance = byDistance[carIdx];
+      // Out of the world, or standing still, for longer than a blink: what it does next says nothing of the racing line.
+      const byDistanceAt =
+        lastByDistance !== null &&
+        elapsedSeconds(lastByDistance, clock.sessionTime, clock.sessionTick) > PIT_APPROACH_MAX_ABSENCE_S
+          ? null
+          : lastByDistance;
       const arrived = place === "pitLane" && before[carIdx] === "circuit";
 
       // Neither on an approach nor just off one: every car, most of the lap.
@@ -301,12 +307,7 @@ export function stepCarPitPlaces(
       }
 
       // A blink out of the world decides nothing, as before the confirmation.
-      const blinked =
-        surface === TrkLoc.NotInWorld &&
-        byDistanceAt !== null &&
-        elapsedSeconds(byDistanceAt, clock.sessionTime, clock.sessionTick) <= PIT_APPROACH_MAX_ABSENCE_S;
-
-      if (blinked) byDistance[carIdx] = byDistanceAt;
+      if (surface === TrkLoc.NotInWorld) byDistance[carIdx] = byDistanceAt;
       else if (reading === null || !unproven) byDistance[carIdx] = null;
       else if (byDistanceAt === null || (reading.pct !== null && byDistanceAt.pct !== reading.pct)) {
         byDistance[carIdx] = position;

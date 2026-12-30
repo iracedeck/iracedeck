@@ -463,6 +463,13 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       ["reached pit road", () => drive(AproachingPits, 180, true)],
       ["reached its stall", () => drive(InPitStall, 180)],
       [
+        "was next seen long after a blink",
+        () => {
+          drive(NotInWorld, 0);
+          seconds += PIT_APPROACH_MAX_ABSENCE_S;
+        },
+      ],
+      [
         "left the world for longer than a blink",
         () => {
           for (let i = 0; i <= PIT_APPROACH_MAX_ABSENCE_S; i++) drive(NotInWorld, 0);

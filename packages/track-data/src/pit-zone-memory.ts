@@ -222,9 +222,19 @@ export function isPitZoneClippedNow(memory: PitZoneMemory): boolean {
   });
 }
 
-/** Hold a clip; one that adds nothing to those held is dropped. */
+/**
+ * Hold a clip; one that adds nothing to those held is dropped. One of another
+ * place does: the one held may turn out to be past the pit entry.
+ */
 function hold(memory: PitZoneMemory, sighting: PitZoneClipSighting, playerPace: PitZoneEntryPace): void {
-  if (memory.held.some((earlier) => isDuplicatePitZoneClip(earlier.sighting.clip, sighting.clip))) return;
+  const isHeld = memory.held.some(
+    ({ sighting: earlier }) =>
+      isDuplicatePitZoneClip(earlier.clip, sighting.clip) &&
+      isPastPitEntry(sighting.leftAtPct, earlier.leftAtPct, memory.track?.trackLengthM ?? null) === false &&
+      isPastPitEntry(earlier.leftAtPct, sighting.leftAtPct, memory.track?.trackLengthM ?? null) === false,
+  );
+
+  if (isHeld) return;
 
   memory.held = [...memory.held, { sighting, playerPace }].slice(-PIT_ZONE_HELD_CAP);
 }
