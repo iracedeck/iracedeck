@@ -42,6 +42,8 @@ export const IRACING_PACKAGES = [
  * @type {Record<string, string>}
  */
 export const ADDED = {
+  "packages/iracing-actions/src/shared/track-order-steps.ts":
+    "Taps iRacing's Next / Previous Car binding through the replay engine's camera-switch waiter, which only iRacing has (#1911); the steps were in Replay Control's Track Order mode.",
   "packages/iracing-actions/src/actions/comms-catalog.ts":
     "joins the commands of the actions that have moved with iRacing's routes; it goes when the last action has moved (#714)",
   "packages/iracing-actions/src/shared/setup-view-telemetry.ts":

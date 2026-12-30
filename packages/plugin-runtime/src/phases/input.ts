@@ -12,13 +12,14 @@ import type { Core, Input } from "../types.js";
 export function initInput(core: Core): Input {
   // Initialize keyboard for hotkey actions with scan code support for non-US layouts
   const native = new IRacingNative();
-  initializeKeyboard(
+  const keyboard = initializeKeyboard(
     core.adapter.createLogger("Keyboard"),
-    (scanCodes) => native.sendScanKeys(scanCodes),
     (scanCodes) => native.sendScanKeyDown(scanCodes),
     (scanCodes) => native.sendScanKeyUp(scanCodes),
-    (chords, holdMs) => native.sendScanKeySequence(chords, holdMs),
+    (chords) => native.sendScanKeySequence(chords),
   );
+  // A key held on a timer or by the user is still down when the plugin stops: let it up (#1911).
+  process.on("exit", () => keyboard.releaseAll());
 
   // Initialize clipboard for paste-based action flows (e.g. race-admin "Type in Chat").
   // Pasting itself uses the keyboard service above (Ctrl+V).

@@ -21,6 +21,7 @@ import {
   resolveTitleSettings,
   type SimKeyView,
   svgToDataUri,
+  waitForQueuedKeys,
 } from "@iracedeck/deck-core";
 import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
 import cancelIcon from "@iracedeck/icons/chat/cancel.svg";
@@ -345,19 +346,19 @@ export class Chat extends SimIRacingAction<ChatSettings> {
     switch (mode) {
       // SDK-based modes
       case "open-chat":
-        this.executeSdkBeginChat();
+        await this.executeSdkBeginChat();
         break;
       case "reply":
-        this.executeSdkReply();
+        await this.executeSdkReply();
         break;
       case "cancel":
-        this.executeSdkCancel();
+        await this.executeSdkCancel();
         break;
       case "send-message":
         await this.executeSdkSendMessage(settings.message);
         break;
       case "macro":
-        this.executeSdkMacro(settings.macroNumber);
+        await this.executeSdkMacro(settings.macroNumber);
         break;
 
       // Keyboard-based modes
@@ -377,8 +378,11 @@ export class Chat extends SimIRacingAction<ChatSettings> {
     }
   }
 
-  private executeSdkBeginChat(): void {
+  private async executeSdkBeginChat(): Promise<void> {
     const chat = getCommands().chat;
+
+    // A key still waiting its turn would be typed into the chat box (#1911).
+    await waitForQueuedKeys();
     // The broadcast itself needs no focus; the typing the driver is about to
     // do into the prompt it opens does (#977). Under `required` nothing else
     // focuses first, so the prompt would open behind the foreground app and
@@ -389,8 +393,10 @@ export class Chat extends SimIRacingAction<ChatSettings> {
     this.logger.debug(`Result: ${success}`);
   }
 
-  private executeSdkReply(): void {
+  private async executeSdkReply(): Promise<void> {
     const chat = getCommands().chat;
+
+    await waitForQueuedKeys();
     // Same as Open Chat: the reply prompt is typed into by the driver (#977).
     focusIRacingBeforeInput();
     const success = chat.reply();
@@ -398,8 +404,11 @@ export class Chat extends SimIRacingAction<ChatSettings> {
     this.logger.debug(`Result: ${success}`);
   }
 
-  private executeSdkCancel(): void {
+  private async executeSdkCancel(): Promise<void> {
     const chat = getCommands().chat;
+
+    // Behind an Open Chat or Reply that still waits, or that would open the chat again (#1911).
+    await waitForQueuedKeys();
     const success = chat.cancel();
     this.logger.info("Cancel chat executed");
     this.logger.debug(`Result: ${success}`);
@@ -442,8 +451,10 @@ export class Chat extends SimIRacingAction<ChatSettings> {
     this.logger.debug(`Result: ${success}`);
   }
 
-  private executeSdkMacro(macroNumber: number): void {
+  private async executeSdkMacro(macroNumber: number): Promise<void> {
     const chat = getCommands().chat;
+
+    await waitForQueuedKeys();
     const success = chat.macro(macroNumber);
     this.logger.info("Chat macro executed");
     this.logger.debug(`Macro number: ${macroNumber}, result: ${success}`);

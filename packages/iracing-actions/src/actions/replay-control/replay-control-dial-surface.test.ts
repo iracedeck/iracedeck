@@ -149,6 +149,7 @@ vi.mock("@iracedeck/deck-core", async () => {
   const { COMMAND_PROGRESS } = await import("@iracedeck/deck-iracing/testing");
 
   return {
+    queuedKeysWaitCount: () => 0,
     // The busy look reads how far a command has come from the commander; this is iRacing's half of it.
     getSimCommander: () => COMMAND_PROGRESS,
     createHoldPreview: real.createHoldPreview,
@@ -2288,7 +2289,7 @@ describe("ReplayControlDialSurface", () => {
       surface.rotate(ctx as never, d, 1, false);
       await settle(0);
 
-      expect(calls()).toEqual([mode === "track-order" ? ["replayControlNextCar"] : [103]]);
+      expect(calls()).toEqual([mode === "track-order" ? ["replayControlNextCar", expect.any(Function)] : [103]]);
       expectNothingSent();
     });
 
@@ -3970,7 +3971,7 @@ describe("ReplayControlDialSurface", () => {
 
         expect(seeks()).toEqual([]);
         expect(queue.turns).toEqual([]);
-        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
+        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar", expect.any(Function));
       });
 
       it("a record jump from a paused replay sends no speed, reads paused, and the box is redrawn when the turn settles", async () => {
@@ -4066,18 +4067,21 @@ describe("ReplayControlDialSurface", () => {
     });
 
     describe("Car", () => {
-      it("taps at once on a quiet replay, one tap per event (#801, kept by #1840), the right binding each way", async () => {
+      it("taps at once on a quiet replay, one tap per detent (#1911), the right binding each way", async () => {
         const { surface, ctx, d } = await dialIn("track-order", pausedOn(54_000));
         // A Jump to Fastest Lap walk holding the cursor: the camera switch interrupts it (#1428 / #1435).
         const walk = claimReplayCursor(FASTEST_LAP_WALK_OWNER);
 
-        // Three detents still tap once: each tap holds the key ~100 ms on the plugin's main thread.
-        surface.rotate(ctx as never, d, 3, false);
+        surface.rotate(ctx as never, d, 2, false);
         await settle();
         surface.rotate(ctx as never, d, -1, false);
         await settle();
 
-        expect(host.tapBinding.mock.calls).toEqual([["replayControlNextCar"], ["replayControlPrevCar"]]);
+        expect(host.tapBinding.mock.calls).toEqual([
+          ["replayControlNextCar", expect.any(Function)],
+          ["replayControlNextCar", expect.any(Function)],
+          ["replayControlPrevCar", expect.any(Function)],
+        ]);
         expect(walk.interruptedBy).toBe("dial-track-order");
         expect(walk.cancelledBy).toBeNull();
       });
@@ -4092,24 +4096,27 @@ describe("ReplayControlDialSurface", () => {
         surface.rotate(ctx as never, d, 1, false);
         await settle(0);
 
-        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
+        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar", expect.any(Function));
       });
 
-      it("a turn during a jump waits until no jump has shown for three reads, then taps once", async () => {
+      it("a turn during a jump waits until no jump has shown for three reads, then makes the detents turned (#1911)", async () => {
         const { surface, ctx, d } = await dialIn("track-order", pausedOn(600));
 
         // A jump of the plugin's under way: a target standing, the replay seeking.
         surface["io"].jumpTo("dial-frame-jog", 9_000);
         env.telemetry = SEEKING;
         surface.rotate(ctx as never, d, 1, false);
-        surface.rotate(ctx as never, d, -1, false);
+        surface.rotate(ctx as never, d, -3, false);
         await vi.advanceTimersByTimeAsync(3_500);
         expect(host.tapBinding).not.toHaveBeenCalled();
 
         env.telemetry = pausedOn(9_000);
         await vi.advanceTimersByTimeAsync(400);
 
-        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlPrevCar");
+        expect(host.tapBinding.mock.calls).toEqual([
+          ["replayControlPrevCar", expect.any(Function)],
+          ["replayControlPrevCar", expect.any(Function)],
+        ]);
       });
 
       it("a tap still waiting when the dial disappears is dropped", async () => {

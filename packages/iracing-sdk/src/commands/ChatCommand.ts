@@ -14,17 +14,18 @@ import { BroadcastMsg, ChatCommandMode } from "./constants.js";
  */
 export class ChatCommand extends BroadcastCommand {
   /**
-   * Runs synchronously immediately before chat text is typed (issue #977).
+   * Runs, and is awaited, immediately before chat text is typed (issue #977).
    *
    * `sendMessage` types through the native layer — open chat by broadcast,
    * paste, enter, close — so the paste needs the foreground. This package
-   * cannot import deck-core, so the focus service is injected here; deck-core's
-   * `initializeSDK` passes `focusIRacingBeforeInput`. The broadcasts (`macro`,
+   * cannot import deck-core, so the focus service is injected here; deck-iracing's
+   * `initializeSDK` passes one that lets the keys already on their way go out
+   * first (#1911), then focuses. The broadcasts (`macro`,
    * `beginChat`, …) never call it: a broadcast arrives whatever has focus.
    */
-  private readonly beforeKeystrokes: (() => void) | undefined;
+  private readonly beforeKeystrokes: (() => void | Promise<void>) | undefined;
 
-  constructor(native: INativeSDK, logger?: ILogger, beforeKeystrokes?: () => void) {
+  constructor(native: INativeSDK, logger?: ILogger, beforeKeystrokes?: () => void | Promise<void>) {
     super(native, logger);
     this.beforeKeystrokes = beforeKeystrokes;
   }
@@ -109,7 +110,7 @@ export class ChatCommand extends BroadcastCommand {
     // message: the focus service never throws, but the contract here is "best
     // effort", the same as everywhere else focusing runs.
     try {
-      this.beforeKeystrokes?.();
+      await this.beforeKeystrokes?.();
     } catch (error) {
       this.logger.warn(`beforeKeystrokes hook failed: ${error}`);
     }

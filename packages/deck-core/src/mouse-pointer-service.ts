@@ -59,7 +59,7 @@ export const DEFAULT_POINTER_X_FRACTION = 0.5;
  *
  * The target is expressed as a fraction, and passed through to the native call as
  * one, so the placement policy lives here rather than in the addon — the same
- * split as the caller-supplied chat delays and `sendScanKeySequence`'s `holdMs`.
+ * split as the caller-supplied chat delays.
  */
 export const DEFAULT_POINTER_Y_FRACTION = 0.125;
 

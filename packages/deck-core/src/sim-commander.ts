@@ -125,17 +125,22 @@ export function createRoutedCommander<Table extends SimRouteTable>(
       return isSent ? "sent" : "not-sent";
     }
 
-    let sent = 0;
+    // Asked for all at once, so a press made right after them does not land
+    // between them (#1911); the binding's queue sends them one by one, as that
+    // many presses. One no longer wanted ends the run; one whose
+    // send fails does not, since the next is on its way by the time it is known.
+    let hasEnded = false;
+    const isWanted = (): boolean => {
+      hasEnded ||= !isStillWanted();
 
-    // Each tap waits for the one before it, so they arrive as that many
-    // presses; one that is no longer wanted ends the run.
-    for (let step = 0; step < steps; step++) {
-      if (!(await getBindingDispatcher().tap(binding, isStillWanted))) break;
+      return !hasEnded;
+    };
 
-      sent++;
-    }
+    const results = await Promise.all(
+      Array.from({ length: steps }, () => getBindingDispatcher().tap(binding, isWanted)),
+    );
 
-    return sent > 0 ? "sent" : "not-sent";
+    return results.includes(true) ? "sent" : "not-sent";
   };
 
   /** The hold of each key or dial that waits for its guard, which the dispatcher doesn't know of yet. */

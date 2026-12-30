@@ -157,7 +157,7 @@ export interface ReplayDialStepIo extends ReplayDialModeIo {
   /** What the paced search has left for `target` (signed), or null when no run is for it. */
   pendingSearch(target: ReplaySearchTarget): number | null;
   /** Taps one of the action's key bindings by its global setting key; resolves to whether it went out. */
-  tapBinding(settingKey: string): Promise<boolean>;
+  tapBinding(settingKey: string, isStillWanted?: () => boolean): Promise<boolean>;
   /** Whether any of the given global binding keys is unset (#612). */
   isBindingMissing(keys: string | readonly string[]): boolean;
   /**
@@ -281,8 +281,8 @@ export interface ReplayDialMode<Io extends ReplayDialModeIo = ReplayDialModeIo> 
    * A turn of `ticks` detents (never 0; positive is clockwise). Scales by
    * `ticks` and sends at most one command per event unless the mode documents
    * otherwise: Car # and Position scale as one switch that walks `|ticks|`
-   * cars (#1840), while Track Order taps once per event whatever its `ticks`,
-   * since each tap holds the key ~100 ms on the plugin's main thread (#801).
+   * cars (#1840), while Track Order taps a binding once per detent, bounded
+   * (#1911).
    * A turn that waits for something may return a promise: the
    * surface logs a rejection and redraws once it settles, and a further turn
    * meanwhile is the mode's to take (#801).

@@ -29,6 +29,7 @@ import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../..
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import { tapTimes } from "../../shared/tap-times.js";
 
 const CHANGE_RENDER_MIN_INTERVAL_MS = 100;
 
@@ -552,9 +553,7 @@ export class CameraEditorDialSurface extends ReleaseDialSurfaceBase<CameraEditor
     this.host.logger.info("Camera editor dial rotated");
     this.host.logger.debug(`${ctx.dial.setting} ${direction} x${taps}`);
 
-    for (let i = 0; i < taps; i++) {
-      await this.host.tapBinding(key);
-    }
+    await tapTimes(taps, () => this.host.tapBinding(key));
   }
 
   private async doGesture(action: GestureSlot): Promise<void> {

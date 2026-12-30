@@ -195,6 +195,7 @@ vi.mock("@iracedeck/icons/race-admin/rc-message.svg", () => ({
 const mockSendMessage = vi.fn(async () => true);
 const mockBeginChat = vi.fn(() => true);
 const mockSetClipboardText = vi.fn(() => true);
+const { mockWaitForQueuedKeys } = vi.hoisted(() => ({ mockWaitForQueuedKeys: vi.fn(async () => {}) }));
 const mockSendKeyCombination = vi.fn<(combination: KeyCombination) => Promise<boolean>>(async () => true);
 const mockCameraSwitchNum = vi.fn(() => true);
 
@@ -275,6 +276,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
   getClipboard: vi.fn(() => ({ setClipboardText: mockSetClipboardText })),
   requestProfileSwitch: vi.fn(async () => true),
   getKeyboard: vi.fn(() => ({ sendKeyCombination: mockSendKeyCombination })),
+  waitForQueuedKeys: mockWaitForQueuedKeys,
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
   getGlobalGraphicSettings: vi.fn(() => ({})),
@@ -800,6 +802,21 @@ describe("RaceAdmin", () => {
       );
       expect(enterCalls).toHaveLength(0);
       expect(mockSendMessage).not.toHaveBeenCalled();
+    });
+
+    it("type-in-chat: waits for the keys already on their way before it opens the chat (#1911)", async () => {
+      let queueEnds!: () => void;
+      mockWaitForQueuedKeys.mockImplementationOnce(() => new Promise<void>((resolve) => (queueEnds = resolve)));
+
+      const press = new RaceAdmin().onKeyDown(makeKeyDownEvent(baseSettings));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(mockWaitForQueuedKeys).toHaveBeenCalledOnce();
+      expect(mockSetClipboardText).not.toHaveBeenCalled();
+      expect(mockBeginChat).not.toHaveBeenCalled();
+
+      queueEnds();
+      await press;
+      expect(mockBeginChat).toHaveBeenCalledOnce();
     });
 
     it("type-in-chat: open→paste wait honors the chatOpenToPasteDelayMs setting", async () => {
