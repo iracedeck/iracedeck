@@ -1007,6 +1007,7 @@ describe("a cut brief is dropped, never replayed (issue #1681)", () => {
 
   /** 1 s into the line, `cut` cuts it; its line plays 0.7 s and ends; then everything left plays out. */
   function cutBy({ clip, cut, after }: (typeof CUTS)[number]): void {
+    mockLatestTelemetry.mockReturnValue({}); // a connected sim: without telemetry the spotter is silent (#1890)
     vi.advanceTimersByTime(1000);
     cut();
     expect(voicePaths().at(-1)).toBe(clip);

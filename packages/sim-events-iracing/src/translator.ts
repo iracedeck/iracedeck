@@ -3553,15 +3553,20 @@ function publishActiveStateTeardown(self: TranslatorInstance, telemetry: Telemet
 }
 
 function handleDisconnect(self: TranslatorInstance): void {
-  if (self.latestTelemetry !== null) {
-    publishActiveStateTeardown(self, self.latestTelemetry);
+  // Dropped ahead of the teardown, so a consumer can tell its closing edges
+  // from live ones: the spotter must not say "Clear." for a sim that is gone
+  // (issue #1890).
+  const lastTelemetry = self.latestTelemetry;
+  self.latestTelemetry = null;
+
+  if (lastTelemetry !== null) {
+    publishActiveStateTeardown(self, lastTelemetry);
   }
 
   // Fresh state so reconnect seeds cleanly. This is also where the last stop's
   // tire temperatures end (issue #254): they outlive a replay visit and a
   // session change, but not the sim going away.
   self.state = createInitialState();
-  self.latestTelemetry = null;
   self.stateMoment = null;
   // The order belongs to the telemetry just dropped (#711), and so do the
   // line-progress steps' readings (issues #1682, #1742).

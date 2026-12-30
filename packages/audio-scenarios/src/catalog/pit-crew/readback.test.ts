@@ -46,7 +46,11 @@ import { _resetSpotterEngine } from "./spotter-engine.js";
 
 const mockSessionType = vi.fn(() => "Race");
 // The session the registrations see (#1378), over the stub above.
-const SIM_READS = { getSessionClass: () => classifySession(mockSessionType()) };
+const SIM_READS = {
+  getSessionClass: () => classifySession(mockSessionType()),
+  // A connected sim: without telemetry the spotter is silent (#1890).
+  getLatestTelemetry: () => ({}),
+};
 
 const mockLogger = {
   trace: vi.fn(),

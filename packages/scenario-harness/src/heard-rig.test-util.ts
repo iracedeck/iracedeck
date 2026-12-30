@@ -158,6 +158,8 @@ export type HeardRig = {
    * are told it.
    */
   pauseSim: (paused: boolean) => void;
+  /** The mock SDK connected or disconnected, as the header's connection switch does: iRacing closing (issue #1890). */
+  connectSim: (connected: boolean) => void;
   /** Every clip handed to `channel`, in order, named as {@link HeardRig.heard} names them. */
   playedOn: (channel: AudioChannel) => string[];
   /** Whether the stand-in device has a clip playing on `channel` right now. */
@@ -319,6 +321,7 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
     heard,
     radio: () => clipsOn(AudioChannel.SFX),
     pauseSim: (paused) => running().setSimClockPaused(paused),
+    connectSim: (connected) => running().setConnected(connected),
     playedOn: clipsOn,
     playingOn: (channel) => audio.isChannelPlaying(channel),
     stopped: () => [...audio._stopped],
