@@ -352,7 +352,7 @@ export class Chat extends SimIRacingAction<ChatSettings> {
         await this.executeSdkReply();
         break;
       case "cancel":
-        this.executeSdkCancel();
+        await this.executeSdkCancel();
         break;
       case "send-message":
         await this.executeSdkSendMessage(settings.message);
@@ -404,8 +404,11 @@ export class Chat extends SimIRacingAction<ChatSettings> {
     this.logger.debug(`Result: ${success}`);
   }
 
-  private executeSdkCancel(): void {
+  private async executeSdkCancel(): Promise<void> {
     const chat = getCommands().chat;
+
+    // Behind an Open Chat or Reply that still waits, or that would open the chat again (#1911).
+    await waitForQueuedKeys();
     const success = chat.cancel();
     this.logger.info("Cancel chat executed");
     this.logger.debug(`Result: ${success}`);
