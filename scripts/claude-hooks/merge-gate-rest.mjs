@@ -8,7 +8,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
-import { reviewDecision } from "./merge-gate.mjs";
+import { evidencePr, MERGE_GATE_CHECK, reviewDecision, reviewedText } from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -121,6 +121,39 @@ export function baseMovedSince(read, repo, number, since) {
   const ref = encodeURIComponent(`refs/heads/${base}`);
   const pushes = read(`repos/${repo}/activity?ref=${ref}&activity_type=force_push&per_page=1`);
   return Array.isArray(pushes) ? pushes.some((p) => after(p?.timestamp)) : undefined;
+}
+
+/** The newest commit status named `context` on `head` that `counts`, `null` where there is none and `undefined` where it could not be read. */
+function newestStatus(read, repo, head, context, counts = () => true) {
+  // GitHub lists them newest first.
+  const statuses = allPages(read, `repos/${repo}/commits/${head}/statuses`);
+  return statuses && (statuses.find((s) => s?.context === context && counts(s)) ?? null);
+}
+
+/**
+ * What the newest status named `context` on `head` says of PR `number`
+ * (#2213), as `scripts/fix-evidence.mjs` wrote it: its description, `null`
+ * where there is none or its run did not finish, `undefined` where it could
+ * not be read. One about another PR with the same head is passed over; one
+ * that names no PR is not, so it hides an older one.
+ */
+export function fixEvidence(read, repo, head, context, number) {
+  const status = newestStatus(read, repo, head, context, (s) => (evidencePr(s.description) ?? number) === number);
+  return status && (status.state === "success" ? String(status.description ?? "") : null);
+}
+
+/**
+ * Whether the `Merge gate` check on `pr`'s head stands at success because
+ * it took that head as reviewed, for that PR into its base (#2213): posted by GitHub
+ * Actions, and naming the PR ({@link reviewedText}). `merge-gate-check.mjs`
+ * judged it with the comment history that REST does not give.
+ */
+export function headReviewed(read, repo, pr) {
+  const { state, creator, description } = newestStatus(read, repo, pr.headRefOid, MERGE_GATE_CHECK) ?? {};
+  // `reviewedText`'s start and its list of PRs.
+  const [start, own] = reviewedText([pr]).split(/(?<=: )/);
+  const listed = description?.startsWith(start) ? description.slice(start.length).split(", ") : [];
+  return state === "success" && creator?.login === "github-actions[bot]" && listed.includes(own);
 }
 
 /** A reader of API paths with gh, for the functions above. */

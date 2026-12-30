@@ -3319,7 +3319,9 @@ describe("the mask fails closed (#1321 review)", () => {
     reviewDecision: "APPROVED",
     mergeStateStatus: "CLEAN",
     statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: "1".repeat(40) } }],
+    reviews: [
+      { author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: "1".repeat(40) } },
+    ],
   });
 
   it("finding 1: a here-string or an arithmetic `<<` is not a heredoc", () => {
@@ -3390,6 +3392,7 @@ describe("the mask fails closed (#1321 review)", () => {
         {
           author: { login: "coderabbitai" },
           state: "APPROVED",
+          body: "Reviewed.",
           commit: { oid: "2".repeat(40) },
           submittedAt: "2026-10-03T10:00:00Z",
         },
@@ -3700,7 +3703,7 @@ describe("every spelling of a program reaches the guards that name it (#1606)", 
     reviewDecision: "APPROVED",
     mergeStateStatus: "CLEAN",
     statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
   });
   const unapproved = () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED" });
   const GH = [
@@ -3983,7 +3986,7 @@ describe("the program-word rewrite's review round (#1606)", () => {
     reviewDecision: "APPROVED",
     mergeStateStatus: "CLEAN",
     statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
   });
   const unapproved = () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED" });
 
@@ -4221,7 +4224,7 @@ describe("the program-word rewrite's second read (#1606)", () => {
           reviewDecision: "APPROVED",
           mergeStateStatus: "CLEAN",
           statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-          reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: sha } }],
+          reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: sha } }],
         }),
       });
       expect(
@@ -4581,7 +4584,7 @@ describe("a trap word that starts a shell-fed string reaches every guard (#1634)
     reviewDecision: "APPROVED",
     mergeStateStatus: "CLEAN",
     statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
   });
   const CARRIED = /is not its own command/;
   const FED = [
@@ -4713,7 +4716,7 @@ describe("the #1634 review round: value options, string closes and program posit
     reviewDecision: "APPROVED",
     mergeStateStatus: "CLEAN",
     statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
   });
 
   it.each([
@@ -4781,7 +4784,7 @@ describe("the #1634 second read: the piped pnpm's exemptions, nested wrappers, a
     reviewDecision: "APPROVED",
     mergeStateStatus: "CLEAN",
     statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
   });
 
   it("reads the pipe after a string past a redirect's own &", () => {
@@ -4925,7 +4928,7 @@ describe("the lexer and the deck-host reader read a shell's options from one spe
     reviewDecision: "APPROVED",
     mergeStateStatus: "CLEAN",
     statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
   });
   const LINES = [
     (s) => `bash -eo pipefail -c '${s}'`,
@@ -5035,7 +5038,7 @@ describe("a carried merge is refused before the PR is read (#1634)", () => {
         { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" },
         { __typename: "StatusContext", context: "CodeRabbit", state: "SUCCESS" },
       ],
-      reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+      reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
     };
   };
 
@@ -5108,7 +5111,7 @@ describe("a carried merge or tag push behind a quoted lead value (#1646)", () =>
         { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" },
         { __typename: "StatusContext", context: "CodeRabbit", state: "SUCCESS" },
       ],
-      reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+      reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
     };
   };
   const refused = (c) => {
@@ -6382,7 +6385,7 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
         { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" },
         { __typename: "StatusContext", context: "CodeRabbit", state: "SUCCESS" },
       ],
-      reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+      reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
     };
   };
   /** The deny of `c`, which must come before any PR read; returns it. */
@@ -7391,7 +7394,7 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
     reviewDecision: "APPROVED",
     mergeStateStatus: "CLEAN",
     statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
-    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", body: "Reviewed.", commit: { oid: head } }],
   });
   const unapproved = () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED" });
   const PS = (o = {}) => ctx({ shell: POWERSHELL, ...o });

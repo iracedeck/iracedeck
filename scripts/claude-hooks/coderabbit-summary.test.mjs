@@ -9,6 +9,7 @@ import {
   MAX_EDITS,
   parseRecentReview,
   rangeChain,
+  readCoverage,
   readSummary,
   SUMMARY_OPENER,
 } from "./coderabbit-summary.mjs";
@@ -19,6 +20,7 @@ import {
  * real timestamps as `gh api graphql` reported them on 2026-10-10. Their
  * links name the repository's home at the time, `niklam/iracedeck`, and keep
  * it after the move to `iracedeck/iracedeck` (#1799): they are recordings.
+ * `pr-2207.md` is a later one, of 2026-12-29 over REST, which gives no history.
  */
 const REAL = {
   1290: {
@@ -583,5 +585,58 @@ describe("rangeChain: the recent review's start traced back to the review object
     const s = readSummary(real(1322), REAL[1322].head);
     expect(rangeChain(s, undefined).reached).toBe(false);
     expect(rangeChain({ ...s, from: "" }, "").reached).toBe(false);
+  });
+});
+
+// #2213: which commits CodeRabbit read, found something or not.
+describe("readCoverage", () => {
+  const real = (n) =>
+    connection([
+      summaryNode(body(n), {
+        createdAt: REAL[n].created,
+        lastEditedAt: REAL[n].edited,
+        userContentEdits: edits(n),
+      }),
+    ]);
+
+  it("names the commits the summary's versions covered, a rate-limited PR's reviewed one included", () => {
+    expect(readCoverage(real(1290)).commits).toContain(REAL[1290].head);
+    const { ok, commits } = readCoverage(real(1383));
+    expect(ok).toBe(true);
+    expect(commits).toContain(REVIEWED_1383);
+    expect(commits).not.toContain(REAL[1383].head);
+  });
+
+  // The first lines CodeRabbit writes since December 2026; until #2213 the gate read no summary that had them.
+  it("reads a summary with CodeRabbit's generated line on top, but no other line there", () => {
+    const text = body(2207);
+    expect(text.split("\n").slice(0, 3)).toEqual(["<!-- coderabbit-ai-generated:v1 -->", "", SUMMARY_OPENER]);
+    const of = (t) => readCoverage(connection([summaryNode(t)]));
+    // Approved by command at bbbbe9ec3, which it does not name.
+    expect(of(text)).toEqual({ ok: true, commits: new Set(["5537e4a751470e7113d594d69be456498d550d77"]) });
+    expect(of(text.replace("coderabbit-ai-generated:v1", "something-else"))).toMatchObject({ ok: false });
+    expect(of(text.replace(SUMMARY_OPENER, `Quoted:\n${SUMMARY_OPENER}`))).toMatchObject({ ok: false });
+  });
+
+  it("names none from a marker that is doubled, malformed or of another kind", () => {
+    const marker = (value) => `${SUMMARY_OPENER}\n<!-- final_review_risk_coverage:${value} -->`;
+    const good = JSON.stringify({ kind: "reviewed", coveredCommitId: OTHER, sourceCommitId: OTHER });
+    const of = (text) => [...readCoverage(connection([summaryNode(text)])).commits];
+    expect(of(marker(good))).toEqual([OTHER]);
+    expect(of(`${marker(good)}\n${marker(good).split("\n")[1]}`)).toEqual([]);
+    expect(of(marker("{no json}"))).toEqual([]);
+    expect(
+      of(marker(JSON.stringify({ kind: "reviewed", coveredCommitId: OTHER, sourceCommitId: REVIEWED_1383 }))),
+    ).toEqual([]);
+    expect(of(marker(good.replace("reviewed", "skipped")))).toEqual([]);
+    expect(of(marker(good.replaceAll(OTHER, OTHER.slice(0, 9))))).toEqual([]);
+  });
+
+  it("refuses what is not proven CodeRabbit's alone", () => {
+    expect(readCoverage(undefined)).toMatchObject({ ok: false });
+    expect(readCoverage(connection([summaryNode(body(1290), { author: MAINTAINER })]))).toMatchObject({ ok: false });
+    expect(readCoverage(connection([summaryNode(body(1290), { userContentEdits: undefined })])).reason).toMatch(
+      /edit history could not be read/,
+    );
   });
 });

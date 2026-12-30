@@ -8,6 +8,7 @@
  * rule's entry, in its place in the rule order, and delegates to
  * {@link mergeGateVerdict}; `post-bash.mjs` reads its trigger, {@link firstMerge}.
  */
+import { isAlwaysReviewPath } from "./always-review-paths.mjs";
 import {
   BACK_MERGE,
   branchMergeKind,
@@ -17,7 +18,7 @@ import {
   SYNC,
   syncBranchFor,
 } from "./branch-merge.mjs";
-import { FULL_SHA, rangeChain, readSummary } from "./coderabbit-summary.mjs";
+import { FULL_SHA, rangeChain, readCoverage, readSummary } from "./coderabbit-summary.mjs";
 import { MAIN_BRANCH } from "./lib.mjs";
 import { frontmatterChanged, hasConfigFrontmatter, isNoReviewPath, NO_REVIEW_PATHS } from "./no-review-paths.mjs";
 import { assignedGhRepo, HOME_REPO, isHomeRepo, mergeRepo, repoOfUrl } from "./rules-post.mjs";
@@ -59,6 +60,27 @@ export const coderabbitReviews = (reviews) =>
     (r) => CODERABBIT.test(r.author?.login ?? "") && !(r.state === "COMMENTED" && !(r.body ?? "").trim()),
   );
 
+/**
+ * A review that does not itself show CodeRabbit read the commit (#2213): one
+ * that found nothing approves with an empty body, and so does
+ * `@coderabbitai approve`, at whatever the head is by then. A dismissal changes
+ * the state and not what it shows, so the state is not asked. PR 2207 passed the
+ * gate on one of a head nobody had reviewed. {@link provenReviews} tells them apart.
+ */
+const saysNothing = (r) => !(r.body ?? "").trim();
+
+/**
+ * CodeRabbit's reviews that show it read their commit: `{ reviews }`, those
+ * that say something and the others of a commit its summary comment
+ * says it reviewed (`readCoverage`). `reason` says why the summary proved none.
+ */
+function provenReviews(bot, comments) {
+  if (!bot.some(saysNothing)) return { reviews: bot };
+  const coverage = readCoverage(comments);
+  const reviews = bot.filter((r) => !saysNothing(r) || (coverage.ok && coverage.commits.has(r.commit?.oid)));
+  return { reviews, reason: coverage.reason };
+}
+
 /** Who may stand behind an approval: someone with a role in the repository, or CodeRabbit. */
 const APPROVERS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const mayApprove = (r) => APPROVERS.has(r.authorAssociation) || CODERABBIT.test(r.author?.login ?? "");
@@ -90,8 +112,29 @@ const newestReview = (reviews) => reviews.reduce((a, b) => ((b.submittedAt ?? ""
 export const MERGE_GATE_CHECK = "Merge gate";
 export const MERGE_GATE_JOB = "Judge the review";
 export const MERGE_GATE_SIGNAL = "Signal the merge gate";
-/** What this gate never waits for: it judges the same itself, and a job that failed once stays red beside a later pass. */
-const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL]);
+/** The commit status `scripts/fix-evidence.mjs` records a run of the CodeRabbit CLI in (#2213). */
+export const LOCAL_REVIEW = "CodeRabbit CLI";
+/** The commit status it records the fix judge's answer in (#2213). */
+export const FIX_JUDGE = "Fix judge";
+/**
+ * What the `Merge gate` check says of the PRs whose head it took as reviewed, each
+ * `{ number, baseRefName }`: a status belongs to a commit, which another PR can
+ * have too. A PR it passed on a small fix's evidence is not among them, since
+ * `merge-pr.mjs` can read that evidence itself, and as it stands by then.
+ */
+export const reviewedText = (prs) =>
+  `Has the review its merge needs: ${prs.map((pr) => `#${pr.number} into ${pr.baseRefName}`).join(", ")}`;
+/** How each of the two starts for a small fix that may merge without another PR review. */
+const WANTED = { [LOCAL_REVIEW]: "0 findings", [FIX_JUDGE]: "simple" };
+/** How `result` is recorded of PR `number`: another PR with the same head may have more to review. */
+export const evidenceText = (result, number) => `${result} in #${number}`;
+/** The number of the PR a description starting with {@link evidenceText} is about, or `undefined`. */
+export const evidencePr = (description) =>
+  Number(/^(?:\d+ findings|(?:not-)?simple) in #(\d+)(?=:|$)/.exec(description ?? "")?.[1]) || undefined;
+/** The most lines a fix may add and remove, together, and still merge without another PR review (#2213). */
+export const SMALL_FIX_LINES = 100;
+/** What this gate never waits for, nor takes for a check that ran: it judges the same itself, and a job that failed once stays red beside a later pass. */
+const OWN_CHECKS = new Set([MERGE_GATE_CHECK, MERGE_GATE_JOB, MERGE_GATE_SIGNAL, LOCAL_REVIEW, FIX_JUDGE]);
 
 /** The `run-name` `ci-test.yml` gives its run of a pull request, by which {@link untestedSync} knows it. */
 export const testRunName = (number, base, tip) => `Tests of #${number} into ${base} at ${tip}`;
@@ -114,7 +157,8 @@ function noPullRequest(kind, pr) {
 
 /**
  * What the PR's reviews lack for a merge, and whether the head still has to be
- * shown reviewed by the summary or as a pure rebase ({@link unreviewedHeadVerdict}).
+ * shown reviewed, by the summary or as a pure rebase ({@link unreviewedHeadVerdict}).
+ * A {@link saysNothing} at the head does not show it.
  */
 function reviewProblems(pr, bot) {
   const problems = [];
@@ -131,7 +175,7 @@ function reviewProblems(pr, bot) {
     problems.push(
       `CodeRabbit's newest review is ${newest}, not an approval (answer its points and ask \`@coderabbitai review\`; where that posts no approval, ask \`@coderabbitai approve\`)`,
     );
-  return { problems, rebaseCheck: !bot.some((r) => r.commit?.oid === pr.headRefOid) };
+  return { problems, rebaseCheck: !bot.some((r) => r.commit?.oid === pr.headRefOid && !saysNothing(r)) };
 }
 
 /**
@@ -485,8 +529,15 @@ const names = (paths, mark = () => "") =>
     .join(", ") + (paths.length > 5 ? `, and ${paths.length - 5} more` : "");
 
 /**
- * The verdict for a head that has no CodeRabbit review object of its own:
- * `null` when CodeRabbit's summary comment says the head was reviewed clean
+ * The verdict for a head whose review objects do not show that CodeRabbit read
+ * it. `null` when it has an approval and the summary comment says that head was
+ * reviewed (#2213, {@link provenReviews}); where comments cannot be read whole
+ * (`merge-pr.mjs`), the `Merge gate` check on the head answers for it, since
+ * `master`'s copy of the gate read them. An approval by command does not count
+ * as a review, neither at the head nor as the reviewed commit the rest starts
+ * from; at the head it is enough for a small fix ({@link needsReviewAgain}).
+ *
+ * Otherwise `null` when CodeRabbit's summary comment says the head was reviewed clean
  * (#1386) or the head is a pure rebase of the commit CodeRabbit last saw
  * (#1307), an ask when the rebase conflicted and only a human can judge the
  * resolution, and a deny otherwise. Called only once every cheap check has
@@ -521,17 +572,37 @@ const names = (paths, mark = () => "") =>
  */
 function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   const head = pr.headRefOid;
-  const newest = newestReview(bot);
-  const lastObject = newest.commit?.oid ?? "";
-  const notAtHead = `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}`;
-  const reviewAgain = "ask `@coderabbitai review`";
-  if (kind)
-    return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}, and a branch merge lands its commits one by one, so its tip needs a review of its own — ask \`@coderabbitai full review\`.`;
   // Asked of the repository the PR's URL proved, never whatever the cwd's
   // checkout or an inherited GH_REPO resolves `{owner}/{repo}` to: another
   // repository's PR of the same number has its own timeline (#1393 review).
   const repo = repoOfUrl(pr.url);
-  const summary = readSummary(ctx.prComments?.(pr.number, dir, repo), head);
+  const bare = bot.some(saysNothing);
+  if (bare && ctx.headReviewed?.(repo, pr, dir)) {
+    // The check does not judge again when the base moves, so its word is good only until then.
+    if (ctx.baseChangedSince?.(pr.number, newestReview(bot).submittedAt, dir, repo) === false) return null;
+    return `Not merging PR #${pr.number}: the \`${MERGE_GATE_CHECK}\` check took its head as reviewed, but its base branch was retargeted or force-pushed after the newest review, or gh could not read whether it was — ask \`@coderabbitai review\` if it was.`;
+  }
+  // Read once, and for a branch merge only where an approval has to be proven.
+  const comments = bare || !kind ? ctx.prComments?.(pr.number, dir, repo) : undefined;
+  const proven = provenReviews(bot, comments);
+  if (proven.reviews.some((r) => r.commit?.oid === head)) return null;
+  const approvedUnread = bot.some((r) => r.commit?.oid === head);
+  const byCommand = approvedUnread
+    ? `, and the approval there does not show that CodeRabbit read it (${proven.reason ?? "its summary comment does not name that commit as reviewed"}), as \`@coderabbitai approve\` files one unread`
+    : "";
+  // Another review would only approve the same way where the proof itself could not be read.
+  const reviewAgain =
+    approvedUnread && proven.reason
+      ? `see what the \`${MERGE_GATE_CHECK}\` check on the head says once it has run, and only where that finds no review ask \`@coderabbitai review\`; where the comment stays unprovable, a new pull request from the same branch gets a fresh one`
+      : "ask `@coderabbitai review`";
+  if (!proven.reviews.length)
+    return `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}${byCommand} — ${reviewAgain}.`;
+  const newest = newestReview(proven.reviews);
+  const lastObject = newest.commit?.oid ?? "";
+  const notAtHead = `Not merging PR #${pr.number}: no CodeRabbit review at head ${head.slice(0, 9)}${byCommand}`;
+  if (kind)
+    return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}, and a branch merge lands its commits one by one, so its tip needs a review of its own — ask \`@coderabbitai full review\`.`;
+  const summary = readSummary(comments, head);
   const moved = ctx.baseChangedSince?.(pr.number, newest.submittedAt, dir, repo);
   if (moved !== false) {
     const atNewest = `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}`;
@@ -570,6 +641,11 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
   const stale = `${notAtHead} — the newest one is at a previous head ${reviewed.slice(0, 9) || "(no commit)"}${why}`;
   const v = replay(reviewed, head);
   if (!v?.ok) return `${stale}, and ${v?.reason ?? "the rebase check could not run"}.`;
+  // An approval by command is enough for a small fix (#2213). A pure rebase needs none, and one that conflicted a human judges.
+  const fixed = v.followUp || (v.differing.length && !v.conflicted.length);
+  const again = approvedUnread && fixed ? needsReviewAgain(pr, reviewed, ctx, dir) : undefined;
+  if (again === null) return null;
+  if (again) return `${stale}, and that approval is not enough: ${again} — else ${reviewAgain}.`;
   if (v.followUp)
     return `${stale}, and the head adds ${v.followUp} commit(s) after it, which is a follow-up push, not a rebase — wait for CodeRabbit's review of them.`;
   const conflicted = new Set(v.conflicted);
@@ -581,6 +657,41 @@ function unreviewedHeadVerdict(pr, bot, ctx, kind, dir) {
       ask: `PR #${pr.number}'s head ${head.slice(0, 9)} is a rebase of the CodeRabbit-reviewed ${reviewed.slice(0, 9)}, but the rebase conflicted in ${names([...conflicted])}. Their added and removed lines match the reviewed change; a line match cannot see where a line sits, so the maintainer confirms the resolution.`,
     };
   return null;
+}
+
+/**
+ * Why the fix after the reviewed commit needs a CodeRabbit review of its own,
+ * or `null` where an approval by command is enough (#2213): the PR changes no
+ * file on the always-reviewed list, the fix is small, the CodeRabbit CLI found
+ * nothing at this head and the fix judge called it simple. A read that fails is
+ * a no. That the review's findings were fixed or declined through the judge is
+ * the author's duty.
+ */
+function needsReviewAgain(pr, reviewed, ctx, dir) {
+  const head = pr.headRefOid;
+  const changed = ctx.prChangedFiles?.({ head, base: pr.baseRefOid, dir });
+  if (!changed?.ok) return `the files the PR changes could not be read (${changed?.reason ?? "the read did not run"})`;
+  const listed = changed.files.filter(isAlwaysReviewPath);
+  if (listed.length) return `the PR changes ${names(listed)}, which CodeRabbit reviews again after every fix`;
+  const fix = ctx.fixSize?.({ reviewed, head, base: pr.baseRefOid, dir });
+  if (!fix?.ok) return `the size of the fix could not be read (${fix?.reason ?? "the read did not run"})`;
+  if (fix.conflicted.length) return `the reviewed change conflicts with the base in ${names(fix.conflicted)}`;
+  if (fix.binary.length) return `the fix changes a binary file (${names(fix.binary)})`;
+  if (fix.lines > SMALL_FIX_LINES) return `the fix is ${fix.lines} lines, more than ${SMALL_FIX_LINES}`;
+  /** Why the newest `context` status does not speak for the fix, or `null`. */
+  const lacks = (context, how) => {
+    const said = ctx.fixEvidence?.(repoOfUrl(pr.url), head, context, pr.number, dir);
+    if (said === undefined) return `the \`${context}\` status on the head could not be read`;
+    if (said === null) return `the head has no \`${context}\` status: ${how}, then ask \`@coderabbitai approve\` again`;
+    const wanted = evidenceText(WANTED[context], pr.number);
+    return said === wanted || said.startsWith(`${wanted}:`)
+      ? null
+      : `the \`${context}\` status on the head says "${said}"`;
+  };
+  return (
+    lacks(LOCAL_REVIEW, `run \`node scripts/fix-evidence.mjs ${pr.number}\``) ??
+    lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix")
+  );
 }
 
 /**

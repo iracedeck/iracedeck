@@ -29,8 +29,11 @@
  * in every one the newest node's `diff` is the current body).
  */
 
-/** The first line of the summary comment, and nothing else, marks it. */
+/** The line that marks the summary comment: its first one, but for {@link GENERATED_LINE}. */
 export const SUMMARY_OPENER = "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->";
+
+/** What CodeRabbit writes over every comment since December 2026, ahead of its own first line. */
+const GENERATED_LINE = /^<!-- coderabbit-ai-generated:v\d+ -->$/;
 
 /** One page of comments; a PR with more is refused rather than read partially. */
 export const MAX_COMMENTS = 100;
@@ -60,8 +63,12 @@ const count = (text, needle) => text.split(needle).length - 1;
 const isCodeRabbit = (actor) => actor?.login === "coderabbitai" && actor?.__typename === "Bot";
 const refuse = (reason) => ({ ok: false, reason });
 
-/** Whether a comment node is a summary comment: its body's first line is {@link SUMMARY_OPENER}. */
-export const isSummaryComment = (c) => typeof c?.body === "string" && lines(c.body)[0] === SUMMARY_OPENER;
+/** Whether a comment node is a summary comment: its body's own first line is {@link SUMMARY_OPENER}. */
+export function isSummaryComment(c) {
+  if (typeof c?.body !== "string") return false;
+  const [first, ...rest] = lines(c.body);
+  return (GENERATED_LINE.test(first) ? rest.find((l) => l.trim()) : first) === SUMMARY_OPENER;
+}
 
 /**
  * The recent-review block's statement: `{ ok, from, to }` for the one range
@@ -97,6 +104,28 @@ export function parseRecentReview(body) {
   return { ok: true, from: range[1], to: range[2] };
 }
 
+/** The commit the one hidden `final_review_risk_coverage` says CodeRabbit reviewed: `{ coverage }`, or `{ reason }`. */
+function coverageMarker(body) {
+  if (count(body, "final_review_risk_coverage") !== 1)
+    return {
+      reason: `it carries ${count(body, "final_review_risk_coverage")} final_review_risk_coverage markers, not exactly one`,
+    };
+  const covered = [...body.matchAll(COVERAGE)];
+  if (covered.length !== 1)
+    return { reason: "its final_review_risk_coverage marker is not one JSON object on one line" };
+  let coverage;
+  try {
+    coverage = JSON.parse(covered[0][1]);
+  } catch {
+    return { reason: "its final_review_risk_coverage marker is not valid JSON" };
+  }
+  if (coverage?.kind !== "reviewed")
+    return {
+      reason: `its final_review_risk_coverage marker's kind is ${JSON.stringify(coverage?.kind)}, not "reviewed"`,
+    };
+  return { coverage };
+}
+
 /**
  * Whether the one hidden `change_assessment_commit` and the one hidden
  * `final_review_risk_coverage` (`kind: "reviewed"`, `sourceCommitId` equal
@@ -110,18 +139,8 @@ export function markerDisagreement(body, commit) {
   if (assessed.length !== 1) return "its change_assessment_commit marker does not name one full sha";
   if (assessed[0][1] !== commit)
     return `its change_assessment_commit marker names ${assessed[0][1].slice(0, 9)}, not the recent review's ${commit.slice(0, 9)}`;
-  if (count(body, "final_review_risk_coverage") !== 1)
-    return `it carries ${count(body, "final_review_risk_coverage")} final_review_risk_coverage markers, not exactly one`;
-  const covered = [...body.matchAll(COVERAGE)];
-  if (covered.length !== 1) return "its final_review_risk_coverage marker is not one JSON object on one line";
-  let coverage;
-  try {
-    coverage = JSON.parse(covered[0][1]);
-  } catch {
-    return "its final_review_risk_coverage marker is not valid JSON";
-  }
-  if (coverage?.kind !== "reviewed")
-    return `its final_review_risk_coverage marker's kind is ${JSON.stringify(coverage?.kind)}, not "reviewed"`;
+  const { coverage, reason } = coverageMarker(body);
+  if (reason) return reason;
   if (coverage.coveredCommitId !== commit)
     return `its final_review_risk_coverage marker covers ${String(coverage.coveredCommitId).slice(0, 9)}, not the recent review's ${commit.slice(0, 9)}`;
   // Every clean review read so far carries the same sha in both fields. One
@@ -187,6 +206,69 @@ function historyProblem(history, body) {
   return null;
 }
 
+/** Whether a PR's comments were read whole: its one summary comment has its edit history, which is a second read. */
+export function commentsRead(comments) {
+  const summaries = comments?.nodes?.filter(isSummaryComment);
+  return summaries !== undefined && (summaries.length !== 1 || summaries[0].userContentEdits !== undefined);
+}
+
+/**
+ * The PR's one summary comment, proven to be CodeRabbit's and nobody else's:
+ * `{ summary }`, or `{ reason }`. Says nothing of what the comment states.
+ */
+function provenSummary(comments) {
+  const nodes = comments?.nodes;
+  if (!Array.isArray(nodes) || typeof comments.totalCount !== "number")
+    return { reason: "gh could not read the PR's comments" };
+  if (
+    comments.totalCount > MAX_COMMENTS ||
+    comments.pageInfo?.hasNextPage !== false ||
+    nodes.length !== comments.totalCount
+  )
+    return {
+      reason: `the PR has ${comments.totalCount} comments and only the first ${MAX_COMMENTS} are read, so the summary cannot be proven the only one`,
+    };
+  const summaries = nodes.filter(isSummaryComment);
+  if (summaries.length !== 1)
+    return {
+      reason: summaries.length
+        ? `the PR has ${summaries.length} summary comments, not exactly one`
+        : "the PR has no CodeRabbit summary comment",
+    };
+  const [summary] = summaries;
+  if (!isCodeRabbit(summary.author))
+    return {
+      reason: `the summary comment's author is ${summary.author?.__typename ?? "unknown"} ${summary.author?.login ?? "(none)"}, not the Bot coderabbitai`,
+    };
+  if (summary.editor != null && !isCodeRabbit(summary.editor))
+    return {
+      reason: `the summary comment was last edited by ${summary.editor?.login ?? "an unknown actor"}, not by CodeRabbit`,
+    };
+  if (summary.isMinimized !== false) return { reason: "the summary comment is minimized" };
+  const tampered = historyProblem(summary.userContentEdits, summary.body);
+  return tampered ? { reason: tampered } : { summary };
+}
+
+/**
+ * The commits CodeRabbit says it reviewed, whatever it found there (#2213):
+ * `{ ok: true, commits }`, from the hidden `final_review_risk_coverage` of the
+ * summary's current body and of its earlier versions, or `{ ok: false, reason }`.
+ * It tells a review's approval, which has an empty body when nothing was
+ * found, from the one `@coderabbitai approve` files at a head it never read.
+ */
+export function readCoverage(comments) {
+  const { summary, reason } = provenSummary(comments);
+  if (reason) return refuse(reason);
+  const commits = new Set();
+  for (const body of [summary.body, ...summary.userContentEdits.nodes.map((e) => e.diff)]) {
+    const { coveredCommitId: commit, sourceCommitId } =
+      (isSummaryComment({ body }) ? coverageMarker(body).coverage : undefined) ?? {};
+    // Two that differ may be a coverage carried over to a commit nobody read, as in `markerDisagreement`.
+    if (FULL_SHA.test(commit ?? "") && sourceCommitId === commit) commits.add(commit);
+  }
+  return { ok: true, commits };
+}
+
 /**
  * The summary comment's verdict for `head`:
  *
@@ -205,38 +287,9 @@ function historyProblem(history, body) {
  *   comment does not count because …".
  */
 export function readSummary(comments, head) {
-  const nodes = comments?.nodes;
-  if (!Array.isArray(nodes) || typeof comments.totalCount !== "number")
-    return refuse("gh could not read the PR's comments");
-  if (
-    comments.totalCount > MAX_COMMENTS ||
-    comments.pageInfo?.hasNextPage !== false ||
-    nodes.length !== comments.totalCount
-  )
-    return refuse(
-      `the PR has ${comments.totalCount} comments and only the first ${MAX_COMMENTS} are read, so the summary cannot be proven the only one`,
-    );
-  const summaries = nodes.filter(isSummaryComment);
-  if (summaries.length !== 1)
-    return refuse(
-      summaries.length
-        ? `the PR has ${summaries.length} summary comments, not exactly one`
-        : "the PR has no CodeRabbit summary comment",
-    );
-  const [summary] = summaries;
-  if (!isCodeRabbit(summary.author))
-    return refuse(
-      `the summary comment's author is ${summary.author?.__typename ?? "unknown"} ${summary.author?.login ?? "(none)"}, not the Bot coderabbitai`,
-    );
-  if (summary.editor != null && !isCodeRabbit(summary.editor))
-    return refuse(
-      `the summary comment was last edited by ${summary.editor?.login ?? "an unknown actor"}, not by CodeRabbit`,
-    );
-  if (summary.isMinimized !== false) return refuse("the summary comment is minimized");
-  const { body } = summary;
-  const history = summary.userContentEdits;
-  const tampered = historyProblem(history, body);
-  if (tampered) return refuse(tampered);
+  const { summary, reason } = provenSummary(comments);
+  if (reason) return refuse(reason);
+  const { body, userContentEdits: history } = summary;
   const now = statement(body);
   if (now.reason) return refuse(now.reason);
   // Each earlier version, judged by the same rules as the current body. The

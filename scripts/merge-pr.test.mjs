@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { baseMovedSince, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { baseMovedSince, fixEvidence, headReviewed, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { testRunName } from "./claude-hooks/merge-gate.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
@@ -14,7 +14,7 @@ const review = (over = {}) => ({
   user: RABBIT,
   author_association: "NONE",
   state: "APPROVED",
-  body: "",
+  body: "Reviewed.",
   submitted_at: "2026-12-25T10:00:00Z",
   commit_id: HEAD,
   ...over,
@@ -91,6 +91,53 @@ describe("merge-pr", () => {
     const r = await run(["7"]);
     expect(r).toMatchObject({ code: 0, merges: [[7, "squash", HEAD]] });
     expect(r.said).toMatch(/move its Roadmap cards to Testing/);
+  });
+
+  // #2213: the summary's edit history is GraphQL only, so the check `master` judged answers for it.
+  it("goes by the Merge gate check for an approval that says nothing", async () => {
+    const read = github({ reviews: [review({ body: "" })] });
+    const status = (over) => ({
+      context: "Merge gate",
+      state: "success",
+      creator: { login: "github-actions[bot]" },
+      description: "Has the review its merge needs: #6 into master, #7 into master",
+      ...over,
+    });
+    const of = (...statuses) =>
+      run(["7"], read, { headReviewed: (repo, pr) => headReviewed(() => statuses, repo, pr) });
+    expect(await of({ context: "CodeRabbit", state: "success" }, status())).toMatchObject({ code: 0 });
+    expect(await of(status({ state: "pending" }), status())).toMatchObject({ code: 1, merges: [] });
+    expect(await of(status({ creator: { login: "someone" } }))).toMatchObject({ code: 1, merges: [] });
+    expect(await of()).toMatchObject({ code: 1, merges: [] });
+    // Passed for another PR at the head, or for this one into another base.
+    for (const description of ["#77 into master", "#7 into release/3.12", ""])
+      expect(await of(status({ description: `Has the review its merge needs: ${description}` }))).toMatchObject({
+        code: 1,
+      });
+  });
+
+  it("reads the newest local review, and none from a run that did not pass or an unreadable list", () => {
+    const cli = (description, state = "success") => ({ context: "CodeRabbit CLI", state, description });
+    const of = (page) => fixEvidence(() => page, REPO, HEAD, "CodeRabbit CLI", 7);
+    expect(of([{ context: "x" }, cli("0 findings"), cli("3 findings")])).toBe("0 findings");
+    expect(of([cli("0 findings", "failure")])).toBeNull();
+    expect(of([])).toBeNull();
+    expect(of(undefined)).toBeUndefined();
+  });
+
+  it("reads each PR's own evidence where two share a head", () => {
+    const cli = (description, state = "success") => ({ context: "CodeRabbit CLI", state, description });
+    const of = (number, ...page) => fixEvidence(() => page, REPO, HEAD, "CodeRabbit CLI", number);
+    const both = [cli("0 findings in #8: the fix"), cli("0 findings in #7: the fix")];
+    expect(of(7, ...both)).toBe("0 findings in #7: the fix");
+    expect(of(8, ...both)).toBe("0 findings in #8: the fix");
+    // #77 is not #7, and a PR's own newer result replaces its older one.
+    expect(of(7, cli("0 findings in #77: the fix"))).toBeNull();
+    expect(of(7, both[0], cli("2 findings in #7: the fix"), both[1])).toBe("2 findings in #7: the fix");
+    expect(of(7, cli("not-simple in #7: see simple in #8"), both[1])).toBe("not-simple in #7: see simple in #8");
+    expect(of(7, cli("0 findings in #7: the fix", "failure"), both[1])).toBeNull();
+    // One that names no PR could be about either.
+    expect(of(7, cli("no result"), both[1])).toBe("no result");
   });
 
   it("names no Roadmap move and no CI run after a spec pull request (#2011)", async () => {
