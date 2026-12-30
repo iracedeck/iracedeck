@@ -268,7 +268,10 @@ export function takePitZoneClips(
 
     if (isPast === true) continue;
 
-    if (isPast === false || !sighting.long) saved.push(...recordPitZoneClips(memory, [sighting.clip], pace));
+    // Beside a held clip a short one proves nothing: none is known to be long once the held one stopped the distance from confirming.
+    const isCertain = isPast === false || (!sighting.long && memory.held.length === 0);
+
+    if (isCertain) saved.push(...recordPitZoneClips(memory, [sighting.clip], pace));
     // Without its position it can never be judged.
     else if (sighting.leftAtPct !== null) hold(memory, sighting, pace);
   }

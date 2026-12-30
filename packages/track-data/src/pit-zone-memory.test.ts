@@ -270,6 +270,16 @@ describe("takePitZoneClips: a clip as long as an entry, before the pit-road line
     expect(takePitZoneClips(memory, [], LINE, "unknown")).toEqual([other(3)]);
   });
 
+  it("holds every later clip beside a held one, since none is known to be long any more", () => {
+    const memory = loaded();
+
+    takePitZoneClips(memory, seen(player(1), 0.15), null, "usual");
+    expect(takePitZoneClips(memory, seen(player(2), 0.15, false), null, "usual")).toEqual([]);
+    expect(memory.clipped).toBe(false);
+    expect(takePitZoneClips(memory, [], LINE, "usual")).toEqual([]);
+    expect(isPitZoneClippedNow(memory)).toBe(false);
+  });
+
   it("counts a short one at once, and never one whose position is missing", () => {
     const memory = loaded();
 
