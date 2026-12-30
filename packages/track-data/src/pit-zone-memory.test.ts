@@ -5,11 +5,13 @@ import type { PitZoneEntryPace } from "./pit-entry-pace.js";
 import type { PitLaneTrackIdentity } from "./pit-lane-landmarks.js";
 import {
   createPitZoneMemory,
+  isPitZoneClippedNow,
   loadPitZoneMemory,
   PIT_ZONE_UNAVAILABLE,
   type PitZoneLoader,
   type PitZoneMemory,
   recordPitZoneClips,
+  takePitZoneClips,
 } from "./pit-zone-memory.js";
 import { createPitZoneSection, type PitZoneClip, type PitZoneSection } from "./pit-zone.js";
 
@@ -204,5 +206,84 @@ describe("loadPitZoneMemory (#2067)", () => {
     expect(loadPitZoneMemory(memory, TRACK, loader, T0 + 1_000_000)).toEqual({ kind: "kept" });
     expect(loader).toHaveBeenCalledTimes(1);
     expect(recordPitZoneClips(memory, [player(3)], "usual")).toEqual([player(3)]);
+  });
+});
+
+describe("takePitZoneClips: a clip as long as an entry, before the pit-road line is known (#2227)", () => {
+  const LINE = 0.98;
+  const seen = (clip: PitZoneClip, leftAtPct: number | null, long = true) => [{ clip, leftAtPct, long }];
+
+  it.each<[string, PitZoneClip[], PitZoneEntryPace, boolean]>([
+    ["one by the player", [player(1)], "usual", true],
+    ["one of the player's well below their usual speed", [player(1)], "slow", false],
+    ["one other car's", [other(3)], "unknown", false],
+    ["two other cars'", [other(3), other(5)], "unknown", true],
+    ["two of one car's", [other(3), other(3)], "unknown", false],
+    ["two other cars' of two events", [other(3), { ...other(5), subSessionId: 901 }], "unknown", false],
+  ])("settles the session for the time being by %s, and saves nothing", (_, clips, pace, clipped) => {
+    const memory = loaded();
+
+    for (const clip of clips) expect(takePitZoneClips(memory, seen(clip, 0.97), null, pace)).toEqual([]);
+
+    expect(isPitZoneClippedNow(memory)).toBe(clipped);
+    expect(memory.clipped).toBe(false);
+  });
+
+  it("adds up with a short one of another car", () => {
+    const memory = loaded();
+
+    takePitZoneClips(memory, seen(other(3), 0.97, false), null, "unknown");
+    expect(isPitZoneClippedNow(memory)).toBe(false);
+    takePitZoneClips(memory, seen(other(5), 0.97), null, "unknown");
+    expect(isPitZoneClippedNow(memory)).toBe(true);
+  });
+
+  it("takes the held ones in once the line is known, with the pace of their own lap", () => {
+    const memory = loaded();
+
+    takePitZoneClips(memory, seen(player(1), 0.97), null, "usual");
+    takePitZoneClips(memory, seen(player(2), 0.97), null, "slow");
+    expect(takePitZoneClips(memory, [], null, "slow")).toEqual([]);
+    expect(takePitZoneClips(memory, [], LINE, "unknown")).toEqual([player(1)]);
+    expect(memory).toMatchObject({ clipped: true, held: [] });
+  });
+
+  it("forgets the ones past the pit entry then, as a car did at Spa", () => {
+    const memory = loaded();
+
+    takePitZoneClips(memory, seen(player(1), 0.15), null, "usual");
+    expect(isPitZoneClippedNow(memory)).toBe(true);
+    expect(takePitZoneClips(memory, [], LINE, "usual")).toEqual([]);
+    expect(isPitZoneClippedNow(memory)).toBe(false);
+
+    // Seen once the line is known, it counts from the start for nothing.
+    expect(takePitZoneClips(memory, seen(player(2), 0.15), LINE, "usual")).toEqual([]);
+    expect(isPitZoneClippedNow(memory)).toBe(false);
+  });
+
+  it("holds a car's clip at the entry beside its earlier one past the exit", () => {
+    const memory = loaded();
+
+    for (const leftAtPct of [0.15, 0.97, 0.971]) takePitZoneClips(memory, seen(other(3), leftAtPct), null, "unknown");
+
+    expect(memory.held).toHaveLength(2);
+    expect(takePitZoneClips(memory, [], LINE, "unknown")).toEqual([other(3)]);
+  });
+
+  it("counts a short one at once, and never one whose position is missing", () => {
+    const memory = loaded();
+
+    takePitZoneClips(memory, seen(player(1), null), null, "usual");
+    expect(isPitZoneClippedNow(memory)).toBe(false);
+    expect(takePitZoneClips(memory, seen(player(1), null, false), null, "usual")).toEqual([player(1)]);
+    expect(memory.clipped).toBe(true);
+  });
+
+  it("starts over for another track", () => {
+    const memory = loaded();
+
+    takePitZoneClips(memory, seen(player(1), 0.97), null, "usual");
+    loadPitZoneMemory(memory, { ...TRACK, trackId: 1 }, null, T0);
+    expect(isPitZoneClippedNow(memory)).toBe(false);
   });
 });

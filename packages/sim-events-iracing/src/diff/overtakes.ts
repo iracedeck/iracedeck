@@ -37,7 +37,7 @@
  *   5. **Sustainment.** New position must hold for `OVERTAKE_HOLD_MS`
  *      (3000 ms). Filters wheel-to-wheel oscillation that swaps the lead
  *      every corner. Longer while one of its cars is on an approach with no
- *      pit entry confirmed (#1728), `OVERTAKE_PIT_ENTRY_WAIT_MS` at the most;
+ *      pit entry confirmed (#1728), `pitEntryWaitMs` at the most;
  *      and nothing is judged while the player is on one.
  *   6. **Sim-glitch filter.** A jump of more than `OVERTAKE_MAX_JUMP`
  *      positions in a single tick is treated as a teleport / tow / DC
@@ -189,14 +189,6 @@ import type { EmitFn } from "./types.js";
 
 export const OVERTAKE_HOLD_MS = 3000;
 /**
- * The longest a pending change waits, from the crossing, for a car in it to
- * settle an approach whose pit entry is not confirmed yet (#1728). An approach
- * confirms within about 100 m, some 4 to 6 s for a car slowing to pit speed;
- * a car that stops or disappears in the zone settles nothing, and the change
- * is then judged without it.
- */
-export const OVERTAKE_PIT_ENTRY_WAIT_MS = 10_000;
-/**
  * The largest change in one tick read as a real gain or loss; a bigger jump is
  * a teleport (rule 6 above). The `overtake.lost` catalog doc states this value
  * in words ("more than three places"), since a sim-neutral contract cannot
@@ -287,6 +279,14 @@ export type OvertakeTickValues = {
    */
   approachUnconfirmed: boolean;
   /**
+   * The longest a pending change waits, from the crossing, for a car in it to
+   * settle an approach whose pit entry is not confirmed yet (#1728):
+   * `pitEntryConfirmWaitS`, in ms. A car that only clips the zone settles as it
+   * leaves it. One that stops or disappears in the zone settles nothing, and
+   * the change is then judged without it.
+   */
+  pitEntryWaitMs: number;
+  /**
    * The pit-place tracker's view this tick (`stepCarPitPlaces`,
    * `diff/car-pit-place.ts`), read by the crossing classifier (issue #943);
    * `null` on the tracker's seed tick and when it threw, and no crossing is a
@@ -333,6 +333,8 @@ export function diffOvertakes(
   values: OvertakeTickValues,
   runUnit: UnitRunner = runUnitsDirectly,
 ): readonly Crossing[] {
+  // Read ahead of every write, so that a throw leaves the slice for the next tick.
+  const { pitEntryWaitMs } = values;
   const onPitRoad = telemetry.OnPitRoad ?? false;
 
   if (!isRaceSession || onPitRoad || values.heldForPitStop) {
@@ -575,14 +577,14 @@ export function diffOvertakes(
       classPos,
       crossings,
       judging,
-      awaitingPitEntry: isAwaitingPitEntry(pitCycle, now),
+      awaitingPitEntry: isAwaitingPitEntry(pitCycle, now, pitEntryWaitMs),
       screen,
       positionFrozen: values.positionFrozen,
       readPitLaneLandmarks: values.readPitLaneLandmarks,
       runUnit,
     });
 
-    completeTick(slice, pitCycle, overallPos, classPos, positions, isAwaitingPitEntry(pitCycle, now));
+    completeTick(slice, pitCycle, overallPos, classPos, positions, isAwaitingPitEntry(pitCycle, now, pitEntryWaitMs));
 
     return closed;
   }
@@ -593,7 +595,7 @@ export function diffOvertakes(
     changedSides(pitCycle.pending ?? pitCycle.settled, positions, direction, playerCarIdx, screen, runUnit);
 
   // Whether a change that has held may be judged on this tick (#1728).
-  const mayJudge = judging && !isAwaitingPitEntry(pitCycle, now);
+  const mayJudge = judging && !isAwaitingPitEntry(pitCycle, now, pitEntryWaitMs);
 
   let consumed: readonly Crossing[] = NO_CROSSINGS;
   let gainConfirmed = false;
@@ -782,7 +784,14 @@ export function diffOvertakes(
   }
 
   // Across a teleport the reference starts again, an awaited car or not.
-  completeTick(slice, pitCycle, overallPos, classPos, positions, !jumped && isAwaitingPitEntry(pitCycle, now));
+  completeTick(
+    slice,
+    pitCycle,
+    overallPos,
+    classPos,
+    positions,
+    !jumped && isAwaitingPitEntry(pitCycle, now, pitEntryWaitMs),
+  );
 
   return consumed;
 }
@@ -872,12 +881,12 @@ function recordCauses(reference: PlaceReference, crossings: readonly Crossing[])
 
 /**
  * Whether a car that crossed the player is on an approach whose pit entry is
- * not confirmed yet (#1728), for {@link OVERTAKE_PIT_ENTRY_WAIT_MS} from its
+ * not confirmed yet (#1728), for `pitEntryWaitMs` from its
  * crossing at the most: whether it was a pitted car is not known until then,
  * so nothing it may be part of is judged.
  */
-function isAwaitingPitEntry(pitCycle: PitCycleState, now: number): boolean {
-  return [...pitCycle.awaiting.values()].some((madeAt) => now - madeAt < OVERTAKE_PIT_ENTRY_WAIT_MS);
+function isAwaitingPitEntry(pitCycle: PitCycleState, now: number, waitMs: number): boolean {
+  return [...pitCycle.awaiting.values()].some((madeAt) => now - madeAt < waitMs);
 }
 
 /**

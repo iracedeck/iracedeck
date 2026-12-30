@@ -46,6 +46,7 @@ export const OPPONENT_PIT_EVENTS = ["opponentPit.entered"] as const satisfies re
  * @param slice - The diff's own slice, `TranslatorState.opponentPit`
  * @param view - The pit-place tracker's view of this tick (`stepCarPitPlaces`); `null` = no arrivals this tick
  * @param sessionTime - `SessionTime` (s); anything but a finite number leaves the model's clock standing
+ * @param confirmWaitS - The longest a pit entry takes to be confirmed (`pitEntryConfirmWaitS`): a car the player passed within it is not called
  * @param runUnit - Runs each car's part as a unit (#1559): the translator's step runner, so one car's throw costs that car only. Defaults to {@link runUnitsDirectly}, which catches nothing
  * @param readings - The live line-progress step's readings for THIS telemetry (#1742): the in-world screen and the same-lap test read them. `null` or omitted = none, and both read the plain sum through the same core (`carProgressThisTick`)
  */
@@ -61,6 +62,7 @@ export function diffOpponentPit(
   isMultiClass: boolean,
   frozenPositions: readonly number[],
   sessionTime: number | undefined,
+  confirmWaitS: number,
   emit: EmitFn<(typeof OPPONENT_PIT_EVENTS)[number]>,
   runUnit: UnitRunner = runUnitsDirectly,
   readings: ProgressReadings | null = null,
@@ -88,6 +90,7 @@ export function diffOpponentPit(
       playerCarIdx,
       excluded: paceCars,
       isOpen: isRaceSession && !preGreen && !postRace,
+      justPassedS: confirmWaitS,
       positions: frozenPositions,
       standingOf,
     },

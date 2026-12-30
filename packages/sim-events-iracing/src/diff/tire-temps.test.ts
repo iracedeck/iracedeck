@@ -594,6 +594,7 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): {
       tick,
       TrackType.RoadCourse,
       null,
+      null,
       NO_PIT_ENTRY_SIGNS,
       now,
       emit,

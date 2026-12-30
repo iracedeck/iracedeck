@@ -981,7 +981,7 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     expect(events).toEqual(["pitLane.entered", "pitLane.approaching"]);
   });
 
-  it.each(["pit-entry-pace-normal", "pit-entry-pace-traffic", "pit-entry-pace-slow-exit"])(
+  it.each(["pit-entry-pace-normal", "pit-entry-pace-long-clip", "pit-entry-pace-traffic", "pit-entry-pace-slow-exit"])(
     "%s says nothing of a pit entry (#2066)",
     (id) => {
       const names = press(id).map((e) => e.event);
@@ -1988,6 +1988,7 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "pit-approach-entry",
       "pit-entry-known-track",
       "pit-entry-pace-entry",
+      "pit-entry-pace-long-clip",
       "pit-entry-pace-normal",
       "pit-entry-pace-slow-exit",
       "pit-entry-pace-traffic",

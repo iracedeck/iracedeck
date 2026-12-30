@@ -48,7 +48,6 @@ import {
   diffOvertakes as diffOvertakesOnSlice,
   OVERTAKE_HOLD_MS,
   OVERTAKE_MAX_JUMP,
-  OVERTAKE_PIT_ENTRY_WAIT_MS,
   type OvertakeTickValues,
   PIT_CYCLE_MAX_OPEN_MS,
   PIT_CYCLE_QUIET_MS,
@@ -100,6 +99,7 @@ function diffOvertakes(
       startGrid: null,
       heldForPitStop: false,
       approachUnconfirmed: false,
+      pitEntryWaitMs: PIT_ENTRY_WAIT_MS,
       carPitPlaces: null,
       heldBeforeLeavingWorld: () => false,
       readPitLaneLandmarks: () => null,
@@ -326,6 +326,9 @@ function seedAt(playerPosition: number): { state: TranslatorState; baseTime: num
 
   return { state, baseTime: 0 };
 }
+
+/** `pitEntryConfirmWaitS`, at a track nobody clips. */
+const PIT_ENTRY_WAIT_MS = 10_000;
 
 describe("diffOvertakes — first-tick seeding", () => {
   it("seeds silently for both gain and loss tracking", () => {
@@ -2414,6 +2417,7 @@ function pitCycleRace(
                 confirmed: o.confirmed ?? [],
               },
         approachUnconfirmed: o.approachUnconfirmed ?? false,
+        pitEntryWaitMs: PIT_ENTRY_WAIT_MS,
         readPitLaneLandmarks: o.readLandmarks ?? (() => o.landmarks ?? null),
       },
       o.runUnit,
@@ -3345,10 +3349,10 @@ describe("diffOvertakes — a pit entry that takes longer to confirm than the ho
     const race = pitCycleRace(P4);
 
     race.at(P3, PASS_AT, { approaching: [3] });
-    race.at(P3, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS - 1, { approaching: [3] });
+    race.at(P3, PASS_AT + PIT_ENTRY_WAIT_MS - 1, { approaching: [3] });
     expect(race.events).toEqual([]);
 
-    race.at(P3, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS, { approaching: [3] });
+    race.at(P3, PASS_AT + PIT_ENTRY_WAIT_MS, { approaching: [3] });
     expect(names(race.events)).toEqual(["overtake.completed"]);
   });
 
@@ -3369,13 +3373,13 @@ describe("diffOvertakes — a second car passed on its approach late in the hold
     const race = pitCycleRace(P4);
 
     race.at(P3, PASS_AT, { approaching: [3] });
-    race.at(P2, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS - 1000, { approaching: [3, 2] });
-    race.at(P2, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS, { approaching: [3, 2] });
+    race.at(P2, PASS_AT + PIT_ENTRY_WAIT_MS - 1000, { approaching: [3, 2] });
+    race.at(P2, PASS_AT + PIT_ENTRY_WAIT_MS, { approaching: [3, 2] });
     expect(race.events).toEqual([]);
 
-    race.at(P2, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS + 1000, { lane: [3, 2], confirmed: [3, 2] });
+    race.at(P2, PASS_AT + PIT_ENTRY_WAIT_MS + 1000, { lane: [3, 2], confirmed: [3, 2] });
     expect(race.events).toEqual([]);
-    past(race, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS + 1000 + OVERTAKE_HOLD_MS, { lane: [3, 2] }, P2);
+    past(race, PASS_AT + PIT_ENTRY_WAIT_MS + 1000 + OVERTAKE_HOLD_MS, { lane: [3, 2] }, P2);
     expect(race.events.map((e) => e.data)).toMatchObject([{ places: 2, position: 2, previousPosition: 4 }]);
   });
 });
@@ -3521,7 +3525,7 @@ describe("diffOvertakes — an awaited pit entry with the player's position leve
 
   it.each([
     { name: "the car only clipped the zone", now: PASS_AT + 500, tick: {} },
-    { name: "the wait ran out", now: PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS, tick: { approaching: [3] } },
+    { name: "the wait ran out", now: PASS_AT + PIT_ENTRY_WAIT_MS, tick: { approaching: [3] } },
   ])("follows again once $name, and a later pass is an ordinary one", ({ now, tick }) => {
     const race = pitCycleRace(P4);
 
@@ -3585,10 +3589,10 @@ describe("diffOvertakes — an awaited pit entry and the quiet window (#1728, #1
     const race = secondCarOnItsApproach();
     const tick = { stall: [3], approaching: [2] };
 
-    past(race, 5000 + OVERTAKE_PIT_ENTRY_WAIT_MS - 1, tick, P2);
+    past(race, 5000 + PIT_ENTRY_WAIT_MS - 1, tick, P2);
     expect(race.events).toEqual([]);
 
-    past(race, 5000 + OVERTAKE_PIT_ENTRY_WAIT_MS, tick, P2);
+    past(race, 5000 + PIT_ENTRY_WAIT_MS, tick, P2);
     expect(names(race.events)).toEqual(["overtake.completed"]);
   });
 
@@ -3699,8 +3703,8 @@ describe("diffOvertakes — an awaited pit entry and the quiet window (#1728, #1
     const race = pitCycleRace(P4);
 
     race.at(P3, PASS_AT, { approaching: [3] });
-    race.at(P3, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS, { approaching: [3] });
-    race.at(P3, PASS_AT + OVERTAKE_PIT_ENTRY_WAIT_MS + 500, { lane: [3], confirmed: [3] });
+    race.at(P3, PASS_AT + PIT_ENTRY_WAIT_MS, { approaching: [3] });
+    race.at(P3, PASS_AT + PIT_ENTRY_WAIT_MS + 500, { lane: [3], confirmed: [3] });
 
     expect(names(race.events)).toEqual(["overtake.completed"]);
     expect(race.state.pitCycle.window).toBeNull();
@@ -3928,6 +3932,7 @@ function runScript(
       startGrid: null,
       heldForPitStop: false,
       approachUnconfirmed: false,
+      pitEntryWaitMs: PIT_ENTRY_WAIT_MS,
       carPitPlaces: {
         ...pitView(ONE_CLASS.length, step.stall ?? [], step.lane ?? []),
         approaching: step.approaching ?? [],

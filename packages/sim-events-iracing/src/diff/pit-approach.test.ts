@@ -9,7 +9,7 @@
  * across the 10 s cooldown.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
-import { NO_PIT_ENTRY_SIGNS, type PitEntrySigns } from "@iracedeck/track-data";
+import { NO_PIT_ENTRY_SIGNS, PIT_ENTRY_CONFIRM_M, type PitEntrySigns } from "@iracedeck/track-data";
 import { describe, expect, it } from "vitest";
 
 import { createPitApproachState, type PitApproachState } from "../state.js";
@@ -47,6 +47,7 @@ class Drive {
     readonly trackType: TrackType = TrackType.RoadCourse,
     readonly trackLengthM: number | null = TRACK_M,
     readonly signs: PitEntrySigns = NO_PIT_ENTRY_SIGNS,
+    readonly confirmDistanceM: number | null = PIT_ENTRY_CONFIRM_M,
   ) {}
 
   /** One tick at `place` at `ms`, `metres` past the zone's start; returns whether an unconfirmed approach is open. */
@@ -63,6 +64,7 @@ class Drive {
       } as unknown as TelemetryData,
       this.trackType,
       this.trackLengthM,
+      this.confirmDistanceM,
       signs,
       ms,
       () => this.calls.push(ms),
@@ -130,6 +132,28 @@ describe("diffPitApproach: a confirmed entry (#1728)", () => {
     car.at(20_000, "pitRoad", 443);
 
     expect(car.calls).toEqual([3000]);
+  });
+
+  it("says nothing for a line that stays in the zone for over 100 m where no distance counts (#2227)", () => {
+    const car = new Drive(TrackType.RoadCourse, TRACK_M, NO_PIT_ENTRY_SIGNS, null);
+
+    for (let lap = 0; lap < 3; lap++) {
+      const start = lap * 45_000;
+
+      car.at(start, "track");
+      expect(car.at(start + 1000, "zone", 0)).toBe(true);
+      expect(car.at(start + 3000, "zone", 100)).toBe(true);
+      expect(car.at(start + 3700, "zone", 135)).toBe(true);
+      expect(car.at(start + 3800, "track", 140)).toBe(false);
+    }
+
+    expect(car.calls).toEqual([]);
+
+    // Then a real stop, at the line.
+    car.at(136_000, "zone", 0);
+    car.at(139_000, "zone", 120);
+    car.at(140_000, "pitRoad", 144);
+    expect(car.calls).toEqual([140_000]);
   });
 
   it("waits for the pit-road line when the track length is unknown", () => {
@@ -275,6 +299,7 @@ describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
       { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack, LapDistPct: ZONE + 40 / TRACK_M } as TelemetryData,
       TrackType.RoadCourse,
       TRACK_M,
+      PIT_ENTRY_CONFIRM_M,
       NO_PIT_ENTRY_SIGNS,
       1800,
       () => car.calls.push(1800),
@@ -294,6 +319,7 @@ describe("diffPitApproach: over the grass onto pit road (#1728)", () => {
       { OnPitRoad: true, PlayerTrackSurface: TrkLoc.OffTrack } as TelemetryData,
       TrackType.RoadCourse,
       TRACK_M,
+      PIT_ENTRY_CONFIRM_M,
       NO_PIT_ENTRY_SIGNS,
       2000,
       () => car.calls.push(2000),
@@ -501,6 +527,7 @@ describe("diffPitApproach: where no car clips the zone (#1728)", () => {
       { OnPitRoad: false, PlayerCarInPitStall: true, PlayerTrackSurface: TrkLoc.AproachingPits } as never,
       TrackType.RoadCourse,
       TRACK_M,
+      PIT_ENTRY_CONFIRM_M,
       AT_ZONE_EDGE,
       1000,
       () => car.calls.push(1000),

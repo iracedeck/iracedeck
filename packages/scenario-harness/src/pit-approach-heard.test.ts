@@ -46,7 +46,7 @@ describe("what the player's approach-zone buttons are heard to do (issue #1728)"
     expect(heardAndCleared()[0]).toBe(REMINDER);
   });
 
-  it.each(["pit-entry-pace-normal", "pit-entry-pace-traffic", "pit-entry-pace-slow-exit"])(
+  it.each(["pit-entry-pace-normal", "pit-entry-pace-long-clip", "pit-entry-pace-traffic", "pit-entry-pace-slow-exit"])(
     "%s is silent (#2066)",
     (id) => {
       boot("race");

@@ -391,6 +391,7 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): StallVisit[] {
       tick,
       TrackType.RoadCourse,
       null,
+      null,
       NO_PIT_ENTRY_SIGNS,
       i * 1000,
       (e) => pending.push(e),
