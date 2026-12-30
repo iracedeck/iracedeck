@@ -1187,6 +1187,14 @@ describe("gh pr merge", () => {
         passes(merge, smallFix({ fixEvidence, openReplies: () => [{ id: 11, url: "u11" }] }));
       });
 
+      it("goes by one reading of the judge's comment", () => {
+        const answers = ["simple: x", "not-simple: x (replies read: 11)"];
+        const fixEvidence = (_repo, _number, _head, context) =>
+          context === "Fix judge" ? answers.shift() : "0 findings: x";
+        const c = smallFix({ fixEvidence, openReplies: () => [{ id: 11, url: "u11" }] });
+        expect(deny(merge, c)).toMatch(/the last word in 1 review thread/);
+      });
+
       it("is not enough at an older head, whatever the evidence", () => {
         const pr = () => prWith({ ...FOUND, commit: { oid: reviewed } }, { ...APPROVE, commit: { oid: S } });
         expect(deny(merge, smallFix({ pr }))).toMatch(/a follow-up push, not a rebase/);

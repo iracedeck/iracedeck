@@ -146,6 +146,8 @@ describe("merge-pr", () => {
       expect(of([...thread, ...other])).toEqual([{ id: 5, url: "u5" }]);
       expect(of([...thread, at(6, "someone", { on: 1 }), at(7, null, { on: 1 })])).toEqual([{ id: 5, url: "u5" }]);
       expect(of([...thread, at(6, "niklam", { on: 1 })])).toEqual([]);
+      const helper = { ...at(6, null, { on: 1 }), user: { login: "helper[bot]", type: "Bot" } };
+      expect(of([...thread, helper])).toEqual([{ id: 5, url: "u5" }]);
       expect(of([at(1, bot)])).toEqual([{ id: 1, url: "u1" }]);
       expect(of([at(1, "niklam"), at(2, "someone", { on: 1 })])).toEqual([]);
       expect(of([])).toEqual([]);

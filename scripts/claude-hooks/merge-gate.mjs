@@ -701,9 +701,11 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
   if (fix.conflicted.length) return `the reviewed change conflicts with the base in ${names(fix.conflicted)}`;
   if (fix.binary.length) return `the fix changes a binary file (${names(fix.binary)})`;
   if (fix.lines > SMALL_FIX_LINES) return `the fix is ${fix.lines} lines, more than ${SMALL_FIX_LINES}`;
-  /** Why the newest `context` comment does not speak for the fix, or `null`. */
-  const lacks = (context, how) => {
-    const said = ctx.fixEvidence?.(repoOfUrl(pr.url), pr.number, head, context, dir);
+  const [local, judged] = [LOCAL_REVIEW, FIX_JUDGE].map((context) =>
+    ctx.fixEvidence?.(repoOfUrl(pr.url), pr.number, head, context, dir),
+  );
+  /** Why `said`, the newest `context` comment, does not speak for the fix, or `null`. */
+  const lacks = (context, said, how) => {
     if (said === undefined) return `the PR's \`${context}\` comment could not be read`;
     if (said === null)
       return `the PR has no unedited \`${context}\` comment for the head: ${how}, then ask \`@coderabbitai approve\` again`;
@@ -715,12 +717,13 @@ function needsReviewAgain(pr, reviewed, ctx, dir) {
   const lacking =
     lacks(
       LOCAL_REVIEW,
+      local,
       `run \`node scripts/fix-evidence.mjs ${pr.number}\`, \`master\`'s copy where the branch has one from before #2220`,
-    ) ?? lacks(FIX_JUDGE, "let the fix judge of the `review-process` skill read the fix");
+    ) ?? lacks(FIX_JUDGE, judged, "let the fix judge of the `review-process` skill read the fix");
   if (lacking) return lacking;
   const open = ctx.openReplies?.(repoOfUrl(pr.url), pr.number, dir);
   if (!open) return "CodeRabbit's replies in the review threads could not be read";
-  const read = repliesRead(ctx.fixEvidence(repoOfUrl(pr.url), pr.number, head, FIX_JUDGE, dir));
+  const read = repliesRead(judged);
   const unread = open.filter(({ id }) => !read.includes(id));
   return unread.length
     ? `CodeRabbit has the last word in ${unread.length} review thread(s): ${unread.map(({ url }) => url).join(", ")} — fix what is still open, answer it, or let the fix judge read it and record its answer with the reply's number, then ask \`@coderabbitai approve\` again`

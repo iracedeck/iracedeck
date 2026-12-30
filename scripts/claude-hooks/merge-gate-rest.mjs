@@ -199,7 +199,8 @@ function whoMayPush(read, repo, people) {
  * the PR (#2237), each `{ id, url }`, or `undefined` where they could not be
  * read. Resolved threads too, since we resolve a thread before CodeRabbit
  * answers. A reply that settles the finding is left out, and an answer counts
- * only from someone who may push, as anyone may comment.
+ * only from someone who may push, as anyone may comment. A bot's is passed
+ * over, since GitHub gives no permission of one.
  */
 export function openReplies(read, repo, number) {
   const comments = allPages(read, `repos/${repo}/pulls/${number}/comments`);
@@ -209,7 +210,7 @@ export function openReplies(read, repo, number) {
   for (const thread of threads.values()) {
     const last = thread.filter(isCodeRabbits).reduce((a, b) => (b.id > (a?.id ?? 0) ? b : a), undefined);
     if (!last || isSettled(last)) continue;
-    const answers = thread.filter((c) => c.id > last.id && c.user?.login).map((c) => c.user);
+    const answers = thread.filter((c) => c.id > last.id && c.user?.login && c.user.type !== "Bot").map((c) => c.user);
     const writers = whoMayPush(read, repo, answers);
     if (!writers) return undefined;
     if (!writers.size) open.push({ id: last.id, url: last.html_url });
