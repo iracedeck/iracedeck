@@ -433,15 +433,16 @@ describe("PIT_LIMITER_CONTRACTS structure (issue #1065)", () => {
     expect(LIMITER_SPEEDING.queueable).toBeUndefined();
   });
 
-  it("limiter-dropped carries endsOn pitLane.exited, and no other limiter contract does (issue #1407)", () => {
-    expect(LIMITER_DROPPED.endsOn?.event).toBe("pitLane.exited");
-    expect(LIMITER_DROPPED.endsOn?.description).toBeTruthy();
+  it("limiter-dropped and limiter-missing carry endsOn pitLane.exited, the other two do not (issues #1407, #1993)", () => {
+    for (const contract of [LIMITER_DROPPED, LIMITER_MISSING]) {
+      expect(contract.endsOn?.event, contract.id).toBe("pitLane.exited");
+      expect(contract.endsOn?.description, contract.id).toBeTruthy();
+    }
 
-    // Scoped to the line that was heard out on track. `limiter-on-track` is
+    // Scoped to the lines that ask for the limiter. `limiter-on-track` is
     // TRIGGERED by `pitLane.exited`, so ending it there would silence it for
-    // good; the other two are left as they are (the spec's Out of scope).
+    // good; the speeding one is left as it is (#1407's spec, Out of scope).
     expect(LIMITER_ON_TRACK.endsOn).toBeUndefined();
-    expect(LIMITER_MISSING.endsOn).toBeUndefined();
     expect(LIMITER_SPEEDING.endsOn).toBeUndefined();
   });
 });
@@ -614,6 +615,40 @@ describe("pit-limiter through the engine and the bundled script (issue #1065)", 
 
     it("a pit exit with no dropped warning anywhere plays nothing of it", () => {
       bus.publishEvent("pitLane.exited", {} as never);
+      flush(audio);
+
+      expect(audio._played).toEqual([]);
+    });
+  });
+
+  // The same end on the reminder (issue #1993). Out of a box near the end of
+  // pit road it comes due within a second of the exit, so it starts on pit road,
+  // where its gate admits it, and the exit lands while it is being spoken.
+  describe("the limiter-off reminder ends when the car leaves pit road", () => {
+    const NEVER_MIND = `voice/${VOICE}/radio/never-mind-01.mp3`;
+    const MISSING = `voice/${VOICE}/pit-limiter/missing-01.mp3`;
+
+    it("cut mid-line: the reminder stops, then the never-mind", () => {
+      mockLatestTelemetry.mockReturnValue(DISENGAGED_ON_PIT_ROAD);
+      bus.publishEvent("limiter.missing", {} as never, WITH_LIMITER);
+      vi.advanceTimersByTime(LIMITER_MISSING_DELAY_MS);
+      audio._triggerChannelEnd(AudioChannel.SFX);
+      expect(voiceClipsPlayed()).toEqual([MISSING]);
+
+      mockLatestTelemetry.mockReturnValue(DISENGAGED_OFF_PIT_ROAD);
+      bus.publishEvent("pitLane.exited", {} as never);
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([MISSING, NEVER_MIND]);
+      expect(audio.stopChannel).toHaveBeenCalledWith(AudioChannel.Voice);
+    });
+
+    it("an exit during the wait is silence, even if the car is back on pit road when it comes due", () => {
+      mockLatestTelemetry.mockReturnValue(DISENGAGED_ON_PIT_ROAD);
+      bus.publishEvent("limiter.missing", {} as never, WITH_LIMITER);
+      vi.advanceTimersByTime(LIMITER_MISSING_DELAY_MS - 500);
+      bus.publishEvent("pitLane.exited", {} as never);
+      vi.advanceTimersByTime(500);
       flush(audio);
 
       expect(audio._played).toEqual([]);

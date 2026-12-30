@@ -1,0 +1,1092 @@
+[
+  {
+    "t": 449.52,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 15.13
+  },
+  {
+    "t": 450.42,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 19.26
+  },
+  {
+    "t": 451.43,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 17.7
+  },
+  {
+    "t": 452.45,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 11.33
+  },
+  {
+    "t": 453.07,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 4.91
+  },
+  {
+    "t": 453.78,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 454.8,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 455.82,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 456.83,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 457.85,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 458.87,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 459.88,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 460.9,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 461.92,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 462.38,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 26,
+    "Speed": 0.0
+  },
+  {
+    "t": 462.53,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 463.55,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 464.57,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 465.58,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 466.6,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 467.62,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 468.63,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 469.65,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 470.67,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 471.68,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 472.7,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 473.72,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 474.73,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 474.97,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 475.98,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 477.0,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 478.02,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 479.03,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 480.05,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 481.07,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 482.08,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 483.1,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 484.12,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 485.13,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 486.15,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 487.17,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 488.18,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.0
+  },
+  {
+    "t": 488.92,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 16,
+    "Speed": 0.76
+  },
+  {
+    "t": 489.53,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 4.86
+  },
+  {
+    "t": 489.55,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 5.0
+  },
+  {
+    "t": 490.57,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 13.46
+  },
+  {
+    "t": 490.6,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 48,
+    "Speed": 13.72
+  },
+  {
+    "t": 491.62,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 48,
+    "Speed": 16.44
+  },
+  {
+    "t": 492.03,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 16.25
+  },
+  {
+    "t": 493.05,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 19.92
+  },
+  {
+    "t": 494.07,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 19.98
+  },
+  {
+    "t": 495.08,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 19.95
+  },
+  {
+    "t": 496.1,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 19.98
+  },
+  {
+    "t": 497.12,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 20.03
+  },
+  {
+    "t": 498.13,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 20.02
+  },
+  {
+    "t": 499.15,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 19.94
+  },
+  {
+    "t": 500.17,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 19.97
+  },
+  {
+    "t": 501.18,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 19.97
+  },
+  {
+    "t": 501.95,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 16,
+    "Speed": 20.0
+  },
+  {
+    "t": 502.03,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 19.99
+  },
+  {
+    "t": 502.37,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 32,
+    "Speed": 22.1
+  },
+  {
+    "t": 502.42,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 22.45
+  },
+  {
+    "t": 551.52,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 15.01
+  },
+  {
+    "t": 552.07,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 14.36
+  },
+  {
+    "t": 553.08,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 14.21
+  },
+  {
+    "t": 554.1,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 14.32
+  },
+  {
+    "t": 555.12,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 5.78
+  },
+  {
+    "t": 555.2,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 4.82
+  },
+  {
+    "t": 555.9,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 556.92,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 557.93,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 558.95,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 559.97,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 560.98,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 562.0,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 562.5,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 10,
+    "Speed": 0.0
+  },
+  {
+    "t": 562.75,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 14,
+    "Speed": 0.0
+  },
+  {
+    "t": 562.88,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 12,
+    "Speed": 0.0
+  },
+  {
+    "t": 563.9,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 12,
+    "Speed": 0.0
+  },
+  {
+    "t": 564.92,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 4,
+    "Speed": 0.0
+  },
+  {
+    "t": 565.7,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 566.72,
+    "IsOnTrack": false,
+    "IsReplayPlaying": true,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 566.83,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 567.85,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": true,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.0
+  },
+  {
+    "t": 568.75,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 1,
+    "EngineWarnings": 0,
+    "Speed": 0.98
+  },
+  {
+    "t": 569.1,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 3.67
+  },
+  {
+    "t": 569.27,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 5.13
+  },
+  {
+    "t": 570.28,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.09
+  },
+  {
+    "t": 571.3,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.09
+  },
+  {
+    "t": 572.32,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.74
+  },
+  {
+    "t": 573.33,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.82
+  },
+  {
+    "t": 574.35,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.72
+  },
+  {
+    "t": 575.37,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.65
+  },
+  {
+    "t": 576.38,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.63
+  },
+  {
+    "t": 577.4,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.62
+  },
+  {
+    "t": 578.42,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.65
+  },
+  {
+    "t": 579.43,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.68
+  },
+  {
+    "t": 580.45,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.72
+  },
+  {
+    "t": 581.47,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.76
+  },
+  {
+    "t": 582.48,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.81
+  },
+  {
+    "t": 583.5,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.96
+  },
+  {
+    "t": 584.52,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 12.1
+  },
+  {
+    "t": 585.53,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 12.13
+  },
+  {
+    "t": 586.55,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 12.05
+  },
+  {
+    "t": 587.57,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.95
+  },
+  {
+    "t": 588.58,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": true,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 11.98
+  },
+  {
+    "t": 589.02,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 12.09
+  },
+  {
+    "t": 589.35,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 32,
+    "Speed": 14.41
+  },
+  {
+    "t": 589.6,
+    "IsOnTrack": true,
+    "IsReplayPlaying": false,
+    "OnPitRoad": false,
+    "PlayerCarInPitStall": false,
+    "PlayerTrackSurface": 2,
+    "EngineWarnings": 0,
+    "Speed": 15.9
+  }
+]

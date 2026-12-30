@@ -2311,7 +2311,7 @@
       "queueable": true,
       "interrupt": false,
       "speakGate": "The pit limiter is still off on pit road outside the pit stall when the warning comes to speak, in a car that has one.",
-      "endsOn": null,
+      "endsOn": "You leave pit road while the reminder is waiting or still being spoken.",
       "base": "pit-crew",
       "comment": "The car is on pit road without its limiter engaged, a couple of seconds after the pit-entry reminder went unheeded — an escalation, not a duplicate.",
       "test": "Harness → Pit Limiter → Limiter off on pit road (fires about 2.5 s later). In-sim: on a car with a pit limiter, enter pit road without engaging it and keep it off.",
