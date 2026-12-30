@@ -67,7 +67,8 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * ticks never judges — the button would run for a minute and play nothing.
  * And the Fuel buttons (#1702): the fuel lines ask the translator which kind
  * of session it is, and it answers `null` until it has a tick to read the
- * session number from.
+ * session number from. And the Radar buttons (#1890): the spotter is silent
+ * while there is no telemetry, since the sim is gone.
  *
  * `rolling-start-grid` — the translator would read the rolling-start buttons'
  * grid as a GRID in the session the harness holds (#1167): a race session,
@@ -328,8 +329,8 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       'Connect the mock SDK first (the "Connected" toggle in the header). This callout checks a gate that reads what ' +
       "the translator has seen: the overtake gate reads live telemetry (on track, at racing speed, off pit road, " +
       "nobody alongside), a rolling-start call asks whether a formation is running, a catch-up call asks whether " +
-      "your gap under caution is open, and a fuel line asks which kind of session you are in, which the translator " +
-      "reads off its latest tick. The button arranges what it can itself, but a disconnected translator receives no " +
+      "your gap under caution is open, a fuel line asks which kind of session you are in, which the translator " +
+      "reads off its latest tick, and the spotter is silent for a sim that has gone away. The button arranges what it can itself, but a disconnected translator receives no " +
       "telemetry, so the gate stays shut and the line is silent for the wrong reason.",
   },
   "rolling-start-grid": {

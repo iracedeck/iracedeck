@@ -308,7 +308,8 @@ describe("readRaceEngineerState", () => {
 
   it("stays JSON-safe with every engine mid-episode: timers read as booleans", () => {
     startEngine();
-    registerPitCrew(bus, SIM_READS);
+    // A connected sim: without telemetry the spotter is silent (#1890).
+    registerPitCrew(bus, { ...SIM_READS, getLatestTelemetry: () => ({}) });
     setRadarEnabled(true);
     subscribeRadarVisualState(() => {});
 

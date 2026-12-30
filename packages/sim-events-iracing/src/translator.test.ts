@@ -4954,6 +4954,20 @@ describe("sim-events-iracing translator", () => {
       expect(teardown.data).toEqual({ from: "left", to: "clear" });
     });
 
+    it("has dropped its telemetry when the disconnect teardown is published (issue #1890)", () => {
+      const controller = createMockController();
+      const bus = getEventBus();
+      const seen: boolean[] = [];
+      bus.subscribe("radar.changed", () => seen.push(getLatestTelemetry() !== null));
+      initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+
+      controller.__tick(telemetry({ CarLeftRight: CarLeftRight.Off }));
+      controller.__tick(telemetry({ CarLeftRight: CarLeftRight.CarLeft }));
+      controller.__tick(null, false);
+
+      expect(seen).toEqual([true, false]);
+    });
+
     it("does not publish a teardown signal when disconnecting with radar already clear", () => {
       const controller = createMockController();
       const bus = getEventBus();

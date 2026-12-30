@@ -659,7 +659,11 @@ export const EVENT_TEMPLATES = [
   },
 
   // ── Value-change ──
-  { name: "radar.changed", description: "Proximity radar state changed", data: { from: "clear", to: "left" } },
+  {
+    name: "radar.changed",
+    description: "Proximity radar state changed. The spotter speaks only while the mock SDK is connected (issue #1890)",
+    data: { from: "clear", to: "left" },
+  },
   {
     name: "fuel.lapsLeft.crossed",
     description: `Estimated laps-of-fuel-left crossed down to a new count (issue #838), in any live session since #1702 — count 0 is the box-this-lap call. ${FUEL_SESSION_GATE_NOTE}`,

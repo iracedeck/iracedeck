@@ -62,6 +62,12 @@
  * pit-road suppression. The translator publishes that edge before its
  * teardown's `radar.changed → clear`, which then finds the spotter clear and
  * says nothing.
+ *
+ * **A disconnect** (issue #1890) has no edge of its own: with no telemetry
+ * there is no sim, so the spotter is suppressed, and the teardown's
+ * `radar.changed → clear` says nothing. A clear still being confirmed ends at
+ * the poll that finds no telemetry; one confirmed before the controller has
+ * noticed the loss (up to 2 s) is still said, for a car that did leave.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { IEventBus, RadarState, SessionClass, SimEventOf } from "@iracedeck/event-bus";
@@ -144,8 +150,9 @@ export type SpotterDeps = {
   getNearestCarGapMeters: () => number | null;
   /**
    * The latest telemetry tick, for the pit-road read (#1378); `null` before
-   * the first tick. Default `() => null`, the translator's own answer when it
-   * was never initialised.
+   * the first tick and once the sim disconnects, when the spotter is silent
+   * (#1890). Default `() => null`, the translator's own answer when it was
+   * never initialised.
    */
   getLatestTelemetry: () => TelemetryData | null;
   /**
@@ -506,10 +513,14 @@ function startLoop(): void {
   loopTimer = setTimeout(tick, loopIntervalMs());
 }
 
-/** Live suppression: master off, both opt-ins off, on pit road, or Lone Qualify. */
+/** Live suppression: master off, both opt-ins off, no sim connected (#1890), on pit road, or Lone Qualify. */
 function suppressed(): boolean {
   return (
-    !deps.getMasterEnabled() || !spotterActive() || deps.getSessionClass()?.soloQualifying === true || isOnPitRoad()
+    !deps.getMasterEnabled() ||
+    !spotterActive() ||
+    deps.getLatestTelemetry() === null ||
+    deps.getSessionClass()?.soloQualifying === true ||
+    isOnPitRoad()
   );
 }
 
@@ -533,7 +544,7 @@ function tick(): void {
   loopTimer = setTimeout(tick, loopIntervalMs());
 }
 
-/** Master off / pit road / Lone Qualify: tear everything down, no clip. */
+/** Master off / sim gone / pit road / Lone Qualify: tear everything down, no clip. */
 function forceClear(): void {
   abandonPendingClear();
   resetLoopTimer();
