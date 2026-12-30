@@ -42,6 +42,15 @@
   '<sdpi-item label="Your Name">' +
   	'<ird-name-select setting="driverName" names="_driverNames" default="driver"></ird-name-select>' +
   '</sdpi-item>' +
+  '<sdpi-item label="Call Other Drivers By">' +
+  	'<sdpi-select setting="raceEngineerCallDriversBy" default="name" global>' +
+  		'<option value="name">First name</option>' +
+  		'<option value="number">Car number</option>' +
+  	'</sdpi-select>' +
+  '</sdpi-item>' +
+  '<div class="ird-supporting-text">' +
+  	'Used in the briefing: &quot;Chris is catching us.&quot; or &quot;Car eighty-five is catching us.&quot; A name the voice has not recorded is the car ahead or the car behind. Other calls say the car number.' +
+  '</div>' +
   '<sdpi-item label="Output Device">' +
   	'<ird-audio-device-select setting="audioOutputDevice" devices="_audioDeviceList" default-label="System Default"></ird-audio-device-select>' +
   '</sdpi-item>' +
