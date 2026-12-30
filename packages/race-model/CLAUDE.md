@@ -16,6 +16,7 @@ What is here:
 - **The next car along a list** (`car-walk.ts`): `walkCars`, by whatever order the caller's list is in, wrapping, one car or several at a time.
 - **The class neighbours in an order** (`resolveClassNeighbors`), and when there is something to say about them (`class-neighbor-watch.ts`, #1117): one has settled, offered again every few seconds while it stays. Whether to say it is the catalog's.
 - **When the leader has caught the pace car** (`leader-catch.ts`, #1170): a distance along the track, measured only from the pace car seen coming out until the pickup. Never from its presence, since a waiting one can read as on track. Also `forwardDistanceMeters`, the one forward distance round the lap, and `hasDrivenOff`, which tells a pace car that came out unseen from a parked one.
+- **When a car that left its box without the pit limiter has got going** (`box-departure.ts`, #1993), above a crawl (`PIT_CRAWL_SPEED_MPS`): the car is standing or crawling as it leaves, so the departure is remembered until then.
 
 ## Rules
 

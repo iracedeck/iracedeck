@@ -6,7 +6,8 @@
  *   - `pitLane.exited` (delayed): limiter still engaged a beat after leaving
  *     pit road. Suppressed while on pit road because that's the expected
  *     behavior.
- *   - `limiter.missing` (delayed): entered pit road without the limiter on.
+ *   - `limiter.missing` (delayed): entered pit road without the limiter on,
+ *     or got going after the box with it off (issue #1993).
  *   - `limiter.dropped`: limiter disengaged while still between pit cones.
  *     Ended by `pitLane.exited` (`endsOn`, issue #1407), because the warning
  *     is only true while the car is on pit road: a fire still waiting is
@@ -115,9 +116,8 @@ function limiterStillMissingOnPitRoad(deps: PitLimiterDeps): boolean {
   // Never in the pit stall (issue #1548): the translator's limiter diff says
   // nothing there, and a line queued before the car stopped could drain while
   // it sits in its box, where the bit is no reason to tell a stationary car to
-  // engage the limiter. The translator emits `limiter.missing` again on the
-  // tick the car leaves the stall, but only when that tick is above its 5 m/s
-  // crawl threshold; a refused fire is not re-raised otherwise.
+  // engage the limiter. The translator emits `limiter.missing` again
+  // once the car has got going after the stall with the limiter off (#1993).
   return !isPitLimiterEngaged(telemetry) && telemetry?.OnPitRoad === true && deps.getPlayerInPitStall() !== true;
 }
 

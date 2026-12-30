@@ -16,9 +16,11 @@ import {
 } from "@iracedeck/event-bus";
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import {
+  type BoxDepartureState,
   type CarPitPlace,
   type ClassNeighborsState,
   type ClosingCarState,
+  createBoxDepartureState,
   createClassNeighborsState,
   createClosingCarState,
   createGapStabilityState,
@@ -3153,6 +3155,14 @@ export type TranslatorState = {
   lastPitstopActive: boolean;
   pitstopActiveSince: number;
 
+  // ── Leaving the box without the limiter (issue #1993) ───────────────────
+  /**
+   * Whether the car left its box with the limiter off and has not got going
+   * since ({@link BoxDepartureState}). Written by `diffLimiter` alone. Wiped
+   * whole at a replay glance: a car still in its box after it is seen there again.
+   */
+  boxDeparture: BoxDepartureState;
+
   // ── Pit limiter warnings ────────────────────────────────────────────────
   limiterInitialized: boolean;
   lastOnPitRoadForLimiter: boolean;
@@ -3942,6 +3952,8 @@ export function createInitialState(): TranslatorState {
     pitStatusRestSince: 0,
     lastPitstopActive: false,
     pitstopActiveSince: 0,
+
+    boxDeparture: createBoxDepartureState(),
 
     limiterInitialized: false,
     lastOnPitRoadForLimiter: false,

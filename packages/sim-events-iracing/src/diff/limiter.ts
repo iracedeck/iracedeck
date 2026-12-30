@@ -3,8 +3,10 @@
  *
  * Emits:
  *   - limiter.missing — car on pit road, not in stall, not creeping, and
- *     either just entered pit road without the limiter engaged or just
- *     left the stall with the limiter still off.
+ *     either just entered pit road without the limiter engaged or got going
+ *     after leaving the stall with the limiter off (issue #1993). A car leaves
+ *     its stall creeping, so that departure is remembered until it is up to
+ *     speed: `@iracedeck/race-model`'s `stepBoxDeparture`.
  *   - limiter.dropped — limiter was engaged while on pit road and just
  *     turned off (driver disengaged it between the cones).
  *   - limiter.speeding — car is over the posted pit speed limit by more
@@ -16,11 +18,11 @@
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { isPitLimiterEngaged, isPlayerInPitStall, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { PIT_CRAWL_SPEED_MPS, stepBoxDeparture } from "@iracedeck/race-model";
 
 import type { TranslatorState } from "../state.js";
 import type { EmitFn } from "./types.js";
 
-const CREEPING_SPEED_MPS = 5;
 const SPEEDING_COOLDOWN_MS = 5000;
 const SPEEDING_MARGIN_MPS = 1.0;
 
@@ -43,6 +45,15 @@ export function diffLimiter(
   const isOnTrack = telemetry.IsOnTrack ?? false;
   const limiter = isPitLimiterEngaged(telemetry);
   const speed = telemetry.Speed ?? 0;
+
+  // On every tick, so a departure is forgotten when the driver leaves the car or pit road.
+  const gotGoingWithoutLimiter = stepBoxDeparture(state.boxDeparture, {
+    isDriving: isOnTrack,
+    isOnPitRoad: onPitRoad,
+    isInBox: inPitStall,
+    isLimiterOn: limiter,
+    speed,
+  });
 
   if (!isOnTrack) {
     state.lastOnPitRoadForLimiter = onPitRoad;
@@ -69,15 +80,9 @@ export function diffLimiter(
     return;
   }
 
-  const isCreeping = speed < CREEPING_SPEED_MPS;
+  const isCreeping = speed < PIT_CRAWL_SPEED_MPS;
 
-  // Just-left-stall check BEFORE the in-stall bail — catches the exit
-  // transition. Runs before `diffPitLane` in the translator so
-  // `state.lastInPitStall` still holds the previous tick's value here.
-  // Creep-guarded like the other on-pit-road warnings below.
-  const justLeftStall = state.lastInPitStall && !inPitStall;
-
-  if (justLeftStall && !limiter && !isCreeping) {
+  if (gotGoingWithoutLimiter) {
     emit({ event: "limiter.missing", data: {} });
     state.lastOnPitRoadForLimiter = onPitRoad;
     state.lastLimiterOnPitRoad = limiter;

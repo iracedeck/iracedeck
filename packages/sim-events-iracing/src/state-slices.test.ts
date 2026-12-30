@@ -327,6 +327,8 @@ const SLICE_READS_ALLOWED: SliceReadAllowList = {
     "The gaps cluster is still flat, so `diffGaps` takes the whole state; whether a gap has held is `@iracedeck/race-model`'s memory (#2108) and nests into the gaps slice when that cluster moves.",
   "caution.ts:leaderCatch":
     "The caution cluster is still flat, so `diffCaution` takes the whole state; how far the leader's catch has come is `@iracedeck/race-model`'s memory (#1170) and nests into the caution slice when that cluster moves.",
+  "limiter.ts:boxDeparture":
+    "The limiter cluster is still flat, so `diffLimiter` takes the whole state; whether the car left its box without the limiter is `@iracedeck/race-model`'s memory (#1993) and nests into the limiter slice when that cluster moves.",
 };
 
 /** The slices the tree has, by key. */
@@ -369,6 +371,7 @@ const SLICE_KEYS = [
   "replayProgress",
   "liveProgress",
   "sectorTimes",
+  "boxDeparture",
 ];
 
 const violationNames = (scan: SliceScan): string[] => scan.violations.map((v) => `${v.rule}:${v.name}`);

@@ -4,7 +4,8 @@
  * Pins how the diff reads the player's stall (#1742): through
  * `isPlayerInPitStall`, the one stall reader, so a tick that does not send
  * `PlayerCarInPitStall` but whose surface says `InPitStall` is in the stall,
- * and every warning holds there. The broader warning behaviour is covered
+ * and every warning holds there. Also pins the reminder after the box (#1993),
+ * whose memory is `race-model`'s `stepBoxDeparture`. The broader warning behaviour is covered
  * end to end in `limiter-toggle.translator.test.ts` and `translator.test.ts`.
  */
 import { EngineWarnings, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
@@ -94,5 +95,42 @@ describe("diffLimiter — the player's stall (#1742)", () => {
         10_000,
       ),
     ).toEqual(["limiter.speeding"]);
+  });
+});
+
+describe("diffLimiter — leaving the box with the limiter off (#1993)", () => {
+  const LIMITER_ON = { EngineWarnings: EngineWarnings.PitSpeedLimiter };
+  const inBox = tick({ PlayerCarInPitStall: true, PlayerTrackSurface: TrkLoc.InPitStall });
+  const rolling = tick({ Speed: 1 });
+  const going = tick({ Speed: 6 });
+
+  /** The events of each tick, for a car that stopped in its box first. */
+  function afterTheBox(...ticks: TelemetryData[]): string[][] {
+    const state = onPitRoadWithLimiter();
+
+    expect(run(state, inBox, 1_000)).toEqual([]);
+
+    return ticks.map((t, i) => run(state, t, 2_000 + i * 16));
+  }
+
+  it("reminds once, when the car that pulled away slowly gets going", () => {
+    expect(afterTheBox(rolling, rolling, going, going)).toEqual([[], [], ["limiter.missing"], []]);
+  });
+
+  it("stays silent when the limiter comes on in time", () => {
+    expect(afterTheBox(rolling, tick({ Speed: 2, ...LIMITER_ON }), tick({ Speed: 6, ...LIMITER_ON }))).toEqual([
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it("starts over when the car stops in a box again", () => {
+    expect(afterTheBox(rolling, inBox, rolling, going)).toEqual([[], [], [], ["limiter.missing"]]);
+  });
+
+  it("forgets it when the car leaves pit road, or the driver the car", () => {
+    expect(afterTheBox(rolling, tick({ OnPitRoad: false, Speed: 6 }))).toEqual([[], []]);
+    expect(afterTheBox(rolling, tick({ IsOnTrack: false }), going)).toEqual([[], [], []]);
   });
 });

@@ -4524,12 +4524,10 @@ function handleLiveSteps(
       self.logger,
     ),
   );
-  // `diffLimiter` runs BEFORE `diffPitLane` for two reasons. It reads
-  // `state.lastInPitStall` to detect the just-left-stall transition, which
-  // `diffPitLane` then overwrites with this tick's flag. And
-  // `pit-crew.limiter-dropped` ends on `pitLane.exited` (`endsOn`, #1407), so
-  // `limiter.dropped` must never be published after `pitLane.exited` on one
-  // tick — checked against `TICK_ORDER` (#1499). The limiter's `OnPitRoad`
+  // `diffLimiter` runs BEFORE `diffPitLane`: `pit-crew.limiter-dropped` ends on
+  // `pitLane.exited` (`endsOn`, #1407), so `limiter.dropped` must never be
+  // published after `pitLane.exited` on one tick — checked against
+  // `TICK_ORDER` (#1499). The limiter's `OnPitRoad`
   // gate already keeps the two off the same tick (it emits nothing once the
   // car is off pit road, the tick `pitLane.exited` fires on), so the order is
   // the second guard.
