@@ -127,18 +127,18 @@ export function createRoutedCommander<Table extends SimRouteTable>(
 
     // Asked for all at once, so a press made right after them does not land
     // between them (#1911); the binding's queue sends them one by one, as that
-    // many presses. One that did not go out ends the run.
+    // many presses. One no longer wanted ends the run; one whose
+    // send fails does not, since the next is on its way by the time it is known.
     let hasEnded = false;
+    const isWanted = (): boolean => {
+      hasEnded ||= !isStillWanted();
 
-    const tapStep = async (): Promise<boolean> => {
-      const isSent = await getBindingDispatcher().tap(binding, () => !hasEnded && isStillWanted());
-
-      hasEnded ||= !isSent;
-
-      return isSent;
+      return !hasEnded;
     };
 
-    const results = await Promise.all(Array.from({ length: steps }, tapStep));
+    const results = await Promise.all(
+      Array.from({ length: steps }, () => getBindingDispatcher().tap(binding, isWanted)),
+    );
 
     return results.includes(true) ? "sent" : "not-sent";
   };

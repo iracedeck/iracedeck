@@ -360,6 +360,19 @@ describe("Keyboard Service", () => {
       expect(log).toEqual(["focus", "first chord", "up 1d+38+26", "down 38+76", "up 38+76"]);
     });
 
+    it("a held sequence that fails before its Ctrl+Alt chord sends no Alt+F24", async () => {
+      const { keyboard, log, presser } = recordingKeyboard();
+
+      presser
+        .mockImplementationOnce(() => void log.push("first chord"))
+        .mockImplementationOnce(() => {
+          throw new Error("press failed");
+        });
+
+      expect(await finished(keyboard.sendKeySequence([A, CTRL_ALT_L], 16))).toBe(true);
+      expect(log).toEqual(["focus", "first chord", "up 1e"]);
+    });
+
     describe("waitForQueuedKeys", () => {
       it("counts how often it was asked, for a source with taps of its own to drop", async () => {
         const before = queuedKeysWaitCount();
