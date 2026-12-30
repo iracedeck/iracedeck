@@ -34,7 +34,7 @@ SimHub Control Mapper lets you map physical controller inputs (buttons, switches
 
 ### Setting up SimHub Control Mapper
 
-Control Mapper presses its roles on a virtual controller, and iRacing sees that like any other controller. We recommend SimHub's built-in virtual controllers, because they need nothing else installed. If you already use vJoy or an Arduino board, you can keep it: both work fine with iRacing and iRaceDeck.
+Control Mapper presses its roles on a virtual controller, and iRacing sees that like any other controller. We recommend SimHub's built-in virtual controllers, because they need nothing else installed. We've switched to them from vJoy ourselves, but that's a personal choice: if you already use vJoy or an Arduino board, both keep working fine with iRacing and iRaceDeck.
 
 1. Install [SimHub](https://www.simhubdash.com/) if you haven't already. The built-in virtual controllers need version 9.13.15 or later
 2. Enable the **Control Mapper** plugin in SimHub (Add/remove features)
