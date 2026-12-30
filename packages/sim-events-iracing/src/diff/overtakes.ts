@@ -190,12 +190,15 @@ import type { EmitFn } from "./types.js";
 export const OVERTAKE_HOLD_MS = 3000;
 /**
  * The longest a pending change waits, from the crossing, for a car in it to
- * settle an approach whose pit entry is not confirmed yet (#1728). An approach
- * confirms within about 100 m, some 4 to 6 s for a car slowing to pit speed;
- * a car that stops or disappears in the zone settles nothing, and the change
- * is then judged without it.
+ * settle an approach whose pit entry is not confirmed yet (#1728). Within about
+ * 100 m an approach is confirmed, some 4 to 6 s for a car slowing to pit speed;
+ * where the racing line runs through the zone only at the pit-road line (#2227),
+ * some 20 s on the longest approach learned so far (502 m, at Misano). A car
+ * that only clips the zone settles as it leaves it. One that stops or
+ * disappears in the zone settles nothing, and the change is then judged
+ * without it.
  */
-export const OVERTAKE_PIT_ENTRY_WAIT_MS = 10_000;
+export const OVERTAKE_PIT_ENTRY_WAIT_MS = 25_000;
 /**
  * The largest change in one tick read as a real gain or loss; a bigger jump is
  * a teleport (rule 6 above). The `overtake.lost` catalog doc states this value

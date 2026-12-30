@@ -308,7 +308,9 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
 
     for (let i = 1; i < PIT_ZONE_CLIP_SETTLE_S; i++) expect(drive(OnTrack, 80 + i * 20)!.clipped).toEqual([]);
 
-    expect(drive(OnTrack, 80 + PIT_ZONE_CLIP_SETTLE_S * 20)!.clipped).toEqual([{ carIdx: 0, lap: 7, leftAt }]);
+    expect(drive(OnTrack, 80 + PIT_ZONE_CLIP_SETTLE_S * 20)!.clipped).toEqual([
+      { carIdx: 0, lap: 7, pct: 0.5 + 80 / TRACK_M, leftAt },
+    ]);
   });
 
   it("keeps a car that clips the approach zone on the circuit for every reader", () => {
@@ -464,6 +466,14 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       then();
       drive(OnTrack, 220);
       expect(clipsFrom(220)).toEqual([]);
+    });
+
+    it("is named as one though its position could not be read for a tick in between", () => {
+      for (const metres of [0, 60, 120]) drive(AproachingPits, metres);
+
+      drive(AproachingPits, Number.NaN);
+      drive(OnTrack, 160);
+      expect(clipsFrom(160)).toEqual([0]);
     });
 
     it("is no clip when the car was moved out of the zone", () => {

@@ -7,6 +7,7 @@ import {
   foldPitZoneClip,
   foldPitZoneClips,
   isNewerPitZoneSection,
+  isPastPitEntry,
   isPitZoneClipped,
   normalizePitZoneSection,
   PIT_ZONE_CLIP_MAX_AGE_MS,
@@ -231,5 +232,25 @@ describe("normalizePitZoneSection", () => {
     expect(isNewerPitZoneSection({ version: PIT_ZONE_SECTION_VERSION + 1 })).toBe(true);
     expect(isNewerPitZoneSection({ version: PIT_ZONE_SECTION_VERSION })).toBe(false);
     expect(isNewerPitZoneSection({ version: "2" })).toBe(false);
+  });
+});
+
+describe("isPastPitEntry (#2227)", () => {
+  const SPA_M = 7004;
+
+  it("tells a zone painted beyond the pit exit from the pit entry, by the learned pit-road line", () => {
+    // Car 14 in the Spa recording left the zone at 0.149; the line is at 0.988.
+    expect(isPastPitEntry(0.149, 0.988, SPA_M)).toBe(true);
+    // Oran Park South: out of the zone just before the line, and a little past it.
+    expect(isPastPitEntry(0.9645, 0.9678, 1638.8)).toBe(false);
+    expect(isPastPitEntry(0.9678 + 40 / 1638.8, 0.9678, 1638.8)).toBe(false);
+  });
+
+  it.each([
+    [null, 0.98, SPA_M],
+    [0.149, null, SPA_M],
+    [0.149, 0.98, null],
+  ])("says no while a value is unknown: %o, %o, %o", (left, line, length) => {
+    expect(isPastPitEntry(left, line, length)).toBe(false);
   });
 });

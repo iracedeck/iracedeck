@@ -15,6 +15,7 @@
  *
  * Design: `docs/superpowers/specs/2026-12-27-issue-2067-remember-clipped-pit-entry.md`.
  */
+import { pitLaneSignedDeltaPct } from "./pit-lane-landmarks.js";
 
 /** Version of the pit-zone section this code reads and writes. */
 export const PIT_ZONE_SECTION_VERSION = 1;
@@ -55,6 +56,26 @@ export const PIT_ZONE_KNOWN_PLAYER_LAPS = 2;
 
 /** How many other cars must have clipped it in one session. */
 export const PIT_ZONE_KNOWN_RIVALS = 2;
+
+/** How far past the pit-road line a car is no longer at the pit entry, in metres: more than a racing line beside it could be. */
+export const PIT_ZONE_PAST_LINE_M = 50;
+
+/**
+ * Whether a car that left the approach zone at `leftAtPct` was past the pit
+ * entry: a sim may paint the zone beyond some pit exits too, and a car that
+ * cuts through it there says nothing of the racing line at the entry (#2227).
+ * One car did in a recording from Spa. `false` while a value is unknown, the
+ * pit-road line above all, until two cars have been seen crossing it.
+ */
+export function isPastPitEntry(
+  leftAtPct: number | null,
+  pitRoadStartPct: number | null,
+  trackLengthM: number | null,
+): boolean {
+  if (leftAtPct === null || pitRoadStartPct === null || trackLengthM === null) return false;
+
+  return pitLaneSignedDeltaPct(pitRoadStartPct, leftAtPct) * trackLengthM > PIT_ZONE_PAST_LINE_M;
+}
 
 /** One car driving through the approach zone and back onto the track. The examples are iRacing's, the one sim read today. */
 export interface PitZoneClip {

@@ -44,6 +44,7 @@ class Driver {
       timeS: this.timeS,
       trackLengthM: TRACK_M,
       zoneStartPct: this.zoneStartPct,
+      pitRoadStartPct: null,
       onTrack: metres < 0 || metres >= ZONE_M,
       inZone: metres >= 0 && metres < ZONE_M,
       entered: false,
@@ -295,6 +296,38 @@ describe("stepPitEntryPace: the usual speed (#2066)", () => {
     driver.tick(1002, 50, { zoneStartPct: 0.9 + 101 / TRACK_M });
     expect(driver.memory.passes).toHaveLength(0);
     expect(driver.memory.usual).toBeNull();
+  });
+
+  it("reaches to the pit-road line on a long approach, and starts over once when that is learned (#2227)", () => {
+    const line = { pitRoadStartPct: 0.9 + 443 / TRACK_M };
+    const zone = (metres: number) => ({
+      ...line,
+      onTrack: metres < 0 || metres >= 443,
+      inZone: metres >= 0 && metres < 443,
+    });
+    const driver = new Driver();
+
+    driver.passes(2);
+    driver.passes(1, { ...USUAL, says: () => line, to: 900 });
+    expect(driver.memory.passes).toHaveLength(1);
+    driver.passes(1, { ...USUAL, says: () => line, to: 900 });
+
+    // The line a few metres on, as another car teaches it.
+    driver.tick(1000, 50, { pitRoadStartPct: 0.9 + 448 / TRACK_M });
+    expect(driver.memory.passes).toHaveLength(2);
+
+    let slowingAt: number | null = null;
+
+    for (let metres = -250; metres < 440; driver.timeS += 1 / 60) {
+      const mps = braking(380).speed(metres);
+
+      if (driver.tick(metres, mps, zone(metres)).slowing) slowingAt ??= metres;
+
+      metres += mps / 60;
+    }
+
+    expect(slowingAt).toBeGreaterThan(380);
+    expect(slowingAt).toBeLessThan(400);
   });
 
   it("goes on with the last start of the zone while none is published, and learns nothing before the first (#2227)", () => {

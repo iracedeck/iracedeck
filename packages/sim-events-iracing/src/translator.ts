@@ -173,6 +173,7 @@ import {
   createPitEntryPaceMemory,
   isFirstRacingLapDone,
   type PitEntryPaceMemory,
+  readPitEntryLandmark,
   readPitEntrySigns,
 } from "./diff/pit-entry-pace.js";
 import {
@@ -5301,6 +5302,7 @@ function handleOrderSteps(
         paceCars,
         subSessionId: readSubSessionId(sessionInfo),
         sessionNum: telemetry.SessionNum ?? null,
+        pitRoadStartPct: readPitEntryLandmark(self.pitLaneLearner, "pitRoadStart"),
         playerPace: lastZoneEntryPace(self.pitEntryPace.pace),
       },
       emit,

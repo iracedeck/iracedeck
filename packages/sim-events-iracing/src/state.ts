@@ -1046,7 +1046,7 @@ export type CarPitPlaceState = {
   rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /**
    * Per car, by carIdx: the tick it came back onto the track from an approach
-   * never confirmed, or by the distance alone (its clocks, the car's lap and the wall clock, epoch ms),
+   * never confirmed, or by the distance alone (its clocks, the car's lap and lap fraction, and the wall clock, epoch ms),
    * until it is named as a clip, drives into the pits after all or leaves the
    * world (issues #1728, #2067); `null` otherwise.
    */
@@ -1054,6 +1054,7 @@ export type CarPitPlaceState = {
     readonly sessionTime: number;
     readonly sessionTick: number;
     readonly lap: number | null;
+    readonly pct: number | null;
     readonly at: number;
   } | null)[];
   /**

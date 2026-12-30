@@ -15,6 +15,7 @@
 import type { SimEventName } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 import {
+  isPastPitEntry,
   loadPitZoneMemory,
   type PitLaneTrackIdentity,
   type PitZoneClip,
@@ -68,6 +69,8 @@ export type PitZoneClipContext = {
   subSessionId: number | null;
   /** `SessionNum`; `null`, unreadable, saves nothing. */
   sessionNum: number | null;
+  /** The learned pit-road line, as a lap fraction; `null` when not published. */
+  pitRoadStartPct: number | null;
   /** How the player's speed on entering the zone compared with their usual one (`lastZoneEntryPace`). */
   playerPace: PitZoneEntryPace;
 };
@@ -76,13 +79,16 @@ export type PitZoneClipContext = {
 export function diffPitZoneClips(
   memory: PitZoneMemory,
   seen: readonly PitZoneClipSeen[],
-  { playerCarIdx, paceCars, subSessionId, sessionNum, playerPace }: PitZoneClipContext,
+  { playerCarIdx, paceCars, subSessionId, sessionNum, pitRoadStartPct, playerPace }: PitZoneClipContext,
   emit: EmitFn<(typeof PIT_ZONE_CLIPS_EVENTS)[number]>,
 ): void {
   // Without the player's own number theirs would pass for another car's clip.
   if (playerCarIdx < 0) return;
 
-  const cars = seen.filter(({ carIdx }) => !paceCars.has(carIdx));
+  const trackLengthM = memory.track?.trackLengthM ?? null;
+  const cars = seen.filter(
+    ({ carIdx, pct }) => !paceCars.has(carIdx) && !isPastPitEntry(pct, pitRoadStartPct, trackLengthM),
+  );
 
   if (cars.length === 0) return;
 

@@ -56,6 +56,8 @@ export type PitZoneClipSeen = {
   readonly carIdx: number;
   /** Its lap there (`CarIdxLap`); `null` when unreadable. */
   readonly lap: number | null;
+  /** Its lap fraction there; `null` when unreadable. */
+  readonly pct: number | null;
   /** The wall clock there, epoch ms. */
   readonly leftAt: number;
 };
@@ -292,14 +294,19 @@ export function stepCarPitPlaces(
       else if (strayedAt === null || strayedAt.pct !== reading.pct) strayed[carIdx] = readPitApproachPosition(reading);
 
       if (reading === null || !unproven) byDistance[carIdx] = null;
-      else if (byDistanceAt === null || byDistanceAt.pct !== reading.pct) {
+      else if (byDistanceAt === null || (reading.pct !== null && byDistanceAt.pct !== reading.pct)) {
         byDistance[carIdx] = readPitApproachPosition(reading);
       }
 
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
 
       if (clippedZone && !onFirstLap[carIdx] && !justRejoined(rejoined[carIdx], clock)) {
-        leftZone[carIdx] = { ...clock, lap: Number.isSafeInteger(lap) ? (lap as number) : null, at: now };
+        leftZone[carIdx] = {
+          ...clock,
+          lap: Number.isSafeInteger(lap) ? (lap as number) : null,
+          pct: reading?.pct ?? null,
+          at: now,
+        };
       }
       // In the pits after all, so it wavered over the zone's edge on its way in,
       // or out of the world, where it may have gone into them unseen.
@@ -315,7 +322,7 @@ export function stepCarPitPlaces(
         elapsedSeconds(leftAt, clock.sessionTime, clock.sessionTick) >= PIT_ZONE_CLIP_SETTLE_S
       ) {
         leftZone[carIdx] = null;
-        (clipped ??= []).push({ carIdx, lap: leftAt.lap, leftAt: leftAt.at });
+        (clipped ??= []).push({ carIdx, lap: leftAt.lap, pct: leftAt.pct, leftAt: leftAt.at });
       }
     });
 
